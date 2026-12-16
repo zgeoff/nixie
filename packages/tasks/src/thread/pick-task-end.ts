@@ -8,7 +8,7 @@ export interface TaskEnd {
   readonly notice: string | null;
 }
 
-// A task ends with its first turn. A finished turn with a final reply reports it; one with none
+// A task's run ends with its turn, once no message waits to wake it. A finished turn with a final reply reports it; one with none
 // ends in silence, since the task chose to say nothing. Every other end tells the main thread, so a
 // task never fails unseen.
 export function pickTaskEnd(outcome: TurnOutcome, name: string, reply: string | null): TaskEnd {

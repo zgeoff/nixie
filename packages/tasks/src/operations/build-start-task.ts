@@ -2,6 +2,8 @@ import { operation } from '@heynixie/core';
 import type { Operation } from '@heynixie/core';
 import { TASK_SUBJECT_TYPE } from '../constants.ts';
 import { parseStartTaskInput } from '../inputs/parse-start-task-input.ts';
+import { readConversationHop } from '../messages/read-conversation-hop.ts';
+import type { MessagePorts } from '../messages/write-task-message.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import type {
   StartTaskInput,
@@ -12,10 +14,12 @@ import type {
 } from '../types.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
 
-// A start that repeats the name and the brief of a running task returns that task, so a model that
-// asks twice in one answer, or asks again before the first report, starts the work once.
+// A repeat of a running task's name and brief returns that task, so asking twice starts the work
+// once. A report always reaches the main thread, so a start whose report would pass the hop limit
+// waits for the owner.
 export function buildStartTask(
   tools: readonly ToolSpec[],
+  ports: Pick<MessagePorts, 'hopLimit' | 'readLastOwnerMessageAtMs'>,
 ): Operation<StartTaskInput, StartTaskOutput> {
   const available = tools.map((tool) => tool.name);
 
@@ -50,8 +54,14 @@ export function buildStartTask(
         };
       }
 
+      const hop = readConversationHop(tx, ports.readLastOwnerMessageAtMs(tx)).hop + 1;
+
+      if (hop + 1 > ports.hopLimit) {
+        return { kind: 'hop-limit', hopLimit: ports.hopLimit };
+      }
+
       const taskID = tx.newID();
-      const open: TaskStartedOpen = { nameDigest, briefDigest, tools: picked.tools };
+      const open: TaskStartedOpen = { nameDigest, briefDigest, tools: picked.tools, hop };
       const payload: TaskStartedPayload = { name: input.name, brief: input.brief };
 
       tx.append({

@@ -14,6 +14,9 @@ export const TASK_EVENT_KINDS = [
   'tasks.queued',
   'tasks.waited',
   'tasks.unscheduled',
+  'tasks.messaged',
+  'tasks.limited',
+  'tasks.read',
 ] as const;
 
 export const TASK_SUBJECT_TYPE = 'task';
@@ -31,6 +34,14 @@ export const MIN_GAP_MINUTES = 5;
 
 // The sender name a report reaches the main thread under.
 export const TASK_SENDER = 'tasks';
+
+// The ID a message names the main thread by, beside the IDs of tasks.
+export const CONVERSATION_ID = 'conversation';
+
+// v1's default: how many messages may pass between tasks and the main thread before one waits for
+// the owner. A message the owner writes starts the count again, and so does a job's fire.
+export const DEFAULT_HOP_LIMIT = 20;
+export const MAX_MESSAGE_CHARACTERS = 8000;
 export const DEFAULT_SLOTS = 2;
 export const DEFAULT_CLEANUP_EVERY_MS = 5000;
 export const MAX_NAME_CHARACTERS = 120;
