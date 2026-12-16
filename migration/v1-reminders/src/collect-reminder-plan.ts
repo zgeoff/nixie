@@ -1,0 +1,489 @@
+import { parseReminderRecords } from './parse-reminder-records';
+import type {
+  Excluded,
+  FireFact,
+  ImportedReminder,
+  Refusal,
+  ReminderOccurrence,
+  ReminderPlan,
+  ReminderRecords,
+  V1DefinitionRow,
+  V1ReminderRow,
+  V1ReminderSource,
+  V1VersionRow,
+} from './types';
+
+const reminderPrefix = 'reminder:';
+
+// Decides what each v1 reminder becomes, from every v1 fact about it. A reminder imports only when
+// its row, its records, its trigger definition and its fire key agree. Any disagreement refuses,
+// because a guess could deliver an occurrence twice or lose one.
+export function collectReminderPlan(source: V1ReminderSource): ReminderPlan {
+  const records = parseReminderRecords(source.records);
+
+  const refusals: Refusal[] = records.problems.map((detail) => ({
+    code: 'reminder-state-inconsistent',
+    detail,
+  }));
+
+  const excluded = new Map<string, Excluded>();
+  const versions = new Map(source.versions.map((row) => [row.reminder_hash, row]));
+  const definitions = new Map(source.definitions.map((row) => [row.definition_id, row]));
+  const keys = new Map(source.sourceKeys.map((row) => [row.source_key, row.sequence]));
+  const rows = new Map(source.reminders.map((row) => [row.reminder_id, row]));
+
+  const reminders: ImportedReminder[] = [];
+
+  const spentKeys = new Set<string>();
+  const usedHashes = new Set<string>();
+
+  if (source.movesCount > 0) {
+    refusals.push({
+      code: 'reminder-moves-pending',
+      detail: `${source.movesCount} task definitions wait to become reminders. Start v1 once so it finishes the move, stop it, take a new fingerprint and import again.`,
+    });
+  }
+
+  for (const set of records.sets.values()) {
+    if (!rows.has(set.reminderID)) {
+      refusals.push({
+        code: 'reminder-state-inconsistent',
+        detail: `reminder ${set.reminderID} has a reminder.set record (sequence ${set.sequence}) and no reminders row. Start v1 once so its projections catch up.`,
+      });
+    }
+  }
+
+  for (const row of source.reminders) {
+    const picked = pickReminder({
+      row,
+      version: versions.get(row.reminder_hash),
+      definition: definitions.get(`${reminderPrefix}${row.reminder_id}`),
+      records,
+      keys,
+      headAtMs: source.headAtMs,
+    });
+
+    if (picked.kind === 'refused') {
+      refusals.push(picked.refusal);
+      continue;
+    }
+
+    if (picked.kind === 'left-out') {
+      addExcluded(excluded, 'reminders', picked.reason, 1);
+      continue;
+    }
+
+    reminders.push(picked.reminder);
+    usedHashes.add(row.reminder_hash);
+
+    if (picked.reminder.occurrence.kind !== 'pending') {
+      spentKeys.add(buildSourceKey(row.reminder_id, picked.reminder.dueAtMs));
+    }
+  }
+
+  for (const version of source.versions) {
+    if (!usedHashes.has(version.reminder_hash)) {
+      addExcluded(
+        excluded,
+        'reminder_versions',
+        'an earlier or left-out version; its record stays in imported history',
+        1,
+      );
+    }
+  }
+
+  for (const definition of source.definitions) {
+    refusals.push(...collectDefinitionRefusals(definition, rows));
+
+    if (definition.definition_id.startsWith(reminderPrefix)) {
+      addExcluded(
+        excluded,
+        'trigger_definitions',
+        'a reminder trigger; the imported reminder sets its own timer',
+        1,
+      );
+    } else if (definition.definition_hash === null) {
+      addExcluded(
+        excluded,
+        'trigger_definitions',
+        'a withdrawn task trigger that can never fire',
+        1,
+      );
+    }
+  }
+
+  for (const key of source.sourceKeys) {
+    addExcluded(excluded, 'trigger_keys', pickKeyReason(key.source_key, spentKeys), 1);
+  }
+
+  if (source.sourcesCount > 0) {
+    addExcluded(
+      excluded,
+      'trigger_sources',
+      'a source cursor that v2 scheduling does not use',
+      source.sourcesCount,
+    );
+  }
+
+  return { reminders, refusals, excluded: [...excluded.values()] };
+}
+
+interface ReminderFacts {
+  readonly row: V1ReminderRow;
+  readonly version: V1VersionRow | undefined;
+  readonly definition: V1DefinitionRow | undefined;
+  readonly records: ReminderRecords;
+
+  // each trigger_keys key, with the sequence of the record that wrote it
+  readonly keys: ReadonlyMap<string, number>;
+  readonly headAtMs: number;
+}
+
+interface Refused {
+  readonly kind: 'refused';
+  readonly refusal: Refusal;
+}
+
+type Picked =
+  | { readonly kind: 'imported'; readonly reminder: ImportedReminder }
+  | { readonly kind: 'left-out'; readonly reason: string }
+  | Refused;
+
+function pickReminder(facts: ReminderFacts): Picked {
+  const row = facts.row;
+  const label = `reminder ${row.short_id} (${row.reminder_id})`;
+  const latest = facts.records.latest.get(row.reminder_id);
+  const set = facts.records.sets.get(row.reminder_id);
+
+  if (set === undefined || latest === undefined || set.sequence !== row.set_sequence) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has no reminder.set record at its set sequence ${row.set_sequence}.`,
+    );
+  }
+
+  if (latest.hash !== row.reminder_hash || latest.trigger !== row.trigger) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} differs from its newest record (sequence ${latest.sequence}). Start v1 once so its projections catch up.`,
+    );
+  }
+
+  const trigger = parseTrigger(row.trigger);
+
+  if (trigger.kind === 'unreadable') {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has a trigger that is neither a one-time instant nor a schedule.`,
+    );
+  }
+
+  if (facts.version !== undefined && facts.version.trigger !== row.trigger) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has a version whose trigger differs from its row. Start v1 once so its projections catch up.`,
+    );
+  }
+
+  if (trigger.kind === 'repeating') {
+    return row.state === 'active'
+      ? refuse(
+          'reminder-recurring-unsupported',
+          `${label} repeats, and this version imports only one-time reminders. Cancel it in v1, stop v1, take a new fingerprint and import again.`,
+        )
+      : {
+          kind: 'left-out',
+          reason: 'an ended repeating reminder; its records stay in imported history',
+        };
+  }
+
+  const occurrence = pickOccurrence(facts, trigger.dueAtMs, label);
+
+  if ('refusal' in occurrence) {
+    return occurrence;
+  }
+
+  if (facts.version === undefined) {
+    return occurrence.value.kind === 'pending'
+      ? refuse(
+          'reminder-text-missing',
+          `${label} is still due, and v1 no longer stores its text. Cancel it in v1, or set it again there, then stop v1 and import again.`,
+        )
+      : {
+          kind: 'left-out',
+          reason:
+            'a spent reminder whose text v1 no longer stores; its records stay in imported history',
+        };
+  }
+
+  const text = buildReminderText(facts.version);
+
+  if (text.trim() === '') {
+    return occurrence.value.kind === 'pending'
+      ? refuse(
+          'reminder-text-blank',
+          `${label} has a blank name and note, and v2 reminders need text. Give it a name in v1, or cancel it there, then stop v1 and import again.`,
+        )
+      : {
+          kind: 'left-out',
+          reason:
+            'a spent reminder with a blank name and note; its records stay in imported history',
+        };
+  }
+
+  return {
+    kind: 'imported',
+    reminder: {
+      reminderID: row.reminder_id,
+      shortID: row.short_id,
+      text,
+      setAtMs: set.atMs,
+      setSequence: set.sequence,
+      isSetByOwner: set.isByOwner,
+      updateSequence: latest.sequence === set.sequence ? null : latest.sequence,
+      dueAtMs: trigger.dueAtMs,
+      occurrence: occurrence.value,
+    },
+  };
+}
+
+function refuse(code: string, detail: string): Refused {
+  return { kind: 'refused', refusal: { code, detail } };
+}
+
+type Trigger =
+  | { readonly kind: 'once'; readonly dueAtMs: number }
+  | { readonly kind: 'repeating' }
+  | { readonly kind: 'unreadable' };
+
+// v1 stores a one-time trigger as `{"at": <ISO instant with offset>}` and a repeating one as
+// `{"schedule": ...}`.
+function parseTrigger(text: string): Trigger {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { kind: 'unreadable' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    return { kind: 'unreadable' };
+  }
+
+  if ('schedule' in parsed) {
+    return { kind: 'repeating' };
+  }
+
+  const dueAtMs =
+    'at' in parsed && typeof parsed.at === 'string' ? Date.parse(parsed.at) : Number.NaN;
+
+  return Number.isSafeInteger(dueAtMs) && dueAtMs > 0
+    ? { kind: 'once', dueAtMs }
+    : { kind: 'unreadable' };
+}
+
+// v1 marks an occurrence spent with its fire key, a fire or skip record, a withdrawn definition row
+// (kept with no hash) and the row state. All must agree, and the row's last update must be the
+// reminder's newest record.
+function pickOccurrence(
+  facts: ReminderFacts,
+  dueAtMs: number,
+  label: string,
+): { readonly value: ReminderOccurrence } | Refused {
+  const row = facts.row;
+  const definitionID = `${reminderPrefix}${row.reminder_id}`;
+
+  const slot = new Date(dueAtMs).toISOString();
+
+  const keySequence = facts.keys.get(buildSourceKey(row.reminder_id, dueAtMs));
+  const fires = facts.records.fires.filter((fact) => fact.definitionID === definitionID);
+  const skips = facts.records.skips.filter((fact) => fact.definitionID === definitionID);
+  const cancel = facts.records.cancels.get(row.reminder_id);
+  const latest = facts.records.latest.get(row.reminder_id);
+  const [fire] = fires;
+  const [skip] = skips;
+  const definition = facts.definition;
+  const isWithdrawn = definition !== undefined && definition.definition_hash === null;
+
+  const reminderKeyCount = [...facts.keys.keys()].filter((key) =>
+    key.startsWith(`schedule\n${definitionID}|`),
+  ).length;
+
+  const newestSequence = Math.max(
+    latest?.sequence ?? 0,
+    cancel?.sequence ?? 0,
+    ...fires.map((fact) => fact.sequence),
+    ...skips.map((fact) => fact.sequence),
+  );
+
+  const disagree = `${label} is '${row.state}' in v1, but its fire key, fire, skip and cancel records and trigger disagree`;
+
+  if (row.updated_sequence !== newestSequence) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} was last updated at sequence ${row.updated_sequence}, but its newest record is ${newestSequence}. Start v1 once so its projections catch up.`,
+    );
+  }
+
+  if (row.state === 'active') {
+    const isArmed =
+      definition !== undefined &&
+      definition.source_id === 'schedule' &&
+      definition.definition_hash === row.reminder_hash &&
+      definition.trigger === row.trigger;
+
+    if (
+      reminderKeyCount > 0 ||
+      fire !== undefined ||
+      skip !== undefined ||
+      cancel !== undefined ||
+      !isArmed
+    ) {
+      return refuse('reminder-state-inconsistent', `${disagree}, or its trigger is not armed.`);
+    }
+
+    if (definition.hold_slot !== null || definition.hold_until !== null) {
+      return refuse(
+        'reminder-held',
+        `${label} is held in v1, so it would not fire at its own time. Let v1 deliver it, or cancel it there, then stop v1 and import again.`,
+      );
+    }
+
+    return { value: { kind: 'pending', isOverdue: dueAtMs <= facts.headAtMs } };
+  }
+
+  if (row.state === 'fired') {
+    if (
+      fires.length !== 1 ||
+      fire === undefined ||
+      skip !== undefined ||
+      cancel !== undefined ||
+      !isWithdrawn ||
+      !isSlotFact(fire, definitionID, slot) ||
+      fire.definitionHash !== row.reminder_hash ||
+      reminderKeyCount !== 1 ||
+      keySequence !== fire.sequence ||
+      row.fired_at !== fire.atMs
+    ) {
+      return refuse('reminder-state-inconsistent', `${disagree}.`);
+    }
+
+    return { value: { kind: 'delivered', deliveredAtMs: fire.atMs, firedSequence: fire.sequence } };
+  }
+
+  if (row.state === 'skipped') {
+    if (
+      skips.length !== 1 ||
+      skip === undefined ||
+      fire !== undefined ||
+      cancel !== undefined ||
+      !isWithdrawn ||
+      !isSlotFact(skip, definitionID, slot) ||
+      reminderKeyCount !== 1 ||
+      keySequence !== skip.sequence ||
+      row.fired_at !== skip.atMs
+    ) {
+      return refuse('reminder-state-inconsistent', `${disagree}.`);
+    }
+
+    return { value: { kind: 'skipped', skippedAtMs: skip.atMs, skippedSequence: skip.sequence } };
+  }
+
+  if (row.state === 'cancelled') {
+    if (
+      cancel === undefined ||
+      fire !== undefined ||
+      skip !== undefined ||
+      reminderKeyCount > 0 ||
+      !isWithdrawn
+    ) {
+      return refuse('reminder-state-inconsistent', `${disagree}.`);
+    }
+
+    return {
+      value: {
+        kind: 'cancelled',
+        cancelledAtMs: cancel.atMs,
+        cancelSequence: cancel.sequence,
+        isCancelledByOwner: cancel.isByOwner,
+      },
+    };
+  }
+
+  return refuse(
+    'reminder-state-inconsistent',
+    `${label} has state '${row.state}', which v1 at the pinned version never writes.`,
+  );
+}
+
+// The trigger_keys key of a one-time reminder's only slot: the source, a newline and the dedupe key.
+function buildSourceKey(reminderID: string, dueAtMs: number): string {
+  return `schedule\n${reminderPrefix}${reminderID}|${new Date(dueAtMs).toISOString()}`;
+}
+
+// A fire or skip of a one-time reminder covers only its one slot, from the schedule source.
+function isSlotFact(fact: FireFact, definitionID: string, slot: string): boolean {
+  return (
+    fact.source === 'schedule' &&
+    fact.dedupeKey === `${definitionID}|${slot}` &&
+    fact.scheduledFor.length === 1 &&
+    fact.scheduledFor.every((scheduled) => Date.parse(scheduled) === Date.parse(slot))
+  );
+}
+
+function buildReminderText(version: V1VersionRow): string {
+  const note = version.note.trim();
+
+  return note === '' || note === version.name.trim() ? version.name : `${version.name}\n\n${note}`;
+}
+
+function addExcluded(
+  excluded: Map<string, Excluded>,
+  table: string,
+  reason: string,
+  rows: number,
+): void {
+  const id = `${table}\n${reason}`;
+
+  excluded.set(id, { table, reason, rows: (excluded.get(id)?.rows ?? 0) + rows });
+}
+
+function collectDefinitionRefusals(
+  definition: V1DefinitionRow,
+  rows: ReadonlyMap<string, V1ReminderRow>,
+): readonly Refusal[] {
+  const id = definition.definition_id;
+
+  if (id.startsWith(reminderPrefix)) {
+    return rows.has(id.slice(reminderPrefix.length))
+      ? []
+      : [
+          {
+            code: 'reminder-state-inconsistent',
+            detail: `trigger definition ${id} names no reminder.`,
+          },
+        ];
+  }
+
+  return definition.definition_hash === null
+    ? []
+    : [
+        {
+          code: 'trigger-unsupported',
+          detail: `trigger definition ${id} is still armed, and this version imports no task schedules. Remove its trigger in v1, stop v1 and import again.`,
+        },
+      ];
+}
+
+function pickKeyReason(key: string, spentKeys: ReadonlySet<string>): string {
+  if (spentKeys.has(key)) {
+    return 'the fire key of an imported spent reminder; the reminder imports as delivered or cancelled';
+  }
+
+  const dedupeKey = key.slice(key.indexOf('\n') + 1);
+
+  return dedupeKey.startsWith(reminderPrefix)
+    ? 'the fire key of a left-out reminder; its records stay in imported history'
+    : 'the fire key of a task or mail trigger; its records stay in imported history';
+}
