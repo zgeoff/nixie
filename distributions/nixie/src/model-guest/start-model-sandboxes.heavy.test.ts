@@ -301,7 +301,7 @@ test('it streams an answer whose provider stream goes quiet for longer than 10 s
         controller.enqueue(new TextEncoder().encode(text.slice(0, split)));
 
         // the silence itself is the case under test, so it runs on the real clock
-        await systemClock.sleep(11_000);
+        await systemClock.sleep(15_000);
 
         controller.enqueue(new TextEncoder().encode(text.slice(split)));
         controller.close();
@@ -315,7 +315,7 @@ test('it streams an answer whose provider stream goes quiet for longer than 10 s
   const events = await ctx.readEvents(() => models.startGuest('session-garden'), 'Slowly?');
 
   expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'end' });
-}, 40_000);
+}, 45_000);
 
 test('it fails the request when the provider answers with an error, through the same route', async () => {
   const api = buildScriptedFetch([
