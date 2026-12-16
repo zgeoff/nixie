@@ -16,7 +16,7 @@ import { buildReadHold } from '@heynixie/model-loop';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
-import { buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
+import { NIXIE_TOOL_NAMES, buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
 import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
 import { readNixiePrompt } from './instructions/read-nixie-prompt.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
@@ -69,7 +69,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   const prompt =
     deps.model === undefined
       ? null
-      : await readNixiePrompt(config.definitionsDir, config.ownerName);
+      : await readNixiePrompt(config.definitionsDir, config.ownerName, NIXIE_TOOL_NAMES);
 
   if (prompt?.kind === 'refused') {
     return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
@@ -118,6 +118,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
           : { assistant: { model: deps.model, system: prompt.system, host } }),
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
         ...(ownerID === null ? {} : { ownerID }),
+        ...(prompt === null ? {} : { skills: prompt.skills }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
@@ -135,9 +136,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     ...started,
     client: (actor, context) => started.client(actor, readGrant(actor.role), context),
     url: null,
-    warnings: (prompt?.warnings ?? []).map(
-      (warning) => `definitions: ${warning.path}: ${warning.reason}`,
-    ),
+    warnings: (prompt?.warnings ?? []).map((warning) => `definitions: ${warning}`),
   };
 
   if (config.serve === undefined || token === null) {
@@ -215,6 +214,10 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
         : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
+    callSkillsList: () =>
+      bound.running === null || bound.assistant === null
+        ? Promise.resolve(stopped)
+        : bound.running.client(bound.assistant, ['skills.list']).call('skills.list', {}),
     readAssistantID: () => bound.assistant?.actorID ?? null,
     writeUpdate: (update) => {
       bound.api?.writeUpdate(update);

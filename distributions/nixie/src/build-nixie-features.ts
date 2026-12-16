@@ -7,8 +7,11 @@ import type { ModelProvider, ReadHold, WriteUpdate } from '@heynixie/model-loop'
 import { notebook } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
+import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
+import type { Skill, SkillsListOutput } from '@heynixie/skills';
 import { TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
-import { buildConversationThread } from './build-conversation-thread.ts';
+import { TIME_TOOL_SPECS, time } from '@heynixie/time';
+import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import type { ReadMessages } from './build-conversation-thread.ts';
 import type { Effect } from './rules/types.ts';
 
@@ -25,6 +28,7 @@ export interface NixieHostPorts {
   readonly dispatchFor: (operations: readonly string[], context?: CallContext) => AssistantDispatch;
   readonly readMessages: ReadMessages;
   readonly callContext: (input: ContextInput) => Promise<CallResult<ContextOutput>>;
+  readonly callSkillsList: () => Promise<CallResult<SkillsListOutput>>;
   readonly readAssistantID: () => string | null;
 
   // Hands each streamed part of a model turn to the clients that follow the live stream.
@@ -59,13 +63,23 @@ export interface NixieFeaturePorts {
   // The IANA zone a task schedule set in the owner's zone reads in. UTC when left out.
   readonly ownerZone?: string;
 
+  // The conversation's skills from the owner's definitions folder. None when left out.
+  readonly skills?: readonly Skill[];
+
   // The owner's actor ID, so a job's idle window reads when the owner last spoke from the first
   // worker pass, model or not. Left out only for install and import, which run no worker.
   readonly ownerID?: string;
 }
 
-// The tools a task may be given: what the assistant may do itself, but no further tasks.
-const TASK_HELD_TOOLS = [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS];
+// The tools a task may be given: what the assistant may do itself, but no further tasks, and no
+// skills, whose gate guards the conversation only.
+const TASK_HELD_TOOLS = [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TIME_TOOL_SPECS];
+
+// Every tool the conversation's model is offered.
+const NIXIE_TOOL_SPECS = [...TASK_HELD_TOOLS, ...TASK_TOOL_SPECS, ...SKILLS_TOOL_SPECS];
+
+// The tools by name, which a skill's covered tools match.
+export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);
 
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.
@@ -104,8 +118,19 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
           ],
           pools: [delegating.pool],
           system: assistant.system,
-          tools: [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TASK_TOOL_SPECS],
-          context: [memoryContext({ callContext: assistant.host.callContext })],
+          tools: NIXIE_TOOL_SPECS,
+          context: [
+            memoryContext({ callContext: assistant.host.callContext }),
+            skillsContext({
+              callList: assistant.host.callSkillsList,
+              conversationThreadID: CONVERSATION_THREAD_ID,
+              contextWindow: assistant.model.contextWindow,
+            }),
+          ],
+          gate: skillsGate({
+            callList: assistant.host.callSkillsList,
+            conversationThreadID: CONVERSATION_THREAD_ID,
+          }),
           onUpdate: assistant.host.writeUpdate,
           settings: { contextWindow: assistant.model.contextWindow },
           readHold: assistant.host.readHold,
@@ -121,6 +146,8 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
       ...(ports.encoder === undefined ? {} : { encoder: ports.encoder }),
     }),
     delegating,
+    time({ ownerZone: ports.ownerZone ?? 'UTC' }),
+    skills({ skills: ports.skills ?? [], tools: NIXIE_TOOL_NAMES }),
     loop,
   ] as const;
 }
@@ -207,6 +234,12 @@ export const nixieGrants = Object.freeze({
     'tasks.unschedule',
     'tasks.message',
     'tasks.send',
+    'time.now',
+    'skills.read',
+    'skills.list',
+    'skills.write',
+    'skills.edit',
+    'skills.retire',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations)[]>>;
 
@@ -250,4 +283,10 @@ export const nixieAssistantEffects = Object.freeze({
   'tasks.unschedule': ['schedule'],
   'tasks.message': ['write'],
   'tasks.send': ['write'],
+  'time.now': ['read'],
+  'skills.read': ['read'],
+  'skills.list': ['read'],
+  'skills.write': ['write'],
+  'skills.edit': ['write'],
+  'skills.retire': ['write'],
 } as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;

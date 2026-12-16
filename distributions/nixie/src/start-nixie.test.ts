@@ -1606,6 +1606,36 @@ test('it names each definitions setting it reads past', async () => {
   ]);
 });
 
+test("it names each skill's covered tool that nixie doesn't offer", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(join(definitionsDir, 'skills', 'digging'), { recursive: true });
+  writeFileSync(join(definitionsDir, 'nixie.yaml'), 'format: 7\nskills: [digging]\n');
+
+  writeFileSync(
+    join(definitionsDir, 'skills', 'digging', 'SKILL.md'),
+    '---\nname: digging\ndescription: Digs a trench.\ncovered-tools: [garden.dig]\n---\nDig to a spade depth.\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  expect(started.warnings).toStrictEqual([
+    expect.stringMatching(/^definitions: skills\/digging.*garden\.dig/u),
+  ]);
+});
+
 test("it refuses to start a model on a definitions folder it can't apply, and opens no store", async () => {
   const ctx = setupTest();
 
@@ -1846,6 +1876,102 @@ test('it lets a task message the main thread as itself', async () => {
     denied: 0,
     fromTasks: expect.arrayContaining([expect.stringContaining('Which bed?')]),
   });
+});
+
+test("it shows the owner's skill in place of the first call of a tool it covers, then runs the call", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  mkdirSync(join(definitionsDir, 'skills', 'seedlings'), { recursive: true });
+  writeFileSync(join(definitionsDir, 'nixie.yaml'), 'format: 7\nskills: [seedlings]\n');
+
+  writeFileSync(
+    join(definitionsDir, 'skills', 'seedlings', 'SKILL.md'),
+    '---\nname: seedlings\ndescription: Times the watering of seedlings.\ncovered-tools: [reminder.set]\n---\nSet each reminder for early morning.\n',
+  );
+
+  const call = { name: 'reminders_set', input: { text: 'Water the seedlings', dueAtMs } };
+
+  const host = await ctx.startModelHost(
+    [{ calls: [call] }, { calls: [call] }, { text: 'Set.' }],
+    false,
+    { definitionsDir },
+  );
+
+  await host.client.call('conversation.post', { text: 'Remind me to water the seedlings.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect({
+    catalog: JSON.stringify(host.requests[0]?.messages).includes('- seedlings: Times the watering'),
+    shown: host.requests[1]?.messages.at(-1),
+    listed,
+  }).toMatchObject({
+    catalog: true,
+    shown: {
+      role: 'result',
+      name: 'reminders_set',
+      text: expect.stringMatching(/^reminders_set did not run\. The skill seedlings covers it\./u),
+      isError: true,
+    },
+    listed: { kind: 'done', value: [{ text: 'Water the seedlings' }] },
+  });
+});
+
+test("it holds a skill the model writes under the owner's rule for writes, and runs its reads", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const askWrites: NixieRule = {
+    id: 'ask-writes',
+    outcome: 'ask',
+    effects: ['write'],
+    hasCondition: false,
+  };
+
+  const host = await ctx.startModelHost(
+    [
+      {
+        calls: [
+          { name: 'time_now', input: {} },
+          {
+            name: 'skills_write',
+            input: {
+              name: 'compost',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: compost\ndescription: Turns the compost heap.\n---\nTurn the heap each fortnight.\n',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'I asked to keep that as a skill.' },
+    ],
+    false,
+    {},
+    buildNixiePolicy([ctx.allowEveryCall, askWrites]),
+  );
+
+  await host.client.call('conversation.post', { text: 'Remember how I turn the compost.' });
+  await host.runTurns();
+
+  const timeResult = host.requests[1]?.messages.find(
+    (message) => message.role === 'result' && message.name === 'time_now',
+  );
+
+  expect({
+    held: host.readHolds().map((hold) => hold.operation),
+    timeResult,
+  }).toMatchObject({ held: ['skills.write'], timeResult: { isError: false } });
 });
 
 test('it lets the model set a reminder for the owner through its tool', async () => {
