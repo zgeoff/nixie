@@ -13,8 +13,12 @@ export interface ImpSandboxContext {
   readonly spec: SandboxSpec;
 }
 
+interface DestroyState {
+  done: Promise<void> | null;
+}
+
 export function buildImpSandbox(ctx: ImpSandboxContext): Sandbox {
-  const destroying: { done: Promise<void> | null } = { done: null };
+  const destroying: DestroyState = { done: null };
 
   return {
     id: ctx.id,
@@ -35,8 +39,11 @@ export function buildImpSandbox(ctx: ImpSandboxContext): Sandbox {
 
       return ctx.spec.toolRoute ? { url: `http://127.0.0.1:${String(ctx.guestToolPort)}` } : null;
     },
+
+    // Calls at once share one removal, and one that succeeded stays done; a failed one is
+    // forgotten, so the next call asks impd again.
     destroy: () => {
-      destroying.done ??= removeImpSandbox(ctx);
+      destroying.done ??= removeOrForget(ctx, destroying);
 
       return destroying.done;
     },
@@ -61,6 +68,15 @@ async function startImpProcess(ctx: ImpSandboxContext, command: ExecSpec): Promi
   }
 
   return toProcessIO(exec, ctx.killGraceMs);
+}
+
+async function removeOrForget(ctx: ImpSandboxContext, destroying: DestroyState): Promise<void> {
+  try {
+    await removeImpSandbox(ctx);
+  } catch (error) {
+    destroying.done = null;
+    throw error;
+  }
 }
 
 async function removeImpSandbox(ctx: ImpSandboxContext): Promise<void> {

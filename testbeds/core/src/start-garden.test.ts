@@ -1,6 +1,13 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { start } from '@heynixie/core';
-import type { CallContext, CallResult, Decision, Policy, Worker } from '@heynixie/core';
+import type {
+  CallContext,
+  CallResult,
+  Decision,
+  Policy,
+  PrepareScope,
+  Worker,
+} from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
@@ -21,6 +28,9 @@ import {
   readGardenFiles,
   readHoldTables,
   readSealedPayload,
+  requireDone,
+  requireHoldID,
+  sowGardenPacket,
   stageGardenImport,
   staleGardenProjections,
   startGarden,
@@ -50,6 +60,9 @@ function setupTest() {
     'garden.erase-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-prepared': () => ({ kind: 'allow' }),
+    'garden.copy-prepared': () => ({ kind: 'allow' }),
+    'garden.sow-with-photo': () => ({ kind: 'allow' }),
+    'garden.read-photo': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1866,6 +1879,147 @@ test('#call hands the run what prepare made, after the policy judged the input a
   expect(gate.crops).toStrictEqual(['leek']);
 });
 
+test('#call lets prepare read the store as the caller, with its client context', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+  const packetID = await sowGardenPacket(running, ctx.owner, 'kale');
+
+  const result = await running
+    .client(ctx.assistant, ['garden.copy-prepared'], { taskID: 'weekly-harvest' })
+    .call('garden.copy-prepared', { packetID });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: { crop: 'kale', readBy: ctx.assistant.actorID, context: { taskID: 'weekly-harvest' } },
+  });
+});
+
+test('#call answers failed when a prepare read returns a promise', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: {
+      copier: (scope) => {
+        void scope.read(() => Promise.resolve('later'));
+
+        return Promise.resolve();
+      },
+    },
+  });
+
+  const result = await running
+    .client(ctx.assistant, ['garden.copy-prepared'])
+    .call('garden.copy-prepared', { packetID: 'any-packet' });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    reason: 'the preparation failed: run synchronously: return a value, not a promise',
+  });
+});
+
+test('#call refuses a read through a prepare scope once its prepare has ended', async () => {
+  const ctx = setupTest();
+  const kept: PrepareScope[] = [];
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: {
+      copier: (scope) => {
+        kept.push(scope);
+
+        return Promise.resolve();
+      },
+    },
+  });
+
+  await running
+    .client(ctx.assistant, ['garden.copy-prepared'])
+    .call('garden.copy-prepared', { packetID: 'any-packet' });
+
+  expect(() => kept[0]?.read(() => 'late')).toThrow('read the store only while prepare runs');
+});
+
+test('#call lets a feature read an attachment of its own event', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, ['garden.sow-with-photo', 'garden.read-photo']);
+
+  const sown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+  const read = await gardener.call('garden.read-photo', requireDone(sown));
+
+  expect(read).toStrictEqual({ kind: 'done', value: { kind: 'present', text: 'photo of fennel' } });
+});
+
+test('#call reads an attachment of an erased event as erased', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, [
+    'garden.sow-with-photo',
+    'garden.read-photo',
+    'garden.erase',
+  ]);
+
+  const photoSown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+
+  const photo = requireDone(photoSown);
+
+  await gardener.call('garden.erase', { eventID: photo.eventID });
+
+  const read = await gardener.call('garden.read-photo', photo);
+
+  expect(read).toStrictEqual({ kind: 'done', value: { kind: 'erased' } });
+});
+
+test('#call fails a read of an attachment that belongs to another event', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, ['garden.sow-with-photo', 'garden.read-photo']);
+
+  const fennelSown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+
+  const fennel = requireDone(fennelSown);
+
+  const dillSown = await gardener.call('garden.sow-with-photo', { crop: 'dill' });
+
+  const dill = requireDone(dillSown);
+
+  const read = await gardener.call('garden.read-photo', {
+    eventID: fennel.eventID,
+    attachmentID: dill.attachmentID,
+  });
+
+  expect(read).toMatchObject({ kind: 'failed' });
+});
+
+test("#call fails a feature's read of an attachment of core's own event", async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'ask first' }) },
+  });
+
+  await running.client(ctx.assistant, ['garden.sow']).call('garden.sow', { crop: 'fennel' });
+
+  const held = running.history({}).find((event) => event.kind === 'core.held');
+
+  const read = await running
+    .client(ctx.owner, ['garden.read-photo'])
+    .call('garden.read-photo', { eventID: held?.eventID ?? 'none', attachmentID: 'none' });
+
+  expect(read).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining("this feature's own event"),
+  });
+});
+
 test('#call never prepares a call the policy denies', async () => {
   const ctx = setupTest();
   const gate = createPrepareGate();
@@ -2019,6 +2173,30 @@ test('#settle prepares an approved hold from its held input and runs it once', a
   expect(cropsBeforeApproval).toStrictEqual([]);
   expect(settled).toStrictEqual({ kind: 'done', value: { crop: 'leek seedlings' } });
   expect(running.holds()).toStrictEqual([]);
+});
+
+test('#settle prepares an approved hold as the actor that made it, with its client context', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.copy-prepared': () => ({ kind: 'hold', reason: 'the owner checks each copy' }),
+    },
+  });
+
+  const packetID = await sowGardenPacket(running, ctx.owner, 'chard');
+
+  const held = await running
+    .client(ctx.assistant, ['garden.copy-prepared'], { jobID: 'seed-swap' })
+    .call('garden.copy-prepared', { packetID });
+
+  const settled = await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(settled).toStrictEqual({
+    kind: 'done',
+    value: { crop: 'chard', readBy: ctx.assistant.actorID, context: { jobID: 'seed-swap' } },
+  });
 });
 
 test('#settle lets one of two approvals that both prepared run the hold', async () => {

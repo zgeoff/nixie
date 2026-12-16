@@ -32,6 +32,12 @@ export interface FakeImp {
   // a count the guest's memory.events holds, no such file, or a connection that drops mid-read
   memoryKills: number | 'missing' | 'lost';
   refuseImageAdd: boolean;
+
+  // how many imp removals to refuse before impd sees one, as a network blip would
+  removalsToRefuse: number;
+
+  // each name the adapter asked to remove, refused or not
+  readonly removals: string[];
 }
 
 type FakeState = Omit<FakeImp, 'port' | 'guestToolPort' | 'probeForward'> & {
@@ -63,6 +69,8 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
     imageAdds: [],
     memoryKills: 0,
     refuseImageAdd: false,
+    removalsToRefuse: 0,
+    removals: [],
     execImp: null,
   };
 
@@ -95,6 +103,17 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
       const guest = await impd.startGuest(input.name);
 
       guests.set(input.name, guest);
+    },
+    removeImp: (name) => {
+      state.removals.push(name);
+
+      if (state.removalsToRefuse > 0) {
+        state.removalsToRefuse -= 1;
+
+        return Promise.reject(new Error('the connection to impd dropped'));
+      }
+
+      return real.removeImp(name);
     },
     listImages: () => Promise.resolve([...state.images.values()]),
     addImage: (image) => {
