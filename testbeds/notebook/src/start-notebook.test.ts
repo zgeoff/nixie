@@ -1129,6 +1129,81 @@ test('it hides from the owner a link from an open note to an event of a private 
   expect(read).toMatchObject({ kind: 'found', note: { links: [], linkedFrom: [] } });
 });
 
+test('it hides from the owner a link to a version written while its note was private', async () => {
+  const ctx = await setupTest();
+
+  const draft = await ctx.asAssistant('notebook.write', {
+    title: 'Gift ideas',
+    body: 'A kite for the birthday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const cited = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === draft.noteID);
+
+  await ctx.asAssistant('notebook.edit', {
+    noteID: draft.noteID,
+    body: 'Ask about the weekend.',
+    isPrivate: false,
+  });
+
+  const open = await ctx.asAssistant('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+    reason: 'The kite plan.',
+  });
+
+  const read = await ctx.asOwner('notebook.read', { noteID: open.noteID });
+
+  expect(read).toMatchObject({ kind: 'found', note: { links: [], linkedFrom: [] } });
+});
+
+test('it refuses the owner a link to a version written while its note was private', async () => {
+  const ctx = await setupTest();
+
+  const draft = await ctx.asAssistant('notebook.write', {
+    title: 'Gift ideas',
+    body: 'A kite for the birthday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const cited = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === draft.noteID);
+
+  await ctx.asAssistant('notebook.edit', {
+    noteID: draft.noteID,
+    body: 'Ask about the weekend.',
+    isPrivate: false,
+  });
+
+  const open = await ctx.asOwner('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to' });
+});
+
 test('it refuses the owner a link to an event of a private note as if the event did not exist', async () => {
   const ctx = await setupTest();
 

@@ -81,7 +81,9 @@ export async function writeImport(
     records.map((record) => ({ record, read: readBack(sql, log, record) })),
   );
 
-  const mismatches: Mismatch[] = collectHistoryMismatches(checks);
+  const erasedByImporters = new Set(reports.flatMap((report) => report.erasedHistory ?? []));
+
+  const mismatches: Mismatch[] = collectHistoryMismatches(checks, erasedByImporters);
 
   for (const importer of importers) {
     const found = await importer.verify(checked.source, target);

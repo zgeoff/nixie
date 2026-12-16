@@ -12,11 +12,22 @@ export interface ReadBack {
 // Compares each record the import wrote with what the store read back, field by field.
 export function collectHistoryMismatches(
   checks: readonly { readonly record: ImportRecord; readonly read: ReadBack }[],
+  erasedByImporters: ReadonlySet<number> = new Set(),
 ): Mismatch[] {
-  return checks.flatMap((check) => collectRecordMismatches(check.record, check.read));
+  return checks.flatMap((check) =>
+    collectRecordMismatches(
+      check.record,
+      check.read,
+      check.record.seq !== undefined && erasedByImporters.has(check.record.seq),
+    ),
+  );
 }
 
-function collectRecordMismatches(record: ImportRecord, read: ReadBack): Mismatch[] {
+function collectRecordMismatches(
+  record: ImportRecord,
+  read: ReadBack,
+  isErasedByImporter: boolean,
+): Mismatch[] {
   const what = `event ${record.eventID} (v1 sequence ${String(record.seq)})`;
   const envelope = read.envelope;
 
@@ -45,6 +56,19 @@ function collectRecordMismatches(record: ImportRecord, read: ReadBack): Mismatch
     }
 
     if (read.attachments.length > 0 || envelope.attachments.length > 0) {
+      mismatches.push({ what, detail: 'an erased event keeps attachments' });
+    }
+
+    return mismatches;
+  }
+
+  // A feature importer erased this readable record, as v2's forget would have; it must stay erased.
+  if (isErasedByImporter) {
+    if (read.payload.kind !== 'erased') {
+      mismatches.push({ what, detail: 'an importer reported it erased, but it is not' });
+    }
+
+    if (read.attachments.some((got) => got.kind === 'present')) {
       mismatches.push({ what, detail: 'an erased event keeps attachments' });
     }
 

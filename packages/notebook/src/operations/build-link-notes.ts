@@ -6,6 +6,7 @@ import { isNoteVisible } from '../state/is-note-visible.ts';
 import type { LinkNotesInput, LinkNotesOutput, LinkTarget } from '../types.ts';
 import { hasPartOfPath } from './has-part-of-path.ts';
 import type { PartOfEdge } from './has-part-of-path.ts';
+import { isPrivateVersionEvent } from './is-private-version-event.ts';
 import { readEventNote } from './read-event-note.ts';
 import { readVisibleNote } from './read-visible-note.ts';
 
@@ -46,11 +47,15 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
         }
       }
 
-      const owner = to.kind === 'event' ? readEventNote(tx, to.eventID) : undefined;
+      const citedEventID = to.kind === 'event' ? to.eventID : undefined;
+      const owner = citedEventID === undefined ? undefined : readEventNote(tx, citedEventID);
 
       if (
+        citedEventID !== undefined &&
         owner !== undefined &&
-        (owner.state === 'forgotten' || !isNoteVisible(tx.actor.role, owner))
+        (owner.state === 'forgotten' ||
+          !isNoteVisible(tx.actor.role, owner) ||
+          (tx.actor.role !== 'assistant' && isPrivateVersionEvent(tx, citedEventID)))
       ) {
         return { kind: 'not-found', which: 'to' };
       }

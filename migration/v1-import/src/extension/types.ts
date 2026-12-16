@@ -52,6 +52,10 @@ export interface ImportReport {
     readonly rows: number;
     readonly reason: string;
   }[];
+
+  // The v1 sequences of readable records the importer erased, because v2's forget would have erased
+  // them. The history check expects each of these to read as erased.
+  readonly erasedHistory?: readonly number[];
 }
 
 export interface FeatureImporter {

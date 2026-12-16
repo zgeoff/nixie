@@ -277,6 +277,7 @@ test('it imports every note with no refusal or mismatch, and counts what it brou
         'notebook.links': 1,
         'notebook.readMarksDropped': 0,
       },
+      erasedHistory: [],
       excluded: [],
     },
     mismatches: [],

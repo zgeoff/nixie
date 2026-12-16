@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { StagedStore } from '../extension/types.ts';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
 import { buildV1Record } from '../test-utils/build-v1-record.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
@@ -119,6 +120,59 @@ test('it refuses a feature importer check and writes nothing', async () => {
   const outcome = await runImport(ctx.options, [refusing], createTestTarget());
 
   expect(outcome).toMatchObject({ kind: 'refused', code: 'synthetic-refusal' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it imports when a feature importer erases a readable record and reports it', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const erasing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: (_source: unknown, target: StagedStore) => {
+      target.transaction((sql, log) =>
+        log.erase(
+          sql,
+          { eventID: target.eventIDOf(2) },
+          { actorID: target.actors.systemID, atMs: 1_900_000_000_000 },
+        ),
+      );
+
+      return Promise.resolve({ counts: {}, excluded: [], erasedHistory: [2] });
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [erasing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'imported', head: 5 });
+});
+
+test('it refuses through verify when a feature importer erases a readable record it does not report', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const erasing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: (_source: unknown, target: StagedStore) => {
+      target.transaction((sql, log) =>
+        log.erase(
+          sql,
+          { eventID: target.eventIDOf(2) },
+          { actorID: target.actors.systemID, atMs: 1_900_000_000_000 },
+        ),
+      );
+
+      return Promise.resolve({ counts: {}, excluded: [] });
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [erasing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'verify-failed' });
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });
 

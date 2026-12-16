@@ -88,6 +88,7 @@ function runNotebookImport(source: V1Source, target: StagedStore): ImportReport 
       'notebook.readMarksDropped': plan.readMarksDropped,
     },
     excluded: plan.excluded,
+    erasedHistory: plan.historyToErase,
   };
 }
 
