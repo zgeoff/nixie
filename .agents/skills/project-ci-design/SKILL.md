@@ -38,6 +38,12 @@ metadata:
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
 
+- Keep the images job's image check in `distributions/nixie/src/image/`, where `ci-design` puts step
+  scripts under `scripts/<job>/`. The check seeds and reads a store through the distribution's own
+  API, and a root script that imported a package's source would cross a package boundary.
+
 ## Releases
 
 - Never add a release, publish or deploy job to `main.yml` without the user's agreement.
+- Keep the images job's pushes in the registry service that the job starts, which ends with the job.
+  It logs in nowhere, and holds no token that can write a package.

@@ -1,6 +1,6 @@
-# The repo's CI settings: the package scripts every pull request and every main run must pass. The
-# heavy lane runs on every pull request too, because it holds the proofs that each boundary rule
-# fails a real violation.
+# The repo's CI settings: the package scripts every pull request and every main run must pass, and
+# when each slow test of main.yml runs. The heavy lane runs on every pull request too, because it
+# holds the proofs that each boundary rule fails a real violation.
 timeout-minutes: 8
 scripts:
   - deadcode
@@ -10,3 +10,5 @@ scripts:
   - boundaries
   - test
   - test:heavy
+slow-tests:
+  images: always

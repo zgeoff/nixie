@@ -22,8 +22,11 @@
     },
     // a crash test starts the crashing delivery by its path
     "testbeds/scheduling": { "entry": ["src/run-crashing-delivery.ts"] },
-    // a heavy test starts the crash child by its path
-    "distributions/nixie": { "entry": ["src/test-utils/run-crash-child.ts"] },
+    // a heavy test starts the crash child by its path, and the image build runs the release build
+    // by its path
+    "distributions/nixie": {
+      "entry": ["src/test-utils/run-crash-child.ts", "src/release/run-release-build.ts"]
+    },
     // rig and chex load their configs by path
     ".": {
       "entry": ["rig.config.ts", "chex.config.ts"]

@@ -1,0 +1,56 @@
+import type { ImageObservations } from './types.ts';
+
+const installedLine = /^installed (?<id>[0-9a-f-]{36})$/mu;
+
+// Returns one line per expectation the image missed, and none when it met them all.
+export function collectImageFailures(seen: ImageObservations, reminderText: string): string[] {
+  const failures: string[] = [];
+  const installationID = installedLine.exec(seen.install.output)?.groups?.['id'];
+
+  if (seen.user !== '10001') {
+    failures.push(`the image runs as user ${seen.user}, not the nixie user 10001`);
+  }
+
+  if (seen.appFiles.join(',') !== 'main.js') {
+    failures.push(`/app holds ${seen.appFiles.join(', ')}, not the bundle main.js alone`);
+  }
+
+  if (seen.install.exitCode !== 0 || installationID === undefined) {
+    failures.push(`install exited ${seen.install.exitCode}: ${seen.install.output}`);
+  }
+
+  if (seen.reinstall.exitCode !== 1 || !seen.reinstall.output.startsWith('refused check:')) {
+    failures.push(`a second install was not refused: ${seen.reinstall.output}`);
+  }
+
+  for (const [name, run] of [
+    ['start', seen.start],
+    ['restart', seen.restart],
+  ] as const) {
+    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed store`;
+
+    if (run.exitCode !== 0 || !run.output.startsWith(expected)) {
+      failures.push(`${name} exited ${run.exitCode}, not 0 with the installed ID: ${run.output}`);
+    }
+  }
+
+  if (seen.wrongKey.exitCode !== 1 || !seen.wrongKey.output.includes('key-mismatched')) {
+    failures.push(`a start with another root key was not refused: ${seen.wrongKey.output}`);
+  }
+
+  if (seen.missingKey.exitCode !== 1 || !seen.missingKey.output.includes('missing-root')) {
+    failures.push(`a start with no root key was not refused: ${seen.missingKey.output}`);
+  }
+
+  if (seen.delivered.join('\n') !== reminderText) {
+    failures.push(`the image delivered [${seen.delivered.join(' | ')}], not the due reminder once`);
+  }
+
+  if (seen.deliveredAfterRestart.join('\n') !== reminderText) {
+    failures.push(
+      `after a restart the conversation holds [${seen.deliveredAfterRestart.join(' | ')}], not the reminder once`,
+    );
+  }
+
+  return failures;
+}
