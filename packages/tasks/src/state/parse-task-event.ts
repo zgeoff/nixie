@@ -2,6 +2,7 @@ import type { JsonObject, Parsed } from '@heynixie/core';
 import { isOneOf } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { TaskEvent, TaskState } from '../types.ts';
+import { parseJobEvent } from './parse-job-event.ts';
 
 const ENDED_STATES = [
   'done',
@@ -21,6 +22,7 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
       const nameDigest = fields['nameDigest'];
       const briefDigest = fields['briefDigest'];
       const tools = fields['tools'];
+      const jobID = fields['jobID'];
 
       if (typeof nameDigest !== 'string' || nameDigest === '') {
         return invalid(kind, 'nameDigest');
@@ -34,6 +36,10 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
         return invalid(kind, 'tools');
       }
 
+      if (jobID !== undefined && (typeof jobID !== 'string' || jobID === '')) {
+        return invalid(kind, 'jobID');
+      }
+
       return {
         kind: 'valid',
         input: {
@@ -42,6 +48,7 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
             nameDigest,
             briefDigest,
             tools: tools.filter((tool) => typeof tool === 'string'),
+            ...(jobID === undefined ? {} : { jobID }),
           },
         },
       };
@@ -73,7 +80,7 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
       kind: 'valid',
       input: { kind: named },
     }))
-    .otherwise(() => ({ kind: 'invalid', issue: `${kind} is not a tasks event` }));
+    .otherwise(() => parseJobEvent(kind, fields));
 }
 
 function invalid(kind: string, field: string): Parsed<TaskEvent> {

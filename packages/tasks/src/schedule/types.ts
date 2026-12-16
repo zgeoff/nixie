@@ -1,4 +1,4 @@
-export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export type ByDay = Weekday | { readonly day: Weekday; readonly nth?: number };
 
@@ -8,7 +8,7 @@ export interface Hours {
   readonly until: string;
 }
 
-export type Frequency = 'minutely' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+type Frequency = 'minutely' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 // Shaped after the recurrence rule of RFC 5545.
 export interface Repeat {
@@ -49,7 +49,7 @@ export type Schedule = RepeatSchedule | LegacySchedule;
 export type Trigger = { readonly at: string } | { readonly schedule: Schedule };
 
 // What a legacy schedule needs beyond its repeat, so it fires at the same times as in v1.
-export interface LegacyTraits {
+interface LegacyTraits {
   // minute schedules counted from the epoch, not from the start of a local day
   readonly isEpochAnchored: boolean;
 

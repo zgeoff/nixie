@@ -1,10 +1,11 @@
 import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/core';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
-import { TASK_EVENT_KINDS, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { P, match } from 'ts-pattern';
+import { JOB_SUBJECT_TYPE, TASK_EVENT_KINDS, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { applyJobEvent } from './apply-job-event.ts';
 import { parseTaskEvent } from './parse-task-event.ts';
 
-// Reads only the event and tasks_items, never the clock, so a rebuild gives the same rows. An event
+// Reads only the event and its own tables, never the clock, so a rebuild gives the same rows. An event
 // for a task whose tasks.started was erased finds no row and changes nothing.
 export const tasksProjection: Projection = {
   owner: 'tasks',
@@ -13,6 +14,7 @@ export const tasksProjection: Projection = {
   kinds: TASK_EVENT_KINDS,
   reset(sql) {
     sql.run('DELETE FROM tasks_items');
+    sql.run('DELETE FROM tasks_jobs');
   },
   apply(sql, event) {
     applyTaskEvent(sql, event);
@@ -33,9 +35,11 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
     .with({ kind: 'tasks.started' }, (started) => {
       sql.run(
         `INSERT INTO tasks_items
-          (task_id, started_event_id, name_digest, brief_digest, state, tools, created_at_ms, cleaned)
-          VALUES (?, ?, ?, ?, 'running', ?, ?, 0)`,
+          (task_id, job_id, started_event_id, name_digest, brief_digest, state, tools, created_at_ms,
+            cleaned)
+          VALUES (?, ?, ?, ?, ?, 'running', ?, ?, 0)`,
         taskID,
+        started.open.jobID ?? null,
         event.eventID,
         started.open.nameDigest,
         started.open.briefDigest,
@@ -70,11 +74,32 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
     .with({ kind: 'tasks.cleanup-due' }, () => {
       sql.run('UPDATE tasks_items SET cleaned = 0 WHERE task_id = ?', taskID);
     })
+    .with(
+      {
+        kind: P.union(
+          'tasks.scheduled',
+          'tasks.fired',
+          'tasks.skipped',
+          'tasks.waited',
+          'tasks.unscheduled',
+        ),
+      },
+      (job) => {
+        applyJobEvent(sql, event, job);
+      },
+    )
     .exhaustive();
 }
 
-// Task events are erased as a whole subject, which erases tasks.started and so the row.
+// Task and job events are erased as a whole subject, which erases tasks.started or tasks.scheduled
+// and so the row.
 function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
+  if (event.subject.type === JOB_SUBJECT_TYPE && event.kind === 'tasks.scheduled') {
+    sql.run('DELETE FROM tasks_jobs WHERE job_id = ?', event.subject.id);
+
+    return;
+  }
+
   if (event.subject.type !== TASK_SUBJECT_TYPE) {
     return;
   }

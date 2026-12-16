@@ -31,9 +31,12 @@ export interface TaskThreadPorts {
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
   const tools = ports.tools.filter((tool) => task.tools.includes(tool.name));
 
+  const context =
+    task.jobID === undefined ? { taskID: task.taskID } : { taskID: task.taskID, jobID: task.jobID };
+
   const taskDispatch = ports.dispatchFor(
     tools.map((tool) => tool.operation),
-    { taskID: task.taskID },
+    context,
   );
 
   return {

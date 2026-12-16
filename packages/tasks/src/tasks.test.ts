@@ -11,6 +11,9 @@ test('it refuses a tool list that lets a task start or steer a task', () => {
         // nothing to erase
       },
       tools: TASK_TOOL_SPECS,
+      timers: { at: () => ({ kind: 'set' }), cancel: () => ({ kind: 'cancelled' }) },
+      ownerZone: 'Australia/Sydney',
+      readLastOwnerMessageAtMs: () => null,
     }),
   ).toThrowWithMessage(RangeError, /tasks_start, tasks_list, tasks_stop/u);
 });

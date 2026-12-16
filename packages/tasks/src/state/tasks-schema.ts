@@ -1,7 +1,8 @@
 import type { Schema } from '@heynixie/core';
 
 // Released revisions never change. Add a new revision for each change. The table holds IDs, times,
-// keyed digests and state only: the name, the brief and each reply stay in their sealed events.
+// keyed digests, schedules and state only: the name, the brief and each reply stay in their sealed
+// events.
 export const TASKS_SCHEMA: Schema = {
   owner: 'tasks',
   revisions: [
@@ -10,6 +11,7 @@ export const TASKS_SCHEMA: Schema = {
       statements: [
         `CREATE TABLE tasks_items (
           task_id TEXT PRIMARY KEY,
+          job_id TEXT,
           started_event_id TEXT NOT NULL,
           name_digest TEXT NOT NULL,
           brief_digest TEXT NOT NULL,
@@ -23,6 +25,24 @@ export const TASKS_SCHEMA: Schema = {
         ) STRICT`,
         'CREATE INDEX tasks_items_state ON tasks_items (state, created_at_ms)',
         'CREATE INDEX tasks_items_repeat ON tasks_items (name_digest, brief_digest, state)',
+        'CREATE INDEX tasks_items_job ON tasks_items (job_id, state)',
+        `CREATE TABLE tasks_jobs (
+          job_id TEXT PRIMARY KEY,
+          scheduled_event_id TEXT NOT NULL,
+          name_digest TEXT NOT NULL,
+          brief_digest TEXT NOT NULL,
+          tools TEXT NOT NULL,
+          trigger TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('scheduled', 'unscheduled', 'spent')),
+          after_ms INTEGER NOT NULL,
+          next_fire_at_ms INTEGER,
+          armed_key TEXT,
+          fires INTEGER NOT NULL,
+          skips INTEGER NOT NULL,
+          last_task_id TEXT,
+          created_at_ms INTEGER NOT NULL
+        ) STRICT`,
+        'CREATE INDEX tasks_jobs_repeat ON tasks_jobs (name_digest, brief_digest, state)',
       ],
     },
   ],

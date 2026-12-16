@@ -7,6 +7,7 @@ const STATES = ['running', 'done', 'failed', 'interrupted', 'stopped'] as const;
 
 export function parseTaskRow(row: SqlRow): TaskRow {
   const taskID = row['task_id'];
+  const jobID = row['job_id'];
   const startedEventID = row['started_event_id'];
   const nameDigest = row['name_digest'];
   const briefDigest = row['brief_digest'];
@@ -18,6 +19,7 @@ export function parseTaskRow(row: SqlRow): TaskRow {
   const cleaned = row['cleaned'];
 
   invariant(typeof taskID === 'string', 'tasks_items.task_id is TEXT');
+  invariant(jobID === null || typeof jobID === 'string', 'tasks_items.job_id is TEXT');
   invariant(typeof startedEventID === 'string', 'tasks_items.started_event_id is TEXT');
   invariant(typeof nameDigest === 'string', 'tasks_items.name_digest is TEXT');
   invariant(typeof briefDigest === 'string', 'tasks_items.brief_digest is TEXT');
@@ -30,6 +32,7 @@ export function parseTaskRow(row: SqlRow): TaskRow {
 
   return {
     task_id: taskID,
+    job_id: jobID,
     started_event_id: startedEventID,
     name_digest: nameDigest,
     brief_digest: briefDigest,

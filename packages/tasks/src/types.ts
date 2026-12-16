@@ -9,6 +9,8 @@ import type {
   Worker,
   WriteTx,
 } from '@heynixie/core';
+import type { SkipReason } from './schedule/pick-due-fire.ts';
+import type { Trigger } from './schedule/types.ts';
 
 // Ports. Tasks declares each shape it needs; the distribution passes the model loop's matching
 // parts, the conversation's receiver and core's clients.
@@ -46,6 +48,37 @@ export type Deliver = (tx: WriteTx, item: DeliveryItem) => Received;
 
 // Erases the transcript the model loop keeps for one thread.
 export type EraseTranscript = (tx: WriteTx, threadID: string) => void;
+
+// Scheduling's timers, as the scheduling feature declares them. A key starts with the topic.
+interface TimerDraft {
+  readonly key: string;
+  readonly topic: string;
+  readonly dueAtMs: number;
+  readonly payload: JsonObject;
+}
+
+export interface Timers {
+  readonly at: (tx: WriteTx, timer: TimerDraft) => unknown;
+  readonly cancel: (tx: WriteTx, key: string) => unknown;
+}
+
+export interface Due {
+  readonly key: string;
+  readonly topic: string;
+  readonly dueAtMs: number;
+  readonly attempt: number;
+  readonly payload: JsonObject;
+}
+
+export type DueResult =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'retry'; readonly reason: string };
+
+type DueHandler = (tx: WriteTx, due: Due) => DueResult;
+
+// The time of the owner's newest message, or null when there is none. A v1 idle window measures
+// its quiet from it.
+export type ReadLastOwnerMessageAtMs = (tx: WriteTx) => number | null;
 
 // The model loop's thread shapes, which a task fills.
 
@@ -103,6 +136,12 @@ export interface TasksOptions {
   // The tools a task may be given. A start names some of them, or gets them all.
   readonly tools: readonly ToolSpec[];
 
+  readonly timers: Timers;
+
+  // The IANA zone a schedule whose zone is owner reads in.
+  readonly ownerZone: string;
+  readonly readLastOwnerMessageAtMs: ReadLastOwnerMessageAtMs;
+
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
   readonly cleanupEveryMs?: number;
@@ -129,6 +168,7 @@ export interface TaskView {
 
 export interface TaskRow {
   readonly task_id: string;
+  readonly job_id: string | null;
   readonly started_event_id: string;
   readonly name_digest: string;
   readonly brief_digest: string;
@@ -184,6 +224,9 @@ export type ForgetTaskOutput = { readonly kind: 'forgotten' } | { readonly kind:
 export interface RunnableTask {
   readonly taskID: string;
   readonly tools: readonly string[];
+
+  // The job whose fire started the task.
+  readonly jobID?: string;
 }
 
 export interface InboxInput {
@@ -195,11 +238,91 @@ export type InboxOutput =
   | { readonly kind: 'messages'; readonly messages: readonly ThreadMessage[] }
   | { readonly kind: 'ended' };
 
+// scheduled: its timer is armed. unscheduled: the owner or the assistant took it off. spent: no
+// slot is left, such as a one-shot that fired.
+export type JobState = 'scheduled' | 'unscheduled' | 'spent';
+
+export interface JobView {
+  readonly jobID: string;
+
+  // null once erased.
+  readonly name: string | null;
+  readonly trigger: Trigger;
+  readonly tools: readonly string[];
+  readonly state: JobState;
+  readonly nextFireAtMs: number | null;
+  readonly fires: number;
+  readonly skips: number;
+  readonly lastTaskID: string | null;
+  readonly createdAtMs: number;
+}
+
+export interface JobRow {
+  readonly job_id: string;
+  readonly scheduled_event_id: string;
+  readonly tools: string;
+  readonly trigger: string;
+  readonly state: JobState;
+  readonly after_ms: number;
+  readonly next_fire_at_ms: number | null;
+  readonly armed_key: string | null;
+  readonly fires: number;
+  readonly skips: number;
+  readonly last_task_id: string | null;
+  readonly created_at_ms: number;
+}
+
+// A start's name, brief and tools, with at for one time or schedule for a repeat.
+export type ScheduleTaskInput = StartTaskInput & Trigger;
+
+export type ScheduleTaskOutput =
+  | {
+      readonly kind: 'scheduled';
+      readonly jobID: string;
+      readonly tools: readonly string[];
+      readonly nextFireAtMs: number | null;
+
+      // true when a job with the same name and brief was already scheduled, and is returned.
+      readonly isRepeat: boolean;
+    }
+  | {
+      readonly kind: 'unknown-tools';
+      readonly unknown: readonly string[];
+      readonly available: readonly string[];
+    }
+  | {
+      readonly kind: 'refused';
+      readonly code: string;
+      readonly path: string;
+      readonly sentence: string;
+    }
+  | { readonly kind: 'in-the-past'; readonly nowMs: number };
+
+export interface ListJobsInput {
+  // scheduled (the default): jobs with a timer armed. all: every job.
+  readonly include?: 'scheduled' | 'all';
+}
+
+export interface JobIDInput {
+  readonly jobID: string;
+}
+
+export type UnscheduleJobOutput =
+  | { readonly kind: 'unscheduled' }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'ended'; readonly state: JobState };
+
+export type ForgetJobOutput = { readonly kind: 'forgotten' } | { readonly kind: 'not-found' };
+
 export interface TaskOperations {
   readonly 'tasks.start': Operation<StartTaskInput, StartTaskOutput>;
   readonly 'tasks.list': Operation<ListTasksInput, readonly TaskView[]>;
   readonly 'tasks.stop': Operation<TaskIDInput, StopTaskOutput>;
   readonly 'tasks.forget': Operation<TaskIDInput, ForgetTaskOutput>;
+  readonly 'tasks.schedule': Operation<ScheduleTaskInput, ScheduleTaskOutput>;
+  readonly 'tasks.jobs': Operation<ListJobsInput, readonly JobView[]>;
+  readonly 'tasks.unschedule': Operation<JobIDInput, UnscheduleJobOutput>;
+  readonly 'tasks.forget-job': Operation<JobIDInput, ForgetJobOutput>;
 
   // The model loop's reads, through the assistant's client.
   readonly 'tasks.runnable': Operation<Readonly<Record<string, never>>, readonly RunnableTask[]>;
@@ -210,16 +333,22 @@ export interface Tasks extends Feature<TaskOperations> {
   // The distribution passes it to the model loop's pools.
   readonly pool: ThreadPool;
   readonly workers: readonly Worker[];
+
+  // The distribution passes it to scheduling as the handler of the tasks topic.
+  readonly onDue: DueHandler;
 }
 
-// Events. Every event's subject is { type: 'task', id: taskID }. These payloads are the public
-// import surface: an importer appends them through the event log and the projection builds the
-// same rows a live install would.
+// Events, on the subject { type: 'task', id: taskID } or { type: 'task-job', id: jobID }. An
+// importer appends these payloads through the event log, and the projection builds the same rows
+// a live install would.
 
 export interface TaskStartedOpen {
   readonly nameDigest: string;
   readonly briefDigest: string;
   readonly tools: readonly string[];
+
+  // The job whose fire started the task. Its started event copies the job.
+  readonly jobID?: string;
 }
 
 export interface TaskStartedPayload {
@@ -240,6 +369,41 @@ export interface TaskEndedOpen {
   readonly state: Exclude<TaskState, 'running'>;
 }
 
+// The timer a job's event leaves armed: its key and due time, or null for none.
+export interface ArmedTimer {
+  readonly key: string | null;
+  readonly dueAtMs: number | null;
+}
+
+export interface JobScheduledOpen {
+  readonly nameDigest: string;
+  readonly briefDigest: string;
+  readonly tools: readonly string[];
+  readonly trigger: Trigger;
+
+  // Slots after this time are due.
+  readonly afterMs: number;
+  readonly armed: ArmedTimer;
+}
+
+export interface JobFiredOpen {
+  readonly slotMs: number;
+  readonly missedCount: number;
+  readonly taskID: string;
+  readonly armed: ArmedTimer;
+}
+
+export interface JobSkippedOpen {
+  readonly slotMs: number;
+  readonly missedCount: number;
+  readonly reason: SkipReason | 'still-running';
+  readonly armed: ArmedTimer;
+}
+
+export interface JobWaitedOpen {
+  readonly armed: ArmedTimer;
+}
+
 export type TaskEvent =
   | {
       readonly kind: 'tasks.started';
@@ -248,4 +412,9 @@ export type TaskEvent =
   | { readonly kind: 'tasks.replied'; readonly open: TaskRepliedOpen }
   | { readonly kind: 'tasks.ended'; readonly open: TaskEndedOpen }
   | { readonly kind: 'tasks.cleaned' }
-  | { readonly kind: 'tasks.cleanup-due' };
+  | { readonly kind: 'tasks.cleanup-due' }
+  | { readonly kind: 'tasks.scheduled'; readonly open: JobScheduledOpen }
+  | { readonly kind: 'tasks.fired'; readonly open: JobFiredOpen }
+  | { readonly kind: 'tasks.skipped'; readonly open: JobSkippedOpen }
+  | { readonly kind: 'tasks.waited'; readonly open: JobWaitedOpen }
+  | { readonly kind: 'tasks.unscheduled' };

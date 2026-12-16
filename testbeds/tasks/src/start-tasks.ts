@@ -24,9 +24,10 @@ import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { THREAD_SUBJECT_TYPE, modelLoop } from '@heynixie/model-loop';
 import type { LoopSettings, ModelProvider, ToolSpec, TranscriptEntry } from '@heynixie/model-loop';
+import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { TASK_SENDER, TASK_TOOL_SPECS, tasks, toThreadID } from '@heynixie/tasks';
-import type { TaskView } from '@heynixie/tasks';
+import type { JobView, ScheduleTaskOutput, TaskView, Trigger } from '@heynixie/tasks';
 import { buildConversationThread } from './build-conversation-thread.ts';
 
 export interface TasksHostOptions {
@@ -34,6 +35,9 @@ export interface TasksHostOptions {
   readonly provider: ModelProvider;
   readonly settings?: Partial<LoopSettings>;
   readonly slots?: number;
+
+  // The zone of a schedule whose zone is owner. Australia/Sydney when left out.
+  readonly ownerZone?: string;
 
   // The rule for notes.write. Allows every call when left out.
   readonly notesWriteRule?: Rule<{ readonly text: string }>;
@@ -64,6 +68,9 @@ const ASSISTANT_GRANT = [
   'tasks.stop',
   'tasks.runnable',
   'tasks.inbox',
+  'tasks.schedule',
+  'tasks.jobs',
+  'tasks.unschedule',
 ] as const;
 
 const OWNER_GRANT = [
@@ -74,8 +81,17 @@ const OWNER_GRANT = [
   'tasks.list',
   'tasks.stop',
   'tasks.forget',
+  'tasks.schedule',
+  'tasks.jobs',
+  'tasks.unschedule',
+  'tasks.forget-job',
   'loop.transcript',
 ] as const;
+
+interface JobTask {
+  readonly name: string;
+  readonly brief: string;
+}
 
 type HostFeatures = ReturnType<typeof buildFeatures>;
 
@@ -126,6 +142,11 @@ export async function startTasks(options: TasksHostOptions) {
     },
     readMessages: (): Promise<readonly ConversationMessage[]> => call('conversation.read', {}),
     readTasks: (): Promise<readonly TaskView[]> => call('tasks.list', { include: 'all' }),
+    scheduleTask: (task: JobTask, trigger: Trigger): Promise<ScheduleTaskOutput> =>
+      call('tasks.schedule', { ...task, ...trigger }),
+    readJobs: (): Promise<readonly JobView[]> => call('tasks.jobs', { include: 'all' }),
+    unscheduleJob: (jobID: string) => call('tasks.unschedule', { jobID }),
+    forgetJob: (jobID: string) => call('tasks.forget-job', { jobID }),
     readTaskTranscript: (taskID: string): Promise<readonly TranscriptEntry[]> =>
       call('loop.transcript', { threadID: toThreadID(taskID) }),
     readNotes: (): Promise<readonly string[]> => call('notes.list', {}),
@@ -134,11 +155,11 @@ export async function startTasks(options: TasksHostOptions) {
     forgetTask: (taskID: string) => call('tasks.forget', { taskID }),
     readHistory: (): readonly EventEnvelope[] => running.history({ limit: 1000 }),
 
-    // Moves the clock past each worker's interval, and waits for the passes.
-    runWorkers: async () => {
+    // Moves the clock past each worker's interval, or by the given time, and waits for the passes.
+    runWorkers: async (byMs = 1) => {
       await running.idle();
 
-      options.clock.advance(1);
+      options.clock.advance(byMs);
 
       await running.idle();
     },
@@ -153,8 +174,8 @@ export async function startTasks(options: TasksHostOptions) {
     },
 
     // Moves the clock without waiting, for a pass a test holds open.
-    advance: () => {
-      options.clock.advance(1);
+    advance: (byMs = 1) => {
+      options.clock.advance(byMs);
     },
     idle: () => running.idle(),
 
@@ -221,9 +242,22 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       tx.erase({ subject: { type: THREAD_SUBJECT_TYPE, id: threadID } });
     },
     tools: NOTE_TOOLS,
+    timers,
+    ownerZone: plan.ownerZone ?? 'Australia/Sydney',
+    readLastOwnerMessageAtMs: (tx) => {
+      const newest = tx.get(
+        `SELECT MAX(at_ms) AS at_ms FROM conversation_messages
+          WHERE author_kind = 'actor' AND author = ? AND forgotten = 0`,
+        actors?.owner.actorID ?? '',
+      )?.['at_ms'];
+
+      return typeof newest === 'number' ? newest : null;
+    },
     ...(plan.slots === undefined ? {} : { slots: plan.slots }),
     cleanupEveryMs: 60_000,
   });
+
+  const timing = scheduling({ handlers: { tasks: delegating.onDue }, everyMs: 1 });
 
   const loop = modelLoop({
     provider: plan.provider,
@@ -239,7 +273,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
 
-  return [inbox, buildNotes(), delegating, loop] as const;
+  return [inbox, buildNotes(), delegating, timing, loop] as const;
 }
 
 interface UntypedClient {
@@ -384,6 +418,10 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'tasks.forget': allow,
       'tasks.runnable': allow,
       'tasks.inbox': allow,
+      'tasks.schedule': allow,
+      'tasks.jobs': allow,
+      'tasks.unschedule': allow,
+      'tasks.forget-job': allow,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },

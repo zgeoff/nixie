@@ -10,7 +10,7 @@ import { makeBriefCheck } from './test-utils/make-brief-check.ts';
 
 async function setupTest(options: Partial<Omit<TasksHostOptions, 'clock' | 'provider'>> = {}) {
   const scripted = buildScriptedProvider();
-  const clock = manualClock(1000);
+  const clock = manualClock(Date.parse('2026-03-02T08:00:00+11:00'));
 
   const host = await startTasks({ clock, provider: scripted.provider, ...options });
 
@@ -487,4 +487,281 @@ test("it erases a forgotten task's brief, replies, report and transcript from th
     hasBrief: stored.includes('marmalade recipe from grandmother'),
     hasReport: stored.includes('Seville oranges'),
   }).toStrictEqual({ reports: [null], listed: [], texts: [], hasBrief: false, hasReport: false });
+});
+
+test('it returns the first run time of a daily job it schedules', async () => {
+  const ctx = await setupTest();
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Plants', brief: 'Check whether the fern needs water.' },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  expect(scheduled).toStrictEqual({
+    kind: 'scheduled',
+    jobID: expect.any(String),
+    tools: ['notes_write', 'notes_list'],
+    nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
+    isRepeat: false,
+  });
+});
+
+test('it refuses a repeat that runs less than 5 minutes apart, and schedules nothing', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.host.scheduleTask(
+    { name: 'Kettle', brief: 'Ask whether the kettle boiled.' },
+    {
+      schedule: {
+        repeat: { frequency: 'daily', at: ['09:00', '09:02'] },
+        zone: 'owner',
+        catchUp: 'once',
+      },
+    },
+  );
+
+  const jobs = await ctx.host.readJobs();
+
+  expect({ refused, jobs }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      code: 'MIN_GAP',
+      path: expect.any(String),
+      sentence: expect.any(String),
+    },
+    jobs: [],
+  });
+});
+
+test('it starts a task at the time of a one-time job, reports it, and ends the job', async () => {
+  const brief = 'Remind me which bins go out tonight.';
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'The green bin goes out tonight.', when: makeBriefCheck(brief) },
+    { text: 'Noted.', when: isConversationRequest },
+  );
+
+  await ctx.host.scheduleTask({ name: 'Bins', brief }, { at: '2026-03-02T09:00:00+11:00' });
+  await ctx.host.runWorkers(3_600_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const reports = await ctx.readTaskReports();
+  const jobs = await ctx.host.readJobs();
+
+  expect({ reports, jobs }).toStrictEqual({
+    reports: ['Report from the task "Bins":\n\nThe green bin goes out tonight.'],
+    jobs: [
+      {
+        jobID: expect.any(String),
+        name: 'Bins',
+        trigger: { at: '2026-03-02T09:00:00+11:00' },
+        tools: ['notes_write', 'notes_list'],
+        state: 'spent',
+        nextFireAtMs: null,
+        fires: 1,
+        skips: 0,
+        lastTaskID: expect.any(String),
+        createdAtMs: Date.parse('2026-03-02T08:00:00+11:00'),
+      },
+    ],
+  });
+});
+
+test('it starts a task when a daily job comes due, and arms the next day', async () => {
+  const brief = 'Check whether the fern needs water.';
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'The fern is fine.', when: makeBriefCheck(brief) },
+    { text: 'Good.', when: isConversationRequest },
+  );
+
+  await ctx.host.scheduleTask(
+    { name: 'Fern', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  await ctx.host.runWorkers(3_600_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const tasks = await ctx.host.readTasks();
+  const [job] = await ctx.host.readJobs();
+
+  expect({ tasks: tasks.map((task) => [task.name, task.state]), job }).toStrictEqual({
+    tasks: [['Fern', 'done']],
+    job: {
+      jobID: expect.any(String),
+      name: 'Fern',
+      trigger: {
+        schedule: {
+          repeat: { frequency: 'daily', at: ['09:00'], starts: '2026-03-02' },
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+      tools: ['notes_write', 'notes_list'],
+      state: 'scheduled',
+      nextFireAtMs: Date.parse('2026-03-03T09:00:00+11:00'),
+      fires: 1,
+      skips: 0,
+      lastTaskID: tasks[0]?.taskID ?? 'no task',
+      createdAtMs: Date.parse('2026-03-02T08:00:00+11:00'),
+    },
+  });
+});
+
+test('it skips a run of a job while its last run still works, and arms the run after', async () => {
+  const brief = 'Read the gas meter.';
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Still reading.', gate: gate.promise, when: makeBriefCheck(brief) });
+
+  await ctx.host.scheduleTask(
+    { name: 'Meter', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  ctx.host.advance(3_600_000);
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  ctx.host.advance(86_400_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const jobs = await ctx.host.readJobs();
+
+    expect(jobs[0]?.skips).toBe(1);
+  });
+
+  const [job] = await ctx.host.readJobs();
+
+  expect({ fires: job?.fires, skips: job?.skips, nextFireAtMs: job?.nextFireAtMs }).toStrictEqual({
+    fires: 1,
+    skips: 1,
+    nextFireAtMs: Date.parse('2026-03-04T09:00:00+11:00'),
+  });
+});
+
+test('it starts no run of a job taken off its schedule', async () => {
+  const ctx = await setupTest();
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Post', brief: 'Check the letterbox for a parcel.' },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  const jobID = scheduled.kind === 'scheduled' ? scheduled.jobID : 'no job';
+
+  await ctx.host.unscheduleJob(jobID);
+  await ctx.host.runWorkers(3_600_000);
+  await ctx.host.runWorkers();
+
+  const tasks = await ctx.host.readTasks();
+  const [job] = await ctx.host.readJobs();
+
+  expect({ tasks, state: job?.state, nextFireAtMs: job?.nextFireAtMs }).toStrictEqual({
+    tasks: [],
+    state: 'unscheduled',
+    nextFireAtMs: null,
+  });
+});
+
+test('it names the job in the context of each call its run makes', async () => {
+  const brief = 'Write down the milk order.';
+
+  const ctx = await setupTest({
+    notesWriteRule: (call) =>
+      call.context.jobID === undefined
+        ? { kind: 'allow' }
+        : { kind: 'hold', reason: 'the owner reads what a scheduled task writes' },
+  });
+
+  ctx.script(
+    {
+      calls: [{ name: 'notes_write', input: { text: 'two litres' } }],
+      when: makeBriefCheck(brief),
+    },
+    { text: 'The note waits for you.', when: makeBriefCheck(brief) },
+    { text: 'Done.', when: isConversationRequest },
+  );
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Milk', brief },
+    { at: '2026-03-02T09:00:00+11:00' },
+  );
+
+  await ctx.host.runWorkers(3_600_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const [task] = await ctx.host.readTasks();
+
+  const holds = ctx.host.readHolds();
+
+  expect(holds).toStrictEqual([
+    {
+      holdID: expect.any(String),
+      actor: expect.anything(),
+      operation: 'notes.write',
+      input: { text: 'two litres' },
+      reason: 'the owner reads what a scheduled task writes',
+      atMs: expect.any(Number),
+      context: {
+        taskID: task?.taskID ?? 'no task',
+        jobID: scheduled.kind === 'scheduled' ? scheduled.jobID : 'no job',
+      },
+    },
+  ]);
+});
+
+test("it erases a forgotten job's brief and the words of each run from the store", async () => {
+  const brief = 'Find the plumber who fixed the tap in spring.';
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Harbour Plumbing fixed the tap.', when: makeBriefCheck(brief) },
+    { text: 'Thanks.', when: isConversationRequest },
+  );
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Plumber', brief },
+    { at: '2026-03-02T09:00:00+11:00' },
+  );
+
+  await ctx.host.runWorkers(3_600_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const jobID = scheduled.kind === 'scheduled' ? scheduled.jobID : 'no job';
+
+  await ctx.host.forgetJob(jobID);
+  await ctx.host.runWorkers();
+
+  const reports = await ctx.readTaskReports();
+  const jobs = await ctx.host.readJobs();
+  const tasks = await ctx.host.readTasks();
+
+  const stored = ctx.host.readStoreText();
+
+  expect({
+    reports,
+    jobs,
+    tasks,
+    hasBrief: stored.includes('plumber who fixed the tap'),
+    hasReport: stored.includes('Harbour Plumbing'),
+  }).toStrictEqual({ reports: [null], jobs: [], tasks: [], hasBrief: false, hasReport: false });
 });
