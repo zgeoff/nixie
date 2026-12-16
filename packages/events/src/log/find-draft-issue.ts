@@ -1,0 +1,116 @@
+import type { AppendDraft, JsonObject, JsonValue, Ref } from '../types.ts';
+
+// The owner segment follows the feature name rule. Later segments may carry hyphens and
+// underscores, such as an imported kind kept close to its source name.
+const KIND_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z0-9_-]+)+$/u;
+
+// Returns what is wrong with a draft, or undefined when it can be written.
+export function findDraftIssue(draft: AppendDraft): string | undefined {
+  if (!isText(draft.eventID)) {
+    return 'set eventID to a non-empty string';
+  }
+
+  if (!Number.isSafeInteger(draft.atMs)) {
+    return 'set atMs to whole milliseconds since 1970-01-01T00:00Z';
+  }
+
+  if (!isText(draft.actorID)) {
+    return 'set actorID to a non-empty string';
+  }
+
+  if (typeof draft.kind !== 'string' || !KIND_PATTERN.test(draft.kind)) {
+    return `set kind to <owner>.<name>, matching ${KIND_PATTERN.source}`;
+  }
+
+  if (!isRef(draft.subject)) {
+    return 'set subject to { type, id }, both non-empty strings';
+  }
+
+  const references: unknown = draft.references ?? [];
+
+  if (!Array.isArray(references) || ![...references].every((reference) => isReference(reference))) {
+    return 'give each reference a non-empty role and a target { type, id }';
+  }
+
+  if (!isJsonObject(draft.payload)) {
+    return 'set payload to a plain JSON object';
+  }
+
+  if (draft.open !== undefined && !isJsonObject(draft.open)) {
+    return 'set open to a plain JSON object';
+  }
+
+  return findAttachmentIssue(draft);
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value !== '';
+}
+
+function isRef(value: unknown): value is Ref {
+  return isPlainObject(value) && isText(value['type']) && isText(value['id']);
+}
+
+export function isJsonObject(value: unknown): value is JsonObject {
+  return isPlainObject(value) && Object.values(value).every((item) => isJsonValue(item));
+}
+
+function isJsonValue(value: unknown): value is JsonValue {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') {
+    return true;
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+
+  if (Array.isArray(value)) {
+    return [...value].every((item) => isJsonValue(item));
+  }
+
+  return isJsonObject(value);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isReference(value: unknown): boolean {
+  return isPlainObject(value) && isText(value['role']) && isRef(value['target']);
+}
+
+function findAttachmentIssue(draft: AppendDraft): string | undefined {
+  const attachmentIDs = new Set<string>();
+
+  const attachments: unknown = draft.attachments ?? [];
+
+  if (!Array.isArray(attachments)) {
+    return 'give each attachment a non-empty attachmentID and its bytes as a Uint8Array';
+  }
+
+  for (const attachment of draft.attachments ?? []) {
+    const value: unknown = attachment;
+
+    if (
+      !isPlainObject(value) ||
+      !isText(attachment.attachmentID) ||
+      !(attachment.bytes instanceof Uint8Array)
+    ) {
+      return 'give each attachment a non-empty attachmentID and its bytes as a Uint8Array';
+    }
+
+    if (attachmentIDs.has(attachment.attachmentID)) {
+      return `attachment ${attachment.attachmentID} appears twice`;
+    }
+
+    attachmentIDs.add(attachment.attachmentID);
+  }
+
+  return undefined;
+}
