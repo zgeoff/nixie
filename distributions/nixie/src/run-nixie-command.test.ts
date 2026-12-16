@@ -55,6 +55,6 @@ test('it refuses a second install of the same store with exit code 1', async () 
 
   expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    last: expect.stringMatching(/^refused already-installed/u),
+    last: expect.stringMatching(/^refused check: a file is already at /u),
   });
 });
