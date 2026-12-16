@@ -1,4 +1,4 @@
-export interface PromptOwner {
+interface PromptOwner {
   readonly name: string;
 }
 
@@ -30,7 +30,7 @@ export interface PromptContexts {
 
 export type PromptID = keyof PromptContexts;
 
-export interface PromptPart<Context> {
+interface PromptPart<Context> {
   readonly text: string;
   readonly suffix?: string;
 
