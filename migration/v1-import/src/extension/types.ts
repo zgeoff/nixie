@@ -24,7 +24,7 @@ export interface V1Source {
 
 // missing: the key is gone from v1's key store, as a finished forget leaves it. unreadable: the key
 // does not open the value, or the value is damaged.
-export type V1Opened =
+type V1Opened =
   | { readonly kind: 'open'; readonly bytes: Uint8Array }
   | { readonly kind: 'missing' }
   | { readonly kind: 'unreadable' };
