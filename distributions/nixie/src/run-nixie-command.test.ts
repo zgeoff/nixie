@@ -21,7 +21,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE, and NIXIE_CODE_IMAGE, pinned by its digest, lets the model run code; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {
@@ -79,7 +79,7 @@ test('it refuses a known command followed by another argument with the usage lin
   });
 });
 
-test('it refuses to run a model until the client shows notices and tasks, reaching no impd and opening no store', async () => {
+test('it refuses a model whose impd token file is missing, naming the settings to check, and opens no store', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['start'], Promise.resolve(), {
@@ -101,9 +101,27 @@ test('it refuses to run a model until the client shows notices and tasks, reachi
   }).toStrictEqual({
     code: 1,
     lines: [
-      'refused model: nixie runs no model until the owner can see and undo what it remembers, and see its tasks, in the client; unset NIXIE_MODEL_API to start nixie without a model',
+      NO_RULES_WARNING,
+      expect.stringMatching(
+        /^refused model: .*impd-token.*; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model$/u,
+      ),
     ],
     isStoreMade: false,
+  });
+});
+
+test('it refuses NIXIE_CODE_IMAGE without a model, with the usage line', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start'], Promise.resolve(), {
+    NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: [
+      `${ctx.usage}; NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE`,
+    ],
   });
 });
 

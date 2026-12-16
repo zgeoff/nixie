@@ -14,6 +14,10 @@ export interface NixieModelSettings {
 
   // the sandbox image the guests run in, pinned by its digest, with Bun on its PATH
   readonly image: string;
+
+  // the sandbox image the model's code runs in, pinned by its digest; null offers the model no code
+  // tools
+  readonly codeImage: string | null;
 }
 
 export type PickedModelSettings =
@@ -35,14 +39,21 @@ const REQUIRED = [
 ] as const;
 
 // Reads the model's settings from the operator's environment. NIXIE_MODEL_API turns the model on,
-// and every other setting it needs must then be set. A refusal names the setting and never repeats a
-// value. An empty value means unset, as in v1.
+// and every other setting it needs must then be set. A refusal names the setting and never repeats
+// a value. An empty value means unset, as in v1.
 export function pickModelSettings(env: Env): PickedModelSettings {
   const setting = (name: string) => (env[name] === '' ? undefined : env[name]);
   const api = setting('NIXIE_MODEL_API');
+  const codeImage = setting('NIXIE_CODE_IMAGE') ?? null;
 
   if (api === undefined) {
-    return { kind: 'none' };
+    return codeImage === null
+      ? { kind: 'none' }
+      : {
+          kind: 'invalid',
+          issue:
+            "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
+        };
   }
 
   const missing = REQUIRED.filter((name) => setting(name) === undefined);
@@ -84,6 +95,7 @@ export function pickModelSettings(env: Env): PickedModelSettings {
       impdURL: String(setting('NIXIE_IMPD_URL')),
       impdTokenPath: String(setting('NIXIE_IMPD_TOKEN_PATH')),
       image: String(setting('NIXIE_MODEL_IMAGE')),
+      codeImage,
     },
   };
 }

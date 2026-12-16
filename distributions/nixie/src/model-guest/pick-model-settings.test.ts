@@ -45,8 +45,31 @@ test('it reads every model setting, with the key and the token left in their fil
       impdURL: 'http://127.0.0.1:7070',
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
+      codeImage: null,
     },
   });
+});
+
+test('it reads the code image a model runs its code in', () => {
+  const full = setupTest().full;
+  const picked = pickModelSettings({ ...full, NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` });
+  const codeImage = picked.kind === 'set' ? picked.settings.codeImage : null;
+
+  expect(codeImage).toBe(`code@sha256:${'b'.repeat(64)}`);
+});
+
+test('it refuses a code image with no model, and runs none for an empty one', () => {
+  expect([
+    pickModelSettings({ NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` }),
+    pickModelSettings({ NIXIE_CODE_IMAGE: '' }),
+  ]).toStrictEqual([
+    {
+      kind: 'invalid',
+      issue:
+        "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_CODE_IMAGE",
+    },
+    { kind: 'none' },
+  ]);
 });
 
 test.each([

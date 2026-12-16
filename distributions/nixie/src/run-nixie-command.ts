@@ -7,7 +7,7 @@ import type { HostSocket } from './host/serve-host-socket.ts';
 import { installNixie } from './install-nixie.ts';
 import { pickModelSettings } from './model-guest/pick-model-settings.ts';
 import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
-import type { NixieModelRunning } from './model-guest/start-nixie-model.ts';
+import type { ModelFromSettings, ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
 import { NO_RULES_WARNING } from './rules/constants.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
@@ -22,17 +22,15 @@ export interface CommandIO {
 
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.
   readonly stopRequested: Promise<void>;
+
+  // the sandboxes and guest a model runs on, in place of the operator's impd and the bundled guest
+  readonly modelPorts?: ModelHostPorts;
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+  'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE, and NIXIE_CODE_IMAGE, pinned by its digest, lets the model run code; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 const commands: ReadonlySet<string> = new Set(['install', 'start', 'enrol-code']);
-
-// The command runs no model until the owner's client shows each memory notice with its undo, and
-// each task, as decision 0008 asks. A host built on the library may still pass its own model.
-const MODEL_REFUSAL: string | null =
-  'nixie runs no model until the owner can see and undo what it remembers, and see its tasks, in the client; unset NIXIE_MODEL_API to start nixie without a model';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -140,39 +138,43 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  if (modelSettings.kind === 'set' && MODEL_REFUSAL !== null) {
-    io.print(`refused model: ${MODEL_REFUSAL}`);
-
-    return 1;
-  }
-
   const rules = readRules(io);
 
   if (rules === null) {
     return 1;
   }
 
-  let model: NixieModelRunning | undefined;
+  let model: ModelFromSettings | undefined;
 
   if (modelSettings.kind === 'set') {
     try {
-      model = await startModelFromSettings(modelSettings.settings, dataPath, (failure) => {
-        io.print(
-          `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
-        );
-      });
+      model = await startModelFromSettings(
+        modelSettings.settings,
+        dataPath,
+        (failure) => {
+          io.print(
+            `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
+          );
+        },
+        io.modelPorts,
+      );
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
 
       io.print(
-        `refused model: ${detail}; check the NIXIE_MODEL and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model`,
+        `refused model: ${detail}; check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model`,
       );
 
       return 1;
     }
   }
 
-  const deps = model === undefined ? {} : { model: model.model };
+  const code = model?.code ?? null;
+
+  const deps = {
+    ...(model === undefined ? {} : { model: model.model }),
+    ...(code === null ? {} : { code }),
+  };
 
   const started = await startNixie({ ...config, rules }, deps);
 
