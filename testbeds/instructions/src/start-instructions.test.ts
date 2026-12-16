@@ -19,7 +19,19 @@ async function setupTest(
 
   onTestFinished(() => host.stop());
 
-  return { host, requests: scripted.requests, pushReplies: scripted.push };
+  return {
+    host,
+    requests: scripted.requests,
+    pushReplies: scripted.push,
+
+    // Gives the model its replies for the next message, sends the message, and runs the turn.
+    runTurn: async (text: string, turnReplies: readonly ScriptedReply[]) => {
+      scripted.push(...turnReplies);
+
+      await host.say(text);
+      await host.runWorkers();
+    },
+  };
 }
 
 test("it sends the model the session prompt with the owner's persona and override, and every wired tool", async () => {
@@ -128,4 +140,122 @@ test("it erases the transcript's copies of a note's words when the assistant for
   const transcript = JSON.stringify(entries);
 
   expect(transcript).not.toContain('40 cm deep');
+});
+
+test("it erases a link's reason from the transcript when the assistant forgets the note it links to", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.runTurn('Note the flats.', [
+    {
+      calls: [
+        { name: 'notebook_write', input: { title: 'Flat A', body: 'Two rooms.', tags: [] } },
+        { name: 'notebook_write', input: { title: 'Flat B', body: 'Three rooms.', tags: [] } },
+      ],
+    },
+    { text: 'Noted.' },
+  ]);
+
+  const notes = await ctx.host.listNotes();
+
+  const flatA = notes.find((note) => note.title === 'Flat A')?.noteID ?? '';
+  const flatB = notes.find((note) => note.title === 'Flat B')?.noteID ?? '';
+
+  await ctx.runTurn('Link them.', [
+    {
+      calls: [
+        {
+          name: 'notebook_link',
+          input: {
+            fromNoteID: flatA,
+            to: { kind: 'note', noteID: flatB },
+            type: 'related',
+            reason: 'same landlord',
+          },
+        },
+      ],
+    },
+    { text: 'Linked.' },
+  ]);
+
+  await ctx.runTurn('Forget flat B.', [
+    { calls: [{ name: 'notebook_forget', input: { noteID: flatB } }] },
+    { text: 'Forgotten.' },
+  ]);
+
+  const entries = await ctx.host.readTranscript();
+
+  expect(JSON.stringify(entries)).not.toContain('same landlord');
+});
+
+test("it erases a read's copy of a link reason when the assistant forgets the other note of the link", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.runTurn('Note the flats.', [
+    {
+      calls: [
+        { name: 'notebook_write', input: { title: 'Flat A', body: 'Two rooms.', tags: [] } },
+        { name: 'notebook_write', input: { title: 'Flat B', body: 'Three rooms.', tags: [] } },
+      ],
+    },
+    { text: 'Noted.' },
+  ]);
+
+  const notes = await ctx.host.listNotes();
+
+  const flatA = notes.find((note) => note.title === 'Flat A')?.noteID ?? '';
+  const flatB = notes.find((note) => note.title === 'Flat B')?.noteID ?? '';
+
+  await ctx.runTurn('Link them, then read flat A.', [
+    {
+      calls: [
+        {
+          name: 'notebook_link',
+          input: {
+            fromNoteID: flatB,
+            to: { kind: 'note', noteID: flatA },
+            type: 'related',
+            reason: 'same landlord',
+          },
+        },
+      ],
+    },
+    { calls: [{ name: 'notebook_read', input: { noteID: flatA } }] },
+    { text: 'Read.' },
+  ]);
+
+  await ctx.runTurn('Forget flat B.', [
+    { calls: [{ name: 'notebook_forget', input: { noteID: flatB } }] },
+    { text: 'Forgotten.' },
+  ]);
+
+  const entries = await ctx.host.readTranscript();
+
+  expect(JSON.stringify(entries)).not.toContain('same landlord');
+});
+
+test("it erases an edit's copy of a note's words when the edit changed nothing and the note is forgotten", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.runTurn('Note the pond.', [
+    {
+      calls: [
+        { name: 'notebook_write', input: { title: 'Pond', body: 'It is 40 cm deep.', tags: [] } },
+      ],
+    },
+    { text: 'Noted.' },
+  ]);
+
+  const notes = await ctx.host.listNotes();
+
+  const pond = notes[0]?.noteID ?? '';
+
+  await ctx.runTurn('Check the pond note.', [
+    { calls: [{ name: 'notebook_edit', input: { noteID: pond, body: 'It is 40 cm deep.' } }] },
+    { calls: [{ name: 'notebook_forget', input: { noteID: pond } }] },
+    { text: 'Forgotten.' },
+  ]);
+
+  const entries = await ctx.host.readTranscript();
+
+  expect(JSON.stringify(entries)).not.toContain('40 cm deep');
 });

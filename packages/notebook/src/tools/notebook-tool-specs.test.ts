@@ -1,12 +1,16 @@
 import { expect, test } from 'bun:test';
 import { NOTEBOOK_TOOL_SPECS } from './notebook-tool-specs.ts';
 
-test('it gives each tool a unique name and a closed input, and offers no tool for old versions', () => {
+test('it gives each tool a unique name and closes every object in its input, and offers no tool for old versions', () => {
   const names = NOTEBOOK_TOOL_SPECS.map((spec) => spec.name);
 
   expect({
     unique: new Set(names).size === names.length,
-    closed: NOTEBOOK_TOOL_SPECS.every((spec) => spec.inputSchema['additionalProperties'] === false),
+    closed: NOTEBOOK_TOOL_SPECS.every(
+      (spec) =>
+        JSON.stringify(spec.inputSchema).split('"type":"object"').length ===
+        JSON.stringify(spec.inputSchema).split('"additionalProperties":false').length,
+    ),
     operations: NOTEBOOK_TOOL_SPECS.map((spec) => spec.operation),
   }).toStrictEqual({
     unique: true,
@@ -24,27 +28,66 @@ test('it gives each tool a unique name and a closed input, and offers no tool fo
   });
 });
 
-test('it names the written note as the source of a write or edit result, and nothing for a refusal', () => {
+test('it names the note as the source of a write or edit result, whatever the edit made, and nothing for a miss', () => {
   const writes = NOTEBOOK_TOOL_SPECS.filter(
     (spec) => spec.operation === 'notebook.write' || spec.operation === 'notebook.edit',
   );
 
-  const written = { kind: 'edited', noteID: 'note-a', version: 2 };
-  const stale = { kind: 'stale', version: 3 };
+  const edited = { kind: 'edited', noteID: 'note-a', version: 2 };
+  const unchanged = { kind: 'unchanged', noteID: 'note-a', version: 2 };
+  const missing = { kind: 'not-found' };
 
-  expect(writes.map((spec) => [spec.sources?.(written), spec.sources?.(stale)])).toStrictEqual([
-    [[{ type: 'note', id: 'note-a' }], []],
-    [[{ type: 'note', id: 'note-a' }], []],
+  expect(
+    writes.map((spec) => [
+      spec.sources?.(edited),
+      spec.sources?.(unchanged),
+      spec.sources?.(missing),
+    ]),
+  ).toStrictEqual([
+    [[{ type: 'note', id: 'note-a' }], [{ type: 'note', id: 'note-a' }], []],
+    [[{ type: 'note', id: 'note-a' }], [{ type: 'note', id: 'note-a' }], []],
   ]);
 });
 
-test('it names the read note as the source of a read result, and nothing for a miss', () => {
+test('it names the read note and the other note of each link as sources of a read result, and nothing for a miss', () => {
   const read = NOTEBOOK_TOOL_SPECS.find((spec) => spec.operation === 'notebook.read');
 
+  const found = {
+    kind: 'found',
+    note: {
+      noteID: 'note-a',
+      title: 'Flat',
+      links: [
+        { fromNoteID: 'note-a', toNoteID: 'note-b', reason: 'same landlord' },
+        { fromNoteID: 'note-a', toNoteID: null, reason: 'from a message' },
+      ],
+      linkedFrom: [{ fromNoteID: 'note-c', toNoteID: 'note-a', reason: 'rent' }],
+    },
+  };
+
+  expect([read?.sources?.(found), read?.sources?.({ kind: 'not-found' })]).toStrictEqual([
+    [
+      { type: 'note', id: 'note-a' },
+      { type: 'note', id: 'note-b' },
+      { type: 'note', id: 'note-c' },
+    ],
+    [],
+  ]);
+});
+
+test('it names the notes a link joins as sources of every link result', () => {
+  const link = NOTEBOOK_TOOL_SPECS.find((spec) => spec.operation === 'notebook.link');
+
   expect([
-    read?.sources?.({ kind: 'found', note: { noteID: 'note-a', title: 'Seeds' } }),
-    read?.sources?.({ kind: 'not-found' }),
-  ]).toStrictEqual([[{ type: 'note', id: 'note-a' }], []]);
+    link?.sources?.({ kind: 'linked', linkID: 'link-a', noteIDs: ['note-a', 'note-b'] }),
+    link?.sources?.({ kind: 'not-found', which: 'to', noteIDs: ['note-a'] }),
+  ]).toStrictEqual([
+    [
+      { type: 'note', id: 'note-a' },
+      { type: 'note', id: 'note-b' },
+    ],
+    [{ type: 'note', id: 'note-a' }],
+  ]);
 });
 
 test('it names each listed or found note as a source of the result', () => {

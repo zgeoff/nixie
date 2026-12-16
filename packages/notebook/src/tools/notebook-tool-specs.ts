@@ -39,6 +39,7 @@ const page = {
   },
   after: {
     type: 'object',
+    additionalProperties: false,
     properties: { editedAtMs: { type: 'integer' }, noteID: { type: 'string' } },
     required: ['editedAtMs', 'noteID'],
     description:
@@ -161,6 +162,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_link',
     operation: 'notebook.link',
+    sources: (value) => collectLinkedSources(value),
     description:
       'Links a note to another note or to an event, and returns linked. Use it to record what ' +
       'a note rests on, replaces or disputes. An ID in the text makes no link. Linking the same ' +
@@ -172,6 +174,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
         fromNoteID: { ...noteID, description: 'The note the link starts from.' },
         to: {
           type: 'object',
+          additionalProperties: false,
           description:
             'What the note links to: { "kind": "note", "noteID": ... } or { "kind": "event", "eventID": ... }.',
           properties: {
@@ -234,10 +237,25 @@ function toNoteRef(id: string): Ref {
   return { type: NOTE_SUBJECT_TYPE, id };
 }
 
+// The note read, and the other note of each of its links, whose forgetting erases that link's reason.
 function collectReadSources(value: unknown): readonly Ref[] {
   const note = isRecord(value) ? value['note'] : undefined;
 
-  return isRecord(note) && typeof note['noteID'] === 'string' ? [toNoteRef(note['noteID'])] : [];
+  if (!isRecord(note)) {
+    return [];
+  }
+
+  const noteIDs = [
+    note['noteID'],
+    ...pickRecords(note['links']).map((link) => link['toNoteID']),
+    ...pickRecords(note['linkedFrom']).map((link) => link['fromNoteID']),
+  ].filter((id) => typeof id === 'string');
+
+  return [...new Set(noteIDs)].map((id) => toNoteRef(id));
+}
+
+function pickRecords(value: unknown): readonly Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((item: unknown) => isRecord(item)) : [];
 }
 
 function collectSummarySources(value: unknown): readonly Ref[] {
@@ -250,4 +268,11 @@ function collectSummarySources(value: unknown): readonly Ref[] {
       ? [toNoteRef(summary['noteID'])]
       : [],
   );
+}
+
+// The notes a link joins, or would have joined, so forgetting either erases its reason.
+function collectLinkedSources(value: unknown): readonly Ref[] {
+  const noteIDs = isRecord(value) && Array.isArray(value['noteIDs']) ? value['noteIDs'] : [];
+
+  return noteIDs.filter((id: unknown) => typeof id === 'string').map((id: string) => toNoteRef(id));
 }

@@ -21,11 +21,11 @@ export function buildEditNote(): Operation<EditNoteInput, EditNoteOutput> {
       }
 
       if (row.state === 'retired') {
-        return { kind: 'retired' };
+        return { kind: 'retired', noteID: row.note_id };
       }
 
       if (input.version !== undefined && input.version !== row.version) {
-        return { kind: 'stale', version: row.version };
+        return { kind: 'stale', noteID: row.note_id, version: row.version };
       }
 
       invariant(row.content_event_id !== null, 'an active note keeps the event of its content');
@@ -40,7 +40,7 @@ export function buildEditNote(): Operation<EditNoteInput, EditNoteOutput> {
       };
 
       if (JSON.stringify(next) === JSON.stringify(current)) {
-        return { kind: 'unchanged', version: row.version };
+        return { kind: 'unchanged', noteID: row.note_id, version: row.version };
       }
 
       const version = row.version + 1;

@@ -1020,7 +1020,10 @@ test('it refuses a part-of link that would close a cycle', async () => {
     type: 'part-of',
   });
 
-  expect(closing).toStrictEqual({ kind: 'done', value: { kind: 'cycle' } });
+  expect(closing).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'cycle', noteIDs: [trip.value.noteID, day.value.noteID] },
+  });
 });
 
 test('it keeps the content of formerly private versions from the owner after the note stops being private', async () => {
