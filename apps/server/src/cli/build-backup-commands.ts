@@ -5,9 +5,10 @@ import {
   restoreDataBackup,
   writeDataBackup,
 } from '@heynixie/log/storage';
-import invariant from 'tiny-invariant';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { readServerClock } from '../server/read-server-clock';
 import type { CLIFlags, CLIIO, Command } from '../types';
+import { pickServerClock } from './pick-server-clock';
 
 export function buildBackupCommands(): readonly (readonly [string, Command])[] {
   return [
@@ -65,7 +66,7 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
     return 2;
   }
 
-  invariant(io.clock !== undefined, 'the restore command runs with the clock that main passes');
+  const clock = readServerClock(pickServerClock(io, 'restore'));
 
   const config = await loadDeploymentConfig(flags.config);
 
@@ -75,7 +76,7 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
       dataDir: config.server.dataDir,
       directory: flags.from,
       stagingDir: getBackupStagingDir(config.server.dataDir),
-      clock: io.clock,
+      clock,
     });
 
     if ('refused' in restore) {

@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimBackupLock, localDataStorage, pendingRestoreSchema } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
+import { buildWorkTracker } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import type { CrashHarness } from '../server/join-crash-harness';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { runCLI } from './run-cli';
 
@@ -212,5 +214,52 @@ test('it stamps a restore with the time of the clock main passes', async () => {
   expect({ exitCode, restoredAt: pendingRestoreSchema.parse(marker).restoredAt }).toStrictEqual({
     exitCode: 0,
     restoredAt: 1_700_000_000_000,
+  });
+});
+
+test("it stamps a restore with the time of the crash harness's clock when a harness runs nixie", async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:9', {
+    config: [],
+    secrets: [],
+  });
+
+  const writer = await startTestWriter({ dataDir: files.dataDir });
+
+  const target = join(ctx.directory, 'backup');
+
+  await runCLI(['backup', '--to', target, '--config', files.configPath], ctx.io);
+
+  await writer.stop();
+
+  const harness: CrashHarness = {
+    link: {
+      clock: createFakeClock({ startMs: 1_800_000_000_000 }),
+      workTracker: buildWorkTracker(),
+      waitAtFaultPoint: () => Promise.resolve(),
+      registerOperation: () => {},
+      sendReady: () => {},
+    },
+    providerURL: 'http://127.0.0.1:9',
+    atcURL: null,
+    fetchArgv: null,
+    googleURL: null,
+    googleAPI: null,
+    loopGuest: null,
+    loopGuestArgv: null,
+    stopDescendants: () => {},
+  };
+
+  const exitCode = await runCLI(
+    ['restore', '--from', target, '--yes', '--config', files.configPath],
+    { log: ctx.io.log, print: ctx.io.print, waitForSignal: ctx.io.waitForSignal, harness },
+  );
+
+  const marker: unknown = await Bun.file(join(files.dataDir, 'restore-incomplete')).json();
+
+  expect({ exitCode, restoredAt: pendingRestoreSchema.parse(marker).restoredAt }).toStrictEqual({
+    exitCode: 0,
+    restoredAt: 1_800_000_000_000,
   });
 });

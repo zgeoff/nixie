@@ -1,7 +1,8 @@
 import type { Logger } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { startServer } from '../server/start-server';
-import type { CLIClock, CLIFlags, CLIIO, ServerClock } from '../types';
+import type { CLIFlags, CLIIO } from '../types';
+import { pickServerClock } from './pick-server-clock';
 
 // Bun as PID 1 ignores SIGTERM unless the process handles it, so serve waits for the signal
 // itself.
@@ -18,7 +19,7 @@ export async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
     ...(io.createSandboxAdapter === undefined
       ? {}
       : { createSandboxAdapter: io.createSandboxAdapter }),
-    ...pickServerClock(io),
+    ...pickServerClock(io, 'serve'),
     ...(io.credentialSite === undefined ? {} : { credentialSite: io.credentialSite }),
     ...(io.speech === undefined ? {} : { speech: io.speech }),
   });
@@ -32,16 +33,6 @@ export async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
   await server.stop();
 
   return exitCode;
-}
-
-function pickServerClock(io: CLIClock): ServerClock {
-  if (io.harness !== undefined) {
-    return { harness: io.harness };
-  }
-
-  invariant(io.clock !== undefined, 'the serve command runs with the clock that main passes');
-
-  return { clock: io.clock };
 }
 
 async function waitForStopSignal(io: CLIIO, log: Logger): Promise<number> {
