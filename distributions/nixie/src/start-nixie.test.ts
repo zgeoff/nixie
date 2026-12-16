@@ -19,6 +19,8 @@ import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { createORPCClient } from '@orpc/client';
+import { isRecord } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { nixiePolicy } from './build-nixie-features.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
@@ -115,7 +117,29 @@ function setupTest() {
 
   // Starts the host with a scripted model and returns the owner's client and a way to let the
   // loop take its turns.
-  const startModelHost = async (replies: readonly ScriptedReply[] | null) => {
+  // A synthetic owner token for a local test identity, served on loopback only.
+  const serveToken = 'synthetic-owner-token-0123456789abcdef';
+
+  const writeServeFiles = () => {
+    const ownerTokenPath = join(folder, 'owner-token');
+    const webDir = join(folder, 'web');
+
+    writeFileSync(ownerTokenPath, `${serveToken}\n`);
+    mkdirSync(webDir);
+    writeFileSync(join(webDir, 'index.html'), '<p>owner client</p>');
+
+    return { ownerTokenPath, webDir, port: 0 };
+  };
+
+  const buildServedClient = (url: string, token = serveToken) =>
+    createORPCClient<ContractClient>(
+      buildRPCLink({
+        baseURL: url,
+        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
+      }),
+    );
+
+  const startModelHost = async (replies: readonly ScriptedReply[] | null, isServed = false) => {
     const scripted = buildScriptedProvider(replies ?? []);
 
     const model = {
@@ -124,7 +148,10 @@ function setupTest() {
       contextWindow: 200_000,
     };
 
-    const started = await startNixie(config, { clock, ...(replies === null ? {} : { model }) });
+    const started = await startNixie(
+      { ...config, ...(isServed ? { serve: writeServeFiles() } : {}) },
+      { clock, ...(replies === null ? {} : { model }) },
+    );
 
     invariant(started.kind === 'running', 'the host did not start');
     onTestFinished(() => started.stop());
@@ -148,33 +175,12 @@ function setupTest() {
 
     return {
       client: started.client(owner),
+      url: started.url,
       runTurns,
       readRequestText,
       readHistory: () => started.history({ limit: 1000 }),
     };
   };
-
-  // A synthetic owner token for a local test identity, served on loopback only.
-  const serveToken = 'synthetic-owner-token-0123456789abcdef';
-
-  const writeServeFiles = () => {
-    const ownerTokenPath = join(folder, 'owner-token');
-    const webDir = join(folder, 'web');
-
-    writeFileSync(ownerTokenPath, `${serveToken}\n`);
-    mkdirSync(webDir);
-    writeFileSync(join(webDir, 'index.html'), '<p>owner client</p>');
-
-    return { ownerTokenPath, webDir, port: 0 };
-  };
-
-  const buildServedClient = (url: string, token = serveToken) =>
-    createORPCClient<ContractClient>(
-      buildRPCLink({
-        baseURL: url,
-        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
-      }),
-    );
 
   return {
     folder,
@@ -1550,4 +1556,57 @@ test('it refuses to start, and opens no store, when the owner token file is miss
     error: `owner-token: no owner token file at ${ownerTokenPath}`,
     closed: [],
   });
+});
+
+test("it streams the model's reply word by word to a client following the served live stream", async () => {
+  const ctx = setupTest();
+
+  invariant(ctx.install().kind === 'installed', 'the install was refused');
+
+  const host = await ctx.startModelHost([{ text: 'Dusk suits tomatoes.' }], true);
+
+  invariant(host.url !== null, 'the host did not serve');
+
+  const client = ctx.buildServedClient(host.url);
+
+  const controller = new AbortController();
+
+  const stream = await client.live.follow({ deltas: true }, { signal: controller.signal });
+
+  const events: unknown[] = [];
+
+  const done = (async () => {
+    try {
+      for await (const event of stream) {
+        events.push(Object.fromEntries(Object.entries(event)));
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        throw error;
+      }
+    }
+  })();
+
+  onTestFinished(async () => {
+    controller.abort();
+
+    await done;
+  });
+
+  await waitFor(() => {
+    expect(events).toStrictEqual([{ kind: 'opened' }]);
+  });
+
+  await client.conversation.send({ clientMessageID: crypto.randomUUID(), text: 'When to water?' });
+  await host.runTurns();
+
+  await waitFor(() => {
+    expect(events.at(-1)).toMatchObject({ kind: 'turn-ended', outcome: 'finished' });
+  });
+
+  expect(events.filter((event) => isRecord(event) && event['kind'] === 'delta')).toStrictEqual([
+    { kind: 'delta', turnID: expect.any(String), text: 'Dusk ' },
+    { kind: 'delta', turnID: expect.any(String), text: 'suits ' },
+    { kind: 'delta', turnID: expect.any(String), text: 'tomatoes.' },
+  ]);
 });

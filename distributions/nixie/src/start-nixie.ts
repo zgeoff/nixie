@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+import type { APIHandler } from '@heynixie/api';
 import { start } from '@heynixie/core';
 import type { Actor, CallResult, Client, Failed, JsonValue, Running } from '@heynixie/core';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
@@ -25,6 +26,14 @@ export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
 
 export type NixieStarted = NixieRunning | Failed;
 
+interface Bound {
+  running: Running<NixieOperations> | null;
+  assistant: Actor | null;
+
+  // The served API, whose live stream gets the model's updates; null while headless or stopped.
+  api: APIHandler | null;
+}
+
 // Starts the standard distribution on an installed store. A missing key, a store another process
 // holds, or a store that is not installed fails the start before any feature runs. Start never
 // creates the data file: a missing or empty file fails before the store opens, and stays as it was.
@@ -41,11 +50,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
   }
 
-  const bound: { running: Running<NixieOperations> | null; assistant: Actor | null } = {
-    running: null,
-    assistant: null,
-  };
-
+  const bound: Bound = { running: null, assistant: null, api: null };
   const host = buildHostPorts(bound);
 
   const started = await start(async (scope) => {
@@ -118,10 +123,14 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   const server = served.server;
 
+  bound.api = served.api;
+
   return {
     ...running,
     url: server.url,
     stop: async () => {
+      bound.api = null;
+
       await server.stop();
 
       return started.stop();
@@ -141,11 +150,6 @@ function checkDataFile(dataPath: string): string | null {
   }
 
   return null;
-}
-
-interface Bound {
-  running: Running<NixieOperations> | null;
-  assistant: Actor | null;
 }
 
 // The assistant's clients. Until the host has started, every call comes back stopped, and the
@@ -169,6 +173,9 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
         ? Promise.resolve(stopped)
         : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
     readAssistantID: () => bound.assistant?.actorID ?? null,
+    writeUpdate: (update) => {
+      bound.api?.writeUpdate(update);
+    },
   };
 }
 
@@ -203,7 +210,7 @@ interface ServerPlan {
 }
 
 type ServerStarted =
-  | { readonly kind: 'serving'; readonly server: NixieServer }
+  | { readonly kind: 'serving'; readonly server: NixieServer; readonly api: APIHandler }
   | { readonly kind: 'failed'; readonly error: string };
 
 // A port another process holds fails the start, and the host stops again.
@@ -217,7 +224,7 @@ function startServer(running: NixieRunning, plan: ServerPlan): ServerStarted {
       ...(plan.webDir === undefined ? {} : { webDir: plan.webDir }),
     });
 
-    return { kind: 'serving', server };
+    return { kind: 'serving', server, api };
   } catch (error) {
     return { kind: 'failed', error: `serve-port: port ${String(plan.port)}: ${String(error)}` };
   }
