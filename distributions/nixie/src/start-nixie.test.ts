@@ -1636,6 +1636,31 @@ test("it names each skill's covered tool that nixie doesn't offer", async () => 
   ]);
 });
 
+test("it refuses to start a model on a skills folder it can't read, and opens no store", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+  writeFileSync(join(definitionsDir, 'skills'), 'a file where the skills folder goes');
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  expect(started).toMatchObject({
+    kind: 'failed',
+    step: 'check',
+    error: expect.stringMatching(/^definitions: skills: ENOTDIR/u),
+    closed: [],
+  });
+});
+
 test("it refuses to start a model on a definitions folder it can't apply, and opens no store", async () => {
   const ctx = setupTest();
 

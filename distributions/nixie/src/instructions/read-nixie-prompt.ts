@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { DEFAULT_OWNER_NAME, readDefinitions, renderPrompt } from '@heynixie/instructions';
 import type { WiredPlaces } from '@heynixie/instructions';
 import { readSkills } from '@heynixie/skills';
-import type { Skill } from '@heynixie/skills';
+import type { ParsedSkills, Skill } from '@heynixie/skills';
 import { readOptionalText } from '@zgeoff/std';
 
 export type NixiePrompt =
@@ -42,7 +42,7 @@ export async function readNixiePrompt(
   const skillsRead =
     definitionsDir === undefined
       ? ({ kind: 'parsed', skills: [], warnings: [] } as const)
-      : await readSkills(buildSkillsFolder(definitionsDir), { tools: toolNames });
+      : await readSkillsFolder(definitionsDir, toolNames);
 
   const problems = [
     ...(read.kind === 'refused' ? read.problems : []),
@@ -72,22 +72,55 @@ export async function readNixiePrompt(
   return { kind: 'read', system, skills: skillsRead.skills, warnings };
 }
 
+// A folder or file that isn't there means no skills, as in v1. Any other read error, such as a
+// permission error, refuses the folder, so the owner's skills never vanish without a word.
+async function readSkillsFolder(
+  definitionsDir: string,
+  toolNames: readonly string[],
+): Promise<ParsedSkills> {
+  try {
+    return await readSkills(buildSkillsFolder(definitionsDir), { tools: toolNames });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    return { kind: 'refused', problems: [{ path: 'skills', reason }] };
+  }
+}
+
 function buildSkillsFolder(definitionsDir: string) {
   return {
     listSkillFiles: async () => {
-      const entries = await readdir(join(definitionsDir, 'skills'), {
-        recursive: true,
-        withFileTypes: true,
-      }).catch(() => []);
+      try {
+        const entries = await readdir(join(definitionsDir, 'skills'), {
+          recursive: true,
+          withFileTypes: true,
+        });
 
-      return entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => relative(definitionsDir, join(entry.parentPath, entry.name)));
+        return entries
+          .filter((entry) => entry.isFile())
+          .map((entry) => relative(definitionsDir, join(entry.parentPath, entry.name)));
+      } catch (error) {
+        if (isMissing(error)) {
+          return [];
+        }
+
+        throw error;
+      }
     },
     read: async (path: string) => {
-      const bytes = await readFile(join(definitionsDir, path)).catch(() => null);
+      const bytes = await readFile(join(definitionsDir, path)).catch((error: unknown) => {
+        if (isMissing(error)) {
+          return null;
+        }
+
+        throw error;
+      });
 
       return bytes === null ? undefined : new Uint8Array(bytes);
     },
   };
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }
