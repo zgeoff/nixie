@@ -28,6 +28,16 @@ interface PacketInput {
   readonly packetID: string;
 }
 
+interface PhotoInput {
+  readonly eventID: string;
+  readonly attachmentID: string;
+}
+
+export type PhotoRead =
+  | { readonly kind: 'present'; readonly text: string }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged' };
+
 export interface CopiedPacket {
   readonly crop: string;
   readonly readBy: string;
@@ -51,6 +61,8 @@ export interface GardenOperations {
   readonly 'garden.sow-in-attempt': Operation<SowInput, PayloadOpened>;
   readonly 'garden.sow-prepared': Operation<SowInput, { crop: string }, string>;
   readonly 'garden.copy-prepared': Operation<PacketInput, CopiedPacket, CopiedPacket>;
+  readonly 'garden.sow-with-photo': Operation<SowInput, PhotoInput>;
+  readonly 'garden.read-photo': Operation<PhotoInput, PhotoRead>;
 }
 
 export interface GardenOptions {
@@ -280,6 +292,37 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
         run: (_tx, _input: PacketInput, copied: CopiedPacket) => copied,
       }),
 
+      // Sows a crop with a photo of it as an attachment, so a test can read the photo back.
+      'garden.sow-with-photo': operation({
+        parse: parseSowInput,
+        run: (tx, input: SowInput) => {
+          const attachmentID = tx.newID();
+
+          const sown = tx.append({
+            kind: 'garden.sown',
+            subject: { type: 'packet', id: tx.newID() },
+            payload: { crop: input.crop },
+            attachments: [
+              { attachmentID, bytes: new TextEncoder().encode(`photo of ${input.crop}`) },
+            ],
+          });
+
+          return { eventID: sown.eventID, attachmentID };
+        },
+      }),
+
+      // Opens any event's attachment, so a test can see what readAttachment answers.
+      'garden.read-photo': operation({
+        parse: parsePhotoInput,
+        run: (tx, input: PhotoInput): PhotoRead => {
+          const opened = tx.readAttachment(input.eventID, input.attachmentID);
+
+          return opened.kind === 'present'
+            ? { kind: 'present', text: new TextDecoder().decode(opened.bytes) }
+            : { kind: opened.kind };
+        },
+      }),
+
       'garden.count': operation({
         parse: () => ({ kind: 'valid', input: {} }),
         run: (tx) => Number(tx.get('SELECT COUNT(*) AS n FROM garden_packets')?.['n'] ?? 0),
@@ -358,4 +401,19 @@ function parsePacketInput(input: unknown): Parsed<PacketInput> {
   }
 
   return { kind: 'valid', input: { packetID: input.packetID } };
+}
+
+function parsePhotoInput(input: unknown): Parsed<PhotoInput> {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('eventID' in input) ||
+    !('attachmentID' in input) ||
+    typeof input.eventID !== 'string' ||
+    typeof input.attachmentID !== 'string'
+  ) {
+    return { kind: 'invalid', issue: 'send { eventID, attachmentID } with the photo to read' };
+  }
+
+  return { kind: 'valid', input: { eventID: input.eventID, attachmentID: input.attachmentID } };
 }

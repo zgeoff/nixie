@@ -346,3 +346,12 @@ export function requireHoldID(result: CallResult<unknown>): string {
 
   return result.holdID;
 }
+
+// The value of a call that ran, for a test that builds on it.
+export function requireDone<Output>(result: CallResult<Output>): Output {
+  if (result.kind !== 'done') {
+    throw new Error(`the call answered ${result.kind}, not done`);
+  }
+
+  return result.value;
+}

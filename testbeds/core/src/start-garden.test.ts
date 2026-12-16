@@ -28,6 +28,7 @@ import {
   readGardenFiles,
   readHoldTables,
   readSealedPayload,
+  requireDone,
   requireHoldID,
   sowGardenPacket,
   stageGardenImport,
@@ -60,6 +61,8 @@ function setupTest() {
     'garden.sow-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-prepared': () => ({ kind: 'allow' }),
     'garden.copy-prepared': () => ({ kind: 'allow' }),
+    'garden.sow-with-photo': () => ({ kind: 'allow' }),
+    'garden.read-photo': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1936,6 +1939,85 @@ test('#call refuses a read through a prepare scope once its prepare has ended', 
     .call('garden.copy-prepared', { packetID: 'any-packet' });
 
   expect(() => kept[0]?.read(() => 'late')).toThrow('read the store only while prepare runs');
+});
+
+test('#call lets a feature read an attachment of its own event', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, ['garden.sow-with-photo', 'garden.read-photo']);
+
+  const sown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+  const read = await gardener.call('garden.read-photo', requireDone(sown));
+
+  expect(read).toStrictEqual({ kind: 'done', value: { kind: 'present', text: 'photo of fennel' } });
+});
+
+test('#call reads an attachment of an erased event as erased', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, [
+    'garden.sow-with-photo',
+    'garden.read-photo',
+    'garden.erase',
+  ]);
+
+  const photoSown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+
+  const photo = requireDone(photoSown);
+
+  await gardener.call('garden.erase', { eventID: photo.eventID });
+
+  const read = await gardener.call('garden.read-photo', photo);
+
+  expect(read).toStrictEqual({ kind: 'done', value: { kind: 'erased' } });
+});
+
+test('#call fails a read of an attachment that belongs to another event', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const gardener = running.client(ctx.owner, ['garden.sow-with-photo', 'garden.read-photo']);
+
+  const fennelSown = await gardener.call('garden.sow-with-photo', { crop: 'fennel' });
+
+  const fennel = requireDone(fennelSown);
+
+  const dillSown = await gardener.call('garden.sow-with-photo', { crop: 'dill' });
+
+  const dill = requireDone(dillSown);
+
+  const read = await gardener.call('garden.read-photo', {
+    eventID: fennel.eventID,
+    attachmentID: dill.attachmentID,
+  });
+
+  expect(read).toMatchObject({ kind: 'failed' });
+});
+
+test("#call fails a feature's read of an attachment of core's own event", async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'ask first' }) },
+  });
+
+  await running.client(ctx.assistant, ['garden.sow']).call('garden.sow', { crop: 'fennel' });
+
+  const held = running.history({}).find((event) => event.kind === 'core.held');
+
+  const read = await running
+    .client(ctx.owner, ['garden.read-photo'])
+    .call('garden.read-photo', { eventID: held?.eventID ?? 'none', attachmentID: 'none' });
+
+  expect(read).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining("this feature's own event"),
+  });
 });
 
 test('#call never prepares a call the policy denies', async () => {

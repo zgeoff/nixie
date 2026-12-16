@@ -22,6 +22,7 @@ export function buildPrepareAccess(
             get: tx.get,
             all: tx.all,
             readPayload: tx.readPayload,
+            readAttachment: tx.readAttachment,
           }),
         ),
       ),

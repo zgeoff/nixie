@@ -55,6 +55,11 @@ export type PayloadOpened =
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
+export type AttachmentOpened =
+  | { readonly kind: 'present'; readonly bytes: Uint8Array<ArrayBuffer> }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
 export interface WriteTx {
   readonly actor: Actor;
   readonly nowMs: number;
@@ -74,6 +79,10 @@ export interface WriteTx {
   // Opens one event's sealed payload. Damage is a value, so a caller reports it and never drops
   // it. Throws for an unknown event, and for an event no installed feature owns.
   readonly readPayload: (eventID: string) => PayloadOpened;
+
+  // Opens one attachment of an event of this feature's own. Damage and erasure are values. Throws
+  // for another feature's event, and for an attachment the event never had.
+  readonly readAttachment: (eventID: string, attachmentID: string) => AttachmentOpened;
 
   // The same text gives the same lowercase hex under this installation's key, and another feature
   // gets a different one. Lets a feature find a repeat without storing the text.
@@ -104,7 +113,10 @@ type Prepare<Input, Prepared> = (
 ) => Promise<Prepared>;
 
 // The reads of a transaction, as the call's actor sees them, with no way to write.
-export type ReadTx = Pick<WriteTx, 'actor' | 'nowMs' | 'get' | 'all' | 'readPayload'>;
+export type ReadTx = Pick<
+  WriteTx,
+  'actor' | 'nowMs' | 'get' | 'all' | 'readPayload' | 'readAttachment'
+>;
 
 export interface PrepareScope {
   // Runs work in a read transaction of its own, which ends before read returns, so no transaction
