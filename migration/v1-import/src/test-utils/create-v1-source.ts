@@ -16,6 +16,9 @@ export interface V1SourceOptions {
   readonly schemaVersion?: number;
   readonly journalMode?: 'delete' | 'wal';
 
+  // Keeps the forgotten record's key in keys.db, as an older keys.db beside a newer nixie.db would.
+  readonly keepForgottenKey?: boolean;
+
   // Bytes that replace keys.db before the fingerprint is taken, to make it unreadable.
   readonly keysBytes?: Uint8Array;
 }
@@ -90,7 +93,12 @@ export async function createV1Source(
       ...(options.withErasure ? erasure : []),
     ],
     attachments: kept.attachments.map((sealed, position) => ({ sequence: 2, position, sealed })),
-    keys: [{ keyID: keptKeyID, wrapped: kept.wrapped }],
+    keys: [
+      { keyID: keptKeyID, wrapped: kept.wrapped },
+      ...(options.keepForgottenKey === true
+        ? [{ keyID: forgottenKeyID, wrapped: forgotten.wrapped }]
+        : []),
+    ],
     ...(options.schemaVersion === undefined ? {} : { schemaVersion: options.schemaVersion }),
     ...(options.journalMode === undefined ? {} : { journalMode: options.journalMode }),
   });

@@ -93,6 +93,17 @@ export function collectSourceRefusals(
     });
   }
 
+  const contradicted = [...keyStates]
+    .filter(([, state]) => state.kind === 'contradicted')
+    .map(([sequence]) => sequence);
+
+  if (contradicted.length > 0) {
+    refusals.push({
+      code: 'key-contradicted',
+      detail: `${String(contradicted.length)} records were forgotten in v1 but keys.db still holds their keys (first: sequence ${String(contradicted[0])}); keys.db is older than nixie.db, so take both from the same stopped v1`,
+    });
+  }
+
   if (unreadableSequences.length > 0) {
     refusals.push({
       code: 'record-unreadable',

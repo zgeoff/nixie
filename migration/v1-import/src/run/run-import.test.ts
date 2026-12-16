@@ -207,6 +207,76 @@ test('it refuses a target file that appears after the checks, and leaves that fi
   const outcome = await runImport(ctx.options, [racing], createTestTarget());
 
   expect(outcome).toMatchObject({ kind: 'refused', code: 'target-exists' });
+
+  expect(outcome).toMatchObject({
+    detail: expect.stringContaining('Check it before anything else'),
+  });
+
   expect(readFileSync(ctx.options.targetPath, 'utf8')).toBe('SYNTH-other-file');
   expect(readdirSync(ctx.targetDir)).toStrictEqual(['nixie.db']);
+});
+
+test('it refuses a keys.db that still holds the key of a record v1 forgot, and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    keepForgottenKey: true,
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'key-contradicted' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it refuses an empty keys.db as damage', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    keysBytes: new Uint8Array(),
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'source-damaged' });
+});
+
+test('it leaves a folder that another process put beside the target after the checks', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const foreign = `${ctx.options.targetPath}-lock`;
+  const target = createTestTarget();
+
+  const racing = {
+    ...target,
+    openKeyRing: (path: string) => {
+      mkdirSync(foreign);
+      writeFileSync(join(foreign, 'other-job'), 'SYNTH-other');
+
+      return target.openKeyRing(path);
+    },
+  };
+
+  const outcome = await runImport(ctx.options, [], racing);
+
+  expect(outcome).toMatchObject({ kind: 'refused' });
+  expect(readFileSync(join(foreign, 'other-job'), 'utf8')).toBe('SYNTH-other');
+  expect(readdirSync(ctx.targetDir)).toStrictEqual(['nixie.db-lock']);
+});
+
+test('it refuses before activation when the source write-ahead log gains writes during the import', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const writing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [] }),
+    verify: () => {
+      writeFileSync(join(ctx.sourceDir, 'nixie.db-wal'), new Uint8Array(4096).fill(1));
+
+      return Promise.resolve([]);
+    },
+  };
+
+  const outcome = await runImport(ctx.options, [writing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'fingerprint-mismatch' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });

@@ -1,9 +1,11 @@
 import type { V1FinishedErasure } from '../types.ts';
 
-// What a sealed v1 record's key says about its content. `forgotten` and `discarded` are the only
-// honest reasons for a missing key; any other missing key is `lost`, and the import refuses it.
+// `forgotten` and `discarded` are the only honest reasons for a missing key, so the import refuses
+// a `lost` one. It also refuses a `contradicted` key, present after v1 forgot its record, so an older
+// keys.db cannot bring forgotten content back.
 export type KeyState =
   | { readonly kind: 'present' }
+  | { readonly kind: 'contradicted' }
   | { readonly kind: 'forgotten'; readonly erasedAtMs: number }
   | { readonly kind: 'discarded' }
   | { readonly kind: 'lost' };
@@ -28,7 +30,7 @@ export interface LegacyForget {
 }
 
 // A v1 record after which v1 removes a thread's transcript or summary keys as routine work.
-export interface SessionMark {
+interface SessionMark {
   readonly kind: string;
   readonly thread: string | null;
   readonly sequence: number;
@@ -55,10 +57,25 @@ export function collectKeyStates(
 }
 
 function pickKeyState(record: SealedRecordKey, evidence: KeyEvidence): KeyState {
+  const times = collectForgetTimes(record, evidence);
+
   if (evidence.presentKeyIDs.has(record.keyID)) {
-    return { kind: 'present' };
+    return times.length > 0 ? { kind: 'contradicted' } : { kind: 'present' };
   }
 
+  if (times.length > 0) {
+    return { kind: 'forgotten', erasedAtMs: Math.min(...times) };
+  }
+
+  if (isRoutinelyRemoved(record, evidence)) {
+    return { kind: 'discarded' };
+  }
+
+  return { kind: 'lost' };
+}
+
+// The times of every finished v1 forget that removed this record's key.
+function collectForgetTimes(record: SealedRecordKey, evidence: KeyEvidence): number[] {
   // An erasure explains only a record written before it finished.
   const erasures = evidence.erasures.filter(
     (erasure) => record.sequence < erasure.finishedSequence,
@@ -70,7 +87,7 @@ function pickKeyState(record: SealedRecordKey, evidence: KeyEvidence): KeyState 
       .map((expired) => expired.startedSequence),
   );
 
-  const times = [
+  return [
     ...erasures
       .filter(
         (erasure) => isCoveredBy(record, erasure) || expiredStarts.has(erasure.startedSequence),
@@ -82,16 +99,6 @@ function pickKeyState(record: SealedRecordKey, evidence: KeyEvidence): KeyState 
       )
       .map((forget) => forget.atMs),
   ];
-
-  if (times.length > 0) {
-    return { kind: 'forgotten', erasedAtMs: Math.min(...times) };
-  }
-
-  if (isRoutinelyRemoved(record, evidence)) {
-    return { kind: 'discarded' };
-  }
-
-  return { kind: 'lost' };
 }
 
 function isCoveredBy(record: SealedRecordKey, erasure: V1FinishedErasure): boolean {

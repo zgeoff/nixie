@@ -250,3 +250,41 @@ test.each([
     expect(states.get(5)).toStrictEqual(expected);
   },
 );
+
+test.each([
+  [
+    'a finished erasure',
+    [
+      {
+        erasureID: 'e-1',
+        kind: 'record',
+        startedSequence: 5,
+        finishedSequence: 6,
+        finishedAtMs: 6000,
+        keyIDs: ['k-2'],
+        keyThread: null,
+        keyFamily: null,
+        cleanupSequences: [],
+      },
+    ],
+    [],
+  ],
+  ['a finished legacy forget', [], [{ recordSequence: 2, sequence: 7, atMs: 7000 }]],
+])(
+  'it reads a key still present after %s forgot its record as contradicted',
+  (_case, erasures, legacyForgets) => {
+    const states = collectKeyStates(
+      [{ sequence: 2, kind: 'owner_message', thread: 'conversation', keyID: 'k-2' }],
+      {
+        presentKeyIDs: new Set(['k-2']),
+        erasures,
+        expiredKeys: [],
+        legacyForgets,
+        sessionMarks: [],
+        threads: new Map(),
+      },
+    );
+
+    expect(states.get(2)).toStrictEqual({ kind: 'contradicted' });
+  },
+);

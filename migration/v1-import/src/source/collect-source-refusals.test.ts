@@ -52,6 +52,17 @@ test('it refuses a key that no erasure explains', () => {
   ).toMatchObject([{ code: 'key-lost' }]);
 });
 
+test('it refuses a key that is present after v1 forgot its record', () => {
+  expect(
+    collectSourceRefusals(
+      buildSourceSummary(),
+      new Map([[1, { kind: 'contradicted' }]]),
+      [],
+      buildTableClaims(),
+    ),
+  ).toMatchObject([{ code: 'key-contradicted' }]);
+});
+
 test('it refuses a record that does not open', () => {
   expect(
     collectSourceRefusals(buildSourceSummary(), new Map(), [4], buildTableClaims()),

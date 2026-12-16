@@ -1,13 +1,17 @@
-import { closeSync, openSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, openSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Store } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
 import { removeQuietly } from './remove-quietly.ts';
 import type { CheckedSource, ImportOutcome, ImportRun } from './types.ts';
 import { writeImport } from './write-import.ts';
+
+// The files SQLite and the v2 store create beside a database.
+const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
 
 // Creates the target file exclusively and imports into it while core keeps it unactivated, so no
 // v2 process will start it. Activation is the last commit. A run that ends before activation
@@ -27,6 +31,12 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   }
 
   let isActivated = false;
+
+  // Files beside the target that exist before the store opens belong to someone else, even when
+  // they appeared after the checks, so cleanup never touches them.
+  const ownedPaths = [target, ...companionSuffixes.map((suffix) => `${target}${suffix}`)].filter(
+    (path) => path === target || !existsSync(path),
+  );
 
   try {
     const opened = openSqliteStore(target);
@@ -77,8 +87,8 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
     }
   } finally {
     if (!isActivated) {
-      for (const suffix of ['', '-wal', '-shm', '-journal', '-lock']) {
-        removeQuietly(`${target}${suffix}`);
+      for (const path of ownedPaths) {
+        removeQuietly(path);
       }
     }
   }
@@ -111,10 +121,6 @@ function createTargetFile(target: string): ImportOutcome | null {
         : { code: 'staging-failed', detail: `could not create ${target}: ${describeError(error)}` },
     ]);
   }
-}
-
-export function describeTargetRecovery(target: string): string {
-  return `${target} already exists. If an earlier import was interrupted, it holds an unactivated store that refuses to start: delete ${target} and any ${target}-wal, -shm, -journal and -lock files, then import again. If it starts, it is a finished install: import into a new path`;
 }
 
 // The activate commit is durable before close, so a close error must not turn an import into a

@@ -1,5 +1,6 @@
 import { isAbsolute, relative, sep } from 'node:path';
 import type { Refusal } from '../types.ts';
+import { describeTargetRecovery } from './describe-target-recovery.ts';
 
 // What the file system shows before the importer takes any lock or reads any database.
 export interface PreflightFacts {
@@ -97,14 +98,14 @@ export function pickPreflightRefusal(facts: PreflightFacts): Refusal | null {
   if (facts.targetExists) {
     return {
       code: 'target-exists',
-      detail: `${facts.targetPath} already exists; import only into a new path`,
+      detail: describeTargetRecovery(facts.targetPath),
     };
   }
 
   if (facts.targetCompanions.length > 0) {
     return {
       code: 'target-exists',
-      detail: `${facts.targetCompanions.join(', ')} already exist beside ${facts.targetPath}, left by SQLite or an interrupted import; remove them, or import into a new path`,
+      detail: `${facts.targetCompanions.join(', ')} already exist beside ${facts.targetPath}, left by SQLite or an interrupted import. ${describeTargetRecovery(facts.targetPath)}`,
     };
   }
 

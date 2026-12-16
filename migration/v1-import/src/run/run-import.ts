@@ -110,6 +110,17 @@ async function runOnCopy(run: ImportRun): Promise<ImportOutcome> {
     return refuse([mismatch]);
   }
 
+  const empty = (['nixie', 'keys'] as const).filter((name) => copies[name].length === 0);
+
+  if (empty.length > 0) {
+    return refuse([
+      {
+        code: 'source-damaged',
+        detail: `${empty.map((name) => `${name}.db`).join(' and ')} is empty; restore it from a backup`,
+      },
+    ]);
+  }
+
   const databases = {
     nixie: openV1Database(copies.nixie),
     keys: openV1Database(copies.keys),

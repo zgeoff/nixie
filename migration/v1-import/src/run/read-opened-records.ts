@@ -121,10 +121,11 @@ async function readOpenedRecord(
   return { fields, attachments };
 }
 
-// The parse error is dropped, because its message can quote the decrypted text.
+// Invalid UTF-8 or JSON reads as malformed. The error is dropped, because its message can quote the
+// decrypted text.
 function parseSealedFields(bytes: Uint8Array): unknown {
   try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 
     return parsed;
   } catch {

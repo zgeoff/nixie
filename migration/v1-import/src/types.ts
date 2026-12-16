@@ -9,6 +9,7 @@ export type RefusalCode =
   | 'key-missing'
   | 'key-wrong'
   | 'key-lost'
+  | 'key-contradicted'
   | 'fingerprint-missing'
   | 'fingerprint-invalid'
   | 'fingerprint-mismatch'

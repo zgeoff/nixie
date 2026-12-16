@@ -33,6 +33,34 @@ test.each([
     [buildV1Record({ sequence: 1, keyID: 'k-1' })],
     [{ sequence: 1, position: 1, sealed: new Uint8Array([1]) }],
   ],
+  ['sealed content with no key', [buildV1Record({ sequence: 1, sealed: new Uint8Array([1]) })], []],
+  ['a payload that is not JSON', [buildV1Record({ sequence: 1, payload: '{' })], []],
+  ['a payload that is a list', [buildV1Record({ sequence: 1, payload: '[]' })], []],
+  ['a decision that is not JSON', [buildV1Record({ sequence: 1, decision: 'SYNTH' })], []],
+  [
+    'a payload nested past the limit',
+    [buildV1Record({ sequence: 1, payload: `${'{"a":'.repeat(150)}1${'}'.repeat(150)}` })],
+    [],
+  ],
 ])('it refuses %s as damage', (_case, records, attachments) => {
   expect(collectHistoryDamage(records, attachments)).toMatchObject([{ code: 'source-damaged' }]);
+});
+
+test('it walks a very deeply nested payload without exhausting the stack, and never quotes it', () => {
+  const payload = `${'{"a":'.repeat(50_000)}"SYNTH-deep"${'}'.repeat(50_000)}`;
+  const found = collectHistoryDamage([buildV1Record({ sequence: 1, payload })], []);
+
+  expect(found).toMatchObject([{ code: 'source-damaged' }]);
+  expect(JSON.stringify(found)).not.toContain('SYNTH');
+});
+
+test.each([
+  [90, []],
+  [91, [{ code: 'source-damaged' }]],
+])('it accepts a payload nested %d levels only up to the limit', (levels, expected) => {
+  const payload = `${'{"a":'.repeat(levels - 1)}{}${'}'.repeat(levels - 1)}`;
+
+  expect(collectHistoryDamage([buildV1Record({ sequence: 1, payload })], [])).toMatchObject(
+    expected,
+  );
 });

@@ -80,11 +80,10 @@ test('#buildHistoryImports keeps the sequence, time, thread, parent and open fie
         stepKey: 'step-1',
         keyID: 'k-5',
       },
-      payload: { tool: 'synthetic.send' },
     },
     content: {
       kind: 'present',
-      payload: { fields: { args: 'SYNTH-gamma' } },
+      payload: { fields: { args: 'SYNTH-gamma' }, payload: { tool: 'synthetic.send' } },
       attachments: [{ attachmentID: 'event-5:0', bytes: new Uint8Array([1, 2]) }],
     },
   });
@@ -114,19 +113,24 @@ test('#buildHistoryImports gives a record with no thread its own subject', () =>
   expect(imported?.subject).toStrictEqual({ type: 'history', id: '9' });
 });
 
-test('#buildHistoryImports imports a forgotten record as erased at the erasure finish, keeping its open fields', () => {
+test('#buildHistoryImports imports a forgotten record as erased at the erasure finish, with no v1 payload or decision', () => {
   const [imported] = buildHistoryImports({
-    records: [buildV1Record({ sequence: 6, payload: '{"synthetic":true}', keyID: 'k-6' })],
+    records: [
+      buildV1Record({
+        sequence: 6,
+        payload: '{"text":"SYNTH-erased"}',
+        decision: '{"outcome":"allow","destinations":[{"destination":"SYNTH-address"}]}',
+        keyID: 'k-6',
+      }),
+    ],
     eventIDs: new Map([[6, 'event-6']]),
     keyStates: new Map([[6, { kind: 'forgotten', erasedAtMs: 9000 }]]),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   });
 
-  expect(imported).toMatchObject({
-    open: { payload: { synthetic: true } },
-    content: { kind: 'erased', erasedAtMs: 9000 },
-  });
+  expect(imported?.content).toStrictEqual({ kind: 'erased', erasedAtMs: 9000 });
+  expect(JSON.stringify(imported)).not.toContain('SYNTH');
 });
 
 test('#buildHistoryImports imports a discarded transcript record as erased at an unknown time', () => {
@@ -141,16 +145,34 @@ test('#buildHistoryImports imports a discarded transcript record as erased at an
   expect(imported?.content).toStrictEqual({ kind: 'erased', erasedAtMs: null });
 });
 
-test('#buildHistoryImports imports an unsealed record with an empty payload', () => {
+test('#buildHistoryImports seals the v1 payload and decision of an unsealed record, and keeps only structural columns open', () => {
   const [imported] = buildHistoryImports({
-    records: [buildV1Record({ sequence: 1, kind: 'task.created', payload: '{"taskID":"t-1"}' })],
+    records: [
+      buildV1Record({
+        sequence: 1,
+        kind: 'task.created',
+        payload: '{"taskID":"SYNTH-t-1"}',
+        decision: '{"outcome":"deny","autoMode":{"reason":"SYNTH-reason"}}',
+        promptCause: 'ask_rule',
+      }),
+    ],
     eventIDs: new Map([[1, 'event-1']]),
     keyStates: new Map(),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   });
 
-  expect(imported?.content).toStrictEqual({ kind: 'present', payload: {}, attachments: [] });
+  expect(imported?.content).toStrictEqual({
+    kind: 'present',
+    payload: {
+      payload: { taskID: 'SYNTH-t-1' },
+      decision: { outcome: 'deny', autoMode: { reason: 'SYNTH-reason' } },
+    },
+    attachments: [],
+  });
+
+  expect(JSON.stringify(imported?.open)).not.toContain('SYNTH');
+  expect(imported?.open).toMatchObject({ v1: { promptCause: 'ask_rule' } });
 });
 
 test('#buildHistoryImports keeps a v1 key ID as the key ID when it is the event ID', () => {
@@ -164,7 +186,7 @@ test('#buildHistoryImports keeps a v1 key ID as the key ID when it is the event 
 
   expect(imported?.content).toStrictEqual({
     kind: 'present',
-    payload: { fields: { text: 'SYNTH-alpha' } },
+    payload: { fields: { text: 'SYNTH-alpha' }, payload: {} },
     attachments: [],
     keyID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10',
   });

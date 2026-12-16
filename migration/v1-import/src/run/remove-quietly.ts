@@ -1,9 +1,12 @@
-import { rmSync } from 'node:fs';
+import { lstatSync, unlinkSync } from 'node:fs';
 
-// A failed cleanup must not turn a finished import into a reported failure, or hide a refusal.
+// Unlinks one plain file and never anything else, so a folder or link another process put at the
+// path survives. A failure must not hide the refusal being returned.
 export function removeQuietly(path: string): void {
   try {
-    rmSync(path, { recursive: true, force: true });
+    if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === true) {
+      unlinkSync(path);
+    }
   } catch {
     process.stderr.write(`could not remove ${path}; delete it by hand\n`);
   }

@@ -84,7 +84,7 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
         ...base,
         content: {
           kind: 'present',
-          payload: content.fields === null ? {} : { fields: content.fields },
+          payload: buildSealedPayload(record, content.fields),
           attachments: content.attachments.map((bytes, position) => ({
             attachmentID: `${eventID}:${String(position)}`,
             bytes,
@@ -132,8 +132,8 @@ function pickActorID(record: V1Record, actors: HistoryActors): string {
   return historySystemActorID;
 }
 
-// v1 keeps these fields readable after a forget, so the import keeps them in the open part, which
-// erasure never reaches.
+// Only structural v1 columns stay readable without the root key: IDs, hashes, versions and fixed
+// codes. v1's payload and decision columns can carry user text, such as a destination or a reason.
 function buildOpenPart(record: V1Record): JsonObject {
   const v1: Record<string, JsonValue> = {
     sequence: record.sequence,
@@ -144,7 +144,6 @@ function buildOpenPart(record: V1Record): JsonObject {
   const optional: Record<string, string | null> = {
     stepKey: record.stepKey,
     contentSource: record.contentSource,
-    decision: record.decision,
     promptCause: record.promptCause,
     personaVersion: record.personaVersion,
     jobVersion: record.jobVersion,
@@ -160,14 +159,24 @@ function buildOpenPart(record: V1Record): JsonObject {
     }
   }
 
-  return { v1, payload: parseJsonObject(record.payload) };
+  return { v1 };
+}
+
+// The sealed payload holds the opened v1 content, v1's plain payload and its decision. An erased
+// event has no sealed payload, so an erased record keeps neither.
+function buildSealedPayload(record: V1Record, fields: JsonObject | null): JsonObject {
+  return {
+    ...(fields === null ? {} : { fields }),
+    payload: parseJsonObject(record.payload),
+    ...(record.decision === null ? {} : { decision: parseJsonObject(record.decision) }),
+  };
 }
 
 function parseJsonObject(text: string): JsonObject {
   const parsed: unknown = JSON.parse(text);
 
   if (!isJsonObject(parsed)) {
-    throw new Error('a v1 payload is not a JSON object');
+    throw new Error('a v1 JSON column is not an object; the source check must refuse it first');
   }
 
   return parsed;

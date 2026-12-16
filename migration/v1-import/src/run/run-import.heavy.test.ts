@@ -46,8 +46,8 @@ async function setupTest() {
     targetKeyFile,
   };
 
-  // Starts the import in its own process, waits until it stops itself at the point, and kills it.
-  const killAt = async (point: string) => {
+  // Starts the import in its own process and waits until it stops itself at the point.
+  const startStopped = async (point: string) => {
     const child = Bun.spawn(
       [
         'bun',
@@ -66,6 +66,12 @@ async function setupTest() {
     onTestFinished(() => child.kill('SIGKILL'));
 
     await waitForStopped(child.pid);
+
+    return child;
+  };
+
+  const killAt = async (point: string) => {
+    const child = await startStopped(point);
 
     child.kill('SIGKILL');
 
@@ -112,7 +118,7 @@ async function setupTest() {
     return output;
   };
 
-  return { folder, childTmp, options, killAt, installFresh, runUnwrapped };
+  return { folder, childTmp, options, startStopped, killAt, installFresh, runUnwrapped };
 }
 
 test('it leaves, when killed after creating the target, a file that a rerun refuses before any write', async () => {
@@ -123,6 +129,7 @@ test('it leaves, when killed after creating the target, a file that a rerun refu
   const rerun = await runImport(ctx.options, [], createTestTarget());
 
   expect(existsSync(ctx.options.targetPath)).toBe(true);
+  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
   expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
 });
 
@@ -147,6 +154,7 @@ test('it leaves, when killed after activation, the complete active store, which 
   await ctx.killAt('activated');
 
   expect(readInstallationState(ctx.options.targetPath)).toBe('active');
+  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
 
   const rerun = await runImport(ctx.options, [], createTestTarget());
 
@@ -203,23 +211,19 @@ test('it lets only one of two imports into one target finish, refusing the other
   expect(readInstallationState(ctx.options.targetPath)).toBe('active');
 });
 
-test('it refuses a source that changes during the import before activation, and removes the new file', async () => {
+test('it refuses a source that changes during the import before activation, and leaves no file behind', async () => {
   const ctx = await setupTest();
+  const child = await ctx.startStopped('created');
 
-  const changing = {
-    name: 'synthetic',
-    tables: [],
-    check: () => Promise.resolve([]),
-    run: () => {
-      appendFileSync(join(ctx.options.sourceDir, 'keys.db'), 'SYNTHETIC-CHANGE');
+  appendFileSync(join(ctx.options.sourceDir, 'keys.db'), 'SYNTHETIC-CHANGE');
 
-      return Promise.resolve({ counts: {}, excluded: [] });
-    },
-    verify: () => Promise.resolve([]),
-  };
+  child.kill('SIGCONT');
 
-  const outcome = await runImport(ctx.options, [changing], createTestTarget());
+  const output = await new Response(child.stdout).text();
 
-  expect(outcome).toMatchObject({ kind: 'refused', code: 'fingerprint-mismatch' });
+  await child.exited;
+
+  expect(output).toContain('"code":"fingerprint-mismatch"');
   expect(readdirSync(dirname(ctx.options.targetPath))).toStrictEqual([]);
+  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
 });
