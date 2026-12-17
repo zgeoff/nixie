@@ -20,8 +20,8 @@ metadata:
 ## Departures
 
 - Give a test file that spawns a process, installs a scratch workspace or holds a second store
-  connection the `.heavy` suffix, where the "Where each test runs" table in the `testing` skill
-  would make it an `e2e` test. These tests need the heavy lane's 60 s limit, and CI runs them after
+  connection the `.heavy` suffix, though you'd make it an `e2e` test by the "Where each test runs"
+  table in the `testing` skill. These tests need the heavy lane's 60 s limit, and CI runs them after
   each merge. The boundary proofs run on every pull request too, as the `project-ci-design` skill
   says.
 

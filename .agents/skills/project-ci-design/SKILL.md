@@ -33,15 +33,15 @@ metadata:
   that were never released. Keep the command inline, because it also runs in a checkout of the base,
   which may predate any script it would call.
 - Keep `test:boundary-proofs` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull
-  request, though principle 2 of the `ci-design` skill has you run the slow checks on main. Each
+  request, though you run other slow checks on main under principle 2 of the `ci-design` skill. Each
   proof checks that a boundary rule refuses a real violation, and a pull request that loosens a rule
   must fail. Leave the rest of the heavy lane to the `test-heavy` job in
   [`main.yml`](../../../.github/workflows/main.yml).
-- Keep `v2/standard` in the push trigger of `main.yml`, where the `ci-design` skill names only
-  `main`, because the v2 pull requests merge there. Keep the branch in the push concurrency group,
-  though `ci-design` gives every push the same one. GitHub keeps one waiting run per group in the
-  whole repo, so in a shared group a push to `v2/standard` would replace a waiting release run of
-  `main`. The `chex-allow main-run-concurrency` line in `main.yml` marks this.
+- Keep `v2/standard` in the push trigger of `main.yml`, because the v2 pull requests merge there.
+  Under the `ci-design` skill you'd name only `main`. Keep the branch in the push concurrency group,
+  though under `ci-design` you'd give every push the same one. GitHub keeps one waiting run per
+  group in the whole repo, so in a shared group a push to `v2/standard` would replace a waiting
+  release run of `main`. Mark this with the `chex-allow main-run-concurrency` line in `main.yml`.
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
