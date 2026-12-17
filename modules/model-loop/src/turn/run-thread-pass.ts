@@ -36,7 +36,7 @@ export interface ThreadPassEnd {
   readonly nextAtMs: number | null;
 
   // Whether the pass moved the thread on, so what it committed may let another thread go on. False
-  // before a recheck, which looks at every thread soon enough.
+  // when an open turn needs a recheck, so a stopped tool use never runs again before its back-off.
   readonly hasMoved: boolean;
 }
 
@@ -94,7 +94,10 @@ export async function runThreadPass(
     );
 
     if (moved === 'recheck') {
-      return endForRecheck(ctx, runtime);
+      const ended = await endForRecheck(ctx, runtime);
+
+      // A task's thread is unavailable right after the turn that ended the task.
+      return { ...ended, hasMoved: step.kind === 'idle' && count > 0 };
     }
 
     if (moved === 'wait') {

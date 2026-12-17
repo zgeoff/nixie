@@ -3119,38 +3119,45 @@ test('it looks again after its back-off at a thread that another slot of the poo
   expect(nextAtMs).toBe(500);
 });
 
-test("it runs a pool's other thread at once when the end of one thread's turn lets it go on", async () => {
-  const blocked = new Set(['photos']);
+test.each([
+  { title: 'waits for a message', endsThread: false },
+  { title: 'has ended', endsThread: true },
+])(
+  "it runs a pool's other thread at once when a turn end lets it go on and the first thread $title",
+  async (row) => {
+    const blocked = new Set(['photos']);
 
-  const ctx = await setupTest({
-    workers: 'running',
-    tasks: [
-      { threadID: 'photos' },
-      {
-        threadID: 'tide',
-        turnEnded: () => {
-          blocked.clear();
+    const ctx = await setupTest({
+      workers: 'running',
+      tasks: [
+        { threadID: 'photos' },
+        {
+          threadID: 'tide',
+          isEnded: () => row.endsThread && blocked.size === 0,
+          turnEnded: () => {
+            blocked.clear();
+          },
         },
+      ],
+      modelFor: (thread, provider) => {
+        const model = blocked.has(thread.threadID) ? null : { provider, contextWindow: 200_000 };
+
+        return Promise.resolve(model);
       },
-    ],
-    modelFor: (thread, provider) => {
-      const model = blocked.has(thread.threadID) ? null : { provider, contextWindow: 200_000 };
+    });
 
-      return Promise.resolve(model);
-    },
-  });
+    ctx.script({ text: 'High tide is at six.' }, { text: 'Sorted.' });
 
-  ctx.script({ text: 'High tide is at six.' }, { text: 'Sorted.' });
+    await ctx.post('photos', 'Sort the photos.');
 
-  await ctx.post('photos', 'Sort the photos.');
+    await waitForQuiet();
 
-  await waitForQuiet();
+    await ctx.post('tide', 'When is high tide?');
 
-  await ctx.post('tide', 'When is high tide?');
+    await waitForQuiet();
 
-  await waitForQuiet();
+    const photos = await ctx.readLines('photos');
 
-  const photos = await ctx.readLines('photos');
-
-  expect(photos.at(-1)?.text).toBe('Sorted.');
-});
+    expect(photos.at(-1)?.text).toBe('Sorted.');
+  },
+);
