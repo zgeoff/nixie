@@ -2,6 +2,7 @@
   "name": "@heynixie/events",
   "version": "0.0.0",
   "private": true,
+  "description": "the encrypted event log, its keys and erasure, and the projections it feeds",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

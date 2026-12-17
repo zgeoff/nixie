@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"],
+  "jsPlugins": ["./scripts/oxlint/nixie-plugin.js"],
   "env": {
     "node": true,
     "es2024": true
@@ -27,8 +28,24 @@
             "migration/v1-import/src/source/create-sealed-opener.ts",
             "migration/v1-import/src/test-utils/create-v1-sealed.ts"
           ],
-          "wiring": ["apps/**", "migration/**", "testbeds/**"]
+          "wiring": ["apps/**", "migration/**", "testbeds/**"],
+          "onnx-runtime": ["adapters/encoder-onnx/**"],
+          "imp-client": ["adapters/sandbox-imp/**"],
+          // the guest half of the model adapter runs inside the sandbox
+          "provider-package": ["adapters/model-provider/src/guest/**"],
+          "test-utils": ["**/test-utils/**"],
+          // product code: every workspace file but a test, a test helper or a testbed
+          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"]
         },
+        "edges": [
+          {
+            "name": "test-utils",
+            "from": ["product"],
+            "to": ["test-utils"],
+            "ignore": ["**/*.test.ts", "**/*.test.tsx", "**/test-utils/**"],
+            "reason": "production code never imports a test helper; move the code it needs out of test-utils, or import it only from a test"
+          }
+        ],
         "modules": [
           {
             "name": "sqlite",
@@ -41,6 +58,24 @@
             "modules": ["@heynixie/store-sqlite"],
             "allow": ["wiring"],
             "reason": "only a distribution, migration or a testbed opens the SQLite store; take a Store from @heynixie/storage, and put a test on real SQLite in testbeds/<name>"
+          },
+          {
+            "name": "onnx-runtime",
+            "modules": ["onnxruntime-node", "@huggingface/tokenizers"],
+            "allow": ["onnx-runtime"],
+            "reason": "only adapters/encoder-onnx imports the ONNX runtime and its tokenizer; take an encoder through the port that search declares"
+          },
+          {
+            "name": "imp-client",
+            "modules": ["@impz/client", "@impz/testing"],
+            "allow": ["imp-client"],
+            "reason": "only adapters/sandbox-imp imports imp's client; take a sandbox through the port its consumer declares"
+          },
+          {
+            "name": "provider-package",
+            "modules": ["@earendil-works/pi-ai"],
+            "allow": ["provider-package"],
+            "reason": "only the guest half of adapters/model-provider imports the provider package, so the model credential's stand-in and every request it builds stay in the sandbox"
           },
           {
             "name": "cipher",
@@ -74,6 +109,45 @@
     "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
   },
   "overrides": [
+    {
+      // v2 is unaware of v1: everything that knows v1 lives in migration/, which the rule leaves out
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testbeds/**"],
+      "rules": { "nixie/no-v1-names": "error" }
+    },
+    {
+      "files": ["libs/**"],
+      "rules": { "nixie/no-lib-state": "error" }
+    },
+    // Transitional: the rules-file reader, which the rules feature replaces in step 1 of the v2
+    // rebuild. Delete this block with apps/nixie/src/rules/.
+    {
+      "files": [
+        "apps/nixie/src/index.ts",
+        "apps/nixie/src/rules/collect-rule-issues.ts",
+        "apps/nixie/src/rules/v1-tool-names.ts"
+      ],
+      "rules": { "nixie/no-v1-names": "off" }
+    },
+    // Transitional: the skills definitions reader, which the one-time definitions converter in
+    // migration/ replaces when skills moves onto the kernel. Delete this block with it.
+    {
+      "files": [
+        "modules/skills/src/definitions/build-content-hash.ts",
+        "modules/skills/src/definitions/constants.ts",
+        "modules/skills/src/definitions/parse-skills.ts",
+        "modules/skills/src/definitions/resolve-covered-tools.ts"
+      ],
+      "rules": { "nixie/no-v1-names": "off" }
+    },
+    // Transitional: the hand-kept API contract, which the client generated from the operations
+    // replaces in step 1 of the v2 rebuild. Delete this block with those files.
+    {
+      "files": [
+        "libs/contract/src/contract/live-event-schema.ts",
+        "libs/contract/src/contract/message-schema.ts"
+      ],
+      "rules": { "nixie/no-lib-state": "off" }
+    },
     {
       "files": [
         "modules/events/**",

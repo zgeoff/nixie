@@ -2,6 +2,7 @@
   "name": "@heynixie/nixie",
   "version": "0.0.0",
   "private": true,
+  "description": "the standard distribution, which wires every feature, and the `nixie` bin",
   "bin": {
     "nixie": "./src/main.ts"
   },

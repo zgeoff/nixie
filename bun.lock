@@ -155,6 +155,9 @@
         "@orpc/contract": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/std": "catalog:",
+      },
     },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",

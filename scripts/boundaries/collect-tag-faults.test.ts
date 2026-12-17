@@ -12,7 +12,14 @@ test.each([
 
   expect(
     collectTagFaults([
-      { folder: row.folder, group: row.group, name, tags: [row.tag], exportKeys: ['.'] },
+      {
+        folder: row.folder,
+        group: row.group,
+        name,
+        tags: [row.tag],
+        description: 'a package for this test',
+        exportKeys: ['.'],
+      },
     ]),
   ).toStrictEqual([]);
 });
@@ -25,6 +32,7 @@ test('it finds no fault in a testbed with no exports map', () => {
         group: 'testbeds',
         name: '@heynixie/reminders-testbed',
         tags: ['testbed'],
+        description: 'a package for this test',
         exportKeys: null,
       },
     ]),
@@ -53,6 +61,7 @@ test.each([
         group: 'modules',
         name: '@heynixie/alpha',
         tags: row.tags,
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),
@@ -67,6 +76,7 @@ test('it reports a migration package tagged feature, so runtime packages can dep
         group: 'migration',
         name: '@heynixie/v1-import',
         tags: ['feature'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),
@@ -86,6 +96,7 @@ test.each([
         group: 'modules',
         name: row.name,
         tags: ['feature'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),
@@ -100,6 +111,7 @@ test('it reports a testbed named like the package it tests', () => {
         group: 'testbeds',
         name: '@heynixie/alpha',
         tags: ['testbed'],
+        description: 'a package for this test',
         exportKeys: null,
       },
     ]),
@@ -107,10 +119,21 @@ test('it reports a testbed named like the package it tests', () => {
 });
 
 test.each([
-  { case: 'no exports map', exportKeys: null, fault: /modules\/alpha has no "." export/u },
-  { case: 'no "." entry', exportKeys: ['./testing'], fault: /modules\/alpha has no "." export/u },
+  {
+    case: 'no exports map',
+    description: 'a package for this test',
+    exportKeys: null,
+    fault: /modules\/alpha has no "." export/u,
+  },
+  {
+    case: 'no "." entry',
+    description: 'a package for this test',
+    exportKeys: ['./testing'],
+    fault: /modules\/alpha has no "." export/u,
+  },
   {
     case: 'a wildcard entry',
+    description: 'a package for this test',
     exportKeys: ['.', './*'],
     fault: /modules\/alpha exports the pattern \.\/\*, which opens its private files/u,
   },
@@ -122,6 +145,7 @@ test.each([
         group: 'modules',
         name: '@heynixie/alpha',
         tags: ['feature'],
+        description: 'a package for this test',
         exportKeys: row.exportKeys,
       },
     ]),
@@ -136,6 +160,7 @@ test('it reports a testbed with an exports map, since nothing may depend on it',
         group: 'testbeds',
         name: '@heynixie/alpha-testbed',
         tags: ['testbed'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),
@@ -152,6 +177,7 @@ test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(
           group: 'modules',
           name: '@heynixie/gamma',
           tags: [row.tag],
+          description: 'a package for this test',
           exportKeys: ['.'],
         },
       ]),
@@ -169,6 +195,7 @@ test('it finds no fault in a new feature, with no change to the tooling', () => 
         group: 'modules',
         name: '@heynixie/gamma',
         tags: ['feature'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),
@@ -183,9 +210,36 @@ test.each([
 
   expect(
     collectTagFaults([
-      { folder: row.folder, group: row.group, name, tags: [row.tag], exportKeys: ['.'] },
+      {
+        folder: row.folder,
+        group: row.group,
+        name,
+        tags: [row.tag],
+        description: 'a package for this test',
+        exportKeys: ['.'],
+      },
     ]),
   ).toStrictEqual([
     `${row.folder} has the tag ${row.tag}, which ${row.folder} doesn't allow; give ${row.folder}/turbo.json "tags": ["<tag>"] with one of: ${row.allowed}`,
+  ]);
+});
+
+test.each([
+  { case: 'no description', description: null },
+  { case: 'an empty description', description: '' },
+])('it reports a package with $case, which the package map would leave blank', (row) => {
+  expect(
+    collectTagFaults([
+      {
+        folder: 'modules/alpha',
+        group: 'modules',
+        name: '@heynixie/alpha',
+        description: row.description,
+        tags: ['feature'],
+        exportKeys: ['.'],
+      },
+    ]),
+  ).toStrictEqual([
+    'modules/alpha has no description; add "description" to its package.json, saying what it holds, and run bun run package-map',
   ]);
 });

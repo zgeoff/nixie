@@ -2,6 +2,7 @@
   "name": "@heynixie/model-loop",
   "version": "0.0.0",
   "private": true,
+  "description": "the loop that runs the model on a conversation, with its holds and threads",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

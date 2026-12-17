@@ -2,6 +2,7 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
+  "description": "tasks and their scheduled jobs",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

@@ -41,7 +41,8 @@ async function readPackage(
 
   const turbo = await readJSON(join(root, folder, 'turbo.json'));
 
-  const name = isRecord(manifest) && typeof manifest['name'] === 'string' ? manifest['name'] : null;
+  const name = readString(manifest, 'name');
+  const description = readString(manifest, 'description');
   const exportsMap = isRecord(manifest) ? manifest['exports'] : undefined;
   const tags = isRecord(turbo) && Array.isArray(turbo['tags']) ? turbo['tags'] : null;
 
@@ -49,6 +50,7 @@ async function readPackage(
     folder,
     group,
     name,
+    description,
     tags: tags === null ? null : tags.map(String),
     exportKeys: isRecord(exportsMap) ? Object.keys(exportsMap) : null,
   };
@@ -66,4 +68,10 @@ async function readJSON(path: string): Promise<unknown> {
   const text = await file.text();
 
   return Bun.JSONC.parse(text);
+}
+
+function readString(manifest: unknown, key: string): string | null {
+  const value = isRecord(manifest) ? manifest[key] : undefined;
+
+  return typeof value === 'string' ? value : null;
 }

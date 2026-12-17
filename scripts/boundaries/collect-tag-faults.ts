@@ -3,13 +3,14 @@ import { reservedTags } from './reserved-tags.ts';
 import type { WorkspacePackage } from './types.ts';
 
 // turbo boundaries checks a package only by the tags it has, so a package with no tag passes every
-// rule. Returns one line per package that turbo would let through unchecked, or whose name or
-// exports map would let another package reach past its public entry.
+// rule. Returns one line per package that turbo would let through unchecked, whose name or exports
+// map would let another package reach past its public entry, or that the package map can't describe.
 export function collectTagFaults(packages: readonly WorkspacePackage[]): string[] {
   return packages.flatMap((workspacePackage) => [
     ...collectTagFault(workspacePackage),
     ...collectNameFault(workspacePackage),
     ...collectExportsFault(workspacePackage),
+    ...collectDescriptionFault(workspacePackage),
   ]);
 }
 
@@ -82,4 +83,12 @@ function collectExportsFault(workspacePackage: WorkspacePackage): string[] {
     : [
         `${workspacePackage.folder} exports the pattern ${wildcard}, which opens its private files; export each public entry by name`,
       ];
+}
+
+function collectDescriptionFault(workspacePackage: WorkspacePackage): string[] {
+  return workspacePackage.description === null || workspacePackage.description === ''
+    ? [
+        `${workspacePackage.folder} has no description; add "description" to its package.json, saying what it holds, and run bun run package-map`,
+      ]
+    : [];
 }

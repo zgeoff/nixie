@@ -2,6 +2,7 @@
   "name": "@heynixie/web",
   "version": "0.0.0",
   "private": true,
+  "description": "the web client, which speaks to nixie only through the contract",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

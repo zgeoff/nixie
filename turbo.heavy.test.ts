@@ -309,3 +309,128 @@ test('it fails the name check when core names a feature', async () => {
     typecheck: 'pass',
   });
 });
+
+test('it fails lint when a feature names v1, and passes the same name in migration', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/read-v1-name.ts',
+    "export function readV1Name() {\n  return 'alpha';\n}\n",
+  );
+
+  await ctx.workspace.writeFile(
+    'migration/v1-import/src/read-v1-name.ts',
+    "export function readV1Name() {\n  return 'alpha';\n}\n",
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: ['nixie(no-v1-names)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test.each([
+  {
+    state: 'a module-level Map',
+    file: 'libs/omega/src/index.ts',
+    source: 'export const handlers = new Map<string, string>();\n',
+  },
+  {
+    state: 'a module-level let',
+    file: 'libs/omega/src/index.ts',
+    source: 'let count = 0;\n\nexport function addCount() {\n  count += 1;\n\n  return count;\n}\n',
+  },
+  {
+    state: 'a schema file',
+    file: 'libs/omega/src/omega-schema.ts',
+    source: 'export const omegaSchema = ["omega_items"];\n',
+  },
+])('it fails lint when a lib holds $state', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writePackage('libs/omega', 'lib', []);
+  await ctx.workspace.writeFile('libs/omega/src/index.ts', 'export const omegaName = "omega";\n');
+  await ctx.workspace.writeFile(row.file, row.source);
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: ['nixie(no-lib-state)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test.each([
+  { module: 'onnxruntime-node', zone: 'the ONNX runtime' },
+  { module: '@impz/client', zone: "imp's client" },
+  { module: '@earendil-works/pi-ai', zone: 'the provider package' },
+])('it fails lint when a feature imports $zone', async (row) => {
+  const ctx = await setupTest();
+
+  // boundaries fails too, because alpha doesn't list the module
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/read-outside.ts',
+    `import { outside } from '${row.module}';\n\nexport function readOutside() {\n  return outside;\n}\n`,
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'fail',
+    lint: ['zgeoff(import-zones)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test('it fails lint when production code imports a test helper, and passes the same import in a test', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/test-utils/build-alpha.ts',
+    'export function buildAlpha() {\n  return { alphaName: "alpha" };\n}\n',
+  );
+
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/read-alpha.ts',
+    "import { buildAlpha } from './test-utils/build-alpha.ts';\n\nexport function readAlpha() {\n  return buildAlpha();\n}\n",
+  );
+
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/alpha-secret.test.ts',
+    "import { expect, test } from 'bun:test';\nimport { buildAlpha } from './test-utils/build-alpha.ts';\n\ntest('it builds alpha', () => {\n  expect(buildAlpha()).toStrictEqual({ alphaName: 'alpha' });\n});\n",
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: ['zgeoff(import-zones)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test('it fails boundaries when a package has no description for the package map', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/beta/package.json',
+    `${JSON.stringify({ name: '@heynixie/beta', version: '0.0.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, dependencies: { '@heynixie/core': 'workspace:*' } }, null, 2)}\n`,
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'fail',
+    lint: [],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
