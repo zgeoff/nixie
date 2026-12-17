@@ -3336,6 +3336,25 @@ test('it stores the request as failed with the guest error and fails the step wh
   ]);
 });
 
+test("it gives the guest's failure in the step error's message", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([], {
+    startGuest: () => Promise.reject(new Error('the sandbox has no room for a guest')),
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['task.step_errored']);
+
+  expect(records.at(-1)?.erasable).toMatchObject({
+    status: 'readable',
+    fields: {
+      message: 'the loop step failed: guest: no guest started: the sandbox has no room for a guest',
+    },
+  });
+});
+
 test("it holds the commit of a step with nothing unread once a forget finishes after the step's claim", async () => {
   const ctx = await setupTest();
   const started = await ctx.startRunner([]);
