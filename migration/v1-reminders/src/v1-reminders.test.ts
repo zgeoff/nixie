@@ -11,6 +11,7 @@ import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildV1ReminderSource } from './test-utils/build-v1-reminder-source';
 import { seedV1Source } from './test-utils/seed-v1-source';
@@ -94,6 +95,7 @@ function setupTest(data: V1ReminderSource) {
         store: opened.store,
         keyRing: openLocalKeyRing(rootKey),
         features: buildFeatures(),
+        clock: systemClock,
       });
 
       invariant(staged.kind === 'staged', 'the target stages');

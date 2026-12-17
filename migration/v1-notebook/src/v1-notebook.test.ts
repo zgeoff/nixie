@@ -9,6 +9,7 @@ import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
 import { notebook } from '@heynixie/notebook';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildV1NotebookSource } from './test-utils/build-v1-notebook-source';
 import { seedV1NotebookSource } from './test-utils/seed-v1-notebook-source';
@@ -86,6 +87,7 @@ function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
       const staged = stageImport({
         store: opened.store,
         keyRing: keyRing.keyRing,
+        clock: systemClock,
         features: composition.features(),
       });
 
@@ -168,6 +170,7 @@ function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
         return {
           store,
           keyRing: keyRing.keyRing,
+          clock: systemClock,
           features: buildNixieFeatures({
             keywordIndex: await scope.open('keyword-index', () => openKeywordIndex()),
           }),

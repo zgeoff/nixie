@@ -12,7 +12,8 @@
     "@heynixie/core": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
-    "@heynixie/store-sqlite": "workspace:*"
+    "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
     "@zgeoff/testing": "catalog:"

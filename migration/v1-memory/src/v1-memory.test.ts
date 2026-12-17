@@ -12,6 +12,7 @@ import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createV1KeyStore } from './test-utils/create-v1-key-store.ts';
 import { seedV1MemorySource } from './test-utils/seed-v1-memory-source.ts';
@@ -253,6 +254,7 @@ function setupTest() {
       return {
         store,
         keyRing: keyRing.keyRing,
+        clock: systemClock,
         features: [
           {
             ...feature,
@@ -320,6 +322,7 @@ function setupTest() {
       const staged = stageImport({
         store: opened.store,
         keyRing: keyRing.keyRing,
+        clock: systemClock,
         features: [memory({ keywordIndex: openKeywordIndex() })],
       });
 
@@ -455,6 +458,7 @@ function setupTest() {
         return {
           store,
           keyRing: keyRing.keyRing,
+          clock: systemClock,
           features: [conversation(), memory({ keywordIndex: openKeywordIndex() })],
           policy: {
             'memory.recall': () => ({ kind: 'allow' }) as const,

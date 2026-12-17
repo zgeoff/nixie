@@ -116,10 +116,7 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
     $`bun run boundaries`.cwd(root).nothrow().quiet(),
     $`node_modules/.bin/oxlint --deny-warnings --format json`.cwd(root).nothrow().quiet(),
     $`bun run check:name-leaks`.cwd(root).nothrow().quiet(),
-    $`../../node_modules/.bin/tsrs --fast --noEmit`
-      .cwd(join(root, 'distributions/nixie'))
-      .nothrow()
-      .quiet(),
+    $`../../node_modules/.bin/tsrs --fast --noEmit`.cwd(join(root, 'apps/nixie')).nothrow().quiet(),
   ]);
 
   return {
@@ -135,38 +132,34 @@ function toResult(exitCode: number): CheckResult {
 }
 
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
-  await workspace.writePackage('packages/core', 'core', []);
-  await workspace.writeFile('packages/core/src/index.ts', 'export const coreName = "core";\n');
-  await workspace.writePackage('packages/events', 'core', ['@heynixie/core']);
+  await workspace.writePackage('modules/core', 'core', []);
+  await workspace.writeFile('modules/core/src/index.ts', 'export const coreName = "core";\n');
+  await workspace.writePackage('modules/events', 'core', ['@heynixie/core']);
 
   await workspace.writeFile(
-    'packages/events/src/index.ts',
+    'modules/events/src/index.ts',
     "import { createCipheriv } from 'node:crypto';\n\nexport function sealData(key: Uint8Array, iv: Uint8Array) {\n  return { cipher: createCipheriv('aes-256-gcm', key, iv), subtle: crypto.subtle };\n}\n",
   );
 
-  await workspace.writePackage('packages/store-sqlite', 'adapter', ['@heynixie/core']);
+  await workspace.writePackage('adapters/store-sqlite', 'adapter', ['@heynixie/core']);
 
   await workspace.writeFile(
-    'packages/store-sqlite/src/index.ts',
+    'adapters/store-sqlite/src/index.ts',
     "import { Database } from 'bun:sqlite';\n\nexport function openStore(path: string) {\n  return new Database(path);\n}\n",
   );
 
-  await workspace.writePackage('packages/alpha', 'feature', ['@heynixie/core']);
+  await workspace.writePackage('modules/alpha', 'feature', ['@heynixie/core']);
 
   await workspace.writeFile(
-    'packages/alpha/src/index.ts',
+    'modules/alpha/src/index.ts',
     'export const alphaID = crypto.randomUUID();\n',
   );
 
-  await workspace.writeFile(
-    'packages/alpha/src/alpha-secret.ts',
-    'export const alphaSecret = 1;\n',
-  );
+  await workspace.writeFile('modules/alpha/src/alpha-secret.ts', 'export const alphaSecret = 1;\n');
+  await workspace.writePackage('modules/beta', 'feature', ['@heynixie/core']);
+  await workspace.writeFile('modules/beta/src/index.ts', 'export const betaName = "beta";\n');
 
-  await workspace.writePackage('packages/beta', 'feature', ['@heynixie/core']);
-  await workspace.writeFile('packages/beta/src/index.ts', 'export const betaName = "beta";\n');
-
-  await workspace.writePackage('distributions/nixie', 'distribution', [
+  await workspace.writePackage('apps/nixie', 'distribution', [
     '@heynixie/core',
     '@heynixie/store-sqlite',
     '@heynixie/alpha',
@@ -174,7 +167,7 @@ async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
   ]);
 
   await workspace.writeFile(
-    'distributions/nixie/src/index.ts',
+    'apps/nixie/src/index.ts',
     "import { alphaID } from '@heynixie/alpha';\nimport { openStore } from '@heynixie/store-sqlite';\n\nexport const nixie = { alphaID, openStore };\n",
   );
 

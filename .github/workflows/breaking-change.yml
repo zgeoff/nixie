@@ -9,8 +9,10 @@
 # The shared job installs the dependencies in each checkout, then runs the command. The command
 # stays inline, because the base may predate any script it would call, and it computes storage's
 # revision checksum itself for the same reason. It prints each package's name and exports map, then
-# one line per schema revision in a `*-schema.ts` file under `packages/`, `distributions/` or
-# `migration/`: the owner, the revision's position in the owner's list, its name and its checksum.
+# one line per schema revision in a `*-schema.ts` file in any workspace package but a testbed: the
+# owner, the revision's position in the owner's list, its name and its checksum. It sorts packages by
+# name and revisions by owner, never by path, so moving a package to another folder changes no line.
+# pipefail fails the job when a step before a pipe fails, such as a schema file that won't import.
 # Appending a revision only adds a line. Editing, renaming, removing or inserting before a released
 # revision changes a line, which counts as breaking.
 name: Breaking change
@@ -35,11 +37,12 @@ jobs:
     uses: zgeoff/tools/.github/workflows/breaking-change.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     with:
       compare: >-
-        git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}' && bun -e 'for
-        (const file of [...new
-        Bun.Glob("{packages,distributions,migration}/*/src/**/*-schema.ts").scanSync()].sort()) for
-        (const value of Object.values(await import("./" + file))) for (const [position, revision] of
+        set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'
+        | jq -S -s 'sort_by(.name)' && bun -e 'for (const file of [...new
+        Bun.Glob("*/*/src/**/*-schema.ts").scanSync()].filter((file) =>
+        !file.startsWith("node_modules/") && !file.startsWith("testbeds/"))) for (const value of
+        Object.values(await import("./" + file))) for (const [position, revision] of
         (value?.revisions ?? []).entries()) console.log(value.owner, position, revision.name, new
         Bun.CryptoHasher("sha256").update(JSON.stringify({ name: revision.name, statements:
-        revision.statements })).digest("hex"))'
+        revision.statements })).digest("hex"))' | LC_ALL=C sort
       against: base

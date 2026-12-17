@@ -5,12 +5,7 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [
-    ".claude/**",
-    ".reviews/**",
-    ".worktrees/**",
-    "packages/web/src/styled-system/**"
-  ],
+  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
   "rules": {
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
@@ -20,26 +15,26 @@
       "error",
       {
         "zones": {
-          "sqlite-adapter": ["packages/store-sqlite/**"],
+          "sqlite-adapter": ["adapters/store-sqlite/**"],
           // the offline import reads a stopped v1 copy, and writes synthetic v1 copies for its tests
           "v1-reader": [
             "migration/v1-import/src/source/open-v1-database.ts",
             "migration/v1-import/src/test-utils/create-v1-database.ts"
           ],
-          "event-log": ["packages/events/**"],
+          "event-log": ["modules/events/**"],
           // the offline import decrypts v1 data, and seals synthetic v1 data for its tests
           "v1-cipher": [
             "migration/v1-import/src/source/create-sealed-opener.ts",
             "migration/v1-import/src/test-utils/create-v1-sealed.ts"
           ],
-          "wiring": ["distributions/**", "migration/**", "testbeds/**"]
+          "wiring": ["apps/**", "migration/**", "testbeds/**"]
         },
         "modules": [
           {
             "name": "sqlite",
             "modules": ["bun:sqlite"],
             "allow": ["sqlite-adapter", "v1-reader"],
-            "reason": "only packages/store-sqlite opens SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
+            "reason": "only adapters/store-sqlite opens SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
           },
           {
             "name": "test-store",
@@ -51,7 +46,7 @@
             "name": "cipher",
             "modules": ["node:crypto"],
             "allow": ["event-log", "v1-cipher"],
-            "reason": "only packages/events seals data; call the global crypto.randomUUID() for an ID, and seal through the event log"
+            "reason": "only modules/events seals data; call the global crypto.randomUUID() for an ID, and seal through the event log"
           }
         ],
         "unresolved": [
@@ -68,16 +63,20 @@
       {
         "object": "crypto",
         "property": "subtle",
-        "message": "only packages/events seals data; seal through the event log"
+        "message": "only modules/events seals data; seal through the event log"
       }
     ],
+    // The image check is a CI script with its own entry point: it drives docker, the network and
+    // the real clock to prove a built image, so it calls them directly. Moving it out of the app
+    // or behind ports is a later decision.
+    "zgeoff/no-unported-call": ["error", { "ignore": ["apps/nixie/src/image/run-image-check.ts"] }],
     // the shared test helpers register their matchers when a test file loads them
     "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
   },
   "overrides": [
     {
       "files": [
-        "packages/events/**",
+        "modules/events/**",
         "migration/v1-import/src/source/create-sealed-opener.ts",
         "migration/v1-import/src/test-utils/create-v1-sealed.ts"
       ],

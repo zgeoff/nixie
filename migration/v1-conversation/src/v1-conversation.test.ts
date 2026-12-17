@@ -13,6 +13,7 @@ import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { v1Conversation } from './v1-conversation.ts';
 
@@ -90,6 +91,7 @@ function setupTest() {
         store,
         keyRing: openLocalKeyRing(rootKey),
         features: [conversation()],
+        clock: systemClock,
       });
 
       invariant(staged.kind === 'staged', 'the target stages');

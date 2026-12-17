@@ -30,7 +30,7 @@ function collectTagFault(workspacePackage: WorkspacePackage): string[] {
   const [tag] = tags;
 
   const reservedNote =
-    workspacePackage.group === 'packages' && reserved === undefined
+    workspacePackage.group === 'modules' && reserved === undefined
       ? '. Only the packages that scripts/boundaries/reserved-tags.ts names take a tag other than feature'
       : '';
 

@@ -6,55 +6,76 @@ package but a testbed is consumed as source through an `exports` map whose `.` p
 
 ## Folders
 
-| Folder           | Holds                                                                            |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `packages/`      | core packages, adapters, features and pure libraries, one package each           |
-| `distributions/` | programs that wire plain packages together; `nixie` is the standard distribution |
-| `migration/`     | the offline import from v1; deleting this folder leaves a working build          |
-| `testbeds/`      | tests that run one package on a real SQLite store; nothing depends on a testbed  |
-| `scripts/`       | repo tooling, such as the boundary checks, outside the workspace                 |
+| Folder       | Holds                                                                                |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `modules/`   | core packages and features, one domain area each, with no I/O                        |
+| `libs/`      | code that belongs to no domain, such as the API contract                             |
+| `adapters/`  | one outside system each, such as SQLite, a model API or the API server               |
+| `apps/`      | what a person runs: the `nixie` distribution, which wires every package, and the web |
+| `migration/` | the offline import from v1; deleting this folder leaves a working build              |
+| `testbeds/`  | tests that run one package on a real SQLite store; nothing depends on a testbed      |
+| `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                     |
 
 ## Packages
 
 Find what each tag may depend on under [Tags](#tags).
 
-| Package                  | Tag          | Holds                                                                       | Subpaths beside `.`        |
-| ------------------------ | ------------ | --------------------------------------------------------------------------- | -------------------------- |
-| `packages/storage`       | core         | the SQL port that every store implements, and the schema migration runner   | `./test-utils`             |
-| `packages/store-sqlite`  | adapter      | the SQLite store, the only runtime code that opens `bun:sqlite`             | `./test-utils`             |
-| `packages/events`        | core         | the encrypted event log, its keys and erasure, and the projections it feeds | `./import`, `./test-utils` |
-| `packages/core`          | core         | typed operations, policy, holds, workers and the lifecycle of a start       | `./import`, `./test-utils` |
-| `packages/conversation`  | feature      | the local conversation and its delivered messages                           |                            |
-| `packages/scheduling`    | feature      | timers that call a feature back when they come due                          |                            |
-| `packages/reminders`     | feature      | reminders, which use a timer and deliver to a conversation                  |                            |
-| `packages/notebook`      | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting    |                            |
-| `distributions/nixie`    | distribution | the standard distribution, which wires every feature, and the `nixie` bin   |                            |
-| `migration/v1-import`    | migration    | the offline reader of a stopped v1 store, and the import into a new store   | `./extension`              |
-| `migration/v1-reminders` | migration    | the import extension for v1 reminders                                       |                            |
-| `migration/v1-notebook`  | migration    | the import extension for the v1 notebook                                    |                            |
-| `migration/v1-cli`       | migration    | the `nixie-v1-import` bin                                                   |                            |
-| `testbeds/<package>`     | testbed      | the real-SQLite tests of core, events and each feature                      |                            |
+| Package                   | Tag          | Holds                                                                       | Subpaths beside `.`            |
+| ------------------------- | ------------ | --------------------------------------------------------------------------- | ------------------------------ |
+| `modules/storage`         | core         | the SQL port that every store implements, and the schema migration runner   | `./test-utils`                 |
+| `modules/events`          | core         | the encrypted event log, its keys and erasure, and the projections it feeds | `./import`, `./test-utils`     |
+| `modules/core`            | core         | typed operations, policy, holds, workers and the lifecycle of a start       | `./import`, `./test-utils`     |
+| `modules/conversation`    | feature      | the local conversation and its delivered messages                           |                                |
+| `modules/scheduling`      | feature      | timers that call a feature back when they come due                          |                                |
+| `modules/reminders`       | feature      | reminders, which use a timer and deliver to a conversation                  |                                |
+| `modules/notebook`        | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting    |                                |
+| `modules/memory`          | feature      | what the assistant remembers, and the context it reads from it              |                                |
+| `modules/model-loop`      | feature      | the loop that runs the model on a conversation, with its holds and threads  | `./test-utils`                 |
+| `modules/tasks`           | feature      | tasks and their scheduled jobs                                              |                                |
+| `modules/skills`          | feature      | the skills the model can read                                               |                                |
+| `modules/instructions`    | feature      | the owner's definitions, and the prompts built from them                    |                                |
+| `modules/devices`         | feature      | enrolled devices and their sessions                                         |                                |
+| `modules/code`            | feature      | the code the model runs in a sandbox                                        |                                |
+| `modules/time`            | feature      | the time tool                                                               |                                |
+| `libs/contract`           | lib          | the oRPC contract of nixie's API, and the link every client calls it with   |                                |
+| `libs/sandbox`            | lib          | the sandbox port, and running a command in a sandbox                        | `./test-utils`                 |
+| `libs/wire`               | lib          | the frames that carry a guest's requests                                    |                                |
+| `adapters/store-sqlite`   | adapter      | the SQLite store, the only runtime code that opens `bun:sqlite`             | `./test-utils`                 |
+| `adapters/encoder-onnx`   | adapter      | the text encoder on the ONNX runtime                                        |                                |
+| `adapters/model-provider` | adapter      | the model APIs, called from a guest through the host's broker               | `./guest-main`, `./test-utils` |
+| `adapters/sandbox-imp`    | adapter      | sandboxes on impd                                                           | `./test-utils`                 |
+| `adapters/api`            | adapter      | the server side of the contract, over the operations core runs              |                                |
+| `apps/nixie`              | distribution | the standard distribution, which wires every feature, and the `nixie` bin   |                                |
+| `apps/web`                | client       | the web client, which speaks to nixie only through the contract             |                                |
+| `migration/v1-import`     | migration    | the offline reader of a stopped v1 store, and the import into a new store   | `./extension`                  |
+| `migration/v1-<area>`     | migration    | the import extension for one v1 area, such as reminders or the notebook     |                                |
+| `migration/v1-cli`        | migration    | the `nixie-v1-import` bin                                                   |                                |
+| `testbeds/<package>`      | testbed      | the real-SQLite tests of core, events and each feature                      |                                |
+
+The target design moves the API server out of `adapters/` and into the service that runs it.
 
 ## Tags
 
 Each package names one tag in its `turbo.json`. `turbo boundaries` checks every dependency, dev
 dependency and indirect dependency against the rules in the root `turbo.json`.
 
-| Tag            | Folder                | May depend on                                        |
-| -------------- | --------------------- | ---------------------------------------------------- |
-| `lib`          | `packages/`, reserved | lib                                                  |
-| `core`         | `packages/`, reserved | core, lib                                            |
-| `adapter`      | `packages/`, reserved | core, lib                                            |
-| `feature`      | `packages/`           | core, lib                                            |
-| `distribution` | `distributions/`      | core, lib, adapter, feature                          |
-| `migration`    | `migration/`          | core, lib, adapter, feature, distribution, migration |
-| `testbed`      | `testbeds/`           | core, lib, adapter, feature                          |
+| Tag            | Folder               | May depend on                                        |
+| -------------- | -------------------- | ---------------------------------------------------- |
+| `lib`          | `libs/`              | lib                                                  |
+| `client`       | `apps/`, reserved    | lib                                                  |
+| `core`         | `modules/`, reserved | core, lib                                            |
+| `adapter`      | `adapters/`          | core, lib                                            |
+| `feature`      | `modules/`           | core, lib                                            |
+| `distribution` | `apps/`              | core, lib, adapter, feature                          |
+| `migration`    | `migration/`         | core, lib, adapter, feature, distribution, migration |
+| `testbed`      | `testbeds/`          | core, lib, adapter, feature, client                  |
 
-Tag every package under `packages/` as a feature, except the packages that
-[`reserved-tags.ts`](../../scripts/boundaries/reserved-tags.ts) names: storage, events and core take
-`core`, and store-sqlite takes `adapter`. A new feature needs only its own `turbo.json`. A new lib,
-core package or adapter needs an entry in that file too, and the user's agreement, so a package
-can't tag itself out of the feature rules.
+Each folder gives its packages one tag: a package under `libs/` is a lib, under `adapters/` an
+adapter, under `modules/` a feature, and under `apps/` a distribution. A package takes another tag
+only when [`reserved-tags.ts`](../../scripts/boundaries/reserved-tags.ts) names it: storage, events
+and core take `core`, and web takes `client`. A new feature needs only its own `turbo.json`. A new
+core package or client needs an entry in that file too, and the user's agreement, so a module can't
+tag itself out of the feature rules.
 
 No tag allows `migration` outside `migration/`, so the runtime never reaches the import. No tag
 allows `testbed`, so nothing depends on a test package. A feature never depends on another feature
@@ -63,19 +84,19 @@ and the distribution wires an implementation in.
 
 ## Checks
 
-| Check                      | Refuses                                                                                                                                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run boundaries`       | a dependency that a tag rule bans, an import of a package the importer doesn't list, a relative import that leaves its package, a package with no tag or a tag its folder doesn't allow, a package named unlike its folder, and a wildcard export |
-| `bun run typecheck`        | an import of a path that a package's `exports` map doesn't list                                                                                                                                                                                   |
-| `bun run lint`             | `bun:sqlite` outside the SQLite store and the v1 reader; `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files; `@heynixie/store-sqlite` outside distributions, migration and testbeds                                  |
-| `bun run check:name-leaks` | the folder name of a feature package in the `src/` of a core package                                                                                                                                                                              |
+| Check                      | Refuses                                                                                                                                                                                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run boundaries`       | a dependency that a tag rule bans, an import of a package the importer doesn't list, a relative import that leaves its package, a package with no tag or a tag its folder doesn't allow, a package named unlike its folder, and a wildcard export                                                                                      |
+| `bun run typecheck`        | an import of a path that a package's `exports` map doesn't list                                                                                                                                                                                                                                                                        |
+| `bun run lint`             | `bun:sqlite` outside the SQLite store and the v1 reader; `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files; `@heynixie/store-sqlite` outside apps, migration and testbeds; I/O, the clock and `process` in `modules/` and `libs/`; the clock, `fetch` and a subprocess in `apps/` outside an entry point |
+| `bun run check:name-leaks` | the folder name of a feature package in the `src/` of a core package                                                                                                                                                                                                                                                                   |
 
 `bun run boundaries` also fails when `bun.lock` still names a workspace whose folder is gone, which
 `bun install --frozen-lockfile` lets through.
 
 ## Removing a feature or the migration
 
-1. Delete the folder, such as `migration/` or `packages/<feature>/` with `testbeds/<feature>/`.
+1. Delete the folder, such as `migration/` or `modules/<feature>/` with `testbeds/<feature>/`.
 2. Remove the feature from each distribution that wires it.
 3. Run `bun install`, which drops the deleted workspaces from `bun.lock`, and commit `bun.lock`.
 4. Run `bun run boundaries`: it fails while `bun.lock` names a deleted workspace.

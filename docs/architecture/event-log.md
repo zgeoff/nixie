@@ -162,7 +162,7 @@ imported copy erased with a turn, give it a `copies` reference to
 for a copy of the whole thread's session. Other records on the thread, such as tool calls, stay in
 history until a feature imports them the same way.
 
-The types each call takes and returns are in [`types.ts`](../../packages/events/src/types.ts), and
-the import types are in [`import-events.ts`](../../packages/events/src/import/import-events.ts). The
+The types each call takes and returns are in [`types.ts`](../../modules/events/src/types.ts), and
+the import types are in [`import-events.ts`](../../modules/events/src/import/import-events.ts). The
 tests that run the log on a real SQLite store are in
 [`testbeds/events`](../../testbeds/events/src/).

@@ -19,6 +19,7 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { JsonObject } from '@heynixie/events';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import { garden } from './garden.ts';
 import type { GardenOperations, GardenOptions } from './garden.ts';
 
@@ -155,6 +156,7 @@ export function stageGardenImport(place: GardenPlace): { store: Store; staged: S
     store,
     keyRing: openLocalKeyRing(place.rootKey),
     features: [garden()],
+    clock: systemClock,
   });
 
   if (staged.kind !== 'staged') {

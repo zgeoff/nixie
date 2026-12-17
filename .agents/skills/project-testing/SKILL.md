@@ -51,7 +51,7 @@ metadata:
   module there that opens a store in the test's temp folder and starts the package on it, such as
   `src/start-reminders.ts`, and put the tests beside it.
 - Test pure logic beside its module in the package itself, with plain values.
-- Run the store contract suite from `@heynixie/storage/test-utils` in `packages/store-sqlite`.
+- Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
 
 ## The boundary proofs
 

@@ -20,6 +20,7 @@
     "@heynixie/nixie": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

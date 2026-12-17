@@ -2,6 +2,7 @@ import { conversation } from '@heynixie/conversation';
 import type { KeyRing, Store } from '@heynixie/core';
 import { install, start } from '@heynixie/core';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 
 export interface AloneOptions {
   readonly dataPath: string;
@@ -12,9 +13,10 @@ export interface AloneOptions {
 export async function startConversationAlone(options: AloneOptions) {
   const store = openStore(options.dataPath);
 
-  const installed = install({ store, keyRing: options.keyRing, features: [conversation()] }, [
-    { role: 'owner' },
-  ]);
+  const installed = install(
+    { store, keyRing: options.keyRing, features: [conversation()], clock: systemClock },
+    [{ role: 'owner' }],
+  );
 
   store.close();
 
@@ -26,6 +28,7 @@ export async function startConversationAlone(options: AloneOptions) {
     store: await scope.open('store', () => openStore(options.dataPath)),
     keyRing: options.keyRing,
     features: [conversation()] as const,
+    clock: systemClock,
     policy: {
       'conversation.post': allow,
       'conversation.read': allow,

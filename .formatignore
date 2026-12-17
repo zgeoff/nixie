@@ -4,7 +4,7 @@
 .claude/hooks/start.ts
 
 # written by panda codegen on install
-packages/web/src/styled-system/**
+apps/web/src/styled-system/**
 
 # build output
 **/dist/**
