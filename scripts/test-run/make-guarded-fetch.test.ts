@@ -61,8 +61,13 @@ test.each([
   'http://localhost.kettle.invalid/',
   'http://127.0.0.1.kettle.invalid/',
   'http://localhost@kettle.invalid/',
-])('it rejects %s, whose host only looks like a loopback one', async (url) => {
+])('it refuses %s, whose host only looks like a loopback one', async (url) => {
   const ctx = setupTest();
 
-  await expect(ctx.send(url)).toReject();
+  const [sent] = await Promise.allSettled([ctx.send(url)]);
+
+  expect({ status: sent.status, refused: ctx.refused }).toStrictEqual({
+    status: 'rejected',
+    refused: [`GET ${url}`],
+  });
 });

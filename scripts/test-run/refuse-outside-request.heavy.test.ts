@@ -8,7 +8,7 @@ function setupTest() {
 
   return {
     runProbe: async (body: string) => {
-      await Bun.write(probe, `import { test } from 'bun:test';\n\n${body}\n`);
+      await Bun.write(probe, `import { onTestFinished, test } from 'bun:test';\n\n${body}\n`);
 
       const child = Bun.spawn([process.execPath, 'test', probe], {
         cwd: join(import.meta.dir, '../..'),
@@ -48,5 +48,25 @@ test('it passes the test after one that failed for its request', async () => {
     "test('it boils', async () => { await fetch('https://kettle.invalid/boil').catch(() => null); });\ntest('it pours', () => {});",
   );
 
-  expect(result.stderr).toIncludeMultiple(['1 pass', '1 fail']);
+  expect(result.stderr).toIncludeMultiple(['(fail) it boils', '1 pass', '1 fail']);
+});
+
+test('it fails the test whose cleanup sends the request, and passes the next one', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.runProbe(
+    "test('it boils', () => { onTestFinished(async () => { await fetch('https://kettle.invalid/boil').catch(() => null); }); });\ntest('it pours', () => {});",
+  );
+
+  expect(result.stderr).toIncludeMultiple(['(fail) it boils', '1 pass', '1 fail']);
+});
+
+test("it runs the failed test's own cleanup", async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.runProbe(
+    "test('it boils', async () => { onTestFinished(() => { console.error('the kettle is off'); }); await fetch('https://kettle.invalid/boil').catch(() => null); });",
+  );
+
+  expect(result.stderr).toIncludeMultiple(['the kettle is off', '(fail) it boils']);
 });

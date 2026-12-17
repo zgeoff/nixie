@@ -39,8 +39,9 @@ metadata:
 | `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
-- Before you push, run each heavy, docker and browser file your change reaches, by name. `main.yml`
-  runs them after each merge, so your pull request stays green when you break one.
+- Before you push, run each heavy, docker and browser file your change reaches, by name. Apart from
+  the boundary proofs, CI runs them only after a merge, so your pull request stays green when you
+  break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
 - Expect one test in
@@ -54,8 +55,8 @@ metadata:
 - Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
   package fails on a matcher it can't find.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
-  test preload refuses a bare `bun test` that names no test file. rig runs only files that git
-  tracks, so `git add` a new test file first.
+  test preload refuses a bare `bun test` that names no test file, because the host may have little
+  memory. rig runs only files that git tracks, so `git add` a new test file first.
 - When a test starts a file as a child process by its path, add that file to the package's `entry`
   in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
 
@@ -65,14 +66,16 @@ metadata:
   for `fetch`. The preload rejects every other `fetch`, and fails the test even when the code
   catches the rejection. Find the hosts that pass in
   [`make-guarded-fetch.ts`](../../../scripts/test-run/make-guarded-fetch.ts).
-- Check for yourself that a child process, a `WebSocket` or a raw socket reaches no outside host.
-  The preload guards only `fetch` in the test process.
+- Check for yourself that a child process, a `WebSocket`, a raw socket or a redirect from your own
+  server reaches no outside host. The preload checks only the URL that the test process passes to
+  `fetch`.
 - Make each temp folder under `tmpdir()`, and remove it when the test ends. The preload points
   `TMPDIR` at `/dev/shm` when [the host has room](../../../scripts/test-run/read-memory-tmpdir.ts),
   because SQLite waits for the disk on every commit. A folder you leave there holds memory until the
   host restarts.
-- To put a test's files on disk, name a folder such as `/var/tmp` in the test. The preload replaces
-  a `TMPDIR` that you set for the command.
+- Put a test's files in `/var/tmp` when they take hundreds of MB, such as an installed workspace, so
+  they don't fill the memory. Name the folder in the test, because the preload replaces a `TMPDIR`
+  that you set for the command.
 
 ## Tests on real SQLite
 
@@ -109,14 +112,17 @@ metadata:
 
 ## Workers that wake on a commit
 
-- Expect a worker to run a pass when a commit lands, and when the due time that its last pass
-  returned comes. Its `everyMs` is only the longest it sleeps between passes.
+- Expect a worker that sets `wakesOnCommit` to run a pass when another writer commits an event. Find
+  those workers with `git grep wakesOnCommit`. Any other worker sleeps through a commit.
+- Expect every worker to run a pass at the due time that its last pass returned, or after `everyMs`
+  when that comes first.
 - To test one pass, leave `startTestHost` at its default, which starts no worker loop. Call
   `runWorker`, and check the due time it returns.
 - To test that a commit wakes a worker, pass `workers: 'running'` to `startTestHost`, leave the
   clock still after the commit, and await `waitForQuiet`. When you move the clock, the test passes
   even if only the timer woke the worker.
-- To test work that comes due, `advance` the clock to its due time, then await `waitForQuiet`.
+- To test that a worker starts work when it comes due, pass `workers: 'running'`, `advance` the
+  clock to the due time, then await `waitForQuiet`.
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
   `waitForQuiet` covers only a `startTestHost` host, whose store answers with no real I/O.
 - When you change what wakes a worker, run each lane file that starts nixie or a kernel host, by
@@ -124,7 +130,7 @@ metadata:
   file whose child process starts the host:
 
   ```bash
-  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts'
+  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'
   ```
 
 ## The boundary proofs
