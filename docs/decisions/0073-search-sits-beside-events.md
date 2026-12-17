@@ -10,10 +10,11 @@ Search is its own core-tier package beside events. Events owns replay, sealing, 
 committed changes in order to in-memory projections. Search owns the keyword and vector indexes,
 ranking and the encoder. Features opt into keyword search, vector search or both by event kind.
 
-nixie stores data derived from your text, such as vectors, only as a derived attachment. A derived
-attachment can be computed again from one source event, and the log seals it under that event's key,
-outside the event's own attachment list. The log refuses a derived attachment whose source is
-missing or erased, and erases it with its source.
+nixie stores data it computes from an event, such as vectors, only as a derived attachment. A memory
+or a note the assistant writes is its own item, never a derived attachment. A derived attachment can
+be computed again from one source event, and the log seals it under that event's key, outside the
+event's own attachment list. The log refuses a derived attachment whose source is missing or erased,
+and erases it with its source.
 
 Opening the log never waits on an encoder. During replay, search rebuilds the keyword index and
 loads the stored vectors. Its worker opens the encoder afterwards and fills the gaps in the

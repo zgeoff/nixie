@@ -12,8 +12,9 @@ makes each attempt outside any transaction, with one key for every attempt of th
 supplies the attempt, an optional probe and the step that records the outcome. The kernel owns the
 intent, the attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
 
-Sends carry outward effects that must happen at most once. The journal that replays a script is a
-separate mechanism, and the model loop never uses sends. Web fetch is the first real user of sends.
+Sends carry outward effects that must never take effect twice. The journal that replays a script is
+a separate mechanism, and the model loop never uses sends. Web fetch is the first real user of
+sends.
 
 ## Why
 

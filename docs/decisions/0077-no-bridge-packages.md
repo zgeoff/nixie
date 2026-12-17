@@ -7,9 +7,10 @@
 ## Decision
 
 Features never share a bridge package or a contract lib. Each consumer declares the port it needs,
-and the distribution wires a provider to it. The agent layer is the one place where contracts that
-many features plug into live. A lib holds no state, no registry and no feature's domain: no
-`*-schema.ts` file and no module-level mutable state.
+and the distribution wires a provider to it. The agent layer is the one package that holds contracts
+many features implement for another part to consume. The core tier's own mechanisms, such as events,
+settings and secrets, take registrations from every feature and name none. A lib holds no state, no
+registry and no feature's domain: no `*-schema.ts` file and no module-level mutable state.
 
 Copying code that a layer of glue could provide, while the boundaries hold, is a defect.
 

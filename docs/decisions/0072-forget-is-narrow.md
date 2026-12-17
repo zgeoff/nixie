@@ -12,8 +12,9 @@ context and search. You can restore it. Retire erases nothing and changes nothin
 Forget is narrow and best effort. It erases the item's own data, the data derived from it, such as
 search entries and vectors, and the tool results of actions that opened it, found by each action's
 recorded reads. Forget never chases text the model wrote: inputs, scripts, journal entries, send
-intents, transcript arguments and summaries. The docs for you say so. You hold the root key, so you
-can decrypt your store and erase such text by hand, backups included.
+intents, transcript arguments and summaries. Every doc that tells you about forget says what it
+leaves. You hold the root key, so you can decrypt your store and erase such text by hand, backups
+included.
 
 ## Why
 

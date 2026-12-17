@@ -8,15 +8,27 @@
 ## Decision
 
 When the assistant defines a job whose actions would ask at every job run, nixie asks you once, when
-it defines the job. Your yes is a change to your rules and nothing else: the question proposes the
-rule changes that let that job's runs act without asking. The yes goes through the path every
-proposed rule change takes, as a question whose action widens access. The rules stay the one place
-that decides an action, as [decision 0059](0059-the-rules-are-the-consent.md) says. The work is
-tracked in [GEO-2957](https://linear.app/zgeoff/issue/GEO-2957).
+it defines the job. Your yes is a change to your rules and nothing else. The question proposes two
+kinds of change:
+
+- an exception that names the job on each ask rule that the job's actions always meet;
+- an allow rule that names the job for each action that no rule covers.
+
+Each exception and each allow rule matches the job's own subject in the cause, as well as the
+`tasks.run` type, so it covers that job's runs and no other job. The yes never touches a deny rule,
+or a rule whose match depends on arguments, destinations, sources or a condition: those rules keep
+deciding each action.
+
+The yes goes through the path every proposed rule change takes, as a question whose action widens
+access. The rules stay the one place that decides an action, as
+[decision 0059](0059-the-rules-are-the-consent.md) says. The work is tracked in
+[GEO-2957](https://linear.app/zgeoff/issue/GEO-2957).
 
 ## Why
 
 - You can read every grant a job holds on the rules page, because each grant is a rule.
+- A rule lists its own exceptions in its match fields, so a job's exception never loosens a rule
+  that judges each action by its content.
 - One path to approve a widening keeps one passkey tap and one check of the version read.
 
 ## Rejected alternatives

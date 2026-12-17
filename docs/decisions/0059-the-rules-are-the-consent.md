@@ -12,8 +12,9 @@ nixie acts without asking and never tries to prove that you asked.
 
 The standard distribution's configuration holds the actions it always asks about:
 
-- An action whose impact widens access always becomes a question.
-- Widening access, or approving the assistant's widening, needs a fresh passkey tap.
+- An action of the assistant's whose impact widens access always becomes a question. A change you
+  make yourself never does, as [decision 0016](0016-trust-the-definitions-repo.md) says.
+- Widening access yourself, or approving the assistant's widening, needs a fresh passkey tap.
 - Your latest word wins: a deny written after your answer stops later attempts.
 
 nixie keeps your secrets from outsiders itself. It refuses or fails and tells you why, and never

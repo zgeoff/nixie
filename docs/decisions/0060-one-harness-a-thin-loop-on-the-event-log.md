@@ -10,8 +10,8 @@
 Use one harness for conversations and tasks across supported models and plan logins. The host runs
 the model loop and keeps the transcript in the event log. A sandbox guest sends each request and
 reads the provider's response. The guest keeps no turn state between requests. After a crash, the
-host can resume a turn from the log and reuse recorded tool results. The harness is an adapter, and
-the model APIs it reaches are its settings.
+host can resume a turn from the log and reuse recorded tool results. Each harness is an adapter that
+implements the agent layer's harness contract, and the model APIs it reaches are its settings.
 
 See
 [event log storage and replay](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/event-log.md).

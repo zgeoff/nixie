@@ -8,9 +8,10 @@
 
 A core-tier agent package holds only the contracts that many features implement and the model loop
 consumes: threads, context sources, tool instructions, delivery and wake, the journal port and the
-harness. The model loop is a feature, one implementation of those contracts. Tool definitions come
-from the operations, dispatch goes through a capability, and the layer holds no roles. Tool
-instructions name operations, never tool names.
+harness contract. Each harness is an adapter that implements that contract. The model loop is a
+feature, one implementation of those contracts. Tool definitions come from the operations, dispatch
+goes through a capability, and the layer holds no roles. Tool instructions name operations, never
+tool names.
 
 ## Why
 

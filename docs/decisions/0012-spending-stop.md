@@ -12,8 +12,8 @@ limit you can raise. Caps outside nixie, such as each provider's own spending li
 spending. The kernel keeps no spending meter.
 
 A limit never becomes a question. A task that reaches a limit refuses or waits, and you raise the
-limit as an ordinary action. This record doesn't decide the model gateway's future: the gateway
-isn't ported yet, and whether it still makes sense is decided before it is.
+limit as an ordinary action. The model gateway is not ported yet, as
+[decision 0075](0075-v2-is-unaware-of-v1.md) says of every v1 capability that v2 lacks.
 
 ## Why
 

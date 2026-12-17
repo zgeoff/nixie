@@ -14,7 +14,8 @@ The distribution decides every consent question: whether a rules feature exists,
 access needs, which capability reaches what, who may answer a question, and how presence is handled.
 A host with no policy does not start, and a distribution that wants no consent passes `allowAll`.
 Put each cautious default in the standard distribution's configuration, never in the kernel or a
-feature.
+feature. A feature still declares the facts it knows about its own operations, such as its impact or
+whether its send is safe to retry.
 
 ## Why
 
