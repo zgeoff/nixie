@@ -26,8 +26,8 @@ metadata:
   a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by the
   "Where each test runs" table in the `testing` skill.
 - Answer a request with a local server or a stand-in, as
-  [Requests and temp folders](#requests-and-temp-folders) says. The `testing` skill uses MSW, which
-  nixie doesn't install.
+  [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
+  MSW, which nixie doesn't install.
 
 ## Test commands
 
@@ -50,7 +50,7 @@ metadata:
   job built. To run it yourself, set `NIXIE_CODE_IMAGE` to a local build of
   [the code image](../../../guests/code/Dockerfile).
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
-  run `bun run test:related` by hand first. When it says `origin/main` is missing, run
+  run `bun run test:related` by hand first. When the hook reports that `origin/main` is missing, run
   `git fetch origin main` and push again.
 - Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
   package fails on a matcher it can't find.
@@ -107,8 +107,8 @@ metadata:
 - Wait for the model's requests with `waitFor` on the length of `scripted.requests` before you poll
   a store. The requests are in memory, and a store read runs on the thread that the host's own work
   waits for.
-- Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer that
-  lands commits, and that commit can start another turn.
+- Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer
+  commits when it lands, and that commit can start another turn.
 
 ## Workers that wake on a commit
 
@@ -124,10 +124,10 @@ metadata:
 - To test that a worker starts work when it comes due, pass `workers: 'running'`, `advance` the
   clock to the due time, then await `waitForQuiet`.
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
-  `waitForQuiet` covers only a `startTestHost` host, whose store answers with no real I/O.
-- When you change what wakes a worker, run each lane file that starts nixie or a kernel host, by
-  name. Neither the pre-push hook nor a pull request runs them. Find them in this list, and count a
-  file whose child process starts the host:
+  Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
+- When you change what wakes a worker, run each heavy, docker or browser test file that starts nixie
+  or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them in
+  this list, and count a file whose child process starts the host:
 
   ```bash
   git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts' 'migration/*.heavy.test.ts'

@@ -42,8 +42,8 @@ metadata:
   lane's files, command and limit in the `project-testing` skill.
 - Keep the step in `test-docker` that pulls the tests' image before the tests start, because a cold
   pull would count against the first test's limit.
-- Run a test that needs an image nixie builds in the `images` job, on the digest that job built, and
-  skip the test when no image is set. `test-docker` builds no image.
+- When a test needs an image that nixie builds, run it in the `images` job, on the digest that job
+  built, and skip the test when no image is set. `test-docker` builds no image.
 - Keep `v2/standard` in the push trigger of `main.yml`, because the v2 pull requests merge there.
   Under the `ci-design` skill you'd name only `main`. Keep the branch in the push concurrency group,
   though under `ci-design` you'd give every push the same one. GitHub keeps one waiting run per
