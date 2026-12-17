@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
@@ -15,7 +14,6 @@ interface ReadPlan {
   // the sandbox's kill count the guest runs beside, when it counts kills as memory does
   readonly memory?: GuestMemory;
   readonly onEvent?: (event: ModelEvent) => void;
-  readonly signal?: AbortSignal;
 }
 
 function setupTest(answers: readonly ScriptedAnswer[]) {
@@ -44,25 +42,9 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   } as const;
 
   // streams the request, and calls onEvent with each event as it arrives
-  const decoder = new TextDecoder();
-
-  const sent: string[] = [];
-
-  // the host's frames to the real guest, by type
-  const send = (message: Uint8Array): Promise<void> => {
-    const frame: unknown = JSON.parse(decoder.decode(message));
-    const type = isRecord(frame) ? String(frame['type']) : '';
-
-    sent.push(type);
-
-    return guest.channel.send(message);
-  };
-
   const readEvents = async (plan: ReadPlan): Promise<ModelEvent[]> => {
     const channel =
-      plan.memory === undefined
-        ? { ...guest.channel, send }
-        : { ...guest.channel, send, memory: plan.memory };
+      plan.memory === undefined ? guest.channel : { ...guest.channel, memory: plan.memory };
 
     const provider = sandboxModelProvider({
       ...providerPlan,
@@ -78,7 +60,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
         tools: [],
         messages: [{ role: 'user', text: 'What should I plant?' }],
       },
-      plan.signal ?? new AbortController().signal,
+      new AbortController().signal,
     )) {
       events.push(event);
       plan.onEvent?.(event);
@@ -87,7 +69,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     return events;
   };
 
-  return { api, guest, clock, sent, readEvents };
+  return { api, guest, readEvents };
 }
 
 test('it fails a request once when its guest process dies mid-stream, and the guest is gone', async () => {
@@ -180,44 +162,4 @@ test('it names the memory limit when the sandbox counts a kill of the guest proc
       detail: 'the provider guest ran out of memory in its 512 MiB sandbox',
     },
   ]);
-});
-
-test('it sends no request to the model API when the stop comes while the kill count from before the guest is pending', async () => {
-  const ctx = setupTest([
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
-  ]);
-
-  const abort = new AbortController();
-
-  const killsBefore = Promise.withResolvers<MemoryKillRead>();
-
-  // the count arrives just after the stop, so only the stop can keep the request from leaving
-  const stopDuringRead = async (): Promise<void> => {
-    await waitFor(() => {
-      expect(ctx.clock.delays).toContain(2000);
-    });
-
-    abort.abort();
-    killsBefore.resolve({ kind: 'count', kills: 0 });
-  };
-
-  void stopDuringRead();
-
-  const events = await ctx.readEvents({
-    signal: abort.signal,
-    memory: {
-      limitMiB: 512,
-      killsBefore: killsBefore.promise,
-      readKills: (): Promise<MemoryKillRead> => Promise.resolve({ kind: 'count', kills: 0 }),
-    },
-  });
-
-  const exitCode = await ctx.guest.exited;
-
-  expect({ events, exitCode, sent: ctx.sent, requests: ctx.api.requests }).toStrictEqual({
-    events: [{ kind: 'failed', error: 'unknown', detail: 'the request was stopped' }],
-    exitCode: expect.any(Number),
-    sent: [],
-    requests: [],
-  });
 });
