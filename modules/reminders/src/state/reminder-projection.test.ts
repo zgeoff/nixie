@@ -1,8 +1,16 @@
 import { expect, test } from 'bun:test';
-import { createProjectionStore } from '../test-utils/create-projection-store.ts';
+import { createProjectionStore } from '@heynixie/kernel/test-utils';
+import { buildOwner } from '@heynixie/storage';
+import { REMINDER_MIGRATIONS } from '../schema/reminder-migrations.ts';
+import type { RemindersTables } from '../types.ts';
+import { reminderProjection } from './reminder-projection.ts';
 
 async function setupTest() {
-  const projection = await createProjectionStore();
+  const projection = await createProjectionStore({
+    owner: buildOwner<RemindersTables>('reminders', REMINDER_MIGRATIONS),
+    projection: reminderProjection,
+    readRows: (db) => db.selectFrom('reminders_items').selectAll().execute(),
+  });
 
   const append = (
     kind: string,
@@ -15,17 +23,7 @@ async function setupTest() {
       atMs,
     );
 
-  const readLiveAndRebuilt = async () => {
-    const live = await projection.readRows();
-
-    await projection.rebuild();
-
-    const rebuilt = await projection.readRows();
-
-    return { live, rebuilt };
-  };
-
-  return { ...projection, append, readLiveAndRebuilt };
+  return { ...projection, append };
 }
 
 test('it builds the same rows live and after a rebuild', async () => {
