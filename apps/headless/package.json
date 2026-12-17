@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/headless",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/clock": "workspace:*",
+    "@heynixie/handoff": "workspace:*",
+    "@heynixie/log": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@zgeoff/std": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

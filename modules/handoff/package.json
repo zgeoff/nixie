@@ -1,0 +1,30 @@
+{
+  "name": "@heynixie/handoff",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime": "./src/entries/runtime/index.ts",
+    "./takeover": "./src/entries/takeover/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/clock": "workspace:*",
+    "@heynixie/db": "workspace:*",
+    "@heynixie/log": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
+    "@heynixie/tasks": "workspace:*",
+    "@heynixie/triggers": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/contract": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

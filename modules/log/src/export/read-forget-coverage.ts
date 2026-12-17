@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { erasureStartedCodec } from '../erasure/erasure-started-codec';
 import { parseJSONObject } from '../record/parse-json-object';
 import type { Log, LogTables } from '../types';
+import { collectForgetCoverage } from './collect-forget-coverage';
 import type { ForgetCoverage } from './types';
 
 // What every erasure that began has named for removal: key IDs, key families and threads. A key
@@ -16,33 +17,7 @@ export async function readForgetCoverage(log: Pick<Log, 'writer'>): Promise<Forg
     .where(sql`json_extract(payload, '$.kind')`, '!=', 'expiry')
     .execute();
 
-  const keyIDs = new Set<string>();
-
-  const families: string[] = [];
-
-  const threads = new Set<string>();
-
-  for (const row of rows) {
-    const capture = erasureStartedCodec.decode(parseJSONObject(row.payload)).capture;
-
-    for (const keyID of capture.cleanupKeys) {
-      keyIDs.add(keyID);
-    }
-
-    if ('ids' in capture.keys) {
-      for (const keyID of capture.keys.ids) {
-        keyIDs.add(keyID);
-      }
-    }
-
-    if ('family' in capture.keys) {
-      families.push(capture.keys.family);
-    }
-
-    if ('thread' in capture.keys) {
-      threads.add(capture.keys.thread);
-    }
-  }
-
-  return { keyIDs, families, threads };
+  return collectForgetCoverage(
+    rows.map((row) => erasureStartedCodec.decode(parseJSONObject(row.payload)).capture),
+  );
 }

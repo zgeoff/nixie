@@ -1,4 +1,5 @@
 import type { ErasableFields } from '../types';
+import { isForgetCovered } from './is-forget-covered';
 import type { ExportTextStatus, ForgetCoverage } from './types';
 
 export interface TextStatusSubject {
@@ -17,13 +18,5 @@ export function pickTextStatus(
     return subject.erasable.status;
   }
 
-  const keyID = subject.keyID;
-
-  const isForgotten =
-    (keyID !== null &&
-      (coverage.keyIDs.has(keyID) ||
-        coverage.families.some((family) => keyID === family || keyID.startsWith(`${family}/`)))) ||
-    (subject.thread !== null && coverage.threads.has(subject.thread));
-
-  return isForgotten ? 'shredded' : 'expired';
+  return isForgetCovered(subject.keyID, subject.thread, coverage) ? 'shredded' : 'expired';
 }
