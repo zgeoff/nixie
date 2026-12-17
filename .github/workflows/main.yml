@@ -71,7 +71,7 @@ jobs:
         uses: ./.github/actions/build-image
         with:
           repository: localhost:5000/nixie
-          dockerfile: distributions/nixie/Dockerfile
+          dockerfile: apps/nixie/Dockerfile
           cache-scope: nixie
 
       # within its budget in scripts/images/image-size-budgets.ts

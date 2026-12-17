@@ -10,8 +10,10 @@
   },
   "workspaces": {
     "packages": [
-      "packages/*",
-      "distributions/*",
+      "modules/*",
+      "libs/*",
+      "adapters/*",
+      "apps/*",
       "migration/*",
       "testbeds/*"
     ],
@@ -58,7 +60,7 @@
     "check:docs": "chex prose length links readmes skill",
     "check:name-leaks": "chex name-leaks",
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
-    "ci:images:check-nixie-image": "bun distributions/nixie/src/image/run-image-check.ts",
+    "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
@@ -81,7 +83,7 @@
     "@zgeoff/commitlint-config": "0.1.2",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.15.5",
+    "@zgeoff/oxlint-config": "0.16.12",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:",

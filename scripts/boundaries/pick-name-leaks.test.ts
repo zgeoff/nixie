@@ -5,43 +5,43 @@ test('it checks the src folder of each core package for the name of each feature
   expect(
     pickNameLeaks([
       {
-        folder: 'packages/core',
-        group: 'packages',
+        folder: 'modules/core',
+        group: 'modules',
         name: '@heynixie/core',
         tags: ['core'],
         exportKeys: ['.'],
       },
       {
-        folder: 'packages/events',
-        group: 'packages',
+        folder: 'modules/events',
+        group: 'modules',
         name: '@heynixie/events',
         tags: ['core'],
         exportKeys: ['.'],
       },
       {
-        folder: 'packages/alpha',
-        group: 'packages',
+        folder: 'modules/alpha',
+        group: 'modules',
         name: '@heynixie/alpha',
         tags: ['feature'],
         exportKeys: ['.'],
       },
       {
-        folder: 'packages/store-sqlite',
-        group: 'packages',
+        folder: 'adapters/store-sqlite',
+        group: 'adapters',
         name: '@heynixie/store-sqlite',
         tags: ['adapter'],
         exportKeys: ['.'],
       },
       {
-        folder: 'distributions/nixie',
-        group: 'distributions',
+        folder: 'apps/nixie',
+        group: 'apps',
         name: '@heynixie/nixie',
         tags: ['distribution'],
         exportKeys: ['.'],
       },
     ]),
   ).toStrictEqual({
-    folders: ['packages/core/src', 'packages/events/src'],
+    folders: ['modules/core/src', 'modules/events/src'],
     names: ['alpha'],
   });
 });

@@ -6,7 +6,7 @@ const builds = new Map<string, string>();
 
 // The distribution serves the client's build and never imports the client's code, so the browser
 // tests build it from its folder by path.
-const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'packages', 'web');
+const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
 
 // Builds the web client once per test file into a temp folder, removed when the process exits,
 // and returns that folder. A build per test would spend the heavy lane's time on Vite.

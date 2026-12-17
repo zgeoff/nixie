@@ -100,7 +100,7 @@ const builds = new Map<string, string>();
 
 // The testbed serves the client's build and never imports the client's code, so it builds it from
 // its folder by path.
-const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'packages', 'web');
+const clientFolder = join(import.meta.dir, '..', '..', '..', '..', 'apps', 'web');
 
 // Builds the web client once per test file into a temp folder, removed when the process exits.
 function readWebClientBuild(): string {

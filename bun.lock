@@ -15,7 +15,7 @@
         "@zgeoff/commitlint-config": "0.1.2",
         "@zgeoff/diet": "0.3.13",
         "@zgeoff/format-codemod": "0.4.2",
-        "@zgeoff/oxlint-config": "0.15.5",
+        "@zgeoff/oxlint-config": "0.16.12",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
@@ -28,7 +28,58 @@
         "typescript": "catalog:",
       },
     },
-    "distributions/nixie": {
+    "adapters/api": {
+      "name": "@heynixie/api",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/contract": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@orpc/server": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "adapters/encoder-onnx": {
+      "name": "@heynixie/encoder-onnx",
+      "version": "0.0.0",
+      "dependencies": {
+        "@huggingface/tokenizers": "catalog:",
+        "onnxruntime-node": "catalog:",
+      },
+    },
+    "adapters/model-provider": {
+      "name": "@heynixie/model-provider",
+      "version": "0.0.0",
+      "dependencies": {
+        "@earendil-works/pi-ai": "catalog:",
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "adapters/sandbox-imp": {
+      "name": "@heynixie/sandbox-imp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+        "@impz/client": "catalog:",
+        "@zgeoff/std": "catalog:",
+      },
+      "devDependencies": {
+        "@impz/testing": "catalog:",
+      },
+    },
+    "adapters/store-sqlite": {
+      "name": "@heynixie/store-sqlite",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/storage": "workspace:*",
+      },
+    },
+    "apps/nixie": {
       "name": "@heynixie/nixie",
       "version": "0.0.0",
       "bin": {
@@ -67,6 +118,57 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
       },
+    },
+    "apps/web": {
+      "name": "@heynixie/web",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/contract": "workspace:*",
+        "@orpc/client": "catalog:",
+        "@orpc/tanstack-query": "catalog:",
+        "@tanstack/query-core": "catalog:",
+        "@tanstack/react-query": "catalog:",
+        "@tanstack/react-router": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "react-markdown": "catalog:",
+        "remark-gfm": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@pandacss/dev": "catalog:",
+        "@pandacss/preset-base": "catalog:",
+        "@pandacss/preset-panda": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "@zgeoff/testing": "catalog:",
+        "vite": "catalog:",
+      },
+    },
+    "libs/contract": {
+      "name": "@heynixie/contract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "libs/sandbox": {
+      "name": "@heynixie/sandbox",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/wire": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/std": "catalog:",
+      },
+    },
+    "libs/wire": {
+      "name": "@heynixie/wire",
+      "version": "0.0.0",
     },
     "migration/v1-cli": {
       "name": "@heynixie/v1-cli",
@@ -218,18 +320,7 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "packages/api": {
-      "name": "@heynixie/api",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/contract": "workspace:*",
-        "@heynixie/core": "workspace:*",
-        "@orpc/server": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-    },
-    "packages/code": {
+    "modules/code": {
       "name": "@heynixie/code",
       "version": "0.0.0",
       "dependencies": {
@@ -243,16 +334,7 @@
         "@zgeoff/testing": "catalog:",
       },
     },
-    "packages/contract": {
-      "name": "@heynixie/contract",
-      "version": "0.0.0",
-      "dependencies": {
-        "@orpc/client": "catalog:",
-        "@orpc/contract": "catalog:",
-        "zod": "catalog:",
-      },
-    },
-    "packages/conversation": {
+    "modules/conversation": {
       "name": "@heynixie/conversation",
       "version": "0.0.0",
       "dependencies": {
@@ -260,7 +342,7 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "packages/core": {
+    "modules/core": {
       "name": "@heynixie/core",
       "version": "0.0.0",
       "dependencies": {
@@ -268,7 +350,7 @@
         "@heynixie/storage": "workspace:*",
       },
     },
-    "packages/devices": {
+    "modules/devices": {
       "name": "@heynixie/devices",
       "version": "0.0.0",
       "dependencies": {
@@ -278,22 +360,14 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/encoder-onnx": {
-      "name": "@heynixie/encoder-onnx",
-      "version": "0.0.0",
-      "dependencies": {
-        "@huggingface/tokenizers": "catalog:",
-        "onnxruntime-node": "catalog:",
-      },
-    },
-    "packages/events": {
+    "modules/events": {
       "name": "@heynixie/events",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/storage": "workspace:*",
       },
     },
-    "packages/instructions": {
+    "modules/instructions": {
       "name": "@heynixie/instructions",
       "version": "0.0.0",
       "dependencies": {
@@ -301,7 +375,7 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "packages/memory": {
+    "modules/memory": {
       "name": "@heynixie/memory",
       "version": "0.0.0",
       "dependencies": {
@@ -310,7 +384,7 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/model-loop": {
+    "modules/model-loop": {
       "name": "@heynixie/model-loop",
       "version": "0.0.0",
       "dependencies": {
@@ -319,20 +393,7 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/model-provider": {
-      "name": "@heynixie/model-provider",
-      "version": "0.0.0",
-      "dependencies": {
-        "@earendil-works/pi-ai": "catalog:",
-        "@heynixie/wire": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "ts-pattern": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
-      },
-    },
-    "packages/notebook": {
+    "modules/notebook": {
       "name": "@heynixie/notebook",
       "version": "0.0.0",
       "dependencies": {
@@ -342,7 +403,7 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/reminders": {
+    "modules/reminders": {
       "name": "@heynixie/reminders",
       "version": "0.0.0",
       "dependencies": {
@@ -352,29 +413,7 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/sandbox": {
-      "name": "@heynixie/sandbox",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/wire": "workspace:*",
-      },
-      "devDependencies": {
-        "@zgeoff/std": "catalog:",
-      },
-    },
-    "packages/sandbox-imp": {
-      "name": "@heynixie/sandbox-imp",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/sandbox": "workspace:*",
-        "@impz/client": "catalog:",
-        "@zgeoff/std": "catalog:",
-      },
-      "devDependencies": {
-        "@impz/testing": "catalog:",
-      },
-    },
-    "packages/scheduling": {
+    "modules/scheduling": {
       "name": "@heynixie/scheduling",
       "version": "0.0.0",
       "dependencies": {
@@ -383,7 +422,7 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/skills": {
+    "modules/skills": {
       "name": "@heynixie/skills",
       "version": "0.0.0",
       "dependencies": {
@@ -392,18 +431,11 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "packages/storage": {
+    "modules/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
     },
-    "packages/store-sqlite": {
-      "name": "@heynixie/store-sqlite",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/storage": "workspace:*",
-      },
-    },
-    "packages/tasks": {
+    "modules/tasks": {
       "name": "@heynixie/tasks",
       "version": "0.0.0",
       "dependencies": {
@@ -414,44 +446,12 @@
         "ts-pattern": "catalog:",
       },
     },
-    "packages/time": {
+    "modules/time": {
       "name": "@heynixie/time",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
       },
-    },
-    "packages/web": {
-      "name": "@heynixie/web",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/contract": "workspace:*",
-        "@orpc/client": "catalog:",
-        "@orpc/tanstack-query": "catalog:",
-        "@tanstack/query-core": "catalog:",
-        "@tanstack/react-query": "catalog:",
-        "@tanstack/react-router": "catalog:",
-        "react": "catalog:",
-        "react-dom": "catalog:",
-        "react-markdown": "catalog:",
-        "remark-gfm": "catalog:",
-        "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
-      },
-      "devDependencies": {
-        "@pandacss/dev": "catalog:",
-        "@pandacss/preset-base": "catalog:",
-        "@pandacss/preset-panda": "catalog:",
-        "@types/react": "catalog:",
-        "@types/react-dom": "catalog:",
-        "@vitejs/plugin-react": "catalog:",
-        "@zgeoff/testing": "catalog:",
-        "vite": "catalog:",
-      },
-    },
-    "packages/wire": {
-      "name": "@heynixie/wire",
-      "version": "0.0.0",
     },
     "testbeds/api": {
       "name": "@heynixie/api-testbed",
@@ -813,77 +813,77 @@
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
-    "@heynixie/api": ["@heynixie/api@workspace:packages/api"],
+    "@heynixie/api": ["@heynixie/api@workspace:adapters/api"],
 
     "@heynixie/api-testbed": ["@heynixie/api-testbed@workspace:testbeds/api"],
 
-    "@heynixie/code": ["@heynixie/code@workspace:packages/code"],
+    "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
     "@heynixie/code-testbed": ["@heynixie/code-testbed@workspace:testbeds/code"],
 
-    "@heynixie/contract": ["@heynixie/contract@workspace:packages/contract"],
+    "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
-    "@heynixie/conversation": ["@heynixie/conversation@workspace:packages/conversation"],
+    "@heynixie/conversation": ["@heynixie/conversation@workspace:modules/conversation"],
 
     "@heynixie/conversation-testbed": ["@heynixie/conversation-testbed@workspace:testbeds/conversation"],
 
-    "@heynixie/core": ["@heynixie/core@workspace:packages/core"],
+    "@heynixie/core": ["@heynixie/core@workspace:modules/core"],
 
     "@heynixie/core-testbed": ["@heynixie/core-testbed@workspace:testbeds/core"],
 
-    "@heynixie/devices": ["@heynixie/devices@workspace:packages/devices"],
+    "@heynixie/devices": ["@heynixie/devices@workspace:modules/devices"],
 
     "@heynixie/devices-testbed": ["@heynixie/devices-testbed@workspace:testbeds/devices"],
 
-    "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:packages/encoder-onnx"],
+    "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:adapters/encoder-onnx"],
 
-    "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
+    "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
 
-    "@heynixie/instructions": ["@heynixie/instructions@workspace:packages/instructions"],
+    "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 
     "@heynixie/instructions-testbed": ["@heynixie/instructions-testbed@workspace:testbeds/instructions"],
 
-    "@heynixie/memory": ["@heynixie/memory@workspace:packages/memory"],
+    "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
 
     "@heynixie/memory-testbed": ["@heynixie/memory-testbed@workspace:testbeds/memory"],
 
-    "@heynixie/model-loop": ["@heynixie/model-loop@workspace:packages/model-loop"],
+    "@heynixie/model-loop": ["@heynixie/model-loop@workspace:modules/model-loop"],
 
     "@heynixie/model-loop-testbed": ["@heynixie/model-loop-testbed@workspace:testbeds/model-loop"],
 
-    "@heynixie/model-provider": ["@heynixie/model-provider@workspace:packages/model-provider"],
+    "@heynixie/model-provider": ["@heynixie/model-provider@workspace:adapters/model-provider"],
 
-    "@heynixie/nixie": ["@heynixie/nixie@workspace:distributions/nixie"],
+    "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
-    "@heynixie/notebook": ["@heynixie/notebook@workspace:packages/notebook"],
+    "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
     "@heynixie/notebook-testbed": ["@heynixie/notebook-testbed@workspace:testbeds/notebook"],
 
-    "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
+    "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 
     "@heynixie/reminders-testbed": ["@heynixie/reminders-testbed@workspace:testbeds/reminders"],
 
-    "@heynixie/sandbox": ["@heynixie/sandbox@workspace:packages/sandbox"],
+    "@heynixie/sandbox": ["@heynixie/sandbox@workspace:libs/sandbox"],
 
-    "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:packages/sandbox-imp"],
+    "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
 
-    "@heynixie/scheduling": ["@heynixie/scheduling@workspace:packages/scheduling"],
+    "@heynixie/scheduling": ["@heynixie/scheduling@workspace:modules/scheduling"],
 
     "@heynixie/scheduling-testbed": ["@heynixie/scheduling-testbed@workspace:testbeds/scheduling"],
 
-    "@heynixie/skills": ["@heynixie/skills@workspace:packages/skills"],
+    "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
-    "@heynixie/storage": ["@heynixie/storage@workspace:packages/storage"],
+    "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 
-    "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:packages/store-sqlite"],
+    "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
-    "@heynixie/tasks": ["@heynixie/tasks@workspace:packages/tasks"],
+    "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
 
     "@heynixie/tasks-testbed": ["@heynixie/tasks-testbed@workspace:testbeds/tasks"],
 
-    "@heynixie/time": ["@heynixie/time@workspace:packages/time"],
+    "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
@@ -903,9 +903,9 @@
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
-    "@heynixie/web": ["@heynixie/web@workspace:packages/web"],
+    "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 
-    "@heynixie/wire": ["@heynixie/wire@workspace:packages/wire"],
+    "@heynixie/wire": ["@heynixie/wire@workspace:libs/wire"],
 
     "@huggingface/tokenizers": ["@huggingface/tokenizers@0.2.0", "", {}, "sha512-LidMHe1FpcSYH4vcSjXooda34pC0M8m1gmDOv7SQi6Iv+ib1zX7J3sHBCC9/3FPCkn2k1b55FneVqMRxrr99pg=="],
 
@@ -1453,7 +1453,7 @@
 
     "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.5", "", { "dependencies": { "@better-auth/mcp": "1.7.15", "@better-auth/oauth-provider": "1.7.15", "@simplewebauthn/server": "14.1.0", "@zgeoff/kysely-bun-sqlite": "0.5.4", "@zgeoff/std": "0.8.2", "better-auth": "1.7.15", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "5.10.0", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-zaeIuxp6jB9ugUKV0mGluI9P8H+V1lDBX7hjXK2OLnaBX1wsu2/3+OChyc1qftWAnZgDCcp4iEmUXfEyrkZGrg=="],
 
-    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.15.5", "", { "dependencies": { "@stylistic/eslint-plugin": "5.10.0", "oxc-parser": "0.160.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-7ORS54OPHvVaVmHvTvxTwusKdYwSm3mvgINvBrrjzHfYPx7jBAq9MWZJQWTy+L9mBwwgKM8gyKvz5vmKbySB6Q=="],
+    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.12", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.162.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-CRobgu26Og2r1JyBoKgJI+H60kTpChQrK6x1bBbWfSEJzpu6z3DEHTxqZmHvZoR+X0jU05rbd+03NdG373fxWg=="],
 
     "@zgeoff/rig": ["@zgeoff/rig@0.3.20", "", { "dependencies": { "@zgeoff/diet": "0.3.13", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-gnqgPRT4uMSjzx0rU4HS7S6GZyiR67dQJrDP5XblEwVx5Jrsw9gpf/6eibHam1kp6W2QsouDOnctU9HRhBdXsg=="],
 
@@ -2245,10 +2245,6 @@
 
     "@zgeoff/format-codemod/oxc-parser": ["oxc-parser@0.160.0", "", { "dependencies": { "@oxc-project/types": "^0.160.0" }, "optionalDependencies": { "@oxc-parser/binding-android-arm-eabi": "0.160.0", "@oxc-parser/binding-android-arm64": "0.160.0", "@oxc-parser/binding-darwin-arm64": "0.160.0", "@oxc-parser/binding-darwin-x64": "0.160.0", "@oxc-parser/binding-freebsd-x64": "0.160.0", "@oxc-parser/binding-linux-arm-gnueabihf": "0.160.0", "@oxc-parser/binding-linux-arm-musleabihf": "0.160.0", "@oxc-parser/binding-linux-arm64-gnu": "0.160.0", "@oxc-parser/binding-linux-arm64-musl": "0.160.0", "@oxc-parser/binding-linux-ppc64-gnu": "0.160.0", "@oxc-parser/binding-linux-riscv64-gnu": "0.160.0", "@oxc-parser/binding-linux-riscv64-musl": "0.160.0", "@oxc-parser/binding-linux-s390x-gnu": "0.160.0", "@oxc-parser/binding-linux-x64-gnu": "0.160.0", "@oxc-parser/binding-linux-x64-musl": "0.160.0", "@oxc-parser/binding-openharmony-arm64": "0.160.0", "@oxc-parser/binding-win32-arm64-msvc": "0.160.0", "@oxc-parser/binding-win32-ia32-msvc": "0.160.0", "@oxc-parser/binding-win32-x64-msvc": "0.160.0" } }, "sha512-IIc9PydmdnTcH1hucWCHfTUbAuHWPDEs8+WlmW7td3jJnaYrbzvPQgcc99FEJc0gURrVU8EskpAr2VMyJ8VbzA=="],
 
-    "@zgeoff/oxlint-config/@stylistic/eslint-plugin": ["@stylistic/eslint-plugin@5.10.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.9.1", "@typescript-eslint/types": "^8.56.0", "eslint-visitor-keys": "^4.2.1", "espree": "^10.4.0", "estraverse": "^5.3.0", "picomatch": "^4.0.3" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0" } }, "sha512-nPK52ZHvot8Ju/0A4ucSX1dcPV2/1clx0kLcH5wDmrE4naKso7TUC/voUyU1O9OTKTrR6MYip6LP0ogEMQ9jPQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser": ["oxc-parser@0.160.0", "", { "dependencies": { "@oxc-project/types": "^0.160.0" }, "optionalDependencies": { "@oxc-parser/binding-android-arm-eabi": "0.160.0", "@oxc-parser/binding-android-arm64": "0.160.0", "@oxc-parser/binding-darwin-arm64": "0.160.0", "@oxc-parser/binding-darwin-x64": "0.160.0", "@oxc-parser/binding-freebsd-x64": "0.160.0", "@oxc-parser/binding-linux-arm-gnueabihf": "0.160.0", "@oxc-parser/binding-linux-arm-musleabihf": "0.160.0", "@oxc-parser/binding-linux-arm64-gnu": "0.160.0", "@oxc-parser/binding-linux-arm64-musl": "0.160.0", "@oxc-parser/binding-linux-ppc64-gnu": "0.160.0", "@oxc-parser/binding-linux-riscv64-gnu": "0.160.0", "@oxc-parser/binding-linux-riscv64-musl": "0.160.0", "@oxc-parser/binding-linux-s390x-gnu": "0.160.0", "@oxc-parser/binding-linux-x64-gnu": "0.160.0", "@oxc-parser/binding-linux-x64-musl": "0.160.0", "@oxc-parser/binding-openharmony-arm64": "0.160.0", "@oxc-parser/binding-win32-arm64-msvc": "0.160.0", "@oxc-parser/binding-win32-ia32-msvc": "0.160.0", "@oxc-parser/binding-win32-x64-msvc": "0.160.0" } }, "sha512-IIc9PydmdnTcH1hucWCHfTUbAuHWPDEs8+WlmW7td3jJnaYrbzvPQgcc99FEJc0gURrVU8EskpAr2VMyJ8VbzA=="],
-
     "cliui/string-width": ["string-width@7.2.0", "", { "dependencies": { "emoji-regex": "^10.3.0", "get-east-asian-width": "^1.0.0", "strip-ansi": "^7.1.0" } }, "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="],
 
     "eslint/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
@@ -2370,50 +2366,6 @@
     "@zgeoff/format-codemod/oxc-parser/@oxc-parser/binding-win32-x64-msvc": ["@oxc-parser/binding-win32-x64-msvc@0.160.0", "", { "os": "win32", "cpu": "x64" }, "sha512-KvENUAjmLfLBJBTF9yQ2wb5/DH41+FPM45oM7NMTgW0R3kN49NUj314SaDqqqkba+4cNTBt8NA2Ux5dekZB68w=="],
 
     "@zgeoff/format-codemod/oxc-parser/@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
-
-    "@zgeoff/oxlint-config/@stylistic/eslint-plugin/eslint-visitor-keys": ["eslint-visitor-keys@4.2.1", "", {}, "sha512-Uhdk5sfqcee/9H/rCOJikYz67o0a2Tw2hGRPOG2Y1R2dg7brRe1uG0yaNQDHu+TO/uQPF/5eCapvYSmHUjt7JQ=="],
-
-    "@zgeoff/oxlint-config/@stylistic/eslint-plugin/espree": ["espree@10.4.0", "", { "dependencies": { "acorn": "^8.15.0", "acorn-jsx": "^5.3.2", "eslint-visitor-keys": "^4.2.1" } }, "sha512-j6PAQ2uUr79PZhBjP5C5fhl8e39FmRnOjsD5lGnWrFU8i2G776tBK7+nP8KuQUTTyAZUwfQqXAgrVH5MbH9CYQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.160.0", "", { "os": "android", "cpu": "arm" }, "sha512-IGhHufQ5uRhivrpzCcUJ92Mj4kYyFVhghaWk9hgZP/b+7WxdzdhFqBbH+PwEcfssDdIW10YHXcFvWib3kMX4Zg=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-android-arm64": ["@oxc-parser/binding-android-arm64@0.160.0", "", { "os": "android", "cpu": "arm64" }, "sha512-VxqVDFdTJG/QrJJ5pc/JIocKExtxCGcKf9qBsjIMS2VymVnHNdDu58d35pkgxIMFhxJ92YD79+66SBv86GXfCw=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-darwin-arm64": ["@oxc-parser/binding-darwin-arm64@0.160.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-W5ULJkX2YAZAi6h2gkWCZCq1Ws5ZTIejBXjQP3tdf/UOeJaNQes4Vo5659/szYrFoBTef+WWcOU4HaY3TT4OYQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-darwin-x64": ["@oxc-parser/binding-darwin-x64@0.160.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-NNV6qakT/DX8SLqpe/gJ2ab2yDVJ+y6DKdJrbyTAdkpMjTP1KljiUxtAwoKVlHVPqfGMFPpSHIU9yL3FAWG/3w=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-freebsd-x64": ["@oxc-parser/binding-freebsd-x64@0.160.0", "", { "os": "freebsd", "cpu": "x64" }, "sha512-P1Ay7bTnFJarHefoBOOrzZ8ynRluk0w92p/+PwkAYgg38Fh5Z2eQN2slzYqODyNQRDd2YrdecLV038V6KmqfXw=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-arm-gnueabihf": ["@oxc-parser/binding-linux-arm-gnueabihf@0.160.0", "", { "os": "linux", "cpu": "arm" }, "sha512-jw16rzFMeyaGRTVoHTiKAe5qHa6T5v54GX0TGoAvbEskN+hQcK0pZQ+pi5n3yGZ7b1+vTF2eBuqQP98mgcd6XA=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-arm-musleabihf": ["@oxc-parser/binding-linux-arm-musleabihf@0.160.0", "", { "os": "linux", "cpu": "arm" }, "sha512-B55bnJn8XMC8NDBbEsL6Za2ZuFx6RIG49GMSlHYfpIc2pWQ6sbJRwarP+iKXnPgpJ1N7wfOAotMp58NUYjzQaQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-arm64-gnu": ["@oxc-parser/binding-linux-arm64-gnu@0.160.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-YKVHxONDpWXTPfilLv2MKvaI7VbYnKHARr5wJ3KKKGk0OkauDc0tVFyZlKFwIy9+br46fh8AjTVCnz6+9gKxVA=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-arm64-musl": ["@oxc-parser/binding-linux-arm64-musl@0.160.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-uiVA0AemCVB3+oZ3JmjQCSEqiGIgl+o3+bLqORIfviJbyYlVUChoRh6cVbyyDG6zm4fW0RtQIdKq3fVYuNTA3Q=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-ppc64-gnu": ["@oxc-parser/binding-linux-ppc64-gnu@0.160.0", "", { "os": "linux", "cpu": "ppc64" }, "sha512-h/tr4lWGdRXs4rUktl84Z0CprQhdDlxN4D82/cCcoKr0Kb4TEIJriXZVqHPznp12/uBWcV+BiihUBPbeyZm1KQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-riscv64-gnu": ["@oxc-parser/binding-linux-riscv64-gnu@0.160.0", "", { "os": "linux", "cpu": "none" }, "sha512-bA/Ba24KZYxorIUBHF2NbXM0OVY24xowGu4L0YBzpXhivt+ks1z8BT/c+BYGSfdFFqWrfNkC5TJjQGWdRkUHWQ=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-riscv64-musl": ["@oxc-parser/binding-linux-riscv64-musl@0.160.0", "", { "os": "linux", "cpu": "none" }, "sha512-1uI9RghjO7/JQzkL9M/EDnG0Egy5z4v3k5TCUbPESZVUawHEmC52MMnCLe7f2CjMtiLjsm879CnO2HkRtsECNA=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-s390x-gnu": ["@oxc-parser/binding-linux-s390x-gnu@0.160.0", "", { "os": "linux", "cpu": "s390x" }, "sha512-1gaVKLXjT+UML8w8ypK93KUJurvUUmegqgQ/7qijDNpGCuogmTOIu0KgsYqL2hH//amY3AtfQhTTMlw9l363wA=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-x64-gnu": ["@oxc-parser/binding-linux-x64-gnu@0.160.0", "", { "os": "linux", "cpu": "x64" }, "sha512-v44/JCrzpIof2jAJwF9W1j9l7mZKEaKihd8vBECBaNyIPcOiO4dtkeGX51MxnGmrJbsltdvTJb60VXLyMyAD2w=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-linux-x64-musl": ["@oxc-parser/binding-linux-x64-musl@0.160.0", "", { "os": "linux", "cpu": "x64" }, "sha512-NOT9x+x27Aitn+z6PggidaeHiKOpbglRXwzcHg+3VqbMT7nv/C3fnXKeVESy4o0u3Yb3mEocwPrtzlT5O53JSA=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-openharmony-arm64": ["@oxc-parser/binding-openharmony-arm64@0.160.0", "", { "os": "none", "cpu": "arm64" }, "sha512-kXFdUqEkbB1E66dfqu7sk65w0CaDVp+uPeJ4eOacxBuVgKk/poy+b8/XpFfV443UNB8LUUvzgTzyWLxDQte2Dw=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-win32-arm64-msvc": ["@oxc-parser/binding-win32-arm64-msvc@0.160.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-tzYHz6BOwmKCY2c8txeV06CkMzwEVQhFwug8OR75q2UVRMfksf9yD5UBjAeauPEiFhzNogg1RRyk8UZ0bjMXvg=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-win32-ia32-msvc": ["@oxc-parser/binding-win32-ia32-msvc@0.160.0", "", { "os": "win32", "cpu": "ia32" }, "sha512-vyYZ4gcWUPuPANDj66eBnZ7+CFzUU0pzX28a5armxejWxM7onM3awHkM4PB/al8eEZ3MH8l0AprX/1jXrfGh7Q=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-parser/binding-win32-x64-msvc": ["@oxc-parser/binding-win32-x64-msvc@0.160.0", "", { "os": "win32", "cpu": "x64" }, "sha512-KvENUAjmLfLBJBTF9yQ2wb5/DH41+FPM45oM7NMTgW0R3kN49NUj314SaDqqqkba+4cNTBt8NA2Ux5dekZB68w=="],
-
-    "@zgeoff/oxlint-config/oxc-parser/@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
     "gaxios/https-proxy-agent/agent-base": ["agent-base@7.1.4", "", {}, "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ=="],
 

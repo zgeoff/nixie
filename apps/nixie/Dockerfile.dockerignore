@@ -7,8 +7,10 @@
 !bunfig.toml
 !.bun-version
 !tsconfig*.json
-!packages
-!distributions
+!modules
+!libs
+!adapters
+!apps
 **/node_modules
 **/dist
 **/*.tsbuildinfo

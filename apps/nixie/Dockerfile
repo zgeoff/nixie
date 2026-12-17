@@ -5,7 +5,7 @@
 # at /tmp for SQLite's temp files, and the root key mounted as a file. It runs on linux x64 only,
 # because it carries only the x64 build of the ONNX runtime.
 # Build it from the repository root:
-#   docker build -f distributions/nixie/Dockerfile -t nixie .
+#   docker build -f apps/nixie/Dockerfile -t nixie .
 
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /repo
@@ -13,17 +13,17 @@ WORKDIR /repo
 # the encoder's model files at a fixed revision, each checked against the checksum the repo
 # recorded; a file that differs fails the build. The list and the script go in first, so a source
 # change leaves the download cached
-COPY packages/encoder-onnx/model-files.txt packages/encoder-onnx/model-files.txt
-COPY packages/encoder-onnx/src/download/ packages/encoder-onnx/src/download/
-RUN bun packages/encoder-onnx/src/download/run-pinned-download.ts packages/encoder-onnx/model-files.txt /out/encoder
+COPY adapters/encoder-onnx/model-files.txt adapters/encoder-onnx/model-files.txt
+COPY adapters/encoder-onnx/src/download/ adapters/encoder-onnx/src/download/
+RUN bun adapters/encoder-onnx/src/download/run-pinned-download.ts adapters/encoder-onnx/model-files.txt /out/encoder
 
 COPY . .
 
 # the release build exits 1 when a test, a test helper or a testbed reaches the bundle; the web
 # client's styles come from Panda's codegen, which the install skips with its scripts
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun distributions/nixie/src/release/run-release-build.ts /out/app \
-  && cd packages/web \
+  && bun apps/nixie/src/release/run-release-build.ts /out/app \
+  && cd apps/web \
   && bun x panda codegen --silent \
   && bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error
 

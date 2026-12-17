@@ -9,7 +9,7 @@
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "workspaces": {
     // the store's tests start the writer helper as a child process by its path
-    "packages/store-sqlite": { "entry": ["src/test-utils/run-store-writer.ts"] },
+    "adapters/store-sqlite": { "entry": ["src/test-utils/run-store-writer.ts"] },
     // the interruption tests start the import child by its path, under a preload that swaps in the
     // stop-point wrappers by their paths
     "migration/v1-import": {
@@ -21,16 +21,16 @@
       ]
     },
     // the Docker test sandboxes bundle the relay by its path and run it in each sandbox
-    "packages/sandbox": { "entry": ["src/test-utils/relay/relay-main.ts"] },
+    "libs/sandbox": { "entry": ["src/test-utils/relay/relay-main.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
-    "packages/web": { "entry": ["postcss.config.js"] },
+    "apps/web": { "entry": ["postcss.config.js"] },
     // a crash test starts the crashing delivery by its path
     "testbeds/scheduling": { "entry": ["src/run-crashing-delivery.ts"] },
     // a heavy test starts the crash child by its path, and the image build runs the release build
     // by its path
     // the image build downloads the encoder's model with this script, by its path
-    "packages/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
-    "distributions/nixie": {
+    "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
+    "apps/nixie": {
       "entry": ["src/test-utils/run-crash-child.ts", "src/release/run-release-build.ts"]
     },
     // rig and chex load their configs by path

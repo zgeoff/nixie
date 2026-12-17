@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { collectTagFaults } from './collect-tag-faults.ts';
 
 test.each([
-  { folder: 'packages/core', group: 'packages', tag: 'core' },
-  { folder: 'packages/store-sqlite', group: 'packages', tag: 'adapter' },
-  { folder: 'packages/reminders', group: 'packages', tag: 'feature' },
-  { folder: 'distributions/nixie', group: 'distributions', tag: 'distribution' },
+  { folder: 'modules/core', group: 'modules', tag: 'core' },
+  { folder: 'adapters/store-sqlite', group: 'adapters', tag: 'adapter' },
+  { folder: 'modules/reminders', group: 'modules', tag: 'feature' },
+  { folder: 'apps/nixie', group: 'apps', tag: 'distribution' },
   { folder: 'migration/v1-import', group: 'migration', tag: 'migration' },
 ] as const)('it finds no fault in $folder tagged $tag', (row) => {
   const name = `@heynixie/${row.folder.split('/')[1]}`;
@@ -32,25 +32,25 @@ test('it finds no fault in a testbed with no exports map', () => {
 });
 
 test.each([
-  { case: 'no turbo.json', tags: null, fault: /packages\/alpha has no boundary tag/u },
-  { case: 'an empty tags list', tags: [], fault: /packages\/alpha has no boundary tag/u },
-  { case: 'two tags', tags: ['core', 'feature'], fault: /packages\/alpha has 2 tags/u },
+  { case: 'no turbo.json', tags: null, fault: /modules\/alpha has no boundary tag/u },
+  { case: 'an empty tags list', tags: [], fault: /modules\/alpha has no boundary tag/u },
+  { case: 'two tags', tags: ['core', 'feature'], fault: /modules\/alpha has 2 tags/u },
   {
     case: 'a tag its folder refuses',
     tags: ['distribution'],
-    fault: /packages\/alpha has the tag distribution, which packages\/alpha doesn't allow/u,
+    fault: /modules\/alpha has the tag distribution, which modules\/alpha doesn't allow/u,
   },
   {
     case: 'a tag no rule defines',
     tags: ['runtime'],
-    fault: /packages\/alpha has the tag runtime, which packages\/alpha doesn't allow/u,
+    fault: /modules\/alpha has the tag runtime, which modules\/alpha doesn't allow/u,
   },
 ])('it reports a package with $case', (row) => {
   expect(
     collectTagFaults([
       {
-        folder: 'packages/alpha',
-        group: 'packages',
+        folder: 'modules/alpha',
+        group: 'modules',
         name: '@heynixie/alpha',
         tags: row.tags,
         exportKeys: ['.'],
@@ -76,14 +76,14 @@ test('it reports a migration package tagged feature, so runtime packages can dep
 });
 
 test.each([
-  { name: null, fault: 'packages/alpha is named nothing; name it @heynixie/alpha' },
-  { name: '@other/alpha', fault: 'packages/alpha is named @other/alpha; name it @heynixie/alpha' },
+  { name: null, fault: 'modules/alpha is named nothing; name it @heynixie/alpha' },
+  { name: '@other/alpha', fault: 'modules/alpha is named @other/alpha; name it @heynixie/alpha' },
 ])('it reports a package named $name', (row) => {
   expect(
     collectTagFaults([
       {
-        folder: 'packages/alpha',
-        group: 'packages',
+        folder: 'modules/alpha',
+        group: 'modules',
         name: row.name,
         tags: ['feature'],
         exportKeys: ['.'],
@@ -107,19 +107,19 @@ test('it reports a testbed named like the package it tests', () => {
 });
 
 test.each([
-  { case: 'no exports map', exportKeys: null, fault: /packages\/alpha has no "." export/u },
-  { case: 'no "." entry', exportKeys: ['./testing'], fault: /packages\/alpha has no "." export/u },
+  { case: 'no exports map', exportKeys: null, fault: /modules\/alpha has no "." export/u },
+  { case: 'no "." entry', exportKeys: ['./testing'], fault: /modules\/alpha has no "." export/u },
   {
     case: 'a wildcard entry',
     exportKeys: ['.', './*'],
-    fault: /packages\/alpha exports the pattern \.\/\*, which opens its private files/u,
+    fault: /modules\/alpha exports the pattern \.\/\*, which opens its private files/u,
   },
 ])('it reports a package with $case', (row) => {
   expect(
     collectTagFaults([
       {
-        folder: 'packages/alpha',
-        group: 'packages',
+        folder: 'modules/alpha',
+        group: 'modules',
         name: '@heynixie/alpha',
         tags: ['feature'],
         exportKeys: row.exportKeys,
@@ -143,20 +143,20 @@ test('it reports a testbed with an exports map, since nothing may depend on it',
 });
 
 test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(
-  'it reports a new package under packages/ that tags itself $tag',
+  'it reports a new package under modules/ that tags itself $tag',
   (row) => {
     expect(
       collectTagFaults([
         {
-          folder: 'packages/gamma',
-          group: 'packages',
+          folder: 'modules/gamma',
+          group: 'modules',
           name: '@heynixie/gamma',
           tags: [row.tag],
           exportKeys: ['.'],
         },
       ]),
     ).toStrictEqual([
-      `packages/gamma has the tag ${row.tag}, which packages/gamma doesn't allow; give packages/gamma/turbo.json "tags": ["<tag>"] with one of: feature. Only the packages that scripts/boundaries/reserved-tags.ts names take a tag other than feature`,
+      `modules/gamma has the tag ${row.tag}, which modules/gamma doesn't allow; give modules/gamma/turbo.json "tags": ["<tag>"] with one of: feature. Only the packages that scripts/boundaries/reserved-tags.ts names take a tag other than feature`,
     ]);
   },
 );
@@ -165,8 +165,8 @@ test('it finds no fault in a new feature, with no change to the tooling', () => 
   expect(
     collectTagFaults([
       {
-        folder: 'packages/gamma',
-        group: 'packages',
+        folder: 'modules/gamma',
+        group: 'modules',
         name: '@heynixie/gamma',
         tags: ['feature'],
         exportKeys: ['.'],
@@ -176,14 +176,14 @@ test('it finds no fault in a new feature, with no change to the tooling', () => 
 });
 
 test.each([
-  { folder: 'packages/storage', tag: 'feature', allowed: 'core' },
-  { folder: 'packages/store-sqlite', tag: 'core', allowed: 'adapter' },
-])('it reports the reserved package $folder tagged $tag', (row) => {
+  { folder: 'modules/storage', group: 'modules', tag: 'feature', allowed: 'core' },
+  { folder: 'apps/web', group: 'apps', tag: 'distribution', allowed: 'client' },
+] as const)('it reports the reserved package $folder tagged $tag', (row) => {
   const name = `@heynixie/${row.folder.split('/')[1]}`;
 
   expect(
     collectTagFaults([
-      { folder: row.folder, group: 'packages', name, tags: [row.tag], exportKeys: ['.'] },
+      { folder: row.folder, group: row.group, name, tags: [row.tag], exportKeys: ['.'] },
     ]),
   ).toStrictEqual([
     `${row.folder} has the tag ${row.tag}, which ${row.folder} doesn't allow; give ${row.folder}/turbo.json "tags": ["<tag>"] with one of: ${row.allowed}`,
