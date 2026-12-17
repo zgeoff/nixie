@@ -1,8 +1,8 @@
 // A folder that holds workspace packages, as the root package.json lists them
-export type WorkspaceGroup = 'modules' | 'libs' | 'adapters' | 'apps' | 'migration' | 'testbeds';
+export type WorkspaceGroup = 'modules' | 'libs' | 'adapters' | 'apps' | 'migration';
 
 export interface WorkspacePackage {
-  // relative to the repo root, such as modules/core
+  // relative to the repo root, such as modules/kernel
   readonly folder: string;
 
   readonly group: WorkspaceGroup;

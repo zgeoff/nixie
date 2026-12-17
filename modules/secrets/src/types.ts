@@ -1,0 +1,45 @@
+// The shape of the global fetch that the bound fetch sends through. The distribution passes the real
+// one, which owns address checks; a test passes a recorder.
+export type HttpSend = (url: string, init: RequestInit) => Promise<Response>;
+
+// What a holder gets: the same shape, with the secret placed inside and scrubbed from the reply.
+export type BoundFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+// Where the secret goes in the request. A bearer scheme writes "Bearer <secret>". A stand-in
+// placement is for a guest: the guest puts the public stand-in in the header, and a request without
+// it is refused.
+export type Placement =
+  | { readonly kind: 'header'; readonly header: string; readonly scheme?: 'bearer' }
+  | { readonly kind: 'query'; readonly name: string }
+  | {
+      readonly kind: 'stand-in';
+      readonly header: string;
+      readonly standIn: string;
+      readonly scheme?: 'bearer';
+    };
+
+// Where a secret may go: each origin as scheme, host and port, and each path as a prefix that ends
+// at a slash.
+export interface Binding {
+  readonly origins: readonly string[];
+  readonly paths?: readonly string[];
+  readonly methods: readonly HttpMethod[];
+  readonly placement: Placement;
+}
+
+export type SecretRead =
+  | { readonly kind: 'present'; readonly value: string }
+  | { readonly kind: 'missing' };
+
+// Read at each request, so a rotated value takes effect with no restart.
+export interface SecretSource {
+  readonly read: (signal: AbortSignal) => Promise<SecretRead>;
+}
+
+// Every secret value the host has read, cut from every text it is given.
+export interface SecretScrub {
+  readonly add: (value: string) => void;
+  readonly scrubText: (text: string) => string;
+}

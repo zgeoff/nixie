@@ -1,0 +1,16 @@
+# The code image copies nothing from the repo, so its build context leaves out everything local:
+# dependencies, build output, git data, docs, spikes and scratch folders.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.worktrees
+.claude
+.reviews
+.turbo
+.scratch
+**/.env
+**/.env.*
+docs
+research
+e2e

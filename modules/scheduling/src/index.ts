@@ -1,7 +1,6 @@
 export { buildTimerSetDraft } from './timers/build-timer-set-draft.ts';
-export { schedulingEventKinds } from './constants.ts';
+export { schedulingEventKinds, timerSubjectType } from './constants.ts';
 export { scheduling, type SchedulingOptions } from './scheduling.ts';
-export { timers } from './timers/timers.ts';
 
 export type {
   CancelTimer,

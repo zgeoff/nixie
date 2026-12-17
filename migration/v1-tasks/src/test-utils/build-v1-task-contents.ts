@@ -1,0 +1,126 @@
+import type { V1TaskSource } from '../types';
+
+export interface V1TaskContents {
+  readonly extraSQL: readonly string[];
+}
+
+// The two trigger tables are shared with the reminders importer's contents, so each creates them
+// only when missing, with the same columns, and every insert names its columns.
+const v1Tables = [
+  `CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, is_conversation INTEGER, state TEXT,
+    definition_id TEXT, created_sequence INTEGER, read_cursor INTEGER)`,
+  'CREATE TABLE IF NOT EXISTS task_runs (run_id INTEGER PRIMARY KEY, task_id TEXT, ended_sequence INTEGER)',
+  `CREATE TABLE IF NOT EXISTS task_messages (message_id INTEGER PRIMARY KEY, to_task TEXT,
+    sent_sequence INTEGER)`,
+  'CREATE TABLE IF NOT EXISTS task_waits (wait_id INTEGER PRIMARY KEY, task_id TEXT, wait_state TEXT)',
+  `CREATE TABLE IF NOT EXISTS timers (timer_id INTEGER PRIMARY KEY, task_id TEXT, fired_sequence INTEGER,
+    withdrawn_sequence INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS task_definition_versions (definition_hash TEXT PRIMARY KEY,
+    definition_id TEXT, form TEXT, files TEXT)`,
+  `CREATE TABLE IF NOT EXISTS trigger_definitions (definition_id TEXT PRIMARY KEY, source_id TEXT,
+    definition_hash TEXT, target TEXT, trigger TEXT, after INTEGER, hold_slot INTEGER,
+    hold_until INTEGER)`,
+  'CREATE TABLE IF NOT EXISTS trigger_keys (source_key TEXT PRIMARY KEY, sequence INTEGER)',
+  `CREATE TABLE IF NOT EXISTS runtime_task_definitions (change_id TEXT PRIMARY KEY, definition_id TEXT,
+    operation TEXT, definition_hash TEXT, caller TEXT, state TEXT, changed_sequence INTEGER)`,
+];
+
+type SQLValue = string | number | null;
+
+// The SQL that holds plain v1 task data in a v1 source: the tables and columns the tasks importer
+// reads, then one insert per row. Each fired definition gets one schedule fire key.
+export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
+  const rows: (readonly [string, readonly SQLValue[]])[] = [
+    ...data.tasks.map(
+      (row) =>
+        [
+          'tasks (task_id, is_conversation, state, definition_id, created_sequence, read_cursor)',
+          [
+            row.task_id,
+            row.is_conversation,
+            row.state,
+            row.definition_id,
+            row.created_sequence,
+            row.read_cursor,
+          ],
+        ] as const,
+    ),
+    ...data.runs.map(
+      (row) => ['task_runs (task_id, ended_sequence)', [row.task_id, row.ended_sequence]] as const,
+    ),
+    ...data.messages.map(
+      (row) =>
+        ['task_messages (to_task, sent_sequence)', [row.to_task, row.sent_sequence]] as const,
+    ),
+    ...data.waits.map(
+      (row) => ['task_waits (task_id, wait_state)', [row.task_id, row.wait_state]] as const,
+    ),
+    ...data.timers.map(
+      (row) =>
+        [
+          'timers (task_id, fired_sequence, withdrawn_sequence)',
+          [row.task_id, row.fired_sequence, row.withdrawn_sequence],
+        ] as const,
+    ),
+    ...data.versions.map(
+      (row) =>
+        [
+          'task_definition_versions (definition_hash, definition_id, form, files)',
+          [row.definition_hash, row.definition_id, row.form, row.files],
+        ] as const,
+    ),
+    ...data.triggers.map(
+      (row) =>
+        [
+          'trigger_definitions (definition_id, source_id, definition_hash, target, trigger, after, hold_slot, hold_until)',
+          [
+            row.definition_id,
+            'schedule',
+            row.definition_hash,
+            'task',
+            row.trigger,
+            row.after,
+            row.hold_slot,
+            null,
+          ],
+        ] as const,
+    ),
+    ...data.changes.map(
+      (row, index) =>
+        [
+          'runtime_task_definitions (change_id, definition_id, operation, definition_hash, caller, state, changed_sequence)',
+          [
+            row.change_id,
+            row.definition_id,
+            row.operation,
+            row.definition_hash,
+            row.caller,
+            row.state,
+            index + 1,
+          ],
+        ] as const,
+    ),
+    ...data.keyDefinitionIDs.map(
+      (definitionID, index) =>
+        [
+          'trigger_keys (source_key, sequence)',
+          [`schedule\n${definitionID}|2026-01-01T00:00:00.000Z`, index + 1],
+        ] as const,
+    ),
+  ];
+
+  const inserts = rows.map(
+    ([table, values]) =>
+      `INSERT INTO ${table} VALUES (${values.map((value) => toSQLLiteral(value)).join(', ')})`,
+  );
+
+  return { extraSQL: [...v1Tables, ...inserts] };
+}
+
+function toSQLLiteral(value: SQLValue): string {
+  if (value === null) {
+    return 'NULL';
+  }
+
+  return typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`;
+}

@@ -1,10 +1,12 @@
 import type { Mismatch } from '@heynixie/v1-import/extension';
 import type { ConversationPlan } from './types.ts';
 
-// What the staged store holds for one planned message: null when no message row exists.
+// What the staged log holds for one planned message.
 export interface StagedMessage {
   readonly forgotten: boolean;
   readonly text: string | null;
+  readonly sender: string | null;
+  readonly hasShortID: boolean;
   readonly copiedFrom: readonly string[];
   readonly contextID: string | null;
 }
@@ -29,6 +31,8 @@ export function collectConversationMismatches(
     const expected = {
       forgotten: message.content.kind === 'erased',
       text: message.content.kind === 'present' ? message.content.text : null,
+      sender: message.sender,
+      hasShortID: true,
       copiedFrom: [...message.copiedFrom].toSorted(),
       contextID: plan.contextID,
     };

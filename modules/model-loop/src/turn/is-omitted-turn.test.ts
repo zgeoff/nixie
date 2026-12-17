@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Ref } from '@heynixie/core';
+import type { SubjectRef } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
 import { isOmittedTurn } from './is-omitted-turn.ts';
 
@@ -30,11 +30,12 @@ function setupTest() {
       wake: false,
       messageID: 'm-1',
       source,
+      sentAtMs: 1,
     }),
     answer: (
       requestID: string,
       calls: readonly string[],
-      reply: Ref | null = null,
+      reply: SubjectRef | null = null,
     ): RecordSpec => ({
       kind: 'message',
       turnID: 't-1',

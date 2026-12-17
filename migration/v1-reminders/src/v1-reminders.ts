@@ -1,36 +1,28 @@
-import type { EventLog, Ref } from '@heynixie/events';
+import type { EventLog, SubjectRef } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { REMINDER_SUBJECT_TYPE } from '@heynixie/reminders';
-import type { Sql, SqlValue } from '@heynixie/storage';
+import { REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from '@heynixie/reminders';
+import { timerSubjectType } from '@heynixie/scheduling';
+import type { ReadTransaction } from '@heynixie/storage';
 import type { FeatureImporter, StagedStore, V1Source } from '@heynixie/v1-import/extension';
-import { buildReminderEvents } from './build-reminder-events';
-import type {
-  StagedEvent,
-  StagedItem,
-  StagedSubject,
-  StagedTimer,
-} from './collect-reminder-mismatches';
-import { collectReminderMismatches } from './collect-reminder-mismatches';
-import { collectReminderPlan } from './collect-reminder-plan';
-import { readV1ReminderSource } from './read-v1-reminder-source';
-import type { ReminderPlan, V1ReminderSource } from './types';
+import { claimedTables, collectReminderAccounts } from './accounts/collect-reminder-accounts.ts';
+import { buildHistoryCopies } from './build-history-copies.ts';
+import { buildReminderEvents } from './build-reminder-events.ts';
+import type { StagedEvent, StagedSubject } from './collect-reminder-mismatches.ts';
+import { collectReminderMismatches } from './collect-reminder-mismatches.ts';
+import { collectReminderPlan } from './collect-reminder-plan.ts';
+import { readV1ReminderSource } from './read-v1-reminder-source.ts';
+import type { ReminderPlan, V1ReminderSource } from './types.ts';
 
 // Imports v1 one-time reminders into the reminders and scheduling features. It reads only the
 // stopped source and writes only events, so nothing in the runtime knows v1 existed.
 export function v1Reminders(): FeatureImporter {
   return {
     name: 'reminders',
-    tables: [
-      'reminders',
-      'reminder_versions',
-      'reminder_moves',
-      'trigger_definitions',
-      'trigger_keys',
-      'trigger_sources',
-    ],
+    tables: [...claimedTables],
     check: (source) => Promise.resolve(readPlan(source).refusals),
-    run: (source, target) => Promise.resolve(runReminderImport(source, target)),
-    verify: (source, target) => Promise.resolve(readMismatches(source, target)),
+    historyReferences: (source) => Promise.resolve(buildHistoryCopies(readPlan(source).reminders)),
+    run: (source, target) => writeReminderImport(source, target),
+    verify: (source, target) => readMismatches(source, target),
   };
 }
 
@@ -64,8 +56,9 @@ function readPlan(source: V1Source): ReminderPlan {
   return collectReminderPlan(data);
 }
 
-function runReminderImport(source: V1Source, target: StagedStore) {
-  const plan = readPlan(source);
+async function writeReminderImport(source: V1Source, target: StagedStore) {
+  const data = readV1ReminderSource(source);
+  const plan = collectReminderPlan(data);
 
   if (plan.refusals.length > 0) {
     throw new Error(
@@ -82,7 +75,7 @@ function runReminderImport(source: V1Source, target: StagedStore) {
       }).records,
   );
 
-  const result = target.transaction((sql, log) => importEvents(sql, log, records));
+  const result = await target.write((tx, log) => importEvents(tx, log, records));
 
   if (result.kind === 'refused') {
     throw new Error(
@@ -90,14 +83,7 @@ function runReminderImport(source: V1Source, target: StagedStore) {
     );
   }
 
-  const counts = {
-    pending: 0,
-    overdue: 0,
-    delivered: 0,
-    skipped: 0,
-    cancelled: 0,
-    shortIDsDropped: plan.reminders.length,
-  };
+  const counts = { pending: 0, overdue: 0, delivered: 0, skipped: 0, cancelled: 0 };
 
   for (const reminder of plan.reminders) {
     counts[reminder.occurrence.kind] += 1;
@@ -107,47 +93,40 @@ function runReminderImport(source: V1Source, target: StagedStore) {
     }
   }
 
-  return { counts, excluded: plan.excluded };
+  return { counts, excluded: plan.excluded, accounted: collectReminderAccounts(data, plan) };
 }
 
-// Reads only the structural columns, through the log's kind and subject indexes.
-const stagedSubjectsQuery = `SELECT DISTINCT kind, subject_type, subject_id FROM events_log
-  WHERE (kind >= 'reminders.' AND kind < 'reminders/')
-    OR subject_type = 'reminder'
-    OR (subject_type = 'timer' AND subject_id >= 'reminders/' AND subject_id < 'reminders0')`;
-
-function readMismatches(source: V1Source, target: StagedStore) {
+async function readMismatches(source: V1Source, target: StagedStore) {
   const plan = readPlan(source);
 
-  const staged = target.transaction((sql, log) => {
-    const events = new Map(
-      plan.reminders.map((reminder) => [
-        reminder.reminderID,
-        readSubjectEvents(sql, log, { type: REMINDER_SUBJECT_TYPE, id: reminder.reminderID }),
-      ]),
-    );
+  const staged = await target.read(async (tx, log) => {
+    const events = new Map<string, readonly StagedEvent[]>();
 
-    const timerKeys = [...events.values()].flatMap((reminderEvents) => {
+    for (const reminder of plan.reminders) {
+      const subject = { type: REMINDER_SUBJECT_TYPE, id: reminder.reminderID };
+
+      const subjectEvents = await readSubjectEvents(tx, log, subject);
+
+      events.set(reminder.reminderID, subjectEvents);
+    }
+
+    const timerEvents = new Map<string, readonly StagedEvent[]>();
+
+    for (const reminderEvents of events.values()) {
       const occurrenceID = reminderEvents[0]?.payload?.['occurrenceID'];
 
-      return typeof occurrenceID === 'string' ? [`reminders/${occurrenceID}`] : [];
-    });
+      if (typeof occurrenceID === 'string') {
+        const key = `${REMINDER_TIMER_TOPIC}/${occurrenceID}`;
 
-    return {
-      events,
-      timerEvents: new Map(
-        timerKeys.map((key) => [key, readSubjectEvents(sql, log, { type: 'timer', id: key })]),
-      ),
-      timers: sql
-        .all(
-          'SELECT key, topic, set_event_id, due_at_ms, next_try_at_ms, state FROM scheduling_timers',
-        )
-        .map((row) => parseTimerRow(row)),
-      items: sql
-        .all('SELECT reminder_id, occurrence_id, owner_id, due_at_ms, state FROM reminders_items')
-        .map((row) => parseItemRow(row)),
-      subjects: sql.all(stagedSubjectsQuery).map((row) => parseSubjectRow(row)),
-    };
+        const keyEvents = await readSubjectEvents(tx, log, { type: timerSubjectType, id: key });
+
+        timerEvents.set(key, keyEvents);
+      }
+    }
+
+    const subjects = await readReminderSubjects(tx, log);
+
+    return { events, timerEvents, subjects };
   });
 
   return collectReminderMismatches(plan.reminders, staged, {
@@ -159,90 +138,62 @@ function readMismatches(source: V1Source, target: StagedStore) {
 const pageSize = 1000;
 
 // Reads one subject's events, with their payloads opened through the event log.
-function readSubjectEvents(sql: Sql, log: EventLog, subject: Ref): readonly StagedEvent[] {
-  return log.read(sql, { subject, limit: pageSize }).map((event) => {
-    const payload = log.readPayload(sql, event.eventID);
+async function readSubjectEvents(
+  tx: ReadTransaction,
+  log: EventLog,
+  subject: SubjectRef,
+): Promise<readonly StagedEvent[]> {
+  const envelopes = await log.read(tx, { subject, limit: pageSize });
 
-    return {
+  const events: StagedEvent[] = [];
+
+  for (const event of envelopes) {
+    const payload = await log.readPayload(tx, event.eventID);
+
+    events.push({
       eventID: event.eventID,
       kind: event.kind,
       atMs: event.atMs,
       actorID: event.actorID,
       subject: event.subject,
+      shortID: event.shortID,
       references: event.references,
       origin: event.origin,
       payload: payload.kind === 'present' ? payload.payload : null,
-    };
-  });
-}
-
-function parseTimerRow(row: Readonly<Record<string, SqlValue>>): StagedTimer {
-  const key = row['key'];
-  const topic = row['topic'];
-  const setEventID = row['set_event_id'];
-  const dueAtMs = row['due_at_ms'];
-  const nextTryAtMs = row['next_try_at_ms'];
-  const state = row['state'];
-
-  if (
-    typeof key !== 'string' ||
-    typeof topic !== 'string' ||
-    typeof setEventID !== 'string' ||
-    typeof dueAtMs !== 'number' ||
-    typeof nextTryAtMs !== 'number' ||
-    typeof state !== 'string'
-  ) {
-    throw new TypeError(
-      `scheduling_timers holds a row of an unexpected shape: ${JSON.stringify(key)}`,
-    );
+    });
   }
 
-  return {
-    key,
-    topic,
-    set_event_id: setEventID,
-    due_at_ms: dueAtMs,
-    next_try_at_ms: nextTryAtMs,
-    state,
-  };
+  return events;
 }
 
-function parseItemRow(row: Readonly<Record<string, SqlValue>>): StagedItem {
-  const reminderID = row['reminder_id'];
-  const occurrenceID = row['occurrence_id'];
-  const ownerID = row['owner_id'];
-  const dueAtMs = row['due_at_ms'];
-  const state = row['state'];
+// Every event of a reminders kind, or about a reminder or a reminder's timer, a page at a time.
+async function readReminderSubjects(
+  tx: ReadTransaction,
+  log: EventLog,
+): Promise<readonly StagedSubject[]> {
+  const subjects: StagedSubject[] = [];
+  let afterSeq = 0;
 
-  if (
-    typeof reminderID !== 'string' ||
-    typeof occurrenceID !== 'string' ||
-    typeof ownerID !== 'string' ||
-    typeof dueAtMs !== 'number' ||
-    typeof state !== 'string'
-  ) {
-    throw new TypeError(
-      `reminders_items holds a row of an unexpected shape: ${JSON.stringify(reminderID)}`,
-    );
+  for (;;) {
+    const page = await log.read(tx, { afterSeq, limit: pageSize });
+
+    for (const event of page) {
+      if (
+        event.kind.startsWith('reminders.') ||
+        event.subject.type === REMINDER_SUBJECT_TYPE ||
+        (event.subject.type === timerSubjectType &&
+          event.subject.id.startsWith(`${REMINDER_TIMER_TOPIC}/`))
+      ) {
+        subjects.push({ kind: event.kind, subject: event.subject });
+      }
+    }
+
+    const last = page.at(-1);
+
+    if (last === undefined) {
+      return subjects;
+    }
+
+    afterSeq = last.seq;
   }
-
-  return {
-    reminder_id: reminderID,
-    occurrence_id: occurrenceID,
-    owner_id: ownerID,
-    due_at_ms: dueAtMs,
-    state,
-  };
-}
-
-function parseSubjectRow(row: Readonly<Record<string, SqlValue>>): StagedSubject {
-  const kind = row['kind'];
-  const type = row['subject_type'];
-  const id = row['subject_id'];
-
-  if (typeof kind !== 'string' || typeof type !== 'string' || typeof id !== 'string') {
-    throw new TypeError(`events_log holds a row of an unexpected shape: ${JSON.stringify(kind)}`);
-  }
-
-  return { kind, subject: { type, id } };
 }

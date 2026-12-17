@@ -1,4 +1,3 @@
-import type { JsonObject } from '@heynixie/core';
 import type {
   AnswerBlock,
   FailureKind,
@@ -7,7 +6,8 @@ import type {
   ModelRequest,
   ModelUsage,
   Stop,
-} from '../types.ts';
+} from '@heynixie/agent';
+import type { JsonObject } from '@heynixie/kernel';
 
 export interface ScriptedCall {
   readonly name: string;

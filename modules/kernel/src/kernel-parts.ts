@@ -1,0 +1,381 @@
+// The seams between the kernel's areas. Each area's builder implements its interface in its own
+// folder (act/, questions/, notices/, sends/); start wires them together. Internal to the package.
+import type { Transaction } from 'kysely';
+import type { CauseGrants } from './act/create-cause-grants.ts';
+import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
+import type { WaitMarks } from './act/types.ts';
+import type {
+  EventEnvelope,
+  EventLog,
+  NewEvent,
+  Owner,
+  ReadTransaction,
+  Store,
+  SubjectRef,
+  WriteTransaction,
+} from './core-tier/types.ts';
+import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
+import type {
+  ActionID,
+  ActionResult,
+  Actor,
+  Answer,
+  AnswerResult,
+  AnyOperation,
+  AnyScope,
+  Applied,
+  AskChoice,
+  CauseStopped,
+  Check,
+  ChoiceSpec,
+  Clock,
+  Deferred,
+  Description,
+  Effect,
+  ForgetResult,
+  IDSource,
+  Impact,
+  Issue,
+  KernelScope,
+  Outbox,
+  Outcome,
+  Policy,
+  Presence,
+  Question,
+  QuestionID,
+  QuestionReason,
+  QuestionState,
+  QuestionsFilter,
+  ReadTx,
+  Ruling,
+  SendID,
+  UnknownSendChoice,
+  WiredRead,
+  WiredTx,
+  WithdrawnBy,
+  WriteTx,
+} from './types.ts';
+
+export type KernelEventDraft = NewEvent & {
+  readonly kind: `kernel.${string}`;
+  readonly subject: { readonly type: KernelSubjectType; readonly id: string };
+};
+
+export interface KernelWriteTx {
+  readonly tx: WriteTransaction;
+  readonly db: Transaction<KernelTables>;
+  readonly nowMs: number;
+  readonly append: (event: KernelEventDraft) => Promise<EventEnvelope>;
+  readonly newID: () => string;
+  readonly afterCommit: (hook: () => void) => void;
+  readonly wired: WiredTx;
+
+  // Wires a savepoint's handle, so a port called inside the savepoint writes through it.
+  readonly wire: (tx: WriteTransaction) => WiredTx;
+}
+
+export interface KernelReadTx {
+  readonly tx: ReadTransaction;
+  readonly db: Transaction<KernelTables>;
+  readonly nowMs: number;
+}
+
+export interface FeatureTxScope {
+  readonly feature: string;
+  readonly owner: Owner<AnyScope['tables']>;
+  readonly log: EventLog;
+  readonly ids: IDSource;
+  readonly actorID: string;
+  readonly nowMs: number;
+  readonly shortIDPrefixes: ReadonlyMap<string, string>;
+
+  // The subjects whose payloads an action read, and those it appended to; null outside an action.
+  readonly reads: SubjectRef[] | null;
+  readonly writes: SubjectRef[] | null;
+  readonly wire: (tx: WriteTransaction) => WiredTx;
+  readonly wireRead: (tx: ReadTransaction) => WiredRead;
+  readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
+  readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
+  readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
+  readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
+}
+
+export interface ForgetRequest {
+  readonly subject: SubjectRef;
+  readonly actorID: string;
+  readonly atMs: number;
+}
+
+export interface InstalledOperation {
+  readonly name: string;
+  readonly feature: string;
+  readonly operation: AnyOperation;
+  readonly effects: readonly Effect[];
+
+  // Runs in apply's place after the action's rulings commit, outside any transaction; null runs
+  // apply as usual. Only a kernel operation has one.
+  readonly outside: OutsideApply | null;
+
+  // Stands in for the operation's impact; only a kernel operation has one.
+  readonly kernelImpact: KernelImpact | null;
+
+  // False for an operation whose result the log keeps as its kind alone, such as a live view.
+  readonly storesResult: boolean;
+}
+
+export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
+
+export interface OutsideResult {
+  readonly applied: Applied<unknown, unknown>;
+
+  // The subjects the result derives from, such as the question and the action it answered.
+  readonly sources: readonly SubjectRef[];
+}
+
+// An impact read through the kernel's own tables, for an operation whose impact is that of
+// another action, such as an answer that runs the action it approves.
+type KernelImpact = (ktx: KernelReadTx, value: unknown) => Promise<Impact>;
+
+export interface OutsideAction {
+  readonly presence: Presence | null;
+  readonly id: ActionID;
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+  readonly signal: AbortSignal;
+}
+
+// One kernel operation, named kernel.<action>. The policy judges it like any other operation, and
+// its rulings are recorded the same way.
+export interface KernelOperationEntry {
+  readonly operation: AnyOperation;
+
+  // For work that opens its own transactions, such as answering a question, which storage refuses
+  // inside apply's transaction. The policy's ask settles such an action denied, because a question
+  // about an answer would need an answer of its own.
+  readonly outside: OutsideApply | null;
+  readonly impact: KernelImpact | null;
+
+  // False keeps only the result's kind, for a view the client reads live.
+  readonly storesResult?: false;
+}
+
+// What a kernel operation reaches: the kernel's areas, and a kernel transaction over the store
+// transaction its apply runs in.
+export interface KernelOpsKit {
+  readonly context: KernelContext;
+  readonly parts: KernelParts;
+  readonly enter: (tx: WriteTx<KernelScope>) => KernelWriteTx;
+
+  // A feature's read transaction over the same store transaction, such as the feature of the
+  // action an answer approves.
+  readonly featureRead: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
+}
+
+export interface KernelContext {
+  readonly store: Store;
+  readonly log: EventLog;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+  readonly policy: Policy;
+  readonly policyTimeoutMs: number;
+  readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly outbox: Deferred<Outbox>;
+  readonly signal: AbortSignal;
+  readonly grants: CauseGrants;
+  readonly prepares: PreparesInFlight;
+  readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
+  readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
+}
+
+export type KernelParts = () => {
+  readonly actions: Actions;
+  readonly questions: Questions;
+  readonly sends: Sends;
+  readonly notices: Notices;
+};
+
+// ---------------------------------------------------------------------------------------------
+// act/ (kernel lead): the action path, the record, the journal, policy calls.
+export interface ActionView {
+  readonly id: ActionID;
+  readonly shortID: string;
+  readonly operation: string;
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+  readonly askedAtMs: number;
+  readonly startedSeq: number;
+  readonly input:
+    | { readonly kind: 'present'; readonly value: unknown }
+    | { readonly kind: 'erased' }
+    | { readonly kind: 'damaged'; readonly detail: string };
+  readonly state: KernelTables['kernel_actions']['state'];
+  readonly value: unknown;
+}
+
+export interface ResumeRequest {
+  readonly actionID: ActionID;
+  readonly answer: Answer;
+  readonly answerer: Answerer;
+
+  // The stored input, or the edited input once re-parsed.
+  readonly input: unknown;
+  readonly check: Extract<Check, { kind: 'answer' }>;
+}
+
+// A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.
+export type ResumeResult =
+  | ActionResult
+  | { readonly kind: 'closed'; readonly result: AnswerResult }
+  | { readonly kind: 'not-run'; readonly result: ActionResult };
+
+type ParsedInput =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly issues: readonly Issue[] };
+
+export type StoredInput =
+  | {
+      readonly kind: 'present';
+      readonly input: unknown;
+      readonly parse: (value: unknown) => ParsedInput;
+    }
+  | { readonly kind: 'erased' }
+
+  // Held but unable to run, such as a damaged input or an operation the host no longer installs.
+  | { readonly kind: 'unreadable'; readonly detail: string };
+
+export interface PolicyCheckRequest {
+  readonly actionID: ActionID;
+  readonly check: Check;
+  readonly marks: WaitMarks;
+}
+
+export interface Actions {
+  readonly resume: (request: ResumeRequest) => Promise<ResumeResult>;
+  readonly redraw: (
+    ktx: KernelReadTx,
+    actionID: ActionID,
+    input: unknown,
+  ) => Promise<Question['description']>;
+  readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
+  readonly readResult: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<ActionResult>;
+  readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<Ruling>;
+  readonly readAction: (
+    ktx: KernelReadTx | KernelWriteTx,
+    actionID: ActionID,
+  ) => Promise<ActionView | null>;
+  readonly featureWriteTx: (ktx: KernelWriteTx, feature: string) => WriteTx<AnyScope>;
+  readonly featureReadTx: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
+  readonly settle: (ktx: KernelWriteTx, actionID: ActionID, result: ActionResult) => Promise<void>;
+  readonly forget: (ktx: KernelWriteTx, request: ForgetRequest) => Promise<ForgetResult>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// questions/ (questions builder).
+export interface QuestionDraft {
+  readonly actionID: ActionID;
+  readonly reason: QuestionReason;
+  readonly choices: readonly ChoiceSpec<string>[];
+  readonly description: Question['description'];
+  readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
+}
+
+interface ClaimRequest {
+  readonly questionID: QuestionID;
+  readonly answerer: Answerer;
+  readonly answer: Answer;
+
+  // The input the action runs with: the stored input, or the edited input once re-parsed.
+  readonly input: unknown;
+}
+
+export type Claim =
+  | { readonly kind: 'claimed' }
+  | { readonly kind: 'stale'; readonly current: Description }
+  | { readonly kind: 'closed'; readonly state: Exclude<QuestionState<string>, { kind: 'open' }> };
+
+export interface Answerer {
+  readonly actor: Actor;
+  readonly presence: Presence | null;
+}
+
+export interface Questions {
+  readonly raise: (
+    ktx: KernelWriteTx,
+    draft: QuestionDraft,
+  ) => Promise<{ readonly questionID: QuestionID; readonly shortID: string }>;
+  readonly claim: (ktx: KernelWriteTx, request: ClaimRequest) => Promise<Claim>;
+  readonly answer: (answerer: Answerer, answer: Answer) => Promise<AnswerResult>;
+  readonly withdraw: (
+    ktx: KernelWriteTx,
+    by: WithdrawnBy,
+    erasedEventIDs: readonly string[],
+  ) => Promise<number>;
+  readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
+  readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
+  readonly expireDue: () => Promise<void>;
+}
+
+// notices/ (questions builder): the durable outbox.
+export interface Notices {
+  readonly notifyLate: (ktx: KernelWriteTx, actionID: ActionID) => Promise<void>;
+  readonly deliverDue: (ktx: KernelWriteTx, atMs: number) => Promise<number>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// sends/ (sends builder).
+interface SendDraft {
+  readonly actionID: ActionID;
+  readonly operation: string;
+  readonly intent: unknown;
+}
+
+interface UnknownSendAnswer {
+  readonly choice: UnknownSendChoice;
+  readonly by: Actor;
+  readonly atMs: number;
+}
+
+interface AttemptAnswer {
+  readonly choice: AskChoice;
+  readonly atMs: number;
+}
+
+export interface Sends {
+  readonly collect: (ktx: KernelWriteTx, draft: SendDraft) => SendID;
+  readonly flush: (ktx: KernelWriteTx, actionID: ActionID) => Promise<readonly SendID[]>;
+
+  // Drops what an apply collected when the apply threw or declined, so its rollback sends nothing.
+  readonly discard: (ktx: KernelWriteTx, actionID: ActionID) => void;
+  readonly waitForOutcome: (
+    sendID: SendID,
+    waitMs: number,
+    signal?: AbortSignal,
+  ) => Promise<Outcome<unknown> | null>;
+  readonly abandonForCause: (ktx: KernelWriteTx, cause: SubjectRef) => Promise<number>;
+  readonly abandonForForget: (
+    ktx: KernelWriteTx,
+    actionIDs: readonly ActionID[],
+  ) => Promise<number>;
+  readonly onUnknownAnswered: (
+    ktx: KernelWriteTx,
+    sendID: SendID,
+    answer: UnknownSendAnswer,
+  ) => Promise<void>;
+  readonly onAttemptAnswered: (
+    ktx: KernelWriteTx,
+    sendID: SendID,
+    answer: AttemptAnswer,
+  ) => Promise<void>;
+  readonly onQuestionClosed: (
+    ktx: KernelWriteTx,
+    sendID: SendID,
+    state: 'withdrawn' | 'expired',
+    by: WithdrawnBy | null,
+  ) => Promise<void>;
+  readonly sweep: () => Promise<void>;
+  readonly start: () => void;
+  readonly stop: () => Promise<void>;
+}

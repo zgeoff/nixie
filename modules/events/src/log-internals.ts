@@ -1,11 +1,15 @@
-import type { EventLog, KeyRing, Projection } from './types.ts';
+import type { MemoryFeed } from './projections/create-memory-feed.ts';
+import type { BoundProjection, EventLog, IDSource, KeyRing } from './types.ts';
 
 export interface LogInternals {
   readonly keyRing: KeyRing;
-  readonly projections: readonly Projection[];
+  readonly ids: IDSource;
+  readonly projections: readonly BoundProjection[];
+  readonly memory: MemoryFeed;
 }
 
-// Lets the import path write through the same log without widening the log's public surface.
+// Lets the import path and derived attachments work through the same log without widening the
+// log's public surface.
 const internals = new WeakMap<EventLog, LogInternals>();
 
 export function registerLogInternals(log: EventLog, values: LogInternals): void {

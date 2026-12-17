@@ -1,0 +1,78 @@
+import { conversation } from '@heynixie/conversation';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { rules } from '@heynixie/rules';
+import { buildNixieReminders } from '../../reminders/build-nixie-reminders.ts';
+import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
+import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
+import type { NixieActors } from '../../start/pick-nixie-actors.ts';
+import { buildNixieNotebook } from '../build-nixie-notebook.ts';
+
+export interface CitingHostOptions {
+  readonly startMs: number;
+}
+
+// The notebook beside the conversation and the reminders as the distribution wires them, under its
+// rules policy and actor roles, on the kernel's test host, so a test can read the IDs of the events
+// a note cites from the log. No client operation returns the event ID of a message or a reminder.
+export async function startCitingHost(options: CitingHostOptions) {
+  const inbox = conversation();
+
+  const wired = buildNixieReminders({
+    deliver: inbox.deliverFrom('reminders'),
+    seesAll: (actor) => actor.id === 'owner',
+    handlers: {},
+  });
+
+  const ruling = rules();
+
+  const features = [
+    ruling.feature,
+    ...wired.features,
+    inbox.feature,
+    buildNixieNotebook({ readAssistantActorID: () => 'assistant' }),
+  ];
+
+  let bound: NixieActors | null = null;
+
+  const testHost = await startTestHost({
+    features,
+    policy: ruling.policy(
+      buildNixieConsent(
+        () => bound,
+        () => 'UTC',
+      ),
+    ),
+    actors: [
+      { id: 'owner', label: 'you' },
+      { id: 'assistant', label: 'the assistant' },
+      { id: 'host', label: 'the host' },
+      { id: 'sign-in', label: 'sign-in' },
+    ],
+    startMs: options.startMs,
+  });
+
+  bound = pickNixieActors(testHost.host.actors);
+
+  ruling.bind(testHost.host, features);
+
+  return {
+    clock: testHost.clock,
+    you: testHost.capability(),
+    runScheduler: () => testHost.runWorker('scheduling.due-timers'),
+
+    // The ID of each event of one kind, oldest first.
+    readEventIDs: async (kind: string) => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', kind)
+          .orderBy('seq')
+          .execute(),
+      );
+
+      return rows.map((row) => row.event_id);
+    },
+  };
+}

@@ -1,19 +1,26 @@
 import type { Store } from '@heynixie/storage';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { flipLastBit } from './flip-last-bit.ts';
 
 // Flips one bit of an event's sealed payload, as damage on disk would, so the payload fails to open.
-export function seedDamagedPayload(store: Store, eventID: string): void {
-  store.transaction((sql) => {
-    const row = sql.get('SELECT payload FROM events_log WHERE event_id = ?', eventID);
-    const sealed = row?.['payload'];
+export async function seedDamagedPayload(store: Store, eventID: string): Promise<void> {
+  await store.withWriteTransaction(async (tx) => {
+    const db = EVENTS_OWNER.toTables(tx);
 
-    if (!(sealed instanceof Uint8Array) || sealed.length === 0) {
+    const row = await db
+      .selectFrom('events_log')
+      .select('payload')
+      .where('event_id', '=', eventID)
+      .executeTakeFirstOrThrow();
+
+    if (row.payload === null) {
       throw new Error(`event ${eventID} has no sealed payload to damage`);
     }
 
-    const damaged = Uint8Array.from(sealed);
-
-    damaged[damaged.length - 1] = (damaged.at(-1) ?? 0) ^ 1;
-
-    sql.run('UPDATE events_log SET payload = ? WHERE event_id = ?', damaged, eventID);
+    await db
+      .updateTable('events_log')
+      .set({ payload: flipLastBit(row.payload) })
+      .where('event_id', '=', eventID)
+      .execute();
   });
 }

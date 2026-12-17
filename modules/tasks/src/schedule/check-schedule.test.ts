@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { buildRepeatSchedule } from '../test-utils/build-repeat-schedule.ts';
+import { buildSchedule } from '../test-utils/build-schedule.ts';
 import { checkSchedule } from './check-schedule.ts';
 
 function setupTest() {
   return {
     check: (schedule: Record<string, unknown>) =>
-      checkSchedule(buildRepeatSchedule(schedule), {
+      checkSchedule(buildSchedule(schedule), {
         nowMs: Date.parse('2026-11-21T01:00:00Z'),
         ownerZone: 'Australia/Sydney',
         minGapMinutes: 15,

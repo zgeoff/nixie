@@ -1,48 +1,75 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { match } from 'ts-pattern';
-import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
-import { parseReminderIDInput } from '../inputs/parse-reminder-id-input.ts';
-import type { CancelReminderOutput, ReminderIDInput, Timers } from '../types.ts';
+import { done, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import { z } from 'zod';
+import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { reminderIDInput } from '../inputs/reminder-id-input.ts';
+import type { ReminderOptions, RemindersScope, Timers } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
+import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
+
+const cancelReminderOutput = z.object({ kind: z.literal('cancelled') });
+
+const cancelRefusal = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('not-found') }),
+  z.object({ kind: z.literal('delivered') }),
+  z.object({ kind: z.literal('already-cancelled') }),
+]);
 
 // Stops delivery and keeps the reminder, its text and its history. reminders.forget erases them.
 export function buildCancelReminder(
   timers: Timers,
-): Operation<ReminderIDInput, CancelReminderOutput> {
-  return operation<ReminderIDInput, CancelReminderOutput>({
-    parse: parseReminderIDInput,
-    run(tx, input) {
-      const row = readVisibleReminder(tx, input.reminderID);
+  seesAll: ReminderOptions['seesAll'],
+): Operation<
+  RemindersScope,
+  z.infer<typeof reminderIDInput>,
+  z.infer<typeof cancelReminderOutput>,
+  z.infer<typeof cancelRefusal>
+> {
+  return {
+    description:
+      'Cancels a reminder that is still to come, so it never comes. Use it when the owner no ' +
+      'longer wants it. A reminder that already came or was cancelled stays as it is.',
+    toolName: 'reminders_cancel',
+    input: reminderIDInput,
+    output: cancelReminderOutput,
+    refusal: cancelRefusal,
+    impact: () => CHANGES_REMINDER,
+    describe: async (input, tx) => ({
+      sentence: 'Cancel a reminder',
+      fields: await readReminderFields(tx, input.reminderID),
+    }),
+    apply: async (tx, input) => {
+      const row = await readVisibleReminder(tx, input.reminderID, seesAll);
 
       if (row === undefined) {
-        return { kind: 'not-found' };
+        return refuse({ kind: 'not-found' } as const);
       }
 
-      return match(row.state)
-        .returnType<CancelReminderOutput>()
-        .with('delivered', () => ({ kind: 'delivered' }))
-        .with('cancelled', () => ({ kind: 'already-cancelled' }))
-        .with('scheduled', 'waiting', 'failing', () => {
-          timers.cancel(
-            tx,
-            buildReminderTimer({
-              reminderID: row.reminder_id,
-              occurrenceID: row.occurrence_id,
-              dueAtMs: row.due_at_ms,
-            }).key,
-          );
+      if (row.state === 'delivered') {
+        return refuse({ kind: 'delivered' } as const);
+      }
 
-          tx.append({
-            kind: 'reminders.cancelled',
-            subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id },
-            payload: { occurrenceID: row.occurrence_id },
-          });
+      if (row.state === 'cancelled') {
+        return refuse({ kind: 'already-cancelled' } as const);
+      }
 
-          return { kind: 'cancelled' };
-        })
-        .exhaustive();
+      await timers.cancel(
+        tx.wired,
+        buildReminderTimer({
+          reminderID: row.reminder_id,
+          occurrenceID: row.occurrence_id,
+          dueAtMs: row.due_at_ms,
+        }).key,
+      );
+
+      await tx.append({
+        kind: 'reminders.cancelled',
+        subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id },
+        payload: { occurrenceID: row.occurrence_id },
+      });
+
+      return done({ kind: 'cancelled' } as const);
     },
-  });
+  };
 }

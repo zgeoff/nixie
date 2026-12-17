@@ -1,0 +1,104 @@
+import { match } from 'ts-pattern';
+import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
+import type { ActionID, ChoiceSpec, Ruling } from '../types.ts';
+import { drawDescription } from './draw-description.ts';
+import type { ActDeps } from './types.ts';
+import { writeSettled, writeSettledAs } from './write-settled.ts';
+import type { SettledResult } from './write-settled.ts';
+
+export interface RulingOutcome {
+  readonly actionID: ActionID;
+  readonly installed: InstalledOperation;
+  readonly value: unknown;
+  readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
+}
+
+// A deny settles the action now. An ask raises a question that holds the action until someone
+// answers it, it expires, or its cause stops; an operation with secret input fails instead.
+export function writeRulingOutcome(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  outcome: RulingOutcome,
+): Promise<SettledResult> {
+  return match(outcome.ruling)
+    .with({ kind: 'deny' }, (ruling) =>
+      writeSettled(
+        ktx,
+        outcome.actionID,
+        { kind: 'denied', actionID: outcome.actionID, reason: ruling.reason },
+        [],
+      ),
+    )
+    .with({ kind: 'ask' }, (ruling) =>
+      hasSecretInput(outcome.installed)
+        ? writeSettled(
+            ktx,
+            outcome.actionID,
+            {
+              kind: 'failed',
+              actionID: outcome.actionID,
+              reason: buildHoldRefusal(outcome.installed),
+            },
+            [],
+          )
+        : writeQuestion(deps, ktx, outcome, ruling),
+    )
+    .exhaustive();
+}
+
+// The log keeps only a digest of a secret input field, so an answer could not run the action with
+// the value it was asked with.
+function hasSecretInput(installed: InstalledOperation): boolean {
+  return (installed.operation.secret?.input?.length ?? 0) > 0;
+}
+
+function buildHoldRefusal(installed: InstalledOperation): string {
+  return `${installed.name} takes secret input that nixie does not keep, so it cannot wait for an answer`;
+}
+
+async function writeQuestion(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  outcome: RulingOutcome,
+  ruling: Extract<Ruling, { kind: 'ask' }>,
+): Promise<SettledResult> {
+  const drawn = await drawDescription(deps, ktx.tx, outcome.installed, outcome.value);
+
+  const question = await deps.parts().questions.raise(ktx, {
+    actionID: outcome.actionID,
+    reason: { kind: 'ruling', reason: ruling.reason, sendID: null },
+    choices: pickAskChoices(drawn.description),
+    description: drawn.description,
+    expiry: { operationAtMs: drawn.expiresAtMs, policyAtMs: ruling.expiresAtMs ?? null },
+  });
+
+  // What the card shows came from what its drawing read, so those subjects are its sources.
+  return writeSettledAs(ktx, {
+    actionID: outcome.actionID,
+    result: {
+      kind: 'asked',
+      actionID: outcome.actionID,
+      questionID: question.questionID,
+      shortID: question.shortID,
+      reason: ruling.reason,
+    },
+    reads: [],
+    stored: { kind: 'whole' },
+    sources: drawn.reads,
+  });
+}
+
+// A description that failed to draw offers only the choice that changes nothing.
+function pickAskChoices(
+  description: Awaited<ReturnType<typeof drawDescription>>['description'],
+): readonly ChoiceSpec<string>[] {
+  const reject: ChoiceSpec<string> = { choice: 'reject', label: 'Reject' };
+
+  if (description.kind === 'failed') {
+    return [reject];
+  }
+
+  const takesEdits = description.value.fields.some((field) => field.edit !== undefined);
+
+  return [{ choice: 'approve', label: 'Approve', ...(takesEdits ? { takesEdits } : {}) }, reject];
+}

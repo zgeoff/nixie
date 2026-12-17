@@ -1,4 +1,4 @@
-import { TIMER_TOPIC } from '../constants.ts';
+import { TASKS_TIMER_TOPIC } from '../constants.ts';
 import { pickNextFire } from '../schedule/pick-next-fire.ts';
 import type { Trigger } from '../schedule/types.ts';
 
@@ -25,5 +25,5 @@ export function pickNextTimer(next: NextTimer): ArmedSlot | null {
     return null;
   }
 
-  return { key: `${TIMER_TOPIC}/${fire.dedupeKey}`, dueAtMs: fire.scheduledFor };
+  return { key: `${TASKS_TIMER_TOPIC}/${fire.dedupeKey}`, dueAtMs: fire.scheduledFor };
 }

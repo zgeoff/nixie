@@ -35,7 +35,7 @@ test('#pickEventIDs gives fresh IDs to records that share a key', () => {
   );
 });
 
-test('#buildHistoryImports keeps the sequence, time, thread, parent and open fields of a readable record', () => {
+test('#buildHistoryImports keeps the sequence, time, thread, parent and clear fields of a readable record', () => {
   const imports = buildHistoryImports({
     records: [
       buildV1Record({ sequence: 2, kind: 'owner_message', contentSource: 'owner', keyID: 'k-2' }),
@@ -53,6 +53,7 @@ test('#buildHistoryImports keeps the sequence, time, thread, parent and open fie
       [2, 'event-2'],
       [5, 'event-5'],
     ]),
+    extraReferences: new Map(),
     keyStates: new Map([
       [2, { kind: 'present' }],
       [5, { kind: 'present' }],
@@ -70,9 +71,9 @@ test('#buildHistoryImports keeps the sequence, time, thread, parent and open fie
     atMs: 5000,
     actorID: 'assistant-actor',
     kind: 'history.tool_called',
-    subject: { type: 'thread', id: 'conversation' },
+    subject: { type: 'history.thread', id: 'conversation' },
     references: [{ role: 'parent', target: { type: 'event', id: 'event-2' } }],
-    open: {
+    clear: {
       v1: {
         sequence: 5,
         kind: 'tool_called',
@@ -93,6 +94,7 @@ test('#buildHistoryImports gives the owner actor to a record the owner wrote', (
   const [imported] = buildHistoryImports({
     records: [buildV1Record({ sequence: 2, kind: 'owner_message', contentSource: 'owner' })],
     eventIDs: new Map([[2, 'event-2']]),
+    extraReferences: new Map(),
     keyStates: new Map(),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
@@ -101,16 +103,17 @@ test('#buildHistoryImports gives the owner actor to a record the owner wrote', (
   expect(imported?.actorID).toBe('owner-actor');
 });
 
-test('#buildHistoryImports gives a record with no thread its own subject', () => {
+test('#buildHistoryImports names the subject of a record with no thread by its random event ID, never its sequence', () => {
   const [imported] = buildHistoryImports({
     records: [buildV1Record({ sequence: 9, kind: 'place.saved', thread: null })],
     eventIDs: new Map([[9, 'event-9']]),
+    extraReferences: new Map(),
     keyStates: new Map(),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   });
 
-  expect(imported?.subject).toStrictEqual({ type: 'history', id: '9' });
+  expect(imported?.subject).toStrictEqual({ type: 'history.record', id: 'event-9' });
 });
 
 test('#buildHistoryImports imports a forgotten record as erased at the erasure finish, with no v1 payload or decision', () => {
@@ -124,6 +127,7 @@ test('#buildHistoryImports imports a forgotten record as erased at the erasure f
       }),
     ],
     eventIDs: new Map([[6, 'event-6']]),
+    extraReferences: new Map(),
     keyStates: new Map([[6, { kind: 'forgotten', erasedAtMs: 9000 }]]),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
@@ -137,15 +141,19 @@ test('#buildHistoryImports imports a discarded transcript record as erased at an
   const [imported] = buildHistoryImports({
     records: [buildV1Record({ sequence: 6, kind: 'model.message', keyID: 'k-6' })],
     eventIDs: new Map([[6, 'event-6']]),
+    extraReferences: new Map(),
     keyStates: new Map([[6, { kind: 'discarded' }]]),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   });
 
-  expect(imported?.content).toStrictEqual({ kind: 'erased', erasedAtMs: null });
+  expect({ content: imported?.content, keyGone: imported?.clear?.['v1'] }).toMatchObject({
+    content: { kind: 'erased', erasedAtMs: null },
+    keyGone: { keyGone: 'discarded' },
+  });
 });
 
-test('#buildHistoryImports seals the v1 payload and decision of an unsealed record, and keeps only structural columns open', () => {
+test('#buildHistoryImports seals the v1 payload and decision of an unsealed record, and keeps only structural columns in the clear', () => {
   const [imported] = buildHistoryImports({
     records: [
       buildV1Record({
@@ -159,6 +167,7 @@ test('#buildHistoryImports seals the v1 payload and decision of an unsealed reco
       }),
     ],
     eventIDs: new Map([[1, 'event-1']]),
+    extraReferences: new Map(),
     keyStates: new Map(),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
@@ -174,9 +183,9 @@ test('#buildHistoryImports seals the v1 payload and decision of an unsealed reco
     attachments: [],
   });
 
-  expect(JSON.stringify(imported?.open)).not.toContain('SYNTH');
+  expect(JSON.stringify(imported?.clear)).not.toContain('SYNTH');
 
-  expect(imported?.open).toMatchObject({
+  expect(imported?.clear).toMatchObject({
     v1: { promptCause: 'ask_rule', approvalID: 'approval-1' },
   });
 });
@@ -185,6 +194,7 @@ test('#buildHistoryImports keeps a v1 key ID as the key ID when it is the event 
   const [imported] = buildHistoryImports({
     records: [buildV1Record({ sequence: 2, keyID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10' })],
     eventIDs: new Map([[2, '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10']]),
+    extraReferences: new Map(),
     keyStates: new Map([[2, { kind: 'present' }]]),
     opened: new Map([[2, { fields: { text: 'SYNTH-alpha' }, attachments: [] }]]),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
@@ -198,11 +208,52 @@ test('#buildHistoryImports keeps a v1 key ID as the key ID when it is the event 
   });
 });
 
-test('#buildHistoryImports throws on a lost key the source check should have refused', () => {
+test('#buildHistoryImports keeps the place of a record whose key is lost as an erased event with no erasure time', () => {
+  const [imported] = buildHistoryImports({
+    records: [buildV1Record({ sequence: 6, keyID: 'k-6', payload: '{"text":"SYNTH-lost"}' })],
+    eventIDs: new Map([[6, 'event-6']]),
+    extraReferences: new Map(),
+    keyStates: new Map([[6, { kind: 'lost' }]]),
+    opened: new Map(),
+    actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
+  });
+
+  expect({ content: imported?.content, keyGone: imported?.clear?.['v1'] }).toMatchObject({
+    content: { kind: 'erased', erasedAtMs: null },
+    keyGone: { keyGone: 'lost' },
+  });
+
+  expect(JSON.stringify(imported)).not.toContain('SYNTH');
+});
+
+test('#buildHistoryImports keeps the parent reference of a record that cites one whose key is lost', () => {
+  const imports = buildHistoryImports({
+    records: [
+      buildV1Record({ sequence: 3, keyID: 'k-3' }),
+      buildV1Record({ sequence: 4, parent: 3 }),
+    ],
+    eventIDs: new Map([
+      [3, 'event-3'],
+      [4, 'event-4'],
+    ]),
+    extraReferences: new Map(),
+    keyStates: new Map([[3, { kind: 'lost' }]]),
+    opened: new Map(),
+    actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
+  });
+
+  expect(imports.map((imported) => [imported.content.kind, imported.references])).toStrictEqual([
+    ['erased', []],
+    ['present', [{ role: 'parent', target: { type: 'event', id: 'event-3' } }]],
+  ]);
+});
+
+test('#buildHistoryImports throws on a contradicted key the source check should have refused', () => {
   const inputs = {
     records: [buildV1Record({ sequence: 6, keyID: 'k-6' })],
     eventIDs: new Map([[6, 'event-6']]),
-    keyStates: new Map([[6, { kind: 'lost' } as const]]),
+    extraReferences: new Map(),
+    keyStates: new Map([[6, { kind: 'contradicted' } as const]]),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   };
@@ -210,10 +261,48 @@ test('#buildHistoryImports throws on a lost key the source check should have ref
   expect(() => buildHistoryImports(inputs)).toThrow();
 });
 
+test('#buildHistoryImports imports a kind no supported v1 release registers as unrecognised history, with its v1 kind in the clear', () => {
+  const [imported] = buildHistoryImports({
+    records: [buildV1Record({ sequence: 4, kind: 'synthetic.later_kind' })],
+    eventIDs: new Map([[4, 'event-4']]),
+    extraReferences: new Map(),
+    keyStates: new Map(),
+    opened: new Map(),
+    actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
+  });
+
+  expect({ kind: imported?.kind, clear: imported?.clear }).toStrictEqual({
+    kind: 'history.unrecognised',
+    clear: { v1: expect.objectContaining({ sequence: 4, kind: 'synthetic.later_kind' }) },
+  });
+});
+
+test('#buildHistoryImports adds the references a feature importer gives for a record after its parent', () => {
+  const [, imported] = buildHistoryImports({
+    records: [buildV1Record({ sequence: 1 }), buildV1Record({ sequence: 2, parent: 1 })],
+    eventIDs: new Map([
+      [1, 'event-1'],
+      [2, 'event-2'],
+    ]),
+    extraReferences: new Map([
+      [2, [{ role: 'copies', target: { type: 'reminders.reminder', id: 'reminder-1' } }]],
+    ]),
+    keyStates: new Map(),
+    opened: new Map(),
+    actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
+  });
+
+  expect(imported?.references).toStrictEqual([
+    { role: 'parent', target: { type: 'event', id: 'event-1' } },
+    { role: 'copies', target: { type: 'reminders.reminder', id: 'reminder-1' } },
+  ]);
+});
+
 test('#buildHistoryImports imports a forgotten record with no key as erased, with none of its v1 columns sealed', () => {
   const [imported] = buildHistoryImports({
     records: [buildV1Record({ sequence: 2, payload: '{"text":"SYNTH-forgotten"}' })],
     eventIDs: new Map([[2, 'event-2']]),
+    extraReferences: new Map(),
     keyStates: new Map([[2, { kind: 'forgotten', erasedAtMs: 7000 }]]),
     opened: new Map(),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },

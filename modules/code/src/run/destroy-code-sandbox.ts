@@ -1,6 +1,6 @@
-import type { Clock } from '@heynixie/core';
-import type { Sandbox } from '@heynixie/sandbox';
+import type { Clock } from '@heynixie/kernel';
 import { CODE_RUN_LIMITS } from '../constants.ts';
+import type { CodeSandbox } from '../types.ts';
 import { waitWithinLimit } from './wait-within-limit.ts';
 
 export interface CodeRunCleanup {
@@ -16,7 +16,10 @@ export interface CodeRunCleanup {
 // Destroys the sandbox, then frees the call's slot. The sandbox holds plain copies of the inputs
 // and outputs, so a failed destroy comes back every 60 s, holding the slot, until the cleanup
 // ends. Never throws, and returns after the first attempt.
-export async function destroyCodeSandbox(cleanup: CodeRunCleanup, sandbox: Sandbox): Promise<void> {
+export async function destroyCodeSandbox(
+  cleanup: CodeRunCleanup,
+  sandbox: CodeSandbox,
+): Promise<void> {
   const isDestroyed = await tryDestroy(cleanup.clock, sandbox);
 
   if (isDestroyed) {
@@ -28,7 +31,7 @@ export async function destroyCodeSandbox(cleanup: CodeRunCleanup, sandbox: Sandb
   void retryDestroy(cleanup, sandbox);
 }
 
-async function tryDestroy(clock: Clock, sandbox: Sandbox): Promise<boolean> {
+async function tryDestroy(clock: Clock, sandbox: CodeSandbox): Promise<boolean> {
   const destroyed = await waitWithinLimit(
     sandbox.destroy(),
     clock,
@@ -38,7 +41,7 @@ async function tryDestroy(clock: Clock, sandbox: Sandbox): Promise<boolean> {
   return destroyed.kind === 'settled';
 }
 
-async function retryDestroy(cleanup: CodeRunCleanup, sandbox: Sandbox): Promise<void> {
+async function retryDestroy(cleanup: CodeRunCleanup, sandbox: CodeSandbox): Promise<void> {
   const never = new AbortController().signal;
 
   let isDestroyed = false;

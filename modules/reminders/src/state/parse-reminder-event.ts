@@ -1,6 +1,6 @@
-import type { JsonObject, Parsed } from '@heynixie/core';
+import type { JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import type { ReminderEvent } from '../types.ts';
+import type { Parsed, ReminderEvent } from '../types.ts';
 
 // Checks one event's kind and payload against the public event shapes. The projection applies only
 // what passes, and an importer can check what it builds before appending it.

@@ -1,11 +1,9 @@
-import type { CallContext } from '@heynixie/core';
+import { collectCauseThreads } from '@heynixie/agent';
+import type { SubjectRef } from '@heynixie/kernel';
 
-// The files a caller sees: a task's own, a scheduled job's own, or the conversation's when the
-// client carries no context. Only the distribution sets the context, so no input can claim one.
-export function pickScope(context: CallContext): string {
-  if (context.taskID !== undefined) {
-    return `task/${context.taskID}`;
-  }
-
-  return context.jobID === undefined ? 'conversation' : `job/${context.jobID}`;
+// The files a caller sees are its thread's: the last thread its cause names, such as a task's own,
+// which a job's runs share, or the home thread's when the cause names no thread. The kernel fills the cause from the capability, so no
+// input can claim another thread.
+export function pickScope(cause: readonly SubjectRef[], homeThreadID: string): string {
+  return collectCauseThreads(cause.toReversed()).at(0) ?? homeThreadID;
 }

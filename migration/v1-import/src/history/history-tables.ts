@@ -1,5 +1,5 @@
-// The v1 tables the general importer accounts for itself. Every other non-empty table must be
-// claimed by a feature importer, or the import refuses.
+// The v1 tables the general importer accounts for itself. Every other non-empty table is claimed by
+// a feature importer, or the catalog gives it a class.
 export const historyTables = [
   // imported, one event per record
   'records',
@@ -19,13 +19,3 @@ export const historyTables = [
   // read to explain which keys an erasure removed
   'expired_keys',
 ] as const;
-
-// Tables v1 derives from its records or uses only for its own running, so their rows carry no
-// state that history does not already hold. Each import reports their row counts.
-export const excludedTables: ReadonlyMap<string, string> = new Map([
-  ['threads', 'an index of record sequences per thread, rebuilt from history'],
-  ['projection_changes', 'v1 readers change feed; v2 projections keep their own'],
-  ['writer_epoch', 'v1 writer fencing; v2 takes its own writer lock'],
-  ['leases', 'v1 worker leases, held only while v1 runs'],
-  ['key_marks', 'v1 key checkpoints after erasure; the forgotten keys are gone'],
-]);

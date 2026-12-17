@@ -11,9 +11,13 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/core": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/kernel": "workspace:*",
+    "kysely": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*"
   }
 }

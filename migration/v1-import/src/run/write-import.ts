@@ -1,52 +1,86 @@
-import type { StagedImport } from '@heynixie/core/import';
-import type { EventLog } from '@heynixie/events';
+import type { EventLog, Reference } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
-import type { Sql } from '@heynixie/storage';
+import type { ReadTransaction } from '@heynixie/storage';
 import type { FeatureImporter, ImportReport, Mismatch, StagedStore } from '../extension/types.ts';
 import {
   buildHistoryImports,
   historySystemActorID,
   pickEventIDs,
 } from '../history/build-history-imports.ts';
+import { collectHistoryGaps } from '../history/collect-history-gaps.ts';
 import { collectHistoryMismatches } from '../history/collect-history-mismatches.ts';
 import type { ReadBack } from '../history/collect-history-mismatches.ts';
-import { excludedTables } from '../history/history-tables.ts';
+import { collectFollowUps } from './collect-follow-ups.ts';
+import { collectUnaccountedRows } from './collect-unaccounted-rows.ts';
+import type { GivenAccount } from './collect-unaccounted-rows.ts';
+import { convertDefinitions } from './convert-definitions.ts';
 import { refuse } from './refuse.ts';
-import type { CheckedSource, Imported, Refused } from './types.ts';
-
-export type Written = Omit<Imported, 'installationID'>;
+import type {
+  CheckedSource,
+  GeneratedActor,
+  ImportManifest,
+  ImportedActor,
+  Refused,
+  StagedTarget,
+} from './types.ts';
 
 const batchSize = 500;
 
-// Writes the actors, then v1 history, then each feature importer's state into the staged store,
-// and verifies all of it before anything is activated.
+export interface Written {
+  readonly kind: 'written';
+  readonly manifest: Omit<ImportManifest, 'sourceFingerprint'>;
+}
+
+// Writes v1 history, then each feature importer's state, into the staged store, converts v1
+// definitions in the conversion window, and verifies all of it before anything is activated. The
+// actors are already staged.
 export async function writeImport(
-  staged: StagedImport,
+  staged: StagedTarget,
   importers: readonly FeatureImporter[],
   checked: CheckedSource,
+  actors: readonly ImportedActor[],
 ): Promise<Written | Refused> {
-  const actors = { ownerID: crypto.randomUUID(), assistantID: crypto.randomUUID() };
-
-  staged.transaction((sql) => {
-    for (const role of ['owner', 'assistant'] as const) {
-      staged.actor(sql, { actorID: role === 'owner' ? actors.ownerID : actors.assistantID, role });
-    }
-  });
+  const roles = {
+    ownerID: readActorID(actors, 'owner'),
+    assistantID: readActorID(actors, 'assistant'),
+  };
 
   const eventIDs = pickEventIDs(checked.snapshot.records, () => crypto.randomUUID());
+
+  const extraReferences = new Map<number, Reference[]>();
+
+  for (const importer of importers) {
+    const asked = importer.historyReferences?.(checked.source);
+    const found = asked === undefined ? new Map<number, readonly Reference[]>() : await asked;
+
+    for (const [sequence, references] of found) {
+      if (!eventIDs.has(sequence)) {
+        return refuse([
+          {
+            code: 'staging-failed',
+            detail: `${importer.name}: no v1 record has sequence ${String(sequence)}, so no history event can carry its reference`,
+          },
+        ]);
+      }
+
+      extraReferences.set(sequence, [...(extraReferences.get(sequence) ?? []), ...references]);
+    }
+  }
 
   const records = buildHistoryImports({
     records: checked.snapshot.records,
     eventIDs,
+    extraReferences,
     keyStates: checked.keyStates,
     opened: checked.opened,
-    actors,
+    actors: roles,
   });
 
   for (let start = 0; start < records.length; start += batchSize) {
     const batch = records.slice(start, start + batchSize);
-    const result = staged.transaction((sql, log) => importEvents(sql, log, batch));
+
+    const result = await staged.write((tx, log) => importEvents(tx, log, batch));
 
     if (result.kind === 'refused') {
       return refuse([
@@ -56,7 +90,8 @@ export async function writeImport(
   }
 
   const target: StagedStore = {
-    transaction: (work) => staged.transaction(work),
+    write: (work) => staged.write(work),
+    read: (work) => staged.read(work),
     eventIDOf: (sequence) => {
       const eventID = eventIDs.get(sequence);
 
@@ -66,7 +101,7 @@ export async function writeImport(
 
       return eventID;
     },
-    actors: { ...actors, systemID: historySystemActorID },
+    actors: { ...roles, systemID: historySystemActorID },
   };
 
   const reports: ImportReport[] = [];
@@ -77,9 +112,48 @@ export async function writeImport(
     reports.push(report);
   }
 
-  const checks = staged.transaction((sql, log) =>
-    records.map((record) => ({ record, read: readBack(sql, log, record) })),
+  const runRefusals = reports.flatMap((report) => report.refusals ?? []);
+
+  if (runRefusals.length > 0) {
+    return refuse(runRefusals);
+  }
+
+  const converted = await convertDefinitions(staged, importers, checked.source);
+
+  if (converted.kind === 'refused') {
+    return converted;
+  }
+
+  const accounts: GivenAccount[] = [
+    ...importers.flatMap((importer, index) =>
+      Object.entries(reports[index]?.accounted ?? {}).map(([table, account]) => ({
+        importer: importer.name,
+        table,
+        account,
+      })),
+    ),
+    ...converted.accounts,
+  ];
+
+  const unseen = importers.flatMap((importer, index) =>
+    (reports[index]?.unseen ?? []).map((item) => ({
+      importer: importer.name,
+      what: item.what,
+      detail: item.detail,
+    })),
   );
+
+  const checks = await staged.read(async (tx, log) => {
+    const read = [];
+
+    for (const record of records) {
+      const back = await readBack(tx, log, record);
+
+      read.push({ record, read: back });
+    }
+
+    return read;
+  });
 
   const erasedByImporters = new Set(reports.flatMap((report) => report.erasedHistory ?? []));
 
@@ -100,44 +174,102 @@ export async function writeImport(
     );
   }
 
-  return buildWritten(checked, records, reports);
-}
+  // After verify, so an importer's own refusal, which names what to fix, is what the owner sees.
+  const unaccounted = collectUnaccountedRows(
+    checked.tables,
+    importers.map((importer) => importer.name),
+    accounts,
+  );
 
-function readBack(sql: Sql, log: EventLog, record: ImportRecord): ReadBack {
-  const attachments = record.content.kind === 'present' ? (record.content.attachments ?? []) : [];
+  if (unaccounted.length > 0) {
+    return refuse(unaccounted);
+  }
 
   return {
-    envelope: log.readEvent(sql, record.eventID),
-    payload: log.readPayload(sql, record.eventID),
-    attachments: attachments.map((attachment) => log.readAttachment(sql, attachment.attachmentID)),
+    kind: 'written',
+    manifest: buildManifest(checked, {
+      records,
+      reports,
+      actors,
+      generatedActors: staged.generatedActors,
+      conversions: converted.reports,
+      accounts,
+      unseen,
+    }),
   };
 }
 
-function buildWritten(
-  checked: CheckedSource,
-  records: readonly ImportRecord[],
-  reports: readonly ImportReport[],
-): Written {
-  const rowsOf = (table: string) => checked.snapshot.tableRowCounts.get(table) ?? 0;
+function readActorID(actors: readonly ImportedActor[], role: ImportedActor['role']): string {
+  const actor = actors.find((candidate) => candidate.role === role);
 
-  const excluded = [
-    ...[...excludedTables].map(([table, reason]) => ({ table, rows: rowsOf(table), reason })),
-    ...reports.flatMap((report) => report.excluded),
-  ];
+  if (actor === undefined) {
+    throw new Error(`the import stages no ${role} actor`);
+  }
+
+  return actor.id;
+}
+
+async function readBack(
+  tx: ReadTransaction,
+  log: EventLog,
+  record: ImportRecord,
+): Promise<ReadBack> {
+  const attachments = record.content.kind === 'present' ? (record.content.attachments ?? []) : [];
+  const attachmentReads = [];
+
+  for (const attachment of attachments) {
+    const attachmentRead = await log.readAttachment(tx, attachment.attachmentID);
+
+    attachmentReads.push(attachmentRead);
+  }
+
+  return {
+    envelope: await log.readEnvelope(tx, record.eventID),
+    payload: await log.readPayload(tx, record.eventID),
+    attachments: attachmentReads,
+  };
+}
+
+interface ManifestParts {
+  readonly records: readonly ImportRecord[];
+  readonly reports: readonly ImportReport[];
+  readonly actors: readonly ImportedActor[];
+  readonly generatedActors: readonly GeneratedActor[];
+  readonly conversions: ImportManifest['conversions'];
+  readonly accounts: ImportManifest['accounts'];
+  readonly unseen: ImportManifest['unseen'];
+}
+
+function buildManifest(
+  checked: CheckedSource,
+  parts: ManifestParts,
+): Omit<ImportManifest, 'sourceFingerprint'> {
+  const history = collectHistoryGaps(checked.snapshot.records, checked.keyStates);
 
   const counts: Record<string, number> = {
-    'history.events': records.length,
-    'history.erased': records.filter((record) => record.content.kind === 'erased').length,
+    'history.events': parts.records.length,
+    'history.erased':
+      parts.records.filter((record) => record.content.kind === 'erased').length -
+      history.missingKeys.length,
+    'history.key-missing': history.missingKeys.length,
+    'history.unrecognised': history.unrecognisedKinds.length,
   };
 
-  for (const report of reports) {
+  for (const report of parts.reports) {
     Object.assign(counts, report.counts);
   }
 
   return {
-    kind: 'imported',
     head: checked.snapshot.records.at(-1)?.sequence ?? null,
+    actors: parts.actors,
+    generatedActors: parts.generatedActors,
     counts,
-    excluded: excluded.filter((entry) => entry.rows > 0),
+    tables: checked.tables,
+    excluded: parts.reports.flatMap((report) => report.excluded).filter((entry) => entry.rows > 0),
+    history,
+    conversions: parts.conversions,
+    accounts: parts.accounts,
+    unseen: parts.unseen,
+    followUps: collectFollowUps(checked.tables),
   };
 }

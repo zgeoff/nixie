@@ -1,5 +1,6 @@
-import type { Ref } from '@heynixie/core';
-import type { CallOutcome, FailureKind, Stop, TurnOutcome } from '../types.ts';
+import type { FailureKind, Stop, TurnOutcome } from '@heynixie/agent';
+import type { SubjectRef } from '@heynixie/kernel';
+import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
@@ -8,6 +9,19 @@ export type RenewalReason = 'forget' | 'import';
 export interface CallRef {
   readonly id: string;
   readonly name: string;
+}
+
+// The loop's one table. Each row is a projection of one loop event and holds no words.
+export interface LoopTables {
+  readonly loop_records: {
+    event_id: string;
+    seq: number;
+    at_ms: number;
+    thread_id: string;
+    kind: string;
+    clear_json: string;
+    erased: number;
+  };
 }
 
 interface RecordBase {
@@ -25,17 +39,45 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly wake: false;
         readonly messageID: string;
-        readonly source: Ref;
+        readonly source: SubjectRef;
+
+        // When the thread received the message, which its stamp shows.
+        readonly sentAtMs: number;
+
+        // The short ID the model reads for the message, and v1's type for a delivered one.
+        readonly shortID?: string;
+        readonly messageType?: string;
+
+        // What the turn acts for, such as a task's run.
+        readonly scopeID?: string;
+
+        // The marks of what the message showed the model, left out when it showed none.
+        readonly marks?: readonly string[];
       }
-    | { readonly kind: 'input'; readonly turnID: string; readonly wake: true; readonly key: string }
+    | {
+        readonly kind: 'input';
+        readonly turnID: string;
+        readonly wake: true;
+        readonly key: string;
+        readonly scopeID?: string;
+      }
     | { readonly kind: 'wake'; readonly key: string }
     | { readonly kind: 'cursor'; readonly messageID: string }
-    | { readonly kind: 'context'; readonly turnID: string; readonly sources: readonly Ref[] }
+    | {
+        readonly kind: 'context';
+        readonly turnID: string;
+        readonly sources: readonly SubjectRef[];
+        readonly marks: readonly string[];
+      }
+    | { readonly kind: 'heads-up'; readonly turnID: string }
     | {
         readonly kind: 'request-started';
         readonly turnID: string;
         readonly requestID: string;
         readonly purpose: RequestPurpose;
+
+        // The message that cut the retry's wait short before this request, so it cuts no other.
+        readonly cutBy?: string;
       }
     | {
         readonly kind: 'message';
@@ -46,33 +88,36 @@ export type LoopRecord = RecordBase &
         readonly contextTokens: number | null;
 
         // The delivered reply, which the answer copies, or null when the answer had no text.
-        readonly reply: Ref | null;
+        readonly reply: SubjectRef | null;
       }
     | { readonly kind: 'call-input'; readonly turnID: string; readonly callID: string }
     | {
         readonly kind: 'call-started';
         readonly turnID: string;
         readonly callID: string;
-        readonly operation: string;
+        readonly name: string;
       }
     | {
         readonly kind: 'call-ended';
         readonly turnID: string;
         readonly callID: string;
         readonly outcome: CallOutcome;
-        readonly sources: readonly Ref[];
+        readonly sources: readonly SubjectRef[];
 
-        // The hold core made when the outcome is held.
-        readonly holdID: string | null;
+        // The items the result delivered, as namespace:id@version, while it stays in context.
+        readonly marks: readonly string[];
 
-        // The tool marked the call's words as the assistant's alone.
+        // The surface marked the call's words as the assistant's alone.
         readonly isPrivate: boolean;
 
-        // The call finished, but its tool names no subject its words came from.
+        // The call finished, but nixie could not see what its words came from.
         readonly isUntraced: boolean;
 
         // The call ended the turn, as the silent end does.
         readonly endsTurn: boolean;
+
+        // A stopped call that the host stopped before any of it ran, so it may run again.
+        readonly isUnstarted: boolean;
       }
     | {
         readonly kind: 'request-ended';
@@ -95,38 +140,20 @@ export type LoopRecord = RecordBase &
         readonly kind: 'compacted';
         readonly turnID: string | null;
         readonly requestID: string | null;
-        readonly covers: readonly Ref[];
-
-        // true when the summarised transcript held a call no link ties to what it made or read: a
-        // held or cut-off call, or one whose tool names no source.
-        readonly unlinked: boolean;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
 
-    // What became of a held call, which opens a turn like a message.
-    | {
-        readonly kind: 'settled';
-        readonly turnID: string;
-        readonly callID: string;
-        readonly holdID: string;
-      }
+    // The thread's verdict on a request's end said its limit is reached.
+    | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
-    // The transcript before forgetSeq is erased, and the next request renews it.
-    | {
-        readonly kind: 'cleared';
-        readonly reason: RenewalReason;
-        readonly forgetSeq: number | null;
-        readonly untracedSummaries: number;
-      }
+    // Asks for a renewal without a forget, such as after an import.
+    | { readonly kind: 'cleared'; readonly reason: RenewalReason }
 
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
     | {
         readonly kind: 'renewed';
         readonly reason: RenewalReason;
         readonly afterMessageID: string | null;
-        readonly sources: readonly Ref[];
-
-        // Summaries the clears before it dropped because they held a call with no link.
-        readonly untracedSummaries: number;
+        readonly sources: readonly SubjectRef[];
       }
   );

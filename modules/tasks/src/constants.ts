@@ -1,5 +1,6 @@
 export const TASK_EVENT_KINDS = [
   'tasks.started',
+  'tasks.run-opened',
   'tasks.replied',
   'tasks.ended',
   'tasks.cleaned',
@@ -13,21 +14,26 @@ export const TASK_EVENT_KINDS = [
   'tasks.skipped',
   'tasks.queued',
   'tasks.waited',
+  'tasks.rearmed',
   'tasks.unscheduled',
   'tasks.messaged',
+  'tasks.delivered',
   'tasks.limited',
   'tasks.read',
+  'tasks.metered',
+  'tasks.limit-reached',
+  'tasks.limits-raised',
 ] as const;
 
-export const TASK_SUBJECT_TYPE = 'task';
-export const JOB_SUBJECT_TYPE = 'task-job';
+export const TASK_SUBJECT_TYPE = 'tasks.task';
+export const JOB_SUBJECT_TYPE = 'tasks.job';
 
-// The marker a forget leaves while a turn of the forgotten task may still write. It holds IDs only,
-// so no forget erases it.
-export const FORGET_SUBJECT_TYPE = 'task-forget';
+// One run: a started task's only run, or one fire of a job. Every call of the run names it in its
+// cause, and a stop revokes it alone, so a job's next run acts with a fresh capability.
+export const RUN_SUBJECT_TYPE = 'tasks.run';
 
 // The scheduling topic of a job's timers, and the start of each timer key.
-export const TIMER_TOPIC = 'tasks';
+export const TASKS_TIMER_TOPIC = 'tasks';
 
 // v1's shortest gap between 2 fires of a task's schedule.
 export const MIN_GAP_MINUTES = 5;
@@ -45,10 +51,25 @@ export const MAX_MESSAGE_CHARACTERS = 8000;
 export const DEFAULT_SLOTS = 2;
 export const DEFAULT_CLEANUP_EVERY_MS = 5000;
 
-// v1 checked the idle clock on each 20-second tick of its schedule source.
-export const IDLE_CLOCK_EVERY_MS = 20_000;
-
-// The line v1 added to the main thread's system prompt while the idle clock is on.
-export const IDLE_CLOCK_PROMPT = 'The clock occasionally wakes you when nothing else has.';
+// v1 read its schedules again on each 20-second tick of its schedule source.
+export const ZONE_CHECK_EVERY_MS = 20_000;
 export const MAX_NAME_CHARACTERS = 120;
 export const MAX_BRIEF_CHARACTERS = 20_000;
+
+// A task's own message operation, which every task's capability reaches beside its tools.
+export const TASK_MESSAGE_OPERATION = 'tasks.send';
+
+// What each kind of tasks operation does, for the policy.
+export const CHANGES_TASKS = {
+  changesData: true,
+  undoable: false,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+export const READS_TASKS = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;

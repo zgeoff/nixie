@@ -1,0 +1,243 @@
+import { toTagged } from '@zgeoff/std';
+import type { EventEnvelope, JsonValue } from '../core-tier/types.ts';
+import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
+import type { ActionID, ActionResult, Ruling } from '../types.ts';
+import { applyAction } from './apply-action.ts';
+import { buildStoredInput } from './build-stored-input.ts';
+import { ACTION_STARTED } from './constants.ts';
+import { judgeAction } from './judge-action.ts';
+import { readJournalReplay } from './read-journal-replay.ts';
+import type { Prepared } from './run-prepare.ts';
+import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
+import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
+import { writeRuled } from './write-ruled.ts';
+import { writeRulingOutcome } from './write-ruling-outcome.ts';
+import { writeSettled } from './write-settled.ts';
+
+export interface NewAction {
+  readonly request: ActRequest;
+  readonly installed: InstalledOperation;
+  readonly value: unknown;
+  readonly plain: JsonValue;
+  readonly inputDigest: string;
+  readonly askedAtMs: number;
+  readonly signal: AbortSignal;
+  readonly routine: boolean;
+  readonly before:
+    | { readonly kind: 'ruled'; readonly ruling: Ruling; readonly prepared: Prepared | null }
+    | { readonly kind: 'failed'; readonly reason: string };
+}
+
+// An allowed kernel operation whose work runs after this transaction commits.
+export interface RunOutside {
+  readonly kind: 'run-outside';
+  readonly actionID: ActionID;
+}
+
+// Commits a new action in one transaction under the writer: the journal key checked again, the
+// policy asked again against the store as it now stands, then apply. Both rulings are kept.
+export function writeNewAction(
+  deps: ActDeps,
+  action: NewAction,
+): Promise<ActionResult | RunOutside> {
+  return withWriteSkippingWait(deps, async (ktx, marks) => {
+    const journal = action.request.journal;
+
+    if (journal !== null) {
+      const replay = await readJournalReplay(deps, ktx, journal, action.inputDigest);
+
+      if (replay !== null) {
+        return replay;
+      }
+    }
+
+    const actionID = toTagged<ActionID>(ktx.newID());
+
+    const started = await writeStarted(deps, ktx, actionID, action);
+
+    return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq, marks }, action);
+  });
+}
+
+function writeStarted(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  actionID: ActionID,
+  action: NewAction,
+): Promise<EventEnvelope> {
+  const journal = action.request.journal;
+  const input = buildStoredInput(deps, action.installed, action.plain);
+
+  return ktx.append({
+    kind: ACTION_STARTED,
+    subject: { type: 'kernel.action', id: actionID },
+    clear: {
+      operation: action.installed.name,
+      actorID: action.request.actor.id,
+      cause: action.request.cause.map((ref) => ({ type: ref.type, id: ref.id })),
+      inputDigest: action.inputDigest,
+      askedAtMs: action.askedAtMs,
+      journal:
+        journal === null
+          ? null
+          : { toolUseID: journal.toolUseID, operation: journal.operation, count: journal.count },
+      ...(action.routine ? { routine: true } : {}),
+    },
+    payload: {
+      input,
+      actor: { id: action.request.actor.id, label: action.request.actor.label },
+    },
+  });
+}
+
+// The action's ID, the log seq of its start, and the step of this write now running.
+interface Started {
+  readonly actionID: ActionID;
+  readonly startedSeq: number;
+  readonly marks: WaitMarks;
+}
+
+async function writeAfterStart(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  started: Started,
+  action: NewAction,
+): Promise<ActionResult | RunOutside> {
+  const actionID = started.actionID;
+  const before = action.before;
+
+  if (before.kind === 'failed') {
+    return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: before.reason }, []);
+  }
+
+  await writeRuled(ktx, {
+    actionID,
+    position: 0,
+    check: 'new',
+    phase: 'before-prepare',
+    ruling: before.ruling,
+    routine: action.routine,
+  });
+
+  if (before.ruling.kind !== 'allow') {
+    return writeRulingOutcome(deps, ktx, {
+      actionID,
+      installed: action.installed,
+      value: action.value,
+      ruling: pickOutsideRuling(action.installed, before.ruling),
+    });
+  }
+
+  if (before.prepared === null || before.prepared.kind === 'stopped') {
+    throw new Error('a new action reached commit without a prepare');
+  }
+
+  if (before.prepared.kind === 'failed') {
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: before.prepared.reason },
+      before.prepared.reads,
+    );
+  }
+
+  return writeAtCommit(deps, ktx, { started, action, prepared: before.prepared });
+}
+
+// Work that runs outside a transaction cannot wait on a question, so an ask denies it.
+function pickOutsideRuling(
+  installed: InstalledOperation,
+  ruling: Exclude<Ruling, { kind: 'allow' }>,
+): Exclude<Ruling, { kind: 'allow' }> {
+  if (installed.outside === null || ruling.kind === 'deny') {
+    return ruling;
+  }
+
+  return { kind: 'deny', reason: ruling.reason };
+}
+
+interface AtCommit {
+  readonly started: Started;
+  readonly action: NewAction;
+  readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
+}
+
+async function writeAtCommit(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  commit: AtCommit,
+): Promise<ActionResult | RunOutside> {
+  const actionID = commit.started.actionID;
+  const action = commit.action;
+  const prepared = commit.prepared;
+
+  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+    installed: action.installed,
+    actor: action.request.actor,
+    cause: action.request.cause,
+    presence: action.request.presence,
+    value: action.value,
+    inputDigest: action.inputDigest,
+    check: { kind: 'new' },
+    signal: action.signal,
+    marks: commit.started.marks,
+  });
+
+  if (judged.kind === 'stopped') {
+    throw new ActionStoppedError();
+  }
+
+  if (judged.kind === 'failed') {
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: judged.reason },
+      prepared.reads,
+    );
+  }
+
+  await writeRuled(ktx, {
+    actionID,
+    position: 1,
+    check: 'new',
+    phase: 'commit',
+    ruling: judged.ruling,
+    routine: action.routine,
+  });
+
+  if (judged.ruling.kind !== 'allow') {
+    return writeRulingOutcome(deps, ktx, {
+      actionID,
+      installed: action.installed,
+      value: action.value,
+      ruling: pickOutsideRuling(action.installed, judged.ruling),
+    });
+  }
+
+  if (action.installed.outside !== null) {
+    return { kind: 'run-outside', actionID };
+  }
+
+  return applyAction(deps, ktx, {
+    actionID,
+    installed: action.installed,
+    actor: action.request.actor,
+    cause: action.request.cause,
+    askedAtMs: action.askedAtMs,
+    startedSeq: commit.started.startedSeq,
+    value: action.value,
+    prepared: prepared.value,
+    reads: prepared.reads,
+    marks: commit.started.marks,
+  });
+}
+
+// Thrown inside the commit transaction when the host stops during the policy's second look, so
+// the transaction rolls back and the action is never recorded.
+export class ActionStoppedError extends Error {
+  constructor() {
+    super('the host stopped while the action committed');
+
+    this.name = 'ActionStoppedError';
+  }
+}

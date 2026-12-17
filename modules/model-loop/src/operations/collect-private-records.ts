@@ -1,8 +1,8 @@
 import type { LoopRecord } from '../state/types.ts';
 
 // The records whose words a reader other than the assistant must not see: a private call's input
-// and result, every message and call later in that turn, which may quote it, and every later
-// summary, which carries its words forward.
+// and result, every message, call and request end later in that turn, which may quote it, and
+// every later summary, which carries its words forward.
 export function collectPrivateRecords(records: readonly LoopRecord[]): ReadonlySet<string> {
   const ends = records.filter((record) => record.kind === 'call-ended' && record.isPrivate);
   const first = ends.at(0);
@@ -30,14 +30,19 @@ export function collectPrivateRecords(records: readonly LoopRecord[]): ReadonlyS
         if (
           record.kind !== 'message' &&
           record.kind !== 'call-input' &&
-          record.kind !== 'call-ended'
+          record.kind !== 'call-ended' &&
+          record.kind !== 'request-ended'
         ) {
           return false;
         }
 
         const isLaterInTurn = record.seq > (turnStarts.get(record.turnID) ?? Infinity);
 
-        return isLaterInTurn || (record.kind !== 'message' && calls.has(record.callID));
+        return (
+          isLaterInTurn ||
+          ((record.kind === 'call-input' || record.kind === 'call-ended') &&
+            calls.has(record.callID))
+        );
       })
       .map((record) => record.eventID),
   );

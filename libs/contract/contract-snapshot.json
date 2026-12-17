@@ -1,5 +1,5 @@
 {
-  "activity.list": {
+  "live.follow": {
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10,1001 +10,7 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "entries": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "seq": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "atMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "kind": {
-                  "type": "string"
-                },
-                "actor": {
-                  "type": "string",
-                  "enum": ["owner", "assistant", "system", "unknown"]
-                },
-                "subject": {
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["type", "id"],
-                  "additionalProperties": false
-                },
-                "origin": {
-                  "type": "string",
-                  "enum": ["native", "imported"]
-                },
-                "erased": {
-                  "type": "boolean"
-                },
-                "operation": {
-                  "type": ["string", "null"]
-                },
-                "outcome": {
-                  "type": ["string", "null"]
-                }
-              },
-              "required": [
-                "seq",
-                "atMs",
-                "kind",
-                "actor",
-                "subject",
-                "origin",
-                "erased",
-                "operation",
-                "outcome"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "nextAfterSeq": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["entries", "nextAfterSeq"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "approvals.answer": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "holdID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "verdict": {
-            "type": "string",
-            "enum": ["approve", "reject"]
-          },
-          "cardHash": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["holdID", "verdict", "cardHash"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": ["done", "rejected", "failed", "invalid"]
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "CARD_STALE": {
-        "status": null,
-        "data": null
-      },
-      "CLOSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "verdict": {
-              "type": "string",
-              "enum": ["approve", "reject"]
-            }
-          },
-          "required": ["verdict"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "approvals.list": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "holds": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "holdID": {
-                  "type": "string"
-                },
-                "operation": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                },
-                "atMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "actor": {
-                  "type": "string",
-                  "enum": ["owner", "assistant", "system", "unknown"]
-                },
-                "card": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "sentence": {
-                          "type": "string",
-                          "maxLength": 300
-                        },
-                        "fields": {
-                          "maxItems": 12,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "label": {
-                                "type": "string",
-                                "maxLength": 60
-                              },
-                              "value": {
-                                "type": "string",
-                                "maxLength": 500
-                              }
-                            },
-                            "required": ["label", "value"],
-                            "additionalProperties": false
-                          }
-                        },
-                        "approveLabel": {
-                          "type": "string",
-                          "maxLength": 40
-                        },
-                        "canApprove": {
-                          "type": "boolean",
-                          "const": false
-                        }
-                      },
-                      "required": ["sentence", "fields", "approveLabel"],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "cardHash": {
-                  "type": "string"
-                },
-                "context": {
-                  "type": "object",
-                  "properties": {
-                    "taskID": {
-                      "type": ["string", "null"]
-                    },
-                    "taskName": {
-                      "type": ["string", "null"]
-                    },
-                    "jobID": {
-                      "type": ["string", "null"]
-                    }
-                  },
-                  "required": ["taskID", "taskName", "jobID"],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "holdID",
-                "operation",
-                "reason",
-                "atMs",
-                "actor",
-                "card",
-                "cardHash",
-                "context"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["holds"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "conversation.forget": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "messageID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["messageID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": ["forgotten", "already-forgotten"]
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "sender": {
-                  "type": "string"
-                },
-                "type": {
-                  "type": "string"
-                },
-                "id": {
-                  "type": "string"
-                }
-              },
-              "required": ["sender", "type", "id"],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["state", "sources"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "conversation.interrupt": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": ["interrupted", "idle"]
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "conversation.read": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "before": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "after": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "messages": {
-            "type": "array",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "messageID": {
-                      "type": "string"
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "from": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "sender"]
-                    },
-                    "sender": {
-                      "type": "string"
-                    },
-                    "state": {
-                      "type": "string",
-                      "const": "present"
-                    },
-                    "text": {
-                      "type": "string"
-                    },
-                    "file": {
-                      "type": "object",
-                      "properties": {
-                        "file": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "bytes": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "mediaType": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["file", "name", "bytes", "mediaType"],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": ["messageID", "atMs", "from", "state", "text"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "messageID": {
-                      "type": "string"
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "from": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "sender"]
-                    },
-                    "sender": {
-                      "type": "string"
-                    },
-                    "state": {
-                      "type": "string",
-                      "const": "forgotten"
-                    }
-                  },
-                  "required": ["messageID", "atMs", "from", "state"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "messageID": {
-                      "type": "string"
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "from": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "sender"]
-                    },
-                    "sender": {
-                      "type": "string"
-                    },
-                    "state": {
-                      "type": "string",
-                      "const": "damaged"
-                    }
-                  },
-                  "required": ["messageID", "atMs", "from", "state"],
-                  "additionalProperties": false
-                }
-              ]
-            }
-          },
-          "hasEarlier": {
-            "type": "boolean"
-          }
-        },
-        "required": ["messages", "hasEarlier"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "conversation.send": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "clientMessageID": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 100000
-          }
-        },
-        "required": ["clientMessageID", "text"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "messageID": {
-            "type": "string"
-          },
-          "duplicate": {
-            "type": "boolean"
-          }
-        },
-        "required": ["messageID", "duplicate"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "CLIENT_ACTION_ID_REUSED": {
-        "status": null,
-        "data": null
-      },
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "files.forgetRun": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "run": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["run"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "const": "forgotten"
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNAVAILABLE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "files.read": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "file": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["file"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "string",
-        "format": "binary",
-        "contentEncoding": "binary"
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "FILE_DAMAGED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "FILE_NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNAVAILABLE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "live.follow": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "after": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "deltas": {
+          "previews": {
             "type": "boolean",
             "const": true
           }
@@ -1023,9 +29,14 @@
                 "kind": {
                   "type": "string",
                   "const": "opened"
+                },
+                "headSeq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 }
               },
-              "required": ["kind"],
+              "required": ["kind", "headSeq"],
               "additionalProperties": false
             },
             {
@@ -1033,246 +44,237 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "const": "message"
+                  "const": "event"
                 },
-                "message": {
+                "event": {
+                  "type": "object",
+                  "properties": {
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "atMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "actorID": {
+                      "type": "string"
+                    },
+                    "eventKind": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
+                    },
+                    "shortID": {
+                      "type": ["string", "null"]
+                    },
+                    "references": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["role", "target"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "clear": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "origin": {
+                      "type": "string",
+                      "enum": ["native", "imported"]
+                    },
+                    "erased": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "seq",
+                    "atMs",
+                    "actorID",
+                    "eventKind",
+                    "subject",
+                    "shortID",
+                    "references",
+                    "clear",
+                    "origin",
+                    "erased"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["kind", "event"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "preview"
+                },
+                "preview": {
                   "oneOf": [
                     {
                       "type": "object",
                       "properties": {
-                        "messageID": {
+                        "kind": {
+                          "type": "string",
+                          "const": "turn-started"
+                        },
+                        "threadID": {
                           "type": "string"
                         },
-                        "atMs": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "from": {
+                        "turnID": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "threadID", "turnID"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
                           "type": "string",
-                          "enum": ["owner", "assistant", "sender"]
+                          "const": "text-delta"
                         },
-                        "sender": {
+                        "threadID": {
                           "type": "string"
                         },
-                        "state": {
-                          "type": "string",
-                          "const": "present"
+                        "turnID": {
+                          "type": "string"
                         },
                         "text": {
                           "type": "string"
-                        },
-                        "file": {
-                          "type": "object",
-                          "properties": {
-                            "file": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "bytes": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "mediaType": {
-                              "type": "string"
-                            }
-                          },
-                          "required": ["file", "name", "bytes", "mediaType"],
-                          "additionalProperties": false
                         }
                       },
-                      "required": ["messageID", "atMs", "from", "state", "text"],
+                      "required": ["kind", "threadID", "turnID", "text"],
                       "additionalProperties": false
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "messageID": {
+                        "kind": {
+                          "type": "string",
+                          "const": "tool-use"
+                        },
+                        "threadID": {
                           "type": "string"
                         },
-                        "atMs": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "from": {
-                          "type": "string",
-                          "enum": ["owner", "assistant", "sender"]
-                        },
-                        "sender": {
+                        "turnID": {
                           "type": "string"
                         },
-                        "state": {
-                          "type": "string",
-                          "const": "forgotten"
+                        "name": {
+                          "type": "string"
                         }
                       },
-                      "required": ["messageID", "atMs", "from", "state"],
+                      "required": ["kind", "threadID", "turnID", "name"],
                       "additionalProperties": false
                     },
                     {
                       "type": "object",
                       "properties": {
-                        "messageID": {
+                        "kind": {
+                          "type": "string",
+                          "const": "tool-use-ended"
+                        },
+                        "threadID": {
                           "type": "string"
                         },
-                        "atMs": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "from": {
-                          "type": "string",
-                          "enum": ["owner", "assistant", "sender"]
-                        },
-                        "sender": {
+                        "turnID": {
                           "type": "string"
                         },
-                        "state": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "outcome": {
                           "type": "string",
-                          "const": "damaged"
+                          "enum": [
+                            "done",
+                            "refused",
+                            "denied",
+                            "rejected",
+                            "asked",
+                            "withdrawn",
+                            "expired",
+                            "sending",
+                            "sent",
+                            "invalid",
+                            "unreachable",
+                            "revoked",
+                            "failed",
+                            "stopped",
+                            "diverged",
+                            "gated",
+                            "interrupted",
+                            "unknown"
+                          ]
                         }
                       },
-                      "required": ["messageID", "atMs", "from", "state"],
+                      "required": ["kind", "threadID", "turnID", "name", "outcome"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "turn-ended"
+                        },
+                        "threadID": {
+                          "type": "string"
+                        },
+                        "turnID": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["finished", "interrupted", "failed", "limit"]
+                        }
+                      },
+                      "required": ["kind", "threadID", "turnID", "outcome"],
                       "additionalProperties": false
                     }
                   ]
                 }
               },
-              "required": ["kind", "message"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "forgotten"
-                },
-                "messageID": {
-                  "type": "string"
-                }
-              },
-              "required": ["kind", "messageID"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "turn-started"
-                },
-                "turnID": {
-                  "type": "string"
-                }
-              },
-              "required": ["kind", "turnID"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "turn-ended"
-                },
-                "turnID": {
-                  "type": "string"
-                },
-                "outcome": {
-                  "type": "string",
-                  "enum": ["finished", "interrupted", "failed", "limit"]
-                }
-              },
-              "required": ["kind", "turnID", "outcome"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "delta"
-                },
-                "turnID": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              },
-              "required": ["kind", "turnID", "text"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "call"
-                },
-                "turnID": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": ["kind", "turnID", "name"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "call-ended"
-                },
-                "turnID": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "outcome": {
-                  "type": "string",
-                  "enum": [
-                    "done",
-                    "held",
-                    "denied",
-                    "invalid",
-                    "failed",
-                    "stopped",
-                    "unknown",
-                    "interrupted",
-                    "gated"
-                  ]
-                }
-              },
-              "required": ["kind", "turnID", "name", "outcome"],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "changed"
-                },
-                "topics": {
-                  "minItems": 1,
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": ["approvals", "activity"]
-                  }
-                }
-              },
-              "required": ["kind", "topics"],
+              "required": ["kind", "preview"],
               "additionalProperties": false
             }
           ]
@@ -1294,821 +296,1015 @@
       }
     }
   },
-  "memory.find": {
+  "operations.act": {
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "query": {
+          "operation": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 500
+            "maxLength": 200
           },
-          "limit": {
+          "input": {},
+          "presence": {
+            "type": "object",
+            "properties": {
+              "evidence": {
+                "$ref": "#/$defs/__schema0"
+              }
+            },
+            "required": ["evidence"]
+          },
+          "waitForOutcomeMs": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 100
+            "minimum": 0,
+            "maximum": 30000
           }
         },
-        "required": ["query"]
+        "required": ["operation", "input"],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
       }
     ],
     "output": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": ["kind", "actionID", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "refusal": {},
+              "sentence": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "actionID", "refusal"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "denied"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "credits": {
+                    "readOnly": true,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "item": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["item", "version"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "detail": {}
+                },
+                "required": ["text", "credits"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "actionID", "reason"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "rejected"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "byActorID": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "actionID", "byActorID"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "questionID": {
+                "type": "string"
+              },
+              "shortID": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "actionID", "questionID", "shortID"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "withdrawn"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "by": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "stop"
+                      },
+                      "cause": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["type", "id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["kind", "cause"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "forget"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["type", "id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["kind", "subject"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": ["kind", "actionID", "by"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "expired"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": ["operation", "policy"]
+              }
+            },
+            "required": ["kind", "actionID", "source"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "sending"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "sendID": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": ["kind", "actionID", "sendID", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "sent"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "value": {},
+              "outcome": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "done"
+                      },
+                      "sent": {},
+                      "confirmedBy": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["kind", "sent", "confirmedBy"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "reason"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "unknown"
+                      },
+                      "attempts": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["kind", "attempts"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "abandoned"
+                      },
+                      "by": {
+                        "type": "string",
+                        "enum": ["owner", "forget", "ruling", "stop"]
+                      }
+                    },
+                    "required": ["kind", "by"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": ["kind", "actionID", "value", "outcome"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "invalid"
+              },
+              "issues": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": ["string", "number"]
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["path", "message"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "issues"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unreachable"
+              },
+              "operation": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "operation"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "revoked"
+              },
+              "cause": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["type", "id"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "cause"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "failed"
+              },
+              "actionID": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "actionID", "reason"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "stopped"
+              },
+              "hasBegun": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "hasBegun"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "operations.digest": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "items": {
-            "type": "array",
-            "items": {
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "input": {}
+        },
+        "required": ["operation", "input"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "parsed"
+              },
+              "inputDigest": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "inputDigest"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "invalid"
+              },
+              "issues": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": ["string", "number"]
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["path", "message"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "issues"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "operations.download": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "input": {}
+        },
+        "required": ["operation", "input"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "format": "binary",
+        "contentEncoding": "binary"
+      }
+    ],
+    "errors": {
+      "NOT_A_FILE": {
+        "status": null,
+        "data": null
+      },
+      "NOT_DONE": {
+        "status": null,
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "oneOf": [
+            {
               "type": "object",
               "properties": {
-                "itemID": {
+                "kind": {
+                  "type": "string",
+                  "const": "done"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": ["kind", "actionID", "value"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "refused"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "refusal": {},
+                "sentence": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "actionID", "refusal"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "denied"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "credits": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "item": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["type", "id"],
+                            "additionalProperties": false
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["item", "version"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "detail": {}
+                  },
+                  "required": ["text", "credits"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["kind", "actionID", "reason"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "rejected"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "byActorID": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "actionID", "byActorID"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "asked"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "questionID": {
                   "type": "string"
                 },
                 "shortID": {
                   "type": "string"
-                },
-                "version": {
-                  "type": "integer",
-                  "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "state": {
+                }
+              },
+              "required": ["kind", "actionID", "questionID", "shortID"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
                   "type": "string",
-                  "enum": ["active", "retired"]
+                  "const": "withdrawn"
                 },
-                "subject": {
-                  "type": "string",
-                  "enum": ["owner", "shared", "self"]
-                },
-                "provenance": {
-                  "type": "string",
-                  "enum": ["owner", "untrusted"]
-                },
-                "text": {
+                "actionID": {
                   "type": "string"
                 },
-                "gist": {
-                  "type": "string"
-                },
-                "topic": {
-                  "type": "string"
-                },
-                "triggers": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "isPinned": {
-                  "type": "boolean"
-                },
-                "untilMs": {
-                  "anyOf": [
+                "by": {
+                  "oneOf": [
                     {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "stop"
+                        },
+                        "cause": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["kind", "cause"],
+                      "additionalProperties": false
                     },
                     {
-                      "type": "null"
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "forget"
+                        },
+                        "subject": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["kind", "subject"],
+                      "additionalProperties": false
                     }
                   ]
+                }
+              },
+              "required": ["kind", "actionID", "by"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "expired"
                 },
-                "createdAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
+                "actionID": {
+                  "type": "string"
                 },
-                "editedAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
+                "source": {
+                  "type": "string",
+                  "enum": ["operation", "policy"]
+                }
+              },
+              "required": ["kind", "actionID", "source"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "sending"
                 },
-                "sources": {
+                "actionID": {
+                  "type": "string"
+                },
+                "sendID": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": ["kind", "actionID", "sendID", "value"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "sent"
+                },
+                "actionID": {
+                  "type": "string"
+                },
+                "value": {},
+                "outcome": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "done"
+                        },
+                        "sent": {},
+                        "confirmedBy": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["kind", "sent", "confirmedBy"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "failed"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "reason"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "unknown"
+                        },
+                        "attempts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["kind", "attempts"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "abandoned"
+                        },
+                        "by": {
+                          "type": "string",
+                          "enum": ["owner", "forget", "ruling", "stop"]
+                        }
+                      },
+                      "required": ["kind", "by"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["kind", "actionID", "value", "outcome"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "invalid"
+                },
+                "issues": {
+                  "readOnly": true,
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "eventID": {
-                        "type": "string"
+                      "path": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "type": ["string", "number"]
+                        }
                       },
-                      "isForgotten": {
-                        "type": "boolean"
+                      "message": {
+                        "type": "string"
                       }
                     },
-                    "required": ["eventID", "isForgotten"],
+                    "required": ["path", "message"],
                     "additionalProperties": false
                   }
-                },
-                "score": {
-                  "type": "number"
                 }
               },
-              "required": [
-                "itemID",
-                "shortID",
-                "version",
-                "state",
-                "subject",
-                "provenance",
-                "text",
-                "gist",
-                "topic",
-                "triggers",
-                "isPinned",
-                "untilMs",
-                "createdAtMs",
-                "editedAtMs",
-                "sources"
-              ],
+              "required": ["kind", "issues"],
               "additionalProperties": false
-            }
-          },
-          "searchMode": {
-            "type": "string",
-            "enum": ["keyword", "hybrid"]
-          },
-          "fallback": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": ["rebuilding", "encoder-failed"]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": ["items", "searchMode", "fallback"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
             },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.forget": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "item": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["item", "version"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "itemID": {
-            "type": "string"
-          }
-        },
-        "required": ["itemID"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "PINNED_CORE_FULL": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNTIL_PASSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "WRONG_STATE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.notices": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "notices": {
-            "type": "array",
-            "items": {
+            {
               "type": "object",
               "properties": {
-                "noticeID": {
+                "kind": {
+                  "type": "string",
+                  "const": "unreachable"
+                },
+                "operation": {
                   "type": "string"
-                },
-                "atMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "actor": {
-                  "type": "string",
-                  "enum": ["owner", "assistant", "system", "unknown"]
-                },
-                "itemID": {
-                  "type": "string"
-                },
-                "shortID": {
-                  "type": "string"
-                },
-                "change": {
-                  "type": "string",
-                  "enum": ["remembered", "edited", "retired", "restored", "pinned", "unpinned"]
-                },
-                "version": {
-                  "type": "integer",
-                  "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "text": {
-                  "type": ["string", "null"]
-                },
-                "state": {
-                  "type": "string",
-                  "enum": ["active", "retired"]
-                },
-                "undo": {
-                  "type": "string",
-                  "enum": ["available", "undone", "changed-since"]
                 }
               },
-              "required": [
-                "noticeID",
-                "atMs",
-                "actor",
-                "itemID",
-                "shortID",
-                "change",
-                "version",
-                "text",
-                "state",
-                "undo"
-              ],
+              "required": ["kind", "operation"],
               "additionalProperties": false
-            }
-          }
-        },
-        "required": ["notices"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
             },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.pin": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "item": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          },
-          "isPinned": {
-            "type": "boolean"
-          }
-        },
-        "required": ["item", "version", "isPinned"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "itemID": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["itemID", "version"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "PINNED_CORE_FULL": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNTIL_PASSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "WRONG_STATE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.read": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "item": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["item"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "itemID": {
-            "type": "string"
-          },
-          "shortID": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          },
-          "state": {
-            "type": "string",
-            "enum": ["active", "retired"]
-          },
-          "subject": {
-            "type": "string",
-            "enum": ["owner", "shared", "self"]
-          },
-          "provenance": {
-            "type": "string",
-            "enum": ["owner", "untrusted"]
-          },
-          "text": {
-            "type": "string"
-          },
-          "gist": {
-            "type": "string"
-          },
-          "topic": {
-            "type": "string"
-          },
-          "triggers": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "isPinned": {
-            "type": "boolean"
-          },
-          "untilMs": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "createdAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "editedAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "sources": {
-            "type": "array",
-            "items": {
+            {
               "type": "object",
               "properties": {
-                "eventID": {
+                "kind": {
+                  "type": "string",
+                  "const": "revoked"
+                },
+                "cause": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["type", "id"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["kind", "cause"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "failed"
+                },
+                "actionID": {
                   "type": "string"
                 },
-                "isForgotten": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "actionID", "reason"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "stopped"
+                },
+                "hasBegun": {
                   "type": "boolean"
                 }
               },
-              "required": ["eventID", "isForgotten"],
+              "required": ["kind", "hasBegun"],
               "additionalProperties": false
             }
-          },
-          "history": {
-            "type": "array",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "isRemoved": {
-                      "type": "boolean",
-                      "const": false
-                    },
-                    "version": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "author": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "system", "unknown"]
-                    },
-                    "text": {
-                      "type": ["string", "null"]
-                    }
-                  },
-                  "required": ["isRemoved", "version", "atMs", "author", "text"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "isRemoved": {
-                      "type": "boolean",
-                      "const": true
-                    },
-                    "version": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": ["isRemoved", "version"],
-                  "additionalProperties": false
-                }
-              ]
-            }
-          }
-        },
-        "required": [
-          "itemID",
-          "shortID",
-          "version",
-          "state",
-          "subject",
-          "provenance",
-          "text",
-          "gist",
-          "topic",
-          "triggers",
-          "isPinned",
-          "untilMs",
-          "createdAtMs",
-          "editedAtMs",
-          "sources",
-          "history"
-        ],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
+          ]
         }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
       },
       "STOPPED": {
         "status": null,
@@ -2120,24 +1316,12 @@
       }
     }
   },
-  "memory.restore": {
+  "operations.list": {
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {
-          "item": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["item", "version"]
+        "properties": {}
       }
     ],
     "output": [
@@ -2145,1194 +1329,64 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "itemID": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["itemID", "version"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "PINNED_CORE_FULL": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNTIL_PASSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "WRONG_STATE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.retire": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "item": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["item", "version"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "itemID": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["itemID", "version"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "PINNED_CORE_FULL": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNTIL_PASSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "WRONG_STATE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "memory.undo": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "notice": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["notice"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "itemID": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["itemID", "version"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "PINNED_CORE_FULL": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      },
-      "UNTIL_PASSED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "WRONG_STATE": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "notebook.forget": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "noteID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["noteID", "version"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "const": "forgotten"
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STALE_VERSION": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "notebook.list": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "query": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "tag": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          },
-          "include": {
-            "type": "string",
-            "enum": ["current", "all"]
-          },
-          "after": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 300
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "notes": {
+          "operations": {
+            "readOnly": true,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "noteID": {
+                "operation": {
                   "type": "string"
                 },
-                "shortID": {
-                  "type": ["string", "null"]
-                },
-                "state": {
-                  "type": "string",
-                  "enum": ["active", "retired"]
-                },
-                "version": {
-                  "type": "integer",
-                  "exclusiveMinimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "title": {
+                "description": {
                   "type": "string"
                 },
-                "tags": {
-                  "type": "array",
-                  "items": {
+                "input": {
+                  "type": "object",
+                  "propertyNames": {
                     "type": "string"
-                  }
-                },
-                "editedAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": ["noteID", "shortID", "state", "version", "title", "tags", "editedAtMs"],
-              "additionalProperties": false
-            }
-          },
-          "next": {
-            "type": ["string", "null"]
-          }
-        },
-        "required": ["notes", "next"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "notebook.read": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "noteID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["noteID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "noteID": {
-            "type": "string"
-          },
-          "shortID": {
-            "type": ["string", "null"]
-          },
-          "state": {
-            "type": "string",
-            "enum": ["active", "retired"]
-          },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "editedAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "body": {
-            "type": "string"
-          },
-          "createdAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "retiredAtMs": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "linkID": {
-                  "type": "string"
-                },
-                "fromNoteID": {
-                  "type": "string"
-                },
-                "to": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": ["note", "event"]
-                    },
-                    "id": {
-                      "type": "string"
-                    }
                   },
-                  "required": ["kind", "id"],
-                  "additionalProperties": false
+                  "additionalProperties": {}
                 },
-                "type": {
-                  "type": "string",
-                  "enum": ["related", "cites", "part-of", "supersedes", "disputes"]
-                },
-                "reason": {
-                  "type": ["string", "null"]
-                },
-                "atMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": ["linkID", "fromNoteID", "to", "type", "reason", "atMs"],
-              "additionalProperties": false
-            }
-          },
-          "linkedFrom": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "linkID": {
-                  "type": "string"
-                },
-                "fromNoteID": {
-                  "type": "string"
-                },
-                "to": {
+                "output": {
                   "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": ["note", "event"]
-                    },
-                    "id": {
-                      "type": "string"
-                    }
+                  "propertyNames": {
+                    "type": "string"
                   },
-                  "required": ["kind", "id"],
-                  "additionalProperties": false
+                  "additionalProperties": {}
                 },
-                "type": {
-                  "type": "string",
-                  "enum": ["related", "cites", "part-of", "supersedes", "disputes"]
-                },
-                "reason": {
-                  "type": ["string", "null"]
-                },
-                "atMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": ["linkID", "fromNoteID", "to", "type", "reason", "atMs"],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "noteID",
-          "shortID",
-          "state",
-          "version",
-          "title",
-          "tags",
-          "editedAtMs",
-          "body",
-          "createdAtMs",
-          "retiredAtMs",
-          "links",
-          "linkedFrom"
-        ],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "notebook.versions": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "noteID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["noteID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "versions": {
-            "type": "array",
-            "items": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "hidden": {
-                      "type": "boolean",
-                      "const": false
-                    },
-                    "version": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "author": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "system", "unknown"]
-                    },
-                    "title": {
-                      "type": ["string", "null"]
-                    },
-                    "body": {
-                      "type": ["string", "null"]
-                    },
-                    "tags": {
-                      "anyOf": [
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": ["hidden", "version", "atMs", "author", "title", "body", "tags"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "hidden": {
-                      "type": "boolean",
-                      "const": true
-                    },
-                    "version": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "atMs": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "author": {
-                      "type": "string",
-                      "enum": ["owner", "assistant", "system", "unknown"]
-                    }
-                  },
-                  "required": ["hidden", "version", "atMs", "author"],
-                  "additionalProperties": false
-                }
-              ]
-            }
-          }
-        },
-        "required": ["versions"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "reminders.cancel": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "reminderID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["reminderID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": ["cancelled", "already-cancelled"]
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_ACTIVE": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "state": {
-              "type": "string",
-              "const": "delivered"
-            }
-          },
-          "required": ["state"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "reminders.list": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "include": {
-            "type": "string",
-            "enum": ["upcoming", "all"]
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "reminders": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "reminderID": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                },
-                "dueAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "state": {
-                  "type": "string",
-                  "enum": ["scheduled", "waiting", "failing", "delivered", "cancelled"]
-                },
-                "createdAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "settledAtMs": {
+                "refusal": {
                   "anyOf": [
                     {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "effects": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
-              "required": ["reminderID", "text", "dueAtMs", "state", "createdAtMs", "settledAtMs"],
+              "required": ["operation", "description", "input", "output", "refusal", "effects"],
               "additionalProperties": false
             }
           }
         },
-        "required": ["reminders"],
+        "required": ["operations"],
         "additionalProperties": false
       }
     ],
     "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
       "STOPPED": {
         "status": null,
         "data": null
@@ -3343,7 +1397,52 @@
       }
     }
   },
-  "sessions.enrol": {
+  "session.current": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionID": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "label"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["sessionID", "actor"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "session.enrol": {
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3393,357 +1492,17 @@
         "status": null,
         "data": null
       },
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
       "ENROLMENT_CODE_INVALID": {
         "status": null,
         "data": null
       },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
       "STOPPED": {
         "status": null,
         "data": null
       }
     }
   },
-  "sessions.issueCode": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "clientActionID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["clientActionID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "expiresAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["code", "expiresAtMs"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "CLIENT_ACTION_ID_REUSED": {
-        "status": null,
-        "data": null
-      },
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "sessions.list": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "sessionID": {
-                  "type": "string"
-                },
-                "deviceName": {
-                  "type": ["string", "null"]
-                },
-                "createdAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "lastUsedAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "current": {
-                  "type": "boolean"
-                }
-              },
-              "required": ["sessionID", "deviceName", "createdAtMs", "lastUsedAtMs", "current"],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["sessions"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "sessions.revoke": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "clientActionID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "sessionID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["clientActionID", "sessionID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "revokedAtMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": ["revokedAtMs"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "CLIENT_ACTION_ID_REUSED": {
-        "status": null,
-        "data": null
-      },
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "SESSION_NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "sessions.signOut": {
+  "session.signOut": {
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3767,259 +1526,6 @@
       }
     ],
     "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "tasks.list": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "include": {
-            "type": "string",
-            "enum": ["running", "all"]
-          }
-        }
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "tasks": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "taskID": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": ["string", "null"]
-                },
-                "state": {
-                  "type": "string",
-                  "enum": ["running", "idle", "done", "failed", "interrupted", "stopped"]
-                },
-                "report": {
-                  "type": ["string", "null"]
-                },
-                "createdAtMs": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "endedAtMs": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": ["taskID", "name", "state", "report", "createdAtMs", "endedAtMs"],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["tasks"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "STOPPED": {
-        "status": null,
-        "data": null
-      },
-      "UNAUTHORIZED": {
-        "status": null,
-        "data": null
-      }
-    }
-  },
-  "tasks.stop": {
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "taskID": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": ["taskID"]
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": ["stopped", "ended"]
-          }
-        },
-        "required": ["state"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "DENIED": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["reason"],
-          "additionalProperties": false
-        }
-      },
-      "HELD": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "holdID": {
-              "type": "string"
-            },
-            "reason": {
-              "type": "string"
-            }
-          },
-          "required": ["holdID", "reason"],
-          "additionalProperties": false
-        }
-      },
-      "INVALID": {
-        "status": null,
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "issue": {
-              "type": "string"
-            }
-          },
-          "required": ["issue"],
-          "additionalProperties": false
-        }
-      },
-      "NOT_FOUND": {
-        "status": null,
-        "data": null
-      },
       "STOPPED": {
         "status": null,
         "data": null

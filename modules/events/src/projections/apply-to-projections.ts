@@ -1,29 +1,27 @@
-import type { Sql } from '@heynixie/storage';
-import type { EventEnvelope, JsonObject, ProjectedEvent, Projection } from '../types.ts';
+import type { WriteTransaction } from '@heynixie/storage';
+import type { BoundProjection, EventEnvelope, JsonObject } from '../types.ts';
 
-export function applyToProjections(
-  sql: Sql,
-  projections: readonly Projection[],
+export async function applyToProjections(
+  tx: WriteTransaction,
+  projections: readonly BoundProjection[],
   envelope: EventEnvelope,
   payload: JsonObject,
-): void {
-  const event: ProjectedEvent = { ...envelope, data: payload };
-
+): Promise<void> {
   for (const projection of projections) {
     if (projection.kinds.includes(envelope.kind)) {
-      projection.apply(sql, event);
+      await projection.apply(tx, { ...envelope, data: payload });
     }
   }
 }
 
-export function forgetInProjections(
-  sql: Sql,
-  projections: readonly Projection[],
+export async function forgetInProjections(
+  tx: WriteTransaction,
+  projections: readonly BoundProjection[],
   envelope: EventEnvelope,
-): void {
+): Promise<void> {
   for (const projection of projections) {
     if (projection.kinds.includes(envelope.kind)) {
-      projection.forget(sql, envelope);
+      await projection.forget(tx, envelope);
     }
   }
 }

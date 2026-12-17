@@ -19,7 +19,7 @@ export function checkWrittenSkill(
   const bytes = new Map(paths.map((path) => [path, encoder.encode(files[path] ?? '')] as const));
 
   const totalProblem = pickTotalProblem([...bytes.values()].map((file) => file.byteLength));
-  const checked = checkSkillFolder(name, bytes, {});
+  const checked = checkSkillFolder(name, bytes);
 
   const problems = [
     ...checkSkillFiles(paths),

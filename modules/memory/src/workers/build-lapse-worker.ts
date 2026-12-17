@@ -1,33 +1,35 @@
-import type { Worker } from '@heynixie/core';
-import { ITEM_SUBJECT_TYPE, LAPSE_EVERY_MS } from '../constants.ts';
+import type { Worker } from '@heynixie/kernel';
+import { LAPSE_EVERY_MS, MEMORY_CLEAR_KEY, MEMORY_ITEM_TYPE } from '../constants.ts';
+import type { MemoryItems } from '../items/build-memory-items.ts';
+import type { MemoryScope } from '../types.ts';
 
-// Retires each active item whose end time has passed. Search already leaves such an item out, so
-// a late pass changes only the item's state.
-export function buildLapseWorker(): Worker {
+// Retires each active item whose end time has passed. A lapse is no actor's choice, so it gives no
+// notice; search already leaves the item out from its end time.
+export function buildLapseWorker(items: MemoryItems): Worker<MemoryScope> {
   return {
     name: 'lapse',
     everyMs: LAPSE_EVERY_MS,
-    run: (ctx) => {
-      ctx.transaction((tx) => {
-        const lapsed = tx.all(
-          "SELECT item_id FROM memory_items WHERE state = 'active' AND until_ms IS NOT NULL AND until_ms <= ?",
-          tx.nowMs,
-        );
+    pass: async (ctx) => {
+      await ctx.write(async (tx) => {
+        const due = await tx.db
+          .selectFrom('memory_item_items as item')
+          .innerJoin('memory_facts as facts', (join) =>
+            join
+              .onRef('facts.item_id', '=', 'item.item_id')
+              .onRef('facts.version', '=', 'item.version'),
+          )
+          .select(['item.item_id', 'item.version'])
+          .where('item.is_retired', '=', 0)
+          .where('item.is_forgotten', '=', 0)
+          .where('facts.until_ms', '<=', ctx.atMs)
+          .execute();
 
-        for (const row of lapsed) {
-          const itemID = row['item_id'];
-
-          if (typeof itemID === 'string') {
-            tx.append({
-              kind: 'memory.retired',
-              subject: { type: ITEM_SUBJECT_TYPE, id: itemID },
-              payload: { isLapse: true },
-            });
-          }
+        for (const row of due) {
+          await items.retire(tx, { type: MEMORY_ITEM_TYPE, id: row.item_id }, row.version, {
+            clear: { [MEMORY_CLEAR_KEY]: { lapse: true } },
+          });
         }
       });
-
-      return Promise.resolve();
     },
   };
 }

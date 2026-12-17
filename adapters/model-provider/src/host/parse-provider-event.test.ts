@@ -32,6 +32,7 @@ test.each([
   { kind: 'text-delta', text: 'Pe' },
   { kind: 'reasoning-delta', text: 'Th' },
   { kind: 'failed', error: 'rate_limit', detail: 'slow down' },
+  { kind: 'failed', error: 'guest', detail: 'the guest failed: out of file handles' },
 ])('it accepts a well-formed $kind frame as it is', (frame) => {
   expect(parseProviderEvent(frame)).toStrictEqual(frame);
 });

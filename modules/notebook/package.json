@@ -5,15 +5,21 @@
   "description": "the assistant's notebook: notes, versions, links, privacy and forgetting",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/core": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "kysely": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*"
   }
 }

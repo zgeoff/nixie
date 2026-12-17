@@ -8,6 +8,8 @@
   },
   "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
   "rules": {
+    // a library contract fixes each name; the project-code-style skill gives the reasons
+    "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
     // Each outside system has one package that may import it. turbo boundaries holds the rules
@@ -17,9 +19,11 @@
       {
         // resolves a workspace import to the package's folder, so an edge sees another package's
         // test-utils subpath and the SQLite store
-        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*", "testbeds/*"],
+        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*"],
         "zones": {
           "sqlite-adapter": ["adapters/store-sqlite/**"],
+          // storage's test helper opens in-memory copies of a migrated template
+          "storage-test-store": ["modules/storage/src/test-utils/**"],
           // the offline import reads a stopped v1 copy, and writes synthetic v1 copies for its tests
           "v1-reader": [
             "migration/v1-import/src/source/open-v1-database.ts",
@@ -34,10 +38,11 @@
           "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
+          "cel": ["modules/rules/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
-          // product code: every workspace file but a test, a test helper or a testbed
+          // product code: every workspace file but a test or a test helper
           "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"]
         },
         "edges": [
@@ -53,15 +58,21 @@
             "from": ["product"],
             "to": ["sqlite-store"],
             "ignore": ["apps/**", "migration/**", "adapters/store-sqlite/**"],
-            "reason": "only a distribution, migration or a testbed opens the SQLite store; take a Store from @heynixie/storage, and put a test on real SQLite in testbeds/<name>"
+            "reason": "only a distribution or migration opens the SQLite store; take a Store from @heynixie/storage, and test on real SQLite with createTestStore from @heynixie/storage/test-utils"
           }
         ],
         "modules": [
           {
             "name": "sqlite",
             "modules": ["bun:sqlite"],
-            "allow": ["sqlite-adapter", "v1-reader"],
-            "reason": "only adapters/store-sqlite opens SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
+            "allow": ["sqlite-adapter", "storage-test-store", "v1-reader"],
+            "reason": "only adapters/store-sqlite and storage's test helper open SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
+          },
+          {
+            "name": "sqlite-driver",
+            "modules": ["@zgeoff/kysely-bun-sqlite"],
+            "allow": ["sqlite-adapter", "storage-test-store"],
+            "reason": "only adapters/store-sqlite and storage's test helper build a SQLite dialect; take a Store from @heynixie/storage"
           },
           {
             "name": "onnx-runtime",
@@ -82,10 +93,16 @@
             "reason": "only the guest half of adapters/model-provider imports the provider package, so the model credential's stand-in and every request it builds stay in the sandbox"
           },
           {
+            "name": "cel",
+            "modules": ["@marcbachmann/cel-js"],
+            "allow": ["cel"],
+            "reason": "only modules/rules evaluates CEL; take a ruling through the policy the rules feature builds"
+          },
+          {
             "name": "cipher",
             "modules": ["node:crypto"],
             "allow": ["event-log", "v1-cipher"],
-            "reason": "only modules/events seals data; call the global crypto.randomUUID() for an ID, and seal through the event log"
+            "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
           }
         ],
         "unresolved": [
@@ -107,49 +124,43 @@
     ],
     // The image check is a CI script with its own entry point: it drives docker, the network and
     // the real clock to prove a built image, so it calls them directly. Moving it out of the app
-    // or behind ports is a later decision.
-    "zgeoff/no-unported-call": ["error", { "ignore": ["apps/nixie/src/image/run-image-check.ts"] }],
+    // or behind ports is a later decision. The sends, journal and start kill tests' child processes
+    // are also their own entry points: each starts nixie for the test that kills it.
+    "zgeoff/no-unported-call": [
+      "error",
+      {
+        "ignore": [
+          "apps/nixie/src/image/run-image-check.ts",
+          "apps/nixie/src/sends/run-send-child.ts",
+          "apps/nixie/src/journal/run-journal-child.ts",
+          "apps/nixie/src/start/test-utils/run-start-child.ts"
+        ]
+      }
+    ],
     // the shared test helpers register their matchers when a test file loads them
     "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
   },
   "overrides": [
     {
       // v2 is unaware of v1: everything that knows v1 lives in migration/, which the rule leaves out
-      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testbeds/**"],
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**"],
       "rules": { "nixie/no-v1-names": "error" }
     },
     {
       "files": ["libs/**"],
       "rules": { "nixie/no-lib-state": "error" }
     },
-    // Transitional: the rules-file reader, which the rules feature replaces. Delete this block
-    // with apps/nixie/src/rules/.
-    {
-      "files": [
-        "apps/nixie/src/rules/collect-rule-issues.ts",
-        "apps/nixie/src/rules/v1-tool-names.ts"
-      ],
-      "rules": { "nixie/no-v1-names": "off" }
-    },
     // Transitional: the skills definitions reader, which the one-time definitions converter in
     // migration/ replaces when skills moves onto the kernel. Delete this block with it.
     {
-      "files": [
-        "modules/skills/src/definitions/build-content-hash.ts",
-        "modules/skills/src/definitions/constants.ts",
-        "modules/skills/src/definitions/parse-skills.ts",
-        "modules/skills/src/definitions/resolve-covered-tools.ts"
-      ],
+      "files": ["modules/skills/src/definitions/build-content-hash.ts"],
       "rules": { "nixie/no-v1-names": "off" }
     },
-    // Transitional: the hand-kept API contract, which the client generated from the operations
-    // replaces. Delete this block with those files.
     {
-      "files": [
-        "libs/contract/src/contract/live-event-schema.ts",
-        "libs/contract/src/contract/message-schema.ts"
-      ],
-      "rules": { "nixie/no-lib-state": "off" }
+      // printed by bun run contract:operations, one entry per operation, so its length follows the
+      // features a distribution wires
+      "files": ["libs/contract/src/generated/**"],
+      "rules": { "max-lines": "off" }
     },
     {
       "files": [

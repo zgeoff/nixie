@@ -1,9 +1,12 @@
-import type { WriteTx } from '@heynixie/core';
-import type { JobRow } from '../types.ts';
-import { parseJobRow } from './parse-job-row.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import type { JobRow, TasksScope } from '../types.ts';
 
-export function readJobRow(tx: WriteTx, jobID: string): JobRow | null {
-  const row = tx.get('SELECT * FROM tasks_jobs WHERE job_id = ?', jobID);
+export async function readJobRow(tx: ReadTx<TasksScope>, jobID: string): Promise<JobRow | null> {
+  const row = await tx.db
+    .selectFrom('tasks_jobs')
+    .selectAll()
+    .where('job_id', '=', jobID)
+    .executeTakeFirst();
 
-  return row === undefined ? null : parseJobRow(row);
+  return row ?? null;
 }

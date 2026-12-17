@@ -1,17 +1,59 @@
-export type SqlValue = string | number | bigint | Uint8Array | null;
+import type { Kysely, Transaction } from 'kysely';
+import type { transactionBrand } from './constants.ts';
 
-// What a read returns. The caller parses each field it needs, so no row type is taken on trust.
-export type SqlRow = Readonly<Record<string, SqlValue>>;
+// A read transaction. Opaque outside storage: narrow it to your tables with your owner's toTables.
+export interface ReadTransaction {
+  readonly [transactionBrand]: 'read' | 'write';
+}
 
-// Valid only inside the transaction or savepoint that handed it out. Every call throws once that
-// scope ends, so work after an await cannot write outside it.
-export interface Sql {
-  readonly run: (text: string, ...params: SqlValue[]) => { changes: number };
-  readonly get: (text: string, ...params: SqlValue[]) => SqlRow | undefined;
-  readonly all: (text: string, ...params: SqlValue[]) => SqlRow[];
+export interface WriteTransaction extends ReadTransaction {
+  // Rolls back only work's writes when work throws, drops the commit hooks queued inside it, then
+  // rethrows. Work that waits outside the database fails the whole write transaction, never the
+  // savepoint alone: the savepoint's promise is left with the abandoned work.
+  readonly withSavepoint: <T>(work: (tx: WriteTransaction) => Promise<T>) => Promise<T>;
 
-  // A throw inside work rolls back only work's writes, then rethrows.
-  readonly savepoint: <T>(work: (sql: Sql) => T) => T;
+  // Runs hook after the transaction commits, in queue order, before the store starts its next
+  // transaction. Never runs after a rollback, or for a savepoint that rolled back.
+  readonly queueCommitHook: (hook: () => void) => void;
+
+  // Aborts, with the OutsideWaitError as its reason, the moment the store sees the work wait outside
+  // the database, before the write rejects. The same signal on every handle of one write. Never
+  // aborts when the write ends any other way.
+  readonly signal: AbortSignal;
+}
+
+// Every table of an owner is an object type. Write the tables as an interface or a type alias.
+export type TableShapes<Tables> = { readonly [K in keyof Tables]: object };
+
+export interface Migration {
+  // Unique within its owner and never reused. The ledger records it with a checksum of the SQL
+  // that up compiles to, so an edited released migration is refused.
+  readonly name: string;
+
+  // Runs in the migration transaction; name every object `<owner>_*`. Each start dry-runs it with no
+  // database (no rows read), so make it finish on no rows and pass only fixed values: never a fresh
+  // ID (refused) or the time (lint refuses the clock; two dry runs in one millisecond can't see it).
+  readonly up: (db: Kysely<unknown>) => Promise<void>;
+}
+
+// What the migration runner needs from an owner.
+export interface OwnerSchema {
+  // Lowercase letters and digits, starting with a letter.
+  readonly name: string;
+  readonly migrations: readonly Migration[];
+}
+
+// One migration as the store records it: position counts from 0 within its owner.
+export interface OwnerRevision {
+  readonly owner: string;
+  readonly position: number;
+  readonly name: string;
+  readonly checksum: string;
+}
+
+export interface Owner<Tables extends TableShapes<Tables>> extends OwnerSchema {
+  // The transaction typed over this owner's tables only.
+  readonly toTables: (tx: ReadTransaction) => Transaction<Tables>;
 }
 
 // One schema object: a table, an index, a view or a trigger. definition is the engine's text for
@@ -21,38 +63,6 @@ export interface CatalogEntry {
   readonly name: string;
   readonly table: string;
   readonly definition: string;
-}
-
-export interface Store {
-  // Commits when work returns. Rolls back every write, schema changes included, when work throws,
-  // then rethrows the error work threw. Refuses work that returns a promise, and a nested call.
-  readonly transaction: <T>(work: (sql: Sql) => T) => T;
-
-  // Every schema object outside the engine's own, in any order.
-  readonly readCatalog: (sql: Sql) => readonly CatalogEntry[];
-
-  // The one way to write an object named storage_*, which ordinary statements may read and never
-  // write. Runs one statement inside the given transaction, with every other rule still applied.
-  // Only the migration runner calls it.
-  readonly writeLedger: (sql: Sql, text: string, ...params: SqlValue[]) => { changes: number };
-
-  // Call outside a transaction, after an erasure commits. Leaves no deleted value in the database
-  // file or its write-ahead log.
-  readonly scrub: () => void;
-  readonly close: () => void;
-}
-
-export interface Revision {
-  // Unique within its owner and never reused. The ledger records it with a checksum of the
-  // statements, so an edited released revision is refused.
-  readonly name: string;
-  readonly statements: readonly string[];
-}
-
-export interface Schema {
-  // Lowercase letters and digits. Every schema object the owner creates starts with `<owner>_`.
-  readonly owner: string;
-  readonly revisions: readonly Revision[];
 }
 
 export interface AppliedRevision {
@@ -72,6 +82,13 @@ export type MigrationRefusal =
   | 'revision-failed'
   | 'commit-failed';
 
+export interface Refused {
+  readonly kind: 'refused';
+  readonly reason: MigrationRefusal;
+  readonly owner: string;
+  readonly detail: string;
+}
+
 export type MigrationResult =
   | {
       readonly kind: 'migrated';
@@ -80,12 +97,41 @@ export type MigrationResult =
       // Owners the ledger knows that no schema in this run declares. Their objects stay untouched.
       readonly dormant: readonly string[];
     }
-  | {
-      readonly kind: 'refused';
-      readonly reason: MigrationRefusal;
-      readonly owner: string;
-      readonly detail: string;
-    };
+  | Refused;
+
+export interface Store {
+  // Commits when work resolves, then runs its hooks; rolls back and rethrows when it rejects, or at
+  // once with OutsideWaitError when it waits outside the database. Every handle refuses work after
+  // its transaction ends. Refuses a call inside another transaction; use a commit hook.
+  readonly withWriteTransaction: <T>(work: (tx: WriteTransaction) => Promise<T>) => Promise<T>;
+
+  // Refuses every write inside work.
+  readonly withReadTransaction: <T>(work: (tx: ReadTransaction) => Promise<T>) => Promise<T>;
+
+  // True inside the work of a transaction, so a port that waits on the outside world can refuse.
+  readonly isInTransaction: () => boolean;
+
+  // Runs as one transaction. On any refusal the database and the ledger stay as they were.
+  readonly runMigrations: (
+    owners: readonly OwnerSchema[],
+    atMs: number,
+  ) => Promise<MigrationResult>;
+
+  // Call outside a transaction, after an erasure commits. Leaves no deleted value in the database
+  // file or its write-ahead log, and throws while a reader holds the log.
+  readonly scrub: () => Promise<void>;
+
+  // Waits for the transaction that holds the store. Refused inside a transaction.
+  readonly close: () => Promise<void>;
+}
+
+// What an engine adapter hands storage.
+export interface StoreEngine {
+  readonly db: Kysely<unknown>;
+
+  // Gets each error a commit hook threw. The write that queued the hook still returns its result.
+  readonly onCommitHookError: (error: unknown) => void;
+}
 
 // One recorded revision in the ledger.
 export interface LedgerRow {
@@ -95,12 +141,23 @@ export interface LedgerRow {
   readonly checksum: string;
 }
 
+// A migration with the SQL it compiles to, read without running it on the store.
+export interface DeclaredRevision {
+  readonly migration: Migration;
+  readonly checksum: string;
+  readonly statements: readonly string[];
+}
+
+export interface DeclaredOwner {
+  readonly owner: string;
+  readonly revisions: readonly DeclaredRevision[];
+}
+
 export interface MigrationStep {
   readonly owner: string;
   readonly position: number;
-  readonly name: string;
   readonly checksum: string;
-  readonly statements: readonly string[];
+  readonly migration: Migration;
 }
 
 export type MigrationPlan =
@@ -109,9 +166,4 @@ export type MigrationPlan =
       readonly steps: readonly MigrationStep[];
       readonly dormant: readonly string[];
     }
-  | {
-      readonly kind: 'refused';
-      readonly reason: MigrationRefusal;
-      readonly owner: string;
-      readonly detail: string;
-    };
+  | Refused;

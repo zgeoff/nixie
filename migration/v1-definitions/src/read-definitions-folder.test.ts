@@ -36,6 +36,10 @@ test('it hashes the definitions files and skips every other file', async () => {
     kind: 'read',
     path: ctx.folder,
     contentHashes: ['1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207'],
+    files: new Map([
+      ['nixie.yaml', new TextEncoder().encode('format: 4\n')],
+      ['persona.md', new TextEncoder().encode('# Persona\n')],
+    ]),
   });
 });
 
@@ -52,6 +56,7 @@ test('it hashes a skill file in the folder', async () => {
     kind: 'read',
     path: ctx.folder,
     contentHashes: ['c612fc024a20270396a970ca8c87f6cbf516e8ab682787f6d21c210989f6f427'],
+    files: expect.any(Map),
   });
 });
 
@@ -71,6 +76,7 @@ test('it hashes a folder with voice settings both with and without them', async 
       '0c8fa307150affca4f6abfb5ea5dc87fd36e20db6ec279ae4be2238cd27497bc',
       '1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207',
     ],
+    files: expect.any(Map),
   });
 });
 
@@ -88,6 +94,7 @@ test('it skips a symlink inside the folder, as v1 did', async () => {
     kind: 'read',
     path: ctx.folder,
     contentHashes: ['1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207'],
+    files: expect.any(Map),
   });
 });
 

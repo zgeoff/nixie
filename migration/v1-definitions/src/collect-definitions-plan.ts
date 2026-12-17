@@ -1,4 +1,5 @@
 import { checkWrittenSkill } from '@heynixie/skills';
+import { collectDefinitionsAccounts } from './collect-definitions-accounts.ts';
 import type {
   DefinitionsFolder,
   DefinitionsPlan,
@@ -11,7 +12,8 @@ import type {
 } from './types.ts';
 
 // The v1 tables this importer accounts for. v1 built the snapshot tables from the definitions folder
-// and the written skills; v2 reads the folder as it is, so only the written skills carry state.
+// and the written skills; the import converts the folder itself, so only the written skills carry
+// state from these tables.
 export const DEFINITIONS_TABLES = [
   'written_skills',
   'skill_versions',
@@ -35,11 +37,23 @@ export function collectDefinitionsPlan(
 ): DefinitionsPlan {
   const rows = pickLatestRows(source.writtenSkills);
   const folderRefusal = pickFolderRefusal(source, folder);
-  const refusals: Refusal[] = folderRefusal === null ? [] : [folderRefusal];
+
+  const refusals: Refusal[] = [
+    ...(folderRefusal === null ? [] : [folderRefusal]),
+    ...collectMissingFilesRefusals(source.writtenSkills),
+  ];
+
   const skills: ImportedSkill[] = [];
 
   for (const row of rows) {
-    const imported = toImportedSkill(row, source.recordSequences.get(row.approval_id) ?? []);
+    if (row.files === null) {
+      continue;
+    }
+
+    const imported = toImportedSkill(
+      { ...row, files: row.files },
+      source.recordSequences.get(row.approval_id) ?? [],
+    );
 
     if (imported.kind === 'refused') {
       refusals.push(imported.refusal);
@@ -65,7 +79,12 @@ export function collectDefinitionsPlan(
     ...collectTableExclusions(source),
   ];
 
-  return { skills, refusals, excluded };
+  return {
+    skills,
+    refusals,
+    excluded,
+    accounted: collectDefinitionsAccounts(source.tableRowCounts, skills.length),
+  };
 }
 
 function pickLatestRows(rows: readonly V1WrittenSkillRow[]): readonly V1WrittenSkillRow[] {
@@ -125,12 +144,23 @@ function pickFolderRefusal(source: V1DefinitionsSource, folder: DefinitionsFolde
       };
 }
 
+// A written skill whose hash has no skill_versions row would drop out of the import unseen, so the
+// source counts as damaged.
+function collectMissingFilesRefusals(rows: readonly V1WrittenSkillRow[]): readonly Refusal[] {
+  const names = [...new Set(rows.filter((row) => row.files === null).map((row) => row.name))];
+
+  return names.toSorted().map((name) => ({
+    code: 'source-damaged',
+    detail: `v1 holds no files for a version of the written skill ${name}. Restore the v1 data from a backup taken by v1, and import again.`,
+  }));
+}
+
 type ImportedOrRefused =
   | { readonly kind: 'imported'; readonly skill: ImportedSkill }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
 function toImportedSkill(
-  row: V1WrittenSkillRow,
+  row: V1WrittenSkillRow & { readonly files: string },
   sourceSequences: readonly number[],
 ): ImportedOrRefused {
   const files = parseFiles(row.files);
@@ -235,11 +265,17 @@ const EXCLUDED_REASONS: ReadonlyMap<string, string> = new Map([
   ],
   ['skill_exports', 'the Git export of written skills, which v2 does not run'],
   ['skill_export_attempts', 'the Git exports in flight, which v2 does not run'],
-  ['definition_snapshots', 'v1 snapshots of the definitions folder, which v2 reads as it is'],
-  ['definition_seeds', 'v1 reads of the definitions folder, which v2 reads as it is'],
+  [
+    'definition_snapshots',
+    'v1 snapshots of the definitions folder, which the import converts from the folder itself',
+  ],
+  [
+    'definition_seeds',
+    'v1 reads of the definitions folder, which the import checks the folder against',
+  ],
   [
     'personas',
-    'the persona of each v1 snapshot, read from the definitions folder, which v2 reads as it is',
+    'the persona of each v1 snapshot, which the import converts from the definitions folder',
   ],
   ['prompt_exports', 'the Git export of prompt overrides, which v2 does not run'],
   ['prompt_export_attempts', 'the Git exports in flight, which v2 does not run'],

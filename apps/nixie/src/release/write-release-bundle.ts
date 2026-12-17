@@ -1,5 +1,7 @@
 import { join } from 'node:path';
+import { sqliteWorkerEntry } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { buildModelGuest } from './build-model-guest.ts';
 import { collectForbiddenInputs } from './collect-forbidden-inputs.ts';
 
 export interface ReleaseBundle {
@@ -7,15 +9,15 @@ export interface ReleaseBundle {
   readonly forbiddenInputs: readonly string[];
 }
 
-// Bundles the nixie command and the model guest into the files the image carries, and names each
-// test-only source file that reached them. The guest runs alone in each model sandbox, so it is a
-// file of its own.
+// Bundles the nixie command, its SQLite worker and the model guest into the files the image carries,
+// and names each test-only source file that reached them. The guest runs alone in each model
+// sandbox, so it is a file of its own.
 export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle> {
-  const guestEntry = Bun.fileURLToPath(import.meta.resolve('@heynixie/model-provider/guest-main'));
-
   const [command, guest] = await Promise.all([
     Bun.build({
-      entrypoints: [join(import.meta.dir, '..', 'main.ts')],
+      // Bun's bundler does not follow a Worker's URL, so the store's SQLite worker is an entry of its
+      // own, which the store starts from beside the command
+      entrypoints: [join(import.meta.dir, '..', 'main.ts'), sqliteWorkerEntry],
       outdir,
       naming: '[name].[ext]',
       target: 'bun',
@@ -24,13 +26,7 @@ export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle>
       external: ['onnxruntime-node'],
       metafile: true,
     }),
-    Bun.build({
-      entrypoints: [guestEntry],
-      outdir,
-      naming: 'model-guest.[ext]',
-      target: 'bun',
-      metafile: true,
-    }),
+    buildModelGuest(outdir),
   ]);
 
   invariant(command.metafile && guest.metafile, 'bun build returned no metafile');

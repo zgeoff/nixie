@@ -1,18 +1,15 @@
-import type { LinkType, NotebookEventKind } from './types.ts';
+import type { LinkType } from './types.ts';
 
-export const NOTEBOOK_EVENT_KINDS = [
-  'notebook.written',
-  'notebook.edited',
-  'notebook.retired',
-  'notebook.linked',
-] as const satisfies readonly NotebookEventKind[];
-
-export const NOTE_SUBJECT_TYPE = 'note';
+export const NOTE_SUBJECT_TYPE = 'notebook.note';
 export const EVENT_TARGET_TYPE = 'event';
 
 // A reference with this role names the event a note's text or a link's reason was copied from.
 // Forgetting the note erases that event too.
 export const COPIED_FROM_ROLE = 'copied-from';
+export const WRITTEN_KIND = 'notebook.note-written';
+export const EDITED_KIND = 'notebook.note-edited';
+export const RETIRED_KIND = 'notebook.note-retired';
+export const LINKED_KIND = 'notebook.linked';
 
 export const LINK_TYPES = [
   'related',

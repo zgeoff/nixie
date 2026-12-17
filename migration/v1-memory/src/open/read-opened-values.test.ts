@@ -134,18 +134,52 @@ test('it blanks a quote whose record a forget began on, as v1 read it', async ()
   ).toStrictEqual([null, null]);
 });
 
-test('it reads an older version removed while a purge runs, and a version whose key is gone unreadable', async () => {
+test('it reads an older version removed while a purge runs', async () => {
   const ctx = setupTest();
-
-  ctx.store.remove('version-key-2');
 
   const opened = await readOpenedValues(
     { ...ctx.rows, purgingItemIDs: new Set([ctx.itemID]) },
     ctx.store.openSealed,
   );
 
+  expect([...opened.texts.values()].map((text) => text.kind)).toStrictEqual(['purged', 'open']);
+});
+
+test.each([
+  { gone: 'missing', kind: 'forgotten' },
+  { gone: 'discarded', kind: 'discarded' },
+  { gone: 'lost', kind: 'lost' },
+  { gone: 'absent', kind: 'lost' },
+] as const)('it reads a version whose key the source answers $gone as $kind', async (row) => {
+  const ctx = setupTest();
+
+  ctx.store.remove('version-key-2', row.gone);
+
+  const opened = await readOpenedValues(ctx.rows, ctx.store.openSealed);
+
+  expect([...opened.texts.values()].map((text) => text.kind)).toStrictEqual(['open', row.kind]);
+});
+
+test('it reads a version its key does not open as unreadable', async () => {
+  const ctx = setupTest();
+
+  const opened = await readOpenedValues(
+    {
+      ...ctx.rows,
+      versions: ctx.rows.versions.map((version) => ({
+        ...version,
+        sealed: ctx.store.seal(
+          ctx.itemID,
+          { text: 'Walks the dog at noon', evidenceQuote: null, intentQuote: null },
+          'some other binding',
+        ),
+      })),
+    },
+    ctx.store.openSealed,
+  );
+
   expect([...opened.texts.values()].map((text) => text.kind)).toStrictEqual([
-    'removed',
+    'unreadable',
     'unreadable',
   ]);
 });

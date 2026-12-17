@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@heynixie/core';
+import type { JsonObject, JsonValue } from '@heynixie/kernel';
 
 // Copies a plain value into JSON, dropping undefined keys, so a typed object can go into an
 // event's payload. Throws on a value JSON can't hold, which only a bug gives.

@@ -2,7 +2,7 @@
   "name": "@heynixie/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "the SQLite store, the only runtime code that opens `bun:sqlite`",
+  "description": "the SQLite store: the file, its writer lock and the worker thread that runs its queries",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -12,6 +12,12 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/storage": "workspace:*"
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/kysely-bun-sqlite": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:"
+  },
+  "devDependencies": {
+    "zod": "catalog:"
   }
 }

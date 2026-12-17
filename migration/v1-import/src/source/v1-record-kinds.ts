@@ -1,5 +1,5 @@
 // Every record kind v1 registers at schema version 132, and the sequence holder that v1's own
-// worker purge migration writes. A record of any other kind refuses.
+// worker purge migration writes. A well-formed kind outside this list imports as unrecognised history.
 export const v1RecordKinds: ReadonlySet<string> = new Set([
   'account.fill_failed',
   'action.attempt_started',
@@ -316,3 +316,9 @@ export const v1RecordKinds: ReadonlySet<string> = new Set([
   'wallet.budget_set',
   'widget.changed',
 ]);
+
+const kindPattern = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/u;
+
+export function isWellFormedKind(kind: string): boolean {
+  return kindPattern.test(kind);
+}

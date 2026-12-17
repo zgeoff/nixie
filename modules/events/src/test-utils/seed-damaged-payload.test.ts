@@ -1,54 +1,73 @@
 import { expect, test } from 'bun:test';
-import type { Sql, SqlRow, SqlValue, Store } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { openEventLog } from '../open-event-log.ts';
+import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
+import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
 import { seedDamagedPayload } from './seed-damaged-payload.ts';
 
-// A store that answers one payload read and records each write, since this package cannot open
-// SQLite. The testbed checks that a real damaged payload fails to open.
-function setupTest(stored: SqlRow) {
-  const statements: { text: string; params: SqlValue[] }[] = [];
+async function setupTest() {
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
 
-  const sql: Sql = {
-    run: (text, ...params) => {
-      statements.push({ text, params });
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 
-      return { changes: 1 };
-    },
-    get: () => stored,
-    all: () => [],
-    savepoint: (work) => work(sql),
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [],
+  });
+
+  await store.withWriteTransaction(async (tx) => {
+    await log.bindKeyRing(tx);
+    await log.syncProjections(tx);
+
+    await log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+      ],
+    });
+  });
+
+  return {
+    store,
+    log,
+    readRows: () =>
+      store.withReadTransaction(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return {
+          log: await db.selectFrom('events_log').selectAll().execute(),
+          attachments: await db
+            .selectFrom('events_attachments')
+            .selectAll()
+            .orderBy('attachment_id')
+            .execute(),
+          keyChecks: await db.selectFrom('events_key_check').selectAll().execute(),
+          projections: await db.selectFrom('events_projections').selectAll().execute(),
+          derived: await db.selectFrom('events_derived').selectAll().execute(),
+        };
+      }),
   };
-
-  const store: Store = {
-    transaction: (work) => work(sql),
-    readCatalog: () => [],
-    writeLedger: (ledgerSql, text, ...params) => ledgerSql.run(text, ...params),
-    scrub: () => {},
-    close: () => {},
-  };
-
-  return { store, statements };
 }
 
-test('it rewrites the payload with its last bit flipped', () => {
-  const ctx = setupTest({ payload: new Uint8Array([7, 8, 9]) });
+test('it changes the sealed payload of the event', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readRows();
 
-  seedDamagedPayload(ctx.store, 'e-1');
+  await seedDamagedPayload(ctx.store, 'e-1');
 
-  expect(ctx.statements).toStrictEqual([
-    {
-      text: 'UPDATE events_log SET payload = ? WHERE event_id = ?',
-      params: [new Uint8Array([7, 8, 8]), 'e-1'],
-    },
-  ]);
-});
+  const after = await ctx.readRows();
 
-test.each([
-  ['an erased event', { payload: null }],
-  ['an empty payload', { payload: new Uint8Array() }],
-])('it refuses to damage %s', (_name, stored) => {
-  const ctx = setupTest(stored);
-
-  expect(() => {
-    seedDamagedPayload(ctx.store, 'e-1');
-  }).toThrow('has no sealed payload to damage');
+  expect(
+    Buffer.from(after.log[0]?.payload ?? []).equals(Buffer.from(before.log[0]?.payload ?? [])),
+  ).toBe(false);
 });

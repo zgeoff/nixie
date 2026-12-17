@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/v1-models",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's model profiles, roles and prices",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/v1-import": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:"
+  }
+}

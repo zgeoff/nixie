@@ -1,10 +1,10 @@
-import type { EventDraft } from '@heynixie/core';
 import { schedulingEventKinds, timerSubjectType, topicPattern } from '../constants.ts';
 import type { TimerDraft, TimerSetPayload } from '../types.ts';
+import { buildTimerReferences } from './build-timer-references.ts';
 
 // The event that arms a timer. An importer appends the same draft, so an imported timer and a live
 // one are the same event.
-export function buildTimerSetDraft(timer: TimerDraft): EventDraft {
+export function buildTimerSetDraft(timer: TimerDraft) {
   if (!topicPattern.test(timer.topic)) {
     throw new RangeError(
       `name the topic as lowercase words of letters and digits joined by hyphens, starting with a letter: ${JSON.stringify(timer.topic)}`,
@@ -23,7 +23,8 @@ export function buildTimerSetDraft(timer: TimerDraft): EventDraft {
 
   return {
     kind: schedulingEventKinds.set,
-    subject: { type: timerSubjectType, id: timer.key },
+    subject: { type: timerSubjectType, id: timer.key } as const,
+    references: buildTimerReferences(timer.copies),
     payload: {
       key: timer.key,
       topic: timer.topic,

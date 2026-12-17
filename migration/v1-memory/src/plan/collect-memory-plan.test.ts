@@ -96,6 +96,7 @@ test('it keeps each version with its number, text, labels, subject, sources and 
 
   expect(collectMemoryPlan(ctx.source)).toStrictEqual({
     refusals: [],
+    inaccessible: [],
     items: [
       {
         itemID: ctx.itemID,
@@ -111,7 +112,13 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             untilMs: null,
             citedSequences: [4],
             quotes: [{ sequence: 4, quote: 'I like tea' }],
-            content: { text: 'Prefers tea', gist: 'tea', topic: 'food', triggers: [] },
+            content: {
+              kind: 'present',
+              text: 'Prefers tea',
+              gist: 'tea',
+              topic: 'food',
+              triggers: [],
+            },
           },
           {
             version: 2,
@@ -123,6 +130,7 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             citedSequences: [4],
             quotes: [],
             content: {
+              kind: 'present',
               text: 'Prefers green tea',
               gist: 'green tea',
               topic: 'food',
@@ -130,8 +138,11 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             },
           },
         ],
-        changes: [],
-        pins: [{ sequence: 30, atMs: 3000, isPinned: true }],
+        retired: null,
+        pinned: { sequence: 30, atMs: 3000, isPinned: true },
+        skippedVersions: 0,
+        labelSequences: [11, 21],
+        labelsGone: { removed: [], discarded: [], lost: [] },
       },
     ],
   });
@@ -181,11 +192,12 @@ test('it cites each record a version quotes, and keeps citing it after an edit, 
   ]);
 });
 
-test('it keeps a retire as a version of the same text and the retirement', () => {
+test('it keeps a retire as a version of the same text, and a lapse retire as one no person made', () => {
   const ctx = setupTest();
 
   const plan = collectMemoryPlan({
     ...ctx.source,
+    items: [{ ...ctx.itemRow, state: 'retired', version: 3 }],
     versions: [
       ...ctx.source.versions,
       ctx.version({
@@ -208,14 +220,13 @@ test('it keeps a retire as a version of the same text and the retirement', () =>
     ]),
   });
 
-  expect(plan.items[0]?.versions.map((version) => version.version)).toStrictEqual([1, 2, 3]);
-
-  expect(plan.items[0]?.changes).toStrictEqual([
-    { kind: 'retired', sequence: 40, atMs: 1000, isByOwner: true, isLapse: true },
-  ]);
+  expect([
+    plan.items[0]?.versions.map((version) => version.version),
+    plan.items[0]?.retired,
+  ]).toStrictEqual([[1, 2, 3], { sequence: 40, atMs: 1000, isByOwner: true, isLapse: true }]);
 });
 
-test('it imports a forgotten item with no content, changes or pins', () => {
+test('it imports a forgotten item with no content, retire or pin', () => {
   const ctx = setupTest();
 
   const plan = collectMemoryPlan({
@@ -224,8 +235,20 @@ test('it imports a forgotten item with no content, changes or pins', () => {
     texts: new Map(),
   });
 
-  expect(plan.items[0]).toMatchObject({ isForgotten: true, changes: [], pins: [] });
-  expect(plan.items[0]?.versions.map((version) => version.content)).toStrictEqual([null, null]);
+  expect([
+    plan.items[0]?.isForgotten,
+    plan.items[0]?.retired,
+    plan.items[0]?.pinned,
+    plan.items[0]?.versions.map((version) => version.content),
+  ]).toStrictEqual([
+    true,
+    null,
+    null,
+    [
+      { kind: 'gone', gone: 'forgotten' },
+      { kind: 'gone', gone: 'forgotten' },
+    ],
+  ]);
 });
 
 test('it leaves out an older version a purge removed, and keeps the rest', () => {
@@ -233,11 +256,101 @@ test('it leaves out an older version a purge removed, and keeps the rest', () =>
 
   const plan = collectMemoryPlan({
     ...ctx.source,
-    texts: new Map([...ctx.source.texts, [`${ctx.itemID}/1`, { kind: 'removed' }]]),
+    texts: new Map([...ctx.source.texts, [`${ctx.itemID}/1`, { kind: 'purged' }]]),
   });
 
-  expect(plan.items[0]?.versions.map((version) => version.version)).toStrictEqual([2]);
+  expect([
+    plan.items[0]?.versions.map((version) => version.version),
+    plan.items[0]?.skippedVersions,
+  ]).toStrictEqual([[2], 1]);
 });
+
+test.each(['lost', 'discarded', 'forgotten', 'purged'] as const)(
+  'it leaves out a live item whose newest version reads %s, naming the item, so no older text stands in',
+  (gone) => {
+    const ctx = setupTest();
+
+    const plan = collectMemoryPlan({
+      ...ctx.source,
+      texts: new Map([...ctx.source.texts, [`${ctx.itemID}/2`, { kind: gone }]]),
+    });
+
+    expect({ items: plan.items, inaccessible: plan.inaccessible }).toStrictEqual({
+      items: [],
+      inaccessible: [
+        {
+          itemID: ctx.itemID,
+          shortID: 'kq3v9x0a2b',
+          version: 2,
+          gone,
+          versionRows: 2,
+          labelRows: 2,
+        },
+      ],
+    });
+  },
+);
+
+test.each(['lost', 'discarded', 'forgotten', 'purged'] as const)(
+  'it keeps the place of a middle version that reads %s, saying why it is gone',
+  (gone) => {
+    const ctx = setupTest();
+
+    const plan = collectMemoryPlan({
+      ...ctx.source,
+      items: [{ ...ctx.itemRow, version: 3 }],
+      versions: [
+        ...ctx.source.versions,
+        ctx.version({
+          version: 3,
+          change: 'edited',
+          sequence: 40,
+          recorded_at: 4000,
+        }),
+      ],
+      texts: new Map([
+        ...ctx.source.texts,
+        [`${ctx.itemID}/2`, { kind: gone }],
+        [
+          `${ctx.itemID}/3`,
+          { kind: 'open', value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null } },
+        ],
+      ]),
+    });
+
+    expect(
+      plan.items[0]?.versions.map(
+        (version) => version.content.kind === 'gone' && version.content.gone,
+      ),
+    ).toStrictEqual([false, gone, false]);
+  },
+);
+
+test.each([
+  { gone: 'lost', labelsGone: { removed: [], discarded: [], lost: [21] } },
+  { gone: 'discarded', labelsGone: { removed: [], discarded: [21], lost: [] } },
+  { gone: 'forgotten', labelsGone: { removed: [21], discarded: [], lost: [] } },
+] as const)(
+  'it counts a label revision that reads $gone apart from the imported ones, and gives its version empty labels',
+  (row) => {
+    const ctx = setupTest();
+
+    const plan = collectMemoryPlan({
+      ...ctx.source,
+      labelValues: new Map([...ctx.source.labelValues, [21, { kind: row.gone }]]),
+    });
+
+    expect([
+      plan.items[0]?.labelSequences,
+      plan.items[0]?.labelsGone,
+      plan.items[0]?.versions[1]?.content,
+    ]).toStrictEqual([
+      [11],
+      row.labelsGone,
+      { kind: 'present', text: 'Prefers green tea', gist: '', topic: '', triggers: [] },
+    ]);
+  },
+);
 
 test.each([
   {
@@ -267,4 +380,97 @@ test('it gives an item that stored no short ID the one v1 showed for it', () => 
   });
 
   expect(plan.items[0]?.shortID).toBe('xirgh8e9gp');
+});
+
+test('it keeps the place of a later version a purge removed, erased', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    items: [{ ...ctx.itemRow, version: 3 }],
+    versions: [
+      ...ctx.source.versions,
+      ctx.version({
+        version: 3,
+        change: 'edited',
+        sequence: 40,
+        recorded_at: 4000,
+      }),
+    ],
+    texts: new Map([
+      ...ctx.source.texts,
+      [`${ctx.itemID}/2`, { kind: 'purged' }],
+      [
+        `${ctx.itemID}/3`,
+        { kind: 'open', value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null } },
+      ],
+    ]),
+  });
+
+  expect([
+    plan.items[0]?.versions.map((version) => [version.version, version.content.kind]),
+    plan.items[0]?.skippedVersions,
+  ]).toStrictEqual([
+    [
+      [1, 'present'],
+      [2, 'gone'],
+      [3, 'present'],
+    ],
+    0,
+  ]);
+});
+
+test('it refuses an item whose version rows skip a number, saying how to get past it', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    versions: [
+      ctx.version({}),
+      ctx.version({ version: 3, change: 'edited', sequence: 20, recorded_at: 2000 }),
+    ],
+  });
+
+  expect(plan).toMatchObject({
+    items: [],
+    refusals: [
+      {
+        code: 'memory-item-unreadable',
+        detail: expect.stringContaining('skip a number before version 3'),
+      },
+    ],
+  });
+});
+
+test('it refuses an item whose label revision its key does not open, as it refuses unreadable text', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    labelValues: new Map([...ctx.source.labelValues, [21, { kind: 'unreadable' }]]),
+  });
+
+  expect(plan.refusals).toMatchObject([
+    { code: 'memory-item-unreadable', detail: expect.stringContaining('label revision') },
+  ]);
+});
+
+test('it cites the record a version quoted even when the quote itself does not open', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    texts: new Map([
+      ...ctx.source.texts,
+      [
+        `${ctx.itemID}/1`,
+        { kind: 'open', value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null } },
+      ],
+    ]),
+  });
+
+  expect(plan.items[0]?.versions.map((version) => version.citedSequences)).toStrictEqual([
+    [4],
+    [4],
+  ]);
 });

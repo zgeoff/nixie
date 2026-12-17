@@ -3,7 +3,12 @@
 // past the feature rules. Add a package here only when the user agrees.
 export const reservedTags: Readonly<Record<string, string>> = {
   'apps/web': 'client',
-  'modules/core': 'core',
+  'modules/agent': 'core',
   'modules/events': 'core',
+  'modules/kernel': 'core',
+  'modules/search': 'core',
+  'modules/secrets': 'core',
+  'modules/settings': 'core',
   'modules/storage': 'core',
+  'modules/versions': 'core',
 };

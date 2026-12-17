@@ -1,22 +1,29 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CODE_RUN_OWNER } from '@heynixie/code';
-import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
-import type { ScriptedRequest } from '@heynixie/model-provider/test-utils';
-import type { SandboxAdapter } from '@heynixie/sandbox';
-import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox/test-utils';
-import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { listOwnerSchemas } from '@heynixie/kernel';
+import { startImpSandboxes } from '@heynixie/sandbox-imp';
+import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import { buildOwner } from '@heynixie/storage';
+import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
-import { MODEL_GUEST_OWNER } from './model-guest/start-model-sandboxes.ts';
-import { writeReleaseBundle } from './release/write-release-bundle.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
-import { startNixie } from './start-nixie.ts';
-import { buildServedClient } from './test-utils/build-served-client.ts';
+import { startNixieHost } from './start/start-nixie-host.ts';
+import { systemIDs } from './start/system-ids.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
@@ -32,225 +39,33 @@ function setupTest() {
   const dataPath = join(folder, 'nixie.db');
   const env = { NIXIE_DATA_PATH: dataPath, NIXIE_ROOT_KEY_PATH: rootKeyPath };
   const lines: string[] = [];
-  const crashChild = join(import.meta.dir, 'test-utils', 'run-crash-child.ts');
 
-  const setReminderAndStop = async (text: string) => {
-    const host = await startNixie({ dataPath, rootKeyPath });
-
-    invariant(host.kind === 'running', 'the host did not start');
-
-    const owner = host.actors().find((actor) => actor.role === 'owner');
-
-    invariant(owner, 'no owner actor');
-
-    const set = await host
-      .client(owner)
-      .call('reminders.set', { text, dueAtMs: Date.now() + 3_600_000 });
-
-    invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was not set');
-
-    await host.stop();
-
-    return set.value.reminderID;
-  };
-
-  // Forgets the reminder in a child whose store never scrubs, so the erased bytes stay on disk.
-  const forgetThenCrash = async (reminderID: string) => {
-    const child = Bun.spawn(
-      ['bun', crashChild, 'forget-then-die', dataPath, rootKeyPath, String(Date.now()), reminderID],
-      { stdout: 'pipe' },
-    );
-
-    await child.exited;
-  };
-
-  // Holds a read on the store from a second connection, as a backup or inspection tool would.
-  const openReader = () => {
-    const reader = openBusyReader(dataPath);
-
-    onTestFinished(() => {
-      reader.release();
-    });
-  };
-
-  // Runs nixie start as main does, with the release build's guest and the code runs in Docker
-  // sandboxes in place of impd, and the model's API on a loopback port. Cleanup removes only this
-  // installation's labels, so another host's sandboxes on the daemon stay.
-  const startWithModel = async (
-    rulesText: string,
-    settings: Readonly<Record<string, string>> = {},
-  ) => {
-    const keyPath = join(folder, 'model.key');
-    const rulesDir = join(folder, 'rules');
-
-    await writeFile(keyPath, 'orchard-secret-key\n');
-    await mkdir(rulesDir, { recursive: true });
-
-    const requests: ScriptedRequest[] = [];
-
-    // The model's side of the turn, picked from the tool results the request carries: run the
-    // program, send the file it wrote, then reply. It keeps each request for the test to read.
-    const pickAnswer = (url: string, body: string) => {
-      requests.push({ url, headers: {}, body });
-
-      const parsed: unknown = JSON.parse(body);
-      const text = JSON.stringify(parsed);
-      const results = text.split('"type":"tool_result"').length - 1;
-      const fileID = /\\"file\\":\\"(?<file>[0-9a-f-]{36})\\"/u.exec(text)?.groups?.['file'];
-
-      if (results === 0) {
-        return buildMessagesStream({
-          blocks: [
-            {
-              type: 'tool_use',
-              id: 'toolu_run',
-              name: 'code_run',
-              input: {
-                language: 'javascript',
-                program:
-                  "import { mkdirSync, writeFileSync } from 'node:fs';\nmkdirSync('out', { recursive: true });\nwriteFileSync('out/plan.txt', 'Beans: row 3, by Sat.\\n');\nconsole.log('wrote the bed plan');\n",
-              },
-            },
-          ],
-          stopReason: 'tool_use',
-        });
-      }
-
-      if (results === 1 && fileID !== undefined) {
-        return buildMessagesStream({
-          blocks: [
-            {
-              type: 'tool_use',
-              id: 'toolu_send',
-              name: 'code_send_file',
-              input: { file: fileID, caption: 'The bed plan' },
-            },
-          ],
-          stopReason: 'tool_use',
-        });
-      }
-
-      return buildMessagesStream({
-        blocks: [{ type: 'text', text: 'Here is the bed plan.' }],
-        stopReason: 'end_turn',
-      });
-    };
-
-    // The model's API on a loopback port, which the host broker reaches with its own fetch, as it
-    // reaches the provider.
-
-    const provider = Bun.serve({
-      port: 0,
-      hostname: '127.0.0.1',
-      fetch: async (request) => {
-        const body = await request.text();
-
-        const answer = buildScriptedFetch([pickAnswer(request.url, body)]);
-
-        return answer.send(request.url, { method: 'POST', body });
-      },
-    });
-
-    onTestFinished(() => provider.stop(true));
-
-    // The release build's own guest, which the image ships beside the bundled command.
-    const bundleDir = join(folder, 'bundle');
-
-    await writeReleaseBundle(bundleDir);
-
-    const guestBytes = await Bun.file(join(bundleDir, 'model-guest.js')).arrayBuffer();
-
-    // Docker sandboxes in place of impd: the guests as the image's own user, and each code run as
-    // root, as the code image's VM runs it before it drops to the run user.
-    const images = new Map<string, string>();
-
-    const opened: SandboxAdapter[] = [];
-
-    const modelPorts: ModelHostPorts = {
-      openSandboxes: async (toolTarget) => {
-        const guests = await setupTestSandboxes(toolTarget);
-
-        const runs = await setupTestSandboxes(toolTarget, {
-          writablePaths: ['/work', '/opt/nixie'],
-        });
-
-        const pick = (owner: string) =>
-          (owner.startsWith(`${CODE_RUN_OWNER}-`) ? runs : guests).adapter;
-
-        opened.push(guests.adapter, runs.adapter);
-
-        return {
-          addImage: (image) => {
-            images.set(image.name, image.ref);
-
-            return Promise.resolve();
-          },
-          create: (spec) =>
-            pick(spec.owner).create({ ...spec, image: images.get(spec.image) ?? spec.image }),
-          removeOwned: (owner) => pick(owner).removeOwned(owner),
-          checkRuntime: (signal) => guests.adapter.checkRuntime(signal),
-        };
-      },
-      readGuestScript: () => Promise.resolve(new Uint8Array(guestBytes)),
-    };
-
-    const startEnv = {
-      ...env,
-      NIXIE_PORT: '0',
-      NIXIE_RULES_DIR: rulesDir,
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'claude-haiku-5-5',
-      NIXIE_MODEL_BASE_URL: `http://127.0.0.1:${String(provider.port)}/anthropic`,
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: keyPath,
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
-      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
-      NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
-      NIXIE_MODEL_IMAGE: TEST_IMAGE,
-      NIXIE_CODE_IMAGE: TEST_IMAGE,
-      ...settings,
-    };
-
-    const print = (line: string) => {
-      lines.push(line);
-    };
-
-    await writeFile(join(rulesDir, 'owner.yaml'), rulesText);
-
-    const installed = await runNixieCommand({
-      argv: ['install'],
+  const run = (
+    argv: readonly string[],
+    stopRequested: Promise<void>,
+    extraEnv: Readonly<Record<string, string>> = {},
+    modelPorts?: ModelHostPorts,
+  ) =>
+    runNixieCommand({
+      argv,
       fetch,
-      env: startEnv,
-      print,
-      stopRequested: Promise.resolve(),
+      env: { ...env, ...extraEnv },
+      print: (line) => {
+        lines.push(line);
+      },
+      stopRequested,
+      ...(modelPorts === undefined ? {} : { modelPorts }),
     });
 
-    invariant(installed === 0, `the install was refused: ${lines.join('\n')}`);
-
+  // Runs nixie start in this process on a free port, and stops it when the test ends.
+  const startServed = async () => {
     const stop = Promise.withResolvers<void>();
-
-    const exit = runNixieCommand({
-      argv: ['start'],
-      fetch,
-      env: startEnv,
-      print,
-      stopRequested: stop.promise,
-      modelPorts,
-    });
+    const exit = run(['start'], stop.promise, { NIXIE_PORT: '0' });
 
     onTestFinished(async () => {
       stop.resolve();
 
       await exit;
-
-      const installationID = lines
-        .find((line) => line.startsWith('running '))
-        ?.slice('running '.length);
-
-      for (const adapter of opened) {
-        await adapter.removeOwned(`${CODE_RUN_OWNER}-${installationID ?? ''}`);
-        await adapter.removeOwned(`${MODEL_GUEST_OWNER}-${installationID ?? ''}`);
-      }
     });
 
     const url = await waitFor(() => {
@@ -261,31 +76,8 @@ function setupTest() {
       return serving.slice('serving '.length);
     });
 
-    // The owner's device, enrolled with the code nixie enrol-code prints.
-    await runNixieCommand({
-      argv: ['enrol-code'],
-      fetch,
-      env: startEnv,
-      print,
-      stopRequested: Promise.resolve(),
-    });
-
-    const code = /^enrolment code (?<code>\S+),/u.exec(lines.at(-1) ?? '')?.groups?.['code'];
-
-    invariant(code !== undefined, 'nixie enrol-code printed no code');
-
-    const enrolled = await buildServedClient(url, null).sessions.enrol({
-      clientActionID: crypto.randomUUID(),
-      code,
-      deviceName: 'Test laptop',
-      tokenDelivery: 'bearer',
-    });
-
-    invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
-
     return {
-      served: buildServedClient(url, enrolled.token),
-      requests,
+      url,
       stop: () => {
         stop.resolve();
 
@@ -294,31 +86,383 @@ function setupTest() {
     };
   };
 
+  // Runs the start's test child as its own process, with none of this process's environment.
+  const spawnStartChild = (args: readonly string[]) => {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        join(import.meta.dir, 'start', 'test-utils', 'run-start-child.ts'),
+        ...args,
+      ],
+      { cwd: folder, env: { HOME: folder }, stdout: 'pipe', stderr: 'inherit' },
+    );
+
+    onTestFinished(async () => {
+      child.kill('SIGKILL');
+
+      await child.exited;
+    });
+
+    return child;
+  };
+
+  const readRuleEvent = async (ruleID: string) => {
+    const opened = await openSqliteStore(dataPath, {
+      onCommitHookError: (error) => {
+        throw error;
+      },
+    });
+
+    invariant(opened.kind === 'opened', 'the store did not open');
+
+    const schema = listOwnerSchemas([]).find((owner) => owner.name === 'events');
+
+    invariant(schema !== undefined, 'the event log has an owner schema');
+
+    const events = buildOwner<EventRows>(schema.name, schema.migrations);
+
+    const row = await opened.store.withReadTransaction((tx) =>
+      events
+        .toTables(tx)
+        .selectFrom('events_log')
+        .select(['erased', 'payload'])
+        .where('subject_type', '=', 'rules.rule')
+        .where('subject_id', '=', ruleID)
+        .executeTakeFirstOrThrow(),
+    );
+
+    await opened.store.close();
+
+    return row;
+  };
+
   return {
     lines,
-    startWithModel,
-    setReminderAndStop,
-    forgetThenCrash,
-    openReader,
-    run: (argv: readonly string[], stopRequested: Promise<void>) =>
-      runNixieCommand({
-        argv,
-        fetch,
-        env,
-        print: (line) => {
-          lines.push(line);
+    run,
+    startServed,
+    folder,
+
+    // The installation's own ID, read by a host that then stops.
+    readInstallationID: async () => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
         },
-        stopRequested,
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+
+      await started.nixie.stop();
+
+      return started.nixie.installationID;
+    },
+    socketPath: `${dataPath}.host.sock`,
+
+    // Writes a rule as you on a host that then stops, and returns the rule's ID.
+    writeRuleAndStop: async (name: string) => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+
+      const written = await started.nixie.you.act('rules.change', {
+        kind: 'write',
+        body: { name, ruling: 'allow', effects: ['devices.issue-code'] },
+      });
+
+      invariant(written.kind === 'done', 'no rule written');
+
+      const [rule] = written.sources ?? [];
+
+      invariant(rule !== undefined, 'the written rule names no source');
+
+      await started.nixie.stop();
+
+      return rule.id;
+    },
+
+    // Forgets the rule in a child that kills itself at the kernel's first scrub after the forget,
+    // before that scrub runs.
+    forgetThenCrash: async (ruleID: string) => {
+      const child = spawnStartChild(['forget-then-die', dataPath, rootKeyPath, ruleID]);
+
+      const output = await new Response(child.stdout).text();
+
+      await child.exited;
+
+      return { signal: child.signalCode, output };
+    },
+
+    // Holds a read on the store from another process, as a backup or inspection tool would.
+    openReader: async () => {
+      const child = spawnStartChild(['read', dataPath]);
+
+      const firstRead = await child.stdout.getReader().read();
+
+      invariant(
+        new TextDecoder().decode(firstRead.value) === 'reading\n',
+        'the reader process did not open the store',
+      );
+    },
+
+    readStoreBytes: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db'))
+        .map((name) => readFileSync(join(folder, name)).toString('latin1'))
+        .join(''),
+
+    // Reads the sealed payload of the rule's written event, as bytes to look for in the store files.
+    readSealedPayload: async (ruleID: string) => {
+      const event = await readRuleEvent(ruleID);
+
+      invariant(event.payload !== null, 'the written event has no sealed payload');
+
+      return Buffer.from(event.payload).toString('latin1');
+    },
+
+    // Reads whether the store records the rule's written event as erased. Opening the store may
+    // checkpoint it, so read the store files before this.
+    readForgetState: async (ruleID: string) => {
+      const event = await readRuleEvent(ruleID);
+
+      return { isErased: event.erased === 1, hasPayload: event.payload !== null };
+    },
+    buildClient: (url: string, token: string | null) =>
+      buildNixieClient({
+        baseURL: url,
+        fetch: (input, init) => fetch(input, init),
+        headers: {
+          [clientHeaderName]: 'test',
+          ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+        },
       }),
+
+    // Runs nixie start with the model's settings, its sandboxes on a fake impd, and resolves the
+    // exit code once start returns.
+    runModelled: async (extraEnv: Readonly<Record<string, string>>) => {
+      const imp = await startFakeImp();
+
+      return run(
+        ['start'],
+        Promise.resolve(),
+        {
+          NIXIE_MODEL_API: 'anthropic-messages',
+          NIXIE_MODEL: 'garden-model-1',
+          NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+          NIXIE_MODEL_EFFORT: 'medium',
+          NIXIE_MODEL_KEY_PATH: join(folder, 'model.key'),
+          NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+          NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+          NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
+          NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+          ...extraEnv,
+        },
+        {
+          openSandboxes: (toolTarget) =>
+            Promise.resolve(
+              startImpSandboxes({ port: imp.port, toolTarget, guestToolPort: imp.guestToolPort }),
+            ),
+          readGuestScript: () => Promise.resolve(new Uint8Array(8)),
+        },
+      );
+    },
+
+    // Runs nixie start with the model's settings on a fake impd until the test ends, and resolves
+    // once it says it runs the store at NIXIE_DATA_PATH.
+    startModelled: async (extraEnv: Readonly<Record<string, string>>) => {
+      const imp = await startFakeImp();
+
+      const stop = Promise.withResolvers<void>();
+      const startedDataPath = extraEnv['NIXIE_DATA_PATH'] ?? dataPath;
+
+      const exit = run(
+        ['start'],
+        stop.promise,
+        {
+          NIXIE_MODEL_API: 'anthropic-messages',
+          NIXIE_MODEL: 'garden-model-1',
+          NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+          NIXIE_MODEL_EFFORT: 'medium',
+          NIXIE_MODEL_KEY_PATH: join(folder, 'model.key'),
+          NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+          NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+          NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
+          NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+          ...extraEnv,
+        },
+        {
+          openSandboxes: (toolTarget) =>
+            Promise.resolve(
+              startImpSandboxes({ port: imp.port, toolTarget, guestToolPort: imp.guestToolPort }),
+            ),
+          readGuestScript: () => Promise.resolve(new Uint8Array(8)),
+        },
+      );
+
+      onTestFinished(async () => {
+        stop.resolve();
+
+        await exit;
+      });
+
+      await waitFor(() => {
+        expect(lines).toContain(`running ${startedDataPath}`);
+      });
+    },
+
+    // Reads whether anything still listens on the model broker's socket beside a store.
+    probeModelBroker: (brokerDataPath: string = dataPath) =>
+      new Promise<'listening' | 'closed'>((resolve) => {
+        const socket = createConnection(`${brokerDataPath}.model.sock`);
+
+        socket.once('connect', () => {
+          socket.destroy();
+
+          resolve('listening');
+        });
+
+        socket.once('error', () => {
+          resolve('closed');
+        });
+      }),
+
+    // Opens the store as a new host would, and closes it again, so a store left locked shows.
+    reopenStore: async () => {
+      const opened = await openSqliteStore(dataPath, {
+        onCommitHookError: (error) => {
+          throw error;
+        },
+      });
+
+      if (opened.kind === 'opened') {
+        await opened.store.close();
+      }
+
+      return opened.kind;
+    },
     runMain: (argv: readonly string[]) =>
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },
         stdout: 'pipe',
         timeout: 30_000,
       }),
-    socketPath: `${dataPath}.host.sock`,
   };
 }
+
+test('it signs a browser in with the code nixie enrol-code prints, lists your operations, and stops cleanly', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const served = await ctx.startServed();
+
+  await ctx.run(['enrol-code'], Promise.resolve());
+
+  const code = /^enrolment code (?<code>\S+),/u.exec(ctx.lines.at(-1) ?? '')?.groups?.['code'];
+
+  invariant(code !== undefined, 'nixie enrol-code printed no code');
+
+  const enrolled = await ctx.buildClient(served.url, null).session.enrol({
+    clientActionID: 'enrol-laptop',
+    code,
+    deviceName: 'Laptop',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
+
+  const listed = await ctx.buildClient(served.url, enrolled.token).list({});
+
+  const names = listed.operations.map((listing) => listing.operation);
+
+  const exit = await served.stop();
+
+  expect({ names, exit, isSocketLeft: existsSync(ctx.socketPath) }).toStrictEqual({
+    names: expect.toIncludeAllMembers(['rules.list', 'rules.change', 'rules.test', 'devices.list']),
+    exit: 0,
+    isSocketLeft: false,
+  });
+});
+
+test("it names you, the installation's owner, as the signed-in actor", async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const served = await ctx.startServed();
+
+  await ctx.run(['enrol-code'], Promise.resolve());
+
+  const code = /^enrolment code (?<code>\S+),/u.exec(ctx.lines.at(-1) ?? '')?.groups?.['code'];
+
+  invariant(code !== undefined, 'nixie enrol-code printed no code');
+
+  const enrolled = await ctx.buildClient(served.url, null).session.enrol({
+    clientActionID: 'enrol-laptop',
+    code,
+    deviceName: 'Laptop',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
+
+  const current = await ctx.buildClient(served.url, enrolled.token).session.current({});
+
+  expect(current).toStrictEqual({
+    sessionID: enrolled.sessionID,
+    actor: { id: expect.any(String), label: 'you' },
+  });
+});
+
+test('it refuses to follow from a seq past the head of the log', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const served = await ctx.startServed();
+
+  await ctx.run(['enrol-code'], Promise.resolve());
+
+  const code = /^enrolment code (?<code>\S+),/u.exec(ctx.lines.at(-1) ?? '')?.groups?.['code'];
+
+  invariant(code !== undefined, 'nixie enrol-code printed no code');
+
+  const enrolled = await ctx.buildClient(served.url, null).session.enrol({
+    clientActionID: 'enrol-laptop',
+    code,
+    deviceName: 'Laptop',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
+
+  const followed = await (async () => {
+    const stream = await ctx
+      .buildClient(served.url, enrolled.token ?? '')
+      .follow({ afterSeq: 1_000_000 });
+
+    for await (const event of stream) {
+      return event;
+    }
+
+    return null;
+  })().catch((error: unknown) => error);
+
+  expect(followed).toMatchObject({ code: 'NOT_FOUND' });
+});
 
 test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
   const ctx = setupTest();
@@ -352,9 +496,7 @@ test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
 
   expect({ code, output: new TextDecoder().decode(first.value) + rest }).toStrictEqual({
     code: 0,
-    output: expect.stringMatching(
-      /^warning: no rules are in force[^\n]*\nrunning [0-9a-f-]{36}\nstopped; closed .*store/u,
-    ),
+    output: expect.stringMatching(/^running .*nixie\.db\nstopped\n$/u),
   });
 });
 
@@ -385,7 +527,7 @@ test('it prints an operator code from a running nixie process, and refuses once 
 
   expect({ askedCode, askedText, hostCode, lateCode, lateText }).toStrictEqual({
     askedCode: 0,
-    askedText: expect.stringMatching(/^enrolment code [A-Z0-9-]+, works once until \d{4}-/u),
+    askedText: expect.stringMatching(/^enrolment code \S+, works once until \d{4}-/u),
     hostCode: 0,
     lateCode: 1,
     lateText: expect.stringMatching(/^refused not-running: no nixie answers at /u),
@@ -394,15 +536,13 @@ test('it prints an operator code from a running nixie process, and refuses once 
 
 test('it refuses an operator code as not-running when a crashed nixie left its socket behind', async () => {
   const ctx = setupTest();
-  const socketPath = ctx.socketPath;
 
-  // A process that listens on the socket and dies without closing it, as a crashed host does.
   const listener = Bun.spawn(
     [
       'bun',
       '-e',
       'Bun.listen({ unix: process.argv[1], socket: { data() {} } }); console.log("ready"); setInterval(() => {}, 1000);',
-      socketPath,
+      ctx.socketPath,
     ],
     { stdout: 'pipe' },
   );
@@ -413,7 +553,7 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
 
   await listener.exited;
 
-  const isLeft = existsSync(socketPath);
+  const isLeft = existsSync(ctx.socketPath);
 
   const code = await ctx.run(['enrol-code'], Promise.resolve());
 
@@ -430,8 +570,6 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
 
 test('it gives up on a socket that never answers, and says no nixie answers', async () => {
   const ctx = setupTest();
-
-  // A listener that takes the connection and never replies, as a hung process would.
   const silent = Bun.listen({ unix: ctx.socketPath, socket: { data: () => void 0 } });
 
   onTestFinished(() => {
@@ -449,128 +587,283 @@ test('it gives up on a socket that never answers, and says no nixie answers', as
   });
 });
 
+interface EventRows {
+  events_log: {
+    subject_type: string;
+    subject_id: string;
+    erased: number;
+    payload: Uint8Array | null;
+  };
+}
+
 test('it reports cleanup pending and exits 1 when a reader blocks the scrub until stop', async () => {
   const ctx = setupTest();
 
   await ctx.run(['install'], Promise.resolve());
 
-  const reminderID = await ctx.setReminderAndStop('quartz-heron-4471');
+  const ruleID = await ctx.writeRuleAndStop('quartz-heron-4471');
+  const sealed = await ctx.readSealedPayload(ruleID);
 
-  await ctx.forgetThenCrash(reminderID);
+  await ctx.openReader();
 
-  ctx.openReader();
+  const crashed = await ctx.forgetThenCrash(ruleID);
+
+  invariant(ctx.readStoreBytes().includes(sealed), 'the crash left no sealed bytes');
 
   const code = await ctx.run(['start'], Promise.resolve());
 
-  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+  const holdsSealed = ctx.readStoreBytes().includes(sealed);
+
+  const forget = await ctx.readForgetState(ruleID);
+
+  expect({ crashed, code, lines: ctx.lines.slice(1), holdsSealed, forget }).toStrictEqual({
+    crashed: { signal: 'SIGKILL', output: 'scrub-reached\n' },
     code: 1,
-    last: expect.stringMatching(/^cleanup pending: forgotten bytes may remain in /u),
-  });
-});
-
-test("it runs the model's program in a code sandbox through nixie start, and shows the owner the file it sent, over the served API", async () => {
-  const ctx = setupTest();
-
-  const host = await ctx.startWithModel(
-    'allow-code:\n  outcome: allow\n  tools: [code.run, code.send-file]\n',
-  );
-
-  await host.served.conversation.send({
-    clientMessageID: crypto.randomUUID(),
-    text: 'Write me the bed plan as a file.',
-  });
-
-  const read = await waitFor(
-    async () => {
-      const page = await host.served.conversation.read({});
-
-      const last = page.messages.at(-1);
-
-      invariant(
-        last?.state === 'present' && last.text === 'Here is the bed plan.',
-        'the model has not replied yet',
-      );
-
-      return page;
-    },
-    { timeoutMs: 120_000 },
-  );
-
-  const sent = read.messages.find((message) => message.from === 'sender');
-
-  invariant(sent?.state === 'present' && sent.file !== undefined, 'no file was sent');
-
-  const served = await host.served.files.read({ file: sent.file.file });
-  const servedText = await served.text();
-  const exitCode = await host.stop();
-
-  expect({
-    texts: read.messages.map((message) => [
-      message.from,
-      message.state === 'present' ? message.text : null,
-    ]),
-    file: sent.file,
-    served: { type: served.type, name: served.name, text: servedText },
-    isStdoutReturned: host.requests.some((request) => request.body.includes('wrote the bed plan')),
-    exitCode,
-  }).toStrictEqual({
-    texts: [
-      ['owner', 'Write me the bed plan as a file.'],
-      ['sender', 'The bed plan'],
-      ['assistant', 'Here is the bed plan.'],
+    lines: [
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stop error: scrub: /u),
+      'stopped',
     ],
-    file: { file: expect.any(String), name: 'plan.txt', bytes: 22, mediaType: 'text/plain' },
-    served: { type: 'application/octet-stream', name: 'plan.txt', text: 'Beans: row 3, by Sat.\n' },
-    isStdoutReturned: true,
-    exitCode: 0,
+    holdsSealed: true,
+    forget: { isErased: true, hasPayload: false },
   });
 });
 
-test('it runs the model with no code tools through nixie start when no code image is set', async () => {
+test("it starts the model from its settings, removes its own installation's leftover guests, and stops it with the host", async () => {
   const ctx = setupTest();
 
-  const host = await ctx.startWithModel(
-    'allow-code:\n  outcome: allow\n  tools: [code.run, code.send-file]\n',
+  const imp = await startFakeImp();
+
+  const openSandboxes = () =>
+    startImpSandboxes({
+      port: imp.port,
+      toolTarget: () => ({ path: join(ctx.folder, 'tools.sock') }),
+      guestToolPort: imp.guestToolPort,
+    });
+
+  const leaveGuest = (owner: string) =>
+    openSandboxes().create({
+      image: 'nixie-model-guest',
+      owner,
+      limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
+      toolRoute: false,
+    });
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const installationID = await ctx.readInstallationID();
+
+  await leaveGuest(`model-guest-${installationID}`);
+
+  const otherGuest = await leaveGuest('model-guest-9e41c7b2-0a6d-4f38-8b15-3c7d2e9f1a64');
+
+  const stop = Promise.withResolvers<void>();
+
+  const exit = ctx.run(
+    ['start'],
+    stop.promise,
     {
-      NIXIE_CODE_IMAGE: '',
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: join(ctx.folder, 'model.key'),
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: join(ctx.folder, 'impd.token'),
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+    },
+    {
+      openSandboxes: (toolTarget) =>
+        Promise.resolve(
+          startImpSandboxes({ port: imp.port, toolTarget, guestToolPort: imp.guestToolPort }),
+        ),
+      readGuestScript: () => Promise.resolve(new Uint8Array(8)),
     },
   );
 
-  await host.served.conversation.send({
-    clientMessageID: crypto.randomUUID(),
-    text: 'Write me the bed plan as a file.',
+  await waitFor(() => {
+    expect(ctx.lines.some((line) => line.startsWith('running '))).toBe(true);
   });
 
-  const read = await waitFor(
-    async () => {
-      const page = await host.served.conversation.read({});
+  const imps = await imp.impd.client.imps.list();
 
-      const last = page.messages.at(-1);
+  stop.resolve();
 
-      invariant(last?.from === 'assistant', 'the model has not replied yet');
-
-      return page;
-    },
-    { timeoutMs: 120_000 },
-  );
-
-  const [first] = host.requests;
+  const code = await exit;
 
   expect({
-    texts: read.messages.map((message) => [
-      message.from,
-      message.state === 'present' ? message.text : null,
-    ]),
-    hasCodeTools:
-      first?.body.includes('"code_run"') === true ||
-      first?.body.includes('"code_send_file"') === true,
-    hasMemoryTools: first?.body.includes('"memory_remember"'),
+    code,
+    adds: imp.imageAdds.map((image) => [image.name, image.ref]),
+    left: imps.map((row) => row.name),
+    lines: ctx.lines.slice(-1),
   }).toStrictEqual({
-    texts: [
-      ['owner', 'Write me the bed plan as a file.'],
-      ['assistant', 'Here is the bed plan.'],
-    ],
-    hasCodeTools: false,
-    hasMemoryTools: true,
+    code: 0,
+    adds: [['nixie-model-guest', `guest@sha256:${'a'.repeat(64)}`]],
+    left: [otherGuest.id],
+    lines: ['stopped'],
   });
+});
+
+test('it stops the model and leaves the store free when the host refuses the root key', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  writeFileSync(join(ctx.folder, 'root.key'), crypto.getRandomValues(new Uint8Array(32)));
+
+  const code = await ctx.runModelled({});
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    broker: await ctx.probeModelBroker(),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused key: /u),
+    broker: 'closed',
+    store: 'opened',
+  });
+});
+
+test('it stops the host and the model when the host socket cannot open', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  // A folder at the socket's path, which nixie never removes.
+  mkdirSync(ctx.socketPath);
+
+  const code = await ctx.runModelled({});
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    broker: await ctx.probeModelBroker(),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^start failed at host-socket: /u),
+    broker: 'closed',
+    store: 'opened',
+  });
+});
+
+test('it stops the host socket, the host and the model when the port is taken', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const taken = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('taken') });
+
+  onTestFinished(async () => {
+    await taken.stop(true);
+  });
+
+  const code = await ctx.runModelled({ NIXIE_PORT: String(taken.port) });
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    hostSocket: existsSync(ctx.socketPath),
+    broker: await ctx.probeModelBroker(),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^start failed at serve: port \d+: /u),
+    hostSocket: false,
+    broker: 'closed',
+    store: 'opened',
+  });
+});
+
+test("it refuses a second start of a running store as store-locked, and leaves the running start's model serving", async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+  await ctx.startModelled({});
+
+  const code = await ctx.runModelled({});
+
+  expect({ code, line: ctx.lines.at(-1), broker: await ctx.probeModelBroker() }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused store-locked: /u),
+    broker: 'listening',
+  });
+});
+
+test('it stops the host and the model, frees the store and exits 1 when removing its leftover guests fails', async () => {
+  const ctx = setupTest();
+
+  const imp = await startFakeImp();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const installationID = await ctx.readInstallationID();
+
+  await startImpSandboxes({
+    port: imp.port,
+    toolTarget: () => ({ path: join(ctx.folder, 'tools.sock') }),
+    guestToolPort: imp.guestToolPort,
+  }).create({
+    image: 'nixie-model-guest',
+    owner: `model-guest-${installationID}`,
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
+    toolRoute: false,
+  });
+
+  imp.removalsToRefuse = 1;
+
+  const code = await ctx.run(
+    ['start'],
+    Promise.resolve(),
+    {
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: join(ctx.folder, 'model.key'),
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: join(ctx.folder, 'impd.token'),
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+    },
+    {
+      openSandboxes: (toolTarget) =>
+        Promise.resolve(
+          startImpSandboxes({ port: imp.port, toolTarget, guestToolPort: imp.guestToolPort }),
+        ),
+      readGuestScript: () => Promise.resolve(new Uint8Array(8)),
+    },
+  );
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    hostSocket: existsSync(ctx.socketPath),
+    broker: await ctx.probeModelBroker(),
+    store: await ctx.reopenStore(),
+  }).toStrictEqual({
+    code: 1,
+    line: 'start failed at claim: Error: the connection to impd dropped',
+    hostSocket: false,
+    broker: 'closed',
+    store: 'opened',
+  });
+});
+
+test('it starts two stores in one folder, each with a model broker of its own', async () => {
+  const ctx = setupTest();
+  const secondDataPath = join(ctx.folder, 'second.db');
+
+  await ctx.run(['install'], Promise.resolve());
+  await ctx.run(['install'], Promise.resolve(), { NIXIE_DATA_PATH: secondDataPath });
+  await ctx.startModelled({});
+  await ctx.startModelled({ NIXIE_DATA_PATH: secondDataPath });
+
+  expect({
+    first: await ctx.probeModelBroker(),
+    second: await ctx.probeModelBroker(secondDataPath),
+  }).toStrictEqual({ first: 'listening', second: 'listening' });
 });

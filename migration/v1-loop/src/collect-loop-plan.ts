@@ -34,6 +34,7 @@ export function collectLoopPlan(
       text: summary.text,
       atMs: newest.atMs,
       throughMessageID: through?.messageID ?? null,
+      eventID: newest.eventID,
     },
     last,
   };

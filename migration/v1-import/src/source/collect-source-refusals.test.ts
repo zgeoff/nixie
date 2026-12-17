@@ -33,22 +33,47 @@ test.each([
   ['purge-pending', { purgedKeyCount: 2 }],
   ['hold-open', { openProposalCount: 1 }],
   ['hold-open', { openActionCount: 1 }],
-  ['kind-unsupported', { records: [buildV1Record({ sequence: 1, kind: 'unknown.record' })] }],
+  ['kind-unsupported', { records: [buildV1Record({ sequence: 1, kind: 'Not A Kind' })] }],
 ] satisfies [string, Partial<SourceSummary>][])('it refuses %s', (code, overrides) => {
   expect(
     collectSourceRefusals(buildSourceSummary(overrides), new Map(), [], buildTableClaims()),
   ).toMatchObject([{ code }]);
 });
 
-test('it refuses a key that no erasure explains', () => {
+test('it lets a key that no erasure explains through, for the import to list as missing, when keys.db holds the other keys', () => {
   expect(
     collectSourceRefusals(
       buildSourceSummary(),
-      new Map([[1, { kind: 'lost' }]]),
+      new Map([
+        [1, { kind: 'lost' }],
+        [2, { kind: 'present' }],
+      ]),
+      [],
+      buildTableClaims(),
+    ),
+  ).toStrictEqual([]);
+});
+
+test("it refuses lost keys when keys.db holds none of the install's keys", () => {
+  expect(
+    collectSourceRefusals(
+      buildSourceSummary(),
+      new Map([
+        [1, { kind: 'lost' }],
+        [2, { kind: 'forgotten', erasedAtMs: 5000 }],
+      ]),
       [],
       buildTableClaims(),
     ),
   ).toMatchObject([{ code: 'key-lost' }]);
+});
+
+test('it lets a well-formed kind no v1 release registers through, for the import to list as unrecognised', () => {
+  const summary = buildSourceSummary({
+    records: [buildV1Record({ sequence: 1, kind: 'synthetic.later_kind' })],
+  });
+
+  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([]);
 });
 
 test('it refuses a key that is present after v1 forgot its record', () => {
@@ -68,7 +93,24 @@ test('it refuses a record that does not open', () => {
   ).toMatchObject([{ code: 'record-unreadable' }]);
 });
 
-test('it refuses a non-empty table no importer claims, naming it and its rows', () => {
+test('it refuses a table of a feature v2 has when no importer claims its rows', () => {
+  const summary = buildSourceSummary({
+    tableRowCounts: new Map([
+      ['records', 1],
+      ['notebook_notes', 3],
+    ]),
+  });
+
+  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([
+    {
+      code: 'table-unported',
+      detail:
+        'v2 has the feature, but no importer in this release carries notebook_notes (3 rows, notebook); import with a release whose importer claims it, so nothing is lost',
+    },
+  ]);
+});
+
+test('it lets a table of a feature v2 has not ported yet through, with its rows', () => {
   const summary = buildSourceSummary({
     tableRowCounts: new Map([
       ['records', 1],
@@ -76,27 +118,21 @@ test('it refuses a non-empty table no importer claims, naming it and its rows', 
     ]),
   });
 
-  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([
-    {
-      code: 'table-unclaimed',
-      detail:
-        'no importer carries mail_messages (3 rows); this release cannot import that state without losing it',
-    },
-  ]);
+  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([]);
 });
 
-test('it lets an empty unclaimed table through', () => {
+test('it lets an empty table of a feature v2 has through', () => {
   const summary = buildSourceSummary({
     tableRowCounts: new Map([
       ['records', 1],
-      ['mail_messages', 0],
+      ['notebook_notes', 0],
     ]),
   });
 
   expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([]);
 });
 
-test('it lets an excluded table with rows through', () => {
+test('it lets a derived table with rows through', () => {
   const summary = buildSourceSummary({
     tableRowCounts: new Map([
       ['records', 1],
@@ -104,12 +140,20 @@ test('it lets an excluded table with rows through', () => {
     ]),
   });
 
-  const withExclusion: TableClaims = {
-    ...buildTableClaims(),
-    excluded: new Map([['threads', 'rebuilt from records']]),
-  };
+  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([]);
+});
 
-  expect(collectSourceRefusals(summary, new Map(), [], withExclusion)).toStrictEqual([]);
+test('it refuses a table v1 never had, even empty', () => {
+  const summary = buildSourceSummary({
+    tableRowCounts: new Map([
+      ['records', 1],
+      ['garden_beds', 0],
+    ]),
+  });
+
+  expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toMatchObject([
+    { code: 'table-unknown' },
+  ]);
 });
 
 test('it refuses a table two importers claim', () => {
@@ -118,7 +162,7 @@ test('it refuses a table two importers claim', () => {
       ['history', ['records']],
       ['reminders', ['records']],
     ]),
-    excluded: new Map(),
+    catalog: buildTableClaims().catalog,
   };
 
   expect(collectSourceRefusals(buildSourceSummary(), new Map(), [], twice)).toMatchObject([

@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/models",
+  "version": "0.0.0",
+  "private": true,
+  "description": "model profiles, the profile each role runs on, and their prices",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/settings": "workspace:*",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

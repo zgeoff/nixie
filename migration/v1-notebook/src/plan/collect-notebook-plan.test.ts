@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildV1NotebookSource } from '../test-utils/build-v1-notebook-source';
 import type { V1NotebookSource } from '../types';
 import { collectNotebookPlan } from './collect-notebook-plan';
@@ -9,6 +10,13 @@ test.each([
     change: (source: V1NotebookSource): V1NotebookSource => ({
       ...source,
       notes: source.notes.map((note) => ({ ...note, state: 'forgetting' })),
+    }),
+  },
+  {
+    code: 'note-versions-broken',
+    change: (source: V1NotebookSource): V1NotebookSource => ({
+      ...source,
+      versions: [...source.versions, { note_id: 'no-such-note', version: 1, seq: 1 }],
     }),
   },
   {
@@ -40,11 +48,20 @@ test.each([
     }),
   },
   {
-    code: 'note-version-lost',
+    code: 'note-version-damaged',
     change: (source: V1NotebookSource): V1NotebookSource => ({
       ...source,
       records: source.records.map((record) =>
         record.sequence === 1 ? { ...record, sealed: { kind: 'unreadable' } } : record,
+      ),
+    }),
+  },
+  {
+    code: 'note-version-contradictory',
+    change: (source: V1NotebookSource): V1NotebookSource => ({
+      ...source,
+      records: source.records.map((record) =>
+        record.sequence === 1 ? { ...record, sealed: { kind: 'discarded' } } : record,
       ),
     }),
   },
@@ -958,4 +975,201 @@ test.each<{ relinked: string; item: number; keptRow: number; codes: string[] }>(
   });
 
   expect(plan.refusals.map((refusal) => refusal.code)).toStrictEqual(relink.codes);
+});
+
+test('#collectNotebookPlan leaves out a kept note whose newest text is lost, and refuses nothing', () => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+      },
+    ],
+    [],
+  );
+
+  const [written] = source.records;
+
+  invariant(written !== undefined, 'the note has its written record');
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [{ ...written, sealed: { kind: 'lost' } }],
+  });
+
+  expect({
+    refusals: plan.refusals,
+    notes: plan.notes,
+    excluded: plan.excluded.map((entry) => ({ table: entry.table, rows: entry.rows })),
+  }).toStrictEqual({
+    refusals: [],
+    notes: [],
+    excluded: [
+      { table: 'notebook_notes', rows: 1 },
+      { table: 'notebook_versions', rows: 1 },
+    ],
+  });
+});
+
+test('#collectNotebookPlan starts a kept note at the version after its lost one, and keeps the skipped records for its forget', () => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+          {
+            atMs: 1_800_000_100_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Four by three.',
+            tags: [],
+          },
+        ],
+      },
+    ],
+    [],
+  );
+
+  const [written, edited] = source.records;
+
+  invariant(written !== undefined && edited !== undefined, 'the note has its two version records');
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [{ ...written, sealed: { kind: 'lost' } }, edited],
+  });
+
+  expect({
+    refusals: plan.refusals,
+    notes: plan.notes.map((note) => ({
+      versions: note.versions.map((version) => version.version),
+      skipped: note.skippedVersionSequences,
+    })),
+  }).toStrictEqual({ refusals: [], notes: [{ versions: [2], skipped: [1] }] });
+});
+
+test('#collectNotebookPlan keeps a link whose reason was lost, with no reason, and marks it', () => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+      },
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+        shortID: 'pondpump02',
+        versions: [
+          {
+            atMs: 1_800_000_100_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond pump',
+            body: 'Solar.',
+            tags: [],
+          },
+        ],
+      },
+    ],
+    [
+      {
+        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        to: { note: 'aaaaaaaa-0000-4000-8000-000000000002' },
+        type: 'related',
+        reason: 'the pump sits on the liner',
+        atMs: 1_800_000_200_000,
+      },
+    ],
+  );
+
+  const linked = source.records.find((record) => record.kind === 'notebook.linked');
+
+  invariant(linked !== undefined, 'the link has its record');
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [
+      ...source.records.filter((record) => record !== linked),
+      { ...linked, sealed: { kind: 'lost' } },
+    ],
+  });
+
+  expect({
+    refusals: plan.refusals,
+    links: plan.links.map((link) => ({ reason: link.reason, isReasonLost: link.isReasonLost })),
+  }).toStrictEqual({ refusals: [], links: [{ reason: null, isReasonLost: true }] });
+});
+
+test('#collectNotebookPlan imports a note v1 forgot as forgotten when its text is lost', () => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+        isForgotten: true,
+      },
+    ],
+    [],
+  );
+
+  const [written] = source.records;
+
+  invariant(written !== undefined, 'the note has its written record');
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [{ ...written, sealed: { kind: 'lost' } }],
+  });
+
+  expect({
+    refusals: plan.refusals,
+    notes: plan.notes.map((note) => ({ isForgotten: note.isForgotten, versions: note.versions })),
+  }).toStrictEqual({
+    refusals: [],
+    notes: [
+      {
+        isForgotten: true,
+        versions: [expect.objectContaining({ version: 1, content: null })],
+      },
+    ],
+  });
 });

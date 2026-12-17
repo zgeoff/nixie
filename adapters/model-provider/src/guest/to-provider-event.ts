@@ -1,6 +1,6 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import { isJsonObject } from '../protocol/is-json-object.ts';
-import type { APIError, AnswerBlock, ProviderEvent, ProviderUsage, Stop } from '../types.ts';
+import type { APIError, AnswerBlock, ModelEvent, ModelUsage, Stop } from '../types.ts';
 import { pickFailureKind } from './pick-failure-kind.ts';
 import type { StreamEvent } from './types.ts';
 
@@ -17,7 +17,7 @@ export interface AnswerFacts {
 // The source holds the package's own names, because the package sends reasoning back only when they
 // match. A call that the output cap or a refusal cut can hold part of its input, so those answers
 // hold none. Usage goes out only as the API reported it, since the package counts the rest as 0.
-export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): ProviderEvent {
+export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): ModelEvent {
   const usage = toUsage(message.usage);
   const detail = message.errorMessage ?? '';
   const failure = facts.events.findLast((event) => event.kind === 'failed');
@@ -71,7 +71,7 @@ export function toProviderEvent(message: AssistantMessage, facts: AnswerFacts): 
 
 // The package counts the 1-hour cache writes inside all cache writes, and the reasoning tokens
 // inside the output tokens.
-function toUsage(usage: AssistantMessage['usage']): ProviderUsage {
+function toUsage(usage: AssistantMessage['usage']): ModelUsage {
   return {
     inputTokens: usage.input,
     cacheReadTokens: usage.cacheRead,

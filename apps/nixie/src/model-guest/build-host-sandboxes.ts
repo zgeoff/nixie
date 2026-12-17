@@ -1,6 +1,4 @@
-import { CODE_RUN_OWNER } from '@heynixie/code';
 import type { ImpSandboxes } from '@heynixie/sandbox-imp';
-import { MODEL_GUEST_OWNER } from './start-model-sandboxes.ts';
 
 export interface HostSandboxes {
   // One host's share of a runtime that other hosts may use too. Each create waits until claim names
@@ -21,13 +19,12 @@ interface ClaimState {
   readonly waiting: PromiseWithResolvers<string>[];
 }
 
-const HOST_OWNERS = [MODEL_GUEST_OWNER, CODE_RUN_OWNER];
 const STOPPED_BEFORE_CLAIM = 'nixie stopped before it held the store, so it runs no sandbox';
 
 // The sandboxes of one host on a runtime shared by others, such as two nixie installs on one impd.
 // A host removes only sandboxes labelled with its own installation, and only once it holds the
 // store, so neither a second start of the same store nor another store's host removes a live one.
-export function buildHostSandboxes(shared: ImpSandboxes): HostSandboxes {
+export function buildHostSandboxes(shared: ImpSandboxes, owners: readonly string[]): HostSandboxes {
   const state: ClaimState = { installationID: null, isClosed: false, waiting: [] };
 
   const readOwner = async (owner: string): Promise<string> => {
@@ -54,7 +51,7 @@ export function buildHostSandboxes(shared: ImpSandboxes): HostSandboxes {
     claim: async (installationID) => {
       let removed = 0;
 
-      for (const owner of HOST_OWNERS) {
+      for (const owner of owners) {
         removed += await shared.removeOwned(`${owner}-${installationID}`);
       }
 

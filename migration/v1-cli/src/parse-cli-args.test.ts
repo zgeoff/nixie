@@ -20,8 +20,7 @@ test('it reads every option', () => {
     ),
   ).toStrictEqual({
     kind: 'valid',
-    ownerZone: null,
-    rulesOut: null,
+    settings: { ownerZone: null, definitionsDir: null, v1ConfigFile: null },
     options: {
       sourceDir: '/v1',
       keyFile: '/keys/deployment_key',
@@ -32,7 +31,7 @@ test('it reads every option', () => {
   });
 });
 
-test('it reads the folder for the candidate rules file', () => {
+test('it reads the definitions folder v1 last read from the environment', () => {
   expect(
     parseCLIArgs(
       [
@@ -46,24 +45,49 @@ test('it reads the folder for the candidate rules file', () => {
         '/v2/nixie.db',
         '--target-key-file',
         '/r',
-        '--rules-out',
-        '/v2/rules-from-v1',
+      ],
+      { NIXIE_DEFINITIONS_DIR: '/v1/definitions' },
+    ),
+  ).toMatchObject({ kind: 'valid', settings: { definitionsDir: '/v1/definitions' } });
+});
+
+test('it reads the config.yaml v1 last started with', () => {
+  expect(
+    parseCLIArgs(
+      [
+        '--source=/v1',
+        '--key-file=/k',
+        '--fingerprint=/f',
+        '--target=/t',
+        '--target-key-file=/r',
+        '--v1-config=/v1/config.yaml',
       ],
       {},
     ),
-  ).toMatchObject({ kind: 'valid', rulesOut: '/v2/rules-from-v1' });
+  ).toMatchObject({ kind: 'valid', settings: { v1ConfigFile: '/v1/config.yaml' } });
 });
 
 test.each([
   [
-    'an empty rules folder',
+    'an empty v1 config path',
     [
       '--source=/v1',
       '--key-file=/k',
       '--fingerprint=/f',
       '--target=/t',
       '--target-key-file=/r',
-      '--rules-out=',
+      '--v1-config=',
+    ],
+  ],
+  [
+    'the removed rules folder option',
+    [
+      '--source=/v1',
+      '--key-file=/k',
+      '--fingerprint=/f',
+      '--target=/t',
+      '--target-key-file=/r',
+      '--rules-out=/v2/rules-from-v1',
     ],
   ],
   [
@@ -88,12 +112,16 @@ test('it never repeats a stray argument in its refusal', () => {
 });
 
 test.each([
-  ['an unset zone as none', {}, { kind: 'valid', ownerZone: null }],
-  ['an empty zone as none', { NIXIE_OWNER_ZONE: '' }, { kind: 'valid', ownerZone: null }],
+  ['an unset zone as none', {}, { kind: 'valid', settings: { ownerZone: null } }],
+  [
+    'an empty zone as none',
+    { NIXIE_OWNER_ZONE: '' },
+    { kind: 'valid', settings: { ownerZone: null } },
+  ],
   [
     'the owner zone',
     { NIXIE_OWNER_ZONE: 'Australia/Sydney' },
-    { kind: 'valid', ownerZone: 'Australia/Sydney' },
+    { kind: 'valid', settings: { ownerZone: 'Australia/Sydney' } },
   ],
   [
     'a zone that is not one as a refusal',

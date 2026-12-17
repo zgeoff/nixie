@@ -3,9 +3,9 @@ import { createModels } from '@earendil-works/pi-ai/models';
 import type {
   APIError,
   FailureKind,
-  ProviderEvent,
+  ModelEvent,
+  ModelRequest,
   ProviderProfile,
-  ProviderRequest,
   SendRequest,
 } from '../types.ts';
 import { buildEventTap } from './build-event-tap.ts';
@@ -28,10 +28,10 @@ interface Refusal {
 // it can run in a sandbox guest, with send as its one way out.
 export async function* streamModelAnswer(
   profile: ProviderProfile,
-  request: ProviderRequest,
+  request: ModelRequest,
   send: SendRequest,
   signal: AbortSignal,
-): AsyncGenerator<ProviderEvent> {
+): AsyncGenerator<ModelEvent> {
   const errorResponses: APIError[] = [];
   const events: StreamEvent[] = [];
   const refusal: Refusal = { failure: null };
@@ -168,7 +168,7 @@ function makeRecordedSend(send: SendRequest, recorded: Recorded): SendRequest {
 
 interface StreamPlan {
   readonly profile: ProviderProfile;
-  readonly request: ProviderRequest;
+  readonly request: ModelRequest;
   readonly signal: AbortSignal;
 }
 

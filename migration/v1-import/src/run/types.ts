@@ -1,18 +1,113 @@
-import type { AnyFeature } from '@heynixie/core';
-import type { KeyRing } from '@heynixie/events';
-import type { FeatureImporter, Refusal, V1Source } from '../extension/types.ts';
+import type { EventLog, JsonObject, KeyRing } from '@heynixie/events';
+import type { ReadTransaction, Store, WriteTransaction } from '@heynixie/storage';
+import type {
+  ConversionReport,
+  ConversionSession,
+  FeatureImporter,
+  Refusal,
+  Unseen,
+  V1Source,
+} from '../extension/types.ts';
 import type { OpenedRecord } from '../history/build-history-imports.ts';
+import type { HistoryGaps } from '../history/collect-history-gaps.ts';
 import type { KeyState } from '../history/collect-key-states.ts';
+import type { TableEntry } from '../source/collect-table-inventory.ts';
 import type { SealedOpener } from '../source/create-sealed-opener.ts';
 import type { V1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Database } from '../source/types.ts';
 import type { Fingerprint } from '../types.ts';
+import type { FollowUp } from './collect-follow-ups.ts';
+import type { GivenAccount } from './collect-unaccounted-rows.ts';
 
-// The distribution the import writes for: its features, and how it opens its root key file. The
-// command that runs the import supplies it, so this package needs no particular distribution.
+// The distribution the import writes for: how it opens its root key file and its store, and how
+// its kernel stages an import. The distribution builds it with createKernelTarget from its own host
+// plan, so the import runs the features that distribution wires.
 export interface ImportTarget {
-  readonly features: readonly AnyFeature[];
   readonly openKeyRing: (rootKeyPath: string) => OpenedKeyRing;
+  readonly openStore: (path: string) => Promise<OpenedTargetStore>;
+
+  // On an empty store: migrates, binds the key ring and keeps the actors, appends no event, and
+  // leaves the installation staged, so no start runs it until activate commits.
+  readonly stage: (
+    store: Store,
+    keyRing: KeyRing,
+    actors: readonly ImportedActor[],
+  ) => Promise<StageOutcome>;
+
+  // Once the import ends, imported or refused, closes what staging opened beside the store, such as
+  // a search index, and returns a line for each part still closing.
+  readonly close: () => Promise<readonly string[]>;
+}
+
+// What the distribution supplies to the import CLI: its staging target and the feature importers
+// it wires, built for the settings the operator passed.
+export interface ImportPlan {
+  readonly target: ImportTarget;
+  readonly buildImporters: (settings: ImportSettings) => readonly FeatureImporter[];
+}
+
+export interface ImportSettings {
+  // The IANA zone the owner's v1 task schedules ran in, or null when v1 had none.
+  readonly ownerZone: string | null;
+
+  // The definitions folder v1 last read, or null when it read none. The import reads it once.
+  readonly definitionsDir: string | null;
+
+  // The config.yaml v1 last started with, or null when the import was given none. Its importer
+  // reads it once, and reports that it read nothing when it is null.
+  readonly v1ConfigFile: string | null;
+}
+
+export type OpenedTargetStore =
+  | { readonly kind: 'opened'; readonly store: Store }
+  | { readonly kind: 'refused'; readonly detail: string };
+
+// v1 has no actor IDs of its own, so the import mints one per role, once; the installation keeps
+// them, and no later start mints them again.
+export interface ImportedActor {
+  readonly role: 'owner' | 'assistant';
+  readonly id: string;
+  readonly label: string;
+}
+
+// An actor the distribution declares that the import did not bring, such as the host, minted when
+// the import staged.
+export interface GeneratedActor {
+  readonly role: string;
+  readonly id: string;
+  readonly label: string;
+}
+
+type StageOutcome =
+  | { readonly kind: 'staged'; readonly staged: StagedTarget }
+  | { readonly kind: 'refused'; readonly detail: string };
+
+export interface StagedTarget {
+  readonly generatedActors: readonly GeneratedActor[];
+  readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
+  readonly read: <T>(work: (tx: ReadTransaction, log: EventLog) => Promise<T>) => Promise<T>;
+
+  // Runs the work in the conversion window: a host on the staged store with every send held back,
+  // stopped before this returns. Reads and writes work again after it.
+  readonly convert: <T>(
+    work: (session: ConversionSession) => Promise<T>,
+  ) => Promise<
+    | { readonly kind: 'converted'; readonly value: T }
+    | { readonly kind: 'refused'; readonly detail: string }
+  >;
+
+  // One commit; every call after it throws.
+  readonly activate: (
+    summary: ImportSummary,
+  ) => Promise<
+    | { readonly kind: 'activated'; readonly installationID: string }
+    | { readonly kind: 'refused'; readonly detail: string }
+  >;
+}
+
+export interface ImportSummary {
+  readonly sourceFingerprint: string;
+  readonly manifest: JsonObject;
 }
 
 export type OpenedKeyRing =
@@ -42,12 +137,38 @@ interface ExcludedRows {
   readonly reason: string;
 }
 
-export interface Imported {
+// What the import did with every v1 table, record and actor: printed for the owner, and kept with
+// the installation at activation.
+export interface ImportManifest {
+  readonly sourceFingerprint: Fingerprint;
+  readonly head: number | null;
+
+  // The owner and the assistant, whose IDs the imported history names.
+  readonly actors: readonly ImportedActor[];
+
+  // Every other actor the distribution declares, minted when the import staged.
+  readonly generatedActors: readonly GeneratedActor[];
+  readonly counts: Readonly<Record<string, number>>;
+  readonly tables: readonly TableEntry[];
+  readonly excluded: readonly ExcludedRows[];
+  readonly history: HistoryGaps;
+
+  // Each importer's conversion of v1 definitions, by importer name.
+  readonly conversions: Readonly<Record<string, Omit<ConversionReport, 'refusals' | 'accounted'>>>;
+
+  // What each importer says became of the rows of each table it claims; they reconcile with
+  // the table's source rows.
+  readonly accounts: readonly GivenAccount[];
+
+  // What each importer kept in history that no v2 read shows the owner.
+  readonly unseen: readonly (Unseen & { readonly importer: string })[];
+  readonly followUps: readonly FollowUp[];
+}
+
+interface Imported {
   readonly kind: 'imported';
   readonly installationID: string;
-  readonly head: number | null;
-  readonly counts: Readonly<Record<string, number>>;
-  readonly excluded: readonly ExcludedRows[];
+  readonly manifest: ImportManifest;
 }
 
 export interface Refused {
@@ -75,6 +196,7 @@ export interface CheckedSource {
   readonly keyStates: ReadonlyMap<number, KeyState>;
   readonly opened: ReadonlyMap<number, OpenedRecord>;
   readonly source: V1Source;
+  readonly tables: readonly TableEntry[];
 }
 
 // The private copies of both v1 databases.

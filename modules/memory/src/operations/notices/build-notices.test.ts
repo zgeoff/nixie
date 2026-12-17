@@ -1,0 +1,131 @@
+import { expect, test } from 'bun:test';
+import { readAskedID, readDone, readDoneValue } from '../../test-utils/read-done.ts';
+import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
+
+function setupTest() {
+  return startMemoryHost({ startMs: 1_000_000 });
+}
+
+test('it gives one notice, with the text and the cited source, for an item the assistant writes, and none for the owner', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.assistant.act('memory.remember', {
+      text: 'Cycles to work',
+      subject: 'owner',
+      from: [letter],
+    }),
+  );
+
+  await ctx.owner.act('memory.remember', { text: 'Allergic to hazelnuts', subject: 'owner' });
+
+  const listed = await ctx.owner.act('memory.notices', {});
+
+  expect(readDone(listed)).toStrictEqual({
+    kind: 'notices',
+    notices: [
+      {
+        noticeID: expect.any(String),
+        seq: expect.toBePositive(),
+        atMs: 1_000_000,
+        actorID: 'assistant',
+        itemID: written.itemID,
+        shortID: written.shortID,
+        change: 'remembered',
+        version: 1,
+        text: 'Cycles to work',
+        sources: [{ source: letter, isForgotten: false }],
+        state: 'active',
+        undo: 'available',
+      },
+    ],
+  });
+});
+
+test('it gives a notice for each kind of change the assistant makes, newest first', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await ctx.assistant.act('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Likes heavy rain',
+  });
+
+  await ctx.assistant.act('memory.pin', { item: written.itemID, version: 2, isPinned: true });
+  await ctx.assistant.act('memory.pin', { item: written.itemID, version: 2, isPinned: false });
+  await ctx.assistant.act('memory.retire', { item: written.itemID, version: 2 });
+  await ctx.assistant.act('memory.restore', { item: written.itemID, version: 2 });
+
+  const listed = await ctx.owner.act('memory.notices', {});
+
+  expect(readDone(listed).notices.map((notice) => notice.change)).toStrictEqual([
+    'restored',
+    'retired',
+    'unpinned',
+    'pinned',
+    'edited',
+  ]);
+});
+
+test('it gives no notice for the pin an assistant sets with its remember', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('memory.remember', {
+    text: 'Name is Robin',
+    subject: 'owner',
+    isPinned: true,
+  });
+
+  const listed = await ctx.owner.act('memory.notices', {});
+
+  expect(readDone(listed).notices.map((notice) => notice.change)).toStrictEqual(['remembered']);
+});
+
+test('it lists at most the limit asked for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('memory.remember', { text: 'Likes rain', subject: 'owner' });
+  await ctx.assistant.act('memory.remember', { text: 'Likes snow', subject: 'owner' });
+
+  const listed = await ctx.owner.act('memory.notices', { limit: 1 });
+
+  expect(readDone(listed).notices.map((notice) => notice.text)).toStrictEqual(['Likes snow']);
+});
+
+test('it keeps each notice across a restart, and keeps the notice text out of the store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('memory.remember', {
+    text: 'Hides the spare key under the heron statue',
+    subject: 'owner',
+  });
+
+  const before = await ctx.owner.act('memory.notices', {});
+  const restarted = await ctx.restart();
+  const after = await restarted.owner.act('memory.notices', {});
+
+  expect(readDone(after)).toStrictEqual(readDone(before));
+  expect(restarted.readStoreText()).not.toInclude('heron statue');
+});
+
+test('it gives a notice the owner can undo for a remember the owner approved', async () => {
+  const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
+
+  const asked = await ctx.assistant.act('memory.remember', {
+    text: 'Cycles to work',
+    subject: 'owner',
+  });
+
+  await ctx.approve(readAskedID(asked));
+
+  const listed = await ctx.owner.act('memory.notices', {});
+
+  expect(readDone(listed).notices).toMatchObject([
+    { actorID: 'assistant', change: 'remembered', text: 'Cycles to work', undo: 'available' },
+  ]);
+});

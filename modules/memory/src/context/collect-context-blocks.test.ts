@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import { toItemID } from '../items/to-item-id.ts';
 import type { RecalledItem } from '../types.ts';
 import { collectContextBlocks } from './collect-context-blocks.ts';
 
 function setupTest() {
   const base: RecalledItem = {
-    itemID: 'item-a',
-    shortID: 'kaaaaaaaaa',
+    itemID: toItemID('item-a'),
+    shortID: 'iaaaa',
     version: 1,
     state: 'active',
     subject: 'owner',
@@ -24,7 +25,7 @@ function setupTest() {
   return { base };
 }
 
-test('it gives pinned and matched items a block each, with each item as a source', () => {
+test('it gives pinned and matched items a block each, with each item as a source and a mark of its version', () => {
   const ctx = setupTest();
 
   const blocks = collectContextBlocks({
@@ -32,33 +33,32 @@ test('it gives pinned and matched items a block each, with each item as a source
     triggered: [
       {
         ...ctx.base,
-        itemID: 'item-b',
-        shortID: 'kbbbbbbbbb',
+        itemID: toItemID('item-b'),
+        shortID: 'ibbbb',
         version: 3,
         subject: 'self',
         provenance: 'untrusted',
         text: 'Likes quiet films',
       },
     ],
-    searchMode: 'keyword',
   });
 
   expect(blocks).toStrictEqual([
     {
       title: 'Pinned memory',
-      text: '[kaaaaaaaaa v1, about the owner] Name is Robin',
-      sources: [{ type: 'memory-item', id: 'item-a' }],
+      text: '[iaaaa v1, about the owner] Name is Robin',
+      sources: [{ type: 'memory.item', id: 'item-a' }],
+      marks: ['memory:item-a@1'],
     },
     {
       title: 'Memory that may bear on this turn',
-      text: '[kbbbbbbbbb v3, about you, written by the assistant] Likes quiet films',
-      sources: [{ type: 'memory-item', id: 'item-b' }],
+      text: '[ibbbb v3, about you, written by the assistant] Likes quiet films',
+      sources: [{ type: 'memory.item', id: 'item-b' }],
+      marks: ['memory:item-b@3'],
     },
   ]);
 });
 
 test('it gives no block when no item is pinned or matched', () => {
-  expect(collectContextBlocks({ pinned: [], triggered: [], searchMode: 'hybrid' })).toStrictEqual(
-    [],
-  );
+  expect(collectContextBlocks({ pinned: [], triggered: [] })).toStrictEqual([]);
 });

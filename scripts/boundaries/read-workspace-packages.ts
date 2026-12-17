@@ -4,7 +4,7 @@ import { isRecord } from '@zgeoff/std';
 import { folderTags } from './folder-tags.ts';
 import type { WorkspaceGroup, WorkspacePackage } from './types.ts';
 
-// Each folder under modules/, libs/, adapters/, apps/, migration/ and testbeds/ that holds a
+// Each folder under modules/, libs/, adapters/, apps/ and migration/ that holds a
 // package.json, as the root package.json's workspaces list them.
 export async function readWorkspacePackages(root: string): Promise<WorkspacePackage[]> {
   const groups = Object.keys(folderTags).filter(

@@ -11,14 +11,7 @@ export function buildMockV1TaskSource(tables: Partial<V1TaskSource> = {}): V1Tas
     versions: [],
     triggers: [],
     changes: [],
-    rules: {
-      rules: [],
-      changes: [],
-      versions: [],
-      folderRules: [],
-      historyRows: { rule_revisions: 0, snapshot_rules: 0, seeded_rules: 0, rule_fires: 0 },
-    },
-    firedDefinitionIDs: new Set(),
+    keyDefinitionIDs: [],
     ...tables,
   };
 }

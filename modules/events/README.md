@@ -1,16 +1,22 @@
 **events** keeps nixie's encrypted event log: ordered append, explicit references, per-event keys,
-durable erasure, projections and the offline import path.
+short IDs, durable erasure, projections in tables and in memory, derived attachments and the offline
+import path.
 
 ```ts
-const log = openEventLog({ keyRing: openLocalKeyRing(rootKey), projections });
+const log = openEventLog({
+  keyRing: openLocalKeyRing(rootKey),
+  ids: { uuid: () => crypto.randomUUID() },
+  projections: [buildOwnedProjections(notesOwner, [notesProjection])],
+  inMemory: [],
+});
 
-store.transaction((sql) =>
-  log.append(sql, {
+await store.withWriteTransaction((tx) =>
+  log.append(tx, {
     eventID: crypto.randomUUID(),
     atMs: clock.now(),
     actorID: actor.actorID,
     kind: 'notes.written',
-    subject: { type: 'note', id: noteID },
+    subject: { type: 'notes.note', id: noteID },
     payload: { text },
   }),
 );

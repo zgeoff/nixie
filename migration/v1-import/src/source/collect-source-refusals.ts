@@ -1,7 +1,9 @@
 import type { KeyState } from '../history/collect-key-states.ts';
 import type { Refusal } from '../types.ts';
+import { collectTableInventory } from './collect-table-inventory.ts';
 import type { V1Snapshot } from './read-v1-snapshot.ts';
-import { v1RecordKinds } from './v1-record-kinds.ts';
+import { isWellFormedKind } from './v1-record-kinds.ts';
+import type { V1TableHome } from './v1-tables.ts';
 
 // The v1 schema this importer reads: the migration count of upstream main at 47e72bf47.
 export const supportedSchemaVersion = 132;
@@ -10,8 +12,8 @@ export interface TableClaims {
   // Tables each importer accounts for, keyed by importer name.
   readonly importers: ReadonlyMap<string, readonly string[]>;
 
-  // Tables the general importer leaves out, each with the reason a rebuild or the history covers it.
-  readonly excluded: ReadonlyMap<string, string>;
+  // Every v1 table and its place in v2, for the tables no importer claims.
+  readonly catalog: ReadonlyMap<string, V1TableHome>;
 }
 
 export type SourceSummary = Pick<
@@ -74,14 +76,13 @@ export function collectSourceRefusals(
     });
   }
 
-  const lost = [...keyStates]
-    .filter(([, state]) => state.kind === 'lost')
-    .map(([sequence]) => sequence);
+  const states = [...keyStates.values()];
+  const lostCount = states.filter((state) => state.kind === 'lost').length;
 
-  if (lost.length > 0) {
+  if (lostCount > 0 && !states.some((state) => state.kind === 'present')) {
     refusals.push({
       code: 'key-lost',
-      detail: `${String(lost.length)} records have no key and no finished erasure explains it (first: sequence ${String(lost[0])}); restore keys.db from the backup that matches nixie.db`,
+      detail: `keys.db holds none of this install's record keys, and ${String(lostCount)} records have no key and no erasure behind it; take keys.db from the same stopped v1 as nixie.db`,
     });
   }
 
@@ -103,59 +104,18 @@ export function collectSourceRefusals(
     });
   }
 
-  const badKinds = [...new Set(source.records.map((record) => record.kind))].filter(
-    (kind) => !v1RecordKinds.has(kind),
-  );
+  const malformedKinds = source.records.filter((record) => !isWellFormedKind(record.kind));
 
-  if (badKinds.length > 0) {
+  if (malformedKinds.length > 0) {
     refusals.push({
       code: 'kind-unsupported',
-      detail: `v1 at schema version 132 writes no record of the kinds ${badKinds.join(', ')}; import only a source the supported v1 release wrote`,
+      detail: `${String(malformedKinds.length)} records have a kind no v1 release writes, not a dotted lower-case name (first: sequence ${String(malformedKinds[0]?.sequence)}); restore nixie.db from a backup`,
     });
   }
 
-  refusals.push(...collectTableRefusals(source.tableRowCounts, claims));
-
-  return refusals;
-}
-
-function collectTableRefusals(
-  tableRowCounts: ReadonlyMap<string, number>,
-  claims: TableClaims,
-): Refusal[] {
-  const owners = new Map<string, string[]>();
-
-  for (const [importer, tables] of claims.importers) {
-    for (const table of tables) {
-      owners.set(table, [...(owners.get(table) ?? []), importer]);
-    }
-  }
-
-  for (const table of claims.excluded.keys()) {
-    owners.set(table, [...(owners.get(table) ?? []), 'excluded']);
-  }
-
-  const twice = [...owners].filter(([, names]) => names.length > 1);
-
-  const unclaimed = [...tableRowCounts]
-    .filter(([table, rows]) => rows > 0 && !owners.has(table))
-    .map(([table, rows]) => `${table} (${String(rows)} rows)`);
-
-  const refusals: Refusal[] = [];
-
-  if (twice.length > 0) {
-    refusals.push({
-      code: 'table-claimed-twice',
-      detail: twice.map(([table, names]) => `${table} by ${names.join(' and ')}`).join('; '),
-    });
-  }
-
-  if (unclaimed.length > 0) {
-    refusals.push({
-      code: 'table-unclaimed',
-      detail: `no importer carries ${unclaimed.join(', ')}; this release cannot import that state without losing it`,
-    });
-  }
+  refusals.push(
+    ...collectTableInventory(source.tableRowCounts, claims.importers, claims.catalog).refusals,
+  );
 
   return refusals;
 }

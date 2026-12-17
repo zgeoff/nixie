@@ -1,4 +1,3 @@
-import { buildJobImport } from '@heynixie/tasks';
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type {
@@ -23,9 +22,9 @@ export interface PlanOptions {
   readonly toolRenames: Readonly<Record<string, string>>;
 }
 
-// v1 tasks that still work are refused, never replayed. Each armed task schedule becomes a job on
-// the newest task its definition ran as, so the job's thread keeps the v1 task's ID. Everything
-// else stays in imported history.
+// v1 tasks that still work are refused, never replayed. Each armed task schedule becomes a job,
+// which counts its slots from where v1 left off, and whose task keeps the ID of the newest v1 task
+// that schedule alone ran as. Everything else stays in imported history.
 export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): TaskPlan {
   const refusals: Refusal[] = [];
 
@@ -118,6 +117,29 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     source.versions.filter((row) => !usedHashes.has(row.definition_hash)).length,
   );
 
+  addExcluded(
+    excluded,
+    'task_definition_versions',
+    "an armed schedule's definition version; its job converts from it",
+    source.versions.filter((row) => usedHashes.has(row.definition_hash)).length,
+  );
+
+  addExcluded(
+    excluded,
+    'trigger_definitions',
+    'a withdrawn task schedule; its records stay in imported history',
+    source.triggers.length - armed.length,
+  );
+
+  const taskDefinitionIDs = new Set(source.triggers.map((trigger) => trigger.definition_id));
+
+  addExcluded(
+    excluded,
+    'trigger_keys',
+    "a task schedule's fire key; a converted job counts its slots from v1's watermark instead",
+    source.keyDefinitionIDs.filter((id) => taskDefinitionIDs.has(id)).length,
+  );
+
   return { jobs, refusals, excluded: [...excluded.values()].filter((entry) => entry.rows > 0) };
 }
 
@@ -181,6 +203,13 @@ function pickJob(
     );
   }
 
+  if (form.hasCallCaps) {
+    return refuse(
+      'task-call-caps-unported',
+      `the task schedule ${id} caps how often a run may call each tool (maxCalls), and v2 has no call caps yet, so importing it would lift them. Take maxCalls out of the definition in v1, stop v1, and import again.`,
+    );
+  }
+
   const tools = pickTools(form.tools, options.taskTools ?? [], options.toolRenames);
 
   if (tools.kind === 'unknown') {
@@ -199,23 +228,12 @@ function pickJob(
     );
   }
 
-  const afterMs = pickAfterMs(parsedTrigger, trigger.after, source.firedDefinitionIDs.has(id));
+  const afterMs = pickAfterMs(parsedTrigger, trigger.after, source.keyDefinitionIDs.includes(id));
 
-  const checked = buildJobImport({
-    jobID: 'check',
-    taskID: 'check',
-    name: form.name,
-    brief: form.brief,
-    tools: tools.names,
-    trigger: parsedTrigger,
-    afterMs,
-    ownerZone: options.ownerZone,
-  });
-
-  if (checked.kind === 'invalid') {
+  if (!isTriggerShape(parsedTrigger)) {
     return refuse(
       'task-trigger-unsupported',
-      `the task schedule ${id} has a trigger v2 can't read: ${checked.issue}. Change it in v1, stop v1, and import again.`,
+      `the task schedule ${id} has a trigger v2 can't read: give it at or schedule. Change it in v1, stop v1, and import again.`,
     );
   }
 
@@ -229,6 +247,7 @@ function pickJob(
       name: form.name,
       brief: form.brief,
       tools: tools.names,
+      limits: form.limits,
       trigger: parsedTrigger,
       afterMs,
       definedBy: pickDefinedBy(change?.caller),
@@ -244,6 +263,8 @@ interface Form {
   readonly name: string;
   readonly brief: string;
   readonly tools: readonly string[] | undefined;
+  readonly limits: PlannedJob['limits'];
+  readonly hasCallCaps: boolean;
 }
 
 // The brief a v1 run read: the form's brief, then the folder's instructions when it holds any.
@@ -270,6 +291,13 @@ function parseForm(version: V1VersionRow): Form | null {
     return null;
   }
 
+  const limits = parseLimits(form['limits']);
+
+  if (limits === null) {
+    return null;
+  }
+
+  const maxCalls = form['maxCalls'];
   const path = `tasks/${version.definition_id}/instructions.md`;
   const instructions = files[path];
   const body = typeof instructions === 'string' ? normalizeInstructions(instructions) : '';
@@ -278,6 +306,8 @@ function parseForm(version: V1VersionRow): Form | null {
     name,
     brief: body === '' ? brief : `${brief}\n\n${body}`,
     tools: tools?.filter((tool) => typeof tool === 'string'),
+    limits,
+    hasCallCaps: isRecord(maxCalls) && Object.keys(maxCalls).length > 0,
   };
 }
 
@@ -287,6 +317,31 @@ function parseJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+// Each limit a v1 definition sets replaces the deployment's default, as v1 read it.
+function parseLimits(value: unknown): PlannedJob['limits'] | null {
+  if (value === undefined) {
+    return {};
+  }
+
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const turns = value['turns'];
+  const dollars = value['dollars'];
+  const isTurns = turns === undefined || (Number.isInteger(turns) && Number(turns) > 0);
+  const isDollars = dollars === undefined || (typeof dollars === 'number' && dollars > 0);
+
+  if (!isTurns || !isDollars) {
+    return null;
+  }
+
+  return {
+    ...(typeof turns === 'number' ? { turns } : {}),
+    ...(typeof dollars === 'number' ? { dollars } : {}),
+  };
 }
 
 // v1's own clean-up of a definition's instructions file.
@@ -359,6 +414,16 @@ function pickAfterMs(trigger: unknown, after: number, hasFired: boolean): number
   return typeof at === 'string' && hasFired ? Math.max(after, Date.parse(at)) : after;
 }
 
+// A one-time trigger at a time, or a schedule. tasks.schedule checks the rest in the conversion
+// window.
+function isTriggerShape(trigger: unknown): boolean {
+  if (!isRecord(trigger) || Object.keys(trigger).length !== 1) {
+    return false;
+  }
+
+  return typeof trigger['at'] === 'string' || isRecord(trigger['schedule']);
+}
+
 function findNewestTask(tasks: readonly V1TaskRow[], definitionID: string): V1TaskRow | undefined {
   return tasks
     .filter((task) => task.is_conversation === 0 && task.definition_id === definitionID)
@@ -414,7 +479,7 @@ function pickTaskReason(task: V1TaskRow, jobTaskIDs: ReadonlySet<string>): strin
   }
 
   if (jobTaskIDs.has(task.task_id)) {
-    return "a scheduled task's row; its job keeps the task's ID, and its runs stay in imported history";
+    return "a scheduled task's row; its job's task takes its ID, and its runs stay in imported history";
   }
 
   return task.definition_id === null

@@ -1,10 +1,10 @@
-import type { Worker } from '@heynixie/core';
+import type { Thread, ThreadPool } from '@heynixie/agent';
+import type { FeatureKit, Worker } from '@heynixie/kernel';
 import { buildLoopFeature } from './build-loop-feature.ts';
-import { runTranscriptClearing } from './clear/run-transcript-clearing.ts';
 import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
 import { runThreadPass } from './turn/run-thread-pass.ts';
 import type { LoopRuntime } from './turn/types.ts';
-import type { ModelLoop, ModelLoopOptions, Thread, ThreadPool } from './types.ts';
+import type { LoopScope, ModelFor, ModelLoop, ModelLoopOptions } from './types.ts';
 
 // The transcript lives in the event log, so a restart picks up a turn where the last pass left it.
 // Each fixed thread has a worker of its own, so a long turn on one never holds up another.
@@ -15,26 +15,36 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     throw new Error('modelLoop needs a distinct threadID for each thread');
   }
 
+  const settings = { ...DEFAULT_LOOP_SETTINGS, ...options.settings };
+
   const runtime: LoopRuntime = {
-    provider: options.provider,
-    dispatch: options.dispatch,
+    modelFor: pickModelFor(options, settings.contextWindow),
+    tools: options.tools,
     system: options.system,
-    tools: options.tools ?? [],
     context: options.context ?? [],
-    gate: options.gate ?? null,
     onUpdate: options.onUpdate ?? ignoreUpdate,
-    settings: { ...DEFAULT_LOOP_SETTINGS, ...options.settings },
-    readHold: options.readHold ?? null,
+    settings,
+    timeZone: options.timeZone,
+    ownerName: options.ownerName,
     active: new Map(),
   };
 
   const claimed = new Set<string>(fixedIDs);
 
-  return buildLoopFeature(runtime.active, [
-    { name: 'clear-transcripts', everyMs: runtime.settings.everyMs, run: runTranscriptClearing },
-    ...options.threads.map((thread) => buildThreadWorker(runtime, thread)),
-    ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(runtime, pool, claimed)),
+  return buildLoopFeature(runtime.active, (kit) => [
+    ...options.threads.map((thread) => buildThreadWorker(kit, runtime, thread)),
+    ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(kit, runtime, pool, claimed)),
   ]);
+}
+
+function pickModelFor(options: ModelLoopOptions, contextWindow: number): ModelFor {
+  if (options.modelFor !== undefined) {
+    return options.modelFor;
+  }
+
+  const model = { provider: options.provider, contextWindow };
+
+  return () => Promise.resolve(model);
 }
 
 // With no subscriber wired, the event log alone records each turn.
@@ -42,44 +52,57 @@ function ignoreUpdate(): void {
   // nothing listens
 }
 
-function buildThreadWorker(runtime: LoopRuntime, thread: Thread): Worker {
-  return {
+function buildThreadWorker(
+  kit: FeatureKit<LoopScope>,
+  runtime: LoopRuntime,
+  thread: Thread,
+): Worker<LoopScope> {
+  return kit.worker({
     name: `thread-${thread.threadID}`,
     everyMs: runtime.settings.everyMs,
-    run: (ctx) => runThreadPass(ctx, runtime, thread),
-  };
+    pass: (ctx) => runThreadPass(ctx, runtime, thread),
+  });
 }
 
-function buildPoolWorkers(runtime: LoopRuntime, pool: ThreadPool, claimed: Set<string>): Worker[] {
-  return Array.from({ length: pool.slots }, (_, slot) => ({
-    name: `pool-${pool.name}-${slot + 1}`,
-    everyMs: runtime.settings.everyMs,
-    run: async (ctx) => {
-      const errors: unknown[] = [];
+function buildPoolWorkers(
+  kit: FeatureKit<LoopScope>,
+  runtime: LoopRuntime,
+  pool: ThreadPool,
+  claimed: Set<string>,
+): Worker<LoopScope>[] {
+  return Array.from({ length: pool.slots }, (_, slot) =>
+    kit.worker({
+      name: `pool-${pool.name}-${String(slot + 1)}`,
+      everyMs: runtime.settings.everyMs,
+      pass: async (ctx) => {
+        const errors: unknown[] = [];
 
-      for (const thread of await pool.list(ctx.signal)) {
-        if (claimed.has(thread.threadID) || ctx.signal.aborted) {
-          continue;
+        const threads = await ctx.write((tx) => pool.list(tx.wired));
+
+        for (const thread of threads) {
+          if (claimed.has(thread.threadID) || ctx.signal.aborted) {
+            continue;
+          }
+
+          claimed.add(thread.threadID);
+
+          try {
+            await runThreadPass(ctx, runtime, thread);
+          } catch (error) {
+            errors.push(error);
+          } finally {
+            claimed.delete(thread.threadID);
+          }
         }
 
-        claimed.add(thread.threadID);
-
-        try {
-          await runThreadPass(ctx, runtime, thread);
-        } catch (error) {
-          errors.push(error);
-        } finally {
-          claimed.delete(thread.threadID);
+        // One thread's failure leaves the threads after it to run, and still reaches the host's log.
+        if (errors.length > 0) {
+          throw new AggregateError(
+            errors,
+            `${String(errors.length)} threads of the ${pool.name} pool failed`,
+          );
         }
-      }
-
-      // One thread's failure leaves the threads after it to run, and still reaches core's log.
-      if (errors.length > 0) {
-        throw new AggregateError(
-          errors,
-          `${errors.length} threads of the ${pool.name} pool failed`,
-        );
-      }
-    },
-  }));
+      },
+    }),
+  );
 }

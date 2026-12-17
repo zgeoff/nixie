@@ -18,11 +18,8 @@
     "@heynixie/v1-import": "workspace:*"
   },
   "devDependencies": {
-    "@heynixie/core": "workspace:*",
-    "@heynixie/nixie": "workspace:*",
-    "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
-    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

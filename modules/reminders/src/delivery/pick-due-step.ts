@@ -1,4 +1,4 @@
-import type { JsonObject } from '@heynixie/core';
+import type { JsonObject } from '@heynixie/kernel';
 import type { ReminderRow } from '../types.ts';
 
 export type DueStep =

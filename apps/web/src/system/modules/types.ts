@@ -1,0 +1,93 @@
+import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
+import type { AnyRoute } from '@tanstack/react-router';
+import type { ComponentType, ReactNode } from 'react';
+
+export interface SubjectRef {
+  readonly type: string;
+  readonly id: string;
+}
+
+// The reads to do again when the stream sends an event whose kind starts with the prefix.
+export interface LiveWatch {
+  readonly eventKindPrefix: string;
+  readonly operations: readonly OperationName[];
+}
+
+export interface NavEntry {
+  readonly label: string;
+  readonly to: string;
+  readonly exact?: boolean;
+}
+
+// A note a module places in a thread's timeline by time, such as a change made during a turn.
+export interface TimelineNote {
+  readonly key: string;
+  readonly atMs: number;
+}
+
+// One module's notes, which it shows itself as one group at the end of each turn.
+export interface TimelineNotes {
+  readonly notes: readonly TimelineNote[];
+  readonly isFailed: boolean;
+  readonly retry: () => void;
+  readonly render: (notes: readonly TimelineNote[]) => ReactNode;
+}
+
+export interface AttachedFile {
+  readonly file: string;
+  readonly name: string;
+  readonly bytes: number;
+  readonly mediaType: string;
+}
+
+// A record that words came from, such as the run that sent a file, which a forget may also offer to
+// forget.
+export interface SourceRef {
+  readonly sender: string;
+  readonly type: string;
+  readonly id: string;
+}
+
+export interface SourceOfferProps {
+  readonly sources: readonly SourceRef[];
+}
+
+interface ModuleProviderProps {
+  readonly children: ReactNode;
+
+  // signs the owner out, with a notice, when nixie refuses the session
+  readonly onSignedOut: () => void;
+}
+
+// A read the page shares: every namer that reads the same operation and input gets one cached
+// answer, which the module's watch reads again.
+export type ReadAct = <Name extends OperationName>(
+  name: Name,
+  input: InputOf<Name>,
+) => Promise<OutputOf<Name>>;
+
+export interface SubjectNamer {
+  readonly types: readonly string[];
+
+  // null when the feature has no record of the subject any more
+  readonly name: (subject: SubjectRef, read: ReadAct) => Promise<string | null>;
+}
+
+// One opt-in content module. The shell reads each module the build lists and imports none.
+export interface WebModule {
+  readonly name: string;
+  readonly nav?: readonly NavEntry[];
+  readonly routes?: (root: AnyRoute) => readonly AnyRoute[];
+  readonly watches?: readonly LiveWatch[];
+
+  // Names subjects this module's feature owns, such as a task a question came from or a rule an
+  // answer credits, as a noun phrase: the task “Seed order”.
+  readonly subjects?: SubjectNamer;
+
+  // State the module keeps above every page, such as words the owner has not sent yet.
+  readonly Provider?: ComponentType<ModuleProviderProps>;
+
+  readonly useTimelineNotes?: () => TimelineNotes;
+  readonly FileView?: ComponentType<{ readonly file: AttachedFile }>;
+  readonly SourceOffer?: ComponentType<SourceOfferProps>;
+}

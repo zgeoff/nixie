@@ -1,0 +1,3830 @@
+// Generated from the operations your capability reaches. Do not edit: run
+// bun run contract:operations and review the diff.
+export interface Operations {
+  // Forgets a code run: erases what it printed, every file it wrote and each send of them. Nothing can bring it back.
+  // effects: code.forget
+  readonly 'code.forget': {
+    readonly input: {
+      // meaning: id of code.run
+      readonly run: string;
+    };
+    readonly output: {
+      readonly kind: 'forgotten';
+      readonly files: number;
+      readonly sends: number;
+      readonly erasedEvents: number;
+      readonly erasedResults: number;
+    };
+    readonly refusal: {
+      readonly kind: 'not-found';
+    };
+  };
+
+  // Returns the bytes of a file that a code run wrote, or that a task sent to this conversation.
+  // effects: code.read-file
+  readonly 'code.read-file': {
+    readonly input: {
+      // meaning: id of code.file
+      readonly file: string;
+    };
+    readonly output: {
+      readonly kind: 'file';
+
+      // meaning: outside-text
+      readonly name: string;
+      readonly mediaType: string;
+      readonly content: string;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'damaged';
+          readonly message: string;
+        };
+  };
+
+  // Runs a short program in a sandbox of its own, with no network, and returns what it printed and each file it wrote under out/. Use it to compute, convert or chart data. The program runs for at most 60 s with 512 MiB of memory, and up to 50 files of 20 MiB in total come back, each with an ID that a later code_run or code_send_file can use.
+  // effects: code.run
+  readonly 'code.run': {
+    readonly input: {
+      readonly language: 'python' | 'javascript' | 'typescript' | 'bash';
+      readonly program: string;
+      readonly files?: readonly {
+        readonly path: string;
+
+        // meaning: id of code.file
+        readonly file: string;
+      }[];
+    };
+    readonly output: {
+      readonly kind: 'ran';
+
+      // meaning: id of code.run
+      readonly run: string;
+      readonly exitCode: number | null;
+      readonly signal: string | null;
+
+      // meaning: outside-text
+      readonly stdout: string;
+
+      // meaning: outside-text
+      readonly stderr: string;
+      readonly limit: string | null;
+      readonly files: readonly {
+        // meaning: id of code.file
+        readonly file: string;
+
+        // meaning: outside-text
+        readonly path: string;
+        readonly bytes: number;
+        readonly mediaType: string;
+      }[];
+    };
+    readonly refusal: {
+      readonly kind: 'refused';
+      readonly message: string;
+    };
+  };
+
+  // Shows the owner a file that a code_run wrote here, under your reply: an image inline, and any other file as a download. Send one file per call. It sends nothing outside nixie.
+  // effects: code.send-file
+  readonly 'code.send-file': {
+    readonly input: {
+      // meaning: id of code.file
+      readonly file: string;
+      readonly caption?: string;
+    };
+    readonly output: {
+      readonly kind: 'sent';
+
+      // meaning: id of code.run
+      readonly run: string;
+
+      // meaning: id of code.file
+      readonly file: string;
+
+      // meaning: outside-text
+      readonly name: string;
+      readonly bytes: number;
+      readonly mediaType: string;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'damaged';
+          readonly message: string;
+        };
+  };
+
+  // Forgets a message: erases its words and the records that copied them.
+  // effects: conversation.forget
+  readonly 'conversation.forget': {
+    readonly input: {
+      readonly messageID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'forgotten';
+          readonly sources: readonly {
+            readonly sender: string;
+            readonly type: string;
+            readonly id: string;
+          }[];
+        }
+      | {
+          readonly kind: 'already-forgotten';
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Posts a message in the conversation.
+  // effects: conversation.post
+  readonly 'conversation.post': {
+    readonly input: {
+      readonly text: string;
+      readonly key?: string;
+    };
+    readonly output: {
+      readonly messageID: string;
+      readonly repeat?: 'same-text' | 'other-text';
+    };
+    readonly refusal: never;
+  };
+
+  // Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.
+  // effects: conversation.read
+  readonly 'conversation.read': {
+    readonly input: {
+      readonly afterMessageID?: string;
+      readonly beforeMessageID?: string;
+      readonly newest?: true;
+      readonly messageID?: string;
+      readonly forgotten?: true;
+      readonly limit?: number;
+    };
+    readonly output: readonly (
+      | {
+          readonly messageID: string;
+
+          // meaning: time
+          readonly atMs: number;
+          readonly author: {
+            readonly kind: 'actor';
+            readonly actorID: string;
+          };
+          readonly state: 'present';
+
+          // meaning: owner-text
+          readonly text: string;
+          readonly file?: {
+            readonly file: string;
+            readonly name: string;
+            readonly bytes: number;
+            readonly mediaType: string;
+          };
+        }
+      | {
+          readonly messageID: string;
+
+          // meaning: time
+          readonly atMs: number;
+          readonly author: {
+            readonly kind: 'sender';
+            readonly sender: string;
+          };
+          readonly state: 'present';
+          readonly text: string;
+          readonly file?: {
+            readonly file: string;
+            readonly name: string;
+            readonly bytes: number;
+            readonly mediaType: string;
+          };
+        }
+      | {
+          readonly messageID: string;
+
+          // meaning: time
+          readonly atMs: number;
+          readonly author:
+            | {
+                readonly kind: 'actor';
+                readonly actorID: string;
+              }
+            | {
+                readonly kind: 'sender';
+                readonly sender: string;
+              };
+          readonly state: 'forgotten';
+        }
+      | {
+          readonly messageID: string;
+
+          // meaning: time
+          readonly atMs: number;
+          readonly author:
+            | {
+                readonly kind: 'actor';
+                readonly actorID: string;
+              }
+            | {
+                readonly kind: 'sender';
+                readonly sender: string;
+              };
+          readonly state: 'damaged';
+          readonly detail: string;
+        }
+    )[];
+    readonly refusal: never;
+  };
+
+  // Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.
+  // effects: devices.issue-code
+  readonly 'devices.issue-code': {
+    readonly input: {
+      readonly clientActionID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'issued';
+          readonly code: string;
+
+          // meaning: time
+          readonly expiresAtMs: number;
+        }
+      | {
+          readonly kind: 'reused';
+        };
+    readonly refusal: never;
+  };
+
+  // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.
+  // effects: devices.list
+  readonly 'devices.list': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: readonly {
+      readonly sessionID: string;
+      readonly deviceName: string | null;
+
+      // meaning: time
+      readonly createdAtMs: number;
+
+      // meaning: time
+      readonly lastUsedAtMs: number;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.
+  // effects: devices.revoke
+  readonly 'devices.revoke': {
+    readonly input: {
+      readonly clientActionID: string;
+      readonly sessionID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'revoked';
+
+          // meaning: time
+          readonly revokedAtMs: number;
+        }
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'reused';
+        };
+    readonly refusal: never;
+  };
+
+  // Ends the session that asks.
+  // effects: devices.sign-out
+  readonly 'devices.sign-out': {
+    readonly input: {
+      readonly sessionID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'signed-out';
+
+          // meaning: time
+          readonly signedOutAtMs: number;
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
+  // effects: instructions.change
+  readonly 'instructions.change': {
+    readonly input:
+      | {
+          readonly kind: 'persona';
+
+          // meaning: owner-text
+          readonly text: string;
+          readonly base: number | null;
+        }
+      | {
+          readonly kind: 'override';
+          readonly prompt: 'session' | 'task';
+          readonly parts: Readonly<Record<string, string>>;
+          readonly template: string | null;
+          readonly base: number | null;
+        };
+    readonly output: {
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly code: 'stale';
+          readonly current: number | null;
+        }
+      | {
+          readonly code: 'unchanged';
+        }
+      | {
+          readonly code: 'damaged';
+          readonly detail: string;
+        };
+  };
+
+  // Returns the persona and the override of each prompt, each with the version a change names.
+  // effects: instructions.read
+  readonly 'instructions.read': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly persona: {
+        readonly text: string;
+        readonly version: number;
+      } | null;
+      readonly session: {
+        readonly parts: Readonly<Record<string, string>>;
+        readonly template: string | null;
+        readonly version: number;
+      } | null;
+      readonly task: {
+        readonly parts: Readonly<Record<string, string>>;
+        readonly template: string | null;
+        readonly version: number;
+      } | null;
+    };
+    readonly refusal: never;
+  };
+
+  // Lists what nixie did and why: each action with who asked, under what cause, every ruling the policy gave with its reason, what it read, the kind of its result and its sends. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.
+  // effects: kernel.activity
+  readonly 'kernel.activity': {
+    readonly input: {
+      readonly afterSeq?: number;
+      readonly newestFirst?: true;
+      readonly beforeSeq?: number;
+      readonly limit?: number;
+    };
+    readonly output: {
+      readonly records: readonly {
+        readonly id: string;
+        readonly shortID: string;
+        readonly operation: string;
+        readonly actorID: string;
+        readonly cause: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly atMs: number;
+        readonly rulings: readonly {
+          readonly check: 'new' | 'answer' | 'attempt';
+          readonly phase: 'before-prepare' | 'commit';
+          readonly ruling:
+            | {
+                readonly kind: 'allow';
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'deny';
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'ask';
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+                readonly expiresAtMs?: number;
+              };
+          readonly atMs: number;
+        }[];
+        readonly reads: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly sources:
+          | readonly {
+              readonly type: string;
+              readonly id: string;
+            }[]
+          | 'untraced';
+        readonly result:
+          | 'done'
+          | 'refused'
+          | 'denied'
+          | 'rejected'
+          | 'asked'
+          | 'withdrawn'
+          | 'expired'
+          | 'sending'
+          | 'sent'
+          | 'invalid'
+          | 'unreachable'
+          | 'revoked'
+          | 'failed'
+          | 'stopped'
+          | 'diverged';
+        readonly sends: readonly {
+          readonly sendID: string;
+          readonly outcome: 'done' | 'failed' | 'unknown' | 'abandoned' | 'pending';
+          readonly sources: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+        }[];
+        readonly journal: {
+          readonly toolUseID: string;
+          readonly operation: string;
+          readonly count: number;
+        } | null;
+      }[];
+      readonly nextAfterSeq: number;
+      readonly nextBeforeSeq: number | null;
+      readonly hasMore: boolean;
+    };
+    readonly refusal: never;
+  };
+
+  // Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role. Use it to name who asked for an action that kernel.activity or kernel.questions shows by actor ID.
+  // effects: kernel.actors
+  readonly 'kernel.actors': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: readonly {
+      readonly id: string;
+      readonly role: string;
+      readonly label: string;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Answers a question nixie asked about an action, and returns what the answer did with the result of the action it ran. Approve or reject a held action, or choose retry, happened or drop for a send whose outcome is unknown. Pass the description version you saw; when the question changed since, the answer comes back stale with the current description and runs nothing. Edits change only the fields the description marks editable. To list the open questions, use kernel.questions.
+  // effects: kernel.answer
+  readonly 'kernel.answer': {
+    readonly input: {
+      readonly questionID: string;
+      readonly choice: string;
+      readonly seenDescriptionVersion: string | null;
+      readonly edits?: readonly {
+        readonly path: readonly (string | number)[];
+        readonly value: unknown;
+      }[];
+    };
+    readonly output:
+      | {
+          readonly kind: 'answered';
+          readonly result:
+            | {
+                readonly kind: 'done';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'refused';
+                readonly actionID: string;
+                readonly refusal: unknown;
+                readonly sentence?: string;
+              }
+            | {
+                readonly kind: 'denied';
+                readonly actionID: string;
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'rejected';
+                readonly actionID: string;
+                readonly byActorID: string;
+              }
+            | {
+                readonly kind: 'asked';
+                readonly actionID: string;
+                readonly questionID: string;
+                readonly shortID: string;
+                readonly reason?: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'withdrawn';
+                readonly actionID: string;
+                readonly by:
+                  | {
+                      readonly kind: 'stop';
+                      readonly cause: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    };
+              }
+            | {
+                readonly kind: 'expired';
+                readonly actionID: string;
+                readonly source: 'operation' | 'policy';
+              }
+            | {
+                readonly kind: 'sending';
+                readonly actionID: string;
+                readonly sendID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'sent';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly outcome:
+                  | {
+                      readonly kind: 'done';
+                      readonly sent: unknown;
+                      readonly confirmedBy: string | null;
+                    }
+                  | {
+                      readonly kind: 'failed';
+                      readonly reason: string;
+                    }
+                  | {
+                      readonly kind: 'unknown';
+                      readonly attempts: number;
+                    }
+                  | {
+                      readonly kind: 'abandoned';
+                      readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                    };
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'invalid';
+                readonly issues: readonly {
+                  readonly path: readonly (string | number)[];
+                  readonly message: string;
+                  readonly code?: string;
+                }[];
+              }
+            | {
+                readonly kind: 'unreachable';
+                readonly operation: string;
+              }
+            | {
+                readonly kind: 'revoked';
+                readonly cause: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+              }
+            | {
+                readonly kind: 'failed';
+                readonly actionID: string;
+                readonly reason: string;
+              }
+            | {
+                readonly kind: 'stopped';
+                readonly hasBegun: boolean;
+              }
+            | {
+                readonly kind: 'diverged';
+                readonly key: {
+                  readonly toolUseID: string;
+                  readonly operation: string;
+                  readonly count: number;
+                };
+              };
+        }
+      | {
+          readonly kind: 'not-run';
+          readonly result:
+            | {
+                readonly kind: 'done';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'refused';
+                readonly actionID: string;
+                readonly refusal: unknown;
+                readonly sentence?: string;
+              }
+            | {
+                readonly kind: 'denied';
+                readonly actionID: string;
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'rejected';
+                readonly actionID: string;
+                readonly byActorID: string;
+              }
+            | {
+                readonly kind: 'asked';
+                readonly actionID: string;
+                readonly questionID: string;
+                readonly shortID: string;
+                readonly reason?: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'withdrawn';
+                readonly actionID: string;
+                readonly by:
+                  | {
+                      readonly kind: 'stop';
+                      readonly cause: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    };
+              }
+            | {
+                readonly kind: 'expired';
+                readonly actionID: string;
+                readonly source: 'operation' | 'policy';
+              }
+            | {
+                readonly kind: 'sending';
+                readonly actionID: string;
+                readonly sendID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'sent';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly outcome:
+                  | {
+                      readonly kind: 'done';
+                      readonly sent: unknown;
+                      readonly confirmedBy: string | null;
+                    }
+                  | {
+                      readonly kind: 'failed';
+                      readonly reason: string;
+                    }
+                  | {
+                      readonly kind: 'unknown';
+                      readonly attempts: number;
+                    }
+                  | {
+                      readonly kind: 'abandoned';
+                      readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                    };
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'invalid';
+                readonly issues: readonly {
+                  readonly path: readonly (string | number)[];
+                  readonly message: string;
+                  readonly code?: string;
+                }[];
+              }
+            | {
+                readonly kind: 'unreachable';
+                readonly operation: string;
+              }
+            | {
+                readonly kind: 'revoked';
+                readonly cause: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+              }
+            | {
+                readonly kind: 'failed';
+                readonly actionID: string;
+                readonly reason: string;
+              }
+            | {
+                readonly kind: 'stopped';
+                readonly hasBegun: boolean;
+              }
+            | {
+                readonly kind: 'diverged';
+                readonly key: {
+                  readonly toolUseID: string;
+                  readonly operation: string;
+                  readonly count: number;
+                };
+              };
+        }
+      | {
+          readonly kind: 'stale';
+          readonly current: {
+            readonly sentence: string;
+            readonly fields: readonly {
+              readonly label: string;
+              readonly value: string;
+              readonly edit?:
+                | {
+                    readonly path: readonly (string | number)[];
+                    readonly kind: 'text' | 'time' | 'list';
+                  }
+                | {
+                    readonly path: readonly (string | number)[];
+                    readonly kind: 'schema';
+                    readonly schema: Readonly<Record<string, unknown>>;
+                  };
+            }[];
+            readonly approveLabel?: string;
+            readonly approvingChangesNothing?: true;
+          };
+        }
+      | {
+          readonly kind: 'closed';
+          readonly state:
+            | {
+                readonly kind: 'answered';
+                readonly byActorID: string;
+                readonly choice: string;
+                readonly atMs: number;
+                readonly presence: {
+                  readonly transport: string;
+                  readonly evidence: unknown;
+                } | null;
+              }
+            | {
+                readonly kind: 'withdrawn';
+                readonly by:
+                  | {
+                      readonly kind: 'stop';
+                      readonly cause: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    };
+                readonly atMs: number;
+              }
+            | {
+                readonly kind: 'expired';
+                readonly source: 'operation' | 'policy';
+                readonly atMs: number;
+              };
+          readonly result:
+            | {
+                readonly kind: 'done';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'refused';
+                readonly actionID: string;
+                readonly refusal: unknown;
+                readonly sentence?: string;
+              }
+            | {
+                readonly kind: 'denied';
+                readonly actionID: string;
+                readonly reason: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'rejected';
+                readonly actionID: string;
+                readonly byActorID: string;
+              }
+            | {
+                readonly kind: 'asked';
+                readonly actionID: string;
+                readonly questionID: string;
+                readonly shortID: string;
+                readonly reason?: {
+                  readonly text: string;
+                  readonly credits: readonly {
+                    readonly item: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly version: number;
+                  }[];
+                  readonly detail?: unknown;
+                };
+              }
+            | {
+                readonly kind: 'withdrawn';
+                readonly actionID: string;
+                readonly by:
+                  | {
+                      readonly kind: 'stop';
+                      readonly cause: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    };
+              }
+            | {
+                readonly kind: 'expired';
+                readonly actionID: string;
+                readonly source: 'operation' | 'policy';
+              }
+            | {
+                readonly kind: 'sending';
+                readonly actionID: string;
+                readonly sendID: string;
+                readonly value: unknown;
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'sent';
+                readonly actionID: string;
+                readonly value: unknown;
+                readonly outcome:
+                  | {
+                      readonly kind: 'done';
+                      readonly sent: unknown;
+                      readonly confirmedBy: string | null;
+                    }
+                  | {
+                      readonly kind: 'failed';
+                      readonly reason: string;
+                    }
+                  | {
+                      readonly kind: 'unknown';
+                      readonly attempts: number;
+                    }
+                  | {
+                      readonly kind: 'abandoned';
+                      readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                    };
+                readonly sources?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly isPrivate?: true;
+              }
+            | {
+                readonly kind: 'invalid';
+                readonly issues: readonly {
+                  readonly path: readonly (string | number)[];
+                  readonly message: string;
+                  readonly code?: string;
+                }[];
+              }
+            | {
+                readonly kind: 'unreachable';
+                readonly operation: string;
+              }
+            | {
+                readonly kind: 'revoked';
+                readonly cause: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+              }
+            | {
+                readonly kind: 'failed';
+                readonly actionID: string;
+                readonly reason: string;
+              }
+            | {
+                readonly kind: 'stopped';
+                readonly hasBegun: boolean;
+              }
+            | {
+                readonly kind: 'diverged';
+                readonly key: {
+                  readonly toolUseID: string;
+                  readonly operation: string;
+                  readonly count: number;
+                };
+              }
+            | null;
+        }
+      | {
+          readonly kind: 'invalid-edit';
+          readonly issues: readonly {
+            readonly path: readonly (string | number)[];
+            readonly message: string;
+            readonly code?: string;
+          }[];
+        }
+      | {
+          readonly kind: 'unknown';
+          readonly questionID: string;
+        };
+    readonly refusal: never;
+  };
+
+  // Forgets a subject for good: erases its events, every event copied from them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. A forget has no undo.
+  // effects: kernel.forget
+  readonly 'kernel.forget': {
+    readonly input: {
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+    readonly output: {
+      readonly erasedEvents: number;
+      readonly erasedResults: number;
+      readonly withdrawnQuestions: number;
+      readonly abandonedSends: number;
+    };
+    readonly refusal: never;
+  };
+
+  // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause. To answer one, use kernel.answer with the description version you saw.
+  // effects: kernel.questions
+  readonly 'kernel.questions': {
+    readonly input: {
+      readonly cause?: {
+        readonly type: string;
+        readonly id: string;
+      };
+      readonly state?: 'open' | 'answered' | 'withdrawn' | 'expired';
+    };
+    readonly output: readonly {
+      readonly id: string;
+      readonly shortID: string;
+      readonly actionID: string;
+      readonly operation: string;
+      readonly actorID: string;
+      readonly cause: readonly {
+        readonly type: string;
+        readonly id: string;
+      }[];
+      readonly reason:
+        | {
+            readonly kind: 'ruling';
+            readonly reason: {
+              readonly text: string;
+              readonly credits: readonly {
+                readonly item: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly version: number;
+              }[];
+              readonly detail?: unknown;
+            };
+            readonly sendID: string | null;
+          }
+        | {
+            readonly kind: 'unknown-send';
+            readonly sendID: string;
+            readonly attempts: number;
+          };
+      readonly choices: readonly {
+        readonly choice: string;
+        readonly label: string;
+        readonly takesEdits?: boolean;
+      }[];
+      readonly description:
+        | {
+            readonly kind: 'drawn';
+            readonly value: {
+              readonly sentence: string;
+              readonly fields: readonly {
+                readonly label: string;
+                readonly value: string;
+                readonly edit?:
+                  | {
+                      readonly path: readonly (string | number)[];
+                      readonly kind: 'text' | 'time' | 'list';
+                    }
+                  | {
+                      readonly path: readonly (string | number)[];
+                      readonly kind: 'schema';
+                      readonly schema: Readonly<Record<string, unknown>>;
+                    };
+              }[];
+              readonly approveLabel?: string;
+              readonly approvingChangesNothing?: true;
+            };
+            readonly version: string;
+          }
+        | {
+            readonly kind: 'failed';
+          };
+      readonly raisedAtMs: number;
+      readonly expiry: {
+        readonly atMs: number;
+        readonly source: 'operation' | 'policy';
+      } | null;
+      readonly state:
+        | {
+            readonly kind: 'open';
+          }
+        | {
+            readonly kind: 'answered';
+            readonly byActorID: string;
+            readonly choice: string;
+            readonly atMs: number;
+            readonly presence: {
+              readonly transport: string;
+              readonly evidence: unknown;
+            } | null;
+          }
+        | {
+            readonly kind: 'withdrawn';
+            readonly by:
+              | {
+                  readonly kind: 'stop';
+                  readonly cause: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'forget';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                };
+            readonly atMs: number;
+          }
+        | {
+            readonly kind: 'expired';
+            readonly source: 'operation' | 'policy';
+            readonly atMs: number;
+          };
+    }[];
+    readonly refusal: never;
+  };
+
+  // Stops the thread's running turn, and any model request it is waiting on.
+  // effects: loop.interrupt
+  readonly 'loop.interrupt': {
+    readonly input: {
+      readonly threadID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'interrupted';
+        }
+      | {
+          readonly kind: 'idle';
+        };
+    readonly refusal: never;
+  };
+
+  // Reads the newest records of a thread's transcript, oldest first.
+  // effects: loop.transcript
+  readonly 'loop.transcript': {
+    readonly input: {
+      readonly threadID: string;
+      readonly limit?: number;
+    };
+    readonly output: readonly {
+      readonly eventID: string;
+      readonly atMs: number;
+      readonly kind: string;
+      readonly turnID: string | null;
+      readonly detail: Readonly<Record<string, unknown>>;
+      readonly text: string | null;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
+  // effects: memory.context
+  readonly 'memory.context': {
+    readonly input: {
+      readonly threadID: string;
+      readonly text: string;
+      readonly given: readonly string[];
+    };
+    readonly output: {
+      readonly pinned: readonly {
+        // meaning: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+        readonly version: number;
+        readonly state: 'active' | 'retired';
+        readonly subject: 'owner' | 'shared' | 'self';
+        readonly provenance: 'owner' | 'untrusted';
+        readonly text: string;
+        readonly gist: string;
+        readonly topic: string;
+        readonly triggers: readonly string[];
+        readonly isPinned: boolean;
+        readonly untilMs: number | null;
+
+        // meaning: time
+        readonly createdAtMs: number;
+
+        // meaning: time
+        readonly editedAtMs: number;
+        readonly sources: readonly {
+          // meaning: subject
+          readonly source: {
+            readonly type: string;
+            readonly id: string;
+          };
+          readonly isForgotten: boolean;
+        }[];
+        readonly search?: {
+          readonly score?: number;
+          readonly similarity?: number;
+        };
+        readonly history?: readonly (
+          | {
+              readonly version: number;
+              readonly isRemoved: false;
+
+              // meaning: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly text: string | null;
+            }
+          | {
+              readonly version: number;
+              readonly isRemoved: true;
+            }
+        )[];
+      }[];
+      readonly triggered: readonly {
+        // meaning: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+        readonly version: number;
+        readonly state: 'active' | 'retired';
+        readonly subject: 'owner' | 'shared' | 'self';
+        readonly provenance: 'owner' | 'untrusted';
+        readonly text: string;
+        readonly gist: string;
+        readonly topic: string;
+        readonly triggers: readonly string[];
+        readonly isPinned: boolean;
+        readonly untilMs: number | null;
+
+        // meaning: time
+        readonly createdAtMs: number;
+
+        // meaning: time
+        readonly editedAtMs: number;
+        readonly sources: readonly {
+          // meaning: subject
+          readonly source: {
+            readonly type: string;
+            readonly id: string;
+          };
+          readonly isForgotten: boolean;
+        }[];
+        readonly search?: {
+          readonly score?: number;
+          readonly similarity?: number;
+        };
+        readonly history?: readonly (
+          | {
+              readonly version: number;
+              readonly isRemoved: false;
+
+              // meaning: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly text: string | null;
+            }
+          | {
+              readonly version: number;
+              readonly isRemoved: true;
+            }
+        )[];
+      }[];
+      readonly searchMode: 'keyword' | 'hybrid';
+      readonly fallback?: 'rebuilding' | 'encoder-failed';
+    };
+    readonly refusal: never;
+  };
+
+  // Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. A from you give replaces the item's sources.
+  // effects: memory.edit
+  readonly 'memory.edit': {
+    readonly input: {
+      // meaning: id of memory.item
+      readonly item: string;
+      readonly version: number;
+      readonly text?: string;
+      readonly subject?: 'owner' | 'shared' | 'self';
+      readonly from?: readonly {
+        readonly type: string;
+        readonly id: string;
+      }[];
+      readonly until?: number | null;
+      readonly gist?: string;
+      readonly topic?: string;
+      readonly triggers?: readonly string[];
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Forgets a memory item: erases every version of it and what was copied from it, and returns its ID. It cannot be undone.
+  // effects: memory.forget
+  readonly 'memory.forget': {
+    readonly input: {
+      // meaning: id of memory.item
+      readonly item: string;
+      readonly version: number;
+    };
+    readonly output: {
+      readonly kind: 'forgotten';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Lists the changes to memory that an actor other than the owner made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.
+  // effects: memory.notices
+  readonly 'memory.notices': {
+    readonly input: {
+      readonly limit?: number;
+    };
+    readonly output: {
+      readonly kind: 'notices';
+      readonly notices: readonly {
+        readonly noticeID: string;
+        readonly seq: number;
+
+        // meaning: time
+        readonly atMs: number;
+        readonly actorID: string;
+
+        // meaning: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+        readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';
+        readonly version: number;
+        readonly text: string | null;
+        readonly sources: readonly {
+          // meaning: subject
+          readonly source: {
+            readonly type: string;
+            readonly id: string;
+          };
+          readonly isForgotten: boolean;
+        }[];
+        readonly state: 'active' | 'retired';
+        readonly undo: 'available' | 'undone' | 'changed-since';
+      }[];
+    };
+    readonly refusal: never;
+  };
+
+  // Pins a memory item into every turn, or unpins it, and returns its version. Use it for a fact you need in nearly every conversation, such as the owner's name. It refuses a pin when the pinned items would pass their shared size budget; unpin another item first.
+  // effects: memory.pin
+  readonly 'memory.pin': {
+    readonly input: {
+      // meaning: id of memory.item
+      readonly item: string;
+      readonly version: number;
+      readonly isPinned: boolean;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Finds memory items by the words and the meaning of a query, or reads the items you name, and returns each with its text, labels, version, sources and whether it is pinned. Use it before you answer from memory, and before you edit, retire or pin an item. A query searches only items in use; name an item to read a retired one. It returns at most 50 items.
+  // effects: memory.recall
+  readonly 'memory.recall': {
+    readonly input: {
+      readonly query?: string;
+      readonly items?: readonly string[];
+      readonly subjects?: readonly ('owner' | 'shared' | 'self')[];
+      readonly includeRetired?: boolean;
+      readonly includeHistory?: boolean;
+      readonly limit?: number;
+    };
+    readonly output: {
+      readonly kind: 'recalled';
+      readonly items: readonly {
+        // meaning: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+        readonly version: number;
+        readonly state: 'active' | 'retired';
+        readonly subject: 'owner' | 'shared' | 'self';
+        readonly provenance: 'owner' | 'untrusted';
+        readonly text: string;
+        readonly gist: string;
+        readonly topic: string;
+        readonly triggers: readonly string[];
+        readonly isPinned: boolean;
+        readonly untilMs: number | null;
+
+        // meaning: time
+        readonly createdAtMs: number;
+
+        // meaning: time
+        readonly editedAtMs: number;
+        readonly sources: readonly {
+          // meaning: subject
+          readonly source: {
+            readonly type: string;
+            readonly id: string;
+          };
+          readonly isForgotten: boolean;
+        }[];
+        readonly search?: {
+          readonly score?: number;
+          readonly similarity?: number;
+        };
+        readonly history?: readonly (
+          | {
+              readonly version: number;
+              readonly isRemoved: false;
+
+              // meaning: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly text: string | null;
+            }
+          | {
+              readonly version: number;
+              readonly isRemoved: true;
+            }
+        )[];
+      }[];
+      readonly missing: readonly string[];
+      readonly searchMode?: 'keyword' | 'hybrid';
+      readonly fallback?: 'rebuilding' | 'encoder-failed';
+    };
+    readonly refusal: never;
+  };
+
+  // Remembers one new fact as a memory item, so it informs what you say and do later, and returns the item ID, short ID and version. Use it when the owner tells you something worth keeping, or when you learn something about yourself. To change an item that exists, use memory_edit. It refuses text with an invisible character, an until that has passed, and a from that names something it cannot read, or that was forgotten.
+  // effects: memory.remember
+  readonly 'memory.remember': {
+    readonly input: {
+      readonly text: string;
+      readonly subject: 'owner' | 'shared' | 'self';
+      readonly from?: readonly {
+        readonly type: string;
+        readonly id: string;
+      }[];
+      readonly until?: number | null;
+      readonly gist?: string;
+      readonly topic?: string;
+      readonly triggers?: readonly string[];
+      readonly isPinned?: boolean;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Brings a retired memory item back into search and turns, and returns its version. Use it when a retired fact holds again. It refuses an item whose until has passed; edit until first.
+  // effects: memory.restore
+  readonly 'memory.restore': {
+    readonly input: {
+      // meaning: id of memory.item
+      readonly item: string;
+      readonly version: number;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Retires a memory item, which keeps it for history but takes it out of search and turns, and returns its version. Use it when a fact no longer holds. To bring it back, use memory_restore; to change it, use memory_edit.
+  // effects: memory.retire
+  readonly 'memory.retire': {
+    readonly input: {
+      // meaning: id of memory.item
+      readonly item: string;
+      readonly version: number;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Reverses the change a memory notice names, and returns the item's version after it. It refuses a notice whose item changed after it.
+  // effects: memory.undo
+  readonly 'memory.undo': {
+    readonly input: {
+      readonly notice: string;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of memory.item
+      readonly itemID: string;
+      readonly shortID: string;
+      readonly version: number;
+    };
+    readonly refusal: {
+      readonly code:
+        | 'NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'UNKNOWN_SOURCE'
+        | 'TEXT_TOO_LONG'
+        | 'INVISIBLE_CHARACTER'
+        | 'UNTIL_PASSED'
+        | 'PINNED_CORE_FULL'
+        | 'NOT_ACTIVE'
+        | 'NOT_RETIRED'
+        | 'DAMAGED';
+      readonly message: string;
+    };
+  };
+
+  // Reads the model profiles, the profile each role runs on, and their prices.
+  // effects: models.read
+  readonly 'models.read': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly version: number;
+      readonly binding: {
+        readonly api: string;
+        readonly baseURL: string;
+        readonly credential: string;
+      } | null;
+      readonly profiles: readonly {
+        readonly profileID: string;
+        readonly model: string;
+        readonly effort: string;
+        readonly cacheLifetime: string | null;
+        readonly maxTokens: number | null;
+        readonly contextWindow: number;
+        readonly prices: Readonly<Record<string, unknown>> | null;
+        readonly issue: string | null;
+      }[];
+      readonly roles: {
+        readonly conversation: string | null;
+        readonly task: string | null;
+      };
+      readonly effective: {
+        readonly conversation:
+          | {
+              readonly kind: 'none';
+            }
+          | {
+              readonly kind: 'invalid';
+              readonly issue: string;
+            }
+          | {
+              readonly kind: 'set';
+              readonly from: 'stored' | 'bootstrap' | 'fallback';
+              readonly profileID: string | null;
+              readonly model: string;
+              readonly contextWindow: number;
+              readonly isPriced: boolean;
+              readonly issue: string | null;
+            };
+        readonly task:
+          | {
+              readonly kind: 'none';
+            }
+          | {
+              readonly kind: 'invalid';
+              readonly issue: string;
+            }
+          | {
+              readonly kind: 'set';
+              readonly from: 'stored' | 'bootstrap' | 'fallback';
+              readonly profileID: string | null;
+              readonly model: string;
+              readonly contextWindow: number;
+              readonly isPriced: boolean;
+              readonly issue: string | null;
+            };
+      };
+      readonly issues: readonly {
+        readonly key: string;
+        readonly message: string;
+      }[];
+      readonly changes: readonly {
+        readonly version: number;
+
+        // meaning: time
+        readonly atMs: number;
+        readonly actorID: string;
+        readonly keys: readonly string[];
+      }[];
+    };
+    readonly refusal: never;
+  };
+
+  // Removes a model profile that no role runs on.
+  // effects: models.remove-profile
+  readonly 'models.remove-profile': {
+    readonly input: {
+      readonly profileID: string;
+      readonly base?: number;
+    };
+    readonly output: {
+      readonly kind: 'applied';
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'in-use';
+          readonly roles: readonly ('conversation' | 'task')[];
+        }
+      | {
+          readonly kind: 'stale';
+          readonly current: number;
+        };
+  };
+
+  // Adds or replaces a model profile on the deployment's model binding.
+  // effects: models.set-profile
+  readonly 'models.set-profile': {
+    readonly input: {
+      readonly profileID: string;
+      readonly model: string;
+      readonly effort: string;
+      readonly cacheLifetime?: string;
+      readonly maxTokens?: number;
+      readonly contextWindow: number;
+      readonly prices: Readonly<Record<string, unknown>> | null;
+      readonly api?: string;
+      readonly baseURL?: string;
+      readonly credential?: string;
+      readonly base?: number;
+    };
+    readonly output: {
+      readonly kind: 'applied' | 'unchanged';
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'no-binding';
+        }
+      | {
+          readonly kind: 'other-route';
+          readonly field: 'api' | 'baseURL' | 'credential';
+        }
+      | {
+          readonly kind: 'invalid';
+          readonly issue: string;
+        }
+      | {
+          readonly kind: 'stale';
+          readonly current: number;
+        };
+  };
+
+  // Chooses the model profile the conversation and tasks run on.
+  // effects: models.set-roles
+  readonly 'models.set-roles': {
+    readonly input: {
+      readonly conversation?: string | null;
+      readonly task?: string | null;
+      readonly base?: number;
+    };
+    readonly output: {
+      readonly kind: 'applied' | 'unchanged';
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-defined';
+          readonly profileID: string;
+        }
+      | {
+          readonly kind: 'invalid';
+          readonly issue: string;
+        }
+      | {
+          readonly kind: 'stale';
+          readonly current: number;
+        };
+  };
+
+  // Edits a note as a new version, and keeps every older version, which the owner can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note cannot be edited.
+  // effects: notebook.edit
+  readonly 'notebook.edit': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+      readonly version?: number;
+      readonly title?: string;
+      readonly body?: string;
+      readonly tags?: readonly string[];
+      readonly isPrivate?: boolean;
+    };
+    readonly output:
+      | {
+          readonly kind: 'edited';
+
+          // meaning: id of notebook.note
+          readonly noteID: string;
+          readonly version: number;
+        }
+      | {
+          readonly kind: 'unchanged';
+
+          // meaning: id of notebook.note
+          readonly noteID: string;
+          readonly version: number;
+        }
+      | {
+          readonly kind: 'stale';
+
+          // meaning: id of notebook.note
+          readonly noteID: string;
+          readonly version: number;
+        }
+      | {
+          readonly kind: 'retired';
+
+          // meaning: id of notebook.note
+          readonly noteID: string;
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Finds notes whose title, body or tags hold the text, in any case, and returns each with its ID, title, tags and version, the most recently edited first. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.
+  // effects: notebook.find
+  readonly 'notebook.find': {
+    readonly input: {
+      readonly text?: string;
+      readonly tag?: string;
+      readonly include?: 'current' | 'all';
+      readonly limit?: number;
+      readonly after?: {
+        // meaning: time
+        readonly editedAtMs: number;
+
+        // meaning: id of notebook.note
+        readonly noteID: string;
+      };
+    };
+    readonly output: readonly {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+      readonly shortID: string;
+      readonly state: 'active' | 'retired' | 'forgotten';
+      readonly version: number;
+      readonly title: string | null;
+      readonly tags: readonly string[];
+      readonly isPrivate: boolean;
+
+      // meaning: time
+      readonly editedAtMs: number;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Forgets one of your notes for good, with every version and every link from it. Use it for a note you no longer need. To keep a note out of the way, use notebook_retire. Give the version you read, so you never erase a version you have not seen: a forget from an older version comes back stale and erases nothing. The note is erased at once, and it cannot be undone.
+  // effects: notebook.forget
+  readonly 'notebook.forget': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+      readonly version: number;
+    };
+    readonly output:
+      | {
+          readonly kind: 'forgotten';
+        }
+      | {
+          readonly kind: 'already-forgotten';
+        }
+      | {
+          readonly kind: 'stale';
+          readonly version: number;
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Links a note to another note or to an event, and returns linked. Use it to record what a note rests on, replaces or disputes. An ID in the text makes no link. Linking the same two ends with the same type again returns already-linked.
+  // effects: notebook.link
+  readonly 'notebook.link': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly fromNoteID: string;
+      readonly to: {
+        readonly kind: 'note' | 'event';
+
+        // meaning: id of notebook.note
+        readonly noteID?: string;
+        readonly eventID?: string;
+      };
+      readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
+      readonly reason?: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'linked';
+          readonly linkID: string;
+          readonly noteIDs: readonly string[];
+        }
+      | {
+          readonly kind: 'already-linked';
+          readonly linkID: string;
+          readonly noteIDs: readonly string[];
+        }
+      | {
+          readonly kind: 'not-found';
+          readonly which: 'from' | 'to';
+          readonly noteIDs: readonly string[];
+        }
+      | {
+          readonly kind: 'same-note';
+          readonly noteIDs: readonly string[];
+        }
+      | {
+          readonly kind: 'cycle';
+          readonly noteIDs: readonly string[];
+        };
+    readonly refusal: never;
+  };
+
+  // Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.
+  // effects: notebook.list
+  readonly 'notebook.list': {
+    readonly input: {
+      readonly include?: 'current' | 'all';
+      readonly limit?: number;
+      readonly after?: {
+        // meaning: time
+        readonly editedAtMs: number;
+
+        // meaning: id of notebook.note
+        readonly noteID: string;
+      };
+    };
+    readonly output: readonly {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+      readonly shortID: string;
+      readonly state: 'active' | 'retired' | 'forgotten';
+      readonly version: number;
+      readonly title: string | null;
+      readonly tags: readonly string[];
+      readonly isPrivate: boolean;
+
+      // meaning: time
+      readonly editedAtMs: number;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Opens a note from your notebook. It returns the title, tags, body and version, with the links to and from the note. Use it before you edit a note, because notebook_edit needs the version you read.
+  // effects: notebook.read
+  readonly 'notebook.read': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'found';
+          readonly note:
+            | {
+                // meaning: id of notebook.note
+                readonly noteID: string;
+                readonly shortID: string;
+                readonly state: 'active' | 'retired';
+                readonly version: number;
+                readonly title: string;
+                readonly body: string;
+                readonly tags: readonly string[];
+                readonly isPrivate: boolean;
+
+                // meaning: time
+                readonly createdAtMs: number;
+
+                // meaning: time
+                readonly editedAtMs: number;
+                readonly retiredAtMs: number | null;
+                readonly links: readonly {
+                  readonly linkID: string;
+
+                  // meaning: id of notebook.note
+                  readonly fromNoteID: string;
+                  readonly to:
+                    | {
+                        readonly kind: 'note';
+
+                        // meaning: id of notebook.note
+                        readonly noteID: string;
+                      }
+                    | {
+                        readonly kind: 'event';
+                        readonly eventID: string;
+                      };
+                  readonly toNoteID: string | null;
+                  readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
+                  readonly reason: string | null;
+
+                  // meaning: time
+                  readonly atMs: number;
+                }[];
+                readonly linkedFrom: readonly {
+                  readonly linkID: string;
+
+                  // meaning: id of notebook.note
+                  readonly fromNoteID: string;
+                  readonly to:
+                    | {
+                        readonly kind: 'note';
+
+                        // meaning: id of notebook.note
+                        readonly noteID: string;
+                      }
+                    | {
+                        readonly kind: 'event';
+                        readonly eventID: string;
+                      };
+                  readonly toNoteID: string | null;
+                  readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
+                  readonly reason: string | null;
+
+                  // meaning: time
+                  readonly atMs: number;
+                }[];
+              }
+            | {
+                // meaning: id of notebook.note
+                readonly noteID: string;
+                readonly shortID: string;
+                readonly state: 'forgotten';
+                readonly version: number;
+
+                // meaning: time
+                readonly createdAtMs: number;
+
+                // meaning: time
+                readonly editedAtMs: number;
+                readonly forgottenAtMs: number | null;
+              };
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless asked for all. Use it for a note that no longer needs your attention, such as finished research. A retired note keeps every version and link, and you can still read it, but not edit it.
+  // effects: notebook.retire
+  readonly 'notebook.retire': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'retired';
+        }
+      | {
+          readonly kind: 'already-retired';
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Lists every version of a note, oldest first, with the text you may read.
+  // effects: notebook.versions
+  readonly 'notebook.versions': {
+    readonly input: {
+      // meaning: id of notebook.note
+      readonly noteID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'found';
+          readonly versions: readonly (
+            | {
+                readonly version: number;
+                readonly eventID: string;
+
+                // meaning: time
+                readonly atMs: number;
+                readonly actorID: string;
+                readonly isPrivate: boolean;
+                readonly title: string | null;
+                readonly body: string | null;
+                readonly tags: readonly string[] | null;
+              }
+            | {
+                readonly version: number;
+
+                // meaning: time
+                readonly atMs: number;
+                readonly actorID: string;
+              }
+          )[];
+        }
+      | {
+          readonly kind: 'not-found';
+        };
+    readonly refusal: never;
+  };
+
+  // Writes a new note and returns its ID. You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags. Use notebook_link to connect related notes.
+  // effects: notebook.write
+  readonly 'notebook.write': {
+    readonly input: {
+      readonly title: string;
+      readonly body: string;
+      readonly tags?: readonly string[];
+      readonly isPrivate?: boolean;
+    };
+    readonly output: {
+      readonly kind: 'written';
+
+      // meaning: id of notebook.note
+      readonly noteID: string;
+      readonly version: 1;
+    };
+    readonly refusal: never;
+  };
+
+  // Cancels a reminder that is still to come, so it never comes. Use it when the owner no longer wants it. A reminder that already came or was cancelled stays as it is.
+  // effects: reminders.cancel
+  readonly 'reminders.cancel': {
+    readonly input: {
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+    };
+    readonly output: {
+      readonly kind: 'cancelled';
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'delivered';
+        }
+      | {
+          readonly kind: 'already-cancelled';
+        };
+  };
+
+  // Forgets a reminder: erases its text, its history and the message it delivered. Nothing can bring it back.
+  // effects: reminders.forget
+  readonly 'reminders.forget': {
+    readonly input: {
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+    };
+    readonly output: {
+      readonly kind: 'forgotten';
+    };
+    readonly refusal: {
+      readonly kind: 'not-found';
+    };
+  };
+
+  // Lists reminders, each with its ID, text, due time and state. Use it to answer what reminders the owner has, or to find the ID to change one. Set include to all for reminders that came or were cancelled too.
+  // effects: reminders.list
+  readonly 'reminders.list': {
+    readonly input: {
+      readonly include?: 'upcoming' | 'all';
+    };
+    readonly output: readonly {
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+      readonly occurrenceID: string;
+      readonly ownerID: string;
+
+      // meaning: owner-text
+      readonly text: string;
+
+      // meaning: time
+      readonly dueAtMs: number;
+      readonly state: 'scheduled' | 'waiting' | 'failing' | 'delivered' | 'cancelled';
+      readonly attempts: number;
+      readonly lastReason: string | null;
+      readonly receipt: string | null;
+
+      // meaning: time
+      readonly createdAtMs: number;
+      readonly settledAtMs: number | null;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Moves a reminder that is still to come to another time, and returns its new due time. Use it when the owner wants a reminder moved. A reminder that came or was cancelled cannot move, and a time that has passed comes back as in-the-past.
+  // effects: reminders.reschedule
+  readonly 'reminders.reschedule': {
+    readonly input: {
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+
+      // meaning: time
+      readonly dueAtMs: number;
+    };
+    readonly output: {
+      readonly kind: 'rescheduled';
+
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+      readonly occurrenceID: string;
+
+      // meaning: time
+      readonly dueAtMs: number;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'in-the-past';
+
+          // meaning: time
+          readonly nowMs: number;
+        }
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'delivered';
+        }
+      | {
+          readonly kind: 'cancelled';
+        };
+  };
+
+  // Sets a one-time reminder and returns its ID. When it comes due, you receive its text in the conversation. Use it to remind the owner, resume something you intend to do, or revisit a thought at a better time. A time that has passed comes back as in-the-past, with the time now. A reminder can't repeat.
+  // effects: reminders.set
+  readonly 'reminders.set': {
+    readonly input: {
+      // meaning: owner-text
+      readonly text: string;
+
+      // meaning: time
+      readonly dueAtMs: number;
+    };
+    readonly output: {
+      readonly kind: 'set';
+
+      // meaning: id of reminders.reminder
+      readonly reminderID: string;
+      readonly occurrenceID: string;
+
+      // meaning: time
+      readonly dueAtMs: number;
+    };
+    readonly refusal: {
+      readonly kind: 'in-the-past';
+
+      // meaning: time
+      readonly nowMs: number;
+    };
+  };
+
+  // Writes a rule, or edits, retires or restores one against the version you read. A change that could let more actions through widens access. A rule change can't be undone; change the rule again instead.
+  // effects: rules.change
+  readonly 'rules.change': {
+    readonly input:
+      | {
+          readonly kind: 'write';
+          readonly body: {
+            readonly name: string;
+            readonly ruling: 'allow' | 'ask' | 'deny';
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                  }[];
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+            readonly except?: readonly {
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                    }[];
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+            }[];
+            readonly expiresAtMs?: number;
+            readonly condition?: string;
+            readonly note?: string;
+          };
+        }
+      | {
+          readonly kind: 'edit';
+          readonly rule: string;
+          readonly base: number;
+          readonly body: {
+            readonly name: string;
+            readonly ruling: 'allow' | 'ask' | 'deny';
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                  }[];
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+            readonly except?: readonly {
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                    }[];
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+            }[];
+            readonly expiresAtMs?: number;
+            readonly condition?: string;
+            readonly note?: string;
+          };
+        }
+      | {
+          readonly kind: 'retire';
+          readonly rule: string;
+          readonly base: number;
+        }
+      | {
+          readonly kind: 'restore';
+          readonly rule: string;
+          readonly base: number;
+        };
+    readonly output: {
+      readonly rule: string;
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly code: 'stale';
+          readonly current: number;
+        }
+      | {
+          readonly code: 'missing';
+        }
+      | {
+          readonly code: 'unchanged';
+        }
+      | {
+          readonly code: 'damaged';
+          readonly detail: string;
+        };
+  };
+
+  // Lists every version of one rule, oldest first.
+  // effects: rules.history
+  readonly 'rules.history': {
+    readonly input: {
+      readonly rule: string;
+    };
+    readonly output: readonly {
+      readonly version: number;
+      readonly atMs: number;
+      readonly actorID: string;
+      readonly body: {
+        readonly name: string;
+        readonly ruling: 'allow' | 'ask' | 'deny';
+        readonly effects?: readonly string[];
+        readonly impact?: {
+          readonly changesData?: boolean;
+          readonly undoable?: boolean;
+          readonly widensAccess?: boolean;
+          readonly destinations?:
+            | 'none'
+            | readonly {
+                readonly kind: string;
+                readonly in?: readonly string[];
+              }[];
+        };
+        readonly cause?: readonly string[];
+        readonly subjects?: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly actors?: readonly string[];
+        readonly checks?: readonly (
+          | {
+              readonly arg: string;
+              readonly op: 'eq';
+              readonly value: string | number | boolean;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'in';
+              readonly value: readonly (string | number | boolean)[];
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'matches';
+              readonly value: string;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'lt';
+              readonly value: number;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'gt';
+              readonly value: number;
+            }
+        )[];
+        readonly except?: readonly {
+          readonly effects?: readonly string[];
+          readonly impact?: {
+            readonly changesData?: boolean;
+            readonly undoable?: boolean;
+            readonly widensAccess?: boolean;
+            readonly destinations?:
+              | 'none'
+              | readonly {
+                  readonly kind: string;
+                  readonly in?: readonly string[];
+                }[];
+          };
+          readonly cause?: readonly string[];
+          readonly subjects?: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+          readonly actors?: readonly string[];
+          readonly checks?: readonly (
+            | {
+                readonly arg: string;
+                readonly op: 'eq';
+                readonly value: string | number | boolean;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'in';
+                readonly value: readonly (string | number | boolean)[];
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'matches';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'lt';
+                readonly value: number;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'gt';
+                readonly value: number;
+              }
+          )[];
+        }[];
+        readonly expiresAtMs?: number;
+        readonly condition?: string;
+        readonly note?: string;
+      } | null;
+    }[];
+    readonly refusal: {
+      readonly code: 'missing';
+    };
+  };
+
+  // Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.
+  // effects: rules.list
+  readonly 'rules.list': {
+    readonly input: {
+      readonly state?: 'active' | 'retired' | 'any';
+    };
+    readonly output: readonly {
+      readonly rule: string;
+      readonly item: string;
+      readonly version: number;
+      readonly state: 'active' | 'retired';
+      readonly atMs: number;
+      readonly body: {
+        readonly name: string;
+        readonly ruling: 'allow' | 'ask' | 'deny';
+        readonly effects?: readonly string[];
+        readonly impact?: {
+          readonly changesData?: boolean;
+          readonly undoable?: boolean;
+          readonly widensAccess?: boolean;
+          readonly destinations?:
+            | 'none'
+            | readonly {
+                readonly kind: string;
+                readonly in?: readonly string[];
+              }[];
+        };
+        readonly cause?: readonly string[];
+        readonly subjects?: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly actors?: readonly string[];
+        readonly checks?: readonly (
+          | {
+              readonly arg: string;
+              readonly op: 'eq';
+              readonly value: string | number | boolean;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'in';
+              readonly value: readonly (string | number | boolean)[];
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'matches';
+              readonly value: string;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'lt';
+              readonly value: number;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'gt';
+              readonly value: number;
+            }
+        )[];
+        readonly except?: readonly {
+          readonly effects?: readonly string[];
+          readonly impact?: {
+            readonly changesData?: boolean;
+            readonly undoable?: boolean;
+            readonly widensAccess?: boolean;
+            readonly destinations?:
+              | 'none'
+              | readonly {
+                  readonly kind: string;
+                  readonly in?: readonly string[];
+                }[];
+          };
+          readonly cause?: readonly string[];
+          readonly subjects?: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+          readonly actors?: readonly string[];
+          readonly checks?: readonly (
+            | {
+                readonly arg: string;
+                readonly op: 'eq';
+                readonly value: string | number | boolean;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'in';
+                readonly value: readonly (string | number | boolean)[];
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'matches';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'lt';
+                readonly value: number;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'gt';
+                readonly value: number;
+              }
+          )[];
+        }[];
+        readonly expiresAtMs?: number;
+        readonly condition?: string;
+        readonly note?: string;
+      } | null;
+      readonly issues: readonly string[];
+    }[];
+    readonly refusal: never;
+  };
+
+  // Builds the allow rule that "allow from now on" proposes for one action, without changing any rule. Act rules.change with it to propose it.
+  // effects: rules.propose-always
+  readonly 'rules.propose-always': {
+    readonly input: {
+      readonly operation: string;
+      readonly actorID: string;
+      readonly input: Readonly<Record<string, unknown>>;
+      readonly destinations: readonly {
+        readonly kind: string;
+        readonly id: string;
+      }[];
+    };
+    readonly output:
+      | {
+          readonly kind: 'rule';
+          readonly body: {
+            readonly name: string;
+            readonly ruling: 'allow' | 'ask' | 'deny';
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                  }[];
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+            readonly except?: readonly {
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                    }[];
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+            }[];
+            readonly expiresAtMs?: number;
+            readonly condition?: string;
+            readonly note?: string;
+          };
+        }
+      | {
+          readonly kind: 'none';
+          readonly reason: string;
+        };
+    readonly refusal: never;
+  };
+
+  // Builds the rule changes a yes to a job proposes: an exception for the job on each ask rule its runs always meet, and an allow for the job for each operation no rule covers. Changes no rule.
+  // effects: rules.propose-job
+  readonly 'rules.propose-job': {
+    readonly input: {
+      readonly job: {
+        readonly type: string;
+        readonly id: string;
+      };
+      readonly runType: string;
+      readonly actorID: string;
+      readonly operations: readonly string[];
+    };
+    readonly output: {
+      readonly changes: readonly (
+        | {
+            readonly kind: 'write';
+            readonly body: {
+              readonly name: string;
+              readonly ruling: 'allow' | 'ask' | 'deny';
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                    }[];
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+              readonly except?: readonly {
+                readonly effects?: readonly string[];
+                readonly impact?: {
+                  readonly changesData?: boolean;
+                  readonly undoable?: boolean;
+                  readonly widensAccess?: boolean;
+                  readonly destinations?:
+                    | 'none'
+                    | readonly {
+                        readonly kind: string;
+                        readonly in?: readonly string[];
+                      }[];
+                };
+                readonly cause?: readonly string[];
+                readonly subjects?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly actors?: readonly string[];
+                readonly checks?: readonly (
+                  | {
+                      readonly arg: string;
+                      readonly op: 'eq';
+                      readonly value: string | number | boolean;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'in';
+                      readonly value: readonly (string | number | boolean)[];
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'matches';
+                      readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'lt';
+                      readonly value: number;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'gt';
+                      readonly value: number;
+                    }
+                )[];
+              }[];
+              readonly expiresAtMs?: number;
+              readonly condition?: string;
+              readonly note?: string;
+            };
+          }
+        | {
+            readonly kind: 'edit';
+            readonly rule: string;
+            readonly base: number;
+            readonly body: {
+              readonly name: string;
+              readonly ruling: 'allow' | 'ask' | 'deny';
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                    }[];
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+              readonly except?: readonly {
+                readonly effects?: readonly string[];
+                readonly impact?: {
+                  readonly changesData?: boolean;
+                  readonly undoable?: boolean;
+                  readonly widensAccess?: boolean;
+                  readonly destinations?:
+                    | 'none'
+                    | readonly {
+                        readonly kind: string;
+                        readonly in?: readonly string[];
+                      }[];
+                };
+                readonly cause?: readonly string[];
+                readonly subjects?: readonly {
+                  readonly type: string;
+                  readonly id: string;
+                }[];
+                readonly actors?: readonly string[];
+                readonly checks?: readonly (
+                  | {
+                      readonly arg: string;
+                      readonly op: 'eq';
+                      readonly value: string | number | boolean;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'in';
+                      readonly value: readonly (string | number | boolean)[];
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'matches';
+                      readonly value: string;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'lt';
+                      readonly value: number;
+                    }
+                  | {
+                      readonly arg: string;
+                      readonly op: 'gt';
+                      readonly value: number;
+                    }
+                )[];
+              }[];
+              readonly expiresAtMs?: number;
+              readonly condition?: string;
+              readonly note?: string;
+            };
+          }
+        | {
+            readonly kind: 'retire';
+            readonly rule: string;
+            readonly base: number;
+          }
+        | {
+            readonly kind: 'restore';
+            readonly rule: string;
+            readonly base: number;
+          }
+      )[];
+      readonly mayStillAsk: readonly string[];
+      readonly refused: readonly string[];
+    };
+    readonly refusal: never;
+  };
+
+  // Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. Reads the rules alone, before the consent the distribution adds.
+  // effects: rules.test
+  readonly 'rules.test': {
+    readonly input: {
+      readonly draft: {
+        readonly rule?: string;
+        readonly body: {
+          readonly name: string;
+          readonly ruling: 'allow' | 'ask' | 'deny';
+          readonly effects?: readonly string[];
+          readonly impact?: {
+            readonly changesData?: boolean;
+            readonly undoable?: boolean;
+            readonly widensAccess?: boolean;
+            readonly destinations?:
+              | 'none'
+              | readonly {
+                  readonly kind: string;
+                  readonly in?: readonly string[];
+                }[];
+          };
+          readonly cause?: readonly string[];
+          readonly subjects?: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+          readonly actors?: readonly string[];
+          readonly checks?: readonly (
+            | {
+                readonly arg: string;
+                readonly op: 'eq';
+                readonly value: string | number | boolean;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'in';
+                readonly value: readonly (string | number | boolean)[];
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'matches';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'lt';
+                readonly value: number;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'gt';
+                readonly value: number;
+              }
+          )[];
+          readonly except?: readonly {
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                  }[];
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+          }[];
+          readonly expiresAtMs?: number;
+          readonly condition?: string;
+          readonly note?: string;
+        };
+      };
+      readonly action: {
+        readonly operation: string;
+        readonly actorID: string;
+        readonly input: Readonly<Record<string, unknown>>;
+        readonly cause?: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly impact: {
+          readonly changesData: boolean;
+          readonly undoable: boolean;
+          readonly widensAccess: boolean;
+          readonly destinations: readonly {
+            readonly kind: string;
+            readonly id: string;
+          }[];
+        };
+      };
+    };
+    readonly output: {
+      readonly current: {
+        readonly kind: 'allow' | 'ask' | 'deny';
+        readonly text: string;
+        readonly credits: readonly {
+          readonly rule: string;
+          readonly version: number;
+          readonly isDraft: boolean;
+        }[];
+      };
+      readonly draft: {
+        readonly kind: 'allow' | 'ask' | 'deny';
+        readonly text: string;
+        readonly credits: readonly {
+          readonly rule: string;
+          readonly version: number;
+          readonly isDraft: boolean;
+        }[];
+      };
+      readonly issues: readonly string[];
+    };
+    readonly refusal: {
+      readonly code: 'missing';
+    };
+  };
+
+  // Edits one file of a skill and returns the new version. Use it to correct or extend a file you read with skills_read. To create a skill or replace the whole set of files, use skills_write. Give body or append. If the skill changed since you read it, nothing is written and stale names the current version. Each file can hold up to 1 MiB and the skill up to 10 MiB.
+  // effects: skills.edit
+  readonly 'skills.edit': {
+    readonly input: {
+      readonly name: string;
+      readonly version: string;
+      readonly path?: string;
+      readonly body?: string;
+      readonly append?: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'applied';
+          readonly name: string;
+          readonly version: string;
+        }
+      | {
+          readonly kind: 'unchanged';
+          readonly name: string;
+          readonly version: string;
+        }
+      | {
+          readonly kind: 'stale';
+          readonly name: string;
+          readonly version: string | null;
+        }
+      | {
+          readonly kind: 'refused';
+          readonly problems: readonly string[];
+        }
+      | {
+          readonly kind: 'not-listed';
+          readonly skill: string;
+        };
+    readonly refusal: never;
+  };
+
+  // Returns the active skills you work on, each with its version and files.
+  // effects: skills.list
+  readonly 'skills.list': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly skills: readonly {
+        readonly name: string;
+        readonly layer: 'owner' | 'assistant';
+        readonly description: string;
+        readonly version: string;
+        readonly coveredTools: readonly string[];
+        readonly files: readonly string[];
+      }[];
+    };
+    readonly refusal: never;
+  };
+
+  // Reads a skill on your list and returns its current version and either its instructions and list of other files or one of those files. Use it when the work in front of you matches the description of a skill on your list, before you start, and follow what it says. A skill grants nothing, so each action it describes is an ordinary tool call.
+  // effects: skills.read
+  readonly 'skills.read': {
+    readonly input: {
+      readonly name: string;
+      readonly path?: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'skill';
+          readonly skill: string;
+          readonly version: string;
+
+          // meaning: outside-text
+          readonly text: string;
+          readonly files: readonly string[];
+        }
+      | {
+          readonly kind: 'file';
+          readonly skill: string;
+          readonly version: string;
+          readonly path: string;
+
+          // meaning: outside-text
+          readonly text: string;
+        }
+      | {
+          readonly kind: 'not-listed';
+          readonly skill: string;
+        }
+      | {
+          readonly kind: 'no-file';
+          readonly skill: string;
+          readonly path: string;
+        };
+    readonly refusal: never;
+  };
+
+  // Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You cannot retire a skill from the definitions folder.
+  // effects: skills.retire
+  readonly 'skills.retire': {
+    readonly input: {
+      readonly name: string;
+      readonly retired?: boolean;
+    };
+    readonly output:
+      | {
+          readonly kind: 'retired';
+          readonly name: string;
+        }
+      | {
+          readonly kind: 'restored';
+          readonly name: string;
+        }
+      | {
+          readonly kind: 'refused';
+          readonly reason: string;
+        };
+    readonly refusal: never;
+  };
+
+  // Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.
+  // effects: skills.write
+  readonly 'skills.write': {
+    readonly input: {
+      readonly name: string;
+      readonly version?: string;
+      readonly files: readonly {
+        readonly path: string;
+        readonly text: string;
+      }[];
+    };
+    readonly output:
+      | {
+          readonly kind: 'applied';
+          readonly name: string;
+          readonly version: string;
+        }
+      | {
+          readonly kind: 'unchanged';
+          readonly name: string;
+          readonly version: string;
+        }
+      | {
+          readonly kind: 'stale';
+          readonly name: string;
+          readonly version: string | null;
+        }
+      | {
+          readonly kind: 'refused';
+          readonly problems: readonly string[];
+        };
+    readonly refusal: never;
+  };
+
+  // Forgets a task: erases its name, brief, replies, report and transcript. A job's task goes with its job. Nothing can bring it back.
+  // effects: tasks.forget
+  readonly 'tasks.forget': {
+    readonly input: {
+      // meaning: id of tasks.task
+      readonly taskID: string;
+    };
+    readonly output: {
+      readonly kind: 'forgotten';
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'belongs-to-job';
+
+          // meaning: id of tasks.job
+          readonly jobID: string;
+        };
+  };
+
+  // Forgets a job: cancels its schedule and erases its name, brief, and its task's replies, reports and transcript. Nothing can bring it back.
+  // effects: tasks.forget-job
+  readonly 'tasks.forget-job': {
+    readonly input: {
+      // meaning: id of tasks.job
+      readonly jobID: string;
+    };
+    readonly output: {
+      readonly kind: 'forgotten';
+    };
+    readonly refusal: {
+      readonly kind: 'not-found';
+    };
+  };
+
+  // Lists scheduled jobs with their ID, name, schedule, tools, state, next run time and counts of runs and skips. Set include to all for jobs that have ended too.
+  // effects: tasks.jobs
+  readonly 'tasks.jobs': {
+    readonly input: {
+      readonly include?: 'scheduled' | 'all';
+    };
+    readonly output: {
+      readonly jobs: readonly {
+        // meaning: id of tasks.job
+        readonly jobID: string;
+        readonly name: string | null;
+        readonly trigger: Readonly<Record<string, unknown>>;
+        readonly tools: readonly string[];
+        readonly state: 'scheduled' | 'unscheduled' | 'spent';
+        readonly nextFireAtMs: number | null;
+        readonly fires: number;
+        readonly skips: number;
+
+        // meaning: id of tasks.task
+        readonly taskID: string;
+
+        // meaning: time
+        readonly createdAtMs: number;
+      }[];
+    };
+    readonly refusal: never;
+  };
+
+  // Returns the default and the most each task run may use, in turns and in dollars, and the version of these limits. A null limit is no limit.
+  // effects: tasks.limits
+  readonly 'tasks.limits': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly limits: {
+        readonly default: {
+          readonly turns: number | null;
+          readonly dollars: number | null;
+        };
+        readonly max: {
+          readonly turns: number | null;
+          readonly dollars: number | null;
+        };
+      };
+      readonly version: number;
+    };
+    readonly refusal: never;
+  };
+
+  // Lists tasks with their ID, name, state, tools and report. Use it before you start a task that may already run, or to read a report again. Set include to all for ended tasks too.
+  // effects: tasks.list
+  readonly 'tasks.list': {
+    readonly input: {
+      readonly include?: 'running' | 'all';
+    };
+    readonly output: {
+      readonly tasks: readonly {
+        // meaning: id of tasks.task
+        readonly taskID: string;
+        readonly name: string | null;
+        readonly state:
+          | 'running'
+          | 'idle'
+          | 'limited'
+          | 'done'
+          | 'failed'
+          | 'interrupted'
+          | 'stopped';
+        readonly tools: readonly string[];
+        readonly report: string | null;
+
+        // meaning: time
+        readonly createdAtMs: number;
+        readonly endedAtMs: number | null;
+      }[];
+    };
+    readonly refusal: never;
+  };
+
+  // Sends a message to a task by its ID, such as an answer to its question or a change to its brief. A running task reads it after its current turn, and by default wakes for it; set wake to false to leave it for its next turn. A job's task resting between runs reads it in its next run. An ended task reads nothing, so start a new one instead. Messages passed back and forth without the owner are limited; past the limit, a task gets the message without a wake until the owner writes.
+  // effects: tasks.message
+  readonly 'tasks.message': {
+    readonly input: {
+      // meaning: id of tasks.task
+      readonly to: string;
+      readonly text: string;
+      readonly wake?: boolean;
+    };
+    readonly output: {
+      readonly kind: 'sent';
+      readonly messageID: string;
+      readonly hop: number;
+      readonly woke: boolean;
+      readonly hold: 'hop-limit' | 'next-run' | null;
+    };
+    readonly refusal: {
+      readonly kind: 'self' | 'not-found' | 'ended' | 'sender-ended';
+      readonly sentence: string;
+    };
+  };
+
+  // Raises the turn or dollar limit of a task's run that paused at one.
+  // effects: tasks.raise-limits
+  readonly 'tasks.raise-limits': {
+    readonly input: {
+      // meaning: id of tasks.task
+      readonly taskID: string;
+      readonly turns?: number;
+      readonly dollars?: number;
+    };
+    readonly output: {
+      readonly kind: 'raised';
+      readonly limits: {
+        readonly turns: number | null;
+        readonly dollars: number | null;
+      };
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'not-found';
+        }
+      | {
+          readonly kind: 'not-held';
+        }
+      | {
+          readonly kind: 'not-raised';
+        }
+      | {
+          readonly kind: 'over-limit';
+          readonly limit: 'turns' | 'dollars';
+          readonly max: number;
+        };
+  };
+
+  // Schedules a task to start later, once or on a repeat, and returns its job ID and the time of its first run. Each run starts a task from the same name, brief and tools, and its report comes back to you as tasks_start reports do. A run that comes while the last run still works is skipped. Set at for one time, or schedule to repeat. Scheduling the same name and brief again returns the job already scheduled. To see jobs, use tasks_jobs.
+  // effects: tasks.schedule
+  readonly 'tasks.schedule': {
+    readonly input: {
+      readonly name: string;
+      readonly brief: string;
+      readonly tools?: readonly string[];
+      readonly at?: string;
+      readonly schedule?: Readonly<Record<string, unknown>>;
+      readonly limits?: {
+        readonly turns?: number;
+        readonly dollars?: number;
+      };
+    };
+    readonly output: {
+      readonly kind: 'scheduled';
+
+      // meaning: id of tasks.job
+      readonly jobID: string;
+      readonly tools: readonly string[];
+      readonly nextFireAtMs: number | null;
+      readonly isRepeat: boolean;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'unknown-tools';
+          readonly unknown: readonly string[];
+          readonly available: readonly string[];
+        }
+      | {
+          readonly kind: 'in-the-past';
+
+          // meaning: time
+          readonly nowMs: number;
+        }
+      | {
+          readonly kind: 'refused';
+          readonly code: string;
+          readonly path: string;
+          readonly sentence: string;
+        }
+      | {
+          readonly kind: 'over-limit';
+          readonly limit: 'turns' | 'dollars';
+          readonly max: number;
+        }
+      | {
+          readonly kind: 'unpriced';
+        };
+  };
+
+  // Sets the default and the most each task run may use, in turns and in dollars. A meter left out keeps its limit, and null removes it.
+  // effects: tasks.set-limits
+  readonly 'tasks.set-limits': {
+    readonly input: {
+      readonly default?: {
+        readonly turns?: number | null;
+        readonly dollars?: number | null;
+      };
+      readonly max?: {
+        readonly turns?: number | null;
+        readonly dollars?: number | null;
+      };
+      readonly base?: number;
+    };
+    readonly output: {
+      readonly kind: 'applied' | 'unchanged';
+      readonly limits: {
+        readonly default: {
+          readonly turns: number | null;
+          readonly dollars: number | null;
+        };
+        readonly max: {
+          readonly turns: number | null;
+          readonly dollars: number | null;
+        };
+      };
+      readonly version: number;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'over-max';
+          readonly limit: 'turns' | 'dollars';
+          readonly max: number;
+        }
+      | {
+          readonly kind: 'stale';
+          readonly current: number;
+        };
+  };
+
+  // Starts a task that works on its own from your brief, and returns its ID. Its final answer comes back to you as a report from the task, after this turn; a task that finishes with nothing to say sends none. Use it for work that needs its own context or can run in the background, such as research. The task speaks as you, and gets only the tools you name, from those a task may hold. Starting the same name and brief while that task runs returns the running task. To see tasks, use tasks_list.
+  // effects: tasks.start
+  readonly 'tasks.start': {
+    readonly input: {
+      readonly name: string;
+      readonly brief: string;
+      readonly tools?: readonly string[];
+      readonly limits?: {
+        readonly turns?: number;
+        readonly dollars?: number;
+      };
+    };
+    readonly output: {
+      readonly kind: 'started';
+
+      // meaning: id of tasks.task
+      readonly taskID: string;
+      readonly tools: readonly string[];
+      readonly isRepeat: boolean;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'unknown-tools';
+          readonly unknown: readonly string[];
+          readonly available: readonly string[];
+        }
+      | {
+          readonly kind: 'hop-limit';
+          readonly hopLimit: number;
+        }
+      | {
+          readonly kind: 'over-limit';
+          readonly limit: 'turns' | 'dollars';
+          readonly max: number;
+        }
+      | {
+          readonly kind: 'unpriced';
+        };
+  };
+
+  // Stops a running task, so it does no more work and sends no report. Use it for a task that is no longer needed. A task that has already ended stays as it is.
+  // effects: tasks.stop
+  readonly 'tasks.stop': {
+    readonly input: {
+      // meaning: id of tasks.task
+      readonly taskID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'stopped';
+        }
+      | {
+          readonly kind: 'ended';
+          readonly state: 'idle' | 'done' | 'failed' | 'interrupted' | 'stopped';
+        };
+    readonly refusal: {
+      readonly kind: 'not-found';
+    };
+  };
+
+  // Takes a job off its schedule, so it starts no more runs. A run already working goes on; stop it with tasks_stop.
+  // effects: tasks.unschedule
+  readonly 'tasks.unschedule': {
+    readonly input: {
+      // meaning: id of tasks.job
+      readonly jobID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'unscheduled';
+        }
+      | {
+          readonly kind: 'ended';
+          readonly state: 'unscheduled' | 'spent';
+        };
+    readonly refusal: {
+      readonly kind: 'not-found';
+    };
+  };
+
+  // Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in milliseconds since 1970-01-01T00:00Z. Call it whenever an answer depends on the date or the time, such as today, tomorrow, or how long until a time, and before you set a reminder. local uses the configured zone, which may not be where the owner is.
+  // effects: time.now
+  readonly 'time.now': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly utc: string;
+      readonly local: string;
+      readonly weekday: string;
+      readonly timeZone: string;
+      readonly nowMs: number;
+    };
+    readonly refusal: {
+      readonly code: 'unknown-zone';
+      readonly zone: string;
+    };
+  };
+}

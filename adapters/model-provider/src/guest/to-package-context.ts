@@ -1,9 +1,9 @@
 import type { AssistantMessage, Context, Message } from '@earendil-works/pi-ai';
 import { match } from 'ts-pattern';
-import type { AnswerBlock, AnswerMessage, ProviderMessage, ProviderRequest } from '../types.ts';
+import type { AnswerBlock, AnswerMessage, ModelMessage, ModelRequest } from '../types.ts';
 
 // Every timestamp is 0, so the same request gives the same body.
-export function toPackageContext(request: ProviderRequest): Context {
+export function toPackageContext(request: ModelRequest): Context {
   return {
     systemPrompt: request.system,
     messages: request.messages.map((message) => toPackageMessage(message)),
@@ -15,7 +15,7 @@ export function toPackageContext(request: ProviderRequest): Context {
   };
 }
 
-function toPackageMessage(message: ProviderMessage): Message {
+function toPackageMessage(message: ModelMessage): Message {
   return match(message)
     .returnType<Message>()
     .with({ role: 'assistant' }, (answer) => toAssistantMessage(answer))

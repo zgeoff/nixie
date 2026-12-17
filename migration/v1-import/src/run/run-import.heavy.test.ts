@@ -11,13 +11,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { install } from '@heynixie/core';
 import { openLocalKeyRing } from '@heynixie/events';
-import { openSqliteStore } from '@heynixie/store-sqlite';
-import { systemClock } from '@zgeoff/std';
+import { readInstallation, startHost } from '@heynixie/kernel';
+import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
-import { readInstallationState } from '../test-utils/read-installation-state.ts';
+import { openTargetStore } from '../test-utils/open-target-store.ts';
 import { waitForStopped } from '../test-utils/wait-for-stopped.ts';
 import { runImport } from './run-import.ts';
 
@@ -53,13 +52,7 @@ async function setupTest() {
   // Starts the import in its own process and waits until it stops itself at the point.
   const startStopped = async (point: string) => {
     const child = Bun.spawn(
-      [
-        'bun',
-        '--preload',
-        join(import.meta.dir, '../test-utils/stop-points/preload.ts'),
-        join(import.meta.dir, '../test-utils/run-import-child.ts'),
-        JSON.stringify(options),
-      ],
+      ['bun', join(import.meta.dir, '../test-utils/run-import-child.ts'), JSON.stringify(options)],
       {
         env: { ...process.env, V1_IMPORT_STOP_AT: point, TMPDIR: childTmp },
         stdout: 'pipe',
@@ -84,50 +77,36 @@ async function setupTest() {
     await child.exited;
   };
 
-  // A fresh install on the target, as `nixie install` would run it.
-  const installFresh = () => {
-    const opened = openSqliteStore(options.targetPath);
+  // Opens what a killed import left as nixie start would, reads its installation, and starts it in
+  // the mode given, stopping a host that starts.
+  const startLeft = async (mode: 'start' | 'install') => {
+    const opened = await openTargetStore(options.targetPath);
 
     if (opened.kind !== 'opened') {
-      return opened.kind;
+      throw new Error(`the store the import left did not open: ${opened.detail}`);
     }
 
-    try {
-      const installed = install(
-        {
-          store: opened.store,
-          keyRing: openLocalKeyRing(new Uint8Array(32).fill(3)),
-          features: [],
-          clock: systemClock,
-        },
-        [{ role: 'owner' }],
-      );
-
-      return installed.kind === 'installed' ? 'installed' : installed.reason;
-    } finally {
-      opened.store.close();
-    }
-  };
-
-  // The same child with the stop point named but no preload, as production runs it.
-  const runUnwrapped = async (point: string) => {
-    const child = Bun.spawn(
-      ['bun', join(import.meta.dir, '../test-utils/run-import-child.ts'), JSON.stringify(options)],
-      { env: { ...process.env, V1_IMPORT_STOP_AT: point }, stdout: 'pipe', stderr: 'pipe' },
-    );
-
-    onTestFinished(() => {
-      child.kill('SIGKILL');
+    onTestFinished(async () => {
+      await opened.store.close();
     });
 
-    const output = await new Response(child.stdout).text();
+    const installation = await readInstallation(opened.store);
 
-    await child.exited;
+    const plan = createKernelTestTarget().buildHostPlan(
+      { ...opened.store, close: () => Promise.resolve() },
+      openLocalKeyRing(new Uint8Array(32).fill(3)),
+    );
 
-    return output;
+    const started = await startHost(plan, { mode });
+
+    if (started.kind === 'started') {
+      await started.host.stop();
+    }
+
+    return { state: installation?.state ?? null, start: started.kind };
   };
 
-  return { folder, childTmp, options, startStopped, killAt, installFresh, runUnwrapped };
+  return { folder, childTmp, options, startStopped, killAt, startLeft };
 }
 
 test('it leaves, when killed after creating the target, a file that a rerun refuses before any write', async () => {
@@ -147,41 +126,49 @@ test('it leaves, when killed after creating the target, a file that a rerun refu
   });
 });
 
-test('it leaves, when killed before activation, only a staged store that a fresh install and a rerun refuse', async () => {
+test.each(['writing', 'converting', 'staged', 'activated'])(
+  'it leaves, when killed at %s, a store that a rerun refuses and leaves alone',
+  async (point) => {
+    const ctx = await setupTest();
+
+    await ctx.killAt(point);
+
+    const sizeBytes = statSync(ctx.options.targetPath).size;
+
+    const rerun = await runImport(ctx.options, [], createTestTarget());
+
+    expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
+    expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
+    expect(statSync(ctx.options.targetPath).size).toBe(sizeBytes);
+  },
+);
+
+test.each([
+  ['writing', 'staged', 'refused'],
+  ['converting', 'staged', 'refused'],
+  ['staged', 'staged', 'refused'],
+  ['activated', 'active', 'started'],
+])(
+  'it leaves, when killed at %s, an installation %s that a start then %s',
+  async (point, state, start) => {
+    const ctx = await setupTest();
+
+    await ctx.killAt(point);
+
+    const left: unknown = await ctx.startLeft('start');
+
+    expect(left).toStrictEqual({ state, start });
+  },
+);
+
+test('it leaves, when killed before activation, a store a fresh install refuses', async () => {
   const ctx = await setupTest();
 
   await ctx.killAt('staged');
 
-  expect(readInstallationState(ctx.options.targetPath)).toBe('staged');
-  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
-  expect(ctx.installFresh()).toBe('already-installed');
+  const left = await ctx.startLeft('install');
 
-  const rerun = await runImport(ctx.options, [], createTestTarget());
-
-  expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
-  expect(readInstallationState(ctx.options.targetPath)).toBe('staged');
-});
-
-test('it leaves, when killed after activation, the complete active store, which a rerun leaves alone', async () => {
-  const ctx = await setupTest();
-
-  await ctx.killAt('activated');
-
-  expect(readInstallationState(ctx.options.targetPath)).toBe('active');
-  expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
-
-  const rerun = await runImport(ctx.options, [], createTestTarget());
-
-  expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
-  expect(readInstallationState(ctx.options.targetPath)).toBe('active');
-});
-
-test('it ignores the stop point without the test preload, as production runs', async () => {
-  const ctx = await setupTest();
-  const output = await ctx.runUnwrapped('staged');
-
-  expect(output).toContain('"kind":"imported"');
-  expect(readInstallationState(ctx.options.targetPath)).toBe('active');
+  expect(left).toStrictEqual({ state: 'staged', start: 'refused' });
 });
 
 test('it lets only one of two imports from one source run, refusing the other source-running', async () => {
@@ -221,8 +208,6 @@ test('it lets only one of two imports into one target finish, refusing the other
       .map((outcome) => (outcome.kind === 'refused' ? outcome.code : outcome.kind))
       .toSorted(),
   ).toStrictEqual(['imported', 'target-exists']);
-
-  expect(readInstallationState(ctx.options.targetPath)).toBe('active');
 });
 
 test('it refuses a source that changes during the import before activation, and leaves no file behind', async () => {

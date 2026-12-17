@@ -1,5 +1,7 @@
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { parseProviderProfile } from '@heynixie/model-provider';
+import { INVALID_SETTING } from '../config/constants.ts';
+import type { NixieEnvSettings } from '../types.ts';
 
 export interface NixieModelSettings {
   readonly profile: ProviderProfile;
@@ -25,8 +27,6 @@ export type PickedModelSettings =
   | { readonly kind: 'invalid'; readonly issue: string }
   | { readonly kind: 'set'; readonly settings: NixieModelSettings };
 
-type Env = Readonly<Record<string, string | undefined>>;
-
 const REQUIRED = [
   'NIXIE_MODEL',
   'NIXIE_MODEL_BASE_URL',
@@ -38,13 +38,11 @@ const REQUIRED = [
   'NIXIE_MODEL_IMAGE',
 ] as const;
 
-// Reads the model's settings from the operator's environment. NIXIE_MODEL_API turns the model on,
-// and every other setting it needs must then be set. A refusal names the setting and never repeats
-// a value. An empty value means unset, as in v1.
-export function pickModelSettings(env: Env): PickedModelSettings {
-  const setting = (name: string) => (env[name] === '' ? undefined : env[name]);
-  const api = setting('NIXIE_MODEL_API');
-  const codeImage = setting('NIXIE_CODE_IMAGE') ?? null;
+// The model's settings from the parsed environment. NIXIE_MODEL_API turns the model on, and every
+// other setting it needs must then be set. A refusal names the setting and never repeats a value.
+export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
+  const api = settings.NIXIE_MODEL_API;
+  const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
 
   if (api === undefined) {
     return codeImage === null
@@ -56,15 +54,15 @@ export function pickModelSettings(env: Env): PickedModelSettings {
         };
   }
 
-  const missing = REQUIRED.filter((name) => setting(name) === undefined);
+  const missing = REQUIRED.filter((name) => settings[name] === undefined);
 
   if (missing.length > 0) {
     return { kind: 'invalid', issue: `NIXIE_MODEL_API is set, so set ${missing.join(', ')} too` };
   }
 
-  const contextWindow = Number(setting('NIXIE_MODEL_CONTEXT_WINDOW'));
+  const contextWindow = settings.NIXIE_MODEL_CONTEXT_WINDOW;
 
-  if (!Number.isSafeInteger(contextWindow) || contextWindow <= 0) {
+  if (contextWindow === undefined || contextWindow === INVALID_SETTING) {
     return {
       kind: 'invalid',
       issue: "set NIXIE_MODEL_CONTEXT_WINDOW to the model's context window in tokens",
@@ -73,10 +71,10 @@ export function pickModelSettings(env: Env): PickedModelSettings {
 
   const parsed = parseProviderProfile({
     api,
-    model: setting('NIXIE_MODEL'),
-    baseURL: setting('NIXIE_MODEL_BASE_URL'),
-    effort: setting('NIXIE_MODEL_EFFORT'),
-    credential: setting('NIXIE_MODEL_CREDENTIAL'),
+    model: settings.NIXIE_MODEL,
+    baseURL: settings.NIXIE_MODEL_BASE_URL,
+    effort: settings.NIXIE_MODEL_EFFORT,
+    credential: settings.NIXIE_MODEL_CREDENTIAL,
   });
 
   if (parsed.kind === 'invalid') {
@@ -91,10 +89,10 @@ export function pickModelSettings(env: Env): PickedModelSettings {
     settings: {
       profile: parsed.profile,
       contextWindow,
-      keyPath: String(setting('NIXIE_MODEL_KEY_PATH')),
-      impdURL: String(setting('NIXIE_IMPD_URL')),
-      impdTokenPath: String(setting('NIXIE_IMPD_TOKEN_PATH')),
-      image: String(setting('NIXIE_MODEL_IMAGE')),
+      keyPath: String(settings.NIXIE_MODEL_KEY_PATH),
+      impdURL: String(settings.NIXIE_IMPD_URL),
+      impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
+      image: String(settings.NIXIE_MODEL_IMAGE),
       codeImage,
     },
   };

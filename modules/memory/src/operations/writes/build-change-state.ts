@@ -1,0 +1,98 @@
+import { done, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import type { z } from 'zod';
+import { CHANGES_MEMORY, PINNED_FLAG } from '../../constants.ts';
+import { itemVersionInput } from '../../inputs/item-version-input.ts';
+import type { ItemVersionInput } from '../../inputs/item-version-input.ts';
+import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
+import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
+import type { StateChange } from '../../items/pick-state-refusal.ts';
+import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
+import type { MemoryScope } from '../../types.ts';
+import type { MemoryParts } from '../types.ts';
+import { memoryRefusal, writtenOutput } from '../written-output.ts';
+import { buildChangeOptions, buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
+
+const descriptions: Readonly<
+  Record<StateChange, { text: string; toolName: string; sentence: string }>
+> = {
+  retire: {
+    toolName: 'memory_retire',
+    sentence: 'Retire a memory item',
+    text: 'Retires a memory item, which keeps it for history but takes it out of search and turns, and returns its version. Use it when a fact no longer holds. To bring it back, use memory_restore; to change it, use memory_edit.',
+  },
+  restore: {
+    toolName: 'memory_restore',
+    sentence: 'Restore a memory item',
+    text: 'Brings a retired memory item back into search and turns, and returns its version. Use it when a retired fact holds again. It refuses an item whose until has passed; edit until first.',
+  },
+};
+
+// Retiring keeps the item for history and takes it out of search and turns; restoring brings it
+// back. Neither changes the version, which only an edit moves. A restored pinned item rejoins the
+// pinned core, so it must fit the budget.
+export function buildChangeState(
+  change: StateChange,
+  parts: MemoryParts,
+): Operation<
+  MemoryScope,
+  ItemVersionInput,
+  z.infer<typeof writtenOutput>,
+  z.infer<typeof memoryRefusal>
+> {
+  const words = descriptions[change];
+
+  return {
+    description: words.text,
+    toolName: words.toolName,
+    input: itemVersionInput,
+    output: writtenOutput,
+    refusal: memoryRefusal,
+    impact: () => CHANGES_MEMORY,
+    describe: () => ({ sentence: words.sentence, fields: [] }),
+    sources: () => [],
+    apply: async (tx, input) => {
+      const lookup = await readMemoryItem(tx, parts.items, input.item);
+
+      const stale = pickItemRefusal(input.item, lookup, input.version);
+
+      if (stale !== null || lookup.kind !== 'found') {
+        return refuse(stale ?? { code: 'NOT_FOUND', message: `no item ${input.item}` });
+      }
+
+      const item = lookup.item;
+
+      const refusal =
+        pickStateRefusal(
+          change,
+          { shortID: item.shortID, state: item.state, untilMs: lookup.facts.until_ms },
+          tx.nowMs,
+        ) ??
+        (change === 'restore' && item.flags.includes(PINNED_FLAG)
+          ? await readPinnedCoreRefusal(tx, parts.items, {
+              budgetTokens: parts.pinnedCoreTokens,
+              itemID: item.item.id,
+              text: item.body.text,
+            })
+          : null);
+
+      if (refusal !== null) {
+        return refuse(refusal);
+      }
+
+      const options = buildChangeOptions(parts.isOwner(tx.action.actor));
+
+      const result =
+        change === 'retire'
+          ? await parts.items.retire(tx, item.item, input.version, options)
+          : await parts.items.restore(tx, item.item, input.version, options);
+
+      const changed = pickWriteOutcome(result, item.shortID);
+
+      return changed.kind === 'refused'
+        ? refuse(changed.refusal)
+        : done(buildWritten(changed.item));
+    },
+  };
+}

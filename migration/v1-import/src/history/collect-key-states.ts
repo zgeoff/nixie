@@ -1,8 +1,8 @@
 import type { V1FinishedErasure } from '../types.ts';
 
-// `forgotten` and `discarded` are the only honest reasons for a missing key, so the import refuses
-// a `lost` one. It also refuses a `contradicted` key, present after v1 forgot its record, so an older
-// keys.db cannot bring forgotten content back.
+// A missing key is `forgotten`, `discarded` as routine cleanup, or `lost` with neither behind it; the
+// import keeps a lost record's place and lists it. It refuses a `contradicted` key, present after v1
+// forgot its record, so an older keys.db cannot bring forgotten content back.
 export type KeyState =
   | { readonly kind: 'present' }
   | { readonly kind: 'contradicted' }

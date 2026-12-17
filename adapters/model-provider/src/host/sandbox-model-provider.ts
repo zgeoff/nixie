@@ -1,8 +1,23 @@
 import type { Clock } from '@zgeoff/std';
 import { parseGuestFrame } from '../protocol/parse-guest-frame.ts';
 import type { HostFrame } from '../protocol/types.ts';
-import type { ModelProvider, ProviderEvent, ProviderProfile, ProviderRequest } from '../types.ts';
+import type {
+  MemoryKillRead,
+  ModelEvent,
+  ModelProvider,
+  ModelRequest,
+  ProviderProfile,
+} from '../types.ts';
+import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
+
+export interface GuestMemory {
+  readonly limitMiB: number;
+
+  // the kill count the sandbox read as it started this guest, so no request waits on a read of its own
+  readonly killsBefore: Promise<MemoryKillRead>;
+  readonly readKills: (signal: AbortSignal) => Promise<MemoryKillRead>;
+}
 
 // One running model guest, as a sandbox's spawn gives it: whole messages each way, framed by the
 // sandbox. stop is safe to call twice.
@@ -10,6 +25,9 @@ export interface GuestChannel {
   readonly send: (message: Uint8Array) => Promise<void>;
   readonly messages: AsyncIterable<Uint8Array>;
   readonly stop: () => Promise<unknown>;
+
+  // the guest's sandbox, when it counts the processes its memory limit killed
+  readonly memory?: GuestMemory;
 }
 
 export interface SandboxProviderPlan {
@@ -33,9 +51,9 @@ const STOPPED_DETAIL = 'the request was stopped';
 
 async function* streamFromGuest(
   plan: SandboxProviderPlan,
-  request: ProviderRequest,
+  request: ModelRequest,
   signal: AbortSignal,
-): AsyncGenerator<ProviderEvent> {
+): AsyncGenerator<ModelEvent> {
   if (signal.aborted) {
     yield buildFailure(STOPPED_DETAIL);
 
@@ -56,7 +74,7 @@ async function* streamFromGuest(
   }
 
   if (started.value.kind === 'failed') {
-    yield buildFailure(`no provider guest started: ${started.value.detail}`);
+    yield buildGuestFailure(`no provider guest started: ${started.value.detail}`);
 
     return;
   }
@@ -70,7 +88,7 @@ async function* streamFromGuest(
   }
 }
 
-function buildFailure(detail: string): ProviderEvent {
+function buildFailure(detail: string): ModelEvent {
   return { kind: 'failed', error: 'unknown', detail };
 }
 
@@ -111,9 +129,15 @@ async function stopQuietly(channel: GuestChannel): Promise<void> {
   }
 }
 
+// The guest failed on its own, before any stop, so the loop counts it toward its limit on requests in
+// a row that end unanswered.
+function buildGuestFailure(detail: string): ModelEvent {
+  return { kind: 'failed', error: 'guest', detail };
+}
+
 interface GuestRequest {
   readonly plan: SandboxProviderPlan;
-  readonly request: ProviderRequest;
+  readonly request: ModelRequest;
   readonly signal: AbortSignal;
 }
 
@@ -125,11 +149,22 @@ const CLOSED_DETAIL = 'the provider guest closed its channel before it answered'
 async function* readGuestAnswer(
   channel: GuestChannel,
   guest: GuestRequest,
-): AsyncGenerator<ProviderEvent> {
+): AsyncGenerator<ModelEvent> {
   const reader = makeFrameReader(channel);
 
   // the abort may have come while the guest started
   if (guest.signal.aborted) {
+    yield buildFailure(STOPPED_DETAIL);
+
+    return;
+  }
+
+  // the sandbox outlives the guest and counts earlier kills, so the count from before the request
+  // decides whether this guest was killed
+  const before = await resolveBeforeAbort(readKillsBefore(channel, guest.plan.clock), guest.signal);
+
+  // a stop that came while the count was read sends nothing, so no request reaches the provider
+  if (before.kind === 'aborted' || guest.signal.aborted) {
     yield buildFailure(STOPPED_DETAIL);
 
     return;
@@ -145,7 +180,7 @@ async function* readGuestAnswer(
   const sent = await resolveBeforeAbort(sendFrame(channel, requestFrame), guest.signal);
 
   if (sent.kind === 'value' && !sent.value) {
-    yield buildFailure(CLOSED_DETAIL);
+    yield await resolveMemoryKillEnd(channel, buildGuestFailure(CLOSED_DETAIL), before.value);
 
     return;
   }
@@ -160,6 +195,12 @@ async function* readGuestAnswer(
     reader.take();
 
     const step = pickStep(read.value);
+
+    if (step.isGuestFailure) {
+      yield await resolveMemoryKillEnd(channel, step.event, before.value);
+
+      return;
+    }
 
     yield step.event;
 
@@ -204,6 +245,40 @@ async function readNextFrame(iterator: AsyncIterator<Uint8Array>): Promise<Frame
   }
 }
 
+async function readKillsBefore(channel: GuestChannel, clock: Clock): Promise<MemoryKillRead> {
+  if (channel.memory === undefined) {
+    return { kind: 'unsupported' };
+  }
+
+  const limit = new AbortController();
+
+  try {
+    return await Promise.race([
+      settleKillRead(channel.memory.killsBefore),
+      waitForReadLimit(clock, limit.signal),
+    ]);
+  } finally {
+    limit.abort();
+  }
+}
+
+async function settleKillRead(read: Promise<MemoryKillRead>): Promise<MemoryKillRead> {
+  try {
+    return await read;
+  } catch {
+    return { kind: 'failed' };
+  }
+}
+
+// v1 gave each read of the kill count this long.
+const MEMORY_READ_MS = 2000;
+
+async function waitForReadLimit(clock: Clock, signal: AbortSignal): Promise<MemoryKillRead> {
+  await clock.sleep(MEMORY_READ_MS, signal);
+
+  return { kind: 'failed' };
+}
+
 const ENCODER = new TextEncoder();
 
 // A guest that can't take a frame answers nothing, as one that closes its channel.
@@ -217,34 +292,73 @@ async function sendFrame(channel: GuestChannel, frame: HostFrame): Promise<boole
   }
 }
 
+async function resolveMemoryKillEnd(
+  channel: GuestChannel,
+  end: ModelEvent,
+  before: MemoryKillRead,
+): Promise<ModelEvent> {
+  if (channel.memory === undefined || before.kind !== 'count') {
+    return end;
+  }
+
+  const after = await readMemoryKills(channel);
+
+  return pickMemoryKillEnd(end, before, after, channel.memory.limitMiB);
+}
+
+async function readMemoryKills(channel: GuestChannel): Promise<MemoryKillRead> {
+  if (channel.memory === undefined) {
+    return { kind: 'unsupported' };
+  }
+
+  try {
+    return await channel.memory.readKills(AbortSignal.timeout(MEMORY_READ_MS));
+  } catch {
+    return { kind: 'failed' };
+  }
+}
+
 const DECODER = new TextDecoder();
 
 interface Step {
-  readonly event: ProviderEvent;
+  readonly event: ModelEvent;
   readonly isEnd: boolean;
+
+  // true when the guest failed on its own: its channel closed or broke before its end frame, or it
+  // sent a frame the host refused
+  readonly isGuestFailure: boolean;
 }
 
 function pickStep(read: FrameRead): Step {
   if (read.done === 'broken') {
     return {
-      event: buildFailure(`the provider guest's channel failed: ${read.detail}`),
+      event: buildGuestFailure(`the provider guest's channel failed: ${read.detail}`),
       isEnd: true,
+      isGuestFailure: true,
     };
   }
 
   if (read.done === true) {
-    return { event: buildFailure(CLOSED_DETAIL), isEnd: true };
+    return { event: buildGuestFailure(CLOSED_DETAIL), isEnd: true, isGuestFailure: true };
   }
 
   const frame = parseGuestFrame(parseJSON(DECODER.decode(read.value)));
 
   if (frame === null || frame.request !== REQUEST_NUMBER) {
-    return { event: buildFailure('the provider guest sent a frame the host refused'), isEnd: true };
+    return {
+      event: buildGuestFailure('the provider guest sent a frame the host refused'),
+      isEnd: true,
+      isGuestFailure: true,
+    };
   }
 
   const { request: _request, ...event } = frame;
 
-  return { event, isEnd: event.kind === 'answer' || event.kind === 'failed' };
+  return {
+    event,
+    isEnd: event.kind === 'answer' || event.kind === 'failed',
+    isGuestFailure: false,
+  };
 }
 
 function parseJSON(text: string): unknown {
@@ -261,7 +375,7 @@ async function readAbortEnd(
   channel: GuestChannel,
   reader: FrameReader,
   clock: Clock,
-): Promise<ProviderEvent> {
+): Promise<ModelEvent> {
   void sendFrame(channel, { type: 'abort', request: REQUEST_NUMBER });
 
   const deadline = new AbortController();
@@ -298,7 +412,7 @@ async function runDeadline(clock: Clock, deadline: AbortController): Promise<voi
 }
 
 // The request was stopped, so an answer that came anyway ends it as stopped, with its usage.
-function toStoppedEvent(event: ProviderEvent): ProviderEvent {
+function toStoppedEvent(event: ModelEvent): ModelEvent {
   const usage = event.kind === 'answer' || event.kind === 'failed' ? event.usage : undefined;
 
   return { ...buildFailure(STOPPED_DETAIL), ...(usage === undefined ? {} : { usage }) };

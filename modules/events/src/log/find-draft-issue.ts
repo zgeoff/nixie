@@ -1,8 +1,11 @@
-import type { AppendDraft, JsonObject, JsonValue, Ref } from '../types.ts';
+import type { AppendDraft, JsonObject, JsonValue, SubjectRef } from '../types.ts';
 
 // The owner segment follows the feature name rule. Later segments may carry hyphens and
 // underscores, such as an imported kind kept close to its source name.
 const KIND_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z0-9_-]+)+$/u;
+
+// A subject type is its owner's name and one segment, such as reminders.reminder.
+const SUBJECT_TYPE_PATTERN = /^[a-z][a-z0-9]*\.[a-z0-9_-]+$/u;
 
 // Returns what is wrong with a draft, or undefined when it can be written.
 export function findDraftIssue(draft: AppendDraft): string | undefined {
@@ -26,6 +29,19 @@ export function findDraftIssue(draft: AppendDraft): string | undefined {
     return 'set subject to { type, id }, both non-empty strings';
   }
 
+  const [owner] = draft.kind.split('.');
+
+  if (
+    !SUBJECT_TYPE_PATTERN.test(draft.subject.type) ||
+    draft.subject.type.split('.')[0] !== owner
+  ) {
+    return `set subject.type to ${owner}.<name>: a kind may name only its own owner's subjects`;
+  }
+
+  if (draft.shortID !== undefined && draft.shortID !== null && !isText(draft.shortID)) {
+    return 'set shortID to a non-empty string, or leave it out';
+  }
+
   const references: unknown = draft.references ?? [];
 
   if (
@@ -41,8 +57,8 @@ export function findDraftIssue(draft: AppendDraft): string | undefined {
     return 'set payload to a plain JSON object';
   }
 
-  if (draft.open !== undefined && !isJsonObject(draft.open)) {
-    return 'set open to a plain JSON object';
+  if (draft.clear !== undefined && !isJsonObject(draft.clear)) {
+    return 'set clear to a plain JSON object';
   }
 
   return findAttachmentIssue(draft);
@@ -52,7 +68,7 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value !== '';
 }
 
-function isRef(value: unknown): value is Ref {
+function isRef(value: unknown): value is SubjectRef {
   return isPlainObject(value) && isText(value['type']) && isText(value['id']);
 }
 

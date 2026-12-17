@@ -1,5 +1,5 @@
-import type { EventLog } from '@heynixie/events';
-import type { Sql } from '@heynixie/storage';
+import type { EventLog, Reference } from '@heynixie/events';
+import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { V1Value } from '../source/types.ts';
 
 export type { V1Value } from '../source/types.ts';
@@ -22,22 +22,28 @@ export interface V1Source {
   ) => Promise<V1Opened>;
 }
 
-// missing: the key is gone from v1's key store, as a finished forget leaves it. unreadable: the key
-// does not open the value, or the value is damaged.
+// A gone record key is missing when the owner forgot its record, discarded as v1's routine cleanup,
+// and lost with neither: list a lost value as lost, never as forgotten. A gone key no record names
+// is absent, and the feature's own v1 rows say whether v1 forgot it.
 type V1Opened =
   | { readonly kind: 'open'; readonly bytes: Uint8Array }
   | { readonly kind: 'missing' }
+  | { readonly kind: 'discarded' }
+  | { readonly kind: 'lost' }
+  | { readonly kind: 'absent' }
   | { readonly kind: 'unreadable' };
 
 // The staged v2 store, after v1 history is imported and before activation.
 export interface StagedStore {
-  // One synchronous write transaction. Pass `sql` and `log` to `importEvents`.
-  readonly transaction: <T>(work: (sql: Sql, log: EventLog) => T) => T;
+  // One write transaction. Pass `tx` and `log` to `importEvents`. Open sealed v1 values and plan
+  // before it: no outside I/O while the store is held.
+  readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
+  readonly read: <T>(work: (tx: ReadTransaction, log: EventLog) => Promise<T>) => Promise<T>;
 
   // The imported event that holds a v1 record. v2 `seq` equals the v1 sequence.
   readonly eventIDOf: (sequence: number) => string;
 
-  // The v2 actors the import created, one per role, and the ID used for v1 system records.
+  // The actors the import minted, one per role, and the ID used for v1 system records.
   readonly actors: {
     readonly ownerID: string;
     readonly assistantID: string;
@@ -58,8 +64,24 @@ export interface Mismatch {
   readonly detail: string;
 }
 
+// What became of the rows of one claimed table. A table v2 rebuilds from imported events, such as
+// a projection, cache or index, gives its reason in place of counts.
+export type TableAccount =
+  | {
+      readonly kind: 'rows';
+      readonly imported: number;
+      readonly skipped: number;
+      readonly pending: number;
+      readonly unrepresentable: number;
+    }
+  | { readonly kind: 'derived'; readonly reason: string };
+
 export interface ImportReport {
   readonly counts: Readonly<Record<string, number>>;
+
+  // By claimed table, including a table another importer claims whose rows this one settles. All
+  // accounts for a table add up to its source rows, or the import refuses rows-unaccounted.
+  readonly accounted: Readonly<Record<string, TableAccount>>;
 
   // Rows read and deliberately not imported, each with its reason, such as a withdrawn task trigger.
   readonly excluded: readonly {
@@ -71,6 +93,60 @@ export interface ImportReport {
   // The v1 sequences of readable records the importer erased, because v2's forget would have erased
   // them. The history check expects each of these to read as erased.
   readonly erasedHistory?: readonly number[];
+
+  // Anything here refuses the whole import before row accounts, conversion and verify, and no
+  // target is left. Use it for what only the staged history shows, such as a lost key on kept data.
+  readonly refusals?: readonly Refusal[];
+
+  // What the import keeps in history but no v2 read shows the owner, such as the image of a v1
+  // message that has no words. The manifest lists each one, so nothing goes out of sight unsaid.
+  readonly unseen?: readonly Unseen[];
+}
+
+export interface Unseen {
+  readonly what: string;
+  readonly detail: string;
+}
+
+// One v2 operation acted during the conversion window, as the owner or the assistant. The window
+// runs on the staged store under the real policy, and nothing in it sends.
+export interface ConversionSession {
+  readonly act: (
+    role: 'owner' | 'assistant',
+    operation: string,
+    input: unknown,
+  ) => Promise<ConversionResult>;
+}
+
+// done: applied. asked: the policy asked, so the change waits as an open question for the owner.
+// refused, denied and invalid: not applied, with the reason the operation or the policy gave.
+export type ConversionResult =
+  | { readonly kind: 'done'; readonly value: unknown }
+  | { readonly kind: 'asked'; readonly questionShortID: string }
+  | { readonly kind: 'refused'; readonly detail: string }
+  | { readonly kind: 'denied'; readonly detail: string }
+  | { readonly kind: 'invalid'; readonly detail: string };
+
+// One v1 definition, named by its v1 ID and never by its content.
+export interface ConversionItem {
+  readonly what: string;
+  readonly detail: string;
+}
+
+export interface ConversionReport {
+  readonly applied: readonly ConversionItem[];
+
+  // Waiting as an open question for the owner, such as a rule change that widens access.
+  readonly pending: readonly ConversionItem[];
+
+  // v2 cannot hold it yet; the owner finishes it in the app or through Nix.
+  readonly unrepresentable: readonly ConversionItem[];
+
+  // By claimed table, for the rows the conversion settled, such as rules that wait as questions.
+  readonly accounted?: Readonly<Record<string, TableAccount>>;
+
+  // Anything here refuses the whole import, and no target is left.
+  readonly refusals?: readonly Refusal[];
 }
 
 export interface FeatureImporter {
@@ -84,9 +160,20 @@ export interface FeatureImporter {
   // Before any write. An empty list lets the import go on.
   readonly check: (source: V1Source) => Promise<readonly Refusal[]>;
 
+  // Before history is written: references each v1 record's history event gains, by v1 sequence,
+  // such as a copies reference to the feature record v1 copied the record into.
+  readonly historyReferences?: (
+    source: V1Source,
+  ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
+
   // Writes the feature's state as events through `importEvents`, in the staged store.
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>;
 
-  // After every importer ran. Reads the staged store and the source; any mismatch refuses activation.
+  // After every importer ran, once: converts v1 definitions through v2 operations in the conversion
+  // window, such as rules, skills and instructions.
+  readonly convert?: (source: V1Source, session: ConversionSession) => Promise<ConversionReport>;
+
+  // After the conversion window. Reads the staged store and the source; any mismatch refuses
+  // activation.
   readonly verify: (source: V1Source, target: StagedStore) => Promise<readonly Mismatch[]>;
 }

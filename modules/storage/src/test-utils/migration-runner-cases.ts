@@ -1,32 +1,47 @@
-import { expect, onTestFinished } from 'bun:test';
-import { migrate } from '../migrate.ts';
-import type { Schema, Store } from '../types.ts';
-import { createStorePath } from './create-store-path.ts';
+import { expect } from 'bun:test';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
+import { transactionStates } from '../transaction-states.ts';
+import type { Migration, OwnerSchema } from '../types.ts';
+import { readTestCatalog } from './read-test-catalog.ts';
 import type { OpenTestStore, StoreCase } from './types.ts';
 
-// The migration runner's guarantees, run against a real Store so rollback is proven on the engine
-// that ships. Run each one from the adapter's own test file with test.each.
+// The migration runner's guarantees, run against a real engine so rollback is proven on it.
 export const migrationRunnerCases: readonly StoreCase[] = [
   {
-    name: `it applies every schema's revisions in order and reports them`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: "it applies every owner's migrations in order and reports them",
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const result = ctx.migrate([
+      const result = await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             {
               name: 'create-items',
-              statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+              up: (db) =>
+                db.schema
+                  .createTable('alpha_items')
+                  .addColumn('id', 'text', (column) => column.primaryKey())
+                  .execute(),
             },
-            { name: 'add-label', statements: ['ALTER TABLE alpha_items ADD COLUMN label TEXT'] },
+            {
+              name: 'add-label',
+              up: (db) => db.schema.alterTable('alpha_items').addColumn('label', 'text').execute(),
+            },
           ],
         },
         {
-          owner: 'beta',
-          revisions: [
-            { name: 'create-notes', statements: ['CREATE TABLE beta_notes (id TEXT PRIMARY KEY)'] },
+          name: 'beta',
+          migrations: [
+            {
+              name: 'create-notes',
+              up: (db) =>
+                db.schema
+                  .createTable('beta_notes')
+                  .addColumn('id', 'text', (column) => column.primaryKey())
+                  .execute(),
+            },
           ],
         },
       ]);
@@ -40,54 +55,59 @@ export const migrationRunnerCases: readonly StoreCase[] = [
         ],
         dormant: [],
       });
-
-      expect(ctx.readRows('SELECT label FROM alpha_items')).toStrictEqual([]);
     },
   },
 
   {
-    name: `it applies nothing when every declared revision is already recorded`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it applies nothing when every declared migration is already recorded',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const schemas = [
+      const owners = [
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             {
               name: 'create-items',
-              statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
-            },
+              up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
+            } satisfies Migration,
           ],
         },
       ];
 
-      ctx.migrate(schemas);
+      await ctx.migrate(owners);
 
-      const result = ctx.migrate(schemas);
+      const migrated = await ctx.migrate(owners);
 
-      expect(result).toStrictEqual({ kind: 'migrated', applied: [], dormant: [] });
+      expect(migrated).toStrictEqual({
+        kind: 'migrated',
+        applied: [],
+        dormant: [],
+      });
     },
   },
 
   {
-    name: `it applies only a revision added after the last run`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it applies only a migration added after the last run',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const first = {
+      const first: Migration = {
         name: 'create-items',
-        statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+        up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
       };
 
-      ctx.migrate([{ owner: 'alpha', revisions: [first] }]);
+      await ctx.migrate([{ name: 'alpha', migrations: [first] }]);
 
-      const result = ctx.migrate([
+      const result = await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             first,
-            { name: 'add-label', statements: ['ALTER TABLE alpha_items ADD COLUMN label TEXT'] },
+            {
+              name: 'add-label',
+              up: (db) => db.schema.alterTable('alpha_items').addColumn('label', 'text').execute(),
+            },
           ],
         },
       ]);
@@ -101,29 +121,29 @@ export const migrationRunnerCases: readonly StoreCase[] = [
   },
 
   {
-    name: `it leaves a fresh database empty when a later owner's revision fails`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: "it leaves a fresh database empty when a later owner's migration fails",
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const result = ctx.migrate([
+      const result = await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             {
               name: 'create-items',
-              statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+              up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
             },
           ],
         },
         {
-          owner: 'beta',
-          revisions: [
+          name: 'beta',
+          migrations: [
             {
               name: 'broken',
-              statements: [
-                'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
-                'INSERT INTO beta_missing VALUES (1)',
-              ],
+              up: async (db) => {
+                await db.schema.createTable('beta_notes').addColumn('id', 'text').execute();
+                await sql`select id from beta_missing`.execute(db);
+              },
             },
           ],
         },
@@ -133,191 +153,229 @@ export const migrationRunnerCases: readonly StoreCase[] = [
         kind: 'refused',
         reason: 'revision-failed',
         owner: 'beta',
-        detail: expect.stringContaining('broken statement 1'),
+        detail: expect.stringContaining('broken: no such table: beta_missing'),
       });
 
-      expect(ctx.readCatalog()).toStrictEqual([]);
+      const catalog = await ctx.readCatalog();
+
+      expect(catalog).toStrictEqual([]);
     },
   },
 
   {
-    name: `it leaves an existing database and its ledger as they were when a revision fails`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it leaves an existing database and its ledger as they were when a migration fails',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const first = {
+      const first: Migration = {
         name: 'create-items',
-        statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+        up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
       };
 
-      ctx.migrate([{ owner: 'alpha', revisions: [first] }]);
+      await ctx.migrate([{ name: 'alpha', migrations: [first] }]);
 
-      const before = {
-        catalog: ctx.readCatalog(),
-        ledger: ctx.readRows('SELECT * FROM storage_revisions'),
-      };
+      const before = { catalog: await ctx.readCatalog(), ledger: await ctx.readLedger() };
 
-      ctx.migrate([
+      await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             first,
             {
               name: 'add-and-fail',
-              statements: ['ALTER TABLE alpha_items ADD COLUMN label TEXT', 'NOT SQL'],
+              up: async (db) => {
+                await db.schema.alterTable('alpha_items').addColumn('label', 'text').execute();
+                await db.schema.alterTable('alpha_missing').addColumn('label', 'text').execute();
+              },
             },
           ],
         },
       ]);
 
-      expect({
-        catalog: ctx.readCatalog(),
-        ledger: ctx.readRows('SELECT * FROM storage_revisions'),
-      }).toStrictEqual(before);
-    },
-  },
-
-  {
-    name: `it refuses a revision that tries to commit early, and keeps nothing it wrote`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
-
-      const result = ctx.migrate([
-        {
-          owner: 'alpha',
-          revisions: [
-            { name: 'sneaky', statements: ['CREATE TABLE alpha_items (id TEXT)', 'COMMIT'] },
-          ],
-        },
-      ]);
-
-      expect(result).toMatchObject({ kind: 'refused', reason: 'revision-failed', owner: 'alpha' });
-      expect(ctx.readCatalog()).toStrictEqual([]);
-    },
-  },
-
-  {
-    name: `it returns a refusal, and keeps nothing, when a statement ends the transaction itself`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
-
-      const result = ctx.migrate([
-        {
-          owner: 'alpha',
-          revisions: [
-            {
-              name: 'self-rollback',
-              statements: [
-                'CREATE TABLE alpha_items (id TEXT PRIMARY KEY)',
-                "INSERT INTO alpha_items (id) VALUES ('item-1')",
-                "INSERT OR ROLLBACK INTO alpha_items (id) VALUES ('item-1')",
-              ],
-            },
-          ],
-        },
-      ]);
-
-      expect(result).toMatchObject({ kind: 'refused', reason: 'revision-failed', owner: 'alpha' });
-      expect(ctx.readCatalog()).toStrictEqual([]);
-    },
-  },
-
-  {
-    name: `it refuses a statement that holds two statements`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
-
-      const result = ctx.migrate([
-        {
-          owner: 'alpha',
-          revisions: [
-            {
-              name: 'two-in-one',
-              statements: ['CREATE TABLE alpha_a (id TEXT); CREATE TABLE alpha_b (id TEXT)'],
-            },
-          ],
-        },
-      ]);
-
-      expect(result).toMatchObject({ kind: 'refused', reason: 'revision-failed', owner: 'alpha' });
-      expect(ctx.readCatalog()).toStrictEqual([]);
+      expect({ catalog: await ctx.readCatalog(), ledger: await ctx.readLedger() }).toStrictEqual(
+        before,
+      );
     },
   },
 
   ...[
-    { reach: 'creates a table outside its prefix', statement: 'CREATE TABLE items (id TEXT)' },
+    { reach: 'commits early', statement: 'commit' },
+    { reach: 'opens a savepoint of its own', statement: 'savepoint alpha_mine' },
     {
-      reach: 'creates a table in another owner prefix',
-      statement: 'CREATE TABLE beta_items (id TEXT)',
+      reach: 'holds two statements in one',
+      statement: 'create table alpha_a (id text); create table alpha_b (id text)',
     },
+    { reach: 'creates a temporary table', statement: 'create temp table alpha_scratch (id text)' },
     {
-      reach: 'alters another owner table',
-      statement: 'ALTER TABLE beta_notes ADD COLUMN stolen TEXT',
+      reach: 'creates a virtual table',
+      statement: 'create virtual table alpha_search using fts5(body)',
     },
-    { reach: 'drops another owner table', statement: 'DROP TABLE beta_notes' },
-    {
-      reach: 'indexes another owner table under its own prefix',
-      statement: 'CREATE INDEX alpha_peek ON beta_notes (id)',
-    },
-    {
-      reach: 'adds a trigger to another owner table',
-      statement: 'CREATE TRIGGER alpha_spy AFTER INSERT ON beta_notes BEGIN SELECT 1; END',
-    },
+    { reach: 'sets a pragma', statement: 'pragma secure_delete = off' },
+    { reach: 'writes the ledger', statement: 'delete from storage_revisions' },
   ].map((row): StoreCase => ({
-    name: `it refuses a revision that ${row.reach}, and keeps nothing it wrote`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: `it refuses a migration that ${row.reach}, and keeps nothing it wrote`,
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const notes = {
-        owner: 'beta',
-        revisions: [
-          { name: 'create-notes', statements: ['CREATE TABLE beta_notes (id TEXT PRIMARY KEY)'] },
-        ],
-      };
-
-      ctx.migrate([notes]);
-
-      const before = ctx.readCatalog();
-
-      const result = ctx.migrate([
-        notes,
-        { owner: 'alpha', revisions: [{ name: 'reach-out', statements: [row.statement] }] },
-      ]);
-
-      expect(result).toMatchObject({
-        kind: 'refused',
-        reason: 'foreign-schema-change',
-        owner: 'alpha',
-      });
-
-      expect(ctx.readCatalog()).toStrictEqual(before);
-    },
-  })),
-
-  {
-    name: `it refuses an applied revision whose statements changed`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
-
-      ctx.migrate([
+      const result = await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             {
-              name: 'create-items',
-              statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+              name: 'reach-out',
+              up: async (db) => {
+                await db.schema.createTable('alpha_items').addColumn('id', 'text').execute();
+                await sql.raw(row.statement).execute(db);
+              },
             },
           ],
         },
       ]);
 
-      const result = ctx.migrate([
+      expect({ result, catalog: await ctx.readCatalog() }).toMatchObject({
+        result: { kind: 'refused', reason: 'revision-failed', owner: 'alpha' },
+        catalog: [],
+      });
+    },
+  })),
+
+  ...[
+    { reach: 'creates a table outside its prefix', statement: 'create table items (id text)' },
+    {
+      reach: 'creates a table in another owner prefix',
+      statement: 'create table beta_items (id text)',
+    },
+    {
+      reach: 'alters another owner table',
+      statement: 'alter table beta_notes add column stolen text',
+    },
+    { reach: 'drops another owner table', statement: 'drop table beta_notes' },
+    {
+      reach: 'indexes another owner table under its own prefix',
+      statement: 'create index alpha_peek on beta_notes (id)',
+    },
+    {
+      reach: 'adds a trigger to another owner table',
+      statement: 'create trigger alpha_spy after insert on beta_notes begin select 1; end',
+    },
+  ].map((row): StoreCase => ({
+    name: `it refuses a migration that ${row.reach}, and keeps nothing it wrote`,
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      const notes: OwnerSchema = {
+        name: 'beta',
+        migrations: [
+          {
+            name: 'create-notes',
+            up: (db) => db.schema.createTable('beta_notes').addColumn('id', 'text').execute(),
+          },
+        ],
+      };
+
+      await ctx.migrate([notes]);
+
+      const before = await ctx.readCatalog();
+
+      const result = await ctx.migrate([
+        notes,
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
+            {
+              name: 'reach-out',
+              up: async (db) => {
+                await sql.raw(row.statement).execute(db);
+              },
+            },
+          ],
+        },
+      ]);
+
+      expect({ result, catalog: await ctx.readCatalog() }).toMatchObject({
+        result: { kind: 'refused', reason: 'foreign-schema-change', owner: 'alpha' },
+        catalog: before,
+      });
+    },
+  })),
+
+  {
+    name: "it refuses a migration that drops and recreates another owner's table, and keeps that owner's rows",
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      const notes: OwnerSchema = {
+        name: 'beta',
+        migrations: [
+          {
+            name: 'create-notes',
+            up: async (db) => {
+              await db.schema.createTable('beta_notes').addColumn('id', 'text').execute();
+
+              await db
+                .$extendTables<{ beta_notes: { id: string } }>()
+                .insertInto('beta_notes')
+                .values({ id: 'note-1' })
+                .execute();
+            },
+          },
+        ],
+      };
+
+      await ctx.migrate([notes]);
+
+      const result = await ctx.migrate([
+        notes,
+        {
+          name: 'alpha',
+          migrations: [
+            {
+              name: 'reset-notes',
+              up: async (db) => {
+                await db.schema.dropTable('beta_notes').execute();
+                await db.schema.createTable('beta_notes').addColumn('id', 'text').execute();
+              },
+            },
+          ],
+        },
+      ]);
+
+      expect({ result, rows: await ctx.readRows('beta_notes') }).toMatchObject({
+        result: { kind: 'refused', reason: 'foreign-schema-change', owner: 'alpha' },
+        rows: [{ id: 'note-1' }],
+      });
+    },
+  },
+
+  {
+    name: 'it refuses an applied migration whose SQL changed',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      await ctx.migrate([
+        {
+          name: 'alpha',
+          migrations: [
             {
               name: 'create-items',
-              statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY, label TEXT)'],
+              up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
+            },
+          ],
+        },
+      ]);
+
+      const result = await ctx.migrate([
+        {
+          name: 'alpha',
+          migrations: [
+            {
+              name: 'create-items',
+              up: (db) =>
+                db.schema
+                  .createTable('alpha_items')
+                  .addColumn('id', 'text')
+                  .addColumn('label', 'text')
+                  .execute(),
             },
           ],
         },
@@ -328,79 +386,92 @@ export const migrationRunnerCases: readonly StoreCase[] = [
   },
 
   {
-    name: `it refuses a database that recorded more revisions than the build declares`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it refuses a database that recorded more migrations than the build declares',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const first = {
+      const first: Migration = {
         name: 'create-items',
-        statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+        up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
       };
 
-      ctx.migrate([
+      await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             first,
-            { name: 'add-label', statements: ['ALTER TABLE alpha_items ADD COLUMN label TEXT'] },
+            {
+              name: 'add-label',
+              up: (db) => db.schema.alterTable('alpha_items').addColumn('label', 'text').execute(),
+            },
           ],
         },
       ]);
 
-      const result = ctx.migrate([{ owner: 'alpha', revisions: [first] }]);
+      const result = await ctx.migrate([{ name: 'alpha', migrations: [first] }]);
 
       expect(result).toMatchObject({ kind: 'refused', reason: 'database-ahead', owner: 'alpha' });
     },
   },
 
   {
-    name: `it reports an owner the build leaves out as dormant and keeps its data`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it reports an owner the build leaves out as dormant and keeps its data',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const alpha = {
-        owner: 'alpha',
-        revisions: [
-          { name: 'create-items', statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'] },
+      const alpha: OwnerSchema = {
+        name: 'alpha',
+        migrations: [
+          {
+            name: 'create-items',
+            up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
+          },
         ],
       };
 
-      ctx.migrate([
+      await ctx.migrate([
         alpha,
         {
-          owner: 'beta',
-          revisions: [
+          name: 'beta',
+          migrations: [
             {
               name: 'create-notes',
-              statements: [
-                'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
-                "INSERT INTO beta_notes (id) VALUES ('note-1')",
-              ],
+              up: async (db) => {
+                await db.schema.createTable('beta_notes').addColumn('id', 'text').execute();
+
+                await db
+                  .$extendTables<{ beta_notes: { id: string } }>()
+                  .insertInto('beta_notes')
+                  .values({ id: 'note-1' })
+                  .execute();
+              },
             },
           ],
         },
       ]);
 
-      const result = ctx.migrate([alpha]);
+      const result = await ctx.migrate([alpha]);
 
-      expect(result).toStrictEqual({ kind: 'migrated', applied: [], dormant: ['beta'] });
-      expect(ctx.readRows('SELECT id FROM beta_notes')).toStrictEqual([{ id: 'note-1' }]);
+      expect({ result, rows: await ctx.readRows('beta_notes') }).toStrictEqual({
+        result: { kind: 'migrated', applied: [], dormant: ['beta'] },
+        rows: [{ id: 'note-1' }],
+      });
     },
   },
 
   {
-    name: `it records each applied revision with the time it was given`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it records each applied migration with the time it was given',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      ctx.migrate(
+      await ctx.migrate(
         [
           {
-            owner: 'alpha',
-            revisions: [
+            name: 'alpha',
+            migrations: [
               {
                 name: 'create-items',
-                statements: ['CREATE TABLE alpha_items (id TEXT PRIMARY KEY)'],
+                up: (db) => db.schema.createTable('alpha_items').addColumn('id', 'text').execute(),
               },
             ],
           },
@@ -408,126 +479,88 @@ export const migrationRunnerCases: readonly StoreCase[] = [
         1_765_000_000_000,
       );
 
-      expect(
-        ctx.readRows('SELECT owner, position, name, applied_at_ms FROM storage_revisions'),
-      ).toStrictEqual([
-        { owner: 'alpha', position: 0, name: 'create-items', applied_at_ms: 1_765_000_000_000 },
-      ]);
-    },
-  },
-  {
-    name: `it refuses a revision that drops and recreates another owner's table, and keeps that owner's rows`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+      const ledger = await ctx.readLedger();
 
-      const notes = {
-        owner: 'beta',
-        revisions: [
-          {
-            name: 'create-notes',
-            statements: [
-              'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
-              "INSERT INTO beta_notes (id) VALUES ('note-1')",
-            ],
-          },
-        ],
-      };
-
-      ctx.migrate([notes]);
-
-      const result = ctx.migrate([
-        notes,
+      expect(ledger).toStrictEqual([
         {
           owner: 'alpha',
-          revisions: [
-            {
-              name: 'reset-notes',
-              statements: [
-                'DROP TABLE beta_notes',
-                'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
-              ],
-            },
-          ],
+          position: 0,
+          name: 'create-items',
+          checksum: expect.any(String),
+          applied_at_ms: 1_765_000_000_000,
         },
       ]);
-
-      expect(result).toMatchObject({
-        kind: 'refused',
-        reason: 'foreign-schema-change',
-        owner: 'alpha',
-      });
-
-      expect(ctx.readRows('SELECT id FROM beta_notes')).toStrictEqual([{ id: 'note-1' }]);
     },
   },
+
   {
-    name: `it refuses a revision that creates a temporary table, and records nothing`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
+    name: 'it returns a refusal, and keeps nothing, when a migration leaves a broken foreign key',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
 
-      const result = ctx.migrate([
+      const result = await ctx.migrate([
         {
-          owner: 'alpha',
-          revisions: [
-            { name: 'scratch', statements: ['CREATE TEMP TABLE alpha_scratch (id TEXT)'] },
-          ],
-        },
-      ]);
-
-      expect(result).toMatchObject({ kind: 'refused', reason: 'revision-failed', owner: 'alpha' });
-      expect(ctx.readCatalog()).toStrictEqual([]);
-    },
-  },
-  {
-    name: `it returns a refusal, and keeps nothing, when a deferred foreign key fails at commit`,
-    run: (openStore) => {
-      const ctx = setupTest(openStore);
-
-      const result = ctx.migrate([
-        {
-          owner: 'alpha',
-          revisions: [
+          name: 'alpha',
+          migrations: [
             {
               name: 'orphan',
-              statements: [
-                'CREATE TABLE alpha_lists (id INTEGER PRIMARY KEY)',
-                'CREATE TABLE alpha_entries (list_id INTEGER REFERENCES alpha_lists (id) DEFERRABLE INITIALLY DEFERRED)',
-                'INSERT INTO alpha_entries (list_id) VALUES (1)',
-              ],
+              up: async (db) => {
+                await db.schema
+                  .createTable('alpha_lists')
+                  .addColumn('id', 'integer', (column) => column.primaryKey())
+                  .execute();
+
+                await db.schema
+                  .createTable('alpha_entries')
+                  .addColumn('list_id', 'integer', (column) => column.references('alpha_lists.id'))
+                  .execute();
+
+                await db
+                  .$extendTables<{ alpha_entries: { list_id: number } }>()
+                  .insertInto('alpha_entries')
+                  .values({ list_id: 1 })
+                  .execute();
+              },
             },
           ],
         },
       ]);
 
-      expect(result).toMatchObject({ kind: 'refused', reason: 'commit-failed', owner: 'alpha' });
-      expect(ctx.readCatalog()).toStrictEqual([]);
+      expect({ result, catalog: await ctx.readCatalog() }).toMatchObject({
+        result: { kind: 'refused', reason: 'commit-failed', owner: 'alpha' },
+        catalog: [],
+      });
     },
   },
 ];
 
-function setupTest(openStore: OpenTestStore) {
-  const path = createStorePath();
+async function setupTest(openStore: OpenTestStore) {
+  const store = await openStore({
+    owners: [],
+    onCommitHookError: (error) => {
+      throw error;
+    },
+  });
 
-  const open = (): Store => {
-    const store = openStore(path);
+  const readRows = (table: string) =>
+    store.withReadTransaction(async (tx) => {
+      const state = transactionStates.get(tx);
 
-    onTestFinished(() => {
-      store.close();
+      invariant(state !== undefined, 'the store handed out a transaction it does not know');
+
+      const result = await sql`select * from ${sql.table(table)}`.execute(state.transaction);
+
+      return result.rows;
     });
 
-    return store;
-  };
-
-  const store = open();
-
   return {
-    store,
-    migrate: (schemas: readonly Schema[], atMs = 1000) => migrate(store, schemas, atMs),
-    readCatalog: () =>
-      store
-        .transaction((sql) => store.readCatalog(sql))
-        .map((entry) => `${entry.type} ${entry.name}: ${entry.definition}`)
-        .toSorted(),
-    readRows: (text: string) => store.transaction((sql) => sql.all(text)),
+    migrate: (owners: readonly OwnerSchema[], atMs = 1000) => store.runMigrations(owners, atMs),
+    readCatalog: async () => {
+      const catalog = await readTestCatalog(store);
+
+      return catalog.map((entry) => `${entry.type} ${entry.name}: ${entry.definition}`);
+    },
+    readRows,
+    readLedger: () => readRows('storage_revisions'),
   };
 }

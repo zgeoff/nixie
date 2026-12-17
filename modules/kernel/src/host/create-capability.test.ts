@@ -1,0 +1,299 @@
+import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import type { EventEnvelope } from '../core-tier/types.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { UntypedCapability } from '../types.ts';
+
+async function setupTest() {
+  const gardenKit = defineFeature<Record<string, never>>()({
+    name: 'garden',
+    subjects: { bed: { shortIDPrefix: 'b' } },
+    migrations: [],
+  });
+
+  const shedKit = defineFeature<Record<string, never>>()({
+    name: 'shed',
+    subjects: { tool: { shortIDPrefix: 't' } },
+    migrations: [],
+  });
+
+  const changes = { changesData: true, undoable: true, destinations: [], widensAccess: false };
+
+  const plant = gardenKit.operation({
+    description: 'Plants a bed.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Plant a bed.', fields: [] }),
+    apply: async (tx) => {
+      await tx.append({ kind: 'garden.planted', subject: tx.newSubject('garden.bed') });
+
+      return done(null);
+    },
+  });
+
+  const stop = gardenKit.operation({
+    description: 'Stops the work for a bed.',
+    input: z.object({ bedID: z.string() }),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Stop the work for a bed.', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.stopCause({ type: 'garden.bed', id: input.bedID });
+
+      return done(null);
+    },
+  });
+
+  const applied: unknown[] = [];
+  const labelName = z.string().transform((name) => `bed ${name.trim()}`);
+  const soil = z.strictObject({ kind: z.string() });
+  const notes = z.object({ text: z.string() });
+
+  const labelInput = z.strictObject({
+    name: labelName,
+    rows: z.number().default(1),
+    soil,
+    notes,
+    tags: z.record(z.string(), z.string()),
+  });
+
+  const label = gardenKit.operation({
+    description: 'Labels a bed.',
+    input: labelInput,
+    output: z.object({ label: z.string() }),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Label a bed.', fields: [] }),
+    apply: (_tx, input) => {
+      applied.push(input);
+
+      return done({ label: input.name });
+    },
+  });
+
+  const garden = gardenKit.feature({
+    operations: { 'garden.plant': plant, 'garden.stop': stop, 'garden.label': label },
+    projections: [
+      gardenKit.projection({
+        name: 'beds',
+        version: '1',
+        kinds: ['garden.planted'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const hang = shedKit.operation({
+    description: 'Hangs a tool in the shed.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Hang a tool.', fields: [] }),
+    apply: async (tx) => {
+      await tx.append({ kind: 'shed.hung', subject: tx.newSubject('shed.tool') });
+
+      return done(null);
+    },
+  });
+
+  const shed = shedKit.feature({
+    operations: { 'shed.hang': hang },
+    projections: [
+      shedKit.projection({
+        name: 'tools',
+        version: '1',
+        kinds: ['shed.hung'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const testHost = await startTestHost({ features: [garden, shed] });
+
+  const owner = testHost.capability();
+
+  return {
+    ...testHost,
+    applied,
+    plant: () => owner.actUnchecked('garden.plant', {}),
+    label: (input: unknown) => owner.actUnchecked('garden.label', input),
+    labelJournalled: (input: unknown, toolUseID: string) =>
+      owner.actUnchecked('garden.label', input, {
+        journal: { toolUseID, operation: 'garden.label', count: 1 },
+      }),
+    readLabelListing: () => owner.list().find((listing) => listing.operation === 'garden.label'),
+    hang: () => owner.actUnchecked('shed.hang', {}),
+    stopBed: (bedID: string) => owner.actUnchecked('garden.stop', { bedID }),
+
+    // Follows from the start of the log until the second bed is planted, or until follow ends.
+    readFollowedKinds: async (capability: UntypedCapability) => {
+      const controller = new AbortController();
+
+      const kinds: EventEnvelope['kind'][] = [];
+
+      for await (const event of capability.follow(0, controller.signal)) {
+        kinds.push(event.kind);
+
+        if (kinds.filter((kind) => kind === 'garden.planted').length === 2) {
+          controller.abort();
+        }
+      }
+
+      return kinds;
+    },
+  };
+}
+
+test('#follow yields only the events of the features in its reach to a capability that is not the user view', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant();
+  await ctx.hang();
+  await ctx.plant();
+
+  const kinds = await ctx.readFollowedKinds(ctx.capability(['garden.plant']));
+
+  expect(kinds).toStrictEqual(['garden.planted', 'garden.planted']);
+});
+
+test("#follow yields every feature's events and the kernel's records to the user's own view", async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant();
+  await ctx.hang();
+  await ctx.plant();
+
+  const kinds = await ctx.readFollowedKinds(ctx.capability(['garden.plant'], { inspection: true }));
+
+  expect(kinds).toIncludeAllMembers(['garden.planted', 'shed.hung', 'kernel.action-started']);
+});
+
+test('#follow ends once a subject of its cause is stopped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant();
+  await ctx.stopBed('bed-1');
+
+  const kinds = await ctx.readFollowedKinds(
+    ctx.capability(['garden.plant'], { cause: [{ type: 'garden.bed', id: 'bed-1' }] }),
+  );
+
+  expect(kinds).toStrictEqual([]);
+});
+
+test('#narrow refuses a reach wider than the capability it narrows', async () => {
+  const ctx = await setupTest();
+
+  const capability = ctx.capability(['garden.plant']);
+
+  expect(() => capability.narrowUnchecked(['garden.plant', 'shed.hang'], [])).toThrow(
+    /cannot reach shed\.hang/u,
+  );
+});
+
+test('#list writes the input a caller sends, at the strictness each level keeps, and the output it gets back', async () => {
+  const ctx = await setupTest();
+
+  const listing = ctx.readLabelListing();
+
+  expect({ input: listing?.input, output: listing?.output }).toStrictEqual({
+    input: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        rows: { default: 1, type: 'number' },
+        soil: {
+          type: 'object',
+          properties: { kind: { type: 'string' } },
+          required: ['kind'],
+          additionalProperties: false,
+        },
+        notes: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+        tags: {
+          type: 'object',
+          propertyNames: { type: 'string' },
+          additionalProperties: { type: 'string' },
+        },
+      },
+      required: ['name', 'soil', 'notes', 'tags'],
+      additionalProperties: false,
+    },
+    output: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { label: { type: 'string' } },
+      required: ['label'],
+      additionalProperties: false,
+    },
+  });
+});
+
+test('#act gives apply the value its input schema makes from what the caller sent, once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.label({
+    name: '  north ',
+    soil: { kind: 'loam' },
+    notes: { text: 'shade', colour: 'green' },
+    tags: { row: 'first' },
+  });
+
+  expect(ctx.applied).toStrictEqual([
+    {
+      name: 'bed north',
+      rows: 1,
+      soil: { kind: 'loam' },
+      notes: { text: 'shade' },
+      tags: { row: 'first' },
+    },
+  ]);
+});
+
+test.each([
+  {
+    level: 'the top',
+    input: {
+      name: 'north',
+      soil: { kind: 'loam' },
+      notes: { text: 'shade' },
+      tags: {},
+      colour: 'red',
+    },
+    path: [],
+  },
+  {
+    level: 'a strict nested object',
+    input: { name: 'north', soil: { kind: 'loam', depth: 3 }, notes: { text: 'shade' }, tags: {} },
+    path: ['soil'],
+  },
+])('#act refuses an unknown field at $level of a strict input', async (row) => {
+  const ctx = await setupTest();
+  const result = await ctx.label(row.input);
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    issues: [{ path: row.path, code: 'unrecognized_keys' }],
+  });
+});
+
+test('#act replays a journalled call from what the caller sent, and never transforms it twice', async () => {
+  const ctx = await setupTest();
+
+  const input = { name: ' north', soil: { kind: 'loam' }, notes: { text: 'shade' }, tags: {} };
+
+  const first = await ctx.labelJournalled(input, 'tool-1');
+  const replayed = await ctx.labelJournalled(input, 'tool-1');
+
+  expect({ first, replayed, applied: ctx.applied.length }).toMatchObject({
+    first: { kind: 'done', value: { label: 'bed north' } },
+    replayed: first,
+    applied: 1,
+  });
+});

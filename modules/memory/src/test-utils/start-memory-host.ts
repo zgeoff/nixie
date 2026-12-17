@@ -1,0 +1,141 @@
+import { onTestFinished } from 'bun:test';
+import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { createSearch } from '@heynixie/search';
+import type { Encoder, SearchFailure } from '@heynixie/search';
+import invariant from 'tiny-invariant';
+import { memory } from '../memory.ts';
+import { MEMORY_SEARCH_OWNER } from '../search/memory-search-owner.ts';
+import { buildLetters } from './build-letters.ts';
+import { buildWordIndex } from './build-word-index.ts';
+
+const OWNER: Actor = { id: 'owner', label: 'Owner' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+export interface MemoryHostOptions {
+  readonly startMs?: number;
+  readonly encoder?: Encoder | null;
+  readonly pinnedCoreTokens?: number;
+
+  // the policy asks the owner before each change the assistant makes
+  readonly asksBeforeAssistantChanges?: true;
+
+  // the policy asks before every action that can't be undone, as the starter rules do
+  readonly asksWhatCannotBeUndone?: true;
+}
+
+// Starts memory on the real kernel over a test's own store, with search wired as the distribution
+// wires it, and a letters feature whose letters an item can cite. The owner acts first; the
+// assistant's changes give notices.
+export async function startMemoryHost(options: MemoryHostOptions = {}) {
+  const reported: SearchFailure[] = [];
+  const first = buildMemoryFeatures(options, reported);
+
+  const testHost = await startTestHost({
+    features: first.features,
+    actors: [OWNER, ASSISTANT],
+    startMs: options.startMs ?? 0,
+    ...(options.asksBeforeAssistantChanges === true ? { policy: pickAssistantRuling } : {}),
+    ...(options.asksWhatCannotBeUndone === true ? { policy: pickUndoRuling } : {}),
+  });
+
+  const wrap = (host: typeof testHost, built: typeof first) => ({
+    ...host,
+    reported,
+    owner: host.capability(),
+    assistant: host.host.capabilityAllExcept(ASSISTANT, []),
+    writeLetter: () =>
+      host.write(built.letters, async (tx) => {
+        const subject = tx.newSubject('letters.letter');
+
+        await tx.append({ kind: 'letters.letter-sent', subject });
+
+        return subject;
+      }),
+    forgetLetter: (letter: SubjectRef) =>
+      host
+        .capability()
+        .act('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
+    readChangeIDs: async () => {
+      const rows = await host.read(built.memory, (tx) =>
+        tx.db.selectFrom('memory_item_changes').select('change_id').orderBy('seq').execute(),
+      );
+
+      return rows.map((row) => row.change_id);
+    },
+    readStoreText: () => new TextDecoder().decode(host.store.readBytes()),
+    approve: async (actionID: string) => {
+      const owner = host.capability();
+
+      const questions = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the open questions read');
+
+      const question = questions.value.find((candidate) => candidate.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held action has a question');
+
+      return owner.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+  });
+
+  return {
+    ...wrap(testHost, first),
+
+    // A new process over the same store: fresh feature and search objects, so nothing in memory
+    // survives but what replay rebuilds.
+    restart: async () => {
+      const built = buildMemoryFeatures(options, reported);
+
+      const restarted = await testHost.restart(built.features);
+
+      return wrap(restarted, built);
+    },
+  };
+}
+
+function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure[]) {
+  const search = createSearch({
+    owners: [MEMORY_SEARCH_OWNER],
+    openKeywordIndex: buildWordIndex,
+    encoder: options.encoder ?? null,
+    report: (failure) => {
+      reported.push(failure);
+    },
+  });
+
+  onTestFinished(() => search.close());
+
+  const feature = memory({
+    search: search.for('memory'),
+    isOwner: (actor) => actor.id === OWNER.id,
+    ...(options.pinnedCoreTokens === undefined
+      ? {}
+      : { pinnedCoreTokens: options.pinnedCoreTokens }),
+  });
+
+  const letters = buildLetters();
+
+  return { memory: feature, letters, features: [feature, letters] as const };
+}
+
+function pickAssistantRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {
+  const asks =
+    input.actor.id === ASSISTANT.id && input.impact.changesData && input.check.kind === 'new';
+
+  return Promise.resolve({
+    kind: asks ? 'ask' : 'allow',
+    reason: { text: 'test policy', credits: [] },
+  });
+}
+
+function pickUndoRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {
+  return Promise.resolve({
+    kind: input.impact.undoable ? 'allow' : 'ask',
+    reason: { text: "test policy: can't undo asks", credits: [] },
+  });
+}

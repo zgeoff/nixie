@@ -1,0 +1,198 @@
+import { expect, test } from 'bun:test';
+import type { ActionID, ActionResult, QuestionID, SendID } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
+import { renderToolResult } from './render-tool-result.ts';
+
+test.each<[string, ActionResult, string, boolean]>([
+  [
+    'done with a value',
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { litres: 2 } },
+    '{"litres":2}',
+    false,
+  ],
+  [
+    'done with nothing',
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: undefined },
+    'Done.',
+    false,
+  ],
+  [
+    'refused',
+    { kind: 'refused', actionID: toTagged<ActionID>('a1'), refusal: { outcome: 'in-the-past' } },
+    '{"outcome":"in-the-past"}',
+    false,
+  ],
+  [
+    'asked',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+    },
+    "This call has not run. It waits for the owner's approval. Tell the owner what you asked to do; if they approve it, it runs then.",
+    false,
+  ],
+  [
+    'asked with a reason',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: { text: 'pruning cuts what grew', credits: [] },
+    },
+    "This call has not run. It waits for the owner's approval, because pruning cuts what grew. Tell the owner what you asked to do; if they approve it, it runs then.",
+    false,
+  ],
+  [
+    'denied',
+    {
+      kind: 'denied',
+      actionID: toTagged<ActionID>('a1'),
+      reason: { text: 'no digging after dark', credits: [] },
+    },
+    "The owner's rules refuse this call: no digging after dark",
+    true,
+  ],
+  [
+    'rejected',
+    { kind: 'rejected', actionID: toTagged<ActionID>('a1'), byActorID: 'owner' },
+    'This call was rejected by the owner, so it did not run.',
+    true,
+  ],
+  [
+    'withdrawn',
+    {
+      kind: 'withdrawn',
+      actionID: toTagged<ActionID>('a1'),
+      by: { kind: 'stop', cause: { type: 'garden.task', id: 't1' } },
+    },
+    'This call was withdrawn before it ran, so it did not run.',
+    true,
+  ],
+  [
+    'expired',
+    { kind: 'expired', actionID: toTagged<ActionID>('a1'), source: 'policy' },
+    'The owner did not answer in time, so this call did not run.',
+    true,
+  ],
+  [
+    'sending',
+    {
+      kind: 'sending',
+      actionID: toTagged<ActionID>('a1'),
+      sendID: toTagged<SendID>('s1'),
+      value: { queued: true },
+    },
+    '{"queued":true}\nIt is still being sent. You hear how it went when it ends.',
+    false,
+  ],
+  [
+    'sent and done',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      value: { id: 'm1' },
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+    },
+    '{"id":"m1"}',
+    false,
+  ],
+  [
+    'sent and failed',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      value: {},
+      outcome: { kind: 'failed', reason: 'the inbox is full' },
+    },
+    'The call failed:\n<tool-result source="untrusted" fence="f1">\nthe inbox is full\n</tool-result fence="f1">',
+    true,
+  ],
+  [
+    'sent and unknown',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      value: {},
+      outcome: { kind: 'unknown', attempts: 3 },
+    },
+    'Whether this went through is unknown. Check before you call it again.',
+    true,
+  ],
+  [
+    'sent and abandoned',
+    {
+      kind: 'sent',
+      actionID: toTagged<ActionID>('a1'),
+      value: {},
+      outcome: { kind: 'abandoned', by: 'owner' },
+    },
+    'There will be no further attempts.',
+    true,
+  ],
+  [
+    'invalid',
+    { kind: 'invalid', issues: [{ path: ['plantID'], message: 'Required' }] },
+    'The input was refused: input.plantID Required',
+    true,
+  ],
+  [
+    'unreachable',
+    { kind: 'unreachable', operation: 'garden.dig' },
+    'You may not call garden.dig.',
+    true,
+  ],
+  [
+    'revoked',
+    { kind: 'revoked', cause: { type: 'garden.task', id: 't1' } },
+    'You may no longer make this call, because the work that allowed it has stopped.',
+    true,
+  ],
+  [
+    'failed',
+    { kind: 'failed', actionID: toTagged<ActionID>('a1'), reason: 'the hose burst' },
+    'The call failed: the hose burst',
+    true,
+  ],
+  [
+    'stopped',
+    { kind: 'stopped', hasBegun: false },
+    'nixie is stopping, so the call did not run.',
+    true,
+  ],
+])('it renders a result that is %s', (_, result, text, isError) => {
+  expect(
+    renderToolResult(result, {
+      names: new Set(['plantID']),
+      fence: 'f1',
+      isOutside: false,
+      outsideSlots: [],
+    }),
+  ).toStrictEqual({
+    text,
+    isError,
+  });
+});
+
+test('it fences the value of a result that holds outside text', () => {
+  const rendered = renderToolResult(
+    { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { text: 'Sow in spring' } },
+    { names: new Set(), fence: 'f1', isOutside: true, outsideSlots: [] },
+  );
+
+  expect(rendered).toStrictEqual({
+    text: '<tool-result source="untrusted" fence="f1">\n{"text":"Sow in spring"}\n</tool-result fence="f1">',
+    isError: false,
+  });
+});
+
+test('it refuses a diverged result, which a regular tool use never makes', () => {
+  expect(() =>
+    renderToolResult(
+      { kind: 'diverged', key: { toolUseID: 'use-1', operation: 'garden.dig', count: 0 } },
+      { names: new Set(), fence: 'f1', isOutside: false, outsideSlots: [] },
+    ),
+  ).toThrow();
+});

@@ -25,12 +25,13 @@ metadata:
   pull request, which answers only for its own change (principle 4).
 - Mark a breaking change with `!` in the pull request title, including a change to a package's
   public entry or to a released schema revision. `breaking-change.yml` prints each package's name
-  and `exports` map, and one line per revision in a `*-schema.ts` file under `modules/`, `libs/`,
-  `adapters/`, `apps/` or `migration/`, with its position, its name and the checksum storage
-  records. Appending a revision passes. Editing, renaming, removing or inserting before a released
-  revision fails without the `!`, because the store refuses to open on any of them. A testbed's
-  revisions are never released, so the check leaves `testbeds/` out. Keep the command inline,
-  because it also runs in a checkout of the base, which may predate any script it would call.
+  and `exports` map, one line per revision in a `*-schema.ts` file, and one line per Kysely
+  migration that the distribution's start applies, each with its owner, its position, its name and
+  its checksum. Appending a revision or a migration passes. Editing, renaming, removing or inserting
+  before a released one fails without the `!`, because the store refuses to open on any of them. The
+  check leaves `testbeds/` out, because a base from before their removal holds testbed revisions
+  that were never released. Keep the command inline, because it also runs in a checkout of the base,
+  which may predate any script it would call.
 - Keep `test:heavy` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull request,
   though principle 2 of the `ci-design` skill has you run the slow checks on main. The heavy lane
   holds the proofs that each boundary rule refuses a real violation, and a pull request that loosens

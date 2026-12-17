@@ -1,34 +1,29 @@
-import type { JsonObject, WriteTx } from '@heynixie/core';
+import type { ToolOutcome } from '@heynixie/agent';
+import type { JsonObject, ReadTx } from '@heynixie/kernel';
 import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
-import { appendLoopEvent } from './append-loop-event.ts';
-import { collectSeenSources } from './collect-seen-sources.ts';
-import { renderCallResult } from './render-call-result.ts';
+import type { LoopScope } from '../types.ts';
+import { collectSeenResults } from './collect-seen-results.ts';
+import { pickMarkIssue } from './pick-mark-issue.ts';
 import { sendUpdate } from './send-update.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Records the call's intent, sends it as the assistant, and records its result. A call core stopped
-// before it ran records stopped, and the next pass sends it again.
+// Records the use's start, hands it to the tool surface, and records its result. Only a stop before
+// any of it ran records stopped and runs again; any other stop records nothing, since prepare may
+// have reached outside, so the next pass ends it as unknown, as after a crash.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
   if (call.name === SILENT_END_TOOL.name && run.thread.canEndSilently === true) {
     return runSilentEnd(run, turnID, call);
   }
 
-  const spec = (run.thread.tools ?? run.runtime.tools).find((tool) => tool.name === call.name);
-  const input = run.ctx.transaction((tx) => readCallInput(tx, run.records, call.id));
+  const input = await run.ctx.read((tx) => readCallInput(tx, run.records, call.id));
 
-  if (spec === undefined || input === null) {
-    writeLoopEvent(run, LOOP_KINDS.callEnded, {
-      open: { turnID, callID: call.id, outcome: 'invalid' },
-      payload: {
-        text:
-          spec === undefined
-            ? `You have no tool named ${call.name}.`
-            : 'The call was forgotten before it ran, so it did not run.',
-        isError: true,
-      },
+  if (input === null) {
+    await writeLoopEvent(run, LOOP_KINDS.callEnded, {
+      clear: { turnID, callID: call.id, outcome: 'invalid' },
+      payload: { text: 'The call could not be opened, so it did not run.', isError: true },
     });
 
     return 'continue';
@@ -36,119 +31,60 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   const threadID = run.thread.threadID;
 
-  const decision =
-    run.runtime.gate === null
-      ? ({ kind: 'run' } as const)
-      : await run.runtime.gate(
-          {
-            threadID,
-            name: call.name,
-            operation: spec.operation,
-            seen: collectSeenSources(run.records),
-          },
-          run.ctx.signal,
-        );
-
-  if (decision.kind === 'stop') {
-    writeLoopEvent(run, LOOP_KINDS.callEnded, {
-      open: {
-        turnID,
-        callID: call.id,
-        outcome: 'gated',
-        sources: decision.sources.map((source) => ({ type: source.type, id: source.id })),
-      },
-      payload: { text: decision.text, isError: true },
-      references: decision.sources.map((target) => ({ role: 'copies', target })),
-    });
-
-    sendUpdate(run.runtime, {
-      kind: 'call-ended',
-      threadID,
-      turnID,
-      name: call.name,
-      outcome: 'gated',
-    });
-
-    return 'continue';
-  }
-
-  writeLoopEvent(run, LOOP_KINDS.callStarted, {
-    open: { turnID, callID: call.id, operation: spec.operation },
+  await writeLoopEvent(run, LOOP_KINDS.callStarted, {
+    clear: { turnID, callID: call.id, name: call.name },
     payload: {},
   });
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
-  const dispatch = run.thread.dispatch ?? run.runtime.dispatch;
+  const outcome = await run.surface.use({
+    threadID,
+    toolUseID: call.id,
+    name: call.name,
+    input,
+    ...collectSeenResults(run.records),
+    signal: run.ctx.signal,
+  });
 
-  const result = await dispatch(spec.operation, input);
-
-  const rendered = renderCallResult(spec.operation, result);
-
-  const sources =
-    result.kind === 'done' && spec.sources !== undefined ? spec.sources(result.value) : [];
-
-  const references = sources.map((target) => ({ role: 'copies', target }));
-  const value = result.kind === 'done' ? result.value : undefined;
-  const isPrivate = spec.isPrivate?.(input, value) === true;
-  const isUntraced = result.kind === 'done' && spec.sources === undefined;
-  const inputRecord = pickCallInput(run.records, call.id);
-
-  run.ctx.transaction((tx) => {
-    appendLoopEvent(tx, threadID, LOOP_KINDS.callEnded, {
-      open: {
-        turnID,
-        callID: call.id,
-        outcome: rendered.outcome,
-        ...(rendered.holdID === undefined ? {} : { holdID: rendered.holdID }),
-        sources: sources.map((source) => ({ type: source.type, id: source.id })),
-        ...(isPrivate ? { private: true } : {}),
-        ...(isUntraced ? { untraced: true } : {}),
-      },
-      payload:
-        rendered.outcome === 'stopped' ? {} : { text: rendered.text, isError: rendered.isError },
-      references,
-    });
-
-    // The input moves to a copy of what the call made, so forgetting that erases it too.
-    if (references.length > 0 && inputRecord !== undefined) {
-      appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
-        open: { turnID, callID: call.id },
-        payload: { input },
-        references,
+  if (outcome.kind === 'stopped') {
+    if (outcome.hasBegun === false) {
+      await writeLoopEvent(run, LOOP_KINDS.callEnded, {
+        clear: { turnID, callID: call.id, outcome: 'stopped', unstarted: true },
+        payload: {},
       });
 
-      tx.erase({ eventID: inputRecord.eventID });
+      sendUpdate(run.runtime, {
+        kind: 'call-ended',
+        threadID,
+        turnID,
+        name: call.name,
+        outcome: 'stopped',
+      });
     }
-  });
+
+    return 'wait';
+  }
+
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
 
   sendUpdate(run.runtime, {
     kind: 'call-ended',
     threadID,
     turnID,
     name: call.name,
-    outcome: rendered.outcome,
+    outcome: outcome.kind,
   });
 
-  return rendered.outcome === 'stopped' ? 'wait' : 'continue';
+  return 'continue';
 }
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.
-function runSilentEnd(run: StepRun, turnID: string, call: CallRef): Moved {
-  const hasOwnerMessage = run.ctx.transaction((tx) =>
-    run.records.some((record) => {
-      if (record.kind !== 'input' || record.turnID !== turnID || record.wake) {
-        return false;
-      }
+async function runSilentEnd(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
+  const hasOwnerMessage = await run.ctx.read((tx) => readHasOwnerInput(tx, run.records, turnID));
 
-      const opened = tx.readPayload(record.eventID);
-
-      return opened.kind === 'present' && opened.payload['from'] === 'owner';
-    }),
-  );
-
-  writeLoopEvent(run, LOOP_KINDS.callEnded, {
-    open: {
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, {
+    clear: {
       turnID,
       callID: call.id,
       outcome: hasOwnerMessage ? 'invalid' : 'done',
@@ -162,24 +98,68 @@ function runSilentEnd(run: StepRun, turnID: string, call: CallRef): Moved {
   return 'continue';
 }
 
-function readCallInput(
-  tx: WriteTx,
+async function readHasOwnerInput(
+  tx: ReadTx<LoopScope>,
+  records: readonly LoopRecord[],
+  turnID: string,
+): Promise<boolean> {
+  for (const record of records) {
+    if (record.kind !== 'input' || record.turnID !== turnID || record.wake) {
+      continue;
+    }
+
+    const opened = await tx.readPayload(record.eventID);
+
+    if (opened.kind === 'present' && opened.payload['from'] === 'owner') {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+async function readCallInput(
+  tx: ReadTx<LoopScope>,
   records: readonly LoopRecord[],
   callID: string,
-): JsonObject | null {
-  const record = pickCallInput(records, callID);
+): Promise<JsonObject | null> {
+  const record = records.findLast(
+    (candidate) => candidate.kind === 'call-input' && candidate.callID === callID,
+  );
 
   if (record === undefined || record.erased) {
     return null;
   }
 
-  const opened = tx.readPayload(record.eventID);
+  const opened = await tx.readPayload(record.eventID);
+
   const input = opened.kind === 'present' ? opened.payload['input'] : undefined;
 
   return isJsonObject(input) ? input : null;
 }
 
-// The call's newest input record: the one the answer wrote, or the copy a result with sources made.
-function pickCallInput(records: readonly LoopRecord[], callID: string): LoopRecord | undefined {
-  return records.findLast((record) => record.kind === 'call-input' && record.callID === callID);
+// The result copies its sources, so forgetting one erases it and the next request renews. Its
+// marks sit in the clear, so a mark that could hold words fails the pass, and the call ends unknown.
+function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
+  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
+  const marks = outcome.marks ?? [];
+  const issue = pickMarkIssue(marks);
+
+  if (issue !== null) {
+    throw new TypeError(`the tool result of call ${callID} has a bad mark: ${issue}`);
+  }
+
+  return {
+    clear: {
+      turnID,
+      callID,
+      outcome: outcome.kind,
+      sources: sources.map((source) => ({ type: source.type, id: source.id })),
+      ...(marks.length > 0 ? { marks: [...marks] } : {}),
+      ...(outcome.isPrivate ? { private: true } : {}),
+      ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
+    },
+    payload: { text: outcome.text, isError: outcome.isError },
+    references: sources.map((target) => ({ role: 'copies', target })),
+  };
 }

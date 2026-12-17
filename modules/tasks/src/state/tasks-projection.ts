@@ -1,4 +1,5 @@
-import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/core';
+import type { EventEnvelope, Projection } from '@heynixie/kernel';
+import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { P, match } from 'ts-pattern';
 import {
@@ -7,123 +8,221 @@ import {
   TASK_EVENT_KINDS,
   TASK_SUBJECT_TYPE,
 } from '../constants.ts';
-import type { TaskMessagedOpen } from '../types.ts';
+import type { TaskMessagedClear, TasksTables } from '../types.ts';
 import { applyJobEvent } from './apply-job-event.ts';
 import { parseTaskEvent } from './parse-task-event.ts';
+import type { TaskEvent } from './parse-task-event.ts';
 
-// Reads only the event and its own tables, never the clock, so a rebuild gives the same rows. An event
-// for a task whose tasks.started was erased finds no row and changes nothing.
-export const tasksProjection: Projection = {
-  owner: 'tasks',
+// Reads only the event and its own tables, never the clock, so a rebuild gives the same rows. An
+// event for a task whose tasks.started was erased finds no row and changes nothing.
+export const tasksProjection: Projection<TasksTables> = {
   name: 'items',
-  version: '4',
+  version: '5',
   kinds: TASK_EVENT_KINDS,
-  reset(sql) {
-    sql.run('DELETE FROM tasks_items');
-    sql.run('DELETE FROM tasks_jobs');
-    sql.run('DELETE FROM tasks_forgets');
-    sql.run('DELETE FROM tasks_messages');
+  reset: async (db) => {
+    await db.deleteFrom('tasks_items').execute();
+    await db.deleteFrom('tasks_jobs').execute();
+    await db.deleteFrom('tasks_forgets').execute();
+    await db.deleteFrom('tasks_messages').execute();
   },
-  apply(sql, event) {
-    applyTaskEvent(sql, event);
-  },
-  forget(sql, event) {
-    forgetTaskEvent(sql, event);
-  },
+  apply: (db, event) => applyTaskEvent(db, event),
+  forget: (db, event) => forgetTaskEvent(db, event),
 };
 
-function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
-  const parsed = parseTaskEvent(event.kind, event.open);
+type TasksDb = Transaction<TasksTables>;
 
-  invariant(parsed.kind === 'valid', () => `tasks projection got a bad event ${event.eventID}`);
+async function applyTaskEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
+  const parsed = readParsed(event);
+  const subjectID = event.subject.id;
 
-  const taskID = event.subject.id;
-
-  match(parsed.input)
-    .with({ kind: 'tasks.started' }, (started) => {
-      sql.run(
-        `INSERT INTO tasks_items
-          (task_id, started_event_id, name_digest, brief_digest, state, tools, run_event_id,
-            run_at_ms, created_at_ms, cleaned, hop)
-          VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, 0, ?)`,
-        taskID,
-        event.eventID,
-        started.open.nameDigest,
-        started.open.briefDigest,
-        JSON.stringify(started.open.tools),
-        event.eventID,
-        event.atMs,
-        event.atMs,
-        started.open.hop ?? 0,
-      );
+  await match(parsed)
+    .with({ kind: 'tasks.started' }, async (started) => {
+      await db
+        .insertInto('tasks_items')
+        .values({
+          task_id: subjectID,
+          job_id: null,
+          started_event_id: event.eventID,
+          name_digest: started.clear.nameDigest,
+          brief_digest: started.clear.briefDigest,
+          state: 'running',
+          tools: JSON.stringify(started.clear.tools),
+          reach: JSON.stringify(started.clear.reach),
+          run_event_id: event.eventID,
+          run_id: null,
+          run_at_ms: event.atMs,
+          reply_event_id: null,
+          reply_seq: null,
+          created_at_ms: event.atMs,
+          ended_at_ms: null,
+          cleaned: 0,
+          hop: started.clear.hop ?? 0,
+          read_message_id: null,
+          starter_thread: started.clear.starterThread,
+          limit_turns: started.clear.limits.turns,
+          limit_dollars: started.clear.limits.dollars,
+          used_turns: 0,
+          used_dollars: 0,
+          limit_meter: null,
+        })
+        .execute();
     })
-    .with({ kind: 'tasks.replied' }, (replied) => {
-      if (!replied.open.final) {
+    .with({ kind: 'tasks.run-opened' }, async (opened) => {
+      await db
+        .updateTable('tasks_items')
+        .set({ run_id: subjectID })
+        .where('task_id', '=', opened.clear.taskID)
+        .execute();
+    })
+    .with({ kind: 'tasks.replied' }, async (replied) => {
+      if (!replied.clear.final) {
         return;
       }
 
-      sql.run(
-        `UPDATE tasks_items SET reply_event_id = ?, reply_seq = ?
-          WHERE task_id = ? AND state = 'running'`,
-        event.eventID,
-        event.seq,
-        taskID,
-      );
+      await db
+        .updateTable('tasks_items')
+        .set({ reply_event_id: event.eventID, reply_seq: event.seq })
+        .where('task_id', '=', subjectID)
+        .where('state', 'in', ['running', 'limited'])
+        .execute();
     })
-    .with({ kind: 'tasks.ended' }, (ended) => {
-      sql.run(
-        `UPDATE tasks_items SET state = ?, ended_at_ms = ?
-          WHERE task_id = ? AND state IN ('running', 'idle')`,
-        ended.open.state,
-        event.atMs,
-        taskID,
-      );
+    .with({ kind: 'tasks.ended' }, async (ended) => {
+      await db
+        .updateTable('tasks_items')
+        .set({ state: ended.clear.state, ended_at_ms: event.atMs })
+        .where('task_id', '=', subjectID)
+        .where('state', 'in', ['running', 'idle', 'limited'])
+        .execute();
 
-      insertToConversation(sql, event, { kind: 'report', hop: ended.open.reportHop }, 'live');
+      await insertToConversation(db, event, { kind: 'report', hop: ended.clear.reportHop }, 'live');
     })
-    .with({ kind: 'tasks.forgotten' }, (forgotten) => {
-      sql.run(
-        `INSERT INTO tasks_forgets (task_id, boot_id, ready, forgotten_at_ms) VALUES (?, ?, 0, ?)
-          ON CONFLICT (task_id) DO UPDATE SET boot_id = excluded.boot_id, ready = 0`,
-        taskID,
-        forgotten.open.bootID,
-        event.atMs,
-      );
-    })
-    .with({ kind: 'tasks.forget-ready' }, () => {
-      sql.run('UPDATE tasks_forgets SET ready = 1 WHERE task_id = ?', taskID);
-    })
-    .with({ kind: 'tasks.forget-settled' }, () => {
-      sql.run('DELETE FROM tasks_forgets WHERE task_id = ?', taskID);
-    })
-    .with({ kind: 'tasks.rested' }, (rested) => {
-      sql.run(
-        "UPDATE tasks_items SET state = 'idle', ended_at_ms = ? WHERE task_id = ? AND state = 'running'",
-        event.atMs,
-        taskID,
-      );
+    .with({ kind: 'tasks.rested' }, async (rested) => {
+      await db
+        .updateTable('tasks_items')
+        .set({ state: 'idle', ended_at_ms: event.atMs })
+        .where('task_id', '=', subjectID)
+        .where('state', 'in', ['running', 'limited'])
+        .execute();
 
-      insertToConversation(sql, event, { kind: 'report', hop: rested.open.reportHop }, 'live');
-    })
-    .with({ kind: 'tasks.messaged' }, (messaged) => {
-      insertMessage(sql, event, messaged.open, 'live');
-    })
-    .with({ kind: 'tasks.read' }, (read) => {
-      sql.run(
-        'UPDATE tasks_items SET read_message_id = ? WHERE task_id = ? AND run_event_id = ?',
-        read.open.messageID,
-        taskID,
-        read.open.runEventID,
+      await insertToConversation(
+        db,
+        event,
+        { kind: 'report', hop: rested.clear.reportHop },
+        'live',
       );
     })
-    .with({ kind: 'tasks.limited' }, (limited) => {
-      insertToConversation(sql, event, { kind: 'notice', hop: limited.open.hop }, 'live');
+    .with({ kind: 'tasks.forgotten' }, async (forgotten) => {
+      await db
+        .insertInto('tasks_forgets')
+        .values({
+          task_id: forgotten.clear.taskID,
+          run_id: subjectID,
+          boot_id: forgotten.clear.bootID,
+          ready: 0,
+          forgotten_at_ms: event.atMs,
+        })
+        .onConflict((conflict) =>
+          conflict.column('task_id').doUpdateSet({ boot_id: forgotten.clear.bootID, ready: 0 }),
+        )
+        .execute();
     })
-    .with({ kind: 'tasks.cleaned' }, () => {
-      sql.run('UPDATE tasks_items SET cleaned = 1 WHERE task_id = ?', taskID);
+    .with({ kind: 'tasks.forget-ready' }, async (ready) => {
+      await db
+        .updateTable('tasks_forgets')
+        .set({ ready: 1 })
+        .where('task_id', '=', ready.clear.taskID)
+        .execute();
     })
-    .with({ kind: 'tasks.cleanup-due' }, () => {
-      sql.run('UPDATE tasks_items SET cleaned = 0 WHERE task_id = ?', taskID);
+    .with({ kind: 'tasks.forget-settled' }, async (settled) => {
+      await db.deleteFrom('tasks_forgets').where('task_id', '=', settled.clear.taskID).execute();
+    })
+    .with({ kind: 'tasks.messaged' }, async (messaged) => {
+      await insertMessage(db, event, messaged.clear, 'live');
+    })
+    .with({ kind: 'tasks.delivered' }, async (delivered) => {
+      const receiver = await readRunEventID(db, subjectID);
+
+      if (receiver === undefined) {
+        return;
+      }
+
+      const isSent = delivered.clear.state === 'sent';
+
+      await db
+        .insertInto('tasks_messages')
+        .values({
+          message_id: event.eventID,
+          kind: 'message',
+          from_task: delivered.clear.sender,
+          to_task: subjectID,
+          hop: 0,
+          state: delivered.clear.state,
+          wakes: Number(isSent),
+          run_event_id: isSent ? receiver : null,
+          sent_at_ms: event.atMs,
+          sender: delivered.clear.sender,
+          source_type: delivered.clear.source.type,
+          source_id: delivered.clear.source.id,
+          delivery_key: delivered.clear.key,
+        })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+    })
+    .with({ kind: 'tasks.read' }, async (read) => {
+      await db
+        .updateTable('tasks_items')
+        .set({ read_message_id: read.clear.messageID })
+        .where('task_id', '=', subjectID)
+        .where('run_event_id', '=', read.clear.runEventID)
+        .execute();
+    })
+    .with({ kind: 'tasks.limited' }, async (limited) => {
+      await insertToConversation(db, event, { kind: 'notice', hop: limited.clear.hop }, 'live');
+    })
+    .with({ kind: 'tasks.cleaned' }, async () => {
+      await db
+        .updateTable('tasks_items')
+        .set({ cleaned: 1 })
+        .where('task_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'tasks.cleanup-due' }, async () => {
+      await db
+        .updateTable('tasks_items')
+        .set({ cleaned: 0 })
+        .where('task_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'tasks.metered' }, async (metered) => {
+      await db
+        .updateTable('tasks_items')
+        .set((eb) => ({
+          used_turns: eb('used_turns', '+', metered.clear.turns),
+          used_dollars: eb('used_dollars', '+', metered.clear.dollars),
+        }))
+        .where('run_id', '=', metered.clear.runID)
+        .execute();
+    })
+    .with({ kind: 'tasks.limit-reached' }, async (reached) => {
+      await db
+        .updateTable('tasks_items')
+        .set({ state: 'limited', limit_meter: reached.clear.meter })
+        .where('run_id', '=', reached.clear.runID)
+        .where('state', '=', 'running')
+        .execute();
+    })
+    .with({ kind: 'tasks.limits-raised' }, async (raised) => {
+      await db
+        .updateTable('tasks_items')
+        .set({
+          state: 'running',
+          limit_meter: null,
+          limit_turns: raised.clear.limits.turns,
+          limit_dollars: raised.clear.limits.dollars,
+        })
+        .where('run_id', '=', raised.clear.runID)
+        .where('state', '=', 'limited')
+        .execute();
     })
     .with(
       {
@@ -133,14 +232,21 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
           'tasks.skipped',
           'tasks.queued',
           'tasks.waited',
+          'tasks.rearmed',
           'tasks.unscheduled',
         ),
       },
-      (job) => {
-        applyJobEvent(sql, event, job);
-      },
+      (job) => applyJobEvent(db, event, job),
     )
     .exhaustive();
+}
+
+function readParsed(event: EventEnvelope): TaskEvent {
+  const parsed = parseTaskEvent(event.kind, event.clear);
+
+  invariant(parsed.kind === 'valid', () => `tasks projection got a bad event ${event.eventID}`);
+
+  return parsed.input;
 }
 
 // live: the event is applied as it is written, so its sender's row must exist. erased: the event
@@ -153,19 +259,19 @@ interface ConversationRow {
 }
 
 // A report or notice a task delivered to the main thread, kept with its hop.
-function insertToConversation(
-  sql: Sql,
-  event: ProjectedEvent | EventEnvelope,
+async function insertToConversation(
+  db: TasksDb,
+  event: EventEnvelope,
   sent: ConversationRow,
   path: RowPath,
-): void {
-  if (sent.hop === undefined || (path === 'live' && !hasTaskRow(sql, event.subject.id))) {
+): Promise<void> {
+  if (sent.hop === undefined || (path === 'live' && !(await probeTaskRow(db, event.subject.id)))) {
     return;
   }
 
-  writeMessageRow(sql, event, {
+  await writeMessageRow(db, event, {
     kind: sent.kind,
-    open: {
+    clear: {
       from: event.subject.id,
       to: CONVERSATION_ID,
       hop: sent.hop,
@@ -176,85 +282,99 @@ function insertToConversation(
   });
 }
 
-function hasTaskRow(sql: Sql, taskID: string): boolean {
-  return sql.get('SELECT 1 FROM tasks_items WHERE task_id = ?', taskID) !== undefined;
+async function probeTaskRow(db: TasksDb, taskID: string): Promise<boolean> {
+  return (await readRunEventID(db, taskID)) !== undefined;
+}
+
+async function readRunEventID(db: TasksDb, taskID: string): Promise<string | undefined> {
+  const row = await db
+    .selectFrom('tasks_items')
+    .select('run_event_id')
+    .where('task_id', '=', taskID)
+    .executeTakeFirst();
+
+  return row?.run_event_id;
 }
 
 interface MessageRow {
   readonly kind: 'message' | 'report' | 'notice';
-  readonly open: Pick<TaskMessagedOpen, 'from' | 'to' | 'hop' | 'state' | 'wakes'>;
+  readonly clear: TaskMessagedClear;
   readonly runEventID: string | null;
 }
 
 // A row the live path already wrote stays as it is, since later events may have moved it.
-function writeMessageRow(sql: Sql, event: ProjectedEvent | EventEnvelope, row: MessageRow): void {
-  sql.run(
-    `INSERT OR IGNORE INTO tasks_messages
-      (message_id, kind, from_task, to_task, hop, state, wakes, run_event_id, sent_at_ms)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    event.eventID,
-    row.kind,
-    row.open.from,
-    row.open.to,
-    row.open.hop,
-    row.open.state,
-    Number(row.open.wakes),
-    row.runEventID,
-    event.atMs,
-  );
+async function writeMessageRow(db: TasksDb, event: EventEnvelope, row: MessageRow): Promise<void> {
+  await db
+    .insertInto('tasks_messages')
+    .values({
+      message_id: event.eventID,
+      kind: row.kind,
+      from_task: row.clear.from,
+      to_task: row.clear.to,
+      hop: row.clear.hop,
+      state: row.clear.state,
+      wakes: Number(row.clear.wakes),
+      run_event_id: row.runEventID,
+      sent_at_ms: event.atMs,
+      sender: null,
+      source_type: null,
+      source_id: null,
+      delivery_key: null,
+    })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
 }
 
 // A message joins the receiver's current run when sent, or waits for its next run. A message to a
 // task needs the task's row, which a forgotten receiver no longer has.
-function insertMessage(
-  sql: Sql,
-  event: ProjectedEvent | EventEnvelope,
-  open: TaskMessagedOpen,
+async function insertMessage(
+  db: TasksDb,
+  event: EventEnvelope,
+  clear: TaskMessagedClear,
   path: RowPath,
-): void {
-  if (open.to === CONVERSATION_ID) {
-    if (path === 'live' && !hasTaskRow(sql, event.subject.id)) {
+): Promise<void> {
+  if (clear.to === CONVERSATION_ID) {
+    if (path === 'live' && !(await probeTaskRow(db, event.subject.id))) {
       return;
     }
 
-    writeMessageRow(sql, event, { kind: 'message', open, runEventID: null });
+    await writeMessageRow(db, event, { kind: 'message', clear, runEventID: null });
 
     return;
   }
 
-  const receiver = sql.get('SELECT run_event_id FROM tasks_items WHERE task_id = ?', open.to);
+  const receiver = await readRunEventID(db, clear.to);
 
   if (receiver === undefined) {
     return;
   }
 
-  const runEventID = open.state === 'sent' ? receiver['run_event_id'] : null;
-
-  writeMessageRow(sql, event, {
+  await writeMessageRow(db, event, {
     kind: 'message',
-    open,
-    runEventID: typeof runEventID === 'string' ? runEventID : null,
+    clear,
+    runEventID: clear.state === 'sent' ? receiver : null,
   });
 }
 
 // Task and job events are erased as a whole subject, and the rows go with tasks.started or
 // tasks.scheduled. A message, report or notice whose sender alone is forgotten keeps its row of IDs,
 // so the receiving thread's place in its inbox stays put. A rebuild writes that row here.
-function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
-  writeKeptRow(sql, event);
+async function forgetTaskEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
+  await writeKeptRow(db, event);
 
   if (event.subject.type === JOB_SUBJECT_TYPE && event.kind === 'tasks.scheduled') {
-    const jobTaskID = sql.get(
-      'SELECT task_id FROM tasks_items WHERE job_id = ?',
-      event.subject.id,
-    )?.['task_id'];
+    const jobTask = await db
+      .selectFrom('tasks_items')
+      .select('task_id')
+      .where('job_id', '=', event.subject.id)
+      .executeTakeFirst();
 
-    if (typeof jobTaskID === 'string') {
-      removeMessages(sql, jobTaskID);
+    if (jobTask !== undefined) {
+      await removeMessages(db, jobTask.task_id);
     }
 
-    sql.run('DELETE FROM tasks_jobs WHERE job_id = ?', event.subject.id);
-    sql.run('DELETE FROM tasks_items WHERE job_id = ?', event.subject.id);
+    await db.deleteFrom('tasks_jobs').where('job_id', '=', event.subject.id).execute();
+    await db.deleteFrom('tasks_items').where('job_id', '=', event.subject.id).execute();
 
     return;
   }
@@ -264,52 +384,49 @@ function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
   }
 
   if (event.kind === 'tasks.started') {
-    removeMessages(sql, event.subject.id);
+    await removeMessages(db, event.subject.id);
 
-    sql.run('DELETE FROM tasks_items WHERE task_id = ?', event.subject.id);
+    await db.deleteFrom('tasks_items').where('task_id', '=', event.subject.id).execute();
 
     return;
   }
 
   if (event.kind === 'tasks.replied') {
-    sql.run(
-      `UPDATE tasks_items SET reply_event_id = NULL
-        WHERE task_id = ? AND reply_seq IS NOT NULL AND reply_seq <= ?`,
-      event.subject.id,
-      event.seq,
-    );
+    await db
+      .updateTable('tasks_items')
+      .set({ reply_event_id: null })
+      .where('task_id', '=', event.subject.id)
+      .where('reply_seq', 'is not', null)
+      .where('reply_seq', '<=', event.seq)
+      .execute();
   }
 }
 
-function writeKeptRow(sql: Sql, event: EventEnvelope): void {
-  if (
-    event.kind !== 'tasks.messaged' &&
-    event.kind !== 'tasks.limited' &&
-    event.kind !== 'tasks.ended' &&
-    event.kind !== 'tasks.rested'
-  ) {
+const KEPT_KINDS: ReadonlySet<string> = new Set([
+  'tasks.messaged',
+  'tasks.limited',
+  'tasks.ended',
+  'tasks.rested',
+]);
+
+async function writeKeptRow(db: TasksDb, event: EventEnvelope): Promise<void> {
+  if (!KEPT_KINDS.has(event.kind)) {
     return;
   }
 
-  const parsed = parseTaskEvent(event.kind, event.open);
-
-  invariant(parsed.kind === 'valid', () => `tasks projection got a bad event ${event.eventID}`);
-
-  match(parsed.input)
-    .with({ kind: 'tasks.messaged' }, (messaged) => {
-      insertMessage(sql, event, messaged.open, 'erased');
-    })
-    .with({ kind: 'tasks.limited' }, (limited) => {
-      insertToConversation(sql, event, { kind: 'notice', hop: limited.open.hop }, 'erased');
-    })
-    .with({ kind: P.union('tasks.ended', 'tasks.rested') }, (ended) => {
-      insertToConversation(sql, event, { kind: 'report', hop: ended.open.reportHop }, 'erased');
-    })
-    .otherwise(() => {
-      // only the kinds above hold a row a forgotten sender leaves behind
-    });
+  await match(readParsed(event))
+    .with({ kind: 'tasks.messaged' }, (messaged) =>
+      insertMessage(db, event, messaged.clear, 'erased'),
+    )
+    .with({ kind: 'tasks.limited' }, (limited) =>
+      insertToConversation(db, event, { kind: 'notice', hop: limited.clear.hop }, 'erased'),
+    )
+    .with({ kind: P.union('tasks.ended', 'tasks.rested') }, (ended) =>
+      insertToConversation(db, event, { kind: 'report', hop: ended.clear.reportHop }, 'erased'),
+    )
+    .otherwise(() => Promise.resolve());
 }
 
-function removeMessages(sql: Sql, taskID: string): void {
-  sql.run('DELETE FROM tasks_messages WHERE to_task = ?', taskID);
+async function removeMessages(db: TasksDb, taskID: string): Promise<void> {
+  await db.deleteFrom('tasks_messages').where('to_task', '=', taskID).execute();
 }

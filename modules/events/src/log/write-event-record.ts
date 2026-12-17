@@ -1,15 +1,19 @@
-import type { Sql } from '@heynixie/storage';
+import type { WriteTransaction } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { sealBytes } from '../crypto/seal-bytes.ts';
 import type {
   AttachmentDraft,
   EventEnvelope,
+  IDSource,
   JsonObject,
   KeyRing,
-  Ref,
   Reference,
+  SubjectRef,
 } from '../types.ts';
+import { EVENTS_OWNER } from './events-owner.ts';
 import { readEnvelope } from './read-envelope.ts';
+import { writeShortID } from './write-short-id.ts';
 
 interface PresentContent {
   readonly kind: 'present';
@@ -30,52 +34,72 @@ export interface EventRecord {
   readonly atMs: number;
   readonly actorID: string;
   readonly kind: string;
-  readonly subject: Ref;
+  readonly subject: SubjectRef;
+  readonly shortID: string | null;
   readonly references: readonly Reference[];
-  readonly open: JsonObject | null;
+  readonly clear: JsonObject;
   readonly origin: 'native' | 'imported';
   readonly content: PresentContent | ErasedContent;
 }
 
-// Writes the row, its references, its wrapped key and its sealed attachments, and returns the envelope.
-export function writeEventRecord(sql: Sql, keyRing: KeyRing, record: EventRecord): EventEnvelope {
+export interface RecordWriter {
+  readonly keyRing: KeyRing;
+  readonly ids: IDSource;
+}
+
+// Writes the row, its short ID, its references, its wrapped key and its sealed attachments, and
+// returns the envelope.
+export async function writeEventRecord(
+  tx: WriteTransaction,
+  writer: RecordWriter,
+  record: EventRecord,
+): Promise<EventEnvelope> {
   const content = record.content;
 
-  if (content.kind === 'present') {
-    writePresentEvent(sql, keyRing, record, content);
-  } else {
-    writeLogRow(sql, record, { keyID: null, sealedPayload: null, erasedAtMs: content.erasedAtMs });
+  await (content.kind === 'present'
+    ? writePresentEvent(tx, writer, record, content)
+    : writeLogRow(tx, record, {
+        keyID: null,
+        sealedPayload: null,
+        erasedAtMs: content.erasedAtMs,
+      }));
+
+  if (record.shortID !== null) {
+    await writeShortID(tx, record.subject, record.shortID);
   }
 
-  record.references.forEach((reference, position) => {
-    sql.run(
-      'INSERT INTO events_references (event_id, position, role, target_type, target_id) VALUES (?, ?, ?, ?, ?)',
-      record.eventID,
-      position,
-      reference.role,
-      reference.target.type,
-      reference.target.id,
-    );
-  });
+  const db = EVENTS_OWNER.toTables(tx);
 
-  const envelope = readEnvelope(sql, record.eventID);
-
-  if (envelope === null) {
-    throw new Error(`event ${record.eventID} vanished after its write`);
+  for (const [position, reference] of record.references.entries()) {
+    await db
+      .insertInto('events_references')
+      .values({
+        event_id: record.eventID,
+        position,
+        role: reference.role,
+        target_type: reference.target.type,
+        target_id: reference.target.id,
+      })
+      .execute();
   }
+
+  const envelope = await readEnvelope(tx, record.eventID);
+
+  invariant(envelope !== null, `event ${record.eventID} vanished after its write`);
 
   return envelope;
 }
 
 const DATA_KEY_BYTES = 32;
 
-function writePresentEvent(
-  sql: Sql,
-  keyRing: KeyRing,
+async function writePresentEvent(
+  tx: WriteTransaction,
+  writer: RecordWriter,
   record: EventRecord,
   content: PresentContent,
-): void {
-  const keyID = content.keyID ?? crypto.randomUUID();
+): Promise<void> {
+  const db = EVENTS_OWNER.toTables(tx);
+  const keyID = content.keyID ?? writer.ids.uuid();
   const dataKey = crypto.getRandomValues(new Uint8Array(DATA_KEY_BYTES));
 
   const plain = new TextEncoder().encode(JSON.stringify(content.payload));
@@ -84,33 +108,34 @@ function writePresentEvent(
     attachmentIDs: content.attachments.map((attachment) => attachment.attachmentID),
   });
 
-  sql.run(
-    'INSERT INTO events_keys (key_id, wrapped) VALUES (?, ?)',
-    keyID,
-    keyRing.wrap(keyID, dataKey),
-  );
-
-  writeLogRow(sql, record, {
+  await writeLogRow(tx, record, {
     keyID,
     sealedPayload: sealBytes(dataKey, plain, payloadContext),
     erasedAtMs: null,
   });
 
-  content.attachments.forEach((attachment, position) => {
+  await db
+    .insertInto('events_keys')
+    .values({ key_id: keyID, wrapped: writer.keyRing.wrap(keyID, dataKey) })
+    .execute();
+
+  for (const [position, attachment] of content.attachments.entries()) {
     const context = buildSealContext(record.eventID, record.kind, {
       attachmentID: attachment.attachmentID,
       position,
     });
 
-    sql.run(
-      'INSERT INTO events_attachments (attachment_id, event_id, position, size_bytes, content) VALUES (?, ?, ?, ?, ?)',
-      attachment.attachmentID,
-      record.eventID,
-      position,
-      attachment.bytes.byteLength,
-      sealBytes(dataKey, attachment.bytes, context),
-    );
-  });
+    await db
+      .insertInto('events_attachments')
+      .values({
+        attachment_id: attachment.attachmentID,
+        event_id: record.eventID,
+        position,
+        size_bytes: attachment.bytes.byteLength,
+        content: sealBytes(dataKey, attachment.bytes, context),
+      })
+      .execute();
+  }
 }
 
 interface SealedParts {
@@ -119,28 +144,31 @@ interface SealedParts {
   readonly erasedAtMs: number | null;
 }
 
-function writeLogRow(sql: Sql, record: EventRecord, parts: SealedParts): void {
-  const open = record.open === null ? null : JSON.stringify(record.open);
-  const erased = record.content.kind === 'erased' ? 1 : 0;
+async function writeLogRow(
+  tx: WriteTransaction,
+  record: EventRecord,
+  parts: SealedParts,
+): Promise<void> {
+  const isErased = record.content.kind === 'erased';
   const attachmentCount = record.content.kind === 'present' ? record.content.attachments.length : 0;
 
-  sql.run(
-    `INSERT INTO events_log (seq, event_id, at_ms, actor_id, kind, subject_type, subject_id, open, origin,
-       key_id, payload, erased, erased_at_ms, attachment_count)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    record.seq,
-    record.eventID,
-    record.atMs,
-    record.actorID,
-    record.kind,
-    record.subject.type,
-    record.subject.id,
-    open,
-    record.origin,
-    parts.keyID,
-    parts.sealedPayload,
-    erased,
-    parts.erasedAtMs,
-    attachmentCount,
-  );
+  await EVENTS_OWNER.toTables(tx)
+    .insertInto('events_log')
+    .values({
+      ...(record.seq === null ? {} : { seq: record.seq }),
+      event_id: record.eventID,
+      at_ms: record.atMs,
+      actor_id: record.actorID,
+      kind: record.kind,
+      subject_type: record.subject.type,
+      subject_id: record.subject.id,
+      clear: JSON.stringify(record.clear),
+      origin: record.origin,
+      key_id: parts.keyID,
+      payload: parts.sealedPayload,
+      erased: isErased ? 1 : 0,
+      erased_at_ms: parts.erasedAtMs,
+      attachment_count: attachmentCount,
+    })
+    .execute();
 }

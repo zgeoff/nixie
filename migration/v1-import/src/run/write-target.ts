@@ -1,20 +1,27 @@
 import { closeSync, existsSync, openSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Store } from '@heynixie/core';
-import { stageImport } from '@heynixie/core/import';
-import { openSqliteStore } from '@heynixie/store-sqlite';
-import { systemClock } from '@zgeoff/std';
+import type { JsonObject } from '@heynixie/events';
+import type { Store } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
+import { isJsonObject } from '../history/build-history-imports.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
 import { removeQuietly } from './remove-quietly.ts';
-import type { CheckedSource, ImportOutcome, ImportRun } from './types.ts';
+import type {
+  CheckedSource,
+  ImportManifest,
+  ImportOutcome,
+  ImportRun,
+  ImportTarget,
+  ImportedActor,
+} from './types.ts';
 import { writeImport } from './write-import.ts';
 
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
 
-// Creates the target file exclusively and imports into it while core keeps it unactivated, so no
+// Creates the target file exclusively and imports into it while the kernel keeps it staged, so no
 // v2 process will start it. Activation is the last commit. A run that ends before activation
 // removes the file it created; a crash leaves an unactivated file that refuses to start.
 export async function writeTarget(run: ImportRun, checked: CheckedSource): Promise<ImportOutcome> {
@@ -40,29 +47,26 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   );
 
   try {
-    const opened = openSqliteStore(target);
+    const opened = await run.target.openStore(target);
 
     if (opened.kind !== 'opened') {
       return refuse([
-        { code: 'staging-failed', detail: `could not open the new store (${opened.kind})` },
+        { code: 'staging-failed', detail: `could not open the new store: ${opened.detail}` },
       ]);
     }
 
     const store = opened.store;
 
     try {
-      const staged = stageImport({
-        store,
-        keyRing: keyRing.keyRing,
-        features: run.target.features,
-        clock: systemClock,
-      });
+      const actors = mintActors();
+
+      const staged = await run.target.stage(store, keyRing.keyRing, actors);
 
       if (staged.kind === 'refused') {
-        return refuse([{ code: 'staging-failed', detail: staged.reason }]);
+        return refuse([{ code: 'staging-failed', detail: staged.detail }]);
       }
 
-      const written = await writeImport(staged, run.importers, checked);
+      const written = await writeImport(staged.staged, run.importers, checked, actors);
 
       if (written.kind === 'refused') {
         return written;
@@ -76,16 +80,25 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
         ]);
       }
 
-      const activated = staged.activate({
+      const manifest: ImportManifest = { sourceFingerprint: run.fingerprint, ...written.manifest };
+
+      const activated = await staged.staged.activate({
         sourceFingerprint: `nixie.db:${run.fingerprint.nixieDB},keys.db:${run.fingerprint.keysDB}`,
-        counts: written.counts,
+        manifest: toJsonObject(manifest),
       });
+
+      if (activated.kind === 'refused') {
+        return refuse([
+          { code: 'staging-failed', detail: `activation refused: ${activated.detail}` },
+        ]);
+      }
 
       isActivated = true;
 
-      return { ...written, installationID: activated.installationID };
+      return { kind: 'imported', installationID: activated.installationID, manifest };
     } finally {
-      closeQuietly(store);
+      await closeTargetQuietly(run.target);
+      await closeQuietly(store);
     }
   } finally {
     if (!isActivated) {
@@ -125,11 +138,40 @@ function createTargetFile(target: string): ImportOutcome | null {
   }
 }
 
+// v1 has no actor IDs of its own, so each role gets a random ID here, once, and the installation
+// keeps it.
+function mintActors(): ImportedActor[] {
+  return [
+    { role: 'owner', id: crypto.randomUUID(), label: 'Owner' },
+    { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' },
+  ];
+}
+
+function toJsonObject(manifest: ImportManifest): JsonObject {
+  const parsed: unknown = structuredClone(manifest);
+
+  invariant(isJsonObject(parsed), 'the manifest is a JSON object');
+
+  return parsed;
+}
+
 // The activate commit is durable before close, so a close error must not turn an import into a
 // refusal, and before activation it must not hide the refusal being returned.
-function closeQuietly(store: Store): void {
+async function closeTargetQuietly(target: ImportTarget): Promise<void> {
   try {
-    store.close();
+    for (const line of await target.close()) {
+      process.stderr.write(`${line}\n`);
+    }
+  } catch (error) {
+    process.stderr.write(
+      `closing what the import opened beside the store failed: ${describeError(error)}\n`,
+    );
+  }
+}
+
+async function closeQuietly(store: Store): Promise<void> {
+  try {
+    await store.close();
   } catch (error) {
     process.stderr.write(`closing the new store failed: ${describeError(error)}\n`);
   }

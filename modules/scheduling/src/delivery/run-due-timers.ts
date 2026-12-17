@@ -1,9 +1,14 @@
-import type { JsonObject, WorkContext, WriteTx } from '@heynixie/core';
-import invariant from 'tiny-invariant';
+import type { JsonObject, WorkerPassContext, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { readTimer } from '../timers/read-timer.ts';
-import type { Due, DueHandler, TimerRow } from '../types.ts';
-import { parseDueResult } from './parse-due-result.ts';
+import type {
+  DeliverDue,
+  Due,
+  DueHandler,
+  HandlerOutcome,
+  SchedulingScope,
+  TimerRow,
+} from '../types.ts';
 import { pickTimerCompletion } from './pick-timer-completion.ts';
 
 const batchSize = 100;
@@ -11,48 +16,46 @@ const batchSize = 100;
 // One pass, with a transaction per timer, so one recipient's failure never touches another's
 // delivery. A delivery that fails to commit is recorded as failed in a second transaction, so it
 // backs off like any other, and the pass throws after trying the rest.
-export function runDueTimers(
-  ctx: WorkContext,
+export async function runDueTimers(
+  context: WorkerPassContext<SchedulingScope>,
   handlers: Readonly<Record<string, DueHandler>>,
-): void {
+  deliver: DeliverDue,
+): Promise<void> {
   const topics = Object.keys(handlers);
 
   if (topics.length === 0) {
     return;
   }
 
-  const nowMs = ctx.clock.now();
+  const dueKeys = await context.read(async (tx) => {
+    const rows = await tx.db
+      .selectFrom('scheduling_timers')
+      .select('key')
+      .where('state', '=', 'pending')
+      .where('next_try_at_ms', '<=', tx.nowMs)
+      .where('topic', 'in', topics)
+      .orderBy('next_try_at_ms')
+      .orderBy('due_at_ms')
+      .orderBy('key')
+      .limit(batchSize)
+      .execute();
 
-  const dueKeys = ctx.transaction((tx) =>
-    tx
-      .all(
-        `SELECT key FROM scheduling_timers
-         WHERE state = 'pending' AND next_try_at_ms <= ? AND topic IN (${topics.map(() => '?').join(', ')})
-         ORDER BY next_try_at_ms, due_at_ms, key
-         LIMIT ${batchSize}`,
-        nowMs,
-        ...topics,
-      )
-      .map((row) => row['key']),
-  );
+    return rows.map((row) => row.key);
+  });
 
   const errors: unknown[] = [];
 
   for (const key of dueKeys) {
-    invariant(typeof key === 'string', 'a timer row has no text key');
-
-    if (ctx.signal.aborted) {
+    if (context.signal.aborted) {
       break;
     }
 
     try {
-      ctx.transaction((tx) => {
-        deliverTimer(tx, key, handlers);
-      });
+      await context.write((tx) => writeDelivery(tx, key, handlers, deliver));
     } catch (error) {
       errors.push(error);
 
-      recordUncommitted(ctx, key, error, errors);
+      await writeUncommitted(context, key, error, errors);
     }
   }
 
@@ -61,12 +64,13 @@ export function runDueTimers(
   }
 }
 
-function deliverTimer(
-  tx: WriteTx,
+async function writeDelivery(
+  tx: WriteTx<SchedulingScope>,
   key: string,
   handlers: Readonly<Record<string, DueHandler>>,
-): void {
-  const delivered = readTimer(tx, key);
+  deliver: DeliverDue,
+): Promise<void> {
+  const delivered = await readTimer(tx.db, key);
 
   if (delivered?.state !== 'pending' || delivered.nextTryAtMs > tx.nowMs) {
     return;
@@ -83,33 +87,41 @@ function deliverTimer(
     topic: delivered.topic,
     dueAtMs: delivered.dueAtMs,
     attempt: delivered.attempts + 1,
-    payload: readTimerPayload(tx, delivered),
+    payload: await readTimerPayload(tx, delivered),
   };
 
-  const outcome = tx.attempt((scope) => parseDueResult(handler(scope, due)));
-  const after = readTimer(tx, key);
+  const outcome = await runHandler(tx, deliver, handler, due);
+  const after = await readTimer(tx.db, key);
+
   const completion = pickTimerCompletion({ delivered, after, outcome, nowMs: tx.nowMs });
 
   if (completion !== null) {
-    tx.append(completion);
+    await tx.append(completion);
   }
 }
 
-// The table holds no payload, so the text stays sealed in the set event until delivery opens it.
-function readTimerPayload(tx: WriteTx, timer: TimerRow): JsonObject {
-  return match(tx.readPayload(timer.setEventID))
-    .with({ kind: 'present' }, (opened) => {
-      const payload = opened.payload['payload'];
+// The table holds no payload, so the IDs stay sealed in the set event until delivery opens them.
+async function readTimerPayload(
+  tx: WriteTx<SchedulingScope>,
+  timer: TimerRow,
+): Promise<JsonObject> {
+  const opened = await tx.readPayload(timer.setEventID);
 
-      invariant(isJsonObject(payload), `the set event of timer ${timer.key} has no payload object`);
+  return match(opened)
+    .with({ kind: 'present' }, (present) => {
+      const payload = present.payload['payload'];
+
+      if (!isJsonObject(payload)) {
+        throw new Error(`the set event of timer ${timer.key} has no payload object`);
+      }
 
       return payload;
     })
     .with({ kind: 'erased' }, () => {
       throw new Error(`the set event of timer ${timer.key} is erased, but its row remains`);
     })
-    .with({ kind: 'damaged' }, (opened) => {
-      throw new Error(`the set event of timer ${timer.key} could not be opened: ${opened.detail}`);
+    .with({ kind: 'damaged' }, (damaged) => {
+      throw new Error(`the set event of timer ${timer.key} could not be opened: ${damaged.detail}`);
     })
     .exhaustive();
 }
@@ -119,26 +131,43 @@ function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function recordUncommitted(ctx: WorkContext, key: string, error: unknown, errors: unknown[]): void {
+// Both the check and the handler are ports: a throw has already rolled back their writes.
+async function runHandler(
+  tx: WriteTx<SchedulingScope>,
+  deliver: DeliverDue,
+  handler: DueHandler,
+  due: Due,
+): Promise<HandlerOutcome> {
   try {
-    ctx.transaction((tx) => {
-      const timer = readTimer(tx, key);
+    return { kind: 'returned', value: await deliver(tx.wired, handler, due) };
+  } catch (error) {
+    return { kind: 'threw', error: String(error) };
+  }
+}
+
+async function writeUncommitted(
+  context: WorkerPassContext<SchedulingScope>,
+  key: string,
+  error: unknown,
+  errors: unknown[],
+): Promise<void> {
+  try {
+    await context.write(async (tx) => {
+      const timer = await readTimer(tx.db, key);
 
       if (timer === undefined) {
         return;
       }
 
-      const outcome = { kind: 'threw', error: String(error) } as const;
-
       const completion = pickTimerCompletion({
         delivered: timer,
         after: timer,
-        outcome,
+        outcome: { kind: 'threw', error: String(error) },
         nowMs: tx.nowMs,
       });
 
       if (completion !== null) {
-        tx.append(completion);
+        await tx.append(completion);
       }
     });
   } catch (recordError) {

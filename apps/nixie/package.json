@@ -14,24 +14,28 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/api": "workspace:*",
+    "@heynixie/agent": "workspace:*",
     "@heynixie/code": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/conversation": "workspace:*",
-    "@heynixie/core": "workspace:*",
     "@heynixie/devices": "workspace:*",
     "@heynixie/encoder-onnx": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/instructions": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-loop": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
+    "@heynixie/models": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
+    "@heynixie/rules": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/sandbox-imp": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
+    "@heynixie/search": "workspace:*",
     "@heynixie/skills": "workspace:*",
+    "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/tasks": "workspace:*",
     "@heynixie/time": "workspace:*",
@@ -44,6 +48,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/sandbox-docker": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

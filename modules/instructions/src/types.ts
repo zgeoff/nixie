@@ -24,6 +24,9 @@ export interface PromptContexts {
     readonly task: {
       readonly name: string;
       readonly brief: string;
+
+      // true for a task that rests between runs and reads new messages in its next run
+      readonly restsBetweenRuns: boolean;
     };
   };
 }
@@ -55,26 +58,3 @@ export interface PromptOverride {
 }
 
 export type PromptOverrides = Readonly<Partial<Record<PromptID, PromptOverride>>>;
-
-// A file of the definitions folder that nixie can't apply, and why.
-export interface DefinitionsProblem {
-  readonly path: string;
-  readonly reason: string;
-}
-
-export interface Definitions {
-  // The owner's persona, or '' for none.
-  readonly persona: string;
-  readonly prompts: PromptOverrides;
-
-  // What the folder holds that this release reads past, each said once, for the start log.
-  readonly warnings: readonly DefinitionsProblem[];
-}
-
-export type ParsedDefinitions =
-  | { readonly kind: 'parsed'; readonly definitions: Definitions }
-  | { readonly kind: 'refused'; readonly problems: readonly DefinitionsProblem[] };
-
-// Reads one file of the definitions folder by its path inside the folder, or undefined when there
-// is none.
-export type ReadDefinitionFile = (path: string) => Promise<string | undefined>;

@@ -71,55 +71,6 @@ export interface V1DefinitionChangeRow {
   readonly state: string;
 }
 
-// A rule as v1 holds it now. A null hash is a removed rule.
-export interface V1RuleRow {
-  readonly rule_id: string;
-  readonly rule_hash: string | null;
-
-  // definitions (from the definitions folder) or nixie (a change made at runtime).
-  readonly origin: string;
-}
-
-// A runtime change of a rule, and who made it.
-export interface V1RuleChangeRow {
-  readonly change_id: string;
-  readonly rule_id: string;
-  readonly rule_hash: string | null;
-
-  // in_force, adopted, superseded or retired.
-  readonly state: string;
-
-  // owner or nixie.
-  readonly changed_by: string;
-  readonly reason: string;
-  readonly changed_at: number;
-}
-
-interface V1RuleVersionRow {
-  readonly rule_hash: string;
-
-  // The rule as JSON text, in the rules file's fields, with its ID.
-  readonly rule: string;
-}
-
-// A rule the definitions folder holds, by the path of its file.
-interface V1FolderRuleRow {
-  readonly rule_id: string;
-  readonly path: string;
-}
-
-export interface V1RuleSource {
-  readonly rules: readonly V1RuleRow[];
-  readonly changes: readonly V1RuleChangeRow[];
-  readonly versions: readonly V1RuleVersionRow[];
-  readonly folderRules: readonly V1FolderRuleRow[];
-
-  // Rows of the tables the import reads only to account for, by table.
-  readonly historyRows: Readonly<Record<RuleHistoryTable, number>>;
-}
-
-export type RuleHistoryTable = 'rule_revisions' | 'snapshot_rules' | 'seeded_rules' | 'rule_fires';
-
 export interface V1TaskSource {
   readonly tasks: readonly V1TaskRow[];
   readonly runs: readonly V1RunRow[];
@@ -129,21 +80,25 @@ export interface V1TaskSource {
   readonly versions: readonly V1VersionRow[];
   readonly triggers: readonly V1TaskTriggerRow[];
   readonly changes: readonly V1DefinitionChangeRow[];
-  readonly rules: V1RuleSource;
 
-  // The definitions a fire key names, so a one-shot that fired is known as spent.
-  readonly firedDefinitionIDs: ReadonlySet<string>;
+  // The definition each fire key names, one per key, so a one-shot that fired is known as spent.
+  readonly keyDefinitionIDs: readonly string[];
 }
 
 // One armed task schedule, as the job it becomes.
 export interface PlannedJob {
   readonly definitionID: string;
 
-  // The v1 task the job ran as, whose ID the job keeps, or null when it never ran.
+  // The newest v1 task the schedule ran as, or null when it never ran. The job's task keeps its ID
+  // when no other schedule ran as it last.
   readonly taskID: string | null;
   readonly name: string;
   readonly brief: string;
   readonly tools: readonly string[];
+
+  // The limits the v1 definition set. A job takes the owner's default for each one it left out,
+  // which the import sets from v1's task run limits.
+  readonly limits: { readonly turns?: number; readonly dollars?: number };
   readonly trigger: unknown;
   readonly afterMs: number;
 

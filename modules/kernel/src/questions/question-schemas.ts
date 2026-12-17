@@ -1,0 +1,67 @@
+import { z } from 'zod';
+import type { ActionID, QuestionID, SendID } from '../types.ts';
+
+const subjectType = z.templateLiteral([z.string(), '.', z.string()]);
+const subjectRef = z.object({ type: subjectType, id: z.string() });
+const sendID = z.custom<SendID>(isNonEmptyString);
+const credit = z.object({ item: subjectRef, version: z.number() });
+const detail = z.json().exactOptional();
+const pathPart = z.union([z.string(), z.number()]);
+const path = z.array(pathPart);
+const editSchema = z.record(z.string(), z.unknown());
+
+const fieldEdit = z.union([
+  z.object({ path, kind: z.enum(['text', 'time', 'list']) }),
+  z.object({ path, kind: z.literal('schema'), schema: editSchema }),
+]);
+
+const field = z.object({ label: z.string(), value: z.string(), edit: fieldEdit.exactOptional() });
+const takesEdits = z.boolean().exactOptional();
+
+// Kernel tables keep these values as JSON text that only the kernel writes; each read parses them
+// back into their types.
+export const QUESTION_SCHEMAS = {
+  actionID: z.custom<ActionID>(isNonEmptyString),
+  questionID: z.custom<QuestionID>(isNonEmptyString),
+  sendID,
+
+  // The part of a reason that holds only IDs, versions and counts, kept in the clear so it outlives
+  // a forget; a ruling's text and detail stay sealed in the raised event.
+  clearReason: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('ruling'), credits: z.array(credit), sendID: sendID.nullable() }),
+    z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
+  ]),
+  sealedReason: z.object({ text: z.string(), detail }),
+  choices: z.array(z.object({ choice: z.string(), label: z.string(), takesEdits })),
+  description: z.object({
+    sentence: z.string(),
+    fields: z.array(field),
+    approvingChangesNothing: z.literal(true).exactOptional(),
+  }),
+  presence: z.object({ transport: z.string(), evidence: z.json() }).nullable(),
+  withdrawnBy: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('stop'), cause: subjectRef }),
+    z.object({ kind: z.literal('forget'), subject: subjectRef }),
+  ]),
+  raisedClear: z.object({
+    actionID: z.string(),
+    reason: z.enum(['ruling', 'unknown-send']),
+    reasonJSON: z.string(),
+    sendID: z.string().nullable(),
+    choicesJSON: z.string(),
+    expiresAtMs: z.number().nullable(),
+    expirySource: z.enum(['operation', 'policy']).nullable(),
+    descriptionVersion: z.string().nullable(),
+  }),
+  raisedPayload: z.object({
+    descriptionJSON: z.string().exactOptional(),
+    reasonJSON: z.string().exactOptional(),
+  }),
+  answeredClear: z.object({ choice: z.string(), byActorID: z.string(), presenceJSON: z.string() }),
+  expiredClear: z.object({ source: z.enum(['operation', 'policy']) }),
+  withdrawnClear: z.object({ byJSON: z.string() }),
+};
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}

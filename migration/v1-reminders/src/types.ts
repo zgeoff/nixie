@@ -44,7 +44,7 @@ export interface V1Record {
   readonly recorded_at: number;
   readonly kind: string;
 
-  // 'owner' when the owner wrote it, as v1 marks the records of an owner's own request
+  // a trust label v1 puts on a tool result; v1 leaves it null on every reminder record
   readonly content_source: string | null;
   readonly payload: string;
 }
@@ -66,7 +66,6 @@ export interface V1ReminderSource {
 export interface SetFact {
   readonly sequence: number;
   readonly atMs: number;
-  readonly isByOwner: boolean;
   readonly reminderID: string;
   readonly hash: string;
   readonly trigger: string;
@@ -75,7 +74,6 @@ export interface SetFact {
 export interface CancelFact {
   readonly sequence: number;
   readonly atMs: number;
-  readonly isByOwner: boolean;
   readonly reminderID: string;
 }
 
@@ -119,8 +117,9 @@ export type ReminderOccurrence =
       readonly kind: 'cancelled';
       readonly cancelledAtMs: number;
       readonly cancelSequence: number;
-      readonly isCancelledByOwner: boolean;
     };
+
+export type ReminderSetter = 'assistant' | 'system';
 
 export interface ImportedReminder {
   readonly reminderID: string;
@@ -130,7 +129,9 @@ export interface ImportedReminder {
   readonly text: string;
   readonly setAtMs: number;
   readonly setSequence: number;
-  readonly isSetByOwner: boolean;
+
+  // the set's actor: the assistant when v1's model set it, the system when v1's start-up moved it in
+  readonly setBy: ReminderSetter;
 
   // the newest reminder.updated record, when the reminder changed after it was set
   readonly updateSequence: number | null;

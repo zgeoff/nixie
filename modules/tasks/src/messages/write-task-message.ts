@@ -1,17 +1,10 @@
-import type { Reference, WriteTx } from '@heynixie/core';
+import type { Deliver, DeliveryItem } from '@heynixie/agent';
+import type { WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
-import type {
-  Deliver,
-  MessageTaskOutput,
-  ReadLastOwnerMessageAtMs,
-  SendTaskMessageInput,
-  TaskLimitedOpen,
-  TaskMessagedOpen,
-  TaskMessagedPayload,
-} from '../types.ts';
+import type { MessageHold, TaskMessagedClear, TasksScope } from '../types.ts';
 import { pickMessagePlan } from './pick-message-plan.ts';
 import { readConversationHop } from './read-conversation-hop.ts';
 import { readTaskHop } from './read-task-hop.ts';
@@ -19,20 +12,47 @@ import { readTaskHop } from './read-task-hop.ts';
 export interface MessagePorts {
   readonly deliver: Deliver;
   readonly hopLimit: number;
-  readonly readLastOwnerMessageAtMs: ReadLastOwnerMessageAtMs;
+  readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
 }
+
+export interface MessageRequest {
+  // A task's ID, or conversation for the main thread.
+  readonly from: string;
+  readonly to: string;
+  readonly text: string;
+  readonly wake?: boolean | undefined;
+}
+
+type MessageRefusalReason = 'self' | 'not-found' | 'ended' | 'sender-ended';
+
+export type MessageResult =
+  | {
+      readonly kind: 'sent';
+      readonly messageID: string;
+      readonly hop: number;
+      readonly woke: boolean;
+      readonly hold: MessageHold | null;
+    }
+  | {
+      readonly kind: 'refused';
+      readonly reason: MessageRefusalReason;
+      readonly sentence: string;
+    };
 
 // A message to a task is kept on the task's record, and one to the main thread is delivered at
 // once. A task's message copies its sender, so forgetting the sender erases it everywhere.
-export function writeTaskMessage(
-  tx: WriteTx,
+export async function writeTaskMessage(
+  tx: WriteTx<TasksScope>,
   ports: MessagePorts,
-  request: SendTaskMessageInput,
-): MessageTaskOutput {
-  const conversation = readConversationHop(tx, ports.readLastOwnerMessageAtMs(tx));
-  const sender = request.from === CONVERSATION_ID ? null : readTaskRow(tx, request.from);
+  request: MessageRequest,
+): Promise<MessageResult> {
+  const ownerAtMs = await ports.readLastOwnerMessageAtMs(tx.wired);
+  const conversation = await readConversationHop(tx, ownerAtMs);
 
-  if (request.from !== CONVERSATION_ID && sender?.state !== 'running') {
+  const isFromMain = request.from === CONVERSATION_ID;
+  const sender = isFromMain ? null : await readTaskRow(tx, request.from);
+
+  if (!isFromMain && sender?.state !== 'running') {
     return {
       kind: 'refused',
       reason: 'sender-ended',
@@ -40,13 +60,14 @@ export function writeTaskMessage(
     };
   }
 
-  const receiver = request.to === CONVERSATION_ID ? null : readTaskRow(tx, request.to);
+  const isToMain = request.to === CONVERSATION_ID;
+  const receiver = isToMain ? null : await readTaskRow(tx, request.to);
 
   const plan = pickMessagePlan(
     { from: request.from, to: request.to, wake: request.wake ?? true },
     {
-      senderHop: sender === null ? conversation.hop : readTaskHop(tx, sender),
-      receiver: request.to === CONVERSATION_ID ? CONVERSATION_ID : (receiver?.state ?? null),
+      senderHop: sender === null ? conversation.hop : await readTaskHop(tx, sender),
+      receiver: isToMain ? CONVERSATION_ID : (receiver?.state ?? null),
       isLimitTold: conversation.isLimitTold,
       hopLimit: ports.hopLimit,
     },
@@ -56,16 +77,13 @@ export function writeTaskMessage(
     return { kind: 'refused', reason: plan.reason, sentence: renderRefusal(plan.reason) };
   }
 
-  const senderSubject = { type: TASK_SUBJECT_TYPE, id: request.from };
-  const receiverSubject = { type: TASK_SUBJECT_TYPE, id: request.to };
-  const subject = request.to === CONVERSATION_ID ? senderSubject : receiverSubject;
+  const senderSubject = { type: TASK_SUBJECT_TYPE, id: request.from } as const;
+  const receiverSubject = { type: TASK_SUBJECT_TYPE, id: request.to } as const;
 
-  const references: Reference[] =
-    sender !== null && request.to !== CONVERSATION_ID
-      ? [{ role: 'copies', target: senderSubject }]
-      : [];
+  const references =
+    sender !== null && !isToMain ? [{ role: 'copies' as const, target: senderSubject }] : [];
 
-  const open: TaskMessagedOpen = {
+  const clear: TaskMessagedClear = {
     from: request.from,
     to: request.to,
     hop: plan.hop,
@@ -73,20 +91,18 @@ export function writeTaskMessage(
     wakes: plan.wakes,
   };
 
-  const payload: TaskMessagedPayload = { text: request.text };
-
-  const messaged = tx.append({
+  const messaged = await tx.append({
     kind: 'tasks.messaged',
-    subject,
+    subject: isToMain ? senderSubject : receiverSubject,
     references,
-    open: { ...open },
-    payload: { ...payload },
+    clear: { ...clear },
+    payload: { text: request.text },
   });
 
-  const name = readTaskName(tx, sender?.task_id ?? null);
+  if (isToMain && plan.state === 'sent') {
+    const name = await readTaskName(tx, sender?.task_id ?? null);
 
-  if (request.to === CONVERSATION_ID && plan.state === 'sent') {
-    writeDelivery(tx, ports.deliver, {
+    await writeDelivery(tx, ports.deliver, {
       key: `message:${messaged.eventID}`,
       text: `Message from the task "${name}":\n\n${request.text}`,
       source: senderSubject,
@@ -95,16 +111,14 @@ export function writeTaskMessage(
 
   if (plan.tellsOwner) {
     const limitSubject = sender === null ? receiverSubject : senderSubject;
-    const limited: TaskLimitedOpen = { hop: plan.hop };
 
-    const notice = tx.append({
+    const notice = await tx.append({
       kind: 'tasks.limited',
       subject: limitSubject,
-      open: { ...limited },
-      payload: {},
+      clear: { hop: plan.hop },
     });
 
-    writeDelivery(tx, ports.deliver, {
+    await writeDelivery(tx, ports.deliver, {
       key: `limit:${notice.eventID}`,
       text: renderLimitNotice(ports.hopLimit),
       source: limitSubject,
@@ -120,30 +134,38 @@ export function writeTaskMessage(
   };
 }
 
+// A refusal outlives a forget of the task it names, so it never holds the task's name.
 function renderRefusal(reason: 'self' | 'not-found' | 'ended'): string {
   return match(reason)
     .with('self', () => 'A task cannot message itself.')
     .with('not-found', () => 'No task has that ID. Check the ID with tasks_list.')
-    .with('ended', () => 'That task has ended, so it reads no more messages.')
+    .with(
+      'ended',
+      () => 'That task has ended and takes no messages; start a new task for more work',
+    )
     .exhaustive();
 }
 
-function readTaskName(tx: WriteTx, taskID: string | null): string {
+async function readTaskName(tx: WriteTx<TasksScope>, taskID: string | null): Promise<string> {
   if (taskID === null) {
     return CONVERSATION_ID;
   }
 
-  const row = readTaskRow(tx, taskID);
+  const row = await readTaskRow(tx, taskID);
 
-  return (row === null ? null : readEventText(tx, row.started_event_id, 'name')) ?? taskID;
+  return (row === null ? null : await readEventText(tx, row.started_event_id, 'name')) ?? taskID;
 }
 
 // A wait rolls the message back with the call, so nothing is half sent.
-function writeDelivery(tx: WriteTx, deliver: Deliver, item: Parameters<Deliver>[1]): void {
-  const received = deliver(tx, item);
+export async function writeDelivery(
+  tx: WriteTx<TasksScope>,
+  deliver: Deliver,
+  item: DeliveryItem,
+): Promise<void> {
+  const received = await deliver(tx.wired, item);
 
   if (received.kind === 'wait') {
-    throw new Error(`the main thread asked message ${item.key} to wait: ${received.reason}`);
+    throw new Error(`the main thread asked ${item.key} to wait: ${received.reason}`);
   }
 }
 

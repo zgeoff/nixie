@@ -1,0 +1,43 @@
+// The coarse effects each v1 tool declared, for each v1 tool an installed v2 operation stands in for.
+// An effect a v1 prepare step could add is listed too: an allow keeps the tool only when it lists
+// every one, and a hold takes it on any one, so the import never lets more through than v1 did.
+export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['code.run', ['code_run']],
+  ['file.send', ['write']],
+  ['memory.edit', ['memory_write']],
+  ['memory.pin', ['memory_write']],
+  ['memory.recall', ['read']],
+  ['memory.remember', ['memory_write']],
+  ['memory.retire', ['memory_write']],
+  ['memory.retopic', ['memory_write']],
+  ['memory.unpin', ['memory_write']],
+  ['notebook.edit', ['write']],
+  ['notebook.edit_checklist', ['write']],
+  ['notebook.find', ['read']],
+  ['notebook.forget', ['delete']],
+  ['notebook.link', ['write']],
+  ['notebook.read', ['read']],
+  ['notebook.read_history', ['read']],
+  ['notebook.retire', ['write']],
+  ['notebook.write', ['write']],
+  ['reminder.cancel', ['schedule']],
+  ['reminder.list', ['read']],
+  ['reminder.set', ['schedule']],
+  ['reminder.skip', ['schedule']],
+  ['reminder.snooze', ['schedule']],
+  ['reminder.update', ['schedule']],
+  ['skill.edit', ['write']],
+  ['skill.read', ['read']],
+  ['skill.retire', ['write']],
+  ['skill.write', ['write']],
+  ['task.close', ['write']],
+
+  // a define that hands the task the self-note tools adds policy_widen
+  ['task.define', ['schedule', 'policy_widen']],
+  ['task.list', ['read']],
+  ['task.list_definitions', ['read']],
+  ['task.message', ['write']],
+  ['task.start', ['write']],
+  ['task.undefine', ['schedule']],
+  ['time.now', ['read']],
+]);

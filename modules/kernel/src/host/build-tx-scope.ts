@@ -1,0 +1,55 @@
+import type { ActionsEnv } from '../act/types.ts';
+import type { EventLog, SubjectRef } from '../core-tier/types.ts';
+import type { FeatureTxScope } from '../kernel-parts.ts';
+import type { IDSource } from '../types.ts';
+
+export interface TxScopeRequest {
+  readonly feature: string;
+  readonly actorID: string;
+  readonly nowMs: number;
+  readonly reads: SubjectRef[] | null;
+  readonly writes: SubjectRef[] | null;
+}
+
+export interface TxScopeDeps {
+  readonly env: ActionsEnv;
+  readonly log: EventLog;
+  readonly ids: IDSource;
+}
+
+// The scope of one feature transaction: the feature's own tables, its own events, this host's
+// key ring and short ID prefixes.
+export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): FeatureTxScope {
+  const owner = deps.env.owners.get(request.feature);
+
+  if (owner === undefined) {
+    throw new Error(`the feature ${request.feature} has no tables in this host`);
+  }
+
+  const facts = {
+    actorID: request.actorID,
+    nowMs: request.nowMs,
+    reads: request.reads,
+    writes: request.writes,
+  };
+
+  return {
+    feature: request.feature,
+    owner,
+    log: deps.log,
+    ids: deps.ids,
+    actorID: request.actorID,
+    nowMs: request.nowMs,
+    shortIDPrefixes: deps.env.shortIDPrefixes,
+    reads: request.reads,
+    writes: request.writes,
+    wire: (tx) => deps.env.wired.wireWrite(tx, facts),
+    wireRead: (tx) => deps.env.wired.wireRead(tx, facts),
+    fingerprint: deps.env.fingerprint,
+    forget: (tx, subject) =>
+      deps.env.forget(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
+    readOpenQuestionCount: deps.env.readOpenQuestionCount,
+    stopCause: (tx, cause) =>
+      deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
+  };
+}

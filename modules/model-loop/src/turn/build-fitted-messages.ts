@@ -1,5 +1,5 @@
-import type { ModelMessage } from '../types.ts';
-import { SUMMARY_LEAD } from './build-model-request.ts';
+import type { ModelMessage } from '@heynixie/agent';
+import { isSummaryText } from '../render/frame-system-message.ts';
 
 // A token is about 4 characters of text.
 const CHARS_PER_TOKEN = 4;
@@ -12,7 +12,7 @@ export function buildFittedMessages(
   budgetTokens: number,
 ): ModelMessage[] {
   const [first] = messages;
-  const summary = first?.role === 'user' && first.text.startsWith(SUMMARY_LEAD) ? first : null;
+  const summary = first?.role === 'user' && isSummaryText(first.text) ? first : null;
   const rest = summary === null ? messages : messages.slice(1);
   const maxChars = Math.floor(budgetTokens / 4) * CHARS_PER_TOKEN;
   const clipped = rest.map((message) => clipMessage(message, maxChars));

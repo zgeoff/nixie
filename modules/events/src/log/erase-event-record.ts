@@ -1,25 +1,36 @@
-import type { Sql } from '@heynixie/storage';
-import { findRowField } from './get-row-field.ts';
+import type { WriteTransaction } from '@heynixie/storage';
+import { EVENTS_OWNER } from './events-owner.ts';
 
-// Deletes the key, the sealed payload and the attachments of one event, and keeps its envelope.
-export function eraseEventRecord(sql: Sql, eventID: string, erasedAtMs: number): void {
-  const row = sql.get('SELECT key_id FROM events_log WHERE event_id = ? AND erased = 0', eventID);
+// Deletes the key, the sealed payload, the attachments and the derived attachments of one event,
+// and keeps its envelope.
+export async function eraseEventRecord(
+  tx: WriteTransaction,
+  eventID: string,
+  erasedAtMs: number,
+): Promise<void> {
+  const db = EVENTS_OWNER.toTables(tx);
+
+  const row = await db
+    .selectFrom('events_log')
+    .select('key_id')
+    .where('event_id', '=', eventID)
+    .where('erased', '=', 0)
+    .executeTakeFirst();
 
   if (row === undefined) {
     return;
   }
 
-  const keyID = findRowField(row, 'key_id', 'text');
-
-  if (keyID !== null) {
-    sql.run('DELETE FROM events_keys WHERE key_id = ?', keyID);
+  if (row.key_id !== null) {
+    await db.deleteFrom('events_keys').where('key_id', '=', row.key_id).execute();
   }
 
-  sql.run('DELETE FROM events_attachments WHERE event_id = ?', eventID);
+  await db.deleteFrom('events_attachments').where('event_id', '=', eventID).execute();
+  await db.deleteFrom('events_derived').where('event_id', '=', eventID).execute();
 
-  sql.run(
-    'UPDATE events_log SET key_id = NULL, payload = NULL, erased = 1, erased_at_ms = ?, attachment_count = 0 WHERE event_id = ?',
-    erasedAtMs,
-    eventID,
-  );
+  await db
+    .updateTable('events_log')
+    .set({ key_id: null, payload: null, erased: 1, erased_at_ms: erasedAtMs, attachment_count: 0 })
+    .where('event_id', '=', eventID)
+    .execute();
 }

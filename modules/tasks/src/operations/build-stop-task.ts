@@ -1,47 +1,65 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { TASK_SUBJECT_TYPE } from '../constants.ts';
-import { parseTaskIDInput } from '../inputs/parse-task-id-input.ts';
+import { done, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import { z } from 'zod';
+import { CHANGES_TASKS, RUN_SUBJECT_TYPE } from '../constants.ts';
+import { taskIDInput } from '../inputs/task-id-input.ts';
+import type { QueuedSlotPorts } from '../jobs/write-queued-slot.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import { writeRunEnd } from '../thread/write-run-end.ts';
-import type { StopTaskOutput, TaskEndedOpen, TaskIDInput } from '../types.ts';
+import type { TasksScope } from '../types.ts';
+import { readTaskFields } from './read-task-fields.ts';
 
-// The task leaves the model loop's pool at once, and its calls that wait for the owner are withdrawn. A turn already under way sends nothing more on
-// the task's behalf, and its report, if any, stays with the task. A job's task stops only its run,
-// and rests until the job's next one; take the job off its schedule to stop those.
-export function buildStopTask(): Operation<TaskIDInput, StopTaskOutput> {
-  return operation<TaskIDInput, StopTaskOutput>({
-    parse: parseTaskIDInput,
-    run(tx, input) {
-      const row = readTaskRow(tx, input.taskID);
+const stopTaskOutput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('stopped') }),
+  z.object({
+    kind: z.literal('ended'),
+    state: z.enum(['idle', 'done', 'failed', 'interrupted', 'stopped']),
+  }),
+]);
+
+const notFound = z.object({ kind: z.literal('not-found') });
+
+// Stopping the run's cause withdraws its waiting calls and revokes its capability. A job's task
+// stops only its run, and rests until the job's next one.
+export function buildStopTask(
+  ports: QueuedSlotPorts,
+): Operation<
+  TasksScope,
+  z.infer<typeof taskIDInput>,
+  z.infer<typeof stopTaskOutput>,
+  z.infer<typeof notFound>
+> {
+  return {
+    description:
+      'Stops a running task, so it does no more work and sends no report. Use it for a task ' +
+      'that is no longer needed. A task that has already ended stays as it is.',
+    toolName: 'tasks_stop',
+    input: taskIDInput,
+    output: stopTaskOutput,
+    refusal: notFound,
+    impact: () => CHANGES_TASKS,
+    describe: async (input, tx) => ({
+      sentence: 'Stop a task',
+      fields: await readTaskFields(tx, input.taskID),
+    }),
+    apply: async (tx, input) => {
+      const row = await readTaskRow(tx, input.taskID);
 
       if (row === null) {
-        return { kind: 'not-found' };
+        return refuse({ kind: 'not-found' } as const);
       }
 
-      // A call the task made that still waits for the owner won't run, even when its turn has ended.
-      tx.withdrawHolds({ taskID: input.taskID });
-
-      if (row.state !== 'running') {
-        return { kind: 'ended', state: row.state };
+      if (row.state !== 'running' && row.state !== 'limited') {
+        return done({ kind: 'ended', state: row.state } as const);
       }
 
-      if (row.job_id !== null) {
-        writeRunEnd(tx, { taskID: input.taskID, jobID: row.job_id, state: 'stopped' });
-
-        return { kind: 'stopped' };
+      if (row.run_id !== null) {
+        await tx.stopCause({ type: RUN_SUBJECT_TYPE, id: row.run_id });
       }
 
-      const open: TaskEndedOpen = { state: 'stopped' };
+      await writeRunEnd(tx, ports, { taskID: row.task_id, jobID: row.job_id, state: 'stopped' });
 
-      tx.append({
-        kind: 'tasks.ended',
-        subject: { type: TASK_SUBJECT_TYPE, id: input.taskID },
-        open: { ...open },
-        payload: {},
-      });
-
-      return { kind: 'stopped' };
+      return done({ kind: 'stopped' } as const);
     },
-  });
+  };
 }

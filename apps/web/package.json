@@ -17,8 +17,6 @@
   "dependencies": {
     "@heynixie/contract": "workspace:*",
     "@orpc/client": "catalog:",
-    "@orpc/tanstack-query": "catalog:",
-    "@tanstack/query-core": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "react": "catalog:",

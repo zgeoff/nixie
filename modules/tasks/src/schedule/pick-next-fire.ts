@@ -23,7 +23,7 @@ export function pickNextFire(
   if ('at' in trigger) {
     const scheduledFor = Date.parse(trigger.at);
 
-    return { scheduledFor, until: null, dedupeKey: buildInstantKey(jobID, scheduledFor) };
+    return { scheduledFor, dedupeKey: buildInstantKey(jobID, scheduledFor) };
   }
 
   return pickScheduleFire(jobID, toNormalizedSchedule(trigger.schedule), afterMs, zone);
@@ -84,7 +84,6 @@ function pickCalendarFire(
       if (scheduledFor > afterMs) {
         return {
           scheduledFor,
-          until: pickWindowEnd(schedule, date, minute, zone),
           dedupeKey: buildSlotKey(jobID, date, formatClock(minute)),
         };
       }
@@ -98,22 +97,6 @@ function formatClock(minute: number): string {
   const hour = String(Math.floor(minute / 60)).padStart(2, '0');
 
   return `${hour}:${String(minute % 60).padStart(2, '0')}`;
-}
-
-function pickWindowEnd(
-  schedule: NormalizedSchedule,
-  date: LocalDate,
-  fromMinute: number,
-  zone: string,
-): number | null {
-  if (schedule.hours === null || schedule.legacy?.isOncePerWindow !== true) {
-    return null;
-  }
-
-  const untilMinute = toMinuteOfDay(schedule.hours.until);
-  const nextDays = untilMinute <= fromMinute ? 1 : 0;
-
-  return buildLocalInstant(addDays(date, nextDays), untilMinute, zone);
 }
 
 // A fire of a minute or hour frequency: an instant, counted in elapsed time, so a change of the
@@ -134,7 +117,6 @@ function pickElapsedFire(
       if (isWithinHours(schedule.hours, parts.hour * 60 + parts.minute)) {
         return {
           scheduledFor: candidate,
-          until: null,
           dedupeKey: buildInstantKey(jobID, candidate),
         };
       }
@@ -168,7 +150,7 @@ function pickNextStep(schedule: NormalizedSchedule, afterMs: number, zone: strin
   }
 
   const stepMs = (repeat.frequency === 'hourly' ? HOUR_MS : MINUTE_MS) * interval;
-  const anchorMs = schedule.legacy?.isEpochAnchored === true ? 0 : buildAnchor(repeat, zone);
+  const anchorMs = buildAnchor(repeat, zone);
   const count = Math.max(0, Math.floor((afterMs - anchorMs) / stepMs) + 1);
 
   return anchorMs + count * stepMs;

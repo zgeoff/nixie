@@ -1,0 +1,144 @@
+import { expect, test } from 'bun:test';
+import { toItemID } from '../../items/to-item-id.ts';
+import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
+import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
+
+function setupTest() {
+  return startMemoryHost({ startMs: 1_000_000 });
+}
+
+test('it recalls an item by the words of a query, with its sources, labels and score', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      text: 'The Elm Street library closes at six on Sundays',
+      subject: 'owner',
+      from: [letter],
+      gist: 'library hours',
+      topic: 'town/library',
+      triggers: ['library'],
+    }),
+  );
+
+  await ctx.owner.act('memory.remember', { text: 'Allergic to hazelnuts', subject: 'owner' });
+
+  const recalled = await ctx.assistant.act('memory.recall', {
+    query: 'When does the library close on Sundays?',
+  });
+
+  expect(readDone(recalled)).toStrictEqual({
+    kind: 'recalled',
+    items: [
+      {
+        itemID: written.itemID,
+        shortID: written.shortID,
+        version: 1,
+        state: 'active',
+        subject: 'owner',
+        provenance: 'owner',
+        text: 'The Elm Street library closes at six on Sundays',
+        gist: 'library hours',
+        topic: 'town/library',
+        triggers: ['library'],
+        isPinned: false,
+        untilMs: null,
+        createdAtMs: 1_000_000,
+        editedAtMs: 1_000_000,
+        sources: [{ source: letter, isForgotten: false }],
+        search: { score: expect.toBePositive() },
+      },
+    ],
+    missing: [],
+    searchMode: 'keyword',
+  });
+});
+
+test('it reads named items in the order named, and lists a name it cannot find as missing', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
+  );
+
+  const unknown = toItemID(crypto.randomUUID());
+
+  const recalled = await ctx.owner.act('memory.recall', {
+    items: [second.itemID, unknown, first.itemID],
+  });
+
+  expect({
+    texts: readDone(recalled).items.map((item) => item.text),
+    missing: readDone(recalled).missing,
+  }).toStrictEqual({ texts: ['Likes snow', 'Likes rain'], missing: [unknown] });
+});
+
+test('it lists only the subjects a recall asks for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' });
+  await ctx.owner.act('memory.remember', { text: 'Answers in short sentences', subject: 'self' });
+
+  const recalled = await ctx.owner.act('memory.recall', { subjects: ['self'] });
+
+  expect(readDone(recalled).items.map((item) => item.text)).toStrictEqual([
+    'Answers in short sentences',
+  ]);
+});
+
+test('it lists at most the limit a recall asks for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' });
+  await ctx.owner.act('memory.remember', { text: 'Likes snow', subject: 'owner' });
+
+  const recalled = await ctx.owner.act('memory.recall', { limit: 1 });
+
+  expect(readDone(recalled).items).toHaveLength(1);
+});
+
+test('it finds items by their gist, topic and triggers as well as their text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', {
+    text: 'Opens at nine',
+    subject: 'owner',
+    gist: 'library hours',
+    topic: 'town/library',
+    triggers: ['Saturday'],
+  });
+
+  const byGist = await ctx.assistant.act('memory.recall', { query: 'hours' });
+  const byTrigger = await ctx.assistant.act('memory.recall', { query: 'saturday' });
+
+  expect(
+    [readDone(byGist).items, readDone(byTrigger).items].map((items) => items.length),
+  ).toStrictEqual([1, 1]);
+});
+
+test('it names each recalled item as a source of the result', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { items: [second.itemID, first.itemID] });
+
+  expect(recalled).toMatchObject({
+    kind: 'done',
+    sources: [
+      { type: 'memory.item', id: second.itemID },
+      { type: 'memory.item', id: first.itemID },
+    ],
+  });
+});

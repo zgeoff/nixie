@@ -1,37 +1,23 @@
 import { expect, test } from 'bun:test';
+import { buildMockListedSkill } from '../test-utils/build-mock-listed-skill.ts';
 import { skillsGate } from './skills-gate.ts';
 
-test('it stops a covered call and names the skills it shows as the sources', async () => {
-  const gate = skillsGate({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Beds.',
-              version: 'v-garden',
-              coveredTools: ['notebook_write'],
-              body: 'Water.',
-              files: [],
-            },
-            {
-              name: 'orchard',
-              description: 'Trees.',
-              version: 'v-orchard',
-              coveredTools: ['notebook_write'],
-              body: 'Prune.',
-              files: [],
-            },
-          ],
-        },
-      }),
+function setupTest() {
+  return skillsGate({
     conversationThreadID: 'conversation',
+    list: () => [
+      buildMockListedSkill({ name: 'garden', coveredTools: ['notebook_write'], number: 2 }),
+      buildMockListedSkill({ name: 'orchard', coveredTools: ['notebook_write'], body: 'Prune.' }),
+    ],
+    renderOutsideText: (text) => `<outside>\n${text}\n</outside>`,
   });
+}
+
+test('it stops a covered call, and names the skills it shows as sources and marks', async () => {
+  const gate = setupTest();
 
   const decision = await gate(
-    { threadID: 'conversation', name: 'notebook_write', seen: [] },
+    { threadID: 'conversation', name: 'notebook_write', seenMarks: [] },
     new AbortController().signal,
   );
 
@@ -39,49 +25,21 @@ test('it stops a covered call and names the skills it shows as the sources', asy
     kind: 'stop',
     text: expect.stringContaining('The skills garden and orchard cover it.'),
     sources: [
-      { type: 'skill', id: 'garden' },
-      { type: 'skill', id: 'orchard' },
+      { type: 'skills.skill', id: 'garden' },
+      { type: 'skills.skill', id: 'orchard' },
     ],
+    marks: ['skills:garden@2', 'skills:orchard@1'],
   });
 });
 
-test('it shows only the covering skills the model does not hold', async () => {
-  const gate = skillsGate({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Beds.',
-              version: 'v-garden',
-              coveredTools: ['notebook_write'],
-              body: 'Water.',
-              files: [],
-            },
-            {
-              name: 'orchard',
-              description: 'Trees.',
-              version: 'v-orchard',
-              coveredTools: ['notebook_write'],
-              body: 'Prune.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-  });
+test('it shows only the covering skills of which the model holds no version', async () => {
+  const gate = setupTest();
 
   const decision = await gate(
     {
       threadID: 'conversation',
       name: 'notebook_write',
-      seen: [
-        { type: 'skill', id: 'garden' },
-        { type: 'note', id: 'orchard' },
-      ],
+      seenMarks: ['skills:garden@1', 'skills-catalog:orchard@1', 'notebook:orchard@1'],
     },
     new AbortController().signal,
   );
@@ -89,7 +47,8 @@ test('it shows only the covering skills the model does not hold', async () => {
   expect(decision).toStrictEqual({
     kind: 'stop',
     text: expect.stringContaining('The skill orchard covers it.'),
-    sources: [{ type: 'skill', id: 'orchard' }],
+    sources: [{ type: 'skills.skill', id: 'orchard' }],
+    marks: ['skills:orchard@1'],
   });
 });
 
@@ -99,7 +58,7 @@ test.each([
     'a tool whose skills the model holds',
     'conversation',
     'notebook_write',
-    [{ type: 'skill', id: 'garden' }],
+    ['skills:garden@2', 'skills:orchard@1'],
   ],
   [
     "a task's covered call, as v1 gave a task without a skill list none",
@@ -107,28 +66,10 @@ test.each([
     'notebook_write',
     [],
   ],
-])('it lets %s run', async (_case, threadID, name, seen) => {
-  const gate = skillsGate({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Beds.',
-              version: 'v-garden',
-              coveredTools: ['notebook_write'],
-              body: 'Water.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-  });
+])('it lets %s run', async (_case, threadID, name, seenMarks) => {
+  const gate = setupTest();
 
-  const decision = await gate({ threadID, name, seen }, new AbortController().signal);
+  const decision = await gate({ threadID, name, seenMarks }, new AbortController().signal);
 
   expect(decision).toStrictEqual({ kind: 'run' });
 });

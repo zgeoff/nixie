@@ -1,1 +1,24 @@
-export { createV1Source, type V1SourceFiles } from './create-v1-source.ts';
+export { buildV1Record } from './build-v1-record.ts';
+
+export {
+  createKernelTestTarget,
+  type KernelTestTarget,
+  type KernelTestTargetOptions,
+} from './create-kernel-test-target.ts';
+
+export { createTestTarget, type TestTarget, type TestTargetOptions } from './create-test-target.ts';
+
+export {
+  createV1Source,
+  type V1SealedRecord,
+  type V1SourceFiles,
+  type V1SourceOptions,
+} from './create-v1-source.ts';
+
+export { openTargetStore } from './open-target-store.ts';
+
+export {
+  createV1TestSource,
+  type V1TestSource,
+  type V1TestSourceContents,
+} from './create-v1-test-source.ts';

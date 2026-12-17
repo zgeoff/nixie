@@ -1,22 +1,23 @@
-import type { JsonObject } from '@heynixie/core';
+import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '@heynixie/agent';
+import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { frameSystemMessage } from '../render/frame-system-message.ts';
+import type { InputFrame } from '../render/render-input.ts';
+import { renderInput } from '../render/render-input.ts';
+import { renderRenewal } from '../render/render-renewal.ts';
+import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type {
-  AnswerMessage,
-  LoopSettings,
-  ModelMessage,
-  ModelRequest,
-  ToolDeclaration,
-} from '../types.ts';
+import { formatMessageTime } from '../time/format-message-time.ts';
+import type { LoopSettings } from '../types.ts';
 import { collectOpenTurnStart } from './collect-open-turn-start.ts';
-import { renderRenewal } from './render-renewal.ts';
+import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
 
-export interface RequestPlan {
+export interface RequestPlan extends InputFrame {
   readonly threadID: string;
   readonly system: string;
-  readonly tools: readonly ToolDeclaration[];
+  readonly tools: readonly ToolSpec[];
   readonly settings: Pick<LoopSettings, 'recentTokens'>;
 }
 
@@ -42,7 +43,7 @@ export function buildModelRequest(
       cacheKey: opening.eventID,
       system: plan.system,
       tools: plan.tools,
-      messages: buildRenewedMessages(records, payloads, inputs, openingIndex),
+      messages: buildRenewedMessages(records, payloads, openingIndex, plan),
     };
   }
 
@@ -51,12 +52,12 @@ export function buildModelRequest(
   const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads, inputs));
+    messages.push(...collectMessages(records, payloads, inputs, plan));
 
     return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
   }
 
-  const summary = pickText(payloads.get(compacted.eventID), 'summary');
+  const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
 
@@ -66,44 +67,26 @@ export function buildModelRequest(
     (record) =>
       turnID !== null &&
       pickTurnID(record) === turnID &&
-      (record.kind === 'input' || record.kind === 'context' || record.kind === 'settled'),
+      (record.kind === 'input' || record.kind === 'context' || record.kind === 'heads-up'),
   );
 
   if (summary !== null) {
-    messages.push({ role: 'user', text: renderSummary(summary) });
+    messages.push({ role: 'user', text: summary });
   }
 
   messages.push(
     ...collectRecent(
       before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
       payloads,
-      plan.settings.recentTokens,
+      plan,
     ),
-    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs),
+    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs, plan),
   );
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
 
-// A quiet wake's turn keeps its records, and the model never sees them again. A summary made in
-// that turn stays, since it covers the conversation before the wake.
-function dropOmittedTurns(records: readonly LoopRecord[]): readonly LoopRecord[] {
-  const omitted = new Set(
-    records.flatMap((record) =>
-      record.kind === 'turn-ended' && record.omitted ? [record.turnID] : [],
-    ),
-  );
-
-  return omitted.size === 0
-    ? records
-    : records.filter(
-        (record) =>
-          record.kind === 'compacted' ||
-          !('turnID' in record && record.turnID !== null && omitted.has(record.turnID)),
-      );
-}
-
-// Each call's input from its newest input record. A forgotten input reads as an empty one.
+// Each call's input from its input record. An input that would not open reads as an empty one.
 function collectCallInputs(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
@@ -125,35 +108,52 @@ function collectCallInputs(
   return inputs;
 }
 
-// A renewal opens with the newest summary that is still readable, then the thread's recent
+// A renewal opens with the newest summary, which a forget never erases, then the thread's recent
 // messages, then everything after the renewal.
 function buildRenewedMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  inputs: ReadonlyMap<string, JsonObject>,
   openingIndex: number,
+  plan: RequestPlan,
 ): ModelMessage[] {
+  const inputs = collectCallInputs(records, payloads);
   const opening = records[openingIndex];
 
   const compacted = records
     .slice(0, openingIndex)
-    .findLast((record) => record.kind === 'compacted' && !record.erased);
+    .findLast((record) => record.kind === 'compacted');
 
   const summary =
-    compacted === undefined ? null : pickText(payloads.get(compacted.eventID), 'summary');
+    compacted === undefined
+      ? null
+      : renderSummary(compacted, payloads.get(compacted.eventID), plan.timeZone);
 
-  const renewal =
-    opening === undefined ? null : renderRenewal(opening, payloads.get(opening.eventID));
+  const renewal = opening === undefined ? null : renderRenewalMessage(opening, payloads, plan);
 
   return [
-    ...(summary === null ? [] : [{ role: 'user' as const, text: renderSummary(summary) }]),
+    ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
     ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
     ...collectMessages(
       [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
       payloads,
       inputs,
+      plan,
     ),
   ];
+}
+
+const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
+
+function renderSummary(
+  record: LoopRecord,
+  opened: Opened | undefined,
+  timeZone: string,
+): string | null {
+  const summary = pickText(opened, 'summary');
+
+  return summary === null
+    ? null
+    : frameRecord(record, 'summary', `${SUMMARY_LEAD}\n\n${summary}`, timeZone);
 }
 
 function pickText(opened: Opened | undefined, key: string): string | null {
@@ -166,17 +166,31 @@ function pickText(opened: Opened | undefined, key: string): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-// The words a summary message opens with, so a compaction can tell it from the messages after it.
-export const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
+// A record's own text in v1's system element, stamped with when the record was written.
+function frameRecord(record: LoopRecord, type: string, body: string, timeZone: string): string {
+  return frameSystemMessage({
+    type,
+    blockID: toBlockID(record.eventID),
+    at: formatMessageTime(record.atMs, timeZone, record.atMs),
+    body,
+  });
+}
 
-function renderSummary(summary: string): string {
-  return `${SUMMARY_LEAD}\n\n${summary}`;
+function renderRenewalMessage(
+  opening: LoopRecord,
+  payloads: OpenedPayloads,
+  plan: RequestPlan,
+): string | null {
+  const body = renderRenewal(opening, payloads.get(opening.eventID), plan);
+
+  return body === null ? null : frameRecord(opening, 'recent-turns', body, plan.timeZone);
 }
 
 function collectMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
   inputs: ReadonlyMap<string, JsonObject>,
+  plan: RequestPlan,
 ): ModelMessage[] {
   const messages: ModelMessage[] = [];
 
@@ -186,18 +200,25 @@ function collectMessages(
     const opened = payloads.get(record.eventID);
 
     if (record.kind === 'input') {
-      messages.push({ role: 'user', text: renderInput(opened) });
+      messages.push({ role: 'user', text: renderInput(record, opened, plan) });
     }
 
-    if (record.kind === 'settled') {
-      messages.push({ role: 'user', text: renderSettled(opened) });
+    if (record.kind === 'heads-up') {
+      const text = pickText(opened, 'text');
+
+      if (text !== null) {
+        messages.push({
+          role: 'user',
+          text: frameRecord(record, 'compaction', text, plan.timeZone),
+        });
+      }
     }
 
     if (record.kind === 'context') {
       const text = renderContext(opened);
 
       if (text !== null) {
-        messages.push({ role: 'user', text });
+        messages.push({ role: 'user', text: frameRecord(record, 'context', text, plan.timeZone) });
       }
     }
 
@@ -226,27 +247,6 @@ function collectMessages(
   }
 
   return messages;
-}
-
-function renderInput(opened: Opened | undefined): string {
-  if (opened?.kind !== 'present') {
-    return opened?.kind === 'damaged'
-      ? '(This message could not be opened.)'
-      : '(This message was forgotten.)';
-  }
-
-  const text = opened.payload['text'];
-  const sender = opened.payload['sender'];
-
-  if (typeof text !== 'string') {
-    return '(This message could not be opened.)';
-  }
-
-  return typeof sender === 'string' ? `[Delivered by ${sender}]\n${text}` : text;
-}
-
-function renderSettled(opened: Opened | undefined): string {
-  return pickText(opened, 'text') ?? '(This notice of a held call could not be opened.)';
 }
 
 function renderContext(opened: Opened | undefined): string | null {
@@ -334,13 +334,14 @@ function pickTurnID(record: LoopRecord): string | null {
 function collectRecent(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
-  budgetTokens: number,
+  plan: RequestPlan,
 ): ModelMessage[] {
   const recent: ModelMessage[] = [];
+  const budgetTokens = plan.settings.recentTokens;
   let usedTokens = 0;
 
   for (const record of records.toReversed()) {
-    const message = buildRecentMessage(record, payloads.get(record.eventID));
+    const message = buildRecentMessage(record, payloads.get(record.eventID), plan);
 
     if (message === null) {
       continue;
@@ -360,13 +361,13 @@ function collectRecent(
   return recent;
 }
 
-function buildRecentMessage(record: LoopRecord, opened: Opened | undefined): ModelMessage | null {
+function buildRecentMessage(
+  record: LoopRecord,
+  opened: Opened | undefined,
+  frame: InputFrame,
+): ModelMessage | null {
   if (record.kind === 'input' && opened?.kind === 'present') {
-    return { role: 'user', text: renderInput(opened) };
-  }
-
-  if (record.kind === 'settled' && opened?.kind === 'present') {
-    return { role: 'user', text: renderSettled(opened) };
+    return { role: 'user', text: renderInput(record, opened, frame) };
   }
 
   if (record.kind === 'message' && record.stop !== 'calls') {

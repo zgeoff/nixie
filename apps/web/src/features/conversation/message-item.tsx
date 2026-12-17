@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
+import { formatActor } from '../../system/actors/format-actor.ts';
+import type { Actors } from '../../system/actors/use-actors.ts';
+import type { SourceRef } from '../../system/modules/types.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { ReplyText } from '../../system/text/reply-text.tsx';
+import { ForgetControl } from './forget-control.tsx';
+import type { Message } from './types.ts';
+
+export interface MessageItemProps {
+  readonly message: Message;
+  readonly actors: Actors;
+  readonly onForgotten: (messageID: string) => void;
+}
+
+const speaker = css({ display: 'block', fontWeight: 'semibold' });
+const muted = css({ color: 'textMuted' });
+const ownerText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+
+export function MessageItem(props: MessageItemProps): ReactNode {
+  const message = props.message;
+  const modules = useWebModules();
+  const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
+  const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
+
+  // the records the owner just forgot a message from, kept past the forget that drops its words
+  const [sources, setSources] = useState<readonly SourceRef[]>([]);
+
+  return (
+    <li>
+      <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
+      {match(message)
+        .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
+        .with({ state: 'damaged' }, () => (
+          <span className={muted}>— this message would not open, so its text can't be shown</span>
+        ))
+        .with({ state: 'present' }, (present) => {
+          const FileView = fileView;
+
+          return (
+            <>
+              {isYours ? (
+                <span className={ownerText}>{present.text}</span>
+              ) : (
+                <ReplyText text={present.text} />
+              )}
+              {present.file !== undefined && FileView !== undefined ? (
+                <FileView file={present.file} />
+              ) : null}
+              {present.file !== undefined && FileView === undefined ? (
+                <span className={muted}>{`${present.file.name} · This nixie opens no files`}</span>
+              ) : null}
+              <ForgetControl
+                messageID={present.messageID}
+                onForgotten={(messageID, forgotten) => {
+                  setSources(forgotten);
+
+                  props.onForgotten(messageID);
+                }}
+              />
+            </>
+          );
+        })
+        .exhaustive()}
+      {sources.length === 0
+        ? null
+        : modules.map((module) => {
+            const SourceOffer = module.SourceOffer;
+
+            return SourceOffer === undefined ? null : (
+              <SourceOffer key={module.name} sources={sources} />
+            );
+          })}
+    </li>
+  );
+}
+
+function formatSpeaker(message: Message, actors: Actors): string {
+  return match(message.author)
+    .with({ kind: 'actor' }, (author) => formatActor(author.actorID, actors.youID, actors.labels))
+    .with({ kind: 'sender' }, (author) => `nixie · ${author.sender}`)
+    .exhaustive();
+}

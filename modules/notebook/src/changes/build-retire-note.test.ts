@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test';
+import { startNotebookTestHost } from '../test-utils/start-notebook-test-host.ts';
+
+function setupTest() {
+  return startNotebookTestHost({ startMs: Date.parse('2031-05-02T08:00:00.000Z') });
+}
+
+test('it keeps a retired note readable, out of the default list, and closed to edits', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.asOwner('notebook.write', {
+    title: 'Old router password',
+    body: 'Replaced in March.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  ctx.clock.advance(1000);
+
+  await ctx.asOwner('notebook.retire', { noteID: written.noteID });
+
+  const after = {
+    current: await ctx.asOwner('notebook.list', {}),
+    all: await ctx.asOwner('notebook.list', { include: 'all' }),
+    edit: await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'New text.' }),
+    read: await ctx.asOwner('notebook.read', { noteID: written.noteID }),
+  };
+
+  expect(after).toStrictEqual({
+    current: [],
+    all: [expect.objectContaining({ noteID: written.noteID, state: 'retired' })],
+    edit: { kind: 'retired', noteID: written.noteID },
+    read: {
+      kind: 'found',
+      note: expect.objectContaining({
+        state: 'retired',
+        body: 'Replaced in March.',
+        retiredAtMs: ctx.clock.now(),
+      }),
+    },
+  });
+});
+
+test('it names the retired note as the source of a retire', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asAssistant('notebook.write', { title: 'Shed', body: 'Rake.' });
+  const result = await ctx.assistant().act('notebook.retire', { noteID: written.noteID });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { kind: 'retired' },
+    sources: [{ type: 'notebook.note', id: written.noteID }],
+  });
+});
+
+test('it answers stale to an approval of a held retire once the note changed, though the card reads the same', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asOwner('notebook.write', { title: 'Shed', body: 'Rake.' });
+  const held = await ctx.holdForOwner('notebook.retire', { noteID: written.noteID });
+
+  await ctx.asOwner('notebook.edit', { noteID: written.noteID, body: 'Hoe.' });
+
+  const answered = await ctx.approveAsOwner(held);
+
+  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+});
+
+test('it offers a retire to the rules as a change that cannot be undone', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.asAssistant('notebook.write', {
+    title: 'Shop',
+    body: 'Oats.',
+    tags: [],
+  });
+
+  await ctx.asAssistant('notebook.retire', { noteID: written.noteID });
+
+  const judged = ctx.readJudged().filter((call) => call.operation === 'notebook.retire');
+
+  expect(judged).toContainEqual({ operation: 'notebook.retire', undoable: false });
+});

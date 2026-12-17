@@ -1,3 +1,5 @@
+import type { TaskIDs } from '../types.ts';
+
 // The tasks whose thread the model loop may be running a turn for in this process. A forget of
 // one of them leaves a marker, so cleanup can still erase what that turn writes after the forget.
 export interface LiveTurns {
@@ -8,11 +10,11 @@ export interface LiveTurns {
   readonly has: (taskID: string) => boolean;
 }
 
-export function buildLiveTurns(): LiveTurns {
+export function buildLiveTurns(ids: TaskIDs): LiveTurns {
   const live = new Set<string>();
 
   return {
-    bootID: crypto.randomUUID(),
+    bootID: ids.uuid(),
     add: (taskID) => {
       live.add(taskID);
     },

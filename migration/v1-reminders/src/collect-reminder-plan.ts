@@ -1,5 +1,6 @@
 import { parseReminderEvent } from '@heynixie/reminders';
-import { parseReminderRecords, toCanonicalJSON } from './parse-reminder-records';
+import { collectTriggerExclusions } from './accounts/collect-trigger-exclusions.ts';
+import { parseReminderRecords, toCanonicalJSON } from './parse-reminder-records.ts';
 import type {
   Excluded,
   FireFact,
@@ -8,12 +9,13 @@ import type {
   ReminderOccurrence,
   ReminderPlan,
   ReminderRecords,
+  ReminderSetter,
   V1DefinitionRow,
   V1ReminderRow,
   V1ReminderSource,
   V1VersionRow,
-} from './types';
-import { parseV1Instant } from './v1-values/parse-v1-instant';
+} from './types.ts';
+import { parseV1Instant } from './v1-values/parse-v1-instant.ts';
 
 const reminderPrefix = 'reminder:';
 
@@ -94,32 +96,12 @@ export function collectReminderPlan(source: V1ReminderSource): ReminderPlan {
     }
   }
 
-  for (const definition of source.definitions) {
-    refusals.push(...collectDefinitionRefusals(definition, rows));
+  const triggers = collectTriggerExclusions(source, rows, spentKeys);
 
-    if (definition.definition_id.startsWith(reminderPrefix)) {
-      addExcluded(
-        excluded,
-        'trigger_definitions',
-        'a reminder trigger; the imported reminder sets its own timer',
-        1,
-      );
-    } else if (definition.definition_hash === null || definition.target === 'task') {
-      addExcluded(excluded, 'trigger_definitions', pickTaskTriggerReason(definition), 1);
-    }
-  }
+  refusals.push(...triggers.refusals);
 
-  for (const key of source.sourceKeys) {
-    addExcluded(excluded, 'trigger_keys', pickKeyReason(key.source_key, spentKeys), 1);
-  }
-
-  if (source.sourcesCount > 0) {
-    addExcluded(
-      excluded,
-      'trigger_sources',
-      'a source cursor that v2 scheduling does not use',
-      source.sourcesCount,
-    );
+  for (const entry of triggers.excluded) {
+    addExcluded(excluded, entry.table, entry.reason, entry.rows);
   }
 
   return { reminders, refusals, excluded: [...excluded.values()] };
@@ -148,6 +130,13 @@ type Picked =
 
 // v1 gives each reminder the ID crypto.randomUUID() returns.
 const v1IDPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u;
+
+// v1 writes origin conversation when its model's tool sets a reminder, and migration when its
+// start-up turns a staged definition into one.
+const reminderSetters = new Map<string, ReminderSetter>([
+  ['conversation', 'assistant'],
+  ['migration', 'system'],
+]);
 
 function pickReminder(facts: ReminderFacts): Picked {
   const row = facts.row;
@@ -219,6 +208,15 @@ function pickReminder(facts: ReminderFacts): Picked {
         };
   }
 
+  const setBy = reminderSetters.get(row.origin);
+
+  if (setBy === undefined) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has the origin ${JSON.stringify(row.origin)}, which v1 never writes, so nothing says who set it. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
+
   const occurrence = pickOccurrence(facts, trigger.dueAtMs, label);
 
   if ('refusal' in occurrence) {
@@ -276,7 +274,7 @@ function pickReminder(facts: ReminderFacts): Picked {
       text,
       setAtMs: set.atMs,
       setSequence: set.sequence,
-      isSetByOwner: set.isByOwner,
+      setBy,
       updateSequence: latest.sequence === set.sequence ? null : latest.sequence,
       dueAtMs: trigger.dueAtMs,
       occurrence: occurrence.value,
@@ -478,7 +476,6 @@ function pickOccurrence(
         kind: 'cancelled',
         cancelledAtMs: cancel.atMs,
         cancelSequence: cancel.sequence,
-        isCancelledByOwner: cancel.isByOwner,
       },
     };
   }
@@ -536,49 +533,4 @@ function addExcluded(
   const id = `${table}\n${reason}`;
 
   excluded.set(id, { table, reason, rows: (excluded.get(id)?.rows ?? 0) + rows });
-}
-
-function collectDefinitionRefusals(
-  definition: V1DefinitionRow,
-  rows: ReadonlyMap<string, V1ReminderRow>,
-): readonly Refusal[] {
-  const id = definition.definition_id;
-
-  if (id.startsWith(reminderPrefix)) {
-    return rows.has(id.slice(reminderPrefix.length))
-      ? []
-      : [
-          {
-            code: 'reminder-state-inconsistent',
-            detail: `trigger definition ${id} names no reminder.`,
-          },
-        ];
-  }
-
-  return definition.definition_hash === null || definition.target === 'task'
-    ? []
-    : [
-        {
-          code: 'trigger-unsupported',
-          detail: `trigger definition ${id} still wakes the conversation, and this version imports no conversation wakes. Remove its trigger in v1, stop v1 and import again.`,
-        },
-      ];
-}
-
-function pickTaskTriggerReason(definition: V1DefinitionRow): string {
-  return definition.definition_hash === null
-    ? 'a withdrawn task trigger that can never fire'
-    : "an armed task trigger; the tasks importer imports it as its task's job";
-}
-
-function pickKeyReason(key: string, spentKeys: ReadonlySet<string>): string {
-  if (spentKeys.has(key)) {
-    return 'the fire key of an imported spent reminder; the reminder imports as delivered or cancelled';
-  }
-
-  const dedupeKey = key.slice(key.indexOf('\n') + 1);
-
-  return dedupeKey.startsWith(reminderPrefix)
-    ? 'the fire key of a left-out reminder; its records stay in imported history'
-    : 'the fire key of a task or mail trigger; its records stay in imported history';
 }

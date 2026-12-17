@@ -8,7 +8,7 @@ import type {
 import { REMINDER_SUBJECT_TYPE, buildReminderTimer, parseReminderEvent } from '@heynixie/reminders';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { match } from 'ts-pattern';
-import type { ImportedReminder } from './types';
+import type { ImportedReminder } from './types.ts';
 
 export interface EventIdentity {
   readonly actors: {
@@ -28,15 +28,17 @@ export interface ReminderEvents {
 }
 
 // A pending occurrence gets reminders.set and its timer at the original due time; a spent one gets
-// its ending and no timer, so it can never deliver again. The set names each of the reminder's v1
-// records as copied from, so forgetting it erases them too.
+// its ending and no timer. The set copies the reminder's v1 records and names its v1 setter as actor.
+// The assistant owns every one, as v1's model listed and managed them all. A cancel is the system's.
 export function buildReminderEvents(
   reminder: ImportedReminder,
   identity: EventIdentity,
 ): ReminderEvents {
   const occurrenceID = identity.newID();
   const subject = { type: REMINDER_SUBJECT_TYPE, id: reminder.reminderID };
-  const setActorID = reminder.isSetByOwner ? identity.actors.ownerID : identity.actors.assistantID;
+
+  const setActorID =
+    reminder.setBy === 'assistant' ? identity.actors.assistantID : identity.actors.systemID;
 
   const setCauses = [
     reminder.setSequence,
@@ -46,7 +48,7 @@ export function buildReminderEvents(
   const setPayload: ReminderSetPayload = {
     reminderID: reminder.reminderID,
     occurrenceID,
-    ownerID: identity.actors.ownerID,
+    ownerID: identity.actors.assistantID,
     text: reminder.text,
     dueAtMs: reminder.dueAtMs,
   };
@@ -57,6 +59,7 @@ export function buildReminderEvents(
     actorID: setActorID,
     kind: 'reminders.set',
     subject,
+    shortID: reminder.shortID,
     references: [
       ...buildCauses(setCauses, identity),
       ...reminder.sourceSequences.map((sequence) => ({
@@ -119,9 +122,7 @@ export function buildReminderEvents(
       return {
         eventID: identity.newID(),
         atMs: occurrence.cancelledAtMs,
-        actorID: occurrence.isCancelledByOwner
-          ? identity.actors.ownerID
-          : identity.actors.assistantID,
+        actorID: identity.actors.systemID,
         kind: 'reminders.cancelled',
         subject,
         references: buildCauses([occurrence.cancelSequence], identity),

@@ -1,0 +1,200 @@
+import invariant from 'tiny-invariant';
+import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
+import { buildTxScope } from '../host/build-tx-scope.ts';
+import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import type { Ruling } from '../types.ts';
+import { buildInputDigest } from './build-input-digest.ts';
+import { drawDescription } from './draw-description.ts';
+import { judgeAction } from './judge-action.ts';
+import { parseActInput } from './parse-act-input.ts';
+import { readActionResult } from './read-action-result.ts';
+import { readActionView } from './read-action-view.ts';
+import { resumeAction } from './resume-action.ts';
+import { runAct } from './run-act.ts';
+import type { ActDeps, ActRequest } from './types.ts';
+import { writeForget } from './write-forget.ts';
+import { writeRuled } from './write-ruled.ts';
+import { writeSettled } from './write-settled.ts';
+
+export interface KernelActions extends Actions {
+  readonly act: (request: ActRequest) => ReturnType<typeof runAct>;
+}
+
+export function createActions(deps: ActDeps): KernelActions {
+  return {
+    act: (request) => runAct(deps, request),
+    resume: (request) => resumeAction(deps, request),
+    redraw: async (ktx, actionID, input) => {
+      const view = await readActionView(deps, ktx, actionID);
+
+      invariant(view !== null, `the action ${actionID} does not exist`);
+
+      const installed = deps.context.operations.get(view.operation);
+
+      if (installed === undefined) {
+        return { kind: 'failed' };
+      }
+
+      const parsed = parseActInput(installed.operation, input);
+
+      if (parsed.kind === 'invalid') {
+        return { kind: 'failed' };
+      }
+
+      const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
+
+      return drawn.description;
+    },
+    readInput: async (ktx, actionID) => {
+      const view = await readActionView(deps, ktx, actionID);
+
+      invariant(view !== null, `the action ${actionID} does not exist`);
+
+      if (view.input.kind === 'erased') {
+        return { kind: 'erased' };
+      }
+
+      if (view.input.kind === 'damaged') {
+        return {
+          kind: 'unreadable',
+          detail: `the held input could not be opened: ${view.input.detail}`,
+        };
+      }
+
+      const installed = deps.context.operations.get(view.operation);
+
+      if (installed === undefined) {
+        return { kind: 'unreadable', detail: `${view.operation} is not installed in this host` };
+      }
+
+      return {
+        kind: 'present',
+        input: view.input.value,
+        parse: (value) => {
+          const parsed = parseActInput(installed.operation, value);
+
+          return parsed.kind === 'parsed'
+            ? { ok: true, value: parsed.plain }
+            : { ok: false, issues: parsed.issues };
+        },
+      };
+    },
+    readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
+    checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
+    readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
+    featureWriteTx: (ktx, feature) =>
+      buildFeatureWriteTx(
+        ktx.tx,
+        buildTxScope(
+          { env: deps.env, log: deps.context.log, ids: deps.context.ids },
+          {
+            feature,
+            actorID: `system/${feature}`,
+            nowMs: ktx.nowMs,
+            reads: null,
+            writes: null,
+          },
+        ),
+      ),
+    featureReadTx: (ktx, feature) =>
+      buildFeatureReadTx(
+        ktx.tx,
+        buildTxScope(
+          { env: deps.env, log: deps.context.log, ids: deps.context.ids },
+          {
+            feature,
+            actorID: `system/${feature}`,
+            nowMs: ktx.nowMs,
+            reads: null,
+            writes: null,
+          },
+        ),
+      ),
+    forget: (ktx, request) => writeForget(deps, ktx, request),
+    settle: async (ktx, actionID, result) => {
+      invariant(
+        result.kind !== 'invalid' &&
+          result.kind !== 'unreachable' &&
+          result.kind !== 'stopped' &&
+          result.kind !== 'diverged',
+        `a ${result.kind} result is never recorded`,
+      );
+
+      await writeSettled(ktx, actionID, result, []);
+    },
+  };
+}
+
+// Asks the policy again for an action already recorded, such as before a send's next attempt. An
+// input since forgotten, a failed impact or a stop all deny, and every ruling is recorded.
+async function checkPolicy(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: PolicyCheckRequest,
+): Promise<Ruling> {
+  const ruling = await readCheckRuling(deps, ktx, request);
+
+  const position = await ktx.db
+    .selectFrom('kernel_rulings')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('action_id', '=', request.actionID)
+    .executeTakeFirstOrThrow();
+
+  await writeRuled(ktx, {
+    actionID: request.actionID,
+    position: position.count,
+    check: request.check.kind,
+    phase: 'commit',
+    ruling,
+    routine: false,
+  });
+
+  return ruling;
+}
+
+async function readCheckRuling(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: PolicyCheckRequest,
+): Promise<Ruling> {
+  const view = await readActionView(deps, ktx, request.actionID);
+
+  const installed = view === null ? undefined : deps.context.operations.get(view.operation);
+
+  if (view === null || installed === undefined || view.input.kind !== 'present') {
+    return buildDenial('the action or its input is gone');
+  }
+
+  const parsed = parseActInput(installed.operation, view.input.value);
+
+  if (parsed.kind === 'invalid') {
+    return buildDenial('the stored input no longer parses');
+  }
+
+  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+    installed,
+    actor: view.actor,
+    cause: view.cause,
+    presence: null,
+    value: parsed.value,
+    inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),
+    check: request.check,
+    signal: deps.context.signal,
+    marks: request.marks,
+  });
+
+  if (judged.kind === 'stopped') {
+    return buildDenial('the host stopped');
+  }
+
+  if (judged.kind === 'failed') {
+    return buildDenial(judged.reason);
+  }
+
+  return judged.ruling;
+}
+
+function buildDenial(text: string): Ruling {
+  return { kind: 'deny', reason: { text, credits: [] } };
+}

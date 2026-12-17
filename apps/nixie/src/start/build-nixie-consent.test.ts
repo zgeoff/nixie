@@ -1,0 +1,146 @@
+import { expect, test } from 'bun:test';
+import { SendRefusedError, defineFeature, done } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { rules } from '@heynixie/rules';
+import type { RuleBody } from '@heynixie/rules';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildNixieConsent } from './build-nixie-consent.ts';
+import { pickNixieActors } from './pick-nixie-actors.ts';
+import type { NixieActors } from './pick-nixie-actors.ts';
+
+async function setupTest() {
+  const ruling = rules();
+  const attempts: string[] = [];
+  let isRefusing = true;
+  const note = z.object({ text: z.string() });
+  const kit = defineFeature<object>()({ name: 'post', subjects: {}, migrations: [] });
+
+  const post = kit.feature({
+    operations: {
+      'post.deliver': kit.operation({
+        description: 'Posts a note to a service outside nixie.',
+        input: note,
+        output: z.null(),
+        impact: () => ({
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
+        apply: (tx, input) => {
+          tx.send({ text: input.text });
+
+          return Promise.resolve(done(null));
+        },
+        send: {
+          intent: note,
+          retry: { kind: 'repeatable' },
+          attempt: (intent) => {
+            attempts.push(intent.text);
+
+            return isRefusing
+              ? Promise.reject(
+                  new SendRefusedError('busy', { canClear: true, retryAfterMs: 60_000 }),
+                )
+              : Promise.resolve(null);
+          },
+          record: () => Promise.resolve(),
+        },
+      }),
+    },
+  });
+
+  let bound: NixieActors | null = null;
+  const features = [ruling.feature, post] as const;
+
+  const testHost = await startTestHost({
+    features,
+    policy: ruling.policy(
+      buildNixieConsent(
+        () => bound,
+        () => 'UTC',
+      ),
+    ),
+    actors: [
+      { id: 'owner', label: 'you' },
+      { id: 'assistant', label: 'the assistant' },
+      { id: 'host', label: 'the host' },
+      { id: 'sign-in', label: 'sign-in' },
+    ],
+    startMs: 1_800_000_000_000,
+  });
+
+  const actors = pickNixieActors(testHost.host.actors);
+
+  bound = actors;
+
+  ruling.bind(testHost.host, features);
+
+  const you = testHost.host.capability(actors.owner, [
+    'rules.change',
+    'kernel.questions',
+    'kernel.answer',
+  ]);
+
+  const assistant = testHost.host.capability(actors.assistant, ['post.deliver']);
+
+  return {
+    attempts,
+    stopRefusing: () => {
+      isRefusing = false;
+    },
+    advance: (durationMs: number) => {
+      testHost.clock.advance(durationMs);
+    },
+    runDue: () => testHost.runWorker('kernel.due'),
+    post: (text: string) => assistant.act('post.deliver', { text }),
+    writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
+    approveOpenQuestion: async () => {
+      const questions = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const [question] = questions.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      return you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+  };
+}
+
+test.each([
+  { outcome: 'refuses', effect: 'post.deliver', attempts: ['Hello.'] },
+  { outcome: 'still sends', effect: 'rules.change', attempts: ['Hello.', 'Hello.'] },
+])('it $outcome an approved send at its next attempt after you deny $effect', async (row) => {
+  const ctx = await setupTest();
+  const asked = await ctx.post('Hello.');
+
+  invariant(asked.kind === 'asked', `the post ended ${asked.kind}`);
+
+  const approved = await ctx.approveOpenQuestion();
+
+  invariant(approved.kind === 'done', `the approval ended ${approved.kind}`);
+
+  await ctx.runDue();
+
+  ctx.advance(1000);
+
+  const rule = await ctx.writeRule({ name: 'no posts', ruling: 'deny', effects: [row.effect] });
+
+  invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
+
+  ctx.stopRefusing();
+  ctx.advance(61_000);
+
+  await ctx.runDue();
+  await ctx.runDue();
+
+  expect(ctx.attempts).toStrictEqual([...row.attempts]);
+});

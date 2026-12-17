@@ -1,0 +1,296 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import { z } from 'zod';
+import { allowAll } from '../authoring/allow-all.ts';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { manualClock } from '../test-utils/manual-clock.ts';
+import type { AnyFeature, HostPlan } from '../types.ts';
+import { listOwnerSchemas } from './list-owner-schemas.ts';
+import { startHost } from './start-host.ts';
+import type { WorkerFailure } from './start-worker-loops.ts';
+
+interface GardenTables {
+  readonly garden_weedings: { weeding_id: string };
+}
+
+interface StartOptions {
+  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
+}
+
+function setupTest() {
+  const kit = defineFeature<GardenTables>()({
+    name: 'garden',
+    subjects: { bed: { shortIDPrefix: 'b' } },
+    migrations: [
+      {
+        name: 'create-weedings',
+        up: (db) =>
+          db.schema
+            .createTable('garden_weedings')
+            .addColumn('weeding_id', 'text', (column) => column.primaryKey())
+            .execute(),
+      },
+    ],
+  });
+
+  const weedings = kit.projection({
+    name: 'weedings',
+    version: '1',
+    kinds: ['garden.weeded'],
+    reset: async (db) => {
+      await db.deleteFrom('garden_weedings').execute();
+    },
+    apply: async (db, event) => {
+      await db.insertInto('garden_weedings').values({ weeding_id: event.eventID }).execute();
+    },
+    forget: async (db, event) => {
+      await db.deleteFrom('garden_weedings').where('weeding_id', '=', event.eventID).execute();
+    },
+  });
+
+  const count = kit.operation({
+    description: 'Counts the weedings.',
+    input: z.object({}),
+    output: z.number(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Count the weedings.', fields: [] }),
+    apply: async (tx) => {
+      const rows = await tx.db.selectFrom('garden_weedings').selectAll().execute();
+
+      return done(rows.length);
+    },
+  });
+
+  type Pass = Parameters<typeof kit.worker>[0]['pass'];
+
+  const clock = manualClock(0);
+  const steps: string[] = [];
+  const failures: WorkerFailure[] = [];
+
+  const start = async (pass: Pass, options: StartOptions = {}) => {
+    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, pass });
+
+    const garden = kit.feature({
+      operations: { 'garden.count': count },
+      projections: [weedings],
+      workers: [weeder],
+    });
+
+    const features: readonly AnyFeature[] = [garden];
+
+    const store = await createTestStore(listOwnerSchemas(features));
+
+    const plan: HostPlan<readonly AnyFeature[]> = {
+      store: {
+        ...store,
+        close: () => {
+          steps.push('store closed');
+
+          return Promise.resolve();
+        },
+      },
+      keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
+      clock,
+      ids: createTestIDs(),
+      features,
+      policy: allowAll,
+      policyTimeoutMs: 5000,
+      actors: [{ role: 'owner', label: 'Owner' }],
+      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+      coreSubjects: [],
+      bind: () => {},
+    };
+
+    const started = await startHost(plan, {
+      mode: 'install',
+      importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+      onWorkerFailure:
+        options.onWorkerFailure ??
+        ((failure) => {
+          failures.push(failure);
+        }),
+    });
+
+    if (started.kind !== 'started') {
+      throw new Error(`the host did not start: ${JSON.stringify(started)}`);
+    }
+
+    onTestFinished(() => started.host.stop());
+
+    return {
+      host: started.host,
+      readWeedingActors: () =>
+        store.withReadTransaction(async (tx) => {
+          const log = openEventLog({
+            keyRing: plan.keyRing,
+            ids: createTestIDs(),
+            projections: [],
+            inMemory: [],
+          });
+
+          const events = await log.read(tx, {});
+
+          return events
+            .filter((event) => event.kind === 'garden.weeded')
+            .map((event) => event.actorID);
+        }),
+      readWorkerEvents: () =>
+        store.withReadTransaction(async (tx) => {
+          const log = openEventLog({
+            keyRing: plan.keyRing,
+            ids: createTestIDs(),
+            projections: [],
+            inMemory: [],
+          });
+
+          const all = await log.read(tx, {});
+
+          const events = all.filter((event) => event.subject.type === 'kernel.worker');
+
+          return Promise.all(
+            events.map(async (event) => ({
+              subject: event.subject,
+              kind: event.kind,
+              clear: event.clear,
+              payload: await log.readPayload(tx, event.eventID),
+            })),
+          );
+        }),
+      readWeedingCount: () =>
+        started.host
+          .capability({ id: 'owner', label: 'Owner' }, ['garden.count'])
+          .act('garden.count', {}),
+    };
+  };
+
+  return { clock, steps, failures, start };
+}
+
+test('#start runs each worker pass once at start', async () => {
+  const ctx = setupTest();
+  const passed = Promise.withResolvers<undefined>();
+  const atMs: number[] = [];
+
+  await ctx.start(async (pass) => {
+    await pass.write((tx) =>
+      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+    );
+
+    atMs.push(pass.atMs);
+    passed.resolve(undefined);
+  });
+
+  await passed.promise;
+
+  expect(atMs).toStrictEqual([0]);
+});
+
+test('#start runs the next worker pass once the clock passes its interval', async () => {
+  const ctx = setupTest();
+  const passes = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  const atMs: number[] = [];
+
+  await ctx.start((pass) => {
+    atMs.push(pass.atMs);
+    passes[atMs.length - 1]?.resolve(undefined);
+
+    return Promise.resolve();
+  });
+
+  await passes[0]?.promise;
+
+  ctx.clock.advance(60_000);
+
+  await passes[1]?.promise;
+
+  expect(atMs).toStrictEqual([0, 60_000]);
+});
+
+test('#start reports a failing worker pass and runs the worker again at its next interval', async () => {
+  const ctx = setupTest();
+
+  await ctx.start(() => Promise.reject(new Error('the hoe broke')));
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(2);
+  });
+
+  expect(ctx.failures).toStrictEqual([
+    { worker: 'garden.weeder', reason: 'the hoe broke' },
+    { worker: 'garden.weeder', reason: 'the hoe broke' },
+  ]);
+});
+
+test('#start records each failing worker pass in the log as its own subject, with the reason sealed', async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.start(() => Promise.reject(new Error('the hoe broke')));
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(1);
+  });
+
+  const events = await started.readWorkerEvents();
+
+  expect(events).toStrictEqual([
+    {
+      subject: { type: 'kernel.worker', id: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-/u) },
+      kind: 'kernel.worker-failed',
+      clear: { worker: 'garden.weeder' },
+      payload: { kind: 'present', payload: { reason: 'the hoe broke' } },
+    },
+  ]);
+});
+
+test('#start runs the worker again after a failure report that throws', async () => {
+  const ctx = setupTest();
+  const reports: string[] = [];
+
+  await ctx.start(() => Promise.reject(new Error('the hoe broke')), {
+    onWorkerFailure: (failure) => {
+      reports.push(failure.reason);
+      throw new Error('the log is full');
+    },
+  });
+
+  await waitFor(() => {
+    expect(reports).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(reports).toHaveLength(2);
+  });
+
+  expect(reports).toStrictEqual(['the hoe broke', 'the hoe broke']);
+});
+
+test("#start writes a worker's events as the feature's system actor", async () => {
+  const ctx = setupTest();
+  const passed = Promise.withResolvers<undefined>();
+
+  const started = await ctx.start(async (pass) => {
+    await pass.write((tx) =>
+      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+    );
+
+    passed.resolve(undefined);
+  });
+
+  await passed.promise;
+
+  const actors = await started.readWeedingActors();
+
+  expect(actors).toStrictEqual(['system/garden']);
+});

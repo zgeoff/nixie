@@ -1,0 +1,162 @@
+import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
+import type { ProbeResult } from '../../types.ts';
+import { failedPassBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
+import { readSendIntent } from '../steps/read-send-intent.ts';
+import { writeAttemptResult } from '../steps/write-attempt-result.ts';
+import { writeClaim } from '../steps/write-claim.ts';
+import { writeProbeResult } from '../steps/write-probe-result.ts';
+import type { SendRow, SendsDeps } from '../types.ts';
+import type { Waker } from './create-waker.ts';
+import { runSendAttempt } from './run-send-attempt.ts';
+import { runSendProbe } from './run-send-probe.ts';
+import { runWithAttemptRead } from './run-with-attempt-read.ts';
+
+export interface SendWorker {
+  readonly start: () => void;
+  readonly stop: () => Promise<void>;
+}
+
+// Runs each due send: a claim transaction, the attempt outside any transaction, then an outcome
+// transaction. A probe runs the same way for an unknown send whose probe time has come.
+export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
+  const running = new Map<string, Promise<void>>();
+  const backoffUntilMs = new Map<string, number>();
+  const stopping = new AbortController();
+
+  const signal = AbortSignal.any([deps.context.signal, stopping.signal]);
+  let loop: Promise<void> | null = null;
+
+  const runAttempt = async (sendID: string): Promise<void> => {
+    const claim = await withWriteSkippingWait(deps, (ktx, marks) =>
+      writeClaim(ktx, deps, marks, sendID),
+    );
+
+    if (claim === null) {
+      return;
+    }
+
+    const result = await runWithAttemptRead(deps, claim.feature, (read) =>
+      runSendAttempt(claim.send, claim.intent, {
+        key: claim.key,
+        attempt: claim.attempt,
+        signal,
+        read,
+      }),
+    );
+
+    await deps.context.write((ktx) =>
+      writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result }),
+    );
+  };
+
+  const runProbe = async (due: SendRow): Promise<void> => {
+    const found = await readProbeResult(due);
+
+    await deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, found));
+  };
+
+  // A send whose operation or intent is gone cannot be probed, so its outcome stays unknown.
+  const readProbeResult = async (due: SendRow): Promise<ProbeResult<unknown>> => {
+    const installed = deps.context.operations.get(due.operation);
+    const send = installed?.operation.send;
+
+    if (installed === undefined || send === undefined) {
+      return { kind: 'unknown' };
+    }
+
+    const intent = await deps.context.read((ktx) =>
+      readSendIntent(ktx.tx, deps.context.log, due, send),
+    );
+
+    if (intent.kind !== 'present') {
+      return { kind: 'unknown' };
+    }
+
+    return runWithAttemptRead(deps, installed.feature, (read) =>
+      runSendProbe(send, intent.value, { key: due.send_id, attempt: due.attempts, signal, read }),
+    );
+  };
+
+  const runOne = async (row: SendRow): Promise<void> => {
+    try {
+      await (row.state === 'unknown' ? runProbe(row) : runAttempt(row.send_id));
+
+      backoffUntilMs.delete(row.send_id);
+    } catch {
+      backoffUntilMs.set(row.send_id, deps.context.clock.now() + failedPassBackoffMs);
+    } finally {
+      running.delete(row.send_id);
+      deps.wake();
+    }
+  };
+
+  // Starts each due send not already running, and returns when the next one falls due.
+  const runPass = async (): Promise<number | null> => {
+    const rows = await deps.context.read((ktx) =>
+      ktx.db
+        .selectFrom('kernel_sends')
+        .selectAll()
+        .where('state', 'in', ['queued', 'unknown'])
+        .where('next_attempt_at_ms', 'is not', null)
+        .orderBy('next_attempt_at_ms')
+        .execute(),
+    );
+
+    const nowMs = deps.context.clock.now();
+    const waitingAtMs: number[] = [];
+
+    for (const row of rows) {
+      const dueAtMs = Math.max(
+        row.next_attempt_at_ms ?? nowMs,
+        backoffUntilMs.get(row.send_id) ?? 0,
+      );
+
+      if (running.has(row.send_id)) {
+        continue;
+      }
+
+      if (dueAtMs > nowMs || running.size >= maxRunningSends) {
+        waitingAtMs.push(dueAtMs);
+        continue;
+      }
+
+      running.set(row.send_id, runOne(row));
+    }
+
+    return waitingAtMs.length === 0 || running.size >= maxRunningSends
+      ? null
+      : Math.min(...waitingAtMs);
+  };
+
+  const runLoop = async (): Promise<void> => {
+    while (!signal.aborted) {
+      const wakeSignal = waker.arm();
+      let nextAtMs: number | null;
+
+      try {
+        nextAtMs = await runPass();
+      } catch {
+        nextAtMs = deps.context.clock.now() + failedPassBackoffMs;
+      }
+
+      const sleepMs =
+        nextAtMs === null ? idleSleepMs : Math.max(0, nextAtMs - deps.context.clock.now());
+
+      await deps.context.clock.sleep(
+        Math.min(sleepMs, idleSleepMs),
+        AbortSignal.any([wakeSignal, signal]),
+      );
+    }
+  };
+
+  return {
+    start: () => {
+      loop ??= runLoop();
+    },
+    stop: async () => {
+      stopping.abort();
+
+      await Promise.allSettled([loop, ...running.values()]);
+    },
+  };
+}

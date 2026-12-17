@@ -65,6 +65,9 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
     ],
     refusals: [],
     excluded: [],
+    accounted: {
+      written_skills: { kind: 'rows', imported: 2, skipped: 0, pending: 0, unrepresentable: 0 },
+    },
   });
 });
 
@@ -123,7 +126,7 @@ test('#collectDefinitionsPlan leaves out superseded, adopted and older retired v
         ['definition_seeds', 3],
       ]),
     },
-    { kind: 'read', path: '/defs', contentHashes: ['hash-3'] },
+    { kind: 'read', path: '/defs', contentHashes: ['hash-3'], files: new Map() },
   );
 
   expect(plan).toStrictEqual({
@@ -145,9 +148,13 @@ test('#collectDefinitionsPlan leaves out superseded, adopted and older retired v
       {
         table: 'definition_seeds',
         rows: 3,
-        reason: 'v1 reads of the definitions folder, which v2 reads as it is',
+        reason: 'v1 reads of the definitions folder, which the import checks the folder against',
       },
     ],
+    accounted: {
+      written_skills: { kind: 'rows', imported: 1, skipped: 3, pending: 0, unrepresentable: 0 },
+      definition_seeds: { kind: 'rows', imported: 0, skipped: 3, pending: 0, unrepresentable: 0 },
+    },
   });
 });
 
@@ -209,13 +216,13 @@ test.each([
   [
     'the folder holds the files v1 last seeded',
     { sourceKind: 'git', revision: 'rev-2', contentHash: 'hash-2' },
-    { kind: 'read', path: '/defs', contentHashes: ['hash-1', 'hash-2'] },
+    { kind: 'read', path: '/defs', contentHashes: ['hash-1', 'hash-2'], files: new Map() },
     [],
   ],
   [
     'the folder differs from the files v1 last seeded',
     { sourceKind: 'git', revision: 'rev-2', contentHash: 'hash-2' },
-    { kind: 'read', path: '/defs', contentHashes: ['hash-9'] },
+    { kind: 'read', path: '/defs', contentHashes: ['hash-9'], files: new Map() },
     ['definitions-folder-differs'],
   ],
   [
@@ -233,7 +240,7 @@ test.each([
   [
     'v1 never seeded but the import has a folder',
     null,
-    { kind: 'read', path: '/defs', contentHashes: ['hash-2'] },
+    { kind: 'read', path: '/defs', contentHashes: ['hash-2'], files: new Map() },
     ['definitions-not-in-v1'],
   ],
 ] as const)(
@@ -263,7 +270,7 @@ test('#collectDefinitionsPlan tells how to put back a folder that differs from t
       lastSeed: { sourceKind: 'git', revision: 'rev-2', contentHash: 'hash-2' },
       tableRowCounts: new Map(),
     },
-    { kind: 'read', path: '/defs', contentHashes: ['hash-9'] },
+    { kind: 'read', path: '/defs', contentHashes: ['hash-9'], files: new Map() },
   );
 
   expect(plan.refusals).toStrictEqual([
@@ -324,4 +331,39 @@ test('#collectDefinitionsPlan reports each approved override by what became of i
       reason: 'the Git export of prompt overrides, which v2 does not run',
     },
   ]);
+});
+
+test('#collectDefinitionsPlan refuses a source whose written skill has no files row', () => {
+  const plan = collectDefinitionsPlan(
+    {
+      writtenSkills: [
+        {
+          approval_id: 'approval-1',
+          proposal_id: 'proposal-1',
+          name: 'compost',
+          skill_hash: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+          state: 'in_force',
+          approved_at: 1000,
+          updated_at: 1000,
+          files: null,
+        },
+      ],
+      recordSequences: new Map(),
+      promptApprovals: [],
+      lastSeed: null,
+      tableRowCounts: new Map([['written_skills', 1]]),
+    },
+    { kind: 'absent' },
+  );
+
+  expect({ skills: plan.skills, refusals: plan.refusals }).toStrictEqual({
+    skills: [],
+    refusals: [
+      {
+        code: 'source-damaged',
+        detail:
+          'v1 holds no files for a version of the written skill compost. Restore the v1 data from a backup taken by v1, and import again.',
+      },
+    ],
+  });
 });

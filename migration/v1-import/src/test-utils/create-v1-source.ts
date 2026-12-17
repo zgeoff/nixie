@@ -6,6 +6,15 @@ import { buildV1Record } from './build-v1-record.ts';
 import { createV1Database } from './create-v1-database.ts';
 import { createV1Sealed } from './create-v1-sealed.ts';
 
+export interface V1SealedRecord {
+  readonly record: V1Record;
+  readonly keyID: string;
+  readonly content: string;
+
+  // Each attachment's bytes, sealed at its position on the record.
+  readonly attachments?: readonly Uint8Array[];
+}
+
 export interface V1SourceOptions {
   readonly deploymentKeyText: string;
 
@@ -20,11 +29,18 @@ export interface V1SourceOptions {
   // Keeps the forgotten record's key in keys.db, as an older keys.db beside a newer nixie.db would.
   readonly keepForgottenKey?: boolean;
 
+  // Leaves the kept record's key out too, so keys.db holds no key of this install, as a keys.db
+  // from another install would.
+  readonly dropKeptKey?: boolean;
+
   // Bytes that replace keys.db before the fingerprint is taken, to make it unreadable.
   readonly keysBytes?: Uint8Array;
 
   // Records added after the built-in ones.
   readonly extraRecords?: readonly V1Record[];
+
+  // Sealed records added after those, each under its own kept key, with its content as JSON.
+  readonly extraSealedRecords?: readonly V1SealedRecord[];
 
   // SQL run on nixie.db after the records and before the fingerprint, such as a feature's tables.
   readonly extraSQL?: readonly string[];
@@ -77,6 +93,17 @@ export async function createV1Source(
     buildV1Record({ sequence: 5, kind: 'erasure.finished', payload: '{"erasureID":"erasure-1"}' }),
   ];
 
+  const extraSealed = await Promise.all(
+    (options.extraSealedRecords ?? []).map(async (extra) => ({
+      extra,
+      sealed: await createV1Sealed({
+        deploymentKeyText: options.deploymentKeyText,
+        keyID: extra.keyID,
+        parts: [extra.content, ...(extra.attachments ?? [])],
+      }),
+    })),
+  );
+
   mkdirSync(sourceDir);
 
   createV1Database(sourceDir, {
@@ -99,13 +126,28 @@ export async function createV1Source(
       }),
       ...(options.withErasure ? erasure : []),
       ...(options.extraRecords ?? []),
+      ...extraSealed.map((item) => ({
+        ...item.extra.record,
+        keyID: item.extra.keyID,
+        sealed: item.sealed.content,
+      })),
     ],
-    attachments: kept.attachments.map((sealed, position) => ({ sequence: 2, position, sealed })),
+    attachments: [
+      ...kept.attachments.map((sealed, position) => ({ sequence: 2, position, sealed })),
+      ...extraSealed.flatMap((item) =>
+        item.sealed.attachments.map((sealed, position) => ({
+          sequence: item.extra.record.sequence,
+          position,
+          sealed,
+        })),
+      ),
+    ],
     keys: [
-      { keyID: keptKeyID, wrapped: kept.wrapped },
+      ...(options.dropKeptKey === true ? [] : [{ keyID: keptKeyID, wrapped: kept.wrapped }]),
       ...(options.keepForgottenKey === true
         ? [{ keyID: forgottenKeyID, wrapped: forgotten.wrapped }]
         : []),
+      ...extraSealed.map((item) => ({ keyID: item.extra.keyID, wrapped: item.sealed.wrapped })),
     ],
     ...(options.schemaVersion === undefined ? {} : { schemaVersion: options.schemaVersion }),
     ...(options.journalMode === undefined ? {} : { journalMode: options.journalMode }),

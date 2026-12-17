@@ -1,5 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import type { APIError, ProviderUsage } from '../types.ts';
+import type { APIError, ModelUsage } from '../types.ts';
 import type { StreamEvent } from './types.ts';
 
 const TERMINAL_TYPES: ReadonlySet<string> = new Set([
@@ -75,7 +75,7 @@ function collectTerminalEvents(response: Readonly<Record<string, unknown>>): Str
 }
 
 // The Responses API counts the cached and cache-write tokens inside the input tokens.
-function toResponsesUsage(value: unknown): ProviderUsage | null {
+function toResponsesUsage(value: unknown): ModelUsage | null {
   if (
     !isRecord(value) ||
     typeof value['input_tokens'] !== 'number' ||

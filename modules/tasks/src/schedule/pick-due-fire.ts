@@ -1,9 +1,12 @@
+import { buildLocalInstant } from '../zone/build-local-instant.ts';
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
+import { addDays } from './add-days.ts';
 import { getIntervalMs } from './get-interval-ms.ts';
 import { isWithinHours } from './is-within-hours.ts';
 import { pickNextFire, pickScheduleFire } from './pick-next-fire.ts';
+import { toMinuteOfDay } from './to-minute-of-day.ts';
 import { toNormalizedSchedule } from './to-normalized-schedule.ts';
-import type { NextFire, NormalizedSchedule, Trigger } from './types.ts';
+import type { Hours, NextFire, NormalizedSchedule, Trigger } from './types.ts';
 
 export interface DueFireFacts {
   readonly jobID: string;
@@ -30,11 +33,11 @@ export interface DueSlots {
   readonly missedCount: number;
 }
 
-// none: no slot is due. wait: an idle window waits for a quiet conversation until retryAtMs. fire
-// and skip carry the newest due slot; the earlier due slots collapse into it as missed.
+// none: no slot is due. wait: the slot waits for a quiet conversation until retryAtMs. fire and
+// skip carry the newest due slot; the earlier due slots collapse into it as missed.
 export type DueFire =
   | { readonly kind: 'none' }
-  | { readonly kind: 'wait'; readonly retryAtMs: number }
+  | ({ readonly kind: 'wait'; readonly retryAtMs: number } & DueSlots)
   | ({ readonly kind: 'fire' } & DueSlots)
   | ({ readonly kind: 'skip'; readonly reason: SkipReason } & DueSlots);
 
@@ -99,21 +102,15 @@ const CATCH_UP_THRESHOLD_MS = 60_000;
 
 function pickDecision(facts: DueFireFacts, schedule: NormalizedSchedule, walk: DueSlots): DueFire {
   const nowMs = facts.nowMs;
-  const until = walk.slot.until;
-  const idleMinutes = schedule.legacy?.idleMinutes ?? null;
 
-  if (schedule.hours !== null && until !== null) {
-    if (idleMinutes !== null) {
-      return pickIdleWindowDecision(facts, idleMinutes, until, walk);
-    }
+  if (schedule.hours !== null && schedule.idleMinutes !== null) {
+    const untilMs = pickHoursEndMs(schedule.hours, walk.slot.scheduledFor, facts.zone);
 
-    if (nowMs <= until) {
-      return { kind: 'fire', ...walk };
-    }
+    return pickQuietDecision(facts, { idleMinutes: schedule.idleMinutes, untilMs }, walk);
   }
 
   // however slightly late, a fire that now lies outside the hours is skipped
-  if (schedule.legacy === null && isOutsideHours(schedule, nowMs, facts.zone)) {
+  if (isOutsideHours(schedule, nowMs, facts.zone)) {
     return { kind: 'skip', reason: 'too-late', ...walk };
   }
 
@@ -132,28 +129,41 @@ function pickDecision(facts: DueFireFacts, schedule: NormalizedSchedule, walk: D
     : { kind: 'skip', reason: 'too-late', ...walk };
 }
 
+// The end of the hours that hold the slot, as an instant. The hours include their end, and an until
+// at or before from runs past midnight, so equal ends last a whole day.
+function pickHoursEndMs(hours: Hours, slotMs: number, zone: string): number {
+  const parts = buildZoneParts(slotMs, zone);
+  const slotMinute = parts.hour * 60 + parts.minute;
+  const fromMinute = toMinuteOfDay(hours.from);
+  const untilMinute = toMinuteOfDay(hours.until);
+  const isPastMidnight = untilMinute <= fromMinute && slotMinute >= fromMinute;
+  const endDays = isPastMidnight ? 1 : 0;
+
+  return buildLocalInstant(addDays(parts, endDays), untilMinute, zone);
+}
+
+interface QuietRule {
+  readonly idleMinutes: number;
+  readonly untilMs: number;
+}
+
 const MINUTE_MS = 60_000;
 
-// A window with idleMinutes fires once the conversation has been quiet that long, and is closed for
-// good at the end of the window.
-function pickIdleWindowDecision(
-  facts: DueFireFacts,
-  idleMinutes: number,
-  untilMs: number,
-  walk: DueSlots,
-): DueFire {
-  if (facts.nowMs > untilMs) {
+// A slot with idleMinutes fires once the conversation has been quiet that long, however late, and
+// is skipped once its hours end. Until then it waits for the quiet time or the end of the hours.
+function pickQuietDecision(facts: DueFireFacts, rule: QuietRule, walk: DueSlots): DueFire {
+  if (facts.nowMs > rule.untilMs) {
     return { kind: 'skip', reason: 'window-closed', ...walk };
   }
 
   const lastMessageAtMs = facts.lastMessageAtMs;
 
   const quietAtMs =
-    lastMessageAtMs === null ? facts.nowMs : lastMessageAtMs + idleMinutes * MINUTE_MS;
+    lastMessageAtMs === null ? facts.nowMs : lastMessageAtMs + rule.idleMinutes * MINUTE_MS;
 
   return quietAtMs <= facts.nowMs
     ? { kind: 'fire', ...walk }
-    : { kind: 'wait', retryAtMs: Math.min(quietAtMs, untilMs + 1) };
+    : { kind: 'wait', retryAtMs: Math.min(quietAtMs, rule.untilMs + 1), ...walk };
 }
 
 // The hours of a schedule in the repeat shape limit when it fires, so a late slot waits for no later

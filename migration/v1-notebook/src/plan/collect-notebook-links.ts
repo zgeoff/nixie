@@ -141,6 +141,7 @@ export function collectNotebookLinks(
       isByOwner: record.content_source === 'owner',
       reason: null,
       isForgotten: true,
+      isReasonLost: false,
     });
   }
 
@@ -309,11 +310,13 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
         isByOwner: record?.content_source === 'owner',
         reason: null,
         isForgotten: true,
+        isReasonLost: false,
       },
     };
   }
 
-  const reason = pickReason(record);
+  const isReasonLost = record?.sealed.kind === 'lost';
+  const reason = isReasonLost ? null : pickReason(record);
 
   if (reason === undefined) {
     return {
@@ -342,6 +345,7 @@ function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
       isByOwner: record?.content_source === 'owner',
       reason,
       isForgotten: false,
+      isReasonLost,
     },
   };
 }

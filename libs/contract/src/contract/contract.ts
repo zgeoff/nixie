@@ -1,179 +1,87 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
-import { cardLimits } from './card-limits.ts';
-import { filesContract } from './features/files-contract.ts';
-import { memoryContract } from './features/memory-contract.ts';
-import { notebookContract } from './features/notebook-contract.ts';
-import { remindersContract } from './features/reminders-contract.ts';
-import { sessionsContract } from './features/sessions-contract.ts';
-import { tasksContract } from './features/tasks-contract.ts';
-import { liveEventSchema } from './live-event-schema.ts';
-import { messageSchema } from './message-schema.ts';
-import { called, signedIn } from './signed-in.ts';
+import { open, signedIn } from './signed-in.ts';
+import { digestResult, wireActionResult } from './wire-action-result.ts';
+import { wireListing } from './wire-listing.ts';
+import { wireLiveEvent } from './wire-live-event.ts';
 
-const messageIDSchema = z.string().min(1).max(200);
-const roleSchema = z.enum(['owner', 'assistant', 'system', 'unknown']);
+const clientActionIDSchema = z.string().trim().min(1).max(200);
+const operationSchema = z.string().min(1).max(200);
+const presenceSchema = z.object({ evidence: z.json() });
+const sessionActorSchema = z.object({ id: z.string(), label: z.string() });
+const currentSessionSchema = z.object({ sessionID: z.string(), actor: sessionActorSchema });
+const listedSchema = z.object({ operations: z.array(wireListing).readonly() });
 
-// No cursor reads the newest page; before reads the page just older, after the page just newer. A
-// cursor no message has answers NOT_FOUND. hasEarlier says whether older messages exist on a newest
-// or before page; on an after page it is always true, since the cursor's own message is older.
-const readInputSchema = z
-  .object({
-    before: messageIDSchema.optional(),
-    after: messageIDSchema.optional(),
-    limit: z.int().min(1).max(200).optional(),
-  })
-  .refine((input) => input.before === undefined || input.after === undefined, {
-    message: 'Send before or after, not both.',
-  });
-
-const activityEntrySchema = z.object({
-  seq: z.int().nonnegative(),
-  atMs: z.int(),
-  kind: z.string(),
-  actor: roleSchema,
-  subject: z.object({ type: z.string(), id: z.string() }),
-  origin: z.enum(['native', 'imported']),
-  erased: z.boolean(),
-
-  // from the event's clear fields: the operation a call named, and how the call or a settled hold ended
-  operation: z.string().nullable(),
-  outcome: z.string().nullable(),
-});
-
-const cardFieldSchema = z.object({
-  label: z.string().max(cardLimits.label),
-  value: z.string().max(cardLimits.value),
-});
-
-// What the held call would do, from its feature's own card. A private note's words never appear on one.
-const cardSchema = z.object({
-  sentence: z.string().max(cardLimits.sentence),
-  fields: z.array(cardFieldSchema).max(cardLimits.fields),
-  approveLabel: z.string().max(cardLimits.approveLabel),
-
-  // false when approving would change nothing; show approve disabled. Left out, approve as usual.
-  canApprove: z.literal(false).optional(),
-});
-
-// A held call shows what it would do and why it waits, and never its raw input, which can quote
-// private words. card is null for a call no feature describes: show the operation and the reason.
-const holdSchema = z.object({
-  holdID: z.string(),
-  operation: z.string(),
-  reason: z.string(),
-  atMs: z.int(),
-  actor: roleSchema,
-  card: cardSchema.nullable(),
-
-  // Send it back with an approval. nixie refuses the approval as CARD_STALE when the card it would
-  // draw now differs, so the owner approves only what the card showed.
-  cardHash: z.string(),
-
-  // The task and job that made the call, from nixie's record of the call and never from its input.
-  // All are null for a call made outside a task. taskName is the task's name, null once forgotten.
-  context: z.object({
-    taskID: z.string().nullable(),
-    taskName: z.string().nullable(),
-    jobID: z.string().nullable(),
-  }),
-});
-
-// A feature record a message came from, such as a code run that sent a file.
-const messageSourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.string() });
-
+// The whole hand-written contract. Every feature is reached through operations.act, so adding an
+// operation changes nothing here; its types come from the generated operation types.
 export const contract = {
-  conversation: {
-    read: called
-      .errors({ NOT_FOUND: { message: 'No message has this cursor ID' } })
-      .input(readInputSchema)
-      .output(z.object({ messages: z.array(messageSchema), hasEarlier: z.boolean() })),
-
-    send: called
+  session: {
+    // A cookie client gets the token in Set-Cookie and never sees it; a bearer client gets it once,
+    // here. A retry with the same clientActionID and input answers the same session with a fresh
+    // token that replaces the first.
+    enrol: open
       .errors({
+        ENROLMENT_CODE_INVALID: { message: 'The enrolment code is unknown, used or lapsed' },
         CLIENT_ACTION_ID_REUSED: {
-          message: 'The client message ID belongs to a message with other words',
+          message: 'This client action ID was used for a different action',
         },
       })
       .input(
         z.object({
-          clientMessageID: z.uuid(),
-          text: z
-            .string()
-            .max(100_000)
-            .refine((text) => text.trim() !== '', { message: 'Send some words.' }),
+          clientActionID: clientActionIDSchema,
+          code: z.string().min(1).max(100),
+          deviceName: z.string().trim().min(1).max(100),
+          tokenDelivery: z.enum(['cookie', 'bearer']),
         }),
       )
-      .output(z.object({ messageID: z.string(), duplicate: z.boolean() })),
+      .output(z.object({ sessionID: z.string(), token: z.string().optional() })),
 
-    // sources names the feature records a message came from, such as a code run's send, so a
-    // client can offer to forget them too; it is empty for an already-forgotten message.
-    forget: called
-      .errors({ NOT_FOUND: { message: 'No message has this ID' } })
-      .input(z.object({ messageID: messageIDSchema }))
-      .output(
+    // The actor is you, as your own actions and messages name you.
+    current: signedIn.input(z.object({})).output(currentSessionSchema),
+
+    signOut: signedIn.input(z.object({})).output(z.object({ signedOutAtMs: z.int() })),
+  },
+  operations: {
+    list: signedIn.input(z.object({})).output(listedSchema),
+
+    // presence is opaque evidence a transport that can verify it checks against the input's
+    // digest. A nixie that verifies none acts without it.
+    act: signedIn
+      .input(
         z.object({
-          state: z.enum(['forgotten', 'already-forgotten']),
-          sources: z.array(messageSourceSchema),
+          operation: operationSchema,
+          input: z.unknown(),
+          presence: presenceSchema.optional(),
+          waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
         }),
-      ),
+      )
+      .output(wireActionResult),
 
-    interrupt: called
-      .input(z.object({}))
-      .output(z.object({ state: z.enum(['interrupted', 'idle']) })),
+    digest: signedIn
+      .input(z.object({ operation: operationSchema, input: z.unknown() }))
+      .output(digestResult),
+
+    // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
+    // application/octet-stream with its stored name, so a client downloads it and never opens it in
+    // nixie's origin.
+    download: signedIn
+      .errors({
+        NOT_DONE: { message: 'The action did not end done', data: wireActionResult },
+        NOT_A_FILE: { message: 'The operation answers no file' },
+      })
+      .input(z.object({ operation: operationSchema, input: z.unknown() }))
+      .output(z.file()),
   },
   live: {
-    // A resume, by last event ID or after, sends forgotten for every forgotten message first, so a
-    // client that was away drops the words of a message forgotten while it was gone.
+    // The SSE last event ID wins over afterSeq. Previews come only when asked.
     follow: signedIn
-      .errors({ NOT_FOUND: { message: 'No message has this cursor ID' } })
+      .errors({ NOT_FOUND: { message: 'The log has no event at this seq yet' } })
       .input(
-        z.strictObject({ after: messageIDSchema.optional(), deltas: z.literal(true).optional() }),
-      )
-      .output(eventIterator(liveEventSchema)),
-  },
-  notebook: notebookContract,
-  reminders: remindersContract,
-  tasks: tasksContract,
-  memory: memoryContract,
-  files: filesContract,
-  sessions: sessionsContract,
-  activity: {
-    list: signedIn
-      .input(
-        z.object({
+        z.strictObject({
           afterSeq: z.int().nonnegative().optional(),
-          limit: z.int().min(1).max(200).optional(),
+          previews: z.literal(true).optional(),
         }),
       )
-      .output(
-        z.object({ entries: z.array(activityEntrySchema), nextAfterSeq: z.int().nonnegative() }),
-      ),
-  },
-  approvals: {
-    list: signedIn.input(z.object({})).output(z.object({ holds: z.array(holdSchema) })),
-
-    answer: signedIn
-      .errors({
-        NOT_FOUND: { message: 'No held call has this ID' },
-        CLOSED: {
-          message: 'The held call was already answered the other way',
-          data: z.object({ verdict: z.enum(['approve', 'reject']) }),
-        },
-        CARD_STALE: { message: 'The held call changed since its card was shown; read it again' },
-      })
-      .input(
-        z.object({
-          holdID: z.string().min(1).max(200),
-          verdict: z.enum(['approve', 'reject']),
-          cardHash: z.string().min(1).max(200),
-        }),
-      )
-      .output(
-        z.object({
-          state: z.enum(['done', 'rejected', 'failed', 'invalid']),
-          reason: z.string().optional(),
-        }),
-      ),
+      .output(eventIterator(wireLiveEvent)),
   },
 };

@@ -44,5 +44,6 @@ export async function readDefinitionsFolder(path: string | null): Promise<Defini
     kind: 'read',
     path,
     contentHashes: [...new Set([buildV1ContentHash(files), buildV1ContentHash(withoutVoice)])],
+    files,
   };
 }

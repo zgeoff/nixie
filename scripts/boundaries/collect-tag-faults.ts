@@ -46,11 +46,7 @@ const scope = '@heynixie/';
 
 function collectNameFault(workspacePackage: WorkspacePackage): string[] {
   const folderName = workspacePackage.folder.split('/').at(-1) ?? '';
-
-  const expected =
-    workspacePackage.group === 'testbeds'
-      ? `${scope}${folderName}-testbed`
-      : `${scope}${folderName}`;
+  const expected = `${scope}${folderName}`;
 
   return workspacePackage.name === expected
     ? []
@@ -61,14 +57,6 @@ function collectNameFault(workspacePackage: WorkspacePackage): string[] {
 
 function collectExportsFault(workspacePackage: WorkspacePackage): string[] {
   const keys = workspacePackage.exportKeys;
-
-  if (workspacePackage.group === 'testbeds') {
-    return keys === null
-      ? []
-      : [
-          `${workspacePackage.folder} has an exports map; a testbed exports nothing, because nothing depends on it`,
-        ];
-  }
 
   if (keys === null || !keys.includes('.')) {
     return [

@@ -1,13 +1,11 @@
-// What the served run saw while it was up: the client page, the texts the owner read back after
-// posting one through the API and one in the browser, the status a wrong token got, and whether the
-// browser showed its post.
+// What the served run saw while it was up: the client page, the operations a device signed in with
+// a code from nixie enrol-code lists, and the status a wrong token got.
 export interface ServedObservations {
   readonly run: RunResult;
   readonly url: string;
   readonly page: string;
-  readonly texts: readonly string[];
+  readonly operations: readonly string[];
   readonly refusedStatus: number | null;
-  readonly isShownInBrowser: boolean;
 }
 
 export interface RunResult {
@@ -31,11 +29,4 @@ export interface ImageObservations {
 
   // A run with a port, which serves the API and the web client on loopback.
   readonly served: ServedObservations;
-
-  // The two container runs on the host-seeded store, whose texts are read below.
-  readonly deliveryRuns: readonly RunResult[];
-
-  // The texts the reminders sender posted, read on the host after each container run.
-  readonly delivered: readonly string[];
-  readonly deliveredAfterRestart: readonly string[];
 }

@@ -1,48 +1,93 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { CODE_KINDS, FILE_SUBJECT_TYPE, RUN_SUBJECT_TYPE } from '../constants.ts';
-import { parseSendFileInput } from '../inputs/parse-send-file-input.ts';
+import type { Deliver } from '@heynixie/agent';
+import { done, meaning, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import { z } from 'zod';
+import { CODE_KINDS, FILE_SUBJECT_TYPE, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
+import { sendFileInput } from '../inputs/send-file-input.ts';
 import { pickScope } from '../state/pick-scope.ts';
 import { readStoredFile } from '../state/read-stored-file.ts';
-import type { ReceiveFile, SendFileInput, SendFileOutput } from '../types.ts';
+import { toSubjectID } from '../state/to-subject-id.ts';
+import type { CodeScope } from '../types.ts';
+import { damaged, fileID, notFound, runID } from './code-refused.ts';
 
-// Hands the conversation a reference to a file of the caller's own scope. The send is the one way a
-// task's file reaches the conversation, and forgetting the run erases the send and the reference.
+const sendFileOutput = z.object({
+  kind: z.literal('sent'),
+  run: runID,
+  file: fileID,
+  name: meaning.outsideText(),
+  bytes: z.int(),
+  mediaType: z.string(),
+});
+
+const unsent = z.union([notFound, damaged]);
+
+export interface SendFilePlan {
+  readonly deliver: Deliver;
+  readonly homeThreadID: string;
+}
+
+// Hands the home thread a reference to a file of the caller's own scope. The send is the one way a
+// task's file reaches it, and forgetting the run erases the send and the reference.
 export function buildSendFile(
-  receiveFile: ReceiveFile,
-): Operation<SendFileInput, SendFileOutput, string> {
-  return operation<SendFileInput, SendFileOutput, string>({
-    parse: parseSendFileInput,
-    prepare: (_input, _signal, scope) => Promise.resolve(pickScope(scope.context)),
-    run(tx, input, scope) {
-      const read = readStoredFile(tx, scope, input.file, false);
+  plan: SendFilePlan,
+): Operation<
+  CodeScope,
+  z.infer<typeof sendFileInput>,
+  z.infer<typeof sendFileOutput>,
+  z.infer<typeof unsent>
+> {
+  return {
+    description:
+      'Shows the owner a file that a code_run wrote here, under your reply: an image inline, and ' +
+      'any other file as a download. Send one file per call. It sends nothing outside nixie.',
+    toolName: 'code_send_file',
+    input: sendFileInput,
+    output: sendFileOutput,
+    refusal: unsent,
+    impact: () => KEEPS_RUN,
+    describe: (input) => {
+      const caption = input.caption ?? '';
+
+      return {
+        sentence: 'Send a file a code run wrote into the conversation',
+        fields: [
+          { label: 'File', value: input.file },
+          ...(caption.trim() === '' ? [] : [{ label: 'Caption', value: caption }]),
+        ],
+        approveLabel: 'Send file',
+      };
+    },
+    apply: async (tx, input) => {
+      const scope = pickScope(tx.action.cause, plan.homeThreadID);
+
+      const read = await readStoredFile(tx, scope, input.file, false);
 
       if (read.kind !== 'found') {
-        return read;
+        return refuse(read);
       }
 
       const stored = read.stored;
-      const runRef = { type: RUN_SUBJECT_TYPE, id: stored.run };
+      const run = { type: RUN_SUBJECT_TYPE, id: stored.run };
 
-      const sent = tx.append({
+      const sent = await tx.append({
         kind: CODE_KINDS.fileSent,
         subject: { type: FILE_SUBJECT_TYPE, id: stored.file },
-        references: [{ role: 'copies', target: runRef }],
+        references: [{ role: 'copies', target: run }],
+        clear: { scope: plan.homeThreadID },
         payload: { name: stored.name, caption: input.caption ?? '' },
-        open: { scope: 'conversation' },
       });
 
       const file = {
-        file: stored.file,
+        file: toSubjectID(FILE_SUBJECT_TYPE, stored.file),
         name: stored.name,
         bytes: stored.bytes,
         mediaType: stored.mediaType,
       };
 
-      const received = receiveFile(tx, {
+      const received = await plan.deliver(tx.wired, {
         key: `code-file-sent/${sent.eventID}`,
         text: input.caption ?? '',
-        source: runRef,
+        source: run,
         file,
       });
 
@@ -50,7 +95,11 @@ export function buildSendFile(
         throw new Error(`the conversation did not take the file: ${received.reason}`);
       }
 
-      return { kind: 'sent', run: stored.run, ...file };
+      return done({
+        kind: 'sent',
+        run: toSubjectID(RUN_SUBJECT_TYPE, stored.run),
+        ...file,
+      } as const);
     },
-  });
+  };
 }

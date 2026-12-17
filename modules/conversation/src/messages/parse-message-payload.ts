@@ -1,4 +1,4 @@
-import type { JsonObject } from '@heynixie/core';
+import type { JsonObject } from '@heynixie/kernel';
 import type { MessageFile, OpenedText } from '../types.ts';
 
 // A message's opened payload: its text, and the file it refers to when it has one. A payload of

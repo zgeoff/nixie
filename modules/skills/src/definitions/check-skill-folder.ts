@@ -1,13 +1,17 @@
-import type { Skill, SkillsProblem } from '../types.ts';
+import type { Skill } from '../types.ts';
 import { buildContentHash } from './build-content-hash.ts';
 import { MAX_FILE_BYTES } from './constants.ts';
 import { findHiddenCharacter } from './find-hidden-character.ts';
 import { normalizeLineEndings } from './normalize-line-endings.ts';
 import { parseSkillFrontmatter } from './parse-skill-frontmatter.ts';
-import type { SkillsLock } from './parse-skills-lock.ts';
 
 // A skill's files by their path inside its folder.
 export type SkillFolder = ReadonlyMap<string, Uint8Array>;
+
+interface SkillsProblem {
+  readonly path: string;
+  readonly reason: string;
+}
 
 export interface SkillCheck {
   readonly skill: Skill | null;
@@ -16,7 +20,7 @@ export interface SkillCheck {
 
 // The checks v1 made of a skill's folder. The hash covers the bytes with CRLF line ends turned to
 // LF, so a checkout that rewrote them hashes as the commit does.
-export function checkSkillFolder(name: string, folder: SkillFolder, lock: SkillsLock): SkillCheck {
+export function checkSkillFolder(name: string, folder: SkillFolder): SkillCheck {
   const skillPath = `skills/${name}/SKILL.md`;
 
   const bytes = new Map([...folder].map(([path, raw]) => [path, normalizeLineEndings(raw)]));
@@ -29,7 +33,6 @@ export function checkSkillFolder(name: string, folder: SkillFolder, lock: Skills
   const text = texts.get('SKILL.md');
   const document = text === undefined ? null : parseSkillFrontmatter(text);
   const version = buildContentHash(bytes);
-  const entry = Object.hasOwn(lock, name) ? lock[name] : undefined;
 
   const problems = [
     ...[...folder]
@@ -40,16 +43,6 @@ export function checkSkillFolder(name: string, folder: SkillFolder, lock: Skills
       })),
     ...collectDocumentProblems(name, document).map((reason) => ({ path: skillPath, reason })),
     ...collectHiddenProblems(name, texts),
-    ...(entry === undefined || entry.contentHash === version
-      ? []
-      : [
-          {
-            path: `skills/${name}/`,
-            reason:
-              `the files differ from the lock entry: the folder hashes to ${version}, ` +
-              `and the entry holds ${entry.contentHash}`,
-          },
-        ]),
   ];
 
   if (problems.length > 0 || document?.kind !== 'parsed') {

@@ -1,8 +1,8 @@
 import { join, normalize, sep } from 'node:path';
-import type { APIHandler } from '@heynixie/api';
+import type { HTTPTransport } from '../transport/types.ts';
 
 export interface NixieServePlan {
-  readonly api: APIHandler;
+  readonly api: Pick<HTTPTransport, 'answerRequest'>;
 
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;

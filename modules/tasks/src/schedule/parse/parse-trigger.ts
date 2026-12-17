@@ -1,15 +1,13 @@
-import type { Parsed } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
+import type { Parsed } from '../../types.ts';
 import type { Schedule, Trigger } from '../types.ts';
-import { parseLegacySchedule } from './parse-legacy-schedule.ts';
 import { parseRepeatSchedule } from './parse-repeat-schedule.ts';
 import { toInvalid } from './to-invalid.ts';
 
 const OFFSET_DATE_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
-// Fills zone with owner and catchUp with once. Takes a schedule in the repeat shape or the v1
-// shape.
+// Fills zone with owner and catchUp with once.
 export function parseTrigger(value: unknown): Parsed<Trigger> {
   if (!isRecord(value) || Object.keys(value).length !== 1) {
     return toInvalid('give a trigger exactly one of at or schedule');
@@ -39,5 +37,7 @@ function parseSchedule(value: unknown): Parsed<Schedule> {
     return toInvalid('give a trigger exactly one of at or schedule, as an object');
   }
 
-  return Object.hasOwn(value, 'repeat') ? parseRepeatSchedule(value) : parseLegacySchedule(value);
+  return Object.hasOwn(value, 'repeat')
+    ? parseRepeatSchedule(value)
+    : toInvalid('set schedule.repeat, such as { frequency: "daily", at: ["09:00"] }');
 }

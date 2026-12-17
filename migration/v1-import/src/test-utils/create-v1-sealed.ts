@@ -4,7 +4,7 @@ export interface V1SealedOptions {
 
   // The first part is the record's content, sealed under the key ID. Each later part is an
   // attachment, sealed under `<keyID>#<position>` from position 0.
-  readonly parts: readonly string[];
+  readonly parts: readonly (string | Uint8Array)[];
 }
 
 export interface V1Sealed {
@@ -32,10 +32,10 @@ export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed
 
   const parts: Uint8Array[] = [];
 
-  for (const [index, text] of options.parts.entries()) {
+  for (const [index, part] of options.parts.entries()) {
     const additionalData = index === 0 ? options.keyID : `${options.keyID}#${String(index - 1)}`;
 
-    const sealed = await createSealedPart(dataKey, additionalData, text);
+    const sealed = await createSealedPart(dataKey, additionalData, part);
 
     parts.push(sealed);
   }
@@ -52,14 +52,15 @@ export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed
 async function createSealedPart(
   dataKey: CryptoKey,
   additionalData: string,
-  text: string,
+  part: string | Uint8Array,
 ): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = typeof part === 'string' ? new TextEncoder().encode(part) : new Uint8Array(part);
 
   const sealed = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(additionalData) },
     dataKey,
-    new TextEncoder().encode(text),
+    plain,
   );
 
   return new Uint8Array([...iv, ...new Uint8Array(sealed)]);

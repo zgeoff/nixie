@@ -1,5 +1,5 @@
 import { defineConfig } from '@pandacss/dev';
-import { themePalette } from './src/theme/theme-palette.ts';
+import { themePalette } from './src/system/theme/theme-palette.ts';
 
 export default defineConfig({
   conditions: { extend: { dark: '[data-theme=dark] &' } },

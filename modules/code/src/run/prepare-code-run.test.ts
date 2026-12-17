@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
-import type { ReadTx } from '@heynixie/core';
-import type { SandboxSpec } from '@heynixie/sandbox';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { ExecResult, SandboxSpec } from '@heynixie/sandbox';
 import type { StubSandboxSteps } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { code } from '../code.ts';
 import { makeCodeRunSlots } from './make-code-run-slots.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
 
-function setupTest() {
+async function setupTest() {
   const clock = createFakeClock();
   const steps: { -readonly [Step in keyof StubSandboxSteps]: StubSandboxSteps[Step] } = {};
   const stub = buildStubSandboxes(steps);
@@ -16,24 +17,20 @@ function setupTest() {
 
   const host = new AbortController();
 
-  const tx: ReadTx = {
-    actor: { actorID: 'assistant-1', role: 'assistant' },
-    nowMs: 0,
-    get: () => {
-      throw new Error('the test reads no store');
-    },
-    all: () => {
-      throw new Error('the test reads no store');
-    },
-    readPayload: () => {
-      throw new Error('the test reads no store');
-    },
-    readAttachment: () => {
-      throw new Error('the test reads no store');
-    },
+  const plan = {
+    sandboxes: stub.adapter,
+    image: 'test',
+    clock,
+    slots,
+    homeThreadID: 'conversation',
   };
 
-  const plan = { sandboxes: stub.adapter, image: 'test', clock, slots };
+  const feature = code({
+    ...plan,
+    deliver: () => Promise.reject(new Error('the test sends no file')),
+  });
+
+  const store = await startTestHost({ features: [feature] });
 
   return {
     clock,
@@ -43,10 +40,15 @@ function setupTest() {
       host.abort();
     },
     run: () =>
-      prepareCodeRun(plan, { language: 'bash', program: 'true' }, host.signal, {
-        read: (work) => work(tx),
-        context: {},
-      }),
+      prepareCodeRun(
+        plan,
+        { language: 'bash', program: 'true' },
+        {
+          action: { actor: { id: 'assistant', label: 'Assistant' }, cause: [] },
+          signal: host.signal,
+          read: (work) => store.read(feature, work),
+        },
+      ),
     isSlotFree: () => {
       const isFree = slots.take();
 
@@ -60,7 +62,7 @@ function setupTest() {
 }
 
 test('it answers with the call-time error at 120 s when the create never answers', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.create = () => Promise.withResolvers<void>().promise;
 
@@ -81,7 +83,7 @@ test('it answers with the call-time error at 120 s when the create never answers
 });
 
 test('it holds the slot of a call whose create never answers until its cleanup ends', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.create = () => Promise.withResolvers<void>().promise;
 
@@ -107,7 +109,7 @@ test('it holds the slot of a call whose create never answers until its cleanup e
 });
 
 test('it runs a new call once the cleanup of a create that never answered ends', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.create = () => Promise.withResolvers<void>().promise;
 
@@ -140,7 +142,8 @@ test('it runs a new call once the cleanup of a create that never answered ends',
 });
 
 test('it destroys a sandbox whose create answers after the call limit, and frees the slot then', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const creating = Promise.withResolvers<void>();
 
   ctx.steps.create = () => creating.promise;
@@ -168,7 +171,8 @@ test('it destroys a sandbox whose create answers after the call limit, and frees
 });
 
 test('it answers with the call-time error at 120 s when copy out hangs, and destroys the sandbox', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
 
   const listing = new TextEncoder().encode('4 beet.txt\0');
@@ -205,7 +209,7 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
 });
 
 test('it answers after one 60 s destroy attempt when the destroy hangs, and keeps the slot', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.destroy = () => Promise.withResolvers<void>().promise;
 
@@ -226,7 +230,7 @@ test('it answers after one 60 s destroy attempt when the destroy hangs, and keep
 });
 
 test('it retries a failed destroy every 60 s, and frees the slot when one succeeds', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.destroy = () => Promise.reject(new Error('the runtime refused the destroy'));
 
@@ -244,7 +248,7 @@ test('it retries a failed destroy every 60 s, and frees the slot when one succee
 });
 
 test('it frees the slot when the cleanup ends, though every destroy fails', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.destroy = () => Promise.reject(new Error('the runtime refused the destroy'));
 
@@ -256,7 +260,7 @@ test('it frees the slot when the cleanup ends, though every destroy fails', asyn
 });
 
 test('it refuses with the start error when the create fails, and the next call starts a new sandbox', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.create = () => Promise.reject(new Error('the runtime is full'));
 
@@ -277,7 +281,7 @@ test('it refuses with the start error when the create fails, and the next call s
 });
 
 test('it returns the run error and destroys the sandbox when an exec throws', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.steps.exec = () => Promise.reject(new Error('the guest went away'));
 
@@ -294,7 +298,8 @@ test('it returns the run error and destroys the sandbox when an exec throws', as
 });
 
 test('it runs nothing, and destroys the sandbox, when the host stops during the create', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const creating = Promise.withResolvers<void>();
 
   ctx.steps.create = () => creating.promise;
@@ -320,7 +325,8 @@ test('it runs nothing, and destroys the sandbox, when the host stops during the 
 });
 
 test('it destroys a sandbox whose create answers only after the cleanup ended', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const creating = Promise.withResolvers<void>();
 
   ctx.steps.create = () => creating.promise;
@@ -349,7 +355,7 @@ test('it destroys a sandbox whose create answers only after the cleanup ended', 
 });
 
 test('it creates no sandbox when the host stopped before the call', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.stopHost();
 
@@ -365,7 +371,8 @@ test('it creates no sandbox when the host stopped before the call', async () => 
 });
 
 test('it creates the sandbox from the code image with no tool route, the code owner and its size', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
+
   const specs: SandboxSpec[] = [];
 
   ctx.steps.create = (spec) => {
@@ -384,4 +391,92 @@ test('it creates the sandbox from the code image with no tool route, the code ow
       toolRoute: false,
     },
   ]);
+});
+
+test('it destroys the sandbox at once, and answers stopped, when the host stops during the program', async () => {
+  const ctx = await setupTest();
+
+  const destroyed = Promise.withResolvers<never>();
+
+  ctx.steps.exec = (command) =>
+    command.argv[0] === 'setpriv'
+      ? destroyed.promise
+      : Promise.resolve({
+          code: 0,
+          signal: null,
+          stdout: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+          stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+          durationMs: 0,
+        });
+
+  ctx.steps.destroy = () => {
+    destroyed.reject(new Error('the sandbox is gone'));
+
+    return Promise.resolve();
+  };
+
+  const running = ctx.run();
+
+  await waitFor(() => {
+    expect(ctx.calls).toContain('exec stub-1 setpriv');
+  });
+
+  ctx.stopHost();
+
+  const result = await running;
+
+  expect({ result, calls: ctx.calls.slice(-2) }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      message: 'nixie stopped before the code run ended, so it kept nothing from it.',
+    },
+    calls: ['destroy stub-1', 'destroyed stub-1'],
+  });
+});
+
+test('it answers with the run error, not stopped, when a step fails after the wall time stopped the program', async () => {
+  const ctx = await setupTest();
+
+  const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
+
+  const listing = new TextEncoder().encode('4 beet.txt\0');
+
+  ctx.steps.exec = (command, signal) => {
+    const exit: ExecResult = {
+      code: 0,
+      signal: null,
+      stdout: command.argv[0] === 'find' ? { bytes: listing, totalBytes: 12, isCut: false } : empty,
+      stderr: empty,
+      durationMs: 0,
+    };
+
+    if (command.argv[0] !== 'setpriv') {
+      return Promise.resolve(exit);
+    }
+
+    const stopped = Promise.withResolvers<ExecResult>();
+
+    signal?.addEventListener('abort', () => {
+      stopped.resolve({ ...exit, code: null, signal: 'SIGTERM' });
+    });
+
+    return stopped.promise;
+  };
+
+  ctx.steps.copyOut = () => Promise.reject(new Error('the guest went away'));
+
+  const running = ctx.run();
+
+  await waitFor(() => {
+    expect(ctx.calls).toContain('exec stub-1 setpriv');
+  });
+
+  ctx.clock.advance(60_000);
+
+  const result = await running;
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    message: 'nixie could not finish the code run in its sandbox. A second call starts a new one.',
+  });
 });
