@@ -19,7 +19,7 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
 import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
-import type { CommitWakes } from '../wake/create-commit-wakes.ts';
+import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';

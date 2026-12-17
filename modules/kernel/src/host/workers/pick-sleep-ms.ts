@@ -1,4 +1,4 @@
-export interface EndedPass {
+interface EndedPass {
   readonly everyMs: number;
   readonly backOffMs: number;
 

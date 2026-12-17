@@ -1,7 +1,7 @@
 import { describeError } from '../act/describe-error.ts';
 import type { Clock, WorkerPassEnd } from '../types.ts';
-import type { CommitWakes } from '../wake/create-commit-wakes.ts';
 import { createWaker } from '../wake/create-waker.ts';
+import type { CommitWakes } from '../wake/types.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
 
 export interface WorkerLoop {
