@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.179.2](https://github.com/zgeoff/nixie/compare/v0.179.1...v0.179.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sessions:** name a memory kill in the loop step error ([#2187](https://github.com/zgeoff/nixie/issues/2187)) ([d977d02](https://github.com/zgeoff/nixie/commit/d977d02dbb68df3a8e3db7217ea7142528cb2572))
+
 ## [0.179.1](https://github.com/zgeoff/nixie/compare/v0.179.0...v0.179.1) (2026-12-17)
 
 
