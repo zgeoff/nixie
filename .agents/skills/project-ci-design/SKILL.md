@@ -37,10 +37,11 @@ metadata:
   proof checks that a boundary rule refuses a real violation, and a pull request that loosens a rule
   must fail. Leave the rest of the heavy lane to the `test-heavy` job in
   [`main.yml`](../../../.github/workflows/main.yml).
-- Leave `v2/standard` out of the push trigger of `main.yml`. GitHub keeps one waiting run per
-  concurrency group in the whole repo, so a push there would replace a waiting release run of
-  `main`. [`v2-standard.yml`](../../../.github/workflows/v2-standard.yml) dispatches `main.yml` on
-  each push to that branch instead, because a dispatch gets a group of its own.
+- Keep `v2/standard` in the push trigger of `main.yml`, where the `ci-design` skill names only
+  `main`, because the v2 pull requests merge there. Keep the branch in the push concurrency group,
+  though `ci-design` gives every push the same one. GitHub keeps one waiting run per group in the
+  whole repo, so in a shared group a push to `v2/standard` would replace a waiting release run of
+  `main`. The `chex-allow main-run-concurrency` line in `main.yml` marks this.
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.

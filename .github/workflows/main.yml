@@ -1,21 +1,23 @@
-# Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main, each
-# day and on dispatch. v2-standard.yml dispatches it on each push to v2/standard. It releases,
-# publishes and deploys nothing: the images job pushes only to a registry that lives and dies with
-# the job. An agent runs it on its own branch with `gh workflow run main.yml --ref <branch>`.
+# Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main or
+# v2/standard, each day and on dispatch. It releases, publishes and deploys nothing: the images job
+# pushes only to a registry that lives and dies with the job. An agent runs it on its own branch
+# with `gh workflow run main.yml --ref <branch>`.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2/standard]
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
 
-# Pushes queue in one group and never cancel. The schedule and each dispatch get a group of their
-# own, so neither replaces a waiting push run.
+# The pushes to one branch queue in one group and never cancel. The schedule and each dispatch get
+# a group of their own, so neither replaces a waiting push run.
+# chex-allow main-run-concurrency: a push to v2/standard would replace a waiting release run of main in the shared group
 concurrency:
   group:
-    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+    ${{ github.event_name == 'push' && format('main-run-push-{0}', github.ref) ||
+    format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
