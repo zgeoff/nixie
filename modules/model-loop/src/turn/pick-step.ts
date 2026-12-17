@@ -29,7 +29,7 @@ export type Step =
       readonly purpose: RequestPurpose;
       readonly startedAtMs: number;
     }
-  | { readonly kind: 'wait' }
+  | { readonly kind: 'wait'; readonly untilMs: number }
   | { readonly kind: 'end-call'; readonly turnID: string; readonly call: CallRef }
   | {
       readonly kind: 'skip-call';
@@ -282,12 +282,17 @@ function pickRequestStep(
     lastEnd !== undefined &&
     lastEnd.kind === 'request-ended' &&
     lastEnd.error !== null &&
-    lastEnd.error !== 'overflow' &&
-    facts.nowMs < lastEnd.atMs + pickRetryDelayMs(ends, facts)
+    lastEnd.error !== 'overflow'
   ) {
-    const cutBy = pickWaitCut(turn, facts);
+    const retryAtMs = lastEnd.atMs + pickRetryDelayMs(ends, facts);
 
-    return cutBy === null ? { kind: 'wait' } : { kind: 'request', turnID, cutBy };
+    if (facts.nowMs < retryAtMs) {
+      const cutBy = pickWaitCut(turn, facts);
+
+      return cutBy === null
+        ? { kind: 'wait', untilMs: retryAtMs }
+        : { kind: 'request', turnID, cutBy };
+    }
   }
 
   // A summary with no answer after it that still overflows can't be shortened further.

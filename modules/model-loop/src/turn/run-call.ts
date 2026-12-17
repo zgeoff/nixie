@@ -63,7 +63,7 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
       });
     }
 
-    return 'wait';
+    return 'recheck';
   }
 
   await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));

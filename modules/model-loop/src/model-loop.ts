@@ -2,6 +2,7 @@ import type { Thread, ThreadPool } from '@heynixie/agent';
 import type { FeatureKit, Worker } from '@heynixie/kernel';
 import { buildLoopFeature } from './build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
+import { readRecheckAtMs } from './turn/read-recheck-at-ms.ts';
 import { runThreadPass } from './turn/run-thread-pass.ts';
 import type { LoopRuntime } from './turn/types.ts';
 import type { LoopScope, ModelFor, ModelLoop, ModelLoopOptions } from './types.ts';
@@ -59,9 +60,17 @@ function buildThreadWorker(
 ): Worker<LoopScope> {
   return kit.worker({
     name: `thread-${thread.threadID}`,
-    everyMs: runtime.settings.everyMs,
+    ...pickWakeSettings(runtime),
     pass: (ctx) => runThreadPass(ctx, runtime, thread),
   });
+}
+
+function pickWakeSettings(runtime: LoopRuntime) {
+  return {
+    everyMs: runtime.settings.everyMs,
+    backOffMs: runtime.settings.backOffMs,
+    wakesOnCommit: true,
+  };
 }
 
 function buildPoolWorkers(
@@ -73,21 +82,36 @@ function buildPoolWorkers(
   return Array.from({ length: pool.slots }, (_, slot) =>
     kit.worker({
       name: `pool-${pool.name}-${String(slot + 1)}`,
-      everyMs: runtime.settings.everyMs,
+      ...pickWakeSettings(runtime),
       pass: async (ctx) => {
         const errors: unknown[] = [];
+        const dueAtMs: (number | null)[] = [];
 
         const threads = await ctx.write((tx) => pool.list(tx.wired));
 
         for (const thread of threads) {
-          if (claimed.has(thread.threadID) || ctx.signal.aborted) {
+          if (ctx.signal.aborted) {
+            break;
+          }
+
+          // The slot that runs the thread may let it go between commits, and so wake nobody.
+          if (claimed.has(thread.threadID)) {
+            const recheckAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
+
+            dueAtMs.push(recheckAtMs);
             continue;
           }
 
           claimed.add(thread.threadID);
 
           try {
-            await runThreadPass(ctx, runtime, thread);
+            const ended = await runThreadPass(ctx, runtime, thread);
+
+            // A commit of this slot's own wakes every loop but its own, so the slot looks again at
+            // once for a thread that the commit lets go on.
+            const threadAtMs = ended.hasMoved ? ctx.atMs : ended.nextAtMs;
+
+            dueAtMs.push(threadAtMs);
           } catch (error) {
             errors.push(error);
           } finally {
@@ -102,6 +126,10 @@ function buildPoolWorkers(
             `${String(errors.length)} threads of the ${pool.name} pool failed`,
           );
         }
+
+        const known = dueAtMs.filter((atMs) => atMs !== null);
+
+        return { nextAtMs: known.length === 0 ? null : Math.min(...known) };
       },
     }),
   );

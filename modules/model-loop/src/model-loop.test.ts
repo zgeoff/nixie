@@ -8,7 +8,7 @@ import type {
   TurnEnded,
 } from '@heynixie/agent';
 import type { JsonObject } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { LOOP_THREAD_TYPE } from './constants.ts';
@@ -28,6 +28,12 @@ interface LoopWiring extends Omit<ThreadExtras, 'threadID'> {
   readonly tools?: readonly ScriptedTool[];
   readonly context?: readonly ContextSource[];
   readonly settings?: Partial<LoopSettings>;
+
+  // Whether the loop's workers run on the manual clock, or only when the test runs a pass.
+  readonly workers?: 'running' | 'manual';
+
+  // How many slots the pool of tasks has.
+  readonly slots?: number;
 
   // Picks each thread's model, given the scripted provider, in place of the one fixed provider.
   readonly modelFor?: (thread: Thread, provider: ModelProvider) => Promise<LoopModel | null>;
@@ -59,17 +65,20 @@ async function setupTest(wiring: LoopWiring = {}) {
         : { modelFor: (thread: Thread) => modelFor(thread, scripted.provider) }),
       threads: chat.threads.filter((thread) => thread.threadID === 'chat'),
       pools: [
-        chat.pool(
-          'tasks',
-          (wiring.tasks ?? []).map((task) => task.threadID),
-        ),
+        {
+          ...chat.pool(
+            'tasks',
+            (wiring.tasks ?? []).map((task) => task.threadID),
+          ),
+          slots: wiring.slots ?? 1,
+        },
       ],
       tools: surface.tools,
       system: 'You are a helpful assistant.',
       timeZone: 'UTC',
       ownerName: 'Robin',
       ...(wiring.context === undefined ? {} : { context: wiring.context }),
-      settings: { everyMs: 1, ...wiring.settings },
+      ...(wiring.settings === undefined ? {} : { settings: wiring.settings }),
       onUpdate: (update) => {
         updates.push(update);
       },
@@ -83,6 +92,7 @@ async function setupTest(wiring: LoopWiring = {}) {
   let host = await startTestHost({
     features: [parts.chat.feature, parts.loop.feature],
     ids: createLeadingTestIDs(),
+    workers: wiring.workers ?? 'manual',
   });
 
   const bind = () => {
@@ -98,6 +108,8 @@ async function setupTest(wiring: LoopWiring = {}) {
 
   bind();
 
+  await waitForQuiet();
+
   return {
     requests: scripted.requests,
     uses: surface.uses,
@@ -111,7 +123,7 @@ async function setupTest(wiring: LoopWiring = {}) {
     readLines: (threadID = 'chat') => parts.chat.readLines(threadID),
     readMeter: (threadID = 'chat') => parts.chat.readMeter(threadID),
     runPass: () => host.runWorker('loop.thread-chat'),
-    runTasks: () => host.runWorker('loop.pool-tasks-1'),
+    runTasks: (slot = 1) => host.runWorker(`loop.pool-tasks-${String(slot)}`),
     interrupt: () => host.capability().actUnchecked('loop.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
       const read = await host.capability().act('loop.transcript', { threadID: 'chat' });
@@ -2847,4 +2859,298 @@ test('it cuts one backoff for two owner messages sent in the same millisecond', 
   await ctx.runPass();
 
   expect(ctx.requests.length).toBe(2);
+});
+
+test('it answers a message once its commit lands, with the clock still', async () => {
+  const ctx = await setupTest({ workers: 'running', tasks: [{ threadID: 'tide' }] });
+
+  ctx.script({ text: 'Hello, Robin.' }, { text: 'High tide is at six.' });
+
+  await ctx.say('Hi.');
+
+  await waitForQuiet();
+
+  await ctx.post('tide', 'When is high tide?');
+
+  await waitForQuiet();
+
+  const chat = await ctx.readLines();
+  const tide = await ctx.readLines('tide');
+
+  expect([...chat, ...tide].map((line) => line.text)).toStrictEqual([
+    'Hi.',
+    'Hello, Robin.',
+    'When is high tide?',
+    'High tide is at six.',
+  ]);
+});
+
+test('it sends a failed request again at its retry time, and not before', async () => {
+  const ctx = await setupTest({ workers: 'running', settings: { retryDelayMs: 5000 } });
+
+  ctx.script({ fail: { error: 'rate_limit', detail: 'slow down' } }, { text: 'Here now.' });
+
+  await ctx.say('Are you there?');
+
+  await waitForQuiet();
+
+  ctx.advance(4999);
+
+  await waitForQuiet();
+
+  const before = ctx.requests.length;
+
+  ctx.advance(1);
+
+  await waitForQuiet();
+
+  expect({ before, after: ctx.requests.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
+test('it wakes an idle thread at the end of its wait, and not before', async () => {
+  const ctx = await setupTest({
+    workers: 'running',
+    idleWake: { afterMs: 5000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Still here.' });
+
+  await ctx.say('Hi.');
+
+  await waitForQuiet();
+
+  ctx.advance(4999);
+
+  await waitForQuiet();
+
+  const before = ctx.requests.length;
+
+  ctx.advance(1);
+
+  await waitForQuiet();
+
+  expect({ before, after: ctx.requests.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
+test('it returns no due time for a thread that waits for a message and sets no idle wake', async () => {
+  const ctx = await setupTest();
+  const nextAtMs = await ctx.runPass();
+
+  expect(nextAtMs).toBeNull();
+});
+
+test('it looks again after its back-off at a turn whose thread has no model', async () => {
+  const ctx = await setupTest({ modelFor: () => Promise.resolve(null) });
+
+  await ctx.say('Pancakes for Sunday?');
+
+  ctx.advance(1000);
+
+  const nextAtMs = await ctx.runPass();
+
+  expect(nextAtMs).toBe(1500);
+});
+
+test('it looks again after its back-off for a model on a turn that waits to retry', async () => {
+  const configured = { hasModel: true };
+
+  const ctx = await setupTest({
+    keepsRetrying: true,
+    modelFor: (_thread, provider) => {
+      const model = configured.hasModel ? { provider, contextWindow: 200_000 } : null;
+
+      return Promise.resolve(model);
+    },
+  });
+
+  ctx.script({ fail: { error: 'rate_limit', detail: 'slow down' } });
+
+  await ctx.say('Are you there?');
+  await ctx.runPass();
+
+  configured.hasModel = false;
+
+  const nextAtMs = await ctx.runPass();
+
+  expect(nextAtMs).toBe(500);
+});
+
+test("it looks again after its back-off at a turn whose thread's model is no longer current", async () => {
+  const ctx = await setupTest({
+    modelFor: (_thread, provider) =>
+      Promise.resolve({
+        provider,
+        contextWindow: 200_000,
+        isCurrent: () => Promise.resolve(false),
+      }),
+  });
+
+  await ctx.say('Pancakes for Sunday?');
+
+  const nextAtMs = await ctx.runPass();
+
+  expect(nextAtMs).toBe(500);
+});
+
+test('it runs a tool use stopped before any of it ran again after its back-off, and not before', async () => {
+  const outcomes: ToolOutcome[] = [
+    {
+      kind: 'stopped',
+      text: 'nixie is stopping.',
+      isError: true,
+      sources: [],
+      isPrivate: false,
+      hasBegun: false,
+    },
+    { kind: 'done', text: 'Saved note n1.', isError: false, sources: [], isPrivate: false },
+  ];
+
+  const ctx = await setupTest({
+    workers: 'running',
+    tools: [
+      {
+        name: 'notes_write',
+        description: 'Writes a note.',
+        inputSchema: { type: 'object' },
+        answer: () => {
+          const outcome = outcomes.shift();
+
+          invariant(outcome !== undefined, 'the tool ran more often than scripted');
+
+          return outcome;
+        },
+      },
+    ],
+  });
+
+  ctx.script({ calls: [{ name: 'notes_write', input: { text: 'rope' } }] }, { text: 'Saved.' });
+
+  await ctx.say('Note rope.');
+
+  await waitForQuiet();
+
+  ctx.advance(499);
+
+  await waitForQuiet();
+
+  const before = ctx.uses.length;
+
+  ctx.advance(1);
+
+  await waitForQuiet();
+
+  expect({ before, after: ctx.uses.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
+test('it goes on at once with a turn that takes more steps than one pass runs', async () => {
+  const ctx = await setupTest({ workers: 'running', tools: [buildNoteTool()] });
+
+  ctx.script(
+    {
+      calls: Array.from({ length: 100 }, (_, index) => ({
+        name: 'notes_write',
+        input: { text: `note ${String(index)}` },
+      })),
+    },
+    { text: 'All saved.' },
+  );
+
+  await ctx.say('Save my notes.');
+
+  await waitForQuiet();
+
+  const lines = await ctx.readLines();
+
+  expect(lines.at(-1)?.text).toBe('All saved.');
+});
+
+test('it returns the earliest due time of the threads in a pool', async () => {
+  const ctx = await setupTest({
+    tasks: [{ threadID: 'photos' }, { threadID: 'tide' }],
+    settings: { retryDelayMs: 5000 },
+  });
+
+  ctx.script(
+    { fail: { error: 'rate_limit', detail: 'slow down' } },
+    { fail: { error: 'rate_limit', detail: 'slow down' } },
+  );
+
+  await ctx.post('tide', 'When is high tide?');
+  await ctx.runTasks();
+
+  ctx.advance(1000);
+
+  await ctx.post('photos', 'Sort the photos.');
+  await ctx.runTasks();
+
+  const nextAtMs = await ctx.runTasks();
+
+  expect(nextAtMs).toBe(5000);
+});
+
+test('it looks again after its back-off at a thread that another slot of the pool runs', async () => {
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({ tasks: [{ threadID: 'photos' }], slots: 2 });
+
+  ctx.script({
+    text: 'Sorting.',
+    gate: gate.promise,
+    when: () => {
+      entered.resolve();
+
+      return true;
+    },
+  });
+
+  await ctx.post('photos', 'Sort the photos.');
+
+  const first = ctx.runTasks(1);
+
+  await entered.promise;
+
+  const nextAtMs = await ctx.runTasks(2);
+
+  gate.resolve();
+
+  await first;
+
+  expect(nextAtMs).toBe(500);
+});
+
+test("it runs a pool's other thread at once when the end of one thread's turn lets it go on", async () => {
+  const blocked = new Set(['photos']);
+
+  const ctx = await setupTest({
+    workers: 'running',
+    tasks: [
+      { threadID: 'photos' },
+      {
+        threadID: 'tide',
+        turnEnded: () => {
+          blocked.clear();
+        },
+      },
+    ],
+    modelFor: (thread, provider) => {
+      const model = blocked.has(thread.threadID) ? null : { provider, contextWindow: 200_000 };
+
+      return Promise.resolve(model);
+    },
+  });
+
+  ctx.script({ text: 'High tide is at six.' }, { text: 'Sorted.' });
+
+  await ctx.post('photos', 'Sort the photos.');
+
+  await waitForQuiet();
+
+  await ctx.post('tide', 'When is high tide?');
+
+  await waitForQuiet();
+
+  const photos = await ctx.readLines('photos');
+
+  expect(photos.at(-1)?.text).toBe('Sorted.');
 });

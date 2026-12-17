@@ -49,7 +49,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
   });
 
   if (sent.kind === 'stopped' || sent.kind === 'stale') {
-    return 'wait';
+    return 'recheck';
   }
 
   if (sent.kind !== 'answer') {

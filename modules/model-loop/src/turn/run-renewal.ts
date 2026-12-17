@@ -20,7 +20,7 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
   const messages = end === null ? [] : await readThreadMessages(run, anchor, end);
 
   if (messages === null) {
-    return 'wait';
+    return 'recheck';
   }
 
   const recent = pickRecentMessages(messages, end, run.runtime.settings.recentTokens);

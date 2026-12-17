@@ -54,7 +54,12 @@ export type LoopUpdate =
 export type WriteUpdate = (update: LoopUpdate) => void;
 
 export interface LoopSettings {
+  // How often a worker looks for work when no commit and no due time woke it first.
   readonly everyMs: number;
+
+  // The wait after a failed pass, and before another look at a turn that neither a commit nor a
+  // time may let go on, such as one whose thread has no model.
+  readonly backOffMs: number;
   readonly contextWindow: number;
 
   // The share of the context window at which a turn start compacts the transcript.

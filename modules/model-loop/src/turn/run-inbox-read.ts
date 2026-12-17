@@ -26,7 +26,7 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
     const page = await run.ctx.write((tx) => run.thread.read(tx.wired, pageAfter, PAGE_LIMIT));
 
     if (page.kind === 'unavailable') {
-      return 'wait';
+      return 'recheck';
     }
 
     messages.push(...page.messages);
