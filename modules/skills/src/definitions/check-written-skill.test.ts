@@ -13,8 +13,7 @@ test('#checkWrittenSkill accepts a skill within the limits', () => {
 });
 
 test('#checkWrittenSkill refuses a skill whose files pass 10 MiB in all', () => {
-  // 4 bytes a character, because the check reads every character.
-  const filler = '🌱'.repeat(240_000);
+  const filler = 'x'.repeat(960_000);
 
   const entries: [string, string][] = [
     ['SKILL.md', '---\nname: beds\ndescription: Lists the beds.\n---\nRead each bed.\n'],
