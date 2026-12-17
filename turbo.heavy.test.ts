@@ -216,22 +216,31 @@ test('it fails the typecheck when the distribution imports a private file of a f
   expect(checks).toMatchObject({ typecheck: 'fail' });
 });
 
+// a module also fails no-domain-io, which keeps every module free of I/O
 test.each([
   {
     file: 'modules/alpha/src/open-alpha-database.ts',
     name: 'openAlphaDatabase',
     zone: 'a feature',
+    lint: ['zgeoff(import-zones)', 'zgeoff(no-domain-io)'],
   },
-  { file: 'modules/core/src/open-core-database.ts', name: 'openCoreDatabase', zone: 'core' },
+  {
+    file: 'modules/core/src/open-core-database.ts',
+    name: 'openCoreDatabase',
+    zone: 'core',
+    lint: ['zgeoff(import-zones)', 'zgeoff(no-domain-io)'],
+  },
   {
     file: 'apps/nixie/src/open-nixie-database.ts',
     name: 'openNixieDatabase',
     zone: 'the distribution',
+    lint: ['zgeoff(import-zones)'],
   },
   {
     file: 'migration/v1-import/src/read-v1-rows.ts',
     name: 'readV1Rows',
     zone: 'migration outside the v1 reader',
+    lint: ['zgeoff(import-zones)'],
   },
 ])('it fails lint when $zone imports bun:sqlite', async (row) => {
   const ctx = await setupTest();
@@ -245,7 +254,7 @@ test.each([
 
   expect(checks).toStrictEqual({
     boundaries: 'pass',
-    lint: ['zgeoff(import-zones)'],
+    lint: row.lint,
     nameLeaks: 'pass',
     typecheck: 'pass',
   });
