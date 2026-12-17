@@ -1,8 +1,8 @@
 ---
 name: project-ci-design
 description:
-  "nixie's test budget and required checks, what its breaking-change job compares, why the heavy
-  lane runs on every pull request, why pr.yml has a job of its own, where the images job's image
+  "nixie's test budget and required checks, what its breaking-change job compares, why the boundary
+  proofs run on every pull request, why pr.yml has a job of its own, where the images job's image
   check lives, and where that job may push. Load it beside ci-design before you add or change a
   workflow, a job or a step in nixie."
 metadata:
@@ -32,10 +32,15 @@ metadata:
   check leaves `testbeds/` out, because a base from before their removal holds testbed revisions
   that were never released. Keep the command inline, because it also runs in a checkout of the base,
   which may predate any script it would call.
-- Keep `test:heavy` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull request,
-  though principle 2 of the `ci-design` skill has you run the slow checks on main. The heavy lane
-  holds the proofs that each boundary rule refuses a real violation, and a pull request that loosens
-  a rule must fail.
+- Keep `test:boundary-proofs` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull
+  request, though principle 2 of the `ci-design` skill has you run the slow checks on main. Each
+  proof checks that a boundary rule refuses a real violation, and a pull request that loosens a rule
+  must fail. Leave the rest of the heavy lane to the `test-heavy` job in
+  [`main.yml`](../../../.github/workflows/main.yml).
+- Leave `v2/standard` out of the push trigger of `main.yml`. GitHub keeps one waiting run per
+  concurrency group in the whole repo, so a push there would replace a waiting release run of
+  `main`. [`v2-standard.yml`](../../../.github/workflows/v2-standard.yml) dispatches `main.yml` on
+  each push to that branch instead, because a dispatch gets a group of its own.
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.

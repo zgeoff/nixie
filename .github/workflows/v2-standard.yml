@@ -1,0 +1,29 @@
+# Dispatches Main on each push to v2/standard, where the v2 pull requests merge, so their slow tests
+# run after each merge. main.yml doesn't list the branch under its own push trigger, because GitHub
+# keeps one waiting run per concurrency group in the repo, and a v2 push would replace a waiting
+# release run of main. A dispatch gets a group of its own.
+name: v2/standard
+
+on:
+  push:
+    branches: [v2/standard]
+
+# A newer push cancels a dispatch that hasn't gone out, and its own dispatch tests both commits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  dispatch-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # starts the Main run
+    steps:
+      - name: Dispatch Main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run main.yml --ref v2/standard
