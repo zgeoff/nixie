@@ -23,8 +23,9 @@ leaks, secrets and breaking changes.
 
 ## Layout
 
-- Find core packages, adapters, features and pure libraries in `packages/`.
-- Find the programs that wire packages together in `distributions/`.
+- Find core packages and features in `modules/`, pure libraries in `libs/`, and adapters in
+  `adapters/`.
+- Find the `nixie` distribution, which wires the packages together, and the web client in `apps/`.
 - Find the offline import from v1 in `migration/`, and tests on a real SQLite store in `testbeds/`.
 - Find repo tooling in `scripts/` and documentation in `docs/`.
 

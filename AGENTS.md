@@ -66,8 +66,10 @@ Dependencies:
 
 Boundaries:
 
-- Give each package one tag in its `turbo.json`, from the tags the code layout lists. Tag a new
-  package under `packages/` as a feature, unless the user agrees to reserve another tag for it.
+- Put each package in the folder for its kind: a domain area with no I/O in `modules/`, code that
+  belongs to no domain in `libs/`, one outside system in `adapters/`, and what a person runs in
+  `apps/`. Give it the tag its folder takes, as the code layout lists. Tag a new package under
+  `modules/` as a feature, unless the user agrees to reserve another tag for it.
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.
