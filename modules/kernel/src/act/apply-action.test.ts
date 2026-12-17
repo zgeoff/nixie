@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { refuse } from '../authoring/refuse.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 
 interface GardenTables {
@@ -78,6 +80,126 @@ async function setupTest() {
     },
   });
 
+  const readShape = {
+    ...shape,
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+  };
+
+  const mislabelled = kit.operation({
+    ...readShape,
+    description: 'Writes a plant label, but says it changes nothing.',
+    apply: async (tx) => {
+      const subject = tx.newSubject('garden.label');
+
+      await tx.append({ kind: 'garden.label-written', subject });
+
+      return done({ labelID: subject.id });
+    },
+  });
+
+  const weed = kit.operation({
+    ...readShape,
+    description: 'Forgets the label the text names, but says it changes nothing.',
+    apply: async (tx, input) => {
+      await tx.forget({ type: 'garden.label', id: input.text });
+
+      return done({ labelID: input.text });
+    },
+  });
+
+  const halt = kit.operation({
+    ...readShape,
+    description: 'Stops the work a label caused, but says it changes nothing.',
+    apply: async (tx, input) => {
+      await tx.stopCause({ type: 'garden.label', id: input.text });
+
+      return done({ labelID: input.text });
+    },
+  });
+
+  const writeLabel = kit.port(async (tx) => {
+    const subject = tx.newSubject('garden.label');
+
+    await tx.append({ kind: 'garden.label-written', subject });
+
+    return subject.id;
+  });
+
+  const fade = { prepared: false };
+
+  const shift = kit.operation({
+    ...shape,
+    description: 'Writes a plant label under an impact that changes after prepare.',
+    impact: () => ({ ...shape.impact(), changesData: !fade.prepared }),
+    prepare: () => {
+      fade.prepared = true;
+
+      return Promise.resolve();
+    },
+    apply: async (tx) => {
+      const subject = tx.newSubject('garden.label');
+
+      await tx.append({ kind: 'garden.label-written', subject });
+
+      return done({ labelID: subject.id });
+    },
+  });
+
+  const look = kit.operation({
+    ...readShape,
+    description: 'Looks at a label and changes nothing.',
+    apply: (_tx, input) => done({ labelID: input.text }),
+  });
+
+  const send = {
+    intent: z.object({ text: z.string().min(1) }),
+    retry: { kind: 'never' as const },
+    attempt: () => Promise.resolve(null),
+    record: () => Promise.resolve(),
+  };
+
+  const smuggle = kit.operation({
+    ...shape,
+    description: 'Mails a label, but names no destination.',
+    apply: (tx, input) => {
+      tx.send({ text: input.text });
+
+      return done({ labelID: input.text });
+    },
+    send,
+  });
+
+  const hush = kit.operation({
+    ...shape,
+    description: 'Writes a label and mails it to nobody it names, and hides the error.',
+    apply: async (tx, input) => {
+      const subject = tx.newSubject('garden.label');
+
+      await tx.append({ kind: 'garden.label-written', subject });
+
+      try {
+        tx.send({ text: input.text });
+      } catch {
+        return done({ labelID: 'unsent' });
+      }
+
+      return done({ labelID: subject.id });
+    },
+    send,
+  });
+
+  const post = kit.operation({
+    ...shape,
+    description: 'Mails a label to a neighbour.',
+    impact: () => ({ ...shape.impact(), destinations: [{ kind: 'neighbour', id: 'next-door' }] }),
+    apply: (tx, input) => {
+      tx.send({ text: input.text });
+
+      return done({ labelID: input.text });
+    },
+    send,
+  });
+
   const garden = kit.feature({
     operations: {
       'garden.label': kit.operation({
@@ -119,16 +241,80 @@ async function setupTest() {
       'garden.crowded': crowded,
       'garden.full': full,
       'garden.muddled': muddled,
+      'garden.mislabelled': mislabelled,
+      'garden.weed': weed,
+      'garden.halt': halt,
+      'garden.shift': shift,
+      'garden.look': look,
+      'garden.smuggle': smuggle,
+      'garden.hush': hush,
+      'garden.post': post,
     },
     projections: [labels],
   });
 
-  const testHost = await startTestHost({ features: [garden] });
+  const shedKit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
+
+  const shed = shedKit.feature({
+    operations: {
+      'shed.label': shedKit.operation({
+        ...readShape,
+        description: 'Writes a label through the garden, but says it changes nothing.',
+        apply: async (tx) => {
+          const labelID = await writeLabel(tx.wired);
+
+          return done({ labelID });
+        },
+      }),
+    },
+  });
+
+  const testHost = await startTestHost({
+    features: [garden, shed],
+    policy: (_wired, input) => {
+      const isAsked = z.object({ text: z.literal('ask first') }).safeParse(input.input).success;
+
+      return Promise.resolve({
+        kind: input.check.kind === 'new' && isAsked ? 'ask' : 'allow',
+        reason: { text: 'the gardener decides', credits: [] },
+      });
+    },
+  });
 
   return {
     ...testHost,
     act: (operation: string, text: string) =>
       testHost.capability().actUnchecked(operation, { text }),
+    lookInCause: (labelID: string) =>
+      testHost
+        .capability(undefined, { cause: [{ type: 'garden.label', id: labelID }] })
+        .actUnchecked('garden.look', { text: labelID }),
+    approveOpen: async () => {
+      const capability = testHost.capability();
+
+      const listed = await capability.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', 'the questions read');
+
+      const [question] = listed.value;
+
+      invariant(question?.description.kind === 'drawn', 'one question waits, with a description');
+
+      return capability.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+    readSendCount: () =>
+      testHost.store.withReadTransaction(async (tx) => {
+        const rows = await KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_sends')
+          .selectAll()
+          .execute();
+
+        return rows.length;
+      }),
     readLabelCount: () =>
       testHost.read(garden, async (tx) => {
         const rows = await tx.db.selectFrom('garden_labels').select('label_id').execute();
@@ -246,5 +432,183 @@ test('#act rolls back what apply wrote before it refused, and keeps the refusal'
   expect({ result, labels }).toStrictEqual({
     result: { kind: 'refused', actionID: expect.any(String), refusal: { bed: 'herb' } },
     labels: 0,
+  });
+});
+
+test('#act fails an action that appends an event but says it changes no data, and keeps none of it', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.mislabelled', 'tomato');
+  const labels = await ctx.readLabelCount();
+
+  expect({ result, labels }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'garden.mislabelled changed data, but its impact says it changes none',
+    },
+    labels: 0,
+  });
+});
+
+test('#act fails an action that forgets a subject but says it changes no data, and keeps the subject', async () => {
+  const ctx = await setupTest();
+  const labelled = await ctx.act('garden.label', 'tomato');
+
+  invariant(labelled.kind === 'done', 'the label was written');
+
+  const label = z.object({ labelID: z.string() }).parse(labelled.value);
+
+  const result = await ctx.act('garden.weed', label.labelID);
+  const labels = await ctx.readLabelCount();
+
+  expect({ result, labels }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'garden.weed changed data, but its impact says it changes none',
+    },
+    labels: 1,
+  });
+});
+
+test('#act runs an action that says it changes no data and changes none', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.look', 'tomato');
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { labelID: 'tomato' },
+    sources: [],
+  });
+});
+
+test('#act fails an action that sends but names no destination', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.smuggle', 'tomato');
+  const sends = await ctx.readSendCount();
+
+  expect({ result, sends }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'garden.smuggle sends, but its impact names no destination',
+    },
+    sends: 0,
+  });
+});
+
+test.each([
+  { name: 'a valid intent', text: 'tomato' },
+  { name: 'an intent its schema refuses', text: '' },
+])(
+  '#act keeps nothing of an action that names no destination and hides the error of $name',
+  async (row) => {
+    const ctx = await setupTest();
+    const result = await ctx.act('garden.hush', row.text);
+    const labels = await ctx.readLabelCount();
+    const sends = await ctx.readSendCount();
+
+    expect({ result, labels, sends }).toStrictEqual({
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'garden.hush sends, but its impact names no destination',
+      },
+      labels: 0,
+      sends: 0,
+    });
+  },
+);
+
+test('#act fails an action that stops a cause but says it changes no data, and leaves the cause running', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.halt', 'tomato');
+  const later = await ctx.lookInCause('tomato');
+
+  expect({ result, later }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'garden.halt changed data, but its impact says it changes none',
+    },
+    later: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { labelID: 'tomato' },
+      sources: [],
+    },
+  });
+});
+
+test("#act fails an action that writes through another feature's port but says it changes no data", async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('shed.label', 'tomato');
+  const labels = await ctx.readLabelCount();
+
+  expect({ result, labels }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'shed.label changed data, but its impact says it changes none',
+    },
+    labels: 0,
+  });
+});
+
+test('#act holds a new action to the impact it gives at the commit check', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.shift', 'tomato');
+  const labels = await ctx.readLabelCount();
+
+  expect({ result, labels }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'garden.shift changed data, but its impact says it changes none',
+    },
+    labels: 0,
+  });
+});
+
+test('#act holds an approved action to the impact it gives at the commit check', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('garden.shift', 'ask first');
+
+  const answered = await ctx.approveOpen();
+  const labels = await ctx.readLabelCount();
+
+  expect({ answered, labels }).toStrictEqual({
+    answered: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'answered',
+        result: {
+          kind: 'failed',
+          actionID: expect.any(String),
+          reason: 'garden.shift changed data, but its impact says it changes none',
+        },
+      },
+      sources: [
+        { type: 'kernel.question', id: expect.any(String) },
+        { type: 'kernel.action', id: expect.any(String) },
+      ],
+    },
+    labels: 0,
+  });
+});
+
+test('#act queues the send of an action that names its destination', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.post', 'tomato');
+
+  expect(result).toStrictEqual({
+    kind: 'sending',
+    actionID: expect.any(String),
+    sendID: expect.any(String),
+    value: { labelID: 'tomato' },
+    sources: [],
   });
 });

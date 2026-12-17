@@ -2,7 +2,7 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, Actor, AnyScope, Applied, ApplyTx } from '../types.ts';
+import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact } from '../types.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { describeError } from './describe-error.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
@@ -21,6 +21,7 @@ export interface ApplyRequest {
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly value: unknown;
+  readonly impact: Impact;
   readonly prepared: unknown;
 
   // What prepare read, which counts among the action's reads.
@@ -78,14 +79,18 @@ export async function applyAction(
 
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
+  const intents: unknown[] = [];
   let applied: Done;
 
   markWaitStage(request.marks, 'apply');
 
   try {
     applied = await ktx.tx.withSavepoint(async (inner) => {
+      // The list of writes misses a forget and a stop, which the log records as events.
+      const headSeq = request.impact.changesData ? null : await deps.context.log.readHeadSeq(inner);
+
       const outcome = await runApply(
-        buildApplyTx(deps, { ktx, inner, request, reads, writes }),
+        buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
         request,
         {
           reads,
@@ -95,6 +100,16 @@ export async function applyAction(
 
       if (outcome.kind === 'refused') {
         throw new RefusedApplyError(outcome.refusal);
+      }
+
+      if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
+        throw new Error(
+          `${request.installed.name} changed data, but its impact says it changes none`,
+        );
+      }
+
+      if (intents.length > 0 && request.impact.destinations.length === 0) {
+        throw new Error(`${request.installed.name} sends, but its impact names no destination`);
       }
 
       return outcome;
@@ -249,6 +264,7 @@ interface ApplyScope {
   readonly request: ApplyRequest;
   readonly reads: SubjectRef[];
   readonly writes: SubjectRef[];
+  readonly intents: unknown[];
 }
 
 function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unknown> {
@@ -290,6 +306,8 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       if (installed.operation.send === undefined) {
         throw new Error(`${installed.name} declares no send`);
       }
+
+      scope.intents.push(intent);
 
       return deps.parts().sends.collect(scope.ktx, {
         actionID: request.actionID,

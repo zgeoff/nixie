@@ -20,7 +20,12 @@ async function setupTest() {
     description: 'Posts a private note to the test service.',
     input: z.object({ text: z.string(), boardEventID: z.string() }),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     sources: (_output, reads) => reads,
     isPrivate: () => true,
@@ -48,7 +53,12 @@ async function setupTest() {
     description: 'Posts a note the test service refuses.',
     input: z.object({ text: z.string(), refusal: z.string(), boardEventID: z.string() }),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     sources: (_output, reads) => reads,
     apply: async (tx, input) => {
@@ -74,7 +84,12 @@ async function setupTest() {
     description: 'Posts a note to a test service that answers when the test says.',
     input: z.object({ boardEventID: z.string() }),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: () => ({ sentence: 'Post a note.', fields: [] }),
     sources: (_output, reads) => reads,
     apply: async (tx, input) => {

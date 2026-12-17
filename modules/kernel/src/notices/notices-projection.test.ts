@@ -22,7 +22,12 @@ async function setupTest() {
     description: 'Posts a note the test service refuses.',
     input: z.object({ boardEventID: z.string() }),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: () => ({ sentence: 'Post a note.', fields: [] }),
     sources: (_output, reads) => reads,
     apply: async (tx, input) => {

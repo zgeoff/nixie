@@ -25,7 +25,7 @@ async function setupTest() {
         impact: () => ({
           changesData: true,
           undoable: false,
-          destinations: [],
+          destinations: [{ kind: 'service', id: 'test-service' }],
           widensAccess: false,
         }),
         describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),

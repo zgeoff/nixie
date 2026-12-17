@@ -210,6 +210,10 @@ async function setupTest() {
   const post = kit.operation({
     ...plain,
     description: 'Posts a note to the gardening club.',
+    impact: () => ({
+      ...plain.impact(),
+      destinations: [{ kind: 'service', id: 'test-service' }],
+    }),
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
     isPrivate: () => true,
