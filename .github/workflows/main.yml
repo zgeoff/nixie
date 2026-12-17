@@ -186,6 +186,9 @@ jobs:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: docker pull "$NIXIE_CODE_IMAGE"
 
+      - name: Pull the image the other Docker tests run their containers from
+        run: bun run --silent ci:test-docker:pull-image
+
       - name: Run the code runs' Docker tests on the code image
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}

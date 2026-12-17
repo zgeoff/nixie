@@ -791,7 +791,7 @@ test('it backs off a handler that awaits a fetch while it writes, still delivers
   });
 });
 
-test('it backs off a handler that awaits a timer while it writes,still delivers others in the pass, and reports the refused write', async () => {
+test('it backs off a handler that awaits a timer while it writes, still delivers others in the pass, and reports the refused write', async () => {
   const ctx = await setupTest({
     garden: async (tx, due) => {
       await new Promise((resolve) => {

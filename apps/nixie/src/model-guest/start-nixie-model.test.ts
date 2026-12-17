@@ -80,6 +80,11 @@ test('it closes the broker when it stops, even when a sandbox fails to go', asyn
     },
   });
 
+  onTestFinished(async () => {
+    // The stop rejects on the broken sandbox, as the test asserts below.
+    await Promise.allSettled([running.stop()]);
+  });
+
   const events = await Array.fromAsync(
     running.model.makeProvider(ctx.profile).stream(
       {
