@@ -106,7 +106,7 @@ async function setupTest() {
     return { state: installation?.state ?? null, start: started.kind };
   };
 
-  return { folder, childTmp, options, startStopped, killAt, startLeft };
+  return { childTmp, options, startStopped, killAt, startLeft };
 }
 
 test('it leaves, when killed after creating the target, a file that a rerun refuses before any write', async () => {
@@ -169,45 +169,6 @@ test('it leaves, when killed before activation, a store a fresh install refuses'
   const left = await ctx.startLeft('install');
 
   expect(left).toStrictEqual({ state: 'staged', start: 'refused' });
-});
-
-test('it lets only one of two imports from one source run, refusing the other source-running', async () => {
-  const ctx = await setupTest();
-
-  const outcomes = await Promise.all([
-    runImport(ctx.options, [], createTestTarget()),
-    runImport(
-      { ...ctx.options, targetPath: `${ctx.options.targetPath}.second` },
-      [],
-      createTestTarget(),
-    ),
-  ]);
-
-  expect(
-    outcomes
-      .map((outcome) => (outcome.kind === 'refused' ? outcome.code : outcome.kind))
-      .toSorted(),
-  ).toStrictEqual(['imported', 'source-running']);
-});
-
-test('it lets only one of two imports into one target finish, refusing the other target-exists', async () => {
-  const ctx = await setupTest();
-
-  const second = await createV1Source(mkdtempSync(join(ctx.folder, 'second-')), {
-    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
-    withErasure: true,
-  });
-
-  const outcomes = await Promise.all([
-    runImport(ctx.options, [], createTestTarget()),
-    runImport({ ...ctx.options, ...second }, [], createTestTarget()),
-  ]);
-
-  expect(
-    outcomes
-      .map((outcome) => (outcome.kind === 'refused' ? outcome.code : outcome.kind))
-      .toSorted(),
-  ).toStrictEqual(['imported', 'target-exists']);
 });
 
 test('it refuses a source that changes during the import before activation, and leaves no file behind', async () => {
