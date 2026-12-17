@@ -365,8 +365,27 @@ export type SentOf<O> =
 // ---------------------------------------------------------------------------------------------
 export interface Worker<S extends Scope> {
   readonly name: string;
+
+  // The longest the worker sleeps after a pass that succeeded.
   readonly everyMs: number;
-  readonly pass: (context: WorkerPassContext<S>) => Promise<void>;
+
+  // How long the worker waits after a pass that failed, or that left due work and appended nothing.
+  // everyMs by default.
+  readonly backOffMs?: number;
+
+  // Runs the worker again once any transaction that appended an event commits, except one its own
+  // pass wrote. A commit during a pass runs one more pass straight after it. A failed pass still
+  // waits its back-off.
+  readonly wakesOnCommit?: boolean;
+
+  // A pass that returns its next due time runs again then, or after everyMs when that comes first.
+  readonly pass: (context: WorkerPassContext<S>) => Promise<WorkerPassEnd | void>;
+}
+
+export interface WorkerPassEnd {
+  // The clock time of the worker's next timed work, or null when it has none. Read it after the
+  // pass's last write, because the pass's own commits don't wake the worker.
+  readonly nextAtMs: number | null;
 }
 
 export interface WorkerPassContext<S extends Scope> {

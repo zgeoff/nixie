@@ -161,7 +161,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
 
   const releases = bindKits(plan.features, {
     env: opened.env,
-    log: refusal.log,
+    log: opened.context.log,
     ids: plan.ids,
     clock: plan.clock,
   });

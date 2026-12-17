@@ -140,6 +140,12 @@ function findWorkerIssue(feature: AnyFeature): string | null {
     if (!Number.isSafeInteger(worker.everyMs) || worker.everyMs <= 0) {
       return `set everyMs of the worker ${feature.name}/${worker.name} to a whole number of milliseconds above zero`;
     }
+
+    const backOffMs = worker.backOffMs;
+
+    if (backOffMs !== undefined && (!Number.isSafeInteger(backOffMs) || backOffMs <= 0)) {
+      return `set backOffMs of the worker ${feature.name}/${worker.name} to a whole number of milliseconds above zero`;
+    }
   }
 
   return null;

@@ -4,3 +4,4 @@ export type { OpenPoints } from '../host/start-host.ts';
 export { createTestIDs } from './create-test-ids.ts';
 export { manualClock, type ManualClock } from './manual-clock.ts';
 export { startTestHost, type TestHost, type TestHostOptions } from './start-test-host.ts';
+export { waitForQuiet } from './wait-for-quiet.ts';

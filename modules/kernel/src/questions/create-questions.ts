@@ -62,7 +62,16 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
-    expireDue: () => expireDueQuestions(context, parts),
+    expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
+    readNextExpiryAtMs: async (ktx) => {
+      const next = await ktx.db
+        .selectFrom('kernel_questions')
+        .select((eb) => eb.fn.min('expires_at_ms').as('atMs'))
+        .where('state', '=', 'open')
+        .executeTakeFirst();
+
+      return next?.atMs ?? null;
+    },
   };
 }
 

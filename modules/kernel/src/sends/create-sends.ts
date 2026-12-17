@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts, KernelWriteTx, Sends } from '../kernel-parts.ts';
 import type { ActionID, Outcome, SendID } from '../types.ts';
+import { createWaker } from '../wake/create-waker.ts';
 import { hasOnlyRefusals } from './has-only-refusals.ts';
 import { readSendRow } from './steps/read-send-row.ts';
 import { writeSendOutcome } from './steps/write-send-outcome.ts';
@@ -11,7 +12,6 @@ import { writeSendUnknown, writeUnknownForOwner } from './steps/write-send-unkno
 import type { AbandonedBy, QueuedSend, SendRow, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
 import { createSendWorker } from './worker/create-send-worker.ts';
-import { createWaker } from './worker/create-waker.ts';
 import { readSettledOutcome } from './worker/read-settled-outcome.ts';
 
 // Commits each send's intent with its action, attempts it after commit outside any transaction,

@@ -18,6 +18,8 @@ import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
 import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import { createCommitWakes } from '../wake/create-commit-wakes.ts';
+import type { CommitWakes } from '../wake/create-commit-wakes.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
@@ -45,6 +47,7 @@ export interface OpenedKernel {
   readonly parts: KernelParts;
   readonly env: ActionsEnv;
   readonly kit: KernelOpsKit;
+  readonly wakes: CommitWakes;
 }
 
 // Wires the kernel's areas to one another through a late-bound parts table, so each area takes the
@@ -52,9 +55,15 @@ export interface OpenedKernel {
 export function openKernel(opening: KernelOpening): OpenedKernel {
   const operations = new Map(opening.operations);
 
+  const wakes = createCommitWakes();
+
+  // Features, the kernel and ports all append through this one log, so each of their commits wakes
+  // the workers that opted in.
+  const log = wakes.watchLog(opening.log);
+
   const context: KernelContext = {
     store: opening.store,
-    log: opening.log,
+    log,
     clock: opening.clock,
     ids: opening.ids,
     policy: opening.policy,
@@ -69,7 +78,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         work(
           buildKernelWriteTx(tx, {
             owner: KERNEL_OWNER,
-            log: opening.log,
+            log,
             ids: opening.ids,
             actorID: 'kernel',
             nowMs: opening.clock.now(),
@@ -101,7 +110,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       parts().actions.forget(
         buildKernelWriteTx(tx, {
           owner: KERNEL_OWNER,
-          log: opening.log,
+          log,
           ids: opening.ids,
           actorID: request.actorID,
           nowMs: request.atMs,
@@ -115,7 +124,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         { context, parts, env },
         buildKernelWriteTx(tx, {
           owner: KERNEL_OWNER,
-          log: opening.log,
+          log,
           ids: opening.ids,
           actorID: request.actorID,
           nowMs: request.atMs,
@@ -146,7 +155,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     enter: (tx) =>
       buildKernelWriteTx(opening.wired.readWrite(tx.wired), {
         owner: KERNEL_OWNER,
-        log: opening.log,
+        log,
         ids: opening.ids,
         actorID: 'kernel',
         nowMs: tx.nowMs,
@@ -157,7 +166,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       buildFeatureReadTx(
         ktx.tx,
         buildTxScope(
-          { env, log: opening.log, ids: opening.ids },
+          { env, log, ids: opening.ids },
           { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads: null, writes: null },
         ),
       ),
@@ -175,5 +184,5 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     });
   }
 
-  return { context, actions, parts, env, kit };
+  return { context, actions, parts, env, kit, wakes };
 }

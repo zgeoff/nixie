@@ -52,6 +52,10 @@ export interface TestHostOptions<Features extends readonly AnyFeature[]> {
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
+
+  // running starts the worker loops on the manual clock, for a test of when a worker runs. manual,
+  // the default, starts none.
+  readonly workers?: 'running' | 'manual';
 }
 
 interface ActionPayloads {
@@ -93,8 +97,9 @@ export interface TestHost<Ops extends OperationMap> {
   ) => Promise<T>;
 }
 
-// Starts the features on the real kernel over a test's own in-memory store, with no worker loop
-// running: a test runs each pass with runWorker. The test's end stops the host and closes the store.
+// Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
+// unless the test asks for them, so a test runs each pass with runWorker. The test's end stops the
+// host and closes the store.
 export async function startTestHost<const Features extends readonly AnyFeature[]>(
   options: TestHostOptions<Features>,
 ): Promise<TestHost<OperationsOf<Features>>> {
@@ -175,7 +180,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
   };
 
   const started = await startKernelHost(plan, {
-    workers: 'manual',
+    workers: options.workers ?? 'manual',
     mode,
     importedActors: actors.map((actor) => ({
       role: actor.role ?? actor.id,

@@ -90,7 +90,14 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     parts.onWorkerFailure(failure);
   };
 
-  const running = { workers: startWorkerLoops([], plan.clock, fence, recordFailure) };
+  const loopsDeps = {
+    clock: plan.clock,
+    fence,
+    wakes: parts.opened.wakes,
+    onFailure: recordFailure,
+  };
+
+  const running = { workers: startWorkerLoops([], loopsDeps) };
 
   const grant = (
     actor: Parameters<Host<Ops>['capability']>[0],
@@ -203,7 +210,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         areas().sends.start();
       }
 
-      running.workers = startWorkerLoops(loops, plan.clock, fence, recordFailure);
+      running.workers = startWorkerLoops(loops, loopsDeps);
     },
   };
 }
