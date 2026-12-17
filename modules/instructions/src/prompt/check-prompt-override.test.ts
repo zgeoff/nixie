@@ -20,7 +20,7 @@ test('it reports a path that the template reads and the prompt does not have', (
     {
       part: null,
       reason:
-        'the template of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona, parts.frame, parts.inputs, parts.instructions, parts.safety',
+        'the template of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, task.asks, task.endSentences, parts.persona, parts.frame, parts.inputs, parts.instructions, parts.safety',
     },
   ]);
 });
@@ -35,7 +35,7 @@ test('it reports a path that a part reads and the prompt does not have, once how
     {
       part: 'persona',
       reason:
-        'the persona part of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence',
+        'the persona part of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, task.asks, task.endSentences',
     },
   ]);
 });
@@ -50,12 +50,12 @@ test('it reports a part that reads itself or a later part', () => {
     {
       part: 'frame',
       reason:
-        'the frame part of the task prompt reads {{ parts.frame }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona',
+        'the frame part of the task prompt reads {{ parts.frame }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, task.asks, task.endSentences, parts.persona',
     },
     {
       part: 'frame',
       reason:
-        'the frame part of the task prompt reads {{ parts.safety }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona',
+        'the frame part of the task prompt reads {{ parts.safety }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, task.asks, task.endSentences, parts.persona',
     },
   ]);
 });

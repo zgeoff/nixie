@@ -1,5 +1,5 @@
-import type { Parsed } from '@heynixie/core';
 import { isOneOf, isRecord } from '@zgeoff/std';
+import type { Parsed } from '../../types.ts';
 import { WEEKDAYS } from '../constants.ts';
 import type { ByDay, Repeat, RepeatSchedule } from '../types.ts';
 import { findUnknownKey } from './find-unknown-key.ts';
@@ -11,7 +11,7 @@ import { parseOptionalHours } from './parse-optional-hours.ts';
 import { parseZoneAndCatchUp } from './parse-zone-and-catch-up.ts';
 import { toInvalid } from './to-invalid.ts';
 
-const REPEAT_SCHEDULE_KEYS = ['repeat', 'hours', 'zone', 'catchUp'] as const;
+const REPEAT_SCHEDULE_KEYS = ['repeat', 'hours', 'idleMinutes', 'zone', 'catchUp'] as const;
 
 // Which fields go together is the schedule check's job, so this reads each field alone.
 export function parseRepeatSchedule(
@@ -20,7 +20,13 @@ export function parseRepeatSchedule(
   const unknown = findUnknownKey(value, REPEAT_SCHEDULE_KEYS);
 
   if (unknown !== null) {
-    return toInvalid(`schedule takes repeat, hours, zone and catchUp, not ${unknown}`);
+    return toInvalid(`schedule takes repeat, hours, idleMinutes, zone and catchUp, not ${unknown}`);
+  }
+
+  const idleMinutes = value['idleMinutes'];
+
+  if (idleMinutes !== undefined && !isIntegerIn(idleMinutes, 1, 720)) {
+    return toInvalid('set idleMinutes to a whole number from 1 to 720');
   }
 
   const repeat = parseRepeat(value['repeat']);
@@ -40,8 +46,12 @@ export function parseRepeatSchedule(
   }
 
   const optionalHours = hours.input === undefined ? {} : { hours: hours.input };
+  const optionalIdle = idleMinutes === undefined ? {} : { idleMinutes };
 
-  return { kind: 'valid', input: { repeat: repeat.input, ...optionalHours, ...common.input } };
+  return {
+    kind: 'valid',
+    input: { repeat: repeat.input, ...optionalHours, ...optionalIdle, ...common.input },
+  };
 }
 
 const REPEAT_KEYS = [

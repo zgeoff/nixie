@@ -30,7 +30,7 @@ The rules a task needs are not repeated here. Load the skill for the work before
 | `code-style`           | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy |
 | `project-code-style`   | the same, beside `code-style` — library-called names and tool descriptions         |
 | `testing`              | designing, writing, or reviewing tests                                             |
-| `project-testing`      | the same, beside `testing` — nixie's lanes and testbeds                            |
+| `project-testing`      | the same, beside `testing` — nixie's test commands and real-SQLite tests           |
 | `docs-writing`         | writing or editing any committed prose: `docs/`, READMEs, this file, skills        |
 | `project-docs-writing` | the same, beside `docs-writing` — nixie's own prose rules                          |
 | `ci-design`            | adding or changing a workflow, a job or a step                                     |
@@ -52,10 +52,10 @@ nixie is one Bun workspace. Find its folders, the tag each package takes, what e
 on, and the check that holds each boundary in the [code layout](docs/architecture/code-layout.md).
 Name every package `@heynixie/<folder>`, keep it private, and say what it holds in its
 `description`. After you add, remove or retag a package, or change a description, run
-`bun run package-map`, which writes the package map into the code layout. Give every package but a
-testbed an `exports` map whose `.` points at `src/index.ts`, and consume it as source. Each subpath
-is an entry that other packages can import, so add a second one, such as `./test-utils`, only when
-another package needs it. Never add a wildcard, which exports every file.
+`bun run package-map`, which writes the package map into the code layout. Give every package an
+`exports` map whose `.` points at `src/index.ts`, and consume it as source. Each subpath is an entry
+that other packages can import, so add a second one, such as `./test-utils`, only when another
+package needs it. Never add a wildcard, which exports every file.
 
 ## Packages
 
@@ -77,9 +77,9 @@ Boundaries:
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.
-- Put a test that needs a real SQLite store in `testbeds/<name>/`, beside a small module that wires
-  the package to the store. turbo counts dev dependencies, so a core or feature package can't list
-  the store even for its tests.
+- Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
+  because `turbo boundaries` refuses it there. Load the `project-testing` skill for how to test on a
+  real store.
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
   lint rule refuses the word v1 or state in a lib, or `bun run check:name-leaks` finds a feature's
   name in a core package, move the code to the package that owns it. Loosen a tag or a zone only
@@ -103,12 +103,19 @@ Boundaries:
 
 ## Database
 
-- Every ID that names a record, an actor, a key or an event is random, from `crypto.randomUUID()`,
-  and never a row number or any other sequence.
-- Name a package's tables `<owner>_*`, and keep its schema revisions in a `*-schema.ts` file in that
-  package. Add a revision only at the end of the list. Never change a released revision: the store
-  records each revision's checksum and refuses to open on a change, and `breaking-change.yml` fails
-  a pull request that edits one without a `!` in its title.
+- In `modules/` and `libs/`, take every ID from the ID source and every time from the clock that the
+  distribution passes in, such as a transaction's `newID`, `newSubject` and `nowMs`. Wait with the
+  clock's `sleep`, never `setTimeout`. A test then controls both, with the manual clock and the
+  repeatable IDs of the kernel's test host.
+- Keep every ID that names a record, an actor, a key or an event random and never a row number or
+  any other sequence. Call `crypto.randomUUID()` only in `apps/` or an adapter.
+- Name a package's tables `<owner>_*`, and declare its Kysely migrations in its owner's list. Add a
+  migration only at the end of the list. Never change a released migration: the store records each
+  migration's checksum and refuses to open on a change, and `breaking-change.yml` fails a pull
+  request that edits one without a `!` in its title.
+- After you add a migration, run `bun run schema:revisions` and commit the changed
+  `apps/nixie/src/schema/revisions.txt`. Its test fails until the file lists every migration the
+  distribution applies.
 
 ## Public repo
 
@@ -132,8 +139,7 @@ a secret value, and never write one to a file in the repo.
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
-  skill. The pre-push hook runs the unit tests related to the files you push, so don't run
-  `bun run test:related` by hand first.
+  skill.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
   Outside CI, rig and the test preload refuse a wide test run and say why. Never set
   `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.

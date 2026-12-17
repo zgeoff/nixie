@@ -1,4 +1,4 @@
-import type { EventEnvelope } from '@heynixie/core';
+import type { EventEnvelope } from '@heynixie/kernel';
 import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from '../constants.ts';
 
 // The history events an imported notebook event was copied from, in reference order, which

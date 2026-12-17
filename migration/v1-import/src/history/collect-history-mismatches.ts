@@ -42,7 +42,8 @@ function collectRecordMismatches(
     ['kind', record.kind, envelope.kind],
     ['subject', record.subject, envelope.subject],
     ['references', record.references ?? [], envelope.references],
-    ['open', record.open ?? null, envelope.open],
+    ['shortID', record.shortID ?? null, envelope.shortID],
+    ['clear', record.clear ?? null, envelope.clear],
     ['origin', 'imported', envelope.origin],
   ];
 

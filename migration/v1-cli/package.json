@@ -10,20 +10,29 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
   "dependencies": {
     "@heynixie/nixie": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
-    "@heynixie/tasks": "workspace:*",
+    "@heynixie/v1-code": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
     "@heynixie/v1-definitions": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@heynixie/v1-loop": "workspace:*",
     "@heynixie/v1-memory": "workspace:*",
+    "@heynixie/v1-models": "workspace:*",
     "@heynixie/v1-notebook": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",
-    "@heynixie/v1-tasks": "workspace:*"
+    "@heynixie/v1-rules": "workspace:*",
+    "@heynixie/v1-tasks": "workspace:*",
+    "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

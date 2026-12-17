@@ -1,6 +1,39 @@
 export { ERASED_KIND } from './constants.ts';
+export { EVENTS_OWNER } from './log/events-owner.ts';
 export { openEventLog } from './open-event-log.ts';
 export { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
-export { isDamagedRecord } from './log/damaged-record-error.ts';
-export type { DamagedRecordError } from './log/damaged-record-error.ts';
-export type * from './types.ts';
+export { buildOwnedProjections } from './projections/build-owned-projections.ts';
+export type { EventLogOptions } from './open-event-log.ts';
+
+export type {
+  AppendDraft,
+  AttachmentDraft,
+  AttachmentInfo,
+  AttachmentRead,
+  DerivedAttachments,
+  DerivedDraft,
+  DerivedRead,
+  DerivedWrite,
+  EraseResult,
+  EraseTarget,
+  Eraser,
+  EventEnvelope,
+  EventLog,
+  EventQuery,
+  IDSource,
+  JsonObject,
+  JsonValue,
+  KeyRing,
+  KeyRingCheck,
+  MemoryProjection,
+  MemoryReplay,
+  OwnedProjections,
+  PayloadRead,
+  PayloadState,
+  ProjectedEvent,
+  Projection,
+  ProjectionSync,
+  Reference,
+  SubjectRef,
+  SubjectState,
+} from './types.ts';

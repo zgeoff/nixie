@@ -1,35 +1,49 @@
-import { POSTED_KIND } from '@heynixie/conversation';
-import type { EventLog, JsonObject } from '@heynixie/events';
+import { CONVERSATION_THREAD_ID, POSTED_KIND, RECEIVED_KIND } from '@heynixie/conversation';
+import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { LOOP_KINDS, THREAD_SUBJECT_TYPE } from '@heynixie/model-loop';
-import type { Sql } from '@heynixie/storage';
-import type { FeatureImporter, Mismatch, StagedStore } from '@heynixie/v1-import/extension';
-import { CONVERSATION_THREAD_ID, buildLoopEvents } from './build-loop-events.ts';
+import { LOOP_THREAD_TYPE } from '@heynixie/model-loop/import';
+import type { ReadTransaction } from '@heynixie/storage';
+import type {
+  FeatureImporter,
+  Mismatch,
+  StagedStore,
+  V1Source,
+} from '@heynixie/v1-import/extension';
+import { buildLoopEvents } from './build-loop-events.ts';
+import { collectExpectedLoop } from './collect-expected-loop.ts';
+import type { ExpectedLoop, V1ThreadRow } from './collect-expected-loop.ts';
+import { collectLoopMismatches } from './collect-loop-mismatches.ts';
+import type { FoundLoopEvent } from './collect-loop-mismatches.ts';
 import { SUMMARY_V1_KIND, collectLoopPlan } from './collect-loop-plan.ts';
 import type { HistoryEvent, ImportedMessage, LoopPlan } from './types.ts';
 
-// Carries the v1 conversation's place and newest summary into the loop, so no old message starts a
-// turn. It runs after the conversation importer, reads only the imported history and messages,
-// claims no v1 table, and writes only events.
+// Carries the v1 conversation's place and newest summary into the loop, after the conversation
+// importer. run plans from the imported history; verify plans from v1's rows, so a run that
+// misread the staged events can't agree with itself.
 export function v1Loop(): FeatureImporter {
   return {
     name: 'loop',
     tables: [],
     check: () => Promise.resolve([]),
-    run: (_source, target) => Promise.resolve(runLoopImport(target)),
-    verify: (_source, target) => Promise.resolve(readMismatches(target)),
+    run: (_source, target) => runLoopImport(target),
+    verify: (source, target) => readMismatches(source, target),
   };
 }
 
-function runLoopImport(target: StagedStore) {
-  const plan = readPlan(target);
+async function runLoopImport(target: StagedStore) {
+  const plan = await target.read(async (tx, log) => {
+    const read = await readStagedEvents(tx, log);
+
+    return collectLoopPlan(read.history, read.messages);
+  });
 
   const records = buildLoopEvents(plan, {
+    threadID: CONVERSATION_THREAD_ID,
     systemID: target.actors.systemID,
     newID: () => crypto.randomUUID(),
   });
 
-  const result = target.transaction((sql, log) => importEvents(sql, log, records));
+  const result = await target.write((tx, log) => importEvents(tx, log, records));
 
   if (result.kind === 'refused') {
     throw new Error(
@@ -40,78 +54,83 @@ function runLoopImport(target: StagedStore) {
   return {
     counts: {
       'loop.summaries': plan.summary === null ? 0 : 1,
-      'loop.cursors': records.filter((record) => record.kind === LOOP_KINDS.cursor).length,
+      'loop.cursors': records.filter((record) => record.clear?.['messageID'] !== undefined).length,
     },
     excluded: [],
+
+    // The loop reads only the imported history, so it claims no table to account for.
+    accounted: {},
   };
 }
-
-function readPlan(target: StagedStore): LoopPlan {
-  return target.transaction((sql, log) => {
-    const read = readStagedEvents(sql, log);
-
-    return collectLoopPlan(read.history, read.messages);
-  });
-}
-
-const pageSize = 1000;
-const historyPrefix = 'history.';
 
 interface StagedEvents {
   readonly history: HistoryEvent[];
   readonly messages: ImportedMessage[];
-  readonly loopKinds: string[];
 }
 
-// The conversation thread's history, the messages the conversation importer wrote, and the loop
-// events already on the conversation's loop thread.
-function readStagedEvents(sql: Sql, log: EventLog): StagedEvents {
-  const read: StagedEvents = { history: [], messages: [], loopKinds: [] };
+const HISTORY_PREFIX = 'history.';
+const HISTORY_THREAD_TYPE = 'history.thread';
+
+// v1's name for the conversation's thread, which its records carry.
+const V1_CONVERSATION_THREAD = 'conversation';
+
+// The conversation thread's imported history and the messages the conversation importer wrote. A
+// message written later, such as one the conversion window posts, is no v1 message.
+async function readStagedEvents(tx: ReadTransaction, log: EventLog): Promise<StagedEvents> {
+  const read: StagedEvents = { history: [], messages: [] };
+
+  for await (const envelope of readAllEvents(tx, log)) {
+    if (envelope.origin !== 'imported') {
+      continue;
+    }
+
+    // The owner's messages and replies import as posted, and v1's task messages as received.
+    if (envelope.kind === POSTED_KIND || envelope.kind === RECEIVED_KIND) {
+      read.messages.push({ messageID: envelope.subject.id, atMs: envelope.atMs });
+    } else if (
+      envelope.kind.startsWith(HISTORY_PREFIX) &&
+      envelope.subject.type === HISTORY_THREAD_TYPE &&
+      envelope.subject.id === V1_CONVERSATION_THREAD
+    ) {
+      const v1Kind = envelope.kind.slice(HISTORY_PREFIX.length);
+
+      read.history.push({
+        eventID: envelope.eventID,
+        v1Sequence: pickV1Sequence(envelope.clear, envelope.eventID),
+        atMs: envelope.atMs,
+        v1Kind,
+        content:
+          envelope.payload.kind === 'erased'
+            ? { kind: 'erased' }
+            : await readSummary(tx, log, envelope.eventID, v1Kind),
+      });
+    }
+  }
+
+  return read;
+}
+
+const PAGE_SIZE = 1000;
+
+async function* readAllEvents(tx: ReadTransaction, log: EventLog): AsyncGenerator<EventEnvelope> {
   let afterSeq = 0;
 
   for (;;) {
-    const page = log.read(sql, { afterSeq, limit: pageSize });
+    const page = await log.read(tx, { afterSeq, limit: PAGE_SIZE });
 
-    for (const envelope of page) {
-      if (envelope.kind === POSTED_KIND) {
-        read.messages.push({ messageID: envelope.subject.id, atMs: envelope.atMs });
-      } else if (
-        envelope.subject.type === THREAD_SUBJECT_TYPE &&
-        envelope.subject.id === CONVERSATION_THREAD_ID
-      ) {
-        read.loopKinds.push(envelope.kind);
-      } else if (
-        envelope.kind.startsWith(historyPrefix) &&
-        envelope.subject.type === 'thread' &&
-        envelope.subject.id === CONVERSATION_THREAD_ID
-      ) {
-        const v1Kind = envelope.kind.slice(historyPrefix.length);
-
-        read.history.push({
-          eventID: envelope.eventID,
-          v1Sequence: pickV1Sequence(envelope.open, envelope.eventID),
-          atMs: envelope.atMs,
-          v1Kind,
-          content:
-            envelope.payload.kind === 'erased'
-              ? { kind: 'erased' }
-              : readSummary(sql, log, envelope.eventID, v1Kind),
-        });
-      }
-    }
-
+    yield* page;
     const last = page.at(-1);
 
     if (last === undefined) {
-      return read;
+      return;
     }
 
     afterSeq = last.seq;
   }
 }
 
-function pickV1Sequence(open: JsonObject | null, eventID: string): number {
-  const v1 = open?.['v1'];
+function pickV1Sequence(clear: JsonObject, eventID: string): number {
+  const v1 = clear['v1'];
   const sequence = isJsonObject(v1) ? v1['sequence'] : null;
 
   if (typeof sequence !== 'number') {
@@ -126,42 +145,141 @@ function isJsonObject(value: unknown): value is JsonObject {
 }
 
 // Opens only a summary's content: the plan reads no other kind's words.
-function readSummary(
-  sql: Sql,
+async function readSummary(
+  tx: ReadTransaction,
   log: EventLog,
   eventID: string,
   v1Kind: string,
-): HistoryEvent['content'] {
+): Promise<HistoryEvent['content']> {
   if (v1Kind !== SUMMARY_V1_KIND) {
     return { kind: 'present', payload: null };
   }
 
-  const opened = log.readPayload(sql, eventID);
+  const opened = await log.readPayload(tx, eventID);
 
   return opened.kind === 'present'
     ? { kind: 'present', payload: opened.payload }
     : { kind: 'erased' };
 }
 
-// The loop events the plan expects, by kind, against those in the store.
-function readMismatches(target: StagedStore): Mismatch[] {
-  return target.transaction((sql, log) => {
-    const read = readStagedEvents(sql, log);
-    const plan = collectLoopPlan(read.history, read.messages);
+// The loop events v1's own rows call for, against those on the conversation's loop thread. The
+// expected summary's words come from its history event, found by its v1 sequence.
+function readMismatches(source: V1Source, target: StagedStore): Promise<Mismatch[]> {
+  const expected = collectExpectedLoop(readThreadRows(source));
 
-    const expected = buildLoopEvents(plan, { systemID: '', newID: () => '' }).map(
-      (record) => record.kind,
-    );
+  return target.read(async (tx, log) => {
+    const plan = await readExpectedPlan(tx, log, target, expected);
 
-    const found = read.loopKinds;
+    const records = buildLoopEvents(plan, {
+      threadID: CONVERSATION_THREAD_ID,
+      systemID: target.actors.systemID,
+      newID: () => '',
+    });
 
-    return expected.join(',') === found.join(',')
-      ? []
-      : [
-          {
-            what: 'loop',
-            detail: `expected loop events ${expected.join(', ') || 'none'}, found ${found.join(', ') || 'none'}`,
-          },
-        ];
+    const found = await readFoundEvents(tx, log);
+
+    return collectLoopMismatches(records, found);
   });
+}
+
+function readThreadRows(source: V1Source): V1ThreadRow[] {
+  return source
+    .all(
+      'SELECT sequence, recorded_at, kind, payload FROM records WHERE thread = ? ORDER BY sequence',
+      V1_CONVERSATION_THREAD,
+    )
+    .map((row) => parseThreadRow(row));
+}
+
+function parseThreadRow(row: unknown): V1ThreadRow {
+  const value = isRecord(row) ? row : {};
+  const sequence = value['sequence'];
+  const recordedAtMs = value['recorded_at'];
+  const kind = value['kind'];
+  const payload = value['payload'];
+
+  if (
+    typeof sequence !== 'number' ||
+    typeof recordedAtMs !== 'number' ||
+    typeof kind !== 'string' ||
+    typeof payload !== 'string'
+  ) {
+    throw new TypeError('a v1 records row on the conversation thread has another shape');
+  }
+
+  return { sequence, recordedAtMs, kind, payload };
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function readExpectedPlan(
+  tx: ReadTransaction,
+  log: EventLog,
+  target: StagedStore,
+  expected: ExpectedLoop,
+): Promise<LoopPlan> {
+  const last =
+    expected.last === null
+      ? null
+      : { messageID: target.eventIDOf(expected.last.sequence), atMs: expected.last.atMs };
+
+  const summary = expected.summary;
+
+  if (summary === null) {
+    return { summary: null, last };
+  }
+
+  const eventID = target.eventIDOf(summary.sequence);
+
+  const opened = await log.readPayload(tx, eventID);
+
+  const text = opened.kind === 'present' ? pickObject(opened.payload['fields'])['text'] : null;
+
+  // v1 dropped its summaries whenever the owner forgot a record, so a forgotten one expects none.
+  if (typeof text !== 'string') {
+    return { summary: null, last };
+  }
+
+  return {
+    summary: {
+      text,
+      atMs: summary.atMs,
+      throughMessageID:
+        summary.through === null ? null : target.eventIDOf(summary.through.sequence),
+      eventID,
+    },
+    last,
+  };
+}
+
+function pickObject(value: unknown): JsonObject {
+  return isJsonObject(value) ? value : {};
+}
+
+async function readFoundEvents(tx: ReadTransaction, log: EventLog): Promise<FoundLoopEvent[]> {
+  const found: FoundLoopEvent[] = [];
+
+  for await (const envelope of readAllEvents(tx, log)) {
+    if (
+      envelope.subject.type !== LOOP_THREAD_TYPE ||
+      envelope.subject.id !== CONVERSATION_THREAD_ID
+    ) {
+      continue;
+    }
+
+    const opened = await log.readPayload(tx, envelope.eventID);
+
+    found.push({
+      atMs: envelope.atMs,
+      actorID: envelope.actorID,
+      kind: envelope.kind,
+      clear: envelope.clear,
+      references: envelope.references,
+      payload: opened.kind === 'present' ? opened.payload : null,
+    });
+  }
+
+  return found;
 }

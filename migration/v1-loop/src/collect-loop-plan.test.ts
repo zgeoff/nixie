@@ -46,7 +46,7 @@ test('it plans the newest summary with the newest message it covers', () => {
   ];
 
   expect(collectLoopPlan(history, messages)).toStrictEqual({
-    summary: { text: 'summary 4', atMs: 4000, throughMessageID: 'm-3' },
+    summary: { text: 'summary 4', atMs: 4000, throughMessageID: 'm-3', eventID: 's-4' },
     last: { messageID: 'm-3', atMs: 3000 },
   });
 });
@@ -68,7 +68,7 @@ test('it plans a summary that covers no imported message', () => {
   const messages = [{ messageID: 'm-2', atMs: 2000 }];
 
   expect(collectLoopPlan(history, messages)).toStrictEqual({
-    summary: { text: 'summary 1', atMs: 1000, throughMessageID: null },
+    summary: { text: 'summary 1', atMs: 1000, throughMessageID: null, eventID: 's-1' },
     last: { messageID: 'm-2', atMs: 2000 },
   });
 });

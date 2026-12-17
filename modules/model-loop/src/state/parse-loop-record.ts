@@ -1,8 +1,9 @@
-import type { Ref, SqlRow } from '@heynixie/core';
+import type { FailureKind, Stop, TurnOutcome } from '@heynixie/agent';
+import type { SubjectRef } from '@heynixie/kernel';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import { LOOP_KINDS } from '../constants.ts';
-import type { CallOutcome, FailureKind, Stop, TurnOutcome } from '../types.ts';
-import type { CallRef, LoopRecord, RenewalReason, RequestPurpose } from './types.ts';
+import type { CallOutcome } from '../types.ts';
+import type { CallRef, LoopRecord, LoopTables, RenewalReason, RequestPurpose } from './types.ts';
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
@@ -17,14 +18,23 @@ const TURN_OUTCOMES = [
 
 const CALL_OUTCOMES = [
   'done',
-  'held',
+  'refused',
   'denied',
+  'rejected',
+  'asked',
+  'withdrawn',
+  'expired',
+  'sending',
+  'sent',
   'invalid',
+  'unreachable',
+  'revoked',
   'failed',
   'stopped',
-  'unknown',
-  'interrupted',
+  'diverged',
   'gated',
+  'interrupted',
+  'unknown',
 ] as const satisfies readonly CallOutcome[];
 
 const FAILURE_KINDS = [
@@ -38,25 +48,23 @@ const FAILURE_KINDS = [
   'rate_limit',
   'overloaded',
   'server_error',
+  'guest',
   'unknown',
 ] as const satisfies readonly FailureKind[];
 
-// Turns one loop_records row into a record. The open part is the loop's own writing, so a field
+export type LoopRow = LoopTables['loop_records'];
+
+// Turns one loop_records row into a record. The clear part is the loop's own writing, so a field
 // that is missing is a bug, and the parse throws.
-export function parseLoopRecord(row: SqlRow): LoopRecord {
-  const eventID = getText(row, 'event_id');
-  const open: unknown = JSON.parse(getText(row, 'open_json'));
+export function parseLoopRecord(row: LoopRow): LoopRecord {
+  const eventID = row.event_id;
+  const open: unknown = JSON.parse(row.clear_json);
 
   if (!isRecord(open)) {
-    throw new TypeError(`loop record ${eventID} has no open object`);
+    throw new TypeError(`loop record ${eventID} has no clear object`);
   }
 
-  const base = {
-    seq: getNumber(row, 'seq'),
-    eventID,
-    atMs: getNumber(row, 'at_ms'),
-    erased: getNumber(row, 'erased') === 1,
-  };
+  const base = { seq: row.seq, eventID, atMs: row.at_ms, erased: row.erased === 1 };
 
   const field = (key: string): string => {
     const value = open[key];
@@ -68,10 +76,17 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
     return value;
   };
 
-  const kind = getText(row, 'kind');
+  const kind = row.kind;
 
   if (kind === LOOP_KINDS.input && open['wake'] === true) {
-    return { ...base, kind: 'input', turnID: field('turnID'), wake: true, key: field('key') };
+    return {
+      ...base,
+      kind: 'input',
+      turnID: field('turnID'),
+      wake: true,
+      key: field('key'),
+      ...(typeof open['scopeID'] === 'string' ? { scopeID: open['scopeID'] } : {}),
+    };
   }
 
   if (kind === LOOP_KINDS.input) {
@@ -88,6 +103,11 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       wake: false,
       messageID: field('messageID'),
       source,
+      sentAtMs: typeof open['sentAtMs'] === 'number' ? open['sentAtMs'] : base.atMs,
+      ...(typeof open['shortID'] === 'string' ? { shortID: open['shortID'] } : {}),
+      ...(typeof open['messageType'] === 'string' ? { messageType: open['messageType'] } : {}),
+      ...(typeof open['scopeID'] === 'string' ? { scopeID: open['scopeID'] } : {}),
+      ...(open['marks'] === undefined ? {} : { marks: parseMarks(open['marks'], eventID) }),
     };
   }
 
@@ -105,7 +125,12 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       kind: 'context',
       turnID: field('turnID'),
       sources: parseRefs(open['sources'], eventID),
+      marks: parseMarks(open['marks'] ?? [], eventID),
     };
+  }
+
+  if (kind === LOOP_KINDS.headsUp) {
+    return { ...base, kind: 'heads-up', turnID: field('turnID') };
   }
 
   if (kind === LOOP_KINDS.requestStarted) {
@@ -115,6 +140,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       turnID: field('turnID'),
       requestID: field('requestID'),
       purpose: pickLiteral(field('purpose'), PURPOSES, eventID),
+      ...(open['cutBy'] === undefined ? {} : { cutBy: field('cutBy') }),
     };
   }
 
@@ -143,7 +169,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       kind: 'call-started',
       turnID: field('turnID'),
       callID: field('callID'),
-      operation: field('operation'),
+      name: field('name'),
     };
   }
 
@@ -155,10 +181,11 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       callID: field('callID'),
       outcome: pickLiteral(field('outcome'), CALL_OUTCOMES, eventID),
       sources: open['sources'] === undefined ? [] : parseRefs(open['sources'], eventID),
-      holdID: typeof open['holdID'] === 'string' ? open['holdID'] : null,
+      marks: parseMarks(open['marks'] ?? [], eventID),
       isPrivate: open['private'] === true,
       isUntraced: open['untraced'] === true,
       endsTurn: open['endsTurn'] === true,
+      isUnstarted: open['unstarted'] === true,
     };
   }
 
@@ -196,31 +223,19 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       kind: 'compacted',
       turnID: typeof turnID === 'string' ? turnID : null,
       requestID: typeof requestID === 'string' ? requestID : null,
-      covers: parseRefs(open['covers'], eventID),
-      unlinked: open['unlinked'] === true,
     };
   }
 
   if (kind === LOOP_KINDS.cleared) {
-    const forgetSeq = open['forgetSeq'];
-    const untracedSummaries = open['untracedSummaries'];
-
-    if (typeof untracedSummaries !== 'number') {
-      throw new TypeError(`loop record ${eventID} has no untracedSummaries`);
-    }
-
     return {
       ...base,
       kind: 'cleared',
       reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
-      forgetSeq: typeof forgetSeq === 'number' ? forgetSeq : null,
-      untracedSummaries,
     };
   }
 
   if (kind === LOOP_KINDS.renewed) {
     const afterMessageID = open['afterMessageID'];
-    const untracedSummaries = open['untracedSummaries'];
 
     return {
       ...base,
@@ -228,18 +243,11 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
       afterMessageID: typeof afterMessageID === 'string' ? afterMessageID : null,
       sources: parseRefs(open['sources'], eventID),
-      untracedSummaries: typeof untracedSummaries === 'number' ? untracedSummaries : 0,
     };
   }
 
-  if (kind === LOOP_KINDS.settled) {
-    return {
-      ...base,
-      kind: 'settled',
-      turnID: field('turnID'),
-      callID: field('callID'),
-      holdID: field('holdID'),
-    };
+  if (kind === LOOP_KINDS.limited) {
+    return { ...base, kind: 'limited', turnID: field('turnID'), requestID: field('requestID') };
   }
 
   if (kind === LOOP_KINDS.interrupt) {
@@ -249,29 +257,9 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
   throw new TypeError(`loop record ${eventID} has the unknown kind ${kind}`);
 }
 
-function getText(row: SqlRow, key: string): string {
-  const value = row[key];
-
-  if (typeof value !== 'string') {
-    throw new TypeError(`loop_records.${key} is TEXT`);
-  }
-
-  return value;
-}
-
-function getNumber(row: SqlRow, key: string): number {
-  const value = row[key];
-
-  if (typeof value !== 'number') {
-    throw new TypeError(`loop_records.${key} is INTEGER`);
-  }
-
-  return value;
-}
-
-function parseRefs(value: unknown, eventID: string): Ref[] {
+function parseRefs(value: unknown, eventID: string): SubjectRef[] {
   if (!Array.isArray(value)) {
-    throw new TypeError(`loop record ${eventID} has no covers`);
+    throw new TypeError(`loop record ${eventID} has no references`);
   }
 
   return value.map((ref: unknown) => {
@@ -281,6 +269,14 @@ function parseRefs(value: unknown, eventID: string): Ref[] {
 
     return { type: ref['type'], id: ref['id'] };
   });
+}
+
+function parseMarks(value: unknown, eventID: string): string[] {
+  if (!Array.isArray(value) || !value.every((mark: unknown) => typeof mark === 'string')) {
+    throw new TypeError(`loop record ${eventID} has malformed marks`);
+  }
+
+  return value;
 }
 
 function pickLiteral<T extends string>(value: string, allowed: readonly T[], eventID: string): T {

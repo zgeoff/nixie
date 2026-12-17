@@ -2,16 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type {
-  GuestChannel,
-  ProviderEvent,
-  ProviderProfile,
-  SendRequest,
-} from '@heynixie/model-provider';
+import type { ModelEvent } from '@heynixie/agent';
+import type { GuestChannel, ProviderProfile, SendRequest } from '@heynixie/model-provider';
 import { CREDENTIAL_STAND_IN, sandboxModelProvider } from '@heynixie/model-provider';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
-import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox/test-utils';
+import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -114,7 +110,7 @@ async function setupTest(send: SendRequest) {
         messages: [{ role: 'user' as const, text }],
       };
 
-      const events: ProviderEvent[] = [];
+      const events: ModelEvent[] = [];
 
       for await (const event of provider.stream(request, new AbortController().signal)) {
         events.push(event);

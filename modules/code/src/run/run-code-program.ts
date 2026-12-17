@@ -1,13 +1,18 @@
-import type { Clock } from '@heynixie/core';
-import type { ExecResult, FileSpec, MemoryKillRead, Sandbox } from '@heynixie/sandbox';
+import type { Clock } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CODE_RUN_LIMITS, CODE_USER_ID, WORK_DIRECTORY } from '../constants.ts';
-import type { CodeLanguage } from '../types.ts';
+import type {
+  CodeExecResult,
+  CodeFile,
+  CodeLanguage,
+  CodeSandbox,
+  MemoryKillRead,
+} from '../types.ts';
 import type { OutFile } from './collect-out-listing.ts';
 import { collectOutListing, isFilesLimitPassed, sumBytes } from './collect-out-listing.ts';
 
 export interface ProgramRun {
-  readonly exit: ExecResult;
+  readonly exit: CodeExecResult;
 
   // nixie stopped the program at its wall time
   readonly didStop: boolean;
@@ -23,13 +28,13 @@ export interface ProgramRun {
 }
 
 export interface ProgramTarget {
-  readonly sandbox: Sandbox;
+  readonly sandbox: CodeSandbox;
   readonly clock: Clock;
   readonly language: CodeLanguage;
   readonly program: string;
 
   // each input file at its path in the work folder
-  readonly files: readonly FileSpec[];
+  readonly files: readonly CodeFile[];
 
   // aborting it stops the program, and the call's own timeout aborts it too
   readonly stop: AbortController;
@@ -87,7 +92,7 @@ export async function runCodeProgram(target: ProgramTarget): Promise<ProgramRun>
 }
 
 // The work folder belongs to the code user.
-async function requireSetup(sandbox: Sandbox): Promise<void> {
+async function requireSetup(sandbox: CodeSandbox): Promise<void> {
   const setup = await sandbox.exec({
     argv: [
       'sh',
@@ -126,7 +131,7 @@ interface WallTimeState {
 async function runProgramWithinWallTime(
   target: ProgramTarget,
   argv: readonly string[],
-): Promise<{ readonly exit: ExecResult; readonly didStop: boolean }> {
+): Promise<{ readonly exit: CodeExecResult; readonly didStop: boolean }> {
   const timer = new AbortController();
 
   const state: WallTimeState = { didStop: false };
@@ -168,7 +173,7 @@ interface CopiedOut {
 // A program's detached process can grow a file after the listing, so the copy counts the bytes it
 // gets. It copies one file at a time, and gives up at the first byte past the limit, which keeps
 // the host's memory within it.
-async function copyOutFiles(sandbox: Sandbox, listed: readonly OutFile[]): Promise<CopiedOut> {
+async function copyOutFiles(sandbox: CodeSandbox, listed: readonly OutFile[]): Promise<CopiedOut> {
   const counted: OutFile[] = [];
   const copied: Uint8Array<ArrayBuffer>[] = [];
 

@@ -1,42 +1,48 @@
-import { SKILL_SUBJECT_TYPE } from '../constants.ts';
-import type { GateDecision, GateQuery, SkillsListPorts } from '../types.ts';
+import { buildSkillMark } from '../state/build-skill-mark.ts';
+import type { GateDecision, GateQuery, ListedSkill } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
-// v1's first-use rule: a call of a tool that a skill covers waits until the model holds the skill.
-// The gate shows the skill in place of the call's result; the model holds a skill whose
-// instructions reached it since the last compaction, by the gate or by skills_read.
+export interface SkillsGateOptions {
+  readonly conversationThreadID: string;
+
+  // the assistant's skills, from the committed state
+  readonly list: () => readonly ListedSkill[];
+
+  // fences a skill's text as text from outside nixie, as the tool surface fences a result
+  readonly renderOutsideText: (text: string) => string;
+}
+
+// v1's first-use rule: a covered call waits until the model holds any version of the skill's
+// instructions. Only the gate's own text and skills_read's instructions give their mark.
 export function skillsGate(
-  options: SkillsListPorts,
+  options: SkillsGateOptions,
 ): (query: GateQuery, signal: AbortSignal) => Promise<GateDecision> {
-  return async (query) => {
-    if (query.threadID !== options.conversationThreadID) {
-      return { kind: 'run' };
-    }
+  return (query) => Promise.resolve(pickGateDecision(options, query));
+}
 
-    const listed = await options.callList();
+function pickGateDecision(options: SkillsGateOptions, query: GateQuery): GateDecision {
+  if (query.threadID !== options.conversationThreadID) {
+    return { kind: 'run' };
+  }
 
-    if (listed.kind !== 'done') {
-      throw new Error(`skills.list ended ${listed.kind}: ${JSON.stringify(listed)}`);
-    }
+  const held = new Set(query.seenMarks.map((mark) => mark.slice(0, mark.lastIndexOf('@'))));
 
-    const seen = new Set(
-      query.seen.filter((source) => source.type === SKILL_SUBJECT_TYPE).map((source) => source.id),
+  const covering = options
+    .list()
+    .filter(
+      (skill) => skill.coveredTools.includes(query.name) && !held.has(`skills:${skill.item.id}`),
     );
 
-    const covering = listed.value.skills.filter(
-      (skill) => skill.coveredTools.includes(query.name) && !seen.has(skill.name),
-    );
+  if (covering.length === 0) {
+    return { kind: 'run' };
+  }
 
-    if (covering.length === 0) {
-      return { kind: 'run' };
-    }
+  const shown = renderSkillShownText(query.name, covering, options.renderOutsideText);
 
-    const shown = renderSkillShownText(query.name, covering);
-
-    return {
-      kind: 'stop',
-      text: shown.text,
-      sources: shown.shown.map((skill) => ({ type: SKILL_SUBJECT_TYPE, id: skill.name })),
-    };
+  return {
+    kind: 'stop',
+    text: shown.text,
+    sources: shown.shown.map((skill) => skill.item),
+    marks: shown.shown.map((skill) => buildSkillMark(skill)),
   };
 }

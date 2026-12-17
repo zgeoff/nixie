@@ -1,5 +1,6 @@
-import type { WriteTx } from '@heynixie/core';
+import type { ReadTx } from '@heynixie/kernel';
 import { CONVERSATION_ID } from '../constants.ts';
+import type { TasksScope } from '../types.ts';
 
 export interface ConversationHop {
   readonly hop: number;
@@ -10,18 +11,20 @@ export interface ConversationHop {
 
 // The main thread counts from the owner's newest message: the highest hop of what tasks delivered
 // to it since, or 0.
-export function readConversationHop(tx: WriteTx, ownerAtMs: number | null): ConversationHop {
-  const sinceMs = ownerAtMs ?? -1;
+export async function readConversationHop(
+  tx: ReadTx<TasksScope>,
+  ownerAtMs: number | null,
+): Promise<ConversationHop> {
+  const rows = await tx.db
+    .selectFrom('tasks_messages')
+    .select(['kind', 'state', 'hop'])
+    .where('to_task', '=', CONVERSATION_ID)
+    .where('sent_at_ms', '>', ownerAtMs ?? -1)
+    .execute();
 
-  const found = tx.get(
-    `SELECT MAX(CASE WHEN kind <> 'notice' AND state = 'sent' THEN hop END) AS hop,
-      MAX(kind = 'notice') AS told
-      FROM tasks_messages WHERE to_task = ? AND sent_at_ms > ?`,
-    CONVERSATION_ID,
-    sinceMs,
-  );
+  const hops = rows
+    .filter((row) => row.kind !== 'notice' && row.state === 'sent')
+    .map((row) => row.hop);
 
-  const hop = found?.['hop'];
-
-  return { hop: typeof hop === 'number' ? hop : 0, isLimitTold: found?.['told'] === 1 };
+  return { hop: Math.max(0, ...hops), isLimitTold: rows.some((row) => row.kind === 'notice') };
 }

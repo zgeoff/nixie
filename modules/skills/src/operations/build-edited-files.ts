@@ -1,4 +1,5 @@
-import type { Skill, SkillsEditInput } from '../types.ts';
+import type { EditInput } from '../schema/constants.ts';
+import type { Skill } from '../types.ts';
 
 export type EditedFiles =
   | { readonly kind: 'edited'; readonly files: Readonly<Record<string, string>> }
@@ -6,7 +7,7 @@ export type EditedFiles =
 
 // v1's edit of one file: body replaces the text, append adds to its end. With no path the edit
 // works on the instructions, and the frontmatter stays as it was.
-export function buildEditedFiles(skill: Skill, edit: SkillsEditInput): EditedFiles {
+export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
   const path = edit.path ?? 'SKILL.md';
   const text = skill.files.get(path);
 

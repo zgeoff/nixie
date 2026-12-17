@@ -1,22 +1,19 @@
-import type { MemoryEventKind, MemorySubject } from './types.ts';
+import type { MemorySubject } from './types.ts';
 
-export const MEMORY_EVENT_KINDS = [
-  'memory.remembered',
-  'memory.edited',
-  'memory.retired',
-  'memory.restored',
-  'memory.pinned',
-  'memory.quoted',
-] as const satisfies readonly MemoryEventKind[];
+export const MEMORY_ITEM_TYPE = 'memory.item';
+export const WRITTEN_KIND = 'memory.item-written';
+export const EDITED_KIND = 'memory.item-edited';
 
-// Every event of one item has this subject type and the item's ID, so forgetting the item erases
-// them all, and an event elsewhere that copies an item's text names this as its 'copies' target.
-export const ITEM_SUBJECT_TYPE = 'memory-item';
-
-// The role and target type of the reference from a version to each event it cites. Citing copies no
-// text, so forgetting the cited event leaves the item and shows the source as forgotten.
+// The role of the reference from a version to each subject it cites. Citing copies no text, so
+// forgetting the cited subject leaves the item and shows the source as forgotten.
 export const CITES_ROLE = 'cites';
-export const EVENT_TARGET_TYPE = 'event';
+export const PINNED_FLAG = 'pinned';
+
+// The namespace of memory's context marks; the loop passes back marks of every namespace.
+export const CONTEXT_MARK_NAMESPACE = 'memory';
+
+// The clear field that holds memory's own envelope fields beside the versions helpers' own.
+export const MEMORY_CLEAR_KEY = 'memory';
 
 export const MEMORY_SUBJECTS = [
   'owner',
@@ -31,7 +28,7 @@ export const TEXT_LIMITS: Readonly<Record<MemorySubject, number>> = {
   self: 6000,
 };
 
-export const MAX_CITED_EVENTS = 20;
+export const MAX_CITED_SOURCES = 20;
 export const MAX_GIST_LENGTH = 200;
 export const MAX_TOPIC_LENGTH = 100;
 export const MAX_TRIGGERS = 10;
@@ -41,22 +38,38 @@ export const MAX_ID_LENGTH = 64;
 export const DEFAULT_RECALL_LIMIT = 20;
 export const MAX_RECALL_LIMIT = 50;
 export const MAX_QUERY_LENGTH = 2000;
+export const MAX_GIVEN_MARKS = 1000;
 export const DEFAULT_PINNED_CORE_TOKENS = 2000;
 export const DEFAULT_NOTICE_LIMIT = 50;
 export const MAX_NOTICE_LIMIT = 200;
 export const LAPSE_EVERY_MS = 60_000;
-export const ENCODE_EVERY_MS = 2000;
-
-// How many items one encoder pass reads, so a long backlog never holds a pass for long.
-export const ENCODE_BATCH_ITEMS = 16;
 
 // A search the assistant or the user asks for takes this floor, below per-turn retrieval's,
 // because the request already says that memory matters.
 export const DEFAULT_MIN_SIMILARITY = 0.3;
 export const DEFAULT_TRIGGER_SETTINGS = { items: 3, minScore: 6.4, minSimilarity: 0.57 } as const;
 
-// The encoder's model is trained so that its first numbers carry most of a vector's meaning. Each
-// stored number is an int8 over this range of the normalised value.
-export const STORED_WIDTH = 256;
-export const STORED_RANGE = 0.3;
-export const STORED_MAX = 127;
+// The operations the assistant may reach. Forgetting, the notices and their undo stay with the
+// owner; the context reader reaches memory.context through its own capability.
+export const MEMORY_ASSISTANT_REACH = [
+  'memory.remember',
+  'memory.edit',
+  'memory.recall',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+] as const;
+
+export const CHANGES_MEMORY = {
+  changesData: true,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+export const READS_MEMORY = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;

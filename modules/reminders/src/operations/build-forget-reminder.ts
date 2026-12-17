@@ -1,49 +1,47 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { REMINDER_SUBJECT_TYPE, TIMER_SUBJECT_TYPE } from '../constants.ts';
-import { parseReminderIDInput } from '../inputs/parse-reminder-id-input.ts';
-import type { ForgetReminderOutput, ReminderIDInput, Timers } from '../types.ts';
-import { buildReminderTimer } from './build-reminder-timer.ts';
+import { done, refuse } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
+import { z } from 'zod';
+import { ERASES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { reminderIDInput } from '../inputs/reminder-id-input.ts';
+import type { ReminderOptions, RemindersScope } from '../types.ts';
+import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
 
-// One transaction erases the timer, every event about the reminder, the message it delivered and
-// the imported v1 records it came from. Imported v1 conversation turns that mention it stay until
-// the owner forgets them.
+const forgetReminderOutput = z.object({ kind: z.literal('forgotten') });
+const notFound = z.object({ kind: z.literal('not-found') });
+
+// Erases every event about the reminder, with each copy that names it, such as the message it
+// delivered and its timer's events, so a pending timer goes with it.
 export function buildForgetReminder(
-  timers: Timers,
-): Operation<ReminderIDInput, ForgetReminderOutput> {
-  return operation<ReminderIDInput, ForgetReminderOutput>({
-    parse: parseReminderIDInput,
-    run(tx, input) {
-      const row = readVisibleReminder(tx, input.reminderID);
+  seesAll: ReminderOptions['seesAll'],
+): Operation<
+  RemindersScope,
+  z.infer<typeof reminderIDInput>,
+  z.infer<typeof forgetReminderOutput>,
+  z.infer<typeof notFound>
+> {
+  return {
+    description:
+      'Forgets a reminder: erases its text, its history and the message it delivered. Nothing ' +
+      'can bring it back.',
+    input: reminderIDInput,
+    output: forgetReminderOutput,
+    refusal: notFound,
+    impact: () => ERASES_REMINDER,
+    describe: async (input, tx) => ({
+      sentence: 'Forget a reminder',
+      fields: await readReminderFields(tx, input.reminderID),
+    }),
+    apply: async (tx, input) => {
+      const row = await readVisibleReminder(tx, input.reminderID, seesAll);
 
       if (row === undefined) {
-        return { kind: 'not-found' };
+        return refuse({ kind: 'not-found' } as const);
       }
 
-      const timer = buildReminderTimer({
-        reminderID: row.reminder_id,
-        occurrenceID: row.occurrence_id,
-        dueAtMs: row.due_at_ms,
-      });
+      await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });
 
-      if (row.state === 'scheduled' || row.state === 'waiting' || row.state === 'failing') {
-        timers.cancel(tx, timer.key);
-      }
-
-      const sources = tx
-        .all('SELECT source_event_id FROM reminders_sources WHERE reminder_id = ?', row.reminder_id)
-        .map((source) => source['source_event_id'])
-        .filter((eventID) => typeof eventID === 'string');
-
-      tx.erase({ subject: { type: TIMER_SUBJECT_TYPE, id: timer.key } });
-      tx.erase({ subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } });
-
-      for (const eventID of sources) {
-        tx.erase({ eventID });
-      }
-
-      return { kind: 'forgotten' };
+      return done({ kind: 'forgotten' } as const);
     },
-  });
+  };
 }

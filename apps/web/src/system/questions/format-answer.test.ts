@@ -1,0 +1,133 @@
+import { expect, test } from 'bun:test';
+import { formatAnswer } from './format-answer.ts';
+import type { AnswerResult } from './types.ts';
+
+test.each<[AnswerResult, string]>([
+  [
+    { kind: 'answered', result: { kind: 'done', actionID: 'a-1', value: {} } },
+    'Approved. nixie ran it.',
+  ],
+  [
+    { kind: 'answered', result: { kind: 'rejected', actionID: 'a-1', byActorID: 'actor-owner' } },
+    'Rejected. nixie did not run it.',
+  ],
+  [
+    { kind: 'answered', result: { kind: 'failed', actionID: 'a-1', reason: 'the bed is gone' } },
+    'Approved, but it failed when it ran: the bed is gone.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: { kind: 'invalid', issues: [{ path: ['bed'], message: 'set bed' }] },
+    },
+    'Approved, but its input was refused when it ran: set bed.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'refused',
+        actionID: 'a-1',
+        refusal: { kind: 'dry' },
+        sentence: 'The bed was watered an hour ago, so nothing changed.',
+      },
+    },
+    'Approved, but nixie refused it when it ran. The bed was watered an hour ago, so nothing changed.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'denied',
+        actionID: 'a-1',
+        reason: { text: 'no watering after dark', credits: [] },
+      },
+    },
+    'Approved, but a rule now refuses it: no watering after dark.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        value: {},
+        outcome: { kind: 'unknown', attempts: 3 },
+      },
+    },
+    'Approved. Whether it went through is unknown. Check before you try it again.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: { kind: 'sending', actionID: 'a-1', sendID: 's-1', value: {} },
+    },
+    'Approved. nixie is sending it.',
+  ],
+  [
+    {
+      kind: 'closed',
+      state: {
+        kind: 'answered',
+        byActorID: 'actor-owner',
+        choice: 'reject',
+        atMs: 1,
+        presence: null,
+      },
+      result: null,
+    },
+    'It was already answered: rejected.',
+  ],
+  [
+    {
+      kind: 'closed',
+      state: { kind: 'expired', source: 'policy', atMs: 1 },
+      result: null,
+    },
+    'Nobody answered it in time, so nothing ran.',
+  ],
+  [
+    {
+      kind: 'closed',
+      state: {
+        kind: 'answered',
+        byActorID: 'actor-owner',
+        choice: 'approve',
+        atMs: 1,
+        presence: null,
+      },
+      result: {
+        kind: 'failed',
+        actionID: 'a-1',
+        reason:
+          'nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.',
+      },
+    },
+    'It was already answered. Approved, but it failed when it ran: nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.',
+  ],
+  [
+    { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } },
+    'nixie is stopping, so nothing ran yet. Try again in a moment. It still waits for your answer.',
+  ],
+  [
+    { kind: 'not-run', result: { kind: 'stopped', hasBegun: true } },
+    'Approved, but nixie stopped partway through, so part of it may have run, and nixie will not run it again on its own. Check what it did.',
+  ],
+  [
+    {
+      kind: 'not-run',
+      result: {
+        kind: 'denied',
+        actionID: 'a-1',
+        reason: { text: 'no watering after dark', credits: [] },
+      },
+    },
+    'Approved, but a rule now refuses it: no watering after dark. It still waits for your answer.',
+  ],
+  [
+    { kind: 'unknown', questionID: 'question-1' },
+    'nixie has no record of it. It may be gone already.',
+  ],
+])('it describes the answer %o', (answer, expected) => {
+  expect(formatAnswer(answer)).toBe(expected);
+});

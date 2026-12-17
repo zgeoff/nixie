@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { buildTrigger } from './build-trigger.ts';
 
 test('it fills the defaults of a schedule', () => {
-  expect(buildTrigger({ schedule: { every: 'day', at: '08:30' } })).toStrictEqual({
-    schedule: { every: 'day', at: '08:30', zone: 'owner', catchUp: 'once' },
+  expect(
+    buildTrigger({ schedule: { repeat: { frequency: 'daily', at: ['08:30'] } } }),
+  ).toStrictEqual({
+    schedule: { repeat: { frequency: 'daily', at: ['08:30'] }, zone: 'owner', catchUp: 'once' },
   });
 });
 

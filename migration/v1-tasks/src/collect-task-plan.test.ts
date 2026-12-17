@@ -88,6 +88,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
         name: 'Morning digest',
         brief: 'Sum up the overnight mail.\n\nKeep it short.',
         tools: ['notes_list'],
+        limits: {},
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -110,7 +111,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
       {
         table: 'tasks',
         reason:
-          "a scheduled task's row; its job keeps the task's ID, and its runs stay in imported history",
+          "a scheduled task's row; its job's task takes its ID, and its runs stay in imported history",
         rows: 1,
       },
       {
@@ -137,6 +138,11 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
       {
         table: 'task_definition_versions',
         reason: 'a definition version no imported job runs; its records stay in imported history',
+        rows: 1,
+      },
+      {
+        table: 'task_definition_versions',
+        reason: "an armed schedule's definition version; its job converts from it",
         rows: 1,
       },
     ],
@@ -419,25 +425,32 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         name: 'Digest',
         brief: 'Sum up the mail.',
         tools: [],
+        limits: {},
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
         definedBy: null,
       },
     ],
     refusals: [],
-    excluded: [],
+    excluded: [
+      {
+        table: 'task_definition_versions',
+        reason: "an armed schedule's definition version; its job converts from it",
+        rows: 1,
+      },
+    ],
   });
 });
 
 test.each([
-  ['fired', new Set(['digest']), Date.parse('2026-03-02T09:00:00+11:00')],
-  ['not yet fired', new Set<string>(), 0],
-])('it keeps a one-shot that has %s from its own time on', (_case, firedDefinitionIDs, afterMs) => {
+  ['fired', ['digest'], Date.parse('2026-03-02T09:00:00+11:00')],
+  ['not yet fired', [], 0],
+])('it keeps a one-shot that has %s from its own time on', (_case, keyDefinitionIDs, afterMs) => {
   const plan = collectTaskPlan(
     buildMockV1TaskSource({
       versions: [buildMockV1VersionRow()],
       triggers: [buildMockV1TaskTriggerRow({ trigger: '{"at":"2026-03-02T09:00:00+11:00"}' })],
-      firedDefinitionIDs,
+      keyDefinitionIDs,
     }),
     { taskTools: [], ownerZone: null, toolRenames: {} },
   );
@@ -486,6 +499,11 @@ test('it records that the assistant defined a job whose v1 change in force came 
         reason: 'a definition change no imported job runs; its records stay in imported history',
         rows: 1,
       },
+      {
+        table: 'task_definition_versions',
+        reason: "an armed schedule's definition version; its job converts from it",
+        rows: 1,
+      },
     ],
   });
 });
@@ -511,4 +529,35 @@ test('it refuses a schedule that runs another version than the change in force f
   ).toStrictEqual([
     { code: 'task-definition-mismatch', detail: expect.stringContaining('change-2') },
   ]);
+});
+
+test('it carries the turn and dollar limits a v1 definition set', () => {
+  const form = '{"name":"Digest","brief":"b","limits":{"turns":5,"dollars":1.5}}';
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect(plan.jobs.map((job) => job.limits)).toStrictEqual([{ turns: 5, dollars: 1.5 }]);
+});
+
+test('it refuses a schedule whose definition caps calls per tool, which v2 cannot keep', () => {
+  const form = '{"name":"Digest","brief":"b","maxCalls":{"web.fetch":3}}';
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect({ jobs: plan.jobs, codes: plan.refusals.map((refusal) => refusal.code) }).toStrictEqual({
+    jobs: [],
+    codes: ['task-call-caps-unported'],
+  });
 });

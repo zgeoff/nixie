@@ -1,0 +1,137 @@
+import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { SendRefusedError } from '../../authoring/send-refused-error.ts';
+import type { AnyOperation, AttemptContext } from '../../types.ts';
+import { runSendAttempt } from './run-send-attempt.ts';
+
+type Send = NonNullable<AnyOperation['send']>;
+
+test('it returns what the service sent', async () => {
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: () => Promise.resolve({ receipt: 'r-7' }),
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 1,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'sent', sent: { receipt: 'r-7' } });
+});
+
+test('it maps a refusal error to refused, with when to try again', async () => {
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: () =>
+      Promise.reject(
+        new SendRefusedError('rate limited', { canClear: true, retryAfterMs: 90_000 }),
+      ),
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 1,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+    },
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    reason: 'rate limited',
+    canClear: true,
+    retryAfterMs: 90_000,
+  });
+});
+
+test('it maps any other throw to unknown, because the service may have acted', async () => {
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: () => Promise.reject(new Error('socket hang up')),
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 1,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'unknown', reason: 'socket hang up' });
+});
+
+test('it maps an attempt cut by an abort to unknown', async () => {
+  const controller = new AbortController();
+
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: (_intent: unknown, context: AttemptContext) => {
+      controller.abort();
+
+      return Promise.reject(z.instanceof(Error).parse(context.signal.reason));
+    },
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 1,
+      signal: controller.signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'unknown', reason: expect.any(String) });
+});
+
+test('it passes the key it is given to the service', async () => {
+  const keys: string[] = [];
+
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: (_intent: unknown, context: AttemptContext) => {
+      keys.push(context.key);
+
+      return Promise.resolve(null);
+    },
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 2,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+    },
+  );
+
+  expect(keys).toStrictEqual(['k-1']);
+});

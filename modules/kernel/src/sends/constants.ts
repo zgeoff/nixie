@@ -1,0 +1,29 @@
+import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
+
+// v1's schedule after a refusal that can clear: 30 s, then 4 times longer, at most 30 min. The 5th
+// failed attempt is final.
+export const retryDelaysMs: readonly number[] = [30_000, 120_000, 480_000, 1_800_000];
+
+// v1 trusts a probe that finds nothing only once this long has passed since the attempt started.
+export const trustMissingAfterMs = 60_000;
+
+// v1 brings the 3rd unknown outcome in a row to the owner.
+export const unknownStreakLimit = 3;
+
+export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [
+  { choice: 'retry', label: 'Send it again' },
+  { choice: 'happened', label: 'It happened' },
+  { choice: 'drop', label: 'Drop it' },
+];
+
+// The send's intent was committed with its action, so an attempt question takes no edits.
+export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
+  { choice: 'approve', label: 'Approve' },
+  { choice: 'reject', label: 'Reject' },
+];
+
+export const maxRunningSends = 8;
+export const failedPassBackoffMs = 30_000;
+
+// The worker wakes on every commit that makes a send due; this bounds a lost wake.
+export const idleSleepMs = 60_000;

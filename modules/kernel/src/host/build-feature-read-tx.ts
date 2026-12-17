@@ -1,0 +1,149 @@
+import { ERASED_KIND } from '@heynixie/events';
+import invariant from 'tiny-invariant';
+import { freezeDeep } from '../act/freeze-deep.ts';
+import type {
+  DerivedRead,
+  EventEnvelope,
+  ReadTransaction,
+  Reference,
+  SubjectRef,
+} from '../core-tier/types.ts';
+import type { FeatureTxScope } from '../kernel-parts.ts';
+import type { AnyScope, AttachmentOpened, PayloadOpened, ReadTx } from '../types.ts';
+
+// A feature reads its own tables and opens only its own events' payloads; it changes its tables
+// only by appending its own events, so its projections write them in this same transaction.
+export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): ReadTx<AnyScope> {
+  return {
+    db: scope.owner.toTables(tx),
+    nowMs: scope.nowMs,
+    readPayload: (eventID) => openPayload(tx, scope, eventID),
+    readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
+    readIsErased: (subject) => scope.log.readIsErased(tx, subject),
+    readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
+    derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
+    readOpenQuestionCount: (cause) => {
+      invariant(
+        cause.type.startsWith(`${scope.feature}.`),
+        `${scope.feature} may count only the questions its own subjects caused, not ${cause.type}'s`,
+      );
+
+      return scope.readOpenQuestionCount(tx, cause);
+    },
+    wired: scope.wireRead(tx),
+  };
+}
+
+async function openPayload(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventID: string,
+): Promise<PayloadOpened> {
+  await readOwnEnvelope(tx, scope, eventID);
+
+  const read = await scope.log.readPayload(tx, eventID);
+
+  if (read.kind === 'present') {
+    return { kind: 'present', payload: freezeDeep(read.payload) };
+  }
+
+  if (read.kind === 'erased') {
+    return { kind: 'erased' };
+  }
+
+  return {
+    kind: 'damaged',
+    detail: read.kind === 'missing' ? `the payload of ${eventID} is missing` : read.detail,
+  };
+}
+
+async function readOwnEnvelope(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventID: string,
+): Promise<EventEnvelope> {
+  const envelope = await scope.log.readEnvelope(tx, eventID);
+
+  if (envelope === null) {
+    throw new Error(`${scope.feature} read the event ${eventID}, which the log does not hold`);
+  }
+
+  if (envelope.kind !== ERASED_KIND && !envelope.kind.startsWith(`${scope.feature}.`)) {
+    throw new Error(
+      `${scope.feature} may not read the event ${eventID}, which another owner holds`,
+    );
+  }
+
+  scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
+
+  return envelope;
+}
+
+// An event that copies a subject carries its words, so reading or writing the event counts the
+// subject too, and a result can name it as a source.
+export function collectCopied(references: readonly Reference[]): SubjectRef[] {
+  return references
+    .filter((reference) => reference.role === 'copies')
+    .map((reference) => ({ type: reference.target.type, id: reference.target.id }));
+}
+
+async function openAttachment(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventID: string,
+  attachmentID: string,
+): Promise<AttachmentOpened> {
+  const envelope = await readOwnEnvelope(tx, scope, eventID);
+
+  if (envelope.payload.kind === 'erased') {
+    return { kind: 'erased' };
+  }
+
+  if (!envelope.attachments.some((attachment) => attachment.attachmentID === attachmentID)) {
+    throw new Error(`the attachment ${attachmentID} does not belong to the event ${eventID}`);
+  }
+
+  const read = await scope.log.readAttachment(tx, attachmentID);
+
+  if (read.kind === 'present') {
+    return read;
+  }
+
+  return {
+    kind: 'damaged',
+    detail: read.kind === 'missing' ? `the attachment ${attachmentID} is missing` : read.detail,
+  };
+}
+
+async function readOwnDerived(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventID: string,
+  name: string,
+): Promise<DerivedRead> {
+  await refuseForeignSource(tx, scope, eventID);
+
+  return scope.log.derived.read(tx, eventID, name);
+}
+
+// Derived bytes carry their source's words, so using them counts as reading the source. A source
+// the log lacks or erased passes, so the log answers that it is missing.
+export async function refuseForeignSource(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventID: string,
+): Promise<void> {
+  const envelope = await scope.log.readEnvelope(tx, eventID);
+
+  if (envelope === null || envelope.kind === ERASED_KIND) {
+    return;
+  }
+
+  if (!envelope.kind.startsWith(`${scope.feature}.`)) {
+    throw new Error(
+      `${scope.feature} may not use what is derived from the event ${eventID}, which another owner holds`,
+    );
+  }
+
+  scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
+}

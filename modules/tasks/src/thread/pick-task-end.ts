@@ -1,5 +1,6 @@
+import type { TurnOutcome } from '@heynixie/agent';
 import { match } from 'ts-pattern';
-import type { RunEndState, TurnOutcome } from '../types.ts';
+import type { RunEndState } from '../types.ts';
 
 export interface TaskEnd {
   readonly state: Exclude<RunEndState, 'stopped'>;

@@ -1,154 +1,228 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { start } from '@heynixie/core';
-import { stageImport } from '@heynixie/core/import';
-import { manualClock } from '@heynixie/core/test-utils';
-import { openLocalKeyRing } from '@heynixie/events';
+import { dirname, join } from 'node:path';
+import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
+import type { KeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import { instructions } from '@heynixie/instructions';
+import { startHost } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import { skills } from '@heynixie/skills';
-import type { Skill } from '@heynixie/skills';
-import { openSqliteStore } from '@heynixie/store-sqlite';
-import type { StagedStore } from '@heynixie/v1-import/extension';
-import { systemClock } from '@zgeoff/std';
+import type { Store } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { runImport } from '@heynixie/v1-import';
+import type { ImportTarget } from '@heynixie/v1-import';
+import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
+import {
+  buildV1Record,
+  createKernelTestTarget,
+  createTestTarget,
+  createV1Source,
+  createV1TestSource,
+  openTargetStore,
+} from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
-import { seedV1Source } from './test-utils/seed-v1-source.ts';
-import type { V1DefinitionsRows } from './test-utils/seed-v1-source.ts';
+import { buildV1ContentHash } from './build-v1-content-hash.ts';
+import { buildTestSession } from './test-utils/build-test-session.ts';
+import { buildV1DefinitionsSQL } from './test-utils/build-v1-definitions-sql.ts';
+import type { V1DefinitionsRows } from './test-utils/build-v1-definitions-sql.ts';
 import { v1Definitions } from './v1-definitions.ts';
 
-function setupTest(data: V1DefinitionsRows, folderSkills: readonly Skill[]) {
+async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly number[]) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-definitions-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const definitionsDir = join(folder, 'definitions');
-  const v1Opened = openSqliteStore(join(folder, 'v1.db'));
-
-  invariant(v1Opened.kind === 'opened', 'the v1 copy opens');
-
-  onTestFinished(() => {
-    v1Opened.store.close();
+  const opened = createV1TestSource({
+    records: recordSequences.map((sequence) =>
+      buildV1Record({
+        sequence,
+        kind: 'skills.write_approved',
+        payload: JSON.stringify({ proposalID: 'proposal-1', approvalID: 'approval-1' }),
+      }),
+    ),
+    extraSQL: buildV1DefinitionsSQL(rows),
   });
 
-  const source = seedV1Source(v1Opened.store, data);
-  const dataPath = join(folder, 'nixie.db');
-  const rootKey = crypto.getRandomValues(new Uint8Array(32));
-  const buildFeatures = () => [skills({ skills: folderSkills, tools: [] })] as const;
+  onTestFinished(() => {
+    opened.close();
+  });
 
-  const actors = {
-    ownerID: crypto.randomUUID(),
-    assistantID: crypto.randomUUID(),
-    systemID: 'system/history',
+  const store = await createTestStore([EVENTS_OWNER]);
+
+  const key = crypto.getRandomValues(new Uint8Array(32));
+
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(key),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [],
+    inMemory: [],
+  });
+
+  await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+
+  const actors = { ownerID: 'owner', assistantID: 'assistant', systemID: 'system/history' };
+
+  const staged: StagedStore = {
+    write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
+    read: (work) => store.withReadTransaction((tx) => work(tx, log)),
+    eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
+    actors,
+  };
+
+  await store.withWriteTransaction((tx) =>
+    importEvents(
+      tx,
+      log,
+      recordSequences.map((sequence) => ({
+        eventID: staged.eventIDOf(sequence),
+        seq: sequence,
+        atMs: sequence * 1000,
+        actorID: actors.systemID,
+        kind: 'history.skills.write_approved',
+        subject: { type: 'history', id: String(sequence) },
+        content: { kind: 'present', payload: { sequence } },
+      })),
+    ),
+  );
+
+  const skilling = skills({
+    readAssistantActorID: () => 'assistant',
+    conversationThreadID: 'conversation',
+    readContextWindow: () => 200_000,
+    renderOutsideText: (text) => text,
+  });
+
+  const instructing = instructions();
+
+  const testHost = await startTestHost({
+    features: [skilling.feature, instructing.feature],
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
+  });
+
+  const owner = testHost.capability();
+
+  const runWholeImport = async (importer: FeatureImporter, target: ImportTarget) => {
+    const files = await createV1Source(folder, {
+      deploymentKeyText: new Uint8Array(32).fill(7).toBase64(),
+      withErasure: false,
+      extraSQL: buildV1DefinitionsSQL(rows),
+    });
+
+    const keyFile = join(folder, 'import.key');
+    const targetKeyFile = join(folder, 'root.key');
+
+    mkdirSync(join(folder, 'v2'));
+    writeFileSync(keyFile, new Uint8Array(32).fill(7).toBase64(), { mode: 0o600 });
+    writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
+
+    return runImport(
+      {
+        sourceDir: files.sourceDir,
+        keyFile,
+        fingerprintFile: files.fingerprintFile,
+        targetPath: join(folder, 'v2', 'nixie.db'),
+        targetKeyFile,
+      },
+      [importer],
+      target,
+    );
+  };
+
+  const listImportedSkills = async (
+    buildHostPlan: ReturnType<typeof createKernelTestTarget>['buildHostPlan'],
+  ) => {
+    const importedOpened = await openTargetStore(join(folder, 'v2', 'nixie.db'));
+
+    invariant(importedOpened.kind === 'opened', 'the imported store opens');
+    onTestFinished(() => importedOpened.store.close());
+
+    const keyRing: KeyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+    const importedStore: Store = { ...importedOpened.store, close: () => Promise.resolve() };
+
+    const started = await startHost({ ...buildHostPlan(importedStore, keyRing) });
+
+    invariant(started.kind === 'started', 'the imported store starts');
+    onTestFinished(() => started.host.stop());
+
+    const listAs = (role: 'owner' | 'assistant') => {
+      const actor = started.host.actors.get(role);
+
+      invariant(actor !== undefined, `the import made the ${role}`);
+
+      return started.host.capability(actor, ['skills.list']).actUnchecked('skills.list', {});
+    };
+
+    return { owner: await listAs('owner'), assistant: await listAs('assistant') };
   };
 
   return {
-    source,
-    definitionsDir,
+    source: opened.source,
+    staged,
+    instructing,
+    owner,
+    definitionsDir: join(folder, 'definitions'),
+    session: buildTestSession({
+      owner,
+      assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
+        'skills.write',
+      ]),
+    }),
+
+    // Runs the whole import of a v1 copy on disk that holds the same definitions rows.
+    importWith: (importer: FeatureImporter) => runWholeImport(importer, createTestTarget()),
+
+    // Runs the whole import on the real kernel with the skills and instructions features, then
+    // starts the imported store and lists the skills each role sees.
+    importOnKernel: async (importer: FeatureImporter) => {
+      let assistantID = '';
+
+      const kernel = createKernelTestTarget({
+        features: [
+          skills({
+            readAssistantActorID: () => assistantID,
+            conversationThreadID: 'conversation',
+            readContextWindow: () => 200_000,
+            renderOutsideText: (text) => text,
+          }).feature,
+          instructions().feature,
+        ],
+      });
+
+      const outcome = await runWholeImport(importer, {
+        ...kernel.target,
+        stage: (targetStore, keyRing, imported) => {
+          assistantID = imported.find((actor) => actor.role === 'assistant')?.id ?? '';
+
+          return kernel.target.stage(targetStore, keyRing, imported);
+        },
+      });
+
+      const listed = await listImportedSkills(kernel.buildHostPlan);
+
+      return { outcome, listed };
+    },
 
     // Writes the owner's definitions folder, as the owner hands it to the import.
     writeDefinitions: (files: Readonly<Record<string, string>>) => {
-      mkdirSync(definitionsDir, { recursive: true });
-
       for (const [path, text] of Object.entries(files)) {
-        writeFileSync(join(definitionsDir, path), text);
+        const file = join(folder, 'definitions', path);
+
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, text);
       }
-    },
-
-    // Stages a fresh store the way the general importer does, with a history event for each v1
-    // record, then runs check, run and verify.
-    importDefinitions: async (folderGiven: string | null) => {
-      const opened = openSqliteStore(dataPath);
-
-      invariant(opened.kind === 'opened', 'the target opens');
-
-      const staged = stageImport({
-        store: opened.store,
-        keyRing: openLocalKeyRing(rootKey),
-        features: buildFeatures(),
-        clock: systemClock,
-      });
-
-      invariant(staged.kind === 'staged', 'the target stages');
-
-      const target: StagedStore = {
-        transaction: (work) => staged.transaction(work),
-        eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
-        actors,
-      };
-
-      staged.transaction((sql, log) => {
-        staged.actor(sql, { actorID: actors.ownerID, role: 'owner' });
-        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
-
-        importEvents(
-          sql,
-          log,
-          data.records.map((record) => ({
-            eventID: target.eventIDOf(record.sequence),
-            atMs: record.recordedAt,
-            actorID: actors.systemID,
-            kind: `history.${record.kind}`,
-            subject: { type: 'history', id: String(record.sequence) },
-            content: { kind: 'present', payload: { sequence: record.sequence } },
-          })),
-        );
-      });
-
-      const importer = v1Definitions({ definitionsDir: folderGiven });
-
-      const refusals = await importer.check(source);
-      const report = await importer.run(source, target);
-      const mismatches = await importer.verify(source, target);
-
-      staged.activate({ sourceFingerprint: 'synthetic', counts: report.counts });
-      opened.store.close();
-
-      return { refusals, report, mismatches };
-    },
-
-    // Starts the imported store with the skills feature, as the assistant's client.
-    startSkills: async () => {
-      const running = await start(async (scope) => ({
-        store: await scope.open('store', () => {
-          const opened = openSqliteStore(dataPath);
-
-          invariant(opened.kind === 'opened', 'the imported store opens');
-
-          return opened.store;
-        }),
-        keyRing: openLocalKeyRing(rootKey),
-        features: buildFeatures(),
-        policy: {
-          'skills.list': () => ({ kind: 'allow' }),
-          'skills.retire': () => ({ kind: 'allow' }),
-        },
-        clock: manualClock(10_000),
-      }));
-
-      invariant(running.kind === 'running', 'the imported store starts');
-      onTestFinished(() => running.stop());
-
-      const assistant = running.actors().find((actor) => actor.actorID === actors.assistantID);
-
-      invariant(assistant !== undefined, 'the import made the assistant');
-
-      return {
-        assistant: running.client(assistant, ['skills.list', 'skills.retire']),
-        readSkillEvents: (name: string) =>
-          running.history({ subject: { type: 'skill', id: name } }).map((event) => ({
-            kind: event.kind,
-            references: event.references,
-          })),
-      };
     },
   };
 }
 
-test("it gives the imported store v1's written skill in place of the folder skill, and a retired one the assistant can restore", async () => {
-  const ctx = setupTest(
+test("it imports v1's written skills into the assistant's layer, a retired one retired, and verify reads them back", async () => {
+  const ctx = await setupTest(
     {
       writtenSkills: [
         {
@@ -177,133 +251,61 @@ test("it gives the imported store v1's written skill in place of the folder skil
           },
         },
       ],
-      records: [
-        {
-          sequence: 1,
-          recordedAt: 900,
-          kind: 'skills.write_proposed',
-          payload: '{"proposalID":"proposal-1"}',
-        },
-        {
-          sequence: 2,
-          recordedAt: 1000,
-          kind: 'skills.write_approved',
-          payload: '{"proposalID":"proposal-1","approvalID":"approval-1"}',
-        },
-      ],
-      promptApprovals: [
-        { approvalID: 'prompt-1', promptID: 'session', state: 'current', exportState: 'none' },
-        { approvalID: 'prompt-2', promptID: 'persona', state: 'current', exportState: 'closed' },
-      ],
-      seeds: [
-        {
-          sourceKind: 'path',
-          revision: '1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207',
-          contentHash: '1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207',
-        },
-      ],
+      promptApprovals: [],
+      seeds: [],
     },
-    [
-      {
-        name: 'compost',
-        description: 'Turns the heap from the folder.',
-        version: 'folder-version',
-        body: 'Turn it monthly.\n',
-        files: new Map([['SKILL.md', 'folder text']]),
-        coveredTools: [],
-      },
-    ],
+    [1, 2],
   );
 
-  ctx.writeDefinitions({ 'nixie.yaml': 'format: 4\n', 'persona.md': '# Persona\n' });
+  const importer = v1Definitions({ definitionsDir: null });
 
-  const imported = await ctx.importDefinitions(ctx.definitionsDir);
-  const host = await ctx.startSkills();
-  const restored = await host.assistant.call('skills.retire', { name: 'mulch', retired: false });
-  const listed = await host.assistant.call('skills.list', {});
+  const refusals = await importer.check(ctx.source);
+  const report = await importer.run(ctx.source, ctx.staged);
+  const mismatches = await importer.verify(ctx.source, ctx.staged);
 
-  const compostEvents = host.readSkillEvents('compost');
-
-  expect({ imported, restored, listed, compostEvents }).toStrictEqual({
-    imported: {
-      refusals: [],
-      report: {
-        counts: { writtenSkills: 1, retiredSkills: 1 },
-        excluded: [
-          {
-            table: 'prompt_approvals',
-            rows: 1,
-            reason: 'approved overrides v1 never exported, so never ran: session',
-          },
-          {
-            table: 'prompt_approvals',
-            rows: 1,
-            reason: 'approved overrides whose export closed without a merge, so never ran: persona',
-          },
-          {
-            table: 'skill_versions',
-            rows: 2,
-            reason:
-              'the files of every skill v1 saw; a written skill in force or retired is imported with its own files',
-          },
-          {
-            table: 'definition_seeds',
-            rows: 1,
-            reason: 'v1 reads of the definitions folder, which v2 reads as it is',
-          },
-          {
-            table: 'prompt_exports',
-            rows: 1,
-            reason: 'the Git export of prompt overrides, which v2 does not run',
-          },
-        ],
-      },
-      mismatches: [],
-    },
-    restored: { kind: 'done', value: { kind: 'restored', name: 'mulch' } },
-    listed: {
-      kind: 'done',
-      value: {
-        skills: [
-          {
-            name: 'compost',
-            description: 'Turns the heap.',
-            version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
-            coveredTools: [],
-            body: 'Turn it weekly.\n',
-            files: [],
-          },
-          {
-            name: 'mulch',
-            description: 'Covers the beds.',
-            version: 'f57efd656649bbe7eff7c86beb4596ba027ea4a43389667c6b5f2c9a3877673f',
-            coveredTools: [],
-            body: 'Spread it in autumn.\n',
-            files: [],
-          },
-        ],
-      },
-    },
-    compostEvents: [
-      {
-        kind: 'skills.written',
-        references: [
-          {
-            role: 'copied-from',
-            target: { type: 'event', id: '00000000-0000-4000-8000-000000000001' },
-          },
-          {
-            role: 'copied-from',
-            target: { type: 'event', id: '00000000-0000-4000-8000-000000000002' },
-          },
-        ],
-      },
-    ],
+  expect({ refusals, counts: report.counts, mismatches }).toStrictEqual({
+    refusals: [],
+    counts: { writtenSkills: 1, retiredSkills: 1 },
+    mismatches: [],
   });
 });
 
+test('it reports each planned written skill the staged store lacks', async () => {
+  const ctx = await setupTest(
+    {
+      writtenSkills: [
+        {
+          approvalID: 'approval-1',
+          proposalID: 'proposal-1',
+          name: 'compost',
+          skillHash: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+          state: 'in_force',
+          approvedAt: 1000,
+          updatedAt: 1000,
+          files: {
+            'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+          },
+        },
+      ],
+      promptApprovals: [],
+      seeds: [],
+    },
+    [],
+  );
+
+  const mismatches = await v1Definitions({ definitionsDir: null }).verify(ctx.source, ctx.staged);
+
+  expect(mismatches).toStrictEqual([
+    {
+      what: 'skill compost',
+      detail:
+        'expected version 6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1 active, found no row',
+    },
+  ]);
+});
+
 test('it refuses a written skill whose files no longer match its version, before any write', async () => {
-  const ctx = setupTest(
+  const ctx = await setupTest(
     {
       writtenSkills: [
         {
@@ -319,7 +321,6 @@ test('it refuses a written skill whose files no longer match its version, before
           },
         },
       ],
-      records: [],
       promptApprovals: [],
       seeds: [],
     },
@@ -337,55 +338,10 @@ test('it refuses a written skill whose files no longer match its version, before
   ]);
 });
 
-test('it refuses a definitions folder the owner changed after v1 last seeded it, before any write', async () => {
-  const ctx = setupTest(
-    {
-      writtenSkills: [],
-      records: [],
-      promptApprovals: [],
-      seeds: [
-        {
-          sourceKind: 'path',
-          revision: '1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207',
-          contentHash: '1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207',
-        },
-      ],
-    },
-    [],
-  );
-
-  ctx.writeDefinitions({
-    'nixie.yaml': 'format: 4\n',
-    'persona.md': '# Persona\nAnswer in one line.\n',
-  });
-
-  const refusals = await v1Definitions({ definitionsDir: ctx.definitionsDir }).check(ctx.source);
-
-  expect(refusals).toStrictEqual([
-    {
-      code: 'definitions-folder-differs',
-      detail: `v1 last ran the definitions of path revision 1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207, whose files hash to 1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207, but the definitions files in ${ctx.definitionsDir} hash to 7b1749f92bd7fe55ab98278e60c223b274a390774e6fa440644b87f08e6cd545. Put the folder back to that revision and import again, such as with git checkout 1005aa8b175865a5dd17a9babba6e01b1c085d629b56a9902e73feeff4733207 for a git source. To keep the changes, start v1 once on the changed folder so it seeds them, stop it, and import again.`,
-    },
-  ]);
-});
-
-test('it imports a v1 that never seeded definitions with no definitions folder', async () => {
-  const ctx = setupTest({ writtenSkills: [], records: [], promptApprovals: [], seeds: [] }, []);
-
-  const imported = await ctx.importDefinitions(null);
-
-  expect(imported).toStrictEqual({
-    refusals: [],
-    report: { counts: { writtenSkills: 0, retiredSkills: 0 }, excluded: [] },
-    mismatches: [],
-  });
-});
-
 test('it checks the definitions folder against the seed v1 ran last', async () => {
-  const ctx = setupTest(
+  const ctx = await setupTest(
     {
       writtenSkills: [],
-      records: [],
       promptApprovals: [],
       seeds: [
         {
@@ -408,4 +364,274 @@ test('it checks the definitions folder against the seed v1 ran last', async () =
   const refusals = await v1Definitions({ definitionsDir: ctx.definitionsDir }).check(ctx.source);
 
   expect(refusals).toStrictEqual([]);
+});
+
+test("it converts the owner's persona, session override and listed skill through v2's operations, and reports what v2 can't hold", async () => {
+  const ctx = await setupTest({ writtenSkills: [], promptApprovals: [], seeds: [] }, []);
+
+  ctx.writeDefinitions({
+    'nixie.yaml':
+      'format: 4\nskills: [garden, weather:forecast]\nprompts:\n  session:\n    output: prompts/output.md\n  compaction:\n    summary: prompts/summary.md\n',
+    'persona.md': 'You are Wren, a calm helper.\n',
+    'prompts/output.md': 'Reply to {{ owner.name }} in one short paragraph.\n',
+    'prompts/summary.md': 'Summarise briefly.\n',
+    'skills/garden/SKILL.md':
+      '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook.write, wallet.pay]\n---\nWater.\n',
+    'skills/orchard/SKILL.md': '---\nname: orchard\ndescription: Prunes trees.\n---\nPrune.\n',
+  });
+
+  const report = await v1Definitions({ definitionsDir: ctx.definitionsDir }).convert?.(
+    ctx.source,
+    ctx.session,
+  );
+
+  const listed = await ctx.owner.act('skills.list', {});
+
+  const rendered = ctx.instructing.renderSession({
+    owner: { name: 'Robin' },
+    places: { memory: false, reminders: false, skills: false, notebook: false, tasks: false },
+  });
+
+  expect({ report, listed, rendered }).toStrictEqual({
+    report: {
+      applied: [
+        { what: 'persona', detail: 'converted' },
+        { what: 'prompt session', detail: 'converted' },
+        { what: 'skill garden', detail: 'converted' },
+      ],
+      pending: [],
+      unrepresentable: [
+        { what: 'prompt compaction', detail: 'this release has no compaction prompt to override' },
+        {
+          what: 'skill weather:forecast',
+          detail: 'it came with a v1 feature, and this release has no such skill',
+        },
+        {
+          what: 'skill garden covered tool wallet.pay',
+          detail: 'this release has no tool for it, so the skill shows before no call of it',
+        },
+        {
+          what: 'skill orchard',
+          detail:
+            "v1 kept it out of the conversation's skills in nixie.yaml, and this release gives the assistant every skill of yours, so the import leaves it out",
+        },
+      ],
+    },
+    listed: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        skills: [
+          {
+            name: 'garden',
+            layer: 'owner',
+            description: 'Plans a bed.',
+            version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+            coveredTools: ['notebook_write'],
+            files: [],
+          },
+        ],
+      },
+      sources: [],
+    },
+    rendered: expect.stringMatching(
+      /^You are Wren, a calm helper\.\n\nReply to Robin in one short paragraph\./u,
+    ),
+  });
+});
+
+test('it reports a skill the skills feature refuses, by its v1 name', async () => {
+  const ctx = await setupTest({ writtenSkills: [], promptApprovals: [], seeds: [] }, []);
+
+  ctx.writeDefinitions({
+    'skills/garden/SKILL.md': '---\nname: orchard\ndescription: Plans a bed.\n---\nWater.\n',
+  });
+
+  const report = await v1Definitions({ definitionsDir: ctx.definitionsDir }).convert?.(
+    ctx.source,
+    ctx.session,
+  );
+
+  expect(report).toStrictEqual({
+    applied: [],
+    pending: [],
+    unrepresentable: [{ what: 'skill garden', detail: expect.stringMatching(/^refused: /u) }],
+  });
+});
+
+test.each([
+  ['imports when its accounts cover every row', 0, { kind: 'imported' }],
+  [
+    'refuses rows-unaccounted when an account drops one written skill',
+    1,
+    { kind: 'refused', code: 'rows-unaccounted' },
+  ],
+] as const)('it runs the whole import, which %s', async (_case, dropped, expected) => {
+  const ctx = await setupTest(
+    {
+      writtenSkills: [
+        {
+          approvalID: 'approval-1',
+          proposalID: 'proposal-1',
+          name: 'compost',
+          skillHash: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+          state: 'in_force',
+          approvedAt: 1000,
+          updatedAt: 1000,
+          files: {
+            'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+          },
+        },
+      ],
+      promptApprovals: [],
+      seeds: [],
+    },
+    [],
+  );
+
+  const importer = v1Definitions({ definitionsDir: null });
+
+  const outcome = await ctx.importWith({
+    ...importer,
+    run: async (source, target) => {
+      const report = await importer.run(source, target);
+
+      return {
+        ...report,
+        accounted: {
+          ...report.accounted,
+          written_skills: {
+            kind: 'rows',
+            imported: 1 - dropped,
+            skipped: 0,
+            pending: 0,
+            unrepresentable: 0,
+          },
+        },
+      };
+    },
+  });
+
+  expect(outcome).toMatchObject(expected);
+});
+
+test('it refuses a source whose written skill has no files row, in check and in the whole import', async () => {
+  const ctx = await setupTest(
+    {
+      writtenSkills: [
+        {
+          approvalID: 'approval-1',
+          proposalID: 'proposal-1',
+          name: 'compost',
+          skillHash: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+          state: 'in_force',
+          approvedAt: 1000,
+          updatedAt: 1000,
+          files: null,
+        },
+      ],
+      promptApprovals: [],
+      seeds: [],
+    },
+    [],
+  );
+
+  const importer = v1Definitions({ definitionsDir: null });
+
+  const refusals = await importer.check(ctx.source);
+  const outcome = await ctx.importWith(importer);
+
+  expect({ refusals, outcome }).toStrictEqual({
+    refusals: [
+      {
+        code: 'source-damaged',
+        detail:
+          'v1 holds no files for a version of the written skill compost. Restore the v1 data from a backup taken by v1, and import again.',
+      },
+    ],
+    outcome: expect.objectContaining({
+      kind: 'refused',
+      refusals: [expect.objectContaining({ code: 'source-damaged' })],
+    }),
+  });
+});
+
+test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name", async () => {
+  const definitions = {
+    'nixie.yaml': 'format: 4\n',
+    'skills/compost/SKILL.md':
+      '---\nname: compost\ndescription: Turns the heap from the folder.\n---\nTurn it monthly.\n',
+  };
+
+  const contentHash = buildV1ContentHash(
+    new Map(
+      Object.entries(definitions).map(([path, text]) => [path, new TextEncoder().encode(text)]),
+    ),
+  );
+
+  const ctx = await setupTest(
+    {
+      writtenSkills: [
+        {
+          approvalID: 'approval-1',
+          proposalID: 'proposal-1',
+          name: 'compost',
+          skillHash: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+          state: 'in_force',
+          approvedAt: 1000,
+          updatedAt: 1000,
+          files: {
+            'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+          },
+        },
+      ],
+      promptApprovals: [],
+      seeds: [{ sourceKind: 'path', revision: contentHash, contentHash }],
+    },
+    [],
+  );
+
+  ctx.writeDefinitions(definitions);
+
+  const imported = await ctx.importOnKernel(v1Definitions({ definitionsDir: ctx.definitionsDir }));
+
+  expect({ kind: imported.outcome.kind, listed: imported.listed }).toStrictEqual({
+    kind: 'imported',
+    listed: {
+      owner: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: {
+          skills: [
+            {
+              name: 'compost',
+              layer: 'owner',
+              description: 'Turns the heap from the folder.',
+              version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+              coveredTools: [],
+              files: [],
+            },
+          ],
+        },
+        sources: [],
+      },
+      assistant: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: {
+          skills: [
+            {
+              name: 'compost',
+              layer: 'assistant',
+              description: 'Turns the heap.',
+              version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
+              coveredTools: [],
+              files: [],
+            },
+          ],
+        },
+        sources: [],
+      },
+    },
+  });
 });

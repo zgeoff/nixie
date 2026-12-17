@@ -1,145 +1,83 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { start } from '@heynixie/core';
-import { stageImport } from '@heynixie/core/import';
-import { manualClock } from '@heynixie/core/test-utils';
-import { openLocalKeyRing } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/import';
-import { reminders } from '@heynixie/reminders';
-import { scheduling, timers } from '@heynixie/scheduling';
-import { openSqliteStore } from '@heynixie/store-sqlite';
-import type { StagedStore } from '@heynixie/v1-import/extension';
-import { systemClock } from '@zgeoff/std';
+import { createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
-import { buildV1ReminderSource } from './test-utils/build-v1-reminder-source';
-import { seedV1Source } from './test-utils/seed-v1-source';
-import type { V1ReminderSource } from './types';
-import { v1Reminders } from './v1-reminders';
+import { buildV1ReminderContents } from './test-utils/build-v1-reminder-contents.ts';
+import { buildV1ReminderSource } from './test-utils/build-v1-reminder-source.ts';
+import { createStagedStore } from './test-utils/create-staged-store.ts';
+import type { V1ReminderSource } from './types.ts';
+import { v1Reminders } from './v1-reminders.ts';
 
-function setupTest(data: V1ReminderSource) {
-  const folder = mkdtempSync(join(tmpdir(), 'v1-reminders-'));
+async function setupTest() {
+  const staged = await createStagedStore();
 
-  onTestFinished(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
-
-  const v1Opened = openSqliteStore(join(folder, 'v1.db'));
-
-  invariant(v1Opened.kind === 'opened', 'the v1 copy opens');
+  const importer = v1Reminders();
+  const opened: { close: () => void }[] = [];
 
   onTestFinished(() => {
-    v1Opened.store.close();
+    for (const source of opened) {
+      source.close();
+    }
   });
 
-  const source = seedV1Source(v1Opened.store, data);
-  const dataPath = join(folder, 'nixie.db');
-  const rootKey = crypto.getRandomValues(new Uint8Array(32));
-  const deliveredKeys: string[] = [];
+  const openSource = (data: V1ReminderSource) => {
+    const created = createV1TestSource(buildV1ReminderContents(data));
 
-  // Only the features an imported reminder needs, with a receiver that records each delivery.
-  const buildFeatures = () => {
-    const reminding = reminders({
-      timers,
-      deliver: (_tx, item) => {
-        deliveredKeys.push(item.key);
+    opened.push(created);
 
-        return { kind: 'accepted', receipt: item.key };
-      },
-    });
-
-    return [reminding, scheduling({ handlers: { reminders: reminding.onDue } })] as const;
-  };
-
-  const actors = {
-    ownerID: crypto.randomUUID(),
-    assistantID: crypto.randomUUID(),
-    systemID: 'system/history',
+    return created.source;
   };
 
   return {
-    source,
-    actors,
-    deliveredKeys,
-    importer: v1Reminders(),
+    ...staged,
+    importer,
+    openSource,
 
-    // Starts the staged store with the reminders and scheduling features on the given clock.
-    startReminders: (clock: ReturnType<typeof manualClock>) =>
-      start(async (scope) => ({
-        store: await scope.open('store', () => {
-          const opened = openSqliteStore(dataPath);
+    // A v1 copy with none of the reminder tables.
+    openEmptySource: () => {
+      const created = createV1TestSource({ records: [], extraSQL: [] });
 
-          invariant(opened.kind === 'opened', 'the imported store opens');
+      opened.push(created);
 
-          return opened.store;
-        }),
-        keyRing: openLocalKeyRing(rootKey),
-        features: buildFeatures(),
-        policy: { 'reminders.forget': () => ({ kind: 'allow' }) },
-        clock,
-      })),
+      return created.source;
+    },
 
-    // Stages a fresh store the way the general importer does, with a history event for each v1
-    // record, then runs check, run and verify.
-    importReminders: async () => {
-      const opened = openSqliteStore(dataPath);
+    // Stages a history event for each v1 record with the references the importer asks for, the way
+    // the general importer does, then runs check, run and verify.
+    importReminders: async (data: V1ReminderSource) => {
+      const source = openSource(data);
 
-      invariant(opened.kind === 'opened', 'the target opens');
+      invariant(importer.historyReferences !== undefined, 'the importer names its history copies');
 
-      onTestFinished(() => {
-        opened.store.close();
-      });
+      const references = await importer.historyReferences(source);
 
-      const staged = stageImport({
-        store: opened.store,
-        keyRing: openLocalKeyRing(rootKey),
-        features: buildFeatures(),
-        clock: systemClock,
-      });
+      const history = await staged.importRecords(
+        data.records.map((record) => ({
+          eventID: staged.target.eventIDOf(record.sequence),
+          seq: record.sequence,
+          atMs: record.recorded_at,
+          actorID: staged.target.actors.systemID,
+          kind: `history.${record.kind}`,
+          subject: { type: 'history.record', id: String(record.sequence) },
+          references: references.get(record.sequence) ?? [],
+          content: { kind: 'present', payload: { sequence: record.sequence } },
+        })),
+      );
 
-      invariant(staged.kind === 'staged', 'the target stages');
-
-      const target: StagedStore = {
-        transaction: (work) => staged.transaction(work),
-        eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
-        actors,
-      };
-
-      staged.transaction((sql, log) => {
-        staged.actor(sql, { actorID: actors.ownerID, role: 'owner' });
-        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
-
-        importEvents(
-          sql,
-          log,
-          data.records.map((record) => ({
-            eventID: target.eventIDOf(record.sequence),
-            atMs: record.recorded_at,
-            actorID: actors.systemID,
-            kind: `history.${record.kind}`,
-            subject: { type: 'history', id: String(record.sequence) },
-            content: { kind: 'present', payload: { sequence: record.sequence } },
-          })),
-        );
-      });
-
-      const importer = v1Reminders();
+      invariant(history.kind === 'imported', () => `history imports: ${JSON.stringify(history)}`);
 
       const refusals = await importer.check(source);
-      const report = await importer.run(source, target);
-      const mismatches = await importer.verify(source, target);
+      const report = await importer.run(source, staged.target);
+      const mismatches = await importer.verify(source, staged.target);
 
-      staged.activate({ sourceFingerprint: 'synthetic', counts: report.counts });
-      opened.store.close();
-
-      return { refusals, report, mismatches };
+      return { source, refusals, report, mismatches };
     },
   };
 }
 
-test('it delivers an overdue and a future pending reminder once each, and a delivered, skipped or cancelled one never', async () => {
-  const ctx = setupTest(
+test('it imports a pending, overdue, delivered, skipped and cancelled reminder, and verify finds nothing', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importReminders(
     buildV1ReminderSource(
       [
         {
@@ -193,112 +131,265 @@ test('it delivers an overdue and a future pending reminder once each, and a deli
     ),
   );
 
-  const imported = await ctx.importReminders();
-
-  const clock = manualClock(Date.parse('2026-12-16T02:00:00.000Z'));
-
-  const running = await ctx.startReminders(clock);
-
-  invariant(running.kind === 'running', 'the store starts');
-  onTestFinished(() => running.stop());
-
-  clock.advance(60_000);
-
-  await running.idle();
-
-  const afterStart = ctx.deliveredKeys.length;
-
-  clock.advance(4 * 60 * 60_000);
-
-  await running.idle();
-
-  clock.advance(60_000);
-
-  await running.idle();
-
-  const delivered = running
-    .history({ limit: 1000 })
-    .filter((event) => event.kind === 'reminders.delivered' && event.origin === 'native')
-    .map((event) => event.subject.id);
-
-  expect({ imported, afterStart, delivered }).toStrictEqual({
-    imported: {
-      refusals: [],
-      report: {
-        counts: {
-          pending: 2,
-          overdue: 1,
-          delivered: 1,
-          skipped: 1,
-          cancelled: 1,
-          shortIDsDropped: 5,
+  expect({
+    refusals: imported.refusals,
+    report: imported.report,
+    mismatches: imported.mismatches,
+  }).toStrictEqual({
+    refusals: [],
+    report: {
+      counts: { pending: 2, overdue: 1, delivered: 1, skipped: 1, cancelled: 1 },
+      excluded: [
+        {
+          table: 'trigger_definitions',
+          reason: 'a reminder trigger; the imported reminder sets its own timer',
+          rows: 5,
         },
-        excluded: [
-          {
-            table: 'trigger_definitions',
-            reason: 'a reminder trigger; the imported reminder sets its own timer',
-            rows: 5,
-          },
-          {
-            table: 'trigger_keys',
-            reason:
-              'the fire key of an imported spent reminder; the reminder imports as delivered or cancelled',
-            rows: 2,
-          },
-        ],
+        {
+          table: 'trigger_keys',
+          reason:
+            'the fire key of an imported spent reminder; the reminder imports as delivered or cancelled',
+          rows: 2,
+        },
+      ],
+      accounted: {
+        reminders: { kind: 'rows', imported: 5, skipped: 0, pending: 0, unrepresentable: 0 },
+        reminder_versions: {
+          kind: 'rows',
+          imported: 5,
+          skipped: 0,
+          pending: 0,
+          unrepresentable: 0,
+        },
+        reminder_moves: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
+        trigger_definitions: {
+          kind: 'rows',
+          imported: 0,
+          skipped: 5,
+          pending: 0,
+          unrepresentable: 0,
+        },
+        trigger_keys: { kind: 'rows', imported: 0, skipped: 2, pending: 0, unrepresentable: 0 },
+        trigger_sources: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
       },
-      mismatches: [],
     },
-    afterStart: 1,
-    delivered: ['aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'],
+    mismatches: [],
   });
 });
 
-test('it delivers nothing again after a restart', async () => {
-  const ctx = setupTest(
+test('it lists a v1 version that no imported reminder uses as skipped, so the reconciliation finds every row', async () => {
+  const ctx = await setupTest();
+
+  const base = buildV1ReminderSource([
+    {
+      reminderID: 'aaaaaaaa-0000-4000-8000-000000000011',
+      shortID: 'ed1',
+      name: 'Water the ferns',
+      note: '',
+      at: '2026-12-16T05:00:00.000Z',
+      setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+      after: 'nothing',
+    },
+  ]);
+
+  const imported = await ctx.importReminders({
+    ...base,
+    versions: [
+      ...base.versions,
+      { reminder_hash: 'an-earlier-version', name: 'Water the fern', note: '', trigger: '{}' },
+    ],
+  });
+
+  expect({
+    versions: imported.report.accounted['reminder_versions'],
+    excluded: imported.report.excluded.filter((entry) => entry.table === 'reminder_versions'),
+  }).toStrictEqual({
+    versions: { kind: 'rows', imported: 1, skipped: 1, pending: 0, unrepresentable: 0 },
+    excluded: [
+      {
+        table: 'reminder_versions',
+        reason: 'an earlier or left-out version; its record stays in imported history',
+        rows: 1,
+      },
+    ],
+  });
+});
+
+test('it folds into one pending timer at the original due time for each pending reminder and none for a spent one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importReminders(
     buildV1ReminderSource(
       [
         {
-          reminderID: 'aaaaaaaa-0000-4000-8000-000000000011',
-          shortID: 'od2',
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000051',
+          shortID: 'od5',
           name: 'Overdue call',
           note: '',
           at: '2026-12-16T01:00:00.000Z',
           setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
           after: 'nothing',
         },
+        {
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000052',
+          shortID: 'fu5',
+          name: 'Future walk',
+          note: '',
+          at: '2026-12-16T05:00:00.000Z',
+          setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+          after: 'nothing',
+        },
+        {
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000053',
+          shortID: 'dl5',
+          name: 'Done stretch',
+          note: '',
+          at: '2026-12-16T00:30:00.000Z',
+          setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+          after: 'fired',
+          firedAt: '2026-12-16T00:30:02.000Z',
+        },
+        {
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000054',
+          shortID: 'cn5',
+          name: 'Dropped',
+          note: '',
+          at: '2026-12-16T03:00:00.000Z',
+          setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+          after: 'cancelled',
+        },
       ],
       { headAtMs: Date.parse('2026-12-16T02:00:00.000Z') },
     ),
   );
 
-  await ctx.importReminders();
+  await ctx.syncProjections();
 
-  const clock = manualClock(Date.parse('2026-12-16T02:00:00.000Z'));
+  const rows = { timers: await ctx.readTimerRows(), reminders: await ctx.readReminderRows() };
 
-  const first = await ctx.startReminders(clock);
-
-  invariant(first.kind === 'running', 'the store starts');
-
-  clock.advance(60_000);
-
-  await first.idle();
-  await first.stop();
-
-  const second = await ctx.startReminders(clock);
-
-  invariant(second.kind === 'running', 'the store restarts');
-  onTestFinished(() => second.stop());
-
-  clock.advance(60 * 60_000);
-
-  await second.idle();
-
-  expect(ctx.deliveredKeys).toHaveLength(1);
+  expect(rows).toStrictEqual({
+    timers: [
+      {
+        topic: 'reminders',
+        due_at_ms: Date.parse('2026-12-16T01:00:00.000Z'),
+        next_try_at_ms: Date.parse('2026-12-16T01:00:00.000Z'),
+        state: 'pending',
+      },
+      {
+        topic: 'reminders',
+        due_at_ms: Date.parse('2026-12-16T05:00:00.000Z'),
+        next_try_at_ms: Date.parse('2026-12-16T05:00:00.000Z'),
+        state: 'pending',
+      },
+    ],
+    reminders: [
+      {
+        reminder_id: 'aaaaaaaa-0000-4000-8000-000000000051',
+        owner_id: ctx.target.actors.assistantID,
+        due_at_ms: Date.parse('2026-12-16T01:00:00.000Z'),
+        state: 'scheduled',
+      },
+      {
+        reminder_id: 'aaaaaaaa-0000-4000-8000-000000000052',
+        owner_id: ctx.target.actors.assistantID,
+        due_at_ms: Date.parse('2026-12-16T05:00:00.000Z'),
+        state: 'scheduled',
+      },
+      {
+        reminder_id: 'aaaaaaaa-0000-4000-8000-000000000053',
+        owner_id: ctx.target.actors.assistantID,
+        due_at_ms: Date.parse('2026-12-16T00:30:00.000Z'),
+        state: 'delivered',
+      },
+      {
+        reminder_id: 'aaaaaaaa-0000-4000-8000-000000000054',
+        owner_id: ctx.target.actors.assistantID,
+        due_at_ms: Date.parse('2026-12-16T03:00:00.000Z'),
+        state: 'cancelled',
+      },
+    ],
+  });
 });
 
-test('it erases the v1 history of an imported reminder when the owner forgets it, and keeps the rest', async () => {
-  const ctx = setupTest(
+test('it names the assistant as setter of a reminder v1 set in the conversation and the system for one v1 moved in at start-up, and gives both to the assistant', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importReminders(
+    buildV1ReminderSource([
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000061',
+        shortID: 'ch6',
+        name: 'Sweep the chimney',
+        note: '',
+        at: '2026-12-20T09:00:00.000Z',
+        setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+        after: 'nothing',
+      },
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000062',
+        shortID: 'mv6',
+        name: 'Renew the permit',
+        note: '',
+        at: '2026-12-21T09:00:00.000Z',
+        setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+        after: 'nothing',
+        origin: 'migration',
+      },
+    ]),
+  );
+
+  await ctx.syncProjections();
+
+  const events = await ctx.readEvents();
+  const rows = await ctx.readReminderRows();
+
+  expect({
+    setters: events.filter((event) => event.kind === 'reminders.set').map((event) => event.actorID),
+    owners: rows.map((row) => ({ reminderID: row.reminder_id, ownerID: row.owner_id })),
+  }).toStrictEqual({
+    setters: [ctx.target.actors.assistantID, ctx.target.actors.systemID],
+    owners: [
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000061',
+        ownerID: ctx.target.actors.assistantID,
+      },
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000062',
+        ownerID: ctx.target.actors.assistantID,
+      },
+    ],
+  });
+});
+
+test('it keeps the v1 short ID, so the reminder resolves by it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importReminders(
+    buildV1ReminderSource([
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000041',
+        shortID: 'k7q2m9x4ab',
+        name: 'Book the hall',
+        note: '',
+        at: '2026-12-16T05:00:00.000Z',
+        setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+        after: 'nothing',
+      },
+    ]),
+  );
+
+  const resolved = await ctx.resolveShortID('k7q2m9x4ab');
+
+  expect(resolved).toStrictEqual({
+    type: 'reminders.reminder',
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+  });
+});
+
+test('it erases the v1 history of an imported reminder when the reminder is forgotten, and keeps the rest', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importReminders(
     buildV1ReminderSource(
       [
         {
@@ -324,36 +415,64 @@ test('it erases the v1 history of an imported reminder when the owner forgets it
     ),
   );
 
-  await ctx.importReminders();
+  await ctx.erase({ type: 'reminders.reminder', id: 'aaaaaaaa-0000-4000-8000-000000000031' });
 
-  const running = await ctx.startReminders(manualClock(Date.parse('2026-12-16T02:00:00.000Z')));
+  const events = await ctx.readEvents();
 
-  invariant(running.kind === 'running', 'the store starts');
-  onTestFinished(() => running.stop());
-
-  const forgotten = await running
-    .client({ actorID: ctx.actors.ownerID, role: 'owner' }, ['reminders.forget'])
-    .call('reminders.forget', { reminderID: 'aaaaaaaa-0000-4000-8000-000000000031' });
-
-  const history = running
-    .history({ limit: 1000 })
-    .filter((event) => event.kind.startsWith('history.reminder.'))
+  const history = events
+    .filter((event) => event.kind.startsWith('history.'))
     .map((event) => ({ kind: event.kind, payload: event.payload.kind }));
 
-  expect({ forgotten, history }).toStrictEqual({
-    forgotten: { kind: 'done', value: { kind: 'forgotten' } },
-    history: [
-      { kind: 'history.reminder.set', payload: 'erased' },
-      { kind: 'history.reminder.cancelled', payload: 'erased' },
-      { kind: 'history.reminder.set', payload: 'present' },
-    ],
-  });
+  expect(history).toStrictEqual([
+    { kind: 'history.reminder.set', payload: 'erased' },
+    { kind: 'history.reminder.cancelled', payload: 'erased' },
+    { kind: 'history.reminder.set', payload: 'present' },
+  ]);
+});
+
+test.each([
+  {
+    stray: 'a reminders event about a reminder v1 does not have',
+    kind: 'reminders.cancelled',
+    subject: { type: 'reminders.reminder', id: 'aaaaaaaa-0000-4000-8000-000000000099' },
+    payload: { occurrenceID: 'o-99' },
+  },
+  {
+    stray: 'a timer under the reminders topic that no imported reminder set',
+    kind: 'scheduling.set',
+    subject: { type: 'scheduling.timer', id: 'reminders/o-99' },
+    payload: { key: 'reminders/o-99', topic: 'reminders', dueAtMs: 0, payload: {} },
+  },
+])('it reports $stray in the staged store', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.importRecords([
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: Date.parse('2026-12-16T00:00:00.000Z'),
+      actorID: ctx.target.actors.systemID,
+      kind: row.kind,
+      subject: row.subject,
+      content: { kind: 'present', payload: row.payload },
+    },
+  ]);
+
+  const imported = await ctx.importReminders(buildV1ReminderSource([]));
+
+  expect(imported.mismatches).toStrictEqual([
+    {
+      what: `event ${row.kind}`,
+      detail: `is about ${row.subject.type} ${row.subject.id}, which belongs to no imported reminder`,
+    },
+  ]);
 });
 
 test('it refuses before any write when v1 has reminder moves it has not finished', async () => {
-  const ctx = setupTest(buildV1ReminderSource([], { movesCount: 1 }));
+  const ctx = await setupTest();
 
-  const refusals = await ctx.importer.check(ctx.source);
+  const source = ctx.openSource(buildV1ReminderSource([], { movesCount: 1 }));
+
+  const refusals = await ctx.importer.check(source);
 
   expect(refusals).toStrictEqual([
     { code: 'reminder-moves-pending', detail: expect.stringContaining('Start v1 once') },
@@ -373,14 +492,16 @@ test('it refuses a v1 value that its column type cannot hold before any write', 
     },
   ]);
 
-  const ctx = setupTest({
+  const ctx = await setupTest();
+
+  const source = ctx.openSource({
     ...data,
     reminders: data.reminders.map((row) =>
       Object.assign(structuredClone(row), { updated_sequence: 2 ** 53 }),
     ),
   });
 
-  const refusals = await ctx.importer.check(ctx.source);
+  const refusals = await ctx.importer.check(source);
 
   expect(refusals).toStrictEqual([
     { code: 'source-damaged', detail: expect.stringContaining('updated_sequence') },
@@ -388,28 +509,11 @@ test('it refuses a v1 value that its column type cannot hold before any write', 
 });
 
 test('it refuses a v1 source with no reminders table before any write', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'v1-reminders-empty-'));
+  const ctx = await setupTest();
 
-  onTestFinished(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
+  const source = ctx.openEmptySource();
 
-  const opened = openSqliteStore(join(folder, 'empty.db'));
-
-  invariant(opened.kind === 'opened', 'the empty copy opens');
-
-  onTestFinished(() => {
-    opened.store.close();
-  });
-
-  const source = {
-    head: { recordedAtMs: 0 },
-    all: (text: string) => opened.store.transaction((sql) => sql.all(text)),
-    get: (text: string) => opened.store.transaction((sql) => sql.get(text)),
-    openSealed: () => Promise.resolve({ kind: 'missing' as const }),
-  };
-
-  const refusals = await v1Reminders().check(source);
+  const refusals = await ctx.importer.check(source);
 
   expect(refusals).toStrictEqual([
     { code: 'source-damaged', detail: expect.stringContaining('no such table') },

@@ -146,21 +146,21 @@ async function writeAnswer(frame: RequestFrame, plan: AnswerPlan): Promise<void>
     const detail = `the guest failed: ${error instanceof Error ? error.message : String(error)}`;
 
     await plan.writer.write(
-      pickSafeFrame({ kind: 'failed', error: 'unknown', detail, request: frame.request }),
+      pickSafeFrame({ kind: 'failed', error: 'guest', detail, request: frame.request }),
     );
   }
 }
 
-// No single frame that holds the stand-in, or that the host would refuse, leaves the guest, so an
-// API that echoes the stand-in gets a fixed failure. A stand-in split across two deltas still goes
-// out; the stand-in is public, so nothing secret leaks.
+// No frame that holds the stand-in or that the host would refuse leaves the guest. A failure the API
+// sent keeps its kind, so an auth failure still waits for the owner. A stand-in split across two
+// deltas still goes out; the stand-in is public, so nothing secret leaks.
 function pickSafeFrame(frame: GuestFrame): GuestFrame {
   const text = JSON.stringify(frame);
 
   if (text.includes(CREDENTIAL_STAND_IN)) {
     return {
       kind: 'failed',
-      error: 'unknown',
+      error: frame.kind === 'failed' ? frame.error : 'guest',
       detail: 'the guest held back an answer that holds the stand-in credential',
       request: frame.request,
     };
@@ -169,7 +169,7 @@ function pickSafeFrame(frame: GuestFrame): GuestFrame {
   if (parseGuestFrame(JSON.parse(text)) === null) {
     return {
       kind: 'failed',
-      error: 'unknown',
+      error: 'guest',
       detail: 'the guest built an answer the host would refuse',
       request: frame.request,
     };

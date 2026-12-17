@@ -1,0 +1,62 @@
+import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { runAct } from '../../system/act/run-act.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+
+export interface RunForgetOfferProps {
+  readonly run: string;
+  readonly onClosed: () => void;
+}
+
+const offer = css({
+  alignItems: 'baseline',
+  display: 'flex',
+  flexWrap: 'wrap',
+  fontSize: 'sm',
+  gap: '2',
+  marginTop: '1',
+});
+
+// After the owner forgets a message a code run sent, the offer to forget the run as well: its
+// output, its files and every other message that sent one.
+export function RunForgetOffer(props: RunForgetOfferProps): ReactNode {
+  const nixie = useNixieClient();
+
+  const forget = useMutation({
+    mutationFn: () => runAct(nixie, 'code.forget', { run: props.run }),
+  });
+
+  if (forget.isSuccess) {
+    return (
+      <p className={offer} role="status">
+        The code run is forgotten, with its output and files.
+      </p>
+    );
+  }
+
+  return (
+    <div aria-label="Forget the code run" className={offer} role="group">
+      <span>
+        A code run sent this message. Forget the run as well? Its output, its files and every
+        message that sent one go for good.
+      </span>
+      <button
+        disabled={forget.isPending}
+        onClick={() => {
+          forget.mutate();
+        }}
+        type="button"
+      >
+        Forget the code run
+      </button>
+      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
+        Keep the run
+      </button>
+      {forget.isError ? (
+        <p role="alert">The forget did not finish. {describeCallError(forget.error)}</p>
+      ) : null}
+    </div>
+  );
+}

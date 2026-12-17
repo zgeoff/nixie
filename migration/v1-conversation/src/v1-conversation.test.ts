@@ -1,19 +1,30 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { conversation } from '@heynixie/conversation';
-import { start } from '@heynixie/core';
-import type { Actor } from '@heynixie/core';
-import { stageImport } from '@heynixie/core/import';
-import { manualClock } from '@heynixie/core/test-utils';
+import { CONTEXT_IMPORTED_KIND, conversation } from '@heynixie/conversation';
 import type { JsonObject, Reference } from '@heynixie/events';
-import { openLocalKeyRing } from '@heynixie/events';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import {
+  activateImport,
+  allowAll,
+  listOwnerSchemas,
+  stageImport,
+  startHost,
+} from '@heynixie/kernel';
+import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { runImport } from '@heynixie/v1-import';
 import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
-import { systemClock } from '@zgeoff/std';
+import {
+  buildV1Record,
+  createKernelTestTarget,
+  createV1Source,
+  openTargetStore,
+} from '@heynixie/v1-import/test-utils';
+import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 import { v1Conversation } from './v1-conversation.ts';
 
@@ -23,40 +34,58 @@ interface HistoryRecord {
   readonly actor: 'owner' | 'assistant' | 'system';
   readonly kind: string;
   readonly thread: string;
-
-  // The v1 sequence; the record's place in the list, from 1, when left out.
-  readonly sequence?: number;
   readonly references?: readonly Reference[];
   readonly content:
     | { readonly kind: 'present'; readonly payload: JsonObject }
-    | { readonly kind: 'erased'; readonly erasedAtMs: number };
+    | { readonly kind: 'erased'; readonly erasedAtMs: number }
+    | { readonly kind: 'gone'; readonly keyGone: 'lost' | 'discarded' };
 }
 
-function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'v1-conversation-'));
+async function setupTest() {
+  const store = await createTestStore(listOwnerSchemas([conversation().feature]));
 
-  onTestFinished(() => {
-    rmSync(folder, { recursive: true, force: true });
+  const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
+
+  const log = openEventLog({
+    keyRing,
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [],
+    inMemory: [],
   });
 
-  const dataPath = join(folder, 'nixie.db');
-  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const ids = createTestIDs();
+  const clock = manualClock(1_800_000_000_000);
+  const owner = { role: 'owner', id: 'owner-1', label: 'Owner' };
 
-  const actors = {
-    ownerID: crypto.randomUUID(),
-    assistantID: crypto.randomUUID(),
-    systemID: 'system/history',
+  const assistant = {
+    role: 'assistant',
+    id: 'assistant-1',
+    label: 'Assistant',
   };
 
-  const owner: Actor = { actorID: actors.ownerID, role: 'owner' };
-
-  const openStore = () => {
-    const opened = openSqliteStore(dataPath);
-
-    invariant(opened.kind === 'opened', 'the store opens');
-
-    return opened.store;
+  const plan = {
+    store: { ...store, close: () => Promise.resolve() },
+    keyRing,
+    clock,
+    ids,
+    features: [conversation().feature],
+    policy: allowAll,
+    policyTimeoutMs: 5000,
+    actors: [
+      { role: 'owner', label: 'Owner' },
+      { role: 'assistant', label: 'Assistant' },
+    ],
+    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    coreSubjects: [],
+    bind: () => {},
   };
+
+  // Stages the store as the import does, so the first start finds an imported installation.
+  const staged = await stageImport(plan, [owner, assistant]);
+
+  invariant(staged.kind === 'staged', `the store stages: ${JSON.stringify(staged)}`);
+
+  const actorIDs = { owner: owner.id, assistant: assistant.id, system: 'system/history' };
 
   const source: V1Source = {
     head: { recordedAtMs: 0 },
@@ -71,115 +100,185 @@ function setupTest() {
     },
   };
 
-  const actorIDs = {
-    owner: actors.ownerID,
-    assistant: actors.assistantID,
-    system: actors.systemID,
+  const target: StagedStore = {
+    write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
+    read: (work) => store.withReadTransaction((tx) => work(tx, log)),
+    eventIDOf: () => {
+      throw new Error('the conversation importer names no v1 sequence');
+    },
+    actors: { ownerID: owner.id, assistantID: assistant.id, systemID: actorIDs.system },
   };
 
   return {
-    // Stages a fresh store, writes each record as the general importer writes v1 history, then
-    // runs the conversation importer's run and verify and activates the store.
-    importV1: async (records: readonly HistoryRecord[]) => {
-      const store = openStore();
+    owner,
+
+    // Imports a stopped synthetic v1 source through the general importer and the real kernel, with
+    // this importer only, then starts the store and reads the conversation as its owner.
+    importV1Source: async (extraSealedRecords: readonly V1SealedRecord[] = []) => {
+      const folder = mkdtempSync(join(tmpdir(), 'v1-conversation-import-'));
 
       onTestFinished(() => {
-        store.close();
+        rmSync(folder, { recursive: true, force: true });
       });
 
-      const staged = stageImport({
-        store,
-        keyRing: openLocalKeyRing(rootKey),
-        features: [conversation()],
-        clock: systemClock,
+      const files = await createV1Source(folder, {
+        deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+        withErasure: true,
+        extraSealedRecords: [
+          {
+            record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+            keyID: '5a7c1e93-2b4d-4f68-9e0a-3c8d1b6f2e47',
+            content: '{"text":"SYNTH-reply"}',
+          },
+          {
+            record: buildV1Record({
+              sequence: 7,
+              kind: 'task_message',
+              payload: '{"kind":"message"}',
+            }),
+            keyID: '9e2b4c71-6d3a-4b85-a1f0-7c5e2d9b8a36',
+            content: '{"body":"SYNTH-task-note"}',
+          },
+          ...extraSealedRecords,
+        ],
       });
 
-      invariant(staged.kind === 'staged', 'the target stages');
+      const targetKeyFile = join(folder, 'root.key');
 
-      staged.transaction((sql, log) => {
-        staged.actor(sql, owner);
-        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
+      mkdirSync(join(folder, 'v2'));
+      writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
-        const imported = importEvents(
-          sql,
+      const kernel = createKernelTestTarget({ features: [conversation().feature] });
+      const targetPath = join(folder, 'v2', 'nixie.db');
+
+      const outcome = await runImport(
+        { ...files, targetPath, targetKeyFile },
+        [v1Conversation()],
+        kernel.target,
+      );
+
+      const opened = await openTargetStore(targetPath);
+
+      invariant(opened.kind === 'opened', 'the imported store opens');
+
+      const imported = opened.store;
+
+      const importedPlan = kernel.buildHostPlan(
+        { ...imported, close: () => Promise.resolve() },
+        openLocalKeyRing(new Uint8Array(32).fill(3)),
+      );
+
+      const started = await startHost(importedPlan);
+
+      invariant(
+        started.kind === 'started',
+        `the imported store starts: ${JSON.stringify(started)}`,
+      );
+
+      onTestFinished(async () => {
+        await started.host.stop();
+        await imported.close();
+      });
+
+      const importedOwner = started.host.actors.get('owner');
+      const importedAssistant = started.host.actors.get('assistant');
+
+      invariant(importedOwner !== undefined && importedAssistant !== undefined, 'both actors kept');
+
+      const read = await started.host
+        .capability(importedOwner, ['conversation.read'])
+        .actUnchecked('conversation.read', { limit: 50 });
+
+      return { outcome, read, ownerID: importedOwner.id, assistantID: importedAssistant.id };
+    },
+
+    // Writes each record as the general importer writes v1 history, runs the conversation importer's
+    // run and verify, and activates the import, as its last step does.
+    importV1: async (records: readonly HistoryRecord[]) => {
+      await store.withWriteTransaction(async (tx) => {
+        await log.bindKeyRing(tx);
+
+        const imported = await importEvents(
+          tx,
           log,
           records.map((record, index) => ({
             eventID: record.eventID,
-            open: { v1: { sequence: record.sequence ?? index + 1, kind: record.kind } },
+            seq: index + 1,
+            clear: {
+              v1: {
+                sequence: index + 1,
+                kind: record.kind,
+                ...(record.content.kind === 'gone' ? { keyGone: record.content.keyGone } : {}),
+              },
+            },
             atMs: record.atMs,
             actorID: actorIDs[record.actor],
             kind: record.kind.startsWith('memory.') ? record.kind : `history.${record.kind}`,
-            subject: { type: 'thread', id: record.thread },
+            subject: record.kind.startsWith('memory.')
+              ? { type: 'memory.item', id: record.thread }
+              : { type: 'history.thread', id: record.thread },
             references: record.references ?? [],
-            content: record.content,
+            content:
+              record.content.kind === 'gone'
+                ? { kind: 'erased' as const, erasedAtMs: null }
+                : record.content,
           })),
         );
 
-        invariant(imported.kind === 'imported', 'the history imports');
+        invariant(imported.kind === 'imported', `the history imports: ${JSON.stringify(imported)}`);
       });
-
-      const target: StagedStore = {
-        transaction: (work) => staged.transaction(work),
-        eventIDOf: () => {
-          throw new Error('the conversation importer names no v1 sequence');
-        },
-        actors,
-      };
 
       const importer = v1Conversation();
 
       const report = await importer.run(source, target);
       const mismatches = await importer.verify(source, target);
 
-      staged.activate({ sourceFingerprint: 'synthetic', counts: report.counts });
-      store.close();
+      await activateImport(
+        { store, clock, actors: plan.actors },
+        { sourceFingerprint: 'synthetic', manifest: {} },
+      );
 
       return { report, mismatches };
     },
-    staleProjections: () => {
-      const store = openStore();
-
-      seedStaleProjections(store);
-
-      store.close();
-    },
+    staleProjections: () => seedStaleProjections(store),
     startHost: async () => {
-      const started = await start(async (scope) => ({
-        store: await scope.open('store', openStore),
-        keyRing: openLocalKeyRing(rootKey),
-        features: [conversation()],
-        policy: {
-          'conversation.post': () => ({ kind: 'allow' }) as const,
-          'conversation.read': () => ({ kind: 'allow' }) as const,
-          'conversation.forget': () => ({ kind: 'allow' }) as const,
-        },
-        clock: manualClock(1_800_000_000_000),
-      }));
+      const started = await startHost(plan);
 
-      invariant(started.kind === 'running', 'the imported store starts');
-      onTestFinished(() => started.stop());
+      invariant(
+        started.kind === 'started',
+        `the imported store starts: ${JSON.stringify(started)}`,
+      );
+
+      const host = started.host;
+
+      onTestFinished(() => host.stop());
 
       return {
-        stop: () => started.stop(),
-        client: started.client(owner, [
-          'conversation.post',
-          'conversation.read',
-          'conversation.forget',
-        ]),
+        stop: () => host.stop(),
+        readShortID: (messageID: string) =>
+          host.shortIDs.readShortID({ type: 'conversation.message', id: messageID }),
+        owner: host.capability(owner, ['conversation.read', 'conversation.forget']),
         readPayloadStates: () =>
-          new Map(
-            started
-              .history({ limit: 500 })
-              .map((event) => [event.eventID, event.payload.kind] as const),
-          ),
+          store.withReadTransaction(async (tx) => {
+            const events = await log.read(tx, { limit: 500 });
+
+            return new Map(events.map((event) => [event.eventID, event.payload.kind] as const));
+          }),
+        readContextCopies: () =>
+          store.withReadTransaction(async (tx) => {
+            const events = await log.read(tx, { limit: 500 });
+
+            const context = events.find((event) => event.kind === CONTEXT_IMPORTED_KIND);
+
+            return context?.references.map((reference) => reference.target.id) ?? [];
+          }),
       };
     },
-    actors,
   };
 }
 
-test('it imports the turns of the v1 conversation in order, with their authors and the turns v1 forgot', async () => {
-  const ctx = setupTest();
+test('it imports the turns of the v1 conversation in order, with their authors, short IDs and the turns v1 forgot', async () => {
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -203,6 +302,17 @@ test('it imports the turns of the v1 conversation in order, with their authors a
     },
     {
       eventID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b03',
+      atMs: 1_700_000_150_000,
+      actor: 'system',
+      kind: 'task_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: { fields: { body: 'The tide table is ready.' }, payload: { kind: 'note' } },
+      },
+    },
+    {
+      eventID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b04',
       atMs: 1_700_000_200_000,
       actor: 'owner',
       kind: 'owner_message',
@@ -212,37 +322,147 @@ test('it imports the turns of the v1 conversation in order, with their authors a
   ]);
 
   const host = await ctx.startHost();
-  const read = await host.client.call('conversation.read', {});
+  const read = await host.owner.act('conversation.read', {});
+
+  const shortIDs = await Promise.all(
+    ['01', '02', '03', '04'].map((end) =>
+      host.readShortID(`0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b${end}`),
+    ),
+  );
+
+  expect(shortIDs).toSatisfyAll(
+    (shortID) => typeof shortID === 'string' && /^m[0-9a-z]{4}$/u.test(shortID),
+  );
 
   expect(read).toStrictEqual({
     kind: 'done',
+    actionID: expect.any(String),
+    sources: expect.any(Array),
     value: [
       {
         messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b01',
         atMs: 1_700_000_000_000,
-        author: { kind: 'actor', actorID: ctx.actors.ownerID },
+        author: { kind: 'actor', actorID: 'owner-1' },
         state: 'present',
         text: 'Is the shed locked?',
       },
       {
         messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b02',
         atMs: 1_700_000_100_000,
-        author: { kind: 'actor', actorID: ctx.actors.assistantID },
+        author: { kind: 'actor', actorID: 'assistant-1' },
         state: 'present',
         text: 'Yes, since noon.',
       },
       {
         messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b03',
+        atMs: 1_700_000_150_000,
+        author: { kind: 'sender', sender: 'tasks' },
+        state: 'present',
+        text: 'The tide table is ready.',
+      },
+      {
+        messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b04',
         atMs: 1_700_000_200_000,
-        author: { kind: 'actor', actorID: ctx.actors.ownerID },
+        author: { kind: 'actor', actorID: 'owner-1' },
         state: 'forgotten',
       },
     ],
   });
 });
 
+test('it refuses a readable v1 message with no text as damage, and writes no message', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1([
+    {
+      eventID: '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d11',
+      atMs: 1_700_000_000_000,
+      actor: 'assistant',
+      kind: 'model.reply',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: {}, payload: {} } },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const read = await host.owner.act('conversation.read', {});
+
+  expect({ imported, read }).toStrictEqual({
+    imported: {
+      report: {
+        counts: {},
+        excluded: [],
+        accounted: {},
+        refusals: [
+          {
+            code: 'source-damaged',
+            detail:
+              'v1 record 1 (model.reply) has no text to import as a message. Restore the v1 data from a backup taken by v1, and import again.',
+          },
+        ],
+      },
+      mismatches: [
+        {
+          what: 'conversation history',
+          detail:
+            'v1 record 1 (model.reply) has no text to import as a message. Restore the v1 data from a backup taken by v1, and import again.',
+        },
+      ],
+    },
+    read: expect.objectContaining({ kind: 'done', value: [] }),
+  });
+});
+
+test('it counts a turn whose key v1 lost or discarded apart from a turn the owner forgot', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1([
+    {
+      eventID: '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d01',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: { kind: 'erased', erasedAtMs: 1_700_000_050_000 },
+    },
+    {
+      eventID: '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d02',
+      atMs: 1_700_000_100_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: { kind: 'gone', keyGone: 'lost' },
+    },
+    {
+      eventID: '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d03',
+      atMs: 1_700_000_200_000,
+      actor: 'assistant',
+      kind: 'model.reply',
+      thread: 'conversation',
+      content: { kind: 'gone', keyGone: 'discarded' },
+    },
+  ]);
+
+  expect(imported).toStrictEqual({
+    report: {
+      counts: {
+        'conversation.messages': 3,
+        'conversation.forgotten': 1,
+        'conversation.discarded': 1,
+        'conversation.lost': 1,
+        'conversation.contextRecords': 0,
+        'conversation.unseenAttachments': 0,
+      },
+      excluded: [],
+      accounted: {},
+      unseen: [],
+    },
+    mismatches: [],
+  });
+});
+
 test('it counts what it imported and verifies every message against its history', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   const imported = await ctx.importV1([
     {
@@ -268,16 +488,21 @@ test('it counts what it imported and verifies every message against its history'
       counts: {
         'conversation.messages': 1,
         'conversation.forgotten': 0,
+        'conversation.discarded': 0,
+        'conversation.lost': 0,
         'conversation.contextRecords': 1,
+        'conversation.unseenAttachments': 0,
       },
       excluded: [],
+      accounted: {},
+      unseen: [],
     },
     mismatches: [],
   });
 });
 
-test("it forgets an imported turn with its history record and its thread's transcripts and summaries, and nothing on another turn or thread", async () => {
-  const ctx = setupTest();
+test("it forgets an imported turn with its history record, and keeps the thread's transcripts, summaries and other turns", async () => {
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -330,27 +555,34 @@ test("it forgets an imported turn with its history record and its thread's trans
 
   const host = await ctx.startHost();
 
-  const forgotten = await host.client.call('conversation.forget', {
+  const forgotten = await host.owner.act('conversation.forget', {
     messageID: '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d02',
   });
 
-  const states = host.readPayloadStates();
+  const states = await host.readPayloadStates();
 
-  expect(forgotten).toStrictEqual({ kind: 'done', value: { kind: 'forgotten', sources: [] } });
-
-  expect(
-    [
+  expect({
+    forgotten,
+    states: [
       '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d01',
       '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d02',
       '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d03',
       '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d04',
       '2d6b4e3a-0c8f-4a5d-9b43-3e9f7a1c2d05',
     ].map((eventID) => states.get(eventID)),
-  ).toStrictEqual(['erased', 'erased', 'present', 'erased', 'present']);
+  }).toStrictEqual({
+    forgotten: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { kind: 'forgotten', sources: [] },
+    },
+    states: ['present', 'erased', 'present', 'present', 'present'],
+  });
 });
 
 test('it forgets the records of the report an imported turn delivered', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -393,11 +625,11 @@ test('it forgets the records of the report an imported turn delivered', async ()
 
   const host = await ctx.startHost();
 
-  await host.client.call('conversation.forget', {
+  await host.owner.act('conversation.forget', {
     messageID: '3e7c5f4b-1d9a-4b6e-8c54-4fa08b2d3e03',
   });
 
-  const states = host.readPayloadStates();
+  const states = await host.readPayloadStates();
 
   expect(
     [
@@ -409,7 +641,7 @@ test('it forgets the records of the report an imported turn delivered', async ()
 });
 
 test("it forgets another feature's imported copy that names the turn, and keeps that feature's other events", async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -449,11 +681,11 @@ test("it forgets another feature's imported copy that names the turn, and keeps 
 
   const host = await ctx.startHost();
 
-  await host.client.call('conversation.forget', {
+  await host.owner.act('conversation.forget', {
     messageID: '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f01',
   });
 
-  const states = host.readPayloadStates();
+  const states = await host.readPayloadStates();
 
   expect(
     ['4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f02', '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f03'].map(
@@ -463,7 +695,7 @@ test("it forgets another feature's imported copy that names the turn, and keeps 
 });
 
 test('it reads a forgotten imported turn the same after a projection rebuild', async () => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -486,29 +718,39 @@ test('it reads a forgotten imported turn the same after a projection rebuild', a
 
   const first = await ctx.startHost();
 
-  await first.client.call('conversation.forget', {
+  await first.owner.act('conversation.forget', {
     messageID: '5a9e7b6d-3f1c-4d8a-8e76-6bc2ad4f5a01',
   });
 
-  const live = await first.client.call('conversation.read', {});
+  const live = await first.owner.act('conversation.read', {});
 
   await first.stop();
-
-  ctx.staleProjections();
+  await ctx.staleProjections();
 
   const second = await ctx.startHost();
-  const rebuilt = await second.client.call('conversation.read', {});
+  const rebuilt = await second.owner.act('conversation.read', {});
 
-  expect(rebuilt).toStrictEqual(live);
+  expect({ ...rebuilt, actionID: 'any' }).toStrictEqual({ ...live, actionID: 'any' });
 });
 
-test("it forgets another feature's imported copy of the thread's context when the owner forgets any turn of it", async () => {
-  const ctx = setupTest();
+test("it keeps the thread's context and another feature's copy of it when the owner forgets a turn", async () => {
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
       eventID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01',
       atMs: 1_700_000_000_000,
+      actor: 'assistant',
+      kind: 'model.session_summarized',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: { fields: { summary: 'The cat eats at six.' }, payload: {} },
+      },
+    },
+    {
+      eventID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b02',
+      atMs: 1_700_000_050_000,
       actor: 'owner',
       kind: 'owner_message',
       thread: 'conversation',
@@ -518,7 +760,7 @@ test("it forgets another feature's imported copy of the thread's context when th
       },
     },
     {
-      eventID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b02',
+      eventID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b03',
       atMs: 1_700_000_100_000,
       actor: 'system',
       kind: 'memory.compacted',
@@ -532,15 +774,25 @@ test("it forgets another feature's imported copy of the thread's context when th
 
   const host = await ctx.startHost();
 
-  await host.client.call('conversation.forget', {
-    messageID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01',
+  await host.owner.act('conversation.forget', {
+    messageID: '6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b02',
   });
 
-  expect(host.readPayloadStates().get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b02')).toBe('erased');
+  const states = await host.readPayloadStates();
+
+  expect({
+    summary: states.get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01'),
+    copy: states.get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b03'),
+    contextCopies: await host.readContextCopies(),
+  }).toStrictEqual({
+    summary: 'present',
+    copy: 'present',
+    contextCopies: ['6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b01'],
+  });
 });
 
-test('it shows no reply that v1 voided, and erases that reply when the owner forgets a turn of its thread', async () => {
-  const ctx = setupTest();
+test('it shows no reply that v1 voided, and keeps that reply with the context when the owner forgets a turn', async () => {
+  const ctx = await setupTest();
 
   await ctx.importV1([
     {
@@ -573,19 +825,196 @@ test('it shows no reply that v1 voided, and erases that reply when the owner for
   ]);
 
   const host = await ctx.startHost();
-  const read = await host.client.call('conversation.read', {});
+  const read = await host.owner.act('conversation.read', {});
 
-  await host.client.call('conversation.forget', {
+  await host.owner.act('conversation.forget', {
     messageID: '7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01',
   });
 
   invariant(read.kind === 'done', 'the owner reads the conversation');
 
+  const states = await host.readPayloadStates();
+
   expect({
     readIDs: read.value.map((message) => message.messageID),
-    withdrawn: host.readPayloadStates().get('7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'),
+    voided: states.get('7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'),
+    contextCopies: await host.readContextCopies(),
   }).toStrictEqual({
     readIDs: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01'],
-    withdrawn: 'erased',
+    voided: 'present',
+    contextCopies: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'],
+  });
+});
+
+test('it imports the v1 conversation through the history writer onto the kernel, counting the forgotten turn', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.importV1Source();
+
+  expect(imported.outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      counts: {
+        'conversation.messages': 4,
+        'conversation.forgotten': 1,
+        'conversation.discarded': 0,
+        'conversation.lost': 0,
+      },
+      accounts: [],
+    },
+  });
+});
+
+test('it lets the owner read every imported turn after the first start, the forgotten one with no text, each by its imported author', async () => {
+  const ctx = await setupTest();
+  const after = await ctx.importV1Source();
+
+  expect(after.read).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        messageID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10',
+        author: { kind: 'actor', actorID: after.ownerID },
+        state: 'present',
+        text: 'SYNTH-alpha',
+      },
+      {
+        messageID: '0b5e8c27-3d41-4f7a-8e2c-91a4d6b3f058',
+        author: { kind: 'actor', actorID: after.ownerID },
+        state: 'forgotten',
+      },
+      {
+        messageID: '5a7c1e93-2b4d-4f68-9e0a-3c8d1b6f2e47',
+        author: { kind: 'actor', actorID: after.assistantID },
+        state: 'present',
+        text: 'SYNTH-reply',
+      },
+      {
+        messageID: '9e2b4c71-6d3a-4b85-a1f0-7c5e2d9b8a36',
+        author: { kind: 'sender', sender: 'tasks' },
+        state: 'present',
+        text: 'SYNTH-task-note',
+      },
+    ],
+  });
+});
+
+test('it imports a v1 owner message that holds only images as a blank message, and lists and counts each image as unseen in the manifest', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1Source([
+    {
+      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+      keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+      content: '{"text":""}',
+      attachments: [
+        new TextEncoder().encode('SYNTH-photo-bytes'),
+        new TextEncoder().encode('SYNTH-second-photo-bytes'),
+      ],
+    },
+  ]);
+
+  expect({ outcome: imported.outcome, read: imported.read }).toMatchObject({
+    outcome: {
+      kind: 'imported',
+      manifest: {
+        counts: { 'conversation.messages': 5, 'conversation.unseenAttachments': 3 },
+        unseen: [
+          {
+            importer: 'conversation',
+            what: 'v1 message 2',
+            detail:
+              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
+          },
+          {
+            importer: 'conversation',
+            what: 'v1 message 8',
+            detail:
+              'it has no words, so the conversation shows it blank, and its 2 attachments, such as an image or a recording, stay only in imported history, where no read shows them',
+          },
+        ],
+      },
+    },
+    read: {
+      kind: 'done',
+      value: expect.arrayContaining([
+        expect.objectContaining({
+          messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+          state: 'present',
+          text: '',
+        }),
+      ]),
+    },
+  });
+});
+
+test('it imports a v1 owner message with words and an image as its words, and lists the image as unseen in the manifest', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1Source([
+    {
+      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+      keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+      content: '{"text":"Kale is up."}',
+      attachments: [new TextEncoder().encode('SYNTH-photo-bytes')],
+    },
+  ]);
+
+  expect({ outcome: imported.outcome, read: imported.read }).toMatchObject({
+    outcome: {
+      kind: 'imported',
+      manifest: {
+        counts: { 'conversation.messages': 5, 'conversation.unseenAttachments': 2 },
+        unseen: [
+          {
+            importer: 'conversation',
+            what: 'v1 message 2',
+            detail:
+              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
+          },
+          {
+            importer: 'conversation',
+            what: 'v1 message 8',
+            detail:
+              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
+          },
+        ],
+      },
+    },
+    read: {
+      kind: 'done',
+      value: expect.arrayContaining([
+        expect.objectContaining({
+          messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+          state: 'present',
+          text: 'Kale is up.',
+        }),
+      ]),
+    },
+  });
+});
+
+test('it gives a blank imported message no file, so the owner reads none of its v1 image', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1Source([
+    {
+      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+      keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+      content: '{"text":""}',
+      attachments: [new TextEncoder().encode('SYNTH-photo-bytes')],
+    },
+  ]);
+
+  expect(imported.read).toMatchObject({
+    kind: 'done',
+    value: expect.arrayContaining([
+      {
+        messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+        atMs: expect.any(Number),
+        author: { kind: 'actor', actorID: imported.ownerID },
+        state: 'present',
+        text: '',
+      },
+    ]),
   });
 });

@@ -2,7 +2,7 @@
   "name": "@heynixie/v1-definitions",
   "version": "0.0.0",
   "private": true,
-  "description": "the import extension for v1's definitions",
+  "description": "the import extension for v1's definitions: written skills, and the owner's persona, prompt overrides and skills",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -14,12 +14,14 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/skills": "workspace:*",
     "@heynixie/storage": "workspace:*",
-    "@heynixie/v1-import": "workspace:*"
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/core": "workspace:*",
-    "@heynixie/store-sqlite": "workspace:*",
-    "@zgeoff/std": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@heynixie/instructions": "workspace:*",
+    "@heynixie/kernel": "workspace:*"
   }
 }

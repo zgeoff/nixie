@@ -1,18 +1,19 @@
-import type { Ref } from '@heynixie/core';
+import type { SubjectRef } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
+import { collectCarriedContext } from './collect-carried-context.ts';
 
-// The sources of the context blocks the model's next request carries: those of the turn that
-// compacted, which stay word for word, and of every turn after it, unless erased.
-export function collectGivenSources(records: readonly LoopRecord[]): readonly Ref[] {
-  const compactedIndex = records.findLastIndex((record) => record.kind === 'compacted');
-  const compacted = records[compactedIndex];
-  const compactingTurnID = compacted?.kind === 'compacted' ? compacted.turnID : null;
+export interface GivenContext {
+  readonly given: readonly SubjectRef[];
+  readonly givenMarks: readonly string[];
+}
 
-  return records.flatMap((record, index) =>
-    record.kind === 'context' &&
-    !record.erased &&
-    (index > compactedIndex || (compactingTurnID !== null && record.turnID === compactingTurnID))
-      ? record.sources
-      : [],
-  );
+// The sources and marks of the context the model's next request carries, so a source sends again
+// only what a compaction, a renewal or a forget took out.
+export function collectGivenSources(records: readonly LoopRecord[]): GivenContext {
+  const carried = collectCarriedContext(records);
+
+  return {
+    given: carried.flatMap((record) => record.sources),
+    givenMarks: carried.flatMap((record) => record.marks),
+  };
 }

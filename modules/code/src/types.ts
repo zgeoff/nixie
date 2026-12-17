@@ -1,122 +1,138 @@
-import type { Clock, Feature, Operation, Ref, WriteTx } from '@heynixie/core';
-import type { SandboxAdapter } from '@heynixie/sandbox';
+import type { Deliver } from '@heynixie/agent';
+import type { Clock } from '@heynixie/kernel';
 
-export type CodeLanguage = 'python' | 'javascript' | 'typescript' | 'bash';
+// The sandbox port. Code declares only what it calls; the distribution passes a sandbox adapter,
+// which fits it structurally.
 
-export interface CodeRunFileInput {
-  // where the file lands, relative to the work folder, such as data/orders.csv
+interface CodeSandboxLimits {
+  readonly vcpus: number;
+  readonly memoryMiB: number;
+
+  // the guest's writable disk, which holds every file it writes
+  readonly diskMiB: number;
+}
+
+export interface CodeSandboxSpec {
+  // the image's name in the sandbox runtime
+  readonly image: string;
+
+  // who the sandbox belongs to, so a restarted host can find and remove what it left
+  readonly owner: string;
+  readonly limits: CodeSandboxLimits;
+
+  // a code run's sandbox has no way out at all
+  readonly toolRoute: false;
+}
+
+export interface CodeCommand {
+  readonly argv: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+  readonly cwd?: string;
+}
+
+export interface CollectedOutput {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly totalBytes: number;
+  readonly isCut: boolean;
+}
+
+export interface CodeExecResult {
+  readonly code: number | null;
+  readonly signal: string | null;
+  readonly stdout: CollectedOutput;
+  readonly stderr: CollectedOutput;
+}
+
+export interface CodeFile {
   readonly path: string;
-
-  // a file an earlier code run wrote for the same caller
-  readonly file: string;
+  readonly content: Uint8Array<ArrayBuffer>;
 }
 
-export interface CodeRunInput {
-  readonly language: CodeLanguage;
-  readonly program: string;
+// A count is the kills since the sandbox started, which never falls. Unsupported means the guest
+// holds no count, and failed means the read did not answer.
+export type MemoryKillRead =
+  | { readonly kind: 'count'; readonly kills: number }
+  | { readonly kind: 'unsupported' }
+  | { readonly kind: 'failed' };
 
-  // none when left out
-  readonly files?: readonly CodeRunFileInput[];
+export interface CodeSandbox {
+  readonly exec: (command: CodeCommand, signal?: AbortSignal) => Promise<CodeExecResult>;
+  readonly copyIn: (files: readonly CodeFile[]) => Promise<void>;
+  readonly copyOut: (paths: readonly string[]) => Promise<readonly CodeFile[]>;
+
+  // never rejects
+  readonly readMemoryKills: (signal?: AbortSignal) => Promise<MemoryKillRead>;
+
+  // ends every process in the sandbox; safe to call twice
+  readonly destroy: () => Promise<void>;
 }
 
-export interface CodeFileView {
-  readonly file: string;
-  readonly path: string;
-  readonly bytes: number;
-  readonly mediaType: string;
+export interface CodeSandboxes {
+  readonly create: (spec: CodeSandboxSpec) => Promise<CodeSandbox>;
 }
-
-export type CodeRunOutput =
-  | {
-      readonly kind: 'ran';
-      readonly run: string;
-      readonly exitCode: number | null;
-      readonly signal: string | null;
-      readonly stdout: string;
-      readonly stderr: string;
-
-      // the first limit the program reached, as a sentence, or null
-      readonly limit: string | null;
-      readonly files: readonly CodeFileView[];
-    }
-  | { readonly kind: 'refused'; readonly message: string };
-
-export interface CodeFileInput {
-  readonly file: string;
-}
-
-export type ReadFileOutput =
-  | {
-      readonly kind: 'file';
-      readonly name: string;
-      readonly mediaType: string;
-
-      // the file's bytes, base64
-      readonly content: string;
-    }
-  | { readonly kind: 'not-found' }
-  | { readonly kind: 'damaged'; readonly message: string };
-
-export interface SendFileInput {
-  readonly file: string;
-  readonly caption?: string;
-}
-
-// The fields of v1's file-send result, which a client shows under a reply.
-export interface SentFile {
-  readonly file: string;
-  readonly name: string;
-  readonly bytes: number;
-  readonly mediaType: string;
-}
-
-export type SendFileOutput =
-  | ({ readonly kind: 'sent'; readonly run: string } & SentFile)
-  | { readonly kind: 'not-found' }
-  | { readonly kind: 'damaged'; readonly message: string };
-
-export interface ForgetRunInput {
-  readonly run: string;
-}
-
-export type ForgetRunOutput = { readonly kind: 'forgotten' } | { readonly kind: 'not-found' };
-
-// The conversation's receiver, declared here in the shape this feature sends, so neither package
-// imports the other.
-export interface FileItem {
-  readonly key: string;
-  readonly text: string;
-  readonly source: Ref;
-  readonly file: SentFile;
-}
-
-export type FileReceived =
-  | { readonly kind: 'accepted'; readonly receipt: string }
-  | { readonly kind: 'wait'; readonly reason: string };
-
-export type ReceiveFile = (tx: WriteTx, item: FileItem) => FileReceived;
 
 export interface CodeOptions {
-  readonly sandboxes: SandboxAdapter;
+  // null when the distribution has no code image: every run then refuses and says why
+  readonly sandboxes: CodeSandboxes | null;
 
   // the code image's name in the sandbox runtime
   readonly image: string;
   readonly clock: Clock;
-  readonly receiveFile: ReceiveFile;
+
+  // the receiver of a sent file: the thread that homeThreadID names
+  readonly deliver: Deliver;
+
+  // the thread a sent file reaches, and the files of a caller whose cause names no thread
+  readonly homeThreadID: string;
 }
 
-export interface CodeOperations {
-  readonly 'code.run': Operation<CodeRunInput, CodeRunOutput, PreparedRun>;
-  readonly 'code.read-file': Operation<CodeFileInput, ReadFileOutput, string>;
-  readonly 'code.send-file': Operation<SendFileInput, SendFileOutput, string>;
-  readonly 'code.forget': Operation<ForgetRunInput, ForgetRunOutput>;
+// State. The tables hold IDs, sizes and scopes only: the program's output, each file's path and its
+// bytes stay in sealed events.
+
+interface CodeRunsTable {
+  run_id: string;
+  event_id: string;
+  scope: string;
 }
 
-export type Code = Feature<CodeOperations>;
+interface CodeFilesTable {
+  file_id: string;
+  run_id: string;
+  event_id: string;
+  scope: string;
+  bytes: number;
+  media_type: string;
+}
+
+interface CodeSendsTable {
+  event_id: string;
+  file_id: string;
+  scope: string;
+}
+
+export interface CodeTables {
+  code_runs: CodeRunsTable;
+  code_files: CodeFilesTable;
+  code_sends: CodeSendsTable;
+}
+
+export interface CodeScope {
+  readonly name: 'code';
+  readonly tables: CodeTables;
+  readonly subjects: 'code.run' | 'code.file';
+}
+
+export type CodeLanguage = 'python' | 'javascript' | 'typescript' | 'bash';
 
 export interface UsedInput {
   readonly file: string;
   readonly eventID: string;
+}
+
+export interface WrittenFile {
+  readonly path: string;
+  readonly mediaType: string;
+  readonly content: Uint8Array<ArrayBuffer>;
 }
 
 export type PreparedRun =
@@ -132,9 +148,3 @@ export type PreparedRun =
       readonly limit: string | null;
       readonly written: readonly WrittenFile[];
     };
-
-export interface WrittenFile {
-  readonly path: string;
-  readonly mediaType: string;
-  readonly content: Uint8Array<ArrayBuffer>;
-}

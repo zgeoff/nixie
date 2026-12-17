@@ -1,3 +1,4 @@
+import type { Impact } from '@heynixie/kernel';
 import type { ReminderEventKind } from './types.ts';
 
 export const REMINDER_EVENT_KINDS = [
@@ -9,8 +10,17 @@ export const REMINDER_EVENT_KINDS = [
   'reminders.cancelled',
 ] as const satisfies readonly ReminderEventKind[];
 
-export const REMINDER_SUBJECT_TYPE = 'reminder';
+export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 export const REMINDER_TIMER_TOPIC = 'reminders';
+export const OPEN_STATES = ['scheduled', 'waiting', 'failing'] as const;
 
-// Scheduling records each timer's events under this subject type, keyed by the timer key.
-export const TIMER_SUBJECT_TYPE = 'timer';
+// Reminders stay inside nixie: a delivery goes into the conversation, never out.
+export const CHANGES_REMINDER: Impact = {
+  changesData: true,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+};
+
+export const READS_REMINDERS: Impact = { ...CHANGES_REMINDER, changesData: false };
+export const ERASES_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };

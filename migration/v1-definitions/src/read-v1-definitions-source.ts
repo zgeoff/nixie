@@ -24,7 +24,7 @@ export function readV1DefinitionsSource(source: V1Source): V1DefinitionsSource {
           `SELECT written.approval_id, written.proposal_id, written.name, written.skill_hash,
             written.state, written.approved_at, written.updated_at, version.files
             FROM written_skills AS written
-            JOIN skill_versions AS version ON version.skill_hash = written.skill_hash
+            LEFT JOIN skill_versions AS version ON version.skill_hash = written.skill_hash
             ORDER BY written.name, written.updated_at`,
         )
         .map((row) => toWrittenSkillRow(row))
@@ -96,8 +96,14 @@ function toWrittenSkillRow(row: unknown): V1WrittenSkillRow {
     state: pickText(row, 'state'),
     approved_at: pickNumber(row, 'approved_at'),
     updated_at: pickNumber(row, 'updated_at'),
-    files: pickText(row, 'files'),
+    files: pickNullableText(row, 'files'),
   };
+}
+
+function pickNullableText(row: unknown, column: string): string | null {
+  const value = pickColumn(row, column);
+
+  return value === null ? null : pickText(row, column);
 }
 
 function toPromptApproval(row: unknown): V1PromptApproval {

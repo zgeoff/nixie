@@ -1,0 +1,179 @@
+import invariant from 'tiny-invariant';
+import { createActions } from '../act/create-actions.ts';
+import type { KernelActions } from '../act/create-actions.ts';
+import { createCauseGrants } from '../act/create-cause-grants.ts';
+import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
+import type { ActionsEnv } from '../act/types.ts';
+import { writeStopCause } from '../act/write-stop-cause.ts';
+import type { EventLog, KeyRing, Store } from '../core-tier/types.ts';
+import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
+import type {
+  InstalledOperation,
+  KernelContext,
+  KernelOpsKit,
+  KernelParts,
+} from '../kernel-parts.ts';
+import { createNotices } from '../notices/create-notices.ts';
+import { createQuestions } from '../questions/create-questions.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { createSends } from '../sends/create-sends.ts';
+import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import { buildFeatureReadTx } from './build-feature-read-tx.ts';
+import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
+import { buildTxScope } from './build-tx-scope.ts';
+import type { WiredRegistry } from './create-wired-registry.ts';
+
+export interface KernelOpening {
+  readonly store: Store;
+  readonly log: EventLog;
+  readonly keyRing: KeyRing;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+  readonly policy: Policy;
+  readonly policyTimeoutMs: number;
+  readonly outbox: Deferred<Outbox>;
+  readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly owners: ActionsEnv['owners'];
+  readonly shortIDPrefixes: ReadonlyMap<string, string>;
+  readonly wired: WiredRegistry;
+  readonly signal: AbortSignal;
+}
+
+export interface OpenedKernel {
+  readonly context: KernelContext;
+  readonly actions: KernelActions;
+  readonly parts: KernelParts;
+  readonly env: ActionsEnv;
+  readonly kit: KernelOpsKit;
+}
+
+// Wires the kernel's areas to one another through a late-bound parts table, so each area takes the
+// others without an import cycle.
+export function openKernel(opening: KernelOpening): OpenedKernel {
+  const operations = new Map(opening.operations);
+
+  const context: KernelContext = {
+    store: opening.store,
+    log: opening.log,
+    clock: opening.clock,
+    ids: opening.ids,
+    policy: opening.policy,
+    policyTimeoutMs: opening.policyTimeoutMs,
+    operations,
+    outbox: opening.outbox,
+    signal: opening.signal,
+    grants: createCauseGrants(),
+    prepares: createPreparesInFlight(),
+    write: (work) =>
+      opening.store.withWriteTransaction((tx) =>
+        work(
+          buildKernelWriteTx(tx, {
+            owner: KERNEL_OWNER,
+            log: opening.log,
+            ids: opening.ids,
+            actorID: 'kernel',
+            nowMs: opening.clock.now(),
+            shortIDPrefixes: opening.shortIDPrefixes,
+            wire: opening.wired.wireWrite,
+          }),
+        ),
+      ),
+    read: (work) =>
+      opening.store.withReadTransaction((tx) =>
+        work(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() })),
+      ),
+  };
+
+  let areas: ReturnType<KernelParts> | null = null;
+
+  const parts: KernelParts = () => {
+    invariant(areas !== null, 'a kernel area ran before the kernel finished opening');
+
+    return areas;
+  };
+
+  const env: ActionsEnv = {
+    owners: new Map([...opening.owners, ['kernel', KERNEL_OWNER]]),
+    shortIDPrefixes: opening.shortIDPrefixes,
+    wired: opening.wired,
+    fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
+    forget: (tx, request) =>
+      parts().actions.forget(
+        buildKernelWriteTx(tx, {
+          owner: KERNEL_OWNER,
+          log: opening.log,
+          ids: opening.ids,
+          actorID: request.actorID,
+          nowMs: request.atMs,
+          shortIDPrefixes: opening.shortIDPrefixes,
+          wire: opening.wired.wireWrite,
+        }),
+        request,
+      ),
+    stopCause: (tx, request) =>
+      writeStopCause(
+        { context, parts, env },
+        buildKernelWriteTx(tx, {
+          owner: KERNEL_OWNER,
+          log: opening.log,
+          ids: opening.ids,
+          actorID: request.actorID,
+          nowMs: request.atMs,
+          shortIDPrefixes: opening.shortIDPrefixes,
+          wire: opening.wired.wireWrite,
+        }),
+        request.cause,
+      ),
+    readOpenQuestionCount: (tx, cause) =>
+      parts().questions.readOpenCount(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),
+        cause,
+      ),
+  };
+
+  const actions = createActions({ context, parts, env });
+
+  areas = {
+    actions,
+    questions: createQuestions(context, parts),
+    sends: createSends(context, parts),
+    notices: createNotices(context, parts),
+  };
+
+  const kit: KernelOpsKit = {
+    context,
+    parts,
+    enter: (tx) =>
+      buildKernelWriteTx(opening.wired.readWrite(tx.wired), {
+        owner: KERNEL_OWNER,
+        log: opening.log,
+        ids: opening.ids,
+        actorID: 'kernel',
+        nowMs: tx.nowMs,
+        shortIDPrefixes: opening.shortIDPrefixes,
+        wire: opening.wired.wireWrite,
+      }),
+    featureRead: (ktx, feature) =>
+      buildFeatureReadTx(
+        ktx.tx,
+        buildTxScope(
+          { env, log: opening.log, ids: opening.ids },
+          { feature, actorID: 'kernel', nowMs: ktx.nowMs, reads: null, writes: null },
+        ),
+      ),
+  };
+
+  for (const [name, entry] of buildKernelOperations(kit)) {
+    operations.set(name, {
+      name,
+      feature: 'kernel',
+      operation: entry.operation,
+      effects: entry.operation.effects ?? [name],
+      outside: entry.outside,
+      kernelImpact: entry.impact,
+      storesResult: entry.storesResult !== false,
+    });
+  }
+
+  return { context, actions, parts, env, kit };
+}

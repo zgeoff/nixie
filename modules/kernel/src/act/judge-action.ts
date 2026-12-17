@@ -1,0 +1,145 @@
+import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
+import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
+import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
+import { buildTxScope } from '../host/build-tx-scope.ts';
+import type { InstalledOperation } from '../kernel-parts.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import type { Actor, Check, Presence, Ruling, WiredRead } from '../types.ts';
+import { describeError } from './describe-error.ts';
+import { markWaitStage } from './mark-wait-stage.ts';
+import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
+import type { ActDeps, WaitMarks } from './types.ts';
+
+export interface JudgeRequest {
+  readonly installed: InstalledOperation;
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+  readonly presence: Presence | null;
+  readonly value: unknown;
+  readonly inputDigest: string;
+  readonly check: Check;
+  readonly signal: AbortSignal;
+
+  // Null for a judgement in a read, which the store does not watch.
+  readonly marks: WaitMarks | null;
+}
+
+// A policy that waited outside the database at the commit check denies, as one that took too long.
+const POLICY_WAITED: Ruling = {
+  kind: 'deny',
+  reason: {
+    text: 'the policy waited on something outside the database, so it could not rule at the commit check',
+    credits: [],
+  },
+};
+
+export type Judgement =
+  | {
+      readonly kind: 'ruled';
+      readonly ruling: Ruling;
+      readonly atMs: number;
+      readonly changesData: boolean;
+    }
+  | { readonly kind: 'failed'; readonly reason: string }
+  | typeof POLICY_STOPPED;
+
+// Works out the action's impact from the store as it stands in this transaction, then asks the
+// policy. The impact and the ruling are read again at commit, so a change in between counts.
+export async function judgeAction(
+  deps: ActDeps,
+  tx: ReadTransaction,
+  wired: WiredRead,
+  request: JudgeRequest,
+): Promise<Judgement> {
+  const installed = request.installed;
+  const atMs = deps.context.clock.now();
+  const marks = request.marks;
+
+  if (marks?.waited === 'impact') {
+    return {
+      kind: 'failed',
+      reason: `the impact of ${installed.name} waited on something outside the database`,
+    };
+  }
+
+  const ftx = buildFeatureReadTx(
+    tx,
+    buildTxScope(
+      { env: deps.env, log: deps.context.log, ids: deps.context.ids },
+      {
+        feature: installed.feature,
+        actorID: request.actor.id,
+        nowMs: atMs,
+        reads: null,
+        writes: null,
+      },
+    ),
+  );
+
+  let impact;
+
+  markWaitStage(marks, 'impact');
+
+  try {
+    impact =
+      installed.kernelImpact === null
+        ? await installed.operation.impact(request.value, ftx)
+        : await installed.kernelImpact(
+            buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
+            request.value,
+          );
+  } catch (error) {
+    return {
+      kind: 'failed',
+      reason: `the impact of ${installed.name} failed: ${describeError(error)}`,
+    };
+  } finally {
+    markWaitStage(marks, null);
+  }
+
+  // An operation that borrows another action's impact sends nothing itself; that action keeps its
+  // own send and is judged with the same destinations at its answer check.
+  const borrowsImpact = installed.kernelImpact !== null;
+
+  if (!borrowsImpact && impact.destinations.length > 0 && installed.operation.send === undefined) {
+    return {
+      kind: 'failed',
+      reason: `${installed.name} reaches a destination but declares no send`,
+    };
+  }
+
+  if (marks?.waited === 'policy') {
+    return { kind: 'ruled', ruling: POLICY_WAITED, atMs, changesData: impact.changesData };
+  }
+
+  markWaitStage(marks, 'policy');
+
+  const ruling = await runPolicy({
+    policy: deps.context.policy,
+    wired,
+    input: {
+      check: request.check,
+      actor: request.actor,
+      operation: installed.name,
+      input: request.value,
+      inputDigest: request.inputDigest,
+      contentArgs: installed.operation.content ?? null,
+      impact,
+      effects: installed.effects,
+      cause: request.cause,
+      presence: request.presence,
+      atMs,
+    },
+    clock: deps.context.clock,
+    timeoutMs: deps.context.policyTimeoutMs,
+    signal: request.signal,
+  });
+
+  markWaitStage(marks, null);
+
+  if (ruling.kind === 'stopped') {
+    return POLICY_STOPPED;
+  }
+
+  return { kind: 'ruled', ruling, atMs, changesData: impact.changesData };
+}

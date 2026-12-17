@@ -1,20 +1,16 @@
 import { parseArgs } from 'node:util';
-import { isTimeZone } from '@heynixie/tasks';
-import type { ImportOptions } from '@heynixie/v1-import';
+import type { ImportOptions, ImportSettings } from '@heynixie/v1-import';
 
 export type ParsedCLIArgs =
   | {
       readonly kind: 'valid';
       readonly options: ImportOptions;
-      readonly ownerZone: string | null;
-
-      // A folder that doesn't exist yet, for the candidate rules file, or null.
-      readonly rulesOut: string | null;
+      readonly settings: ImportSettings;
     }
   | { readonly kind: 'invalid'; readonly issue: string };
 
 export const usage =
-  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key> [--rules-out <new folder for the v1 rules, written as a candidate rules file>]; set NIXIE_DEFINITIONS_DIR to the definitions folder v1 last read, if it read one, and set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it';
+  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key> [--v1-config <the config.yaml v1 last started with, so the import converts its models>]; set NIXIE_DEFINITIONS_DIR to the definitions folder v1 last read, if it read one, so the import converts it once, and set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it';
 
 export function parseCLIArgs(
   args: readonly string[],
@@ -31,7 +27,7 @@ export function parseCLIArgs(
         fingerprint: { type: 'string' },
         target: { type: 'string' },
         'target-key-file': { type: 'string' },
-        'rules-out': { type: 'string' },
+        'v1-config': { type: 'string' },
       },
       strict: true,
       allowPositionals: false,
@@ -46,7 +42,7 @@ export function parseCLIArgs(
   const target = values['target'];
   const keyFile = values['key-file'];
   const targetKeyFile = values['target-key-file'];
-  const rulesOut = values['rules-out'];
+  const v1ConfigFile = values['v1-config'];
 
   if (
     typeof source !== 'string' ||
@@ -59,9 +55,11 @@ export function parseCLIArgs(
     return { kind: 'invalid', issue: 'every option is required, with a value' };
   }
 
-  if (rulesOut === '' || typeof rulesOut === 'boolean') {
-    return { kind: 'invalid', issue: '--rules-out needs a folder' };
+  if (v1ConfigFile === '' || typeof v1ConfigFile === 'boolean') {
+    return { kind: 'invalid', issue: '--v1-config needs the path of a config.yaml' };
   }
+
+  const definitionsDir = env['NIXIE_DEFINITIONS_DIR'];
 
   // An empty value means unset, as nixie start reads it.
   const ownerZone = env['NIXIE_OWNER_ZONE'] === '' ? undefined : env['NIXIE_OWNER_ZONE'];
@@ -75,8 +73,11 @@ export function parseCLIArgs(
 
   return {
     kind: 'valid',
-    ownerZone: ownerZone ?? null,
-    rulesOut: rulesOut ?? null,
+    settings: {
+      ownerZone: ownerZone ?? null,
+      definitionsDir: definitionsDir === undefined || definitionsDir === '' ? null : definitionsDir,
+      v1ConfigFile: v1ConfigFile ?? null,
+    },
     options: {
       sourceDir: source,
       keyFile,
@@ -85,4 +86,15 @@ export function parseCLIArgs(
       targetKeyFile,
     },
   };
+}
+
+function isTimeZone(zone: string): boolean {
+  try {
+    // Throws a RangeError for a name that is no IANA zone.
+    new Intl.DateTimeFormat('en', { timeZone: zone }).format(0);
+
+    return true;
+  } catch {
+    return false;
+  }
 }

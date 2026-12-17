@@ -1,6 +1,8 @@
 import { MAX_BODY_LENGTH, MAX_TAGS, MAX_TAG_LENGTH, MAX_TITLE_LENGTH } from '@heynixie/notebook';
 import type { NoteContent } from '@heynixie/notebook';
 import type {
+  Excluded,
+  ImportedLink,
   ImportedNote,
   ImportedRetirement,
   ImportedVersion,
@@ -14,6 +16,15 @@ import { collectNotebookLinks } from './collect-notebook-links';
 import { collectSkippedRecords } from './collect-skipped-records';
 import { parseRecordPayload } from './parse-record-payload';
 
+// A kept note whose newest text v1 lost with its key. It is left out with its links, so no older
+// text stands in for the lost one.
+interface SkippedNote {
+  readonly kind: 'skipped';
+  readonly noteID: string;
+  readonly shortID: string;
+  readonly versions: number;
+}
+
 // Decides what each v1 note and link becomes, or why the import must refuse. Every notebook record
 // must be explained by a note version, a retirement or a link, so nothing is dropped silently.
 export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
@@ -22,20 +33,25 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
 
   const refusals: Refusal[] = [];
   const notes: ImportedNote[] = [];
+  const skippedNotes: SkippedNote[] = [];
 
   const forgottenIDs = new Set(
     source.notes.filter((note) => note.state === 'forgotten').map((note) => note.note_id),
   );
 
-  refusals.push(...collectIDCollisions(source));
+  refusals.push(...collectIDCollisions(source), ...collectOrphanVersions(source));
 
   const links = collectNotebookLinks(source, records, forgottenIDs);
 
   for (const note of source.notes) {
     const planned = collectNote(note, source, records, links.excludedByNote.get(note.note_id));
 
-    if (planned.kind === 'refused') {
-      refusals.push(planned.refusal);
+    if (planned.kind === 'refused' || planned.kind === 'skipped') {
+      if (planned.kind === 'refused') {
+        refusals.push(planned.refusal);
+      } else {
+        skippedNotes.push(planned);
+      }
 
       for (const record of source.records) {
         const payload = parseRecordPayload(record);
@@ -80,11 +96,20 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     });
   }
 
+  const skippedIDs = new Set(skippedNotes.map((note) => note.noteID));
+
+  const isOfSkipped = (link: ImportedLink) =>
+    skippedIDs.has(link.fromNoteID) || (link.to.noteID !== null && skippedIDs.has(link.to.noteID));
+
   return {
     notes,
-    links: links.links,
+    links: links.links.filter((link) => !isOfSkipped(link)),
     refusals,
-    excluded: links.excluded,
+    excluded: [
+      ...links.excluded,
+      ...collectSkippedVersions(notes),
+      ...collectSkippedNotes(skippedNotes, links.links.filter(isOfSkipped)),
+    ],
     readMarksDropped:
       source.notes.filter((note) => note.read_at !== null || note.owner_opened_at !== null).length +
       skipped.readMarks,
@@ -110,8 +135,21 @@ function collectIDCollisions(source: V1NotebookSource): Refusal[] {
   });
 }
 
+// A versions row of no note would be left out with nothing to say so.
+function collectOrphanVersions(source: V1NotebookSource): Refusal[] {
+  const noteIDs = new Set(source.notes.map((note) => note.note_id));
+
+  return source.versions
+    .filter((version) => !noteIDs.has(version.note_id))
+    .map((version) => ({
+      code: 'note-versions-broken',
+      detail: `v1 notebook version ${version.version} names note ${version.note_id}, which v1 does not hold; the v1 notebook tables disagree with its history`,
+    }));
+}
+
 type PlannedNote =
   | { readonly kind: 'planned'; readonly note: ImportedNote; readonly explained: number[] }
+  | SkippedNote
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
 function collectNote(
@@ -151,6 +189,7 @@ function collectNote(
   const isForgotten = note.state === 'forgotten';
   const versionRows = source.versions.filter((version) => version.note_id === note.note_id);
   const versions: ImportedVersion[] = [];
+  let lastLostIndex = -1;
 
   for (const [index, row] of versionRows.entries()) {
     const record = records.get(row.seq);
@@ -176,13 +215,17 @@ function collectNote(
       return refuse(content.code, `version ${row.version} ${content.detail}`);
     }
 
+    if (content.kind === 'lost') {
+      lastLostIndex = index;
+    }
+
     versions.push({
       version: row.version,
       sequence: record.sequence,
       atMs: record.recorded_at,
       isByOwner: record.content_source === 'owner',
       isPrivate: payload['isPrivate'],
-      content: content.content,
+      content: content.kind === 'lost' ? null : content.content,
     });
   }
 
@@ -211,15 +254,27 @@ function collectNote(
     );
   }
 
+  if (lastLostIndex === versions.length - 1) {
+    return {
+      kind: 'skipped',
+      noteID: note.note_id,
+      shortID: note.short_id,
+      versions: versions.length,
+    };
+  }
+
   return {
     kind: 'planned',
     note: {
       noteID: note.note_id,
       shortID: note.short_id,
       isForgotten,
-      versions,
+      versions: versions.slice(lastLostIndex + 1),
       retirement,
       excludedLinkSequences,
+      skippedVersionSequences: versions
+        .slice(0, lastLostIndex + 1)
+        .map((version) => version.sequence),
     },
     explained: [
       ...versions.map((version) => version.sequence),
@@ -230,6 +285,7 @@ function collectNote(
 
 type PickedContent =
   | { readonly kind: 'picked'; readonly content: NoteContent | null }
+  | { readonly kind: 'lost' }
   | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
 
 function pickContent(
@@ -244,7 +300,7 @@ function pickContent(
   }
 
   if (isForgotten) {
-    return sealed.kind === 'forgotten'
+    return sealed.kind === 'forgotten' || sealed.kind === 'lost' || sealed.kind === 'discarded'
       ? { kind: 'picked', content: null }
       : {
           kind: 'refused',
@@ -254,11 +310,23 @@ function pickContent(
         };
   }
 
+  if (sealed.kind === 'lost') {
+    return { kind: 'lost' };
+  }
+
+  if (sealed.kind === 'forgotten' || sealed.kind === 'discarded') {
+    return {
+      kind: 'refused',
+      code: 'note-version-contradictory',
+      detail: `has text v1's history says was ${sealed.kind} although the note is kept; the v1 store contradicts itself, so restore it from a backup or forget the note in v1, then stop v1 and import again`,
+    };
+  }
+
   if (sealed.kind !== 'open') {
     return {
       kind: 'refused',
-      code: 'note-version-lost',
-      detail: `has no readable text (${sealed.kind}) although the note is kept; restore the v1 key store, stop v1 and import again`,
+      code: 'note-version-damaged',
+      detail: 'has text that cannot be opened; restore the v1 key store, stop v1 and import again',
     };
   }
 
@@ -325,4 +393,64 @@ function pickRetirement(
     atMs: note.retired_at,
     isByOwner: record.content_source === 'owner',
   };
+}
+
+// The versions up to a note's last lost version, which the import leaves out so the numbers of the
+// versions after it hold. Each entry names where the stopped v1 source keeps them.
+function collectSkippedVersions(notes: readonly ImportedNote[]): Excluded[] {
+  return notes.flatMap((note) => {
+    const skipped = note.skippedVersionSequences.length;
+
+    return skipped === 0
+      ? []
+      : [
+          {
+            table: 'notebook_versions',
+            rows: skipped,
+            reason: `note ${note.noteID} lost the text of a version with its v1 key, so it starts at version ${skipped + 1}; versions 1 to ${skipped} stay in the stopped v1 source as its notebook_versions rows with note_id ${note.noteID}`,
+          },
+        ];
+  });
+}
+
+// Each note left out because its newest text is lost, with the links from it or to it. Its readable
+// versions stay in the imported history, and the stopped v1 source keeps its rows.
+function collectSkippedNotes(
+  notes: readonly SkippedNote[],
+  links: readonly ImportedLink[],
+): Excluded[] {
+  const skippedIDs = new Set(notes.map((note) => note.noteID));
+
+  return notes.flatMap((note) => {
+    const label = `note ${note.shortID} (${note.noteID}) lost the text of its newest version with its v1 key, so it is left out`;
+
+    const linkRows = links.filter(
+      (link) =>
+        !link.isForgotten &&
+        (link.fromNoteID === note.noteID ||
+          (!skippedIDs.has(link.fromNoteID) && link.to.noteID === note.noteID)),
+    ).length;
+
+    return [
+      {
+        table: 'notebook_notes',
+        rows: 1,
+        reason: `${label}; its readable versions stay in the imported history, and the stopped v1 source keeps its notebook_notes row`,
+      },
+      {
+        table: 'notebook_versions',
+        rows: note.versions,
+        reason: `${label}, with all ${note.versions} of its versions; the stopped v1 source keeps them as its notebook_versions rows with note_id ${note.noteID}`,
+      },
+      ...(linkRows === 0
+        ? []
+        : [
+            {
+              table: 'notebook_links',
+              rows: linkRows,
+              reason: `${label}, with the links from it or to it; the stopped v1 source keeps them in notebook_links`,
+            },
+          ]),
+    ];
+  });
 }

@@ -11,7 +11,9 @@ test.each(['scheduled', 'waiting', 'failing'] as const)('it delivers a %s remind
     state,
     attempts: 0,
     last_reason_event_id: null,
+    last_reason_seq: null,
     receipt_event_id: null,
+    receipt_seq: null,
     created_at_ms: 1,
     settled_at_ms: null,
   };
@@ -36,7 +38,9 @@ test.each([
     state,
     attempts: 0,
     last_reason_event_id: null,
+    last_reason_seq: null,
     receipt_event_id: null,
+    receipt_seq: null,
     created_at_ms: 1,
     settled_at_ms: null,
   };

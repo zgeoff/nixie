@@ -1,43 +1,73 @@
 import { expect, test } from 'bun:test';
-import type { Sql, SqlValue, Store } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { openEventLog } from '../open-event-log.ts';
+import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
+import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
 import { seedErasedFlag } from './seed-erased-flag.ts';
 
-// A store that records each write, since this package cannot open SQLite. The testbed checks what a
-// read of the damaged log does.
-function setupTest() {
-  const statements: { text: string; params: SqlValue[] }[] = [];
+async function setupTest() {
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
 
-  const sql: Sql = {
-    run: (text, ...params) => {
-      statements.push({ text, params });
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 
-      return { changes: 1 };
-    },
-    get: () => ({}),
-    all: () => [],
-    savepoint: (work) => work(sql),
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [],
+  });
+
+  await store.withWriteTransaction(async (tx) => {
+    await log.bindKeyRing(tx);
+    await log.syncProjections(tx);
+
+    await log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+      ],
+    });
+  });
+
+  return {
+    store,
+    log,
+    readRows: () =>
+      store.withReadTransaction(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return {
+          log: await db.selectFrom('events_log').selectAll().execute(),
+          attachments: await db
+            .selectFrom('events_attachments')
+            .selectAll()
+            .orderBy('attachment_id')
+            .execute(),
+          keyChecks: await db.selectFrom('events_key_check').selectAll().execute(),
+          projections: await db.selectFrom('events_projections').selectAll().execute(),
+          derived: await db.selectFrom('events_derived').selectAll().execute(),
+        };
+      }),
   };
-
-  const store: Store = {
-    transaction: (work) => work(sql),
-    readCatalog: () => [],
-    writeLedger: (ledgerSql, text, ...params) => ledgerSql.run(text, ...params),
-    scrub: () => {},
-    close: () => {},
-  };
-
-  return { store, statements };
 }
 
-test('it marks the event erased and leaves its attachment rows', () => {
-  const ctx = setupTest();
+test('it marks the event erased and leaves its attachment rows', async () => {
+  const ctx = await setupTest();
 
-  seedErasedFlag(ctx.store, 'x-1');
+  await seedErasedFlag(ctx.store, 'e-1');
 
-  expect(ctx.statements).toStrictEqual([
-    {
-      text: 'UPDATE events_log SET key_id = NULL, payload = NULL, erased = 1, erased_at_ms = 1, attachment_count = 0 WHERE event_id = ?',
-      params: ['x-1'],
-    },
-  ]);
+  const rows = await ctx.readRows();
+
+  expect({
+    log: rows.log.map((row) => [row.erased, row.key_id, row.payload]),
+    attachments: rows.attachments.length,
+  }).toStrictEqual({ log: [[1, null, null]], attachments: 2 });
 });

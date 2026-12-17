@@ -25,7 +25,7 @@ function setupTest() {
     },
   };
 
-  return { created, removed, host: buildHostSandboxes(shared) };
+  return { created, removed, host: buildHostSandboxes(shared, ['model-guest', 'code-run']) };
 }
 
 test("it removes only its own installation's model guests and code runs when it claims", async () => {

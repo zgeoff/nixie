@@ -1,10 +1,11 @@
-import type { Sql } from '@heynixie/storage';
+import type { WriteTransaction } from '@heynixie/storage';
+import { match } from 'ts-pattern';
 import type { LogInternals } from '../log-internals.ts';
 import { findLogInternals } from '../log-internals.ts';
 import { buildStoredPayload } from '../log/build-stored-payload.ts';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { findDraftIssue } from '../log/find-draft-issue.ts';
 import { findKeyRingIssue } from '../log/find-key-ring-issue.ts';
-import { findRowField, getRowField } from '../log/get-row-field.ts';
 import { readAttachmentOf, readEnvelope, readPayloadOf } from '../log/read-envelope.ts';
 import type { EventRecord } from '../log/write-event-record.ts';
 import { writeEventRecord } from '../log/write-event-record.ts';
@@ -15,8 +16,8 @@ import type {
   EventEnvelope,
   EventLog,
   JsonObject,
-  Ref,
   Reference,
+  SubjectRef,
 } from '../types.ts';
 
 interface ImportedContent {
@@ -43,9 +44,10 @@ export interface ImportRecord {
   readonly atMs: number;
   readonly actorID: string;
   readonly kind: string;
-  readonly subject: Ref;
+  readonly subject: SubjectRef;
+  readonly shortID?: string;
   readonly references?: readonly Reference[];
-  readonly open?: JsonObject;
+  readonly clear?: JsonObject;
   readonly content: ImportedContent | ImportedErasure;
 }
 
@@ -68,37 +70,43 @@ export type ImportResult =
 // Writes the records in order inside the caller's transaction, applying each present one to the
 // projections that list its kind. A record already imported with the same content is skipped, and
 // any refusal keeps none of the batch.
-export function importEvents(
-  sql: Sql,
+export async function importEvents(
+  tx: WriteTransaction,
   log: EventLog,
   records: readonly ImportRecord[],
-): ImportResult {
+): Promise<ImportResult> {
   const internals = findLogInternals(log);
 
   if (internals === undefined) {
     throw new Error('importEvents needs a log from openEventLog');
   }
 
-  const native = sql.get("SELECT event_id FROM events_log WHERE origin = 'native' LIMIT 1");
+  const native = await EVENTS_OWNER.toTables(tx)
+    .selectFrom('events_log')
+    .select('event_id')
+    .where('origin', '=', 'native')
+    .executeTakeFirst();
 
   if (native !== undefined) {
     return {
       kind: 'refused',
       reason: 'native-events',
-      eventID: getRowField(native, 'event_id', 'text'),
+      eventID: native.event_id,
       detail:
         'the log already holds events from a running host; import only into a freshly staged store',
     };
   }
 
-  const keyRingIssue = findKeyRingIssue(log.checkKeyRing(sql));
+  const keyRingCheck = await log.checkKeyRing(tx);
 
-  if (keyRingIssue !== undefined) {
+  const keyRingIssue = findKeyRingIssue(keyRingCheck);
+
+  if (keyRingIssue !== null) {
     throw new Error(`cannot import: ${keyRingIssue}`);
   }
 
   try {
-    return sql.savepoint((inner) => writeImportBatch(inner, internals, records));
+    return await tx.withSavepoint((inner) => writeImportBatch(inner, internals, records));
   } catch (error) {
     if (error instanceof ImportRefusedError) {
       return {
@@ -127,25 +135,25 @@ class ImportRefusedError extends Error {
   }
 }
 
-function writeImportBatch(
-  sql: Sql,
+async function writeImportBatch(
+  tx: WriteTransaction,
   internals: LogInternals,
   records: readonly ImportRecord[],
-): ImportResult {
+): Promise<ImportResult> {
   let imported = 0;
   let skipped = 0;
 
   for (const record of records) {
     refuseInvalidRecord(record);
 
-    const existing = readEnvelope(sql, record.eventID);
+    const existing = await readEnvelope(tx, record.eventID);
 
     if (existing === null) {
-      writeImportedRecord(sql, internals, record);
+      await writeImportedRecord(tx, internals, record);
 
       imported += 1;
     } else {
-      const difference = readDifference(sql, internals, existing, record);
+      const difference = await readDifference(tx, internals, existing, record);
 
       if (difference !== undefined) {
         const detail = `event ${record.eventID} is already in the log with a different ${difference}`;
@@ -185,28 +193,30 @@ function refuseInvalidRecord(record: ImportRecord): void {
     );
   }
 
+  // A reserved kind owns no subject a source record can name, so the draft check would hide why.
+  if (typeof record.kind === 'string' && record.kind.startsWith(RESERVED_PREFIX)) {
+    throw new ImportRefusedError(
+      'reserved-kind',
+      recordEventID,
+      `${record.kind} is a kind the log writes itself`,
+    );
+  }
+
   const issue = findDraftIssue({
     eventID: record.eventID,
     atMs: record.atMs,
     actorID: record.actorID,
     kind: record.kind,
     subject: record.subject,
+    ...(record.shortID === undefined ? {} : { shortID: record.shortID }),
     references: record.references ?? [],
     payload: content.kind === 'present' ? content.payload : {},
-    ...(record.open === undefined ? {} : { open: record.open }),
+    ...(record.clear === undefined ? {} : { clear: record.clear }),
     attachments: content.kind === 'present' ? (content.attachments ?? []) : [],
   });
 
   if (issue !== undefined) {
     throw new ImportRefusedError('invalid', recordEventID, issue);
-  }
-
-  if (record.kind.startsWith(RESERVED_PREFIX)) {
-    throw new ImportRefusedError(
-      'reserved-kind',
-      record.eventID,
-      `${record.kind} is a kind the log writes itself`,
-    );
   }
 
   if (
@@ -243,9 +253,19 @@ function refuseInvalidRecord(record: ImportRecord): void {
   }
 }
 
-function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRecord): void {
-  const headRow = sql.get('SELECT MAX(seq) AS seq FROM events_log');
-  const head = headRow === undefined ? 0 : (findRowField(headRow, 'seq', 'integer') ?? 0);
+async function writeImportedRecord(
+  tx: WriteTransaction,
+  internals: LogInternals,
+  record: ImportRecord,
+): Promise<void> {
+  const db = EVENTS_OWNER.toTables(tx);
+
+  const headRow = await db
+    .selectFrom('events_log')
+    .select((eb) => eb.fn.max('seq').as('seq'))
+    .executeTakeFirst();
+
+  const head = headRow?.seq ?? 0;
 
   if (record.seq !== undefined && record.seq <= head) {
     throw new ImportRefusedError(
@@ -265,12 +285,20 @@ function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRe
 
   const attachments = record.content.kind === 'present' ? (record.content.attachments ?? []) : [];
 
-  const takenAttachment = attachments.find((attachment) =>
-    sql.get(
-      'SELECT attachment_id FROM events_attachments WHERE attachment_id = ?',
-      attachment.attachmentID,
-    ),
-  );
+  const taken =
+    attachments.length === 0
+      ? undefined
+      : await db
+          .selectFrom('events_attachments')
+          .select('attachment_id')
+          .where(
+            'attachment_id',
+            'in',
+            attachments.map((attachment) => attachment.attachmentID),
+          )
+          .executeTakeFirst();
+
+  const takenAttachment = taken === undefined ? undefined : { attachmentID: taken.attachment_id };
 
   if (takenAttachment !== undefined) {
     throw new ImportRefusedError(
@@ -282,7 +310,16 @@ function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRe
 
   const keyID = record.content.kind === 'present' ? record.content.keyID : undefined;
 
-  if (keyID !== undefined && sql.get('SELECT key_id FROM events_keys WHERE key_id = ?', keyID)) {
+  const takenKey =
+    keyID === undefined
+      ? undefined
+      : await db
+          .selectFrom('events_keys')
+          .select('key_id')
+          .where('key_id', '=', keyID)
+          .executeTakeFirst();
+
+  if (keyID !== undefined && takenKey !== undefined) {
     throw new ImportRefusedError(
       'conflict',
       record.eventID,
@@ -290,17 +327,56 @@ function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRe
     );
   }
 
-  const stored = toEventRecord(record);
-  const envelope = writeEventRecord(sql, internals.keyRing, stored);
+  if (record.shortID !== undefined) {
+    const held = await db
+      .selectFrom('events_short_ids')
+      .selectAll()
+      .where((eb) =>
+        eb.or([
+          eb('short_id', '=', record.shortID ?? ''),
+          eb.and([
+            eb('subject_type', '=', record.subject.type),
+            eb('subject_id', '=', record.subject.id),
+          ]),
+        ]),
+      )
+      .execute();
 
-  // An erased record reaches projections the way a rebuild replays it, so both leave the same rows.
-  if (stored.content.kind === 'present') {
-    applyToProjections(sql, internals.projections, envelope, stored.content.payload);
-  } else {
-    forgetInProjections(sql, internals.projections, envelope);
+    const clash = held.find(
+      (row) =>
+        row.short_id !== record.shortID ||
+        row.subject_type !== record.subject.type ||
+        row.subject_id !== record.subject.id,
+    );
+
+    if (clash !== undefined) {
+      throw new ImportRefusedError(
+        'conflict',
+        record.eventID,
+        `short ID ${record.shortID} clashes with ${clash.short_id} on ${clash.subject_type} ${clash.subject_id}`,
+      );
+    }
   }
 
-  writeAbsentProjectionsStale(sql, internals.projections, envelope.kind);
+  const stored = toEventRecord(record);
+
+  const envelope = await writeEventRecord(tx, internals, stored);
+
+  // An erased record reaches projections the way a rebuild replays it, so both leave the same rows.
+  await (stored.content.kind === 'present'
+    ? applyToProjections(tx, internals.projections, envelope, stored.content.payload)
+    : forgetInProjections(tx, internals.projections, envelope));
+
+  await writeAbsentProjectionsStale(tx, internals.projections, envelope.kind);
+
+  match(stored.content)
+    .with({ kind: 'present' }, (content) => {
+      internals.memory.queueApply(tx, { ...envelope, data: content.payload });
+    })
+    .with({ kind: 'erased' }, () => {
+      internals.memory.queueForget(tx, envelope);
+    })
+    .exhaustive();
 }
 
 function toEventRecord(record: ImportRecord): EventRecord {
@@ -323,8 +399,9 @@ function toEventRecord(record: ImportRecord): EventRecord {
     actorID: record.actorID,
     kind: record.kind,
     subject: { type: record.subject.type, id: record.subject.id },
+    shortID: record.shortID ?? null,
     references: buildStoredReferences(record),
-    open: record.open ?? null,
+    clear: record.clear ?? {},
     origin: 'imported',
     content: stored,
   };
@@ -340,11 +417,11 @@ function buildStoredReferences(record: ImportRecord): Reference[] {
 
 // Names the first part where the stored event and the record disagree, or undefined when they match.
 function readDifference(
-  sql: Sql,
+  tx: WriteTransaction,
   internals: LogInternals,
   existing: EventEnvelope,
   record: ImportRecord,
-): string | undefined {
+): Promise<string | undefined> {
   const envelopeChecks: readonly [string, boolean][] = [
     ['origin', existing.origin === 'imported'],
     ['seq', record.seq === undefined || existing.seq === record.seq],
@@ -353,16 +430,17 @@ function readDifference(
     ['kind', existing.kind === record.kind],
     ['subject', isSameJson(existing.subject, { type: record.subject.type, id: record.subject.id })],
     ['references', isSameJson(existing.references, buildStoredReferences(record))],
-    ['open part', isSameJson(existing.open, record.open ?? null)],
+    ['short ID', record.shortID === undefined || existing.shortID === record.shortID],
+    ['clear fields', isSameJson(existing.clear, record.clear ?? {})],
   ];
 
   const mismatch = envelopeChecks.find(([, same]) => !same);
 
   if (mismatch !== undefined) {
-    return mismatch[0];
+    return Promise.resolve(mismatch[0]);
   }
 
-  return readContentDifference(sql, internals, existing, record);
+  return readContentDifference(tx, internals, existing, record);
 }
 
 function isSameJson(left: unknown, right: unknown): boolean {
@@ -392,12 +470,12 @@ function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function readContentDifference(
-  sql: Sql,
+async function readContentDifference(
+  tx: WriteTransaction,
   internals: LogInternals,
   existing: EventEnvelope,
   record: ImportRecord,
-): string | undefined {
+): Promise<string | undefined> {
   const content = record.content;
 
   if (content.kind === 'erased') {
@@ -408,14 +486,18 @@ function readContentDifference(
   }
 
   if (content.keyID !== undefined) {
-    const stored = sql.get('SELECT key_id FROM events_log WHERE event_id = ?', record.eventID);
+    const stored = await EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('key_id')
+      .where('event_id', '=', record.eventID)
+      .executeTakeFirst();
 
-    if (stored === undefined || findRowField(stored, 'key_id', 'text') !== content.keyID) {
+    if (stored?.key_id !== content.keyID) {
       return 'key ID';
     }
   }
 
-  const payload = readPayloadOf(sql, internals.keyRing, record.eventID);
+  const payload = await readPayloadOf(tx, internals.keyRing, record.eventID);
 
   if (payload.kind !== 'present' || !isSameJson(payload.payload, content.payload)) {
     return 'payload';
@@ -429,13 +511,16 @@ function readContentDifference(
     return 'attachments';
   }
 
-  const changed = attachments.some((attachment) => {
-    const stored = readAttachmentOf(sql, internals.keyRing, attachment.attachmentID);
+  for (const attachment of attachments) {
+    const stored = await readAttachmentOf(tx, internals.keyRing, attachment.attachmentID);
 
-    return (
-      stored.kind !== 'present' || !Buffer.from(stored.bytes).equals(Buffer.from(attachment.bytes))
-    );
-  });
+    if (
+      stored.kind !== 'present' ||
+      !Buffer.from(stored.bytes).equals(Buffer.from(attachment.bytes))
+    ) {
+      return 'attachments';
+    }
+  }
 
-  return changed ? 'attachments' : undefined;
+  return undefined;
 }

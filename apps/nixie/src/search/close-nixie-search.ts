@@ -1,0 +1,50 @@
+import type { Clock } from '@heynixie/kernel';
+import type { Search } from '@heynixie/search';
+import { match } from 'ts-pattern';
+
+export interface SearchCloseBudget {
+  readonly clock: Clock;
+
+  // The host's own stop timeout, so stopping search takes no longer than stopping a worker.
+  readonly timeoutMs: number;
+}
+
+const SEARCH_PENDING =
+  'search: the encoder is still finishing a text, and releases its model once that text ends';
+
+// Closes search after the host stops, waiting at most the host's stop timeout. The encoder releases
+// its model only once a run in flight ends, so a run that outlasts the wait is reported as still
+// pending in the stop report's own words, and the close goes on until the model is released.
+export async function closeNixieSearch(
+  search: Search,
+  budget: SearchCloseBudget,
+): Promise<readonly string[]> {
+  const timer = new AbortController();
+
+  const outcome = await Promise.race([waitForClose(search), waitForBudget(budget, timer.signal)]);
+
+  timer.abort();
+
+  return match(outcome)
+    .with('closed', () => [])
+    .with('waited', () => [SEARCH_PENDING])
+    .with({ kind: 'failed' }, (failed) => [`search: the encoder failed to close: ${failed.name}`])
+    .exhaustive();
+}
+
+// A close that fails after the wait ends is caught here too, so it never goes unhandled.
+async function waitForClose(search: Search): Promise<'closed' | { kind: 'failed'; name: string }> {
+  try {
+    await search.close();
+
+    return 'closed';
+  } catch (error) {
+    return { kind: 'failed', name: error instanceof Error ? error.name : 'non-error throw' };
+  }
+}
+
+async function waitForBudget(budget: SearchCloseBudget, signal: AbortSignal): Promise<'waited'> {
+  await budget.clock.sleep(budget.timeoutMs, signal);
+
+  return 'waited';
+}

@@ -1,4 +1,4 @@
-import type { Clock } from '@heynixie/core';
+import type { Clock } from '@heynixie/kernel';
 
 export type WithinLimit<T> =
   | { readonly kind: 'settled'; readonly value: T }

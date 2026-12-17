@@ -1,99 +1,22 @@
-// The model loop's provider port, declared here as plain data so this adapter depends on no
-// feature. The shapes match the loop's own, so a distribution passes one for the other.
+// The provider shapes are agent's, so the loop and this adapter share one copy. The adapter keeps
+// only what a profile, the broker and the guest's API parsing need.
+export type {
+  AnswerBlock,
+  AnswerMessage,
+  FailureKind,
+  ModelEvent,
+  ModelMessage,
+  ModelProvider,
+  ModelRequest,
+  ModelUsage,
+  Stop,
+  ToolSpec,
+} from '@heynixie/agent';
 
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | JsonObject;
 
 export interface JsonObject {
   readonly [key: string]: JsonValue;
-}
-
-export type AnswerBlock =
-  | { readonly type: 'text'; readonly text: string; readonly signature?: string }
-  | {
-      readonly type: 'reasoning';
-      readonly text: string;
-      readonly signature?: string;
-      readonly isRedacted?: true;
-    }
-  | {
-      readonly type: 'call';
-      readonly id: string;
-      readonly name: string;
-      readonly input: JsonObject;
-      readonly signature?: string;
-    };
-
-export interface AnswerMessage {
-  readonly role: 'assistant';
-  readonly content: readonly AnswerBlock[];
-  readonly source: { readonly provider: string; readonly api: string; readonly model: string };
-}
-
-export type ProviderMessage =
-  | { readonly role: 'user'; readonly text: string }
-  | AnswerMessage
-  | {
-      readonly role: 'result';
-      readonly callID: string;
-      readonly name: string;
-      readonly isError: boolean;
-      readonly text: string;
-    };
-
-export interface ToolDeclaration {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: JsonObject;
-}
-
-export interface ProviderRequest {
-  readonly cacheKey: string;
-  readonly system: string;
-  readonly tools: readonly ToolDeclaration[];
-  readonly messages: readonly ProviderMessage[];
-}
-
-export type Stop = 'end' | 'calls' | 'output_cap' | 'refusal';
-
-export interface ProviderUsage {
-  // the input tokens the provider read without its cache
-  readonly inputTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheWriteTokens: number;
-  readonly outputTokens: number;
-}
-
-export type FailureKind =
-  | 'overflow'
-  | 'invalid_request'
-  | 'auth'
-  | 'billing'
-  | 'quota'
-  | 'account'
-  | 'model_not_found'
-  | 'rate_limit'
-  | 'overloaded'
-  | 'server_error'
-  | 'unknown';
-
-export type ProviderEvent =
-  | { readonly kind: 'text-delta'; readonly text: string }
-  | { readonly kind: 'reasoning-delta'; readonly text: string }
-  | {
-      readonly kind: 'answer';
-      readonly message: AnswerMessage;
-      readonly stop: Stop;
-      readonly usage?: ProviderUsage;
-    }
-  | {
-      readonly kind: 'failed';
-      readonly error: FailureKind;
-      readonly detail: string;
-      readonly usage?: ProviderUsage;
-    };
-
-export interface ModelProvider {
-  readonly stream: (request: ProviderRequest, signal: AbortSignal) => AsyncIterable<ProviderEvent>;
 }
 
 export type ProviderAPI = 'anthropic-messages' | 'openai-responses';
@@ -120,6 +43,24 @@ export interface ProviderProfile {
   // the most output tokens of one answer; the provider package's own limit for the model when unset
   readonly maxTokens?: number;
 }
+
+// Dollars per million tokens. A profile writes every cache entry at its one cache lifetime, so a
+// cache write takes cacheWrite on a short lifetime and cacheWrite1h on a long one.
+export interface PriceRates {
+  readonly input: number;
+  readonly cacheWrite: number;
+  readonly cacheWrite1h: number;
+  readonly cachedInput: number;
+  readonly output: number;
+}
+
+// A provider that prices by prompt length charges the whole request at longPrompt's rates once the
+// prompt passes overTokens.
+export interface ModelPrices extends PriceRates {
+  readonly longPrompt?: PriceRates & { readonly overTokens: number };
+}
+
+export type { MemoryKillRead } from '@heynixie/sandbox';
 
 export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
 

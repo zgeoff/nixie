@@ -25,12 +25,13 @@
       "client": {
         "dependencies": { "allow": ["lib"] }
       },
-      // storage, events and core: they never name a feature, an adapter or a distribution
+      // storage, events, the kernel and the packages above it: they never name a feature, an adapter
+      // or a distribution
       "core": {
         "dependencies": { "allow": ["core", "lib"] }
       },
-      // a concrete driver of a core port, such as SQLite; only a distribution, migration or a
-      // testbed depends on one
+      // a concrete driver of a core port, such as SQLite; only a distribution or migration depends
+      // on one
       "adapter": {
         "dependencies": { "allow": ["core", "lib"] }
       },
@@ -50,12 +51,6 @@
         "dependencies": {
           "allow": ["core", "lib", "adapter", "feature", "distribution", "migration"]
         }
-      },
-      // tests that need a real SQLite store. turbo counts dev dependencies, so a core or feature
-      // package can't list the store even for its tests; its tests on real SQLite live in a testbed
-      // that wires the package to the store. No tag allows a testbed, so nothing depends on one
-      "testbed": {
-        "dependencies": { "allow": ["core", "lib", "adapter", "feature", "client"] }
       }
     }
   }

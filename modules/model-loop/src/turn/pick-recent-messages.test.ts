@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ThreadMessage } from '../types.ts';
+import type { ThreadMessage } from '@heynixie/agent';
 import { pickRecentMessages } from './pick-recent-messages.ts';
 
 function setupTest() {

@@ -1,0 +1,349 @@
+import type { JsonValue } from '../core-tier/types.ts';
+import type {
+  Claim,
+  InstalledOperation,
+  KernelWriteTx,
+  ResumeRequest,
+  ResumeResult,
+} from '../kernel-parts.ts';
+import type { ActionID, Ruling } from '../types.ts';
+import { applyAction } from './apply-action.ts';
+import { buildInputDigest } from './build-input-digest.ts';
+import { buildStoredInput } from './build-stored-input.ts';
+import { ACTION_EDITED } from './constants.ts';
+import { judgeAction } from './judge-action.ts';
+import { parseActInput } from './parse-act-input.ts';
+import { readActionResult } from './read-action-result.ts';
+import { readActionView } from './read-action-view.ts';
+import { runPrepare } from './run-prepare.ts';
+import type { Prepared } from './run-prepare.ts';
+import type { ActDeps, WaitMarks } from './types.ts';
+import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
+import { ActionStoppedError } from './write-new-action.ts';
+import { writeRuled } from './write-ruled.ts';
+import { writeRulingOutcome } from './write-ruling-outcome.ts';
+import { writeSettled } from './write-settled.ts';
+
+// Runs an answered action: a rejection settles it unrun; an approval is judged, claimed, prepared
+// outside the writer, then judged again and applied. The claim comes before a prepare, so nothing
+// prepares one approval twice, and with the commit for an operation with no prepare.
+export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promise<ResumeResult> {
+  const view = await deps.context.read((ktx) => readActionView(deps, ktx, request.actionID));
+
+  const installed = view === null ? undefined : deps.context.operations.get(view.operation);
+
+  if (view === null || installed === undefined) {
+    return { kind: 'unreachable', operation: view?.operation ?? 'an unknown action' };
+  }
+
+  const input = parseActInput(installed.operation, request.input);
+
+  if (input.kind === 'invalid') {
+    return { kind: 'invalid', issues: input.issues };
+  }
+
+  if (request.answer.choice === 'reject') {
+    return writeResume(deps, request, false, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'rejected', actionID: request.actionID, byActorID: request.answerer.actor.id },
+        [],
+      ),
+    );
+  }
+
+  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+
+  const judged = await deps.context.read((ktx) =>
+    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
+      installed,
+      actor: view.actor,
+      cause: view.cause,
+      presence: request.answerer.presence,
+      value: input.value,
+      inputDigest,
+      check: request.check,
+      signal: deps.context.signal,
+      marks: null,
+    }),
+  );
+
+  if (judged.kind === 'stopped') {
+    return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
+  }
+
+  if (judged.kind === 'failed') {
+    return {
+      kind: 'not-run',
+      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
+    };
+  }
+
+  if (judged.ruling.kind === 'deny') {
+    return writeRefusedAnswer(deps, request, judged.ruling);
+  }
+
+  const isClaimed = installed.operation.prepare !== undefined;
+
+  if (isClaimed) {
+    const unclaimed = await writeEarlyClaim(deps, request);
+
+    if (unclaimed !== null) {
+      return unclaimed;
+    }
+  }
+
+  const prepared = await runPrepare(deps, {
+    installed,
+    actor: view.actor,
+    cause: view.cause,
+    value: input.value,
+    signal: deps.context.signal,
+    isClaimed,
+  });
+
+  if (prepared.kind === 'stopped') {
+    return { kind: 'not-run', result: prepared };
+  }
+
+  if (prepared.kind === 'failed') {
+    return writeResume(deps, request, true, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
+        prepared.reads,
+      ),
+    );
+  }
+
+  return writeResume(deps, request, isClaimed, (ktx, marks) =>
+    writeApproved(deps, ktx, marks, {
+      request,
+      installed,
+      view,
+      value: input.value,
+      plain: input.plain,
+      inputDigest,
+      prepared,
+      before: judged.ruling,
+    }),
+  );
+}
+
+// isClaimed: the answer claimed its question before prepare, so the claim is not taken again, and
+// a stop from here on finds prepare begun.
+async function writeResume(
+  deps: ActDeps,
+  request: ResumeRequest,
+  isClaimed: boolean,
+  work: (ktx: KernelWriteTx, marks: WaitMarks) => Promise<ResumeResult>,
+): Promise<ResumeResult> {
+  try {
+    return await withWriteSkippingWait(deps, async (ktx, marks) => {
+      const claim: Claim = isClaimed ? { kind: 'claimed' } : await writeClaim(deps, ktx, request);
+
+      if (claim.kind !== 'claimed') {
+        return readUnclaimed(deps, ktx, request, claim);
+      }
+
+      const result = await work(ktx, marks);
+
+      await deps.parts().notices.notifyLate(ktx, request.actionID);
+
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof ActionStoppedError) {
+      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: isClaimed } };
+    }
+
+    throw error;
+  }
+}
+
+function writeClaim(deps: ActDeps, ktx: KernelWriteTx, request: ResumeRequest): Promise<Claim> {
+  return deps.parts().questions.claim(ktx, {
+    questionID: request.answer.questionID,
+    answerer: request.answerer,
+    answer: request.answer,
+    input: request.input,
+  });
+}
+
+async function readUnclaimed(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: ResumeRequest,
+  claim: Exclude<Claim, { kind: 'claimed' }>,
+): Promise<ResumeResult> {
+  if (claim.kind === 'stale') {
+    return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
+  }
+
+  const result = await readActionResult(deps, ktx, request.actionID);
+
+  return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
+}
+
+// An answer the policy refuses before prepare runs nothing and leaves the question open; the
+// ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
+// an ask refuses too.
+async function writeRefusedAnswer(
+  deps: ActDeps,
+  request: ResumeRequest,
+  ruling: Extract<Ruling, { kind: 'deny' }>,
+): Promise<ResumeResult> {
+  await deps.context.write(async (ktx) => {
+    await writeRuled(ktx, {
+      actionID: request.actionID,
+      position: await readRulingCount(ktx, request.actionID),
+      check: request.check.kind,
+      phase: 'before-prepare',
+      ruling,
+      routine: false,
+    });
+  });
+
+  return {
+    kind: 'not-run',
+    result: { kind: 'denied', actionID: request.actionID, reason: ruling.reason },
+  };
+}
+
+async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<number> {
+  const row = await ktx.db
+    .selectFrom('kernel_rulings')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('action_id', '=', actionID)
+    .executeTakeFirstOrThrow();
+
+  return row.count;
+}
+
+// A stop before the claim leaves the question open, since nothing of the action began.
+function writeEarlyClaim(deps: ActDeps, request: ResumeRequest): Promise<ResumeResult | null> {
+  return deps.context.write(async (ktx): Promise<ResumeResult | null> => {
+    if (deps.context.signal.aborted) {
+      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
+    }
+
+    const claim = await writeClaim(deps, ktx, request);
+
+    return claim.kind === 'claimed' ? null : readUnclaimed(deps, ktx, request, claim);
+  });
+}
+
+interface Approved {
+  readonly request: ResumeRequest;
+  readonly installed: InstalledOperation;
+  readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
+  readonly value: unknown;
+  readonly plain: JsonValue;
+  readonly inputDigest: string;
+  readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
+  readonly before: Ruling;
+}
+
+async function writeApproved(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  marks: WaitMarks,
+  approved: Approved,
+): Promise<ResumeResult> {
+  const request = approved.request;
+  const view = approved.view;
+
+  await writeRuled(ktx, {
+    actionID: request.actionID,
+    position: await readRulingCount(ktx, request.actionID),
+    check: request.check.kind,
+    phase: 'before-prepare',
+    ruling: approved.before,
+    routine: false,
+  });
+
+  const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
+    installed: approved.installed,
+    actor: view.actor,
+    cause: view.cause,
+    presence: request.answerer.presence,
+    value: approved.value,
+    inputDigest: approved.inputDigest,
+    check: request.check,
+    signal: deps.context.signal,
+    marks,
+  });
+
+  if (judged.kind === 'stopped') {
+    throw new ActionStoppedError();
+  }
+
+  if (judged.kind === 'failed') {
+    return writeSettled(
+      ktx,
+      request.actionID,
+      { kind: 'failed', actionID: request.actionID, reason: judged.reason },
+      approved.prepared.reads,
+    );
+  }
+
+  await writeRuled(ktx, {
+    actionID: request.actionID,
+    position: await readRulingCount(ktx, request.actionID),
+    check: request.check.kind,
+    phase: 'commit',
+    ruling: judged.ruling,
+    routine: false,
+  });
+
+  if (judged.ruling.kind === 'deny') {
+    return writeRulingOutcome(deps, ktx, {
+      actionID: request.actionID,
+      installed: approved.installed,
+      value: approved.value,
+      ruling: judged.ruling,
+    });
+  }
+
+  await writeEditedInput(deps, ktx, approved);
+
+  return applyAction(deps, ktx, {
+    actionID: request.actionID,
+    installed: approved.installed,
+    actor: view.actor,
+    cause: view.cause,
+    askedAtMs: view.askedAtMs,
+    startedSeq: view.startedSeq,
+    value: approved.value,
+    prepared: approved.prepared.value,
+    reads: approved.prepared.reads,
+    marks,
+  });
+}
+
+// Records the input an approval edited the action to, so each later check of the action, such as
+// its send's attempt check, judges what ran.
+async function writeEditedInput(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  approved: Approved,
+): Promise<void> {
+  const row = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('input_digest')
+    .where('action_id', '=', approved.request.actionID)
+    .executeTakeFirstOrThrow();
+
+  if (row.input_digest === approved.inputDigest) {
+    return;
+  }
+
+  await ktx.append({
+    kind: ACTION_EDITED,
+    subject: { type: 'kernel.action', id: approved.request.actionID },
+    clear: { inputDigest: approved.inputDigest },
+    payload: { input: buildStoredInput(deps, approved.installed, approved.plain) },
+  });
+}

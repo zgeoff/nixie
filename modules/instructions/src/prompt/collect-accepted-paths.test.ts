@@ -18,6 +18,7 @@ test('it accepts each earlier part in a later part', () => {
     'parts.placementTask',
     'parts.placement',
     'parts.output',
+    'parts.safetyDelivered',
   ]);
 });
 
@@ -28,6 +29,8 @@ test('it accepts every part in the template', () => {
     'task.name',
     'task.brief',
     'task.reportTargetSentence',
+    'task.asks',
+    'task.endSentences',
     'parts.persona',
     'parts.frame',
     'parts.inputs',

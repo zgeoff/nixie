@@ -1,0 +1,204 @@
+import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+
+async function setupTest() {
+  const prepares: string[] = [];
+  const held = Promise.withResolvers<undefined>();
+
+  const kit = defineFeature<object>()({
+    name: 'chores',
+    subjects: { task: { shortIDPrefix: 't' } },
+    migrations: [],
+  });
+
+  const stop = kit.operation({
+    description: 'Stops a chore task.',
+    input: z.object({ taskID: z.string() }),
+    output: z.object({ withdrawn: z.int(), abandoned: z.int(), revoked: z.int() }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Stop a task.', fields: [] }),
+    apply: async (tx, input) => {
+      const stopped = await tx.stopCause({ type: 'chores.task', id: input.taskID });
+
+      return done({
+        withdrawn: stopped.withdrawnQuestions,
+        abandoned: stopped.abandonedSends,
+        revoked: stopped.revokedCapabilities,
+      });
+    },
+  });
+
+  const water = kit.operation({
+    description: 'Waters the plants.',
+    input: z.object({ bed: z.string() }),
+    output: z.object({ bed: z.string() }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Water ${input.bed}.`, fields: [] }),
+    prepare: async (input) => {
+      prepares.push(input.bed);
+
+      if (input.bed === 'held') {
+        await held.promise;
+      }
+
+      return null;
+    },
+    apply: (_tx, input) => Promise.resolve(done({ bed: input.bed })),
+  });
+
+  const mow = kit.operation({
+    description: 'Mows the lawn.',
+    input: z.object({ lawn: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Mow the lawn.', fields: [] }),
+    apply: () => Promise.resolve(done(null)),
+  });
+
+  const chores = kit.feature({
+    operations: { 'chores.stop': stop, 'chores.water': water, 'chores.mow': mow },
+  });
+
+  const testHost = await startTestHost({
+    features: [chores],
+    policy: (_wired, input) => {
+      if (input.operation === 'chores.mow' && input.check.kind === 'new') {
+        return Promise.resolve({ kind: 'ask', reason: { text: 'ask before mowing', credits: [] } });
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  const owner = testHost.capability();
+
+  return {
+    ...testHost,
+    prepares,
+    release: () => {
+      held.resolve(undefined);
+    },
+    inTask: (taskID: string) =>
+      testHost.capability(undefined, { cause: [{ type: 'chores.task', id: taskID }] }),
+    stopTask: (taskID: string) => owner.act('chores.stop', { taskID }),
+    stopInWrite: (taskID: string) =>
+      testHost.write(chores, (tx) => tx.stopCause({ type: 'chores.task', id: taskID })),
+    stopInWriteThenFail: (taskID: string) =>
+      testHost.write(chores, async (tx) => {
+        await tx.stopCause({ type: 'chores.task', id: taskID });
+
+        throw new Error('the port failed after the stop');
+      }),
+    readOpenQuestions: async () => {
+      const listed = await owner.act('kernel.questions', { state: 'open' });
+
+      return listed.kind === 'done' ? listed.value.length : listed.kind;
+    },
+  };
+}
+
+test('#stopCause withdraws the questions of the cause and counts its capabilities', async () => {
+  const ctx = await setupTest();
+
+  const task = ctx.inTask('task-1');
+
+  await task.act('chores.mow', { lawn: 'back' });
+
+  const stopped = await ctx.stopTask('task-1');
+  const open = await ctx.readOpenQuestions();
+
+  expect({ stopped, open }).toStrictEqual({
+    stopped: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { withdrawn: 1, abandoned: 0, revoked: 1 },
+      sources: [],
+    },
+    open: 0,
+  });
+});
+
+test('#stopCause in a write transaction withdraws the questions of the cause and revokes its capabilities', async () => {
+  const ctx = await setupTest();
+
+  const task = ctx.inTask('task-1');
+
+  await task.act('chores.mow', { lawn: 'back' });
+
+  const stopped = await ctx.stopInWrite('task-1');
+  const open = await ctx.readOpenQuestions();
+  const after = await task.act('chores.water', { bed: 'herb' });
+
+  expect({ stopped, open, after }).toStrictEqual({
+    stopped: { withdrawnQuestions: 1, abandonedSends: 0, revokedCapabilities: 1 },
+    open: 0,
+    after: { kind: 'revoked', cause: { type: 'chores.task', id: 'task-1' } },
+  });
+});
+
+test('#stopCause in a write transaction that rolls back leaves the questions open and the capabilities working', async () => {
+  const ctx = await setupTest();
+
+  const task = ctx.inTask('task-1');
+
+  await task.act('chores.mow', { lawn: 'back' });
+  await Promise.allSettled([ctx.stopInWriteThenFail('task-1')]);
+
+  const open = await ctx.readOpenQuestions();
+  const after = await task.act('chores.water', { bed: 'herb' });
+
+  expect({ open, after }).toStrictEqual({
+    open: 1,
+    after: { kind: 'done', actionID: expect.any(String), value: { bed: 'herb' }, sources: [] },
+  });
+});
+
+test('it answers revoked, and prepares nothing, for a capability whose cause was stopped', async () => {
+  const ctx = await setupTest();
+
+  const task = ctx.inTask('task-1');
+
+  await ctx.stopTask('task-1');
+
+  const result = await task.act('chores.water', { bed: 'herb' });
+
+  expect({ result, prepares: ctx.prepares }).toStrictEqual({
+    result: { kind: 'revoked', cause: { type: 'chores.task', id: 'task-1' } },
+    prepares: [],
+  });
+});
+
+test('it ends revoked at apply an action that was preparing when its cause stopped', async () => {
+  const ctx = await setupTest();
+
+  const watering = ctx.inTask('task-1').act('chores.water', { bed: 'held' });
+
+  await ctx.stopTask('task-1');
+
+  ctx.release();
+
+  const result = await watering;
+
+  expect(result).toStrictEqual({
+    kind: 'revoked',
+    cause: { type: 'chores.task', id: 'task-1' },
+  });
+});
+
+test('it lets a capability in another cause act after a stop', async () => {
+  const ctx = await setupTest();
+
+  await ctx.stopTask('task-1');
+
+  const result = await ctx.inTask('task-2').act('chores.water', { bed: 'herb' });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { bed: 'herb' },
+    sources: [],
+  });
+});

@@ -1,0 +1,265 @@
+import { expect, test } from 'bun:test';
+import { seedDamagedAttachment, seedDamagedPayload } from '@heynixie/events/test-utils';
+import type { SubjectRef } from '../core-tier/types.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+
+async function setupTest() {
+  const gardenKit = defineFeature<Record<string, never>>()({
+    name: 'garden',
+    subjects: { bed: { shortIDPrefix: 'b' } },
+    migrations: [],
+  });
+
+  const shedKit = defineFeature<Record<string, never>>()({
+    name: 'shed',
+    subjects: { tool: { shortIDPrefix: 't' } },
+    migrations: [],
+  });
+
+  const garden = gardenKit.feature({
+    operations: {},
+    projections: [
+      gardenKit.projection({
+        name: 'beds',
+        version: '1',
+        kinds: ['garden.sown', 'garden.bed-dug'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const shed = shedKit.feature({
+    operations: {},
+    projections: [
+      shedKit.projection({
+        name: 'tools',
+        version: '1',
+        kinds: ['shed.stored'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const testHost = await startTestHost({ features: [garden, shed] });
+
+  return {
+    ...testHost,
+    digBed: () =>
+      testHost.write(garden, async (tx) => {
+        const bed = tx.newSubject('garden.bed');
+
+        await tx.append({ kind: 'garden.bed-dug', subject: bed });
+
+        return bed;
+      }),
+    readState: (subject: SubjectRef) => testHost.read(garden, (tx) => tx.readSubjectState(subject)),
+    sow: (crop: string) =>
+      testHost.write(garden, async (tx) => {
+        const subject = tx.newSubject('garden.bed');
+
+        const envelope = await tx.append({
+          kind: 'garden.sown',
+          subject,
+          payload: { crop },
+          attachments: [
+            {
+              attachmentID: crypto.randomUUID(),
+              bytes: new TextEncoder().encode(`photo of ${crop}`),
+            },
+          ],
+        });
+
+        return {
+          bedID: subject.id,
+          eventID: envelope.eventID,
+          attachmentID: envelope.attachments[0]?.attachmentID ?? 'none',
+        };
+      }),
+    writeTool: (tool: string) =>
+      testHost.write(shed, async (tx) => {
+        const envelope = await tx.append({
+          kind: 'shed.stored',
+          subject: tx.newSubject('shed.tool'),
+          payload: { tool },
+        });
+
+        return envelope.eventID;
+      }),
+    forgetBed: (bedID: string) =>
+      testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
+    readPayload: (eventID: string) => testHost.read(garden, (tx) => tx.readPayload(eventID)),
+    readKernelEventID: async () => {
+      await testHost.capability().act('kernel.actors', {});
+
+      const controller = new AbortController();
+
+      for await (const event of testHost.capability().follow(0, controller.signal)) {
+        if (event.kind.startsWith('kernel.')) {
+          controller.abort();
+
+          return event.eventID;
+        }
+      }
+
+      throw new Error('the action recorded no kernel event');
+    },
+    readAttachment: (eventID: string, attachmentID: string) =>
+      testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
+    readAttachmentText: (eventID: string, attachmentID: string) =>
+      testHost.read(garden, async (tx) => {
+        const read = await tx.readAttachment(eventID, attachmentID);
+
+        return read.kind === 'present'
+          ? { kind: 'present', text: new TextDecoder().decode(read.bytes) }
+          : read;
+      }),
+  };
+}
+
+test('#readPayload opens a present payload, and reports an erased one', async () => {
+  const ctx = await setupTest();
+  const sown = await ctx.sow('bean');
+  const present = await ctx.readPayload(sown.eventID);
+
+  await ctx.forgetBed(sown.bedID);
+
+  const erased = await ctx.readPayload(sown.eventID);
+
+  expect({ present, erased }).toStrictEqual({
+    present: { kind: 'present', payload: { crop: 'bean' } },
+    erased: { kind: 'erased' },
+  });
+});
+
+test('#readPayload reports a damaged payload as a value naming the event', async () => {
+  const ctx = await setupTest();
+  const sown = await ctx.sow('bean');
+
+  await seedDamagedPayload(ctx.store, sown.eventID);
+
+  const opened = await ctx.readPayload(sown.eventID);
+
+  expect(opened).toStrictEqual({ kind: 'damaged', detail: expect.stringContaining(sown.eventID) });
+});
+
+test("#readPayload refuses another feature's event", async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.writeTool('trowel');
+
+  const opening = ctx.readPayload(eventID);
+
+  expect(opening).rejects.toThrow(
+    `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});
+
+test('#readPayload refuses an event the log does not hold', async () => {
+  const ctx = await setupTest();
+
+  const opening = ctx.readPayload('no-such-event');
+
+  expect(opening).rejects.toThrow(
+    'garden read the event no-such-event, which the log does not hold',
+  );
+});
+
+test('#readAttachment opens an attachment of its own event', async () => {
+  const ctx = await setupTest();
+  const sown = await ctx.sow('fennel');
+  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
+
+  expect(read).toStrictEqual({ kind: 'present', text: 'photo of fennel' });
+});
+
+test('#readAttachment reads an attachment of an erased event as erased', async () => {
+  const ctx = await setupTest();
+  const sown = await ctx.sow('fennel');
+
+  await ctx.forgetBed(sown.bedID);
+
+  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
+
+  expect(read).toStrictEqual({ kind: 'erased' });
+});
+
+test('#readAttachment reports a damaged attachment as a value', async () => {
+  const ctx = await setupTest();
+  const sown = await ctx.sow('fennel');
+
+  await seedDamagedAttachment(ctx.store, sown.attachmentID);
+
+  const read = await ctx.readAttachmentText(sown.eventID, sown.attachmentID);
+
+  expect(read).toStrictEqual({ kind: 'damaged', detail: expect.any(String) });
+});
+
+test('#readAttachment refuses an attachment that belongs to another event', async () => {
+  const ctx = await setupTest();
+  const fennel = await ctx.sow('fennel');
+  const dill = await ctx.sow('dill');
+
+  const reading = ctx.readAttachmentText(fennel.eventID, dill.attachmentID);
+
+  expect(reading).rejects.toThrow(
+    `the attachment ${dill.attachmentID} does not belong to the event ${fennel.eventID}`,
+  );
+});
+
+test("#readAttachment refuses an attachment of another feature's event", async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.writeTool('trowel');
+
+  const reading = ctx.readAttachmentText(eventID, 'none');
+
+  expect(reading).rejects.toThrow(
+    `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});
+
+test('#readSubjectState reads a subject the log holds as present, and an ID it never held as unknown', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const present = await ctx.readState(bed);
+  const unknownID = await ctx.readState({ type: 'garden.bed', id: crypto.randomUUID() });
+  const unknownType = await ctx.readState({ type: 'mail.message', id: bed.id });
+
+  expect({ present, unknownID, unknownType }).toStrictEqual({
+    present: 'present',
+    unknownID: 'unknown',
+    unknownType: 'unknown',
+  });
+});
+
+test('#readSubjectState reads a forgotten subject as erased', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  await ctx.forgetBed(bed.id);
+
+  const state = await ctx.readState(bed);
+
+  expect(state).toBe('erased');
+});
+
+test("#readPayload refuses the kernel's own event to a feature", async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.readKernelEventID();
+
+  expect(ctx.readPayload(eventID)).rejects.toThrow(
+    `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});
+
+test("#readAttachment refuses an attachment of the kernel's own event to a feature", async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.readKernelEventID();
+
+  expect(ctx.readAttachment(eventID, 'any-attachment')).rejects.toThrow(
+    `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});

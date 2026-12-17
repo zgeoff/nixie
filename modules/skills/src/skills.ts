@@ -1,118 +1,260 @@
-import { operation } from '@heynixie/core';
-import { isRecord } from '@zgeoff/std';
+import type { ReadTx } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { SKILL_SUBJECT_TYPE } from './constants.ts';
+import { skillsContext } from './context/skills-context.ts';
+import { checkWrittenSkill } from './definitions/check-written-skill.ts';
+import { skillsGate } from './gate/skills-gate.ts';
 import { buildEditedFiles } from './operations/build-edited-files.ts';
-import { readEffectiveSkills } from './operations/read-effective-skills.ts';
 import { writeSkillRetirement } from './operations/write-skill-retirement.ts';
 import { writeSkill } from './operations/write-skill.ts';
-import { skillsProjection } from './state/skills-projection.ts';
-import { SKILLS_SCHEMA } from './state/skills-schema.ts';
-import type {
-  Skill,
-  Skills,
-  SkillsEditInput,
-  SkillsEditOutput,
-  SkillsListOutput,
-  SkillsOptions,
-  SkillsReadInput,
-  SkillsReadOutput,
-  SkillsRetireInput,
-  SkillsRetireOutput,
-  SkillsWriteInput,
-  SkillsWriteOutput,
-} from './types.ts';
+import {
+  editInputSchema,
+  editOutputSchema,
+  listOutputSchema,
+  readInputSchema,
+  readOutputSchema,
+  retireInputSchema,
+  retireOutputSchema,
+  writeInputSchema,
+  writeOutputSchema,
+} from './schema/constants.ts';
+import type { ReadInput, ReadOutput } from './schema/constants.ts';
+import { buildSkillMark } from './state/build-skill-mark.ts';
+import { createHeldSkills } from './state/create-held-skills.ts';
+import { createSkillVersions } from './state/create-skill-versions.ts';
+import type { SkillVersions, SkillsScope, SkillsTables } from './state/create-skill-versions.ts';
+import { pickSkillView } from './state/pick-skill-view.ts';
+import type { ListedSkill, Skill, SkillLayer, SkillsOptions } from './types.ts';
 
-// The conversation's skills: the owner's definitions folder, read at start, with the skills the
-// assistant writes, edits and retires kept as sealed events. Policy decides whether a write waits
-// for the owner.
-export function skills(options: SkillsOptions): Skills {
-  return {
+const READ_IMPACT = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+const CHANGE_IMPACT = {
+  changesData: true,
+  undoable: false,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+// The skills of both layers: the owner's, and the assistant's own, which stand in for the owner's
+// of the same name. Each operation acts on its caller's layer. Policy decides whether a change of
+// the assistant's waits for the owner. The gate and the catalog read the committed state.
+export function skills(options: SkillsOptions) {
+  const versions = createSkillVersions();
+  const held = createHeldSkills(options.readAssistantActorID);
+
+  const kit = defineFeature<SkillsTables>()({
     name: 'skills',
-    schema: SKILLS_SCHEMA,
-    projections: [skillsProjection],
-    operations: {
-      'skills.read': operation<SkillsReadInput, SkillsReadOutput>({
-        parse: parseReadInput,
-        run: (tx, input) => pickSkillRead(readEffectiveSkills(tx, options), input),
+    subjects: { skill: { shortIDPrefix: 's' } },
+    migrations: [...versions.migrations],
+  });
+
+  const readLayer = (actorID: string): SkillLayer =>
+    actorID === options.readAssistantActorID() ? 'assistant' : 'owner';
+
+  const operations = {
+    'skills.read': kit.operation({
+      toolName: 'skills_read',
+      description:
+        'Reads a skill on your list and returns its current version and either its instructions and list of other files or one of those files. Use it when the work in front of you matches the description of a skill on your list, before you start, and follow what it says. A skill grants nothing, so each action it describes is an ordinary tool call.',
+      input: readInputSchema,
+      output: readOutputSchema,
+      check: (input) =>
+        input.path === undefined || isInsideFolder(input.path)
+          ? []
+          : [
+              {
+                path: ['path'],
+                message: "write a path inside the skill's folder, such as references/fields.md",
+              },
+            ],
+      impact: () => READ_IMPACT,
+      describe: (input) => ({
+        sentence: `Read the skill ${input.name}`,
+        fields: input.path === undefined ? [] : [{ label: 'File', value: input.path }],
       }),
-      'skills.list': operation<Readonly<Record<string, never>>, SkillsListOutput>({
-        parse: parseNoInput,
-        run: (tx) => ({
-          skills: readEffectiveSkills(tx, options).map((skill) => toListedSkill(skill)),
+      apply: async (tx, input) => {
+        const view = pickSkillView(held.list(), readLayer(tx.action.actor.id));
+
+        const output = await readSkill(tx, versions, view, input);
+
+        return done(output);
+      },
+
+      // A forget of a skill erases every result whose text came from it, so the instructions and
+      // each file name the skill; a miss names nothing.
+      sources: (output, reads) =>
+        output.kind === 'skill' || output.kind === 'file'
+          ? reads.filter((read) => read.type === SKILL_SUBJECT_TYPE)
+          : [],
+    }),
+
+    'skills.list': kit.operation({
+      description: 'Returns the active skills you work on, each with its version and files.',
+      input: z.strictObject({}),
+      output: listOutputSchema,
+      impact: () => READ_IMPACT,
+      describe: () => ({ sentence: 'List the skills', fields: [] }),
+      apply: (tx) =>
+        done({
+          skills: pickSkillView(held.list(), readLayer(tx.action.actor.id)).map((skill) => ({
+            name: skill.name,
+            layer: skill.layer,
+            description: skill.description,
+            version: skill.version,
+            coveredTools: [...skill.coveredTools],
+            files: [...skill.files],
+          })),
         }),
-      }),
-      'skills.write': operation<SkillsWriteInput, SkillsWriteOutput>({
-        parse: parseWriteInput,
-        run: (tx, input) =>
-          writeSkill(tx, options, {
-            name: input.name,
-            base: input.version ?? null,
-            files: Object.fromEntries(input.files.map((file) => [file.path, file.text])),
-          }),
-      }),
-      'skills.edit': operation<SkillsEditInput, SkillsEditOutput>({
-        parse: parseEditInput,
-        run: (tx, input) => {
-          const skill = readEffectiveSkills(tx, options).find(
-            (candidate) => candidate.name === input.name,
-          );
+      sources: () => [],
+    }),
 
-          if (skill === undefined) {
-            return { kind: 'not-listed', skill: input.name };
-          }
-
-          if (skill.version !== input.version) {
-            return { kind: 'stale', name: skill.name, version: skill.version };
-          }
-
-          const edited = buildEditedFiles(skill, input);
-
-          return edited.kind === 'refused'
-            ? edited
-            : writeSkill(tx, options, {
-                name: skill.name,
-                base: skill.version,
-                files: edited.files,
-              });
-        },
+    'skills.write': kit.operation({
+      toolName: 'skills_write',
+      description:
+        'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
+      input: writeInputSchema,
+      output: writeOutputSchema,
+      impact: () => CHANGE_IMPACT,
+      describe: (input) => ({
+        sentence: `Write the skill ${input.name}`,
+        fields: input.files.map((entry) => ({ label: entry.path, value: entry.text })),
       }),
-      'skills.retire': operation<SkillsRetireInput, SkillsRetireOutput>({
-        parse: parseRetireInput,
-        run: (tx, input) => writeSkillRetirement(tx, options, input.name, input.retired),
+      apply: async (tx, input) => {
+        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+
+        const output = await writeSkill(tx, deps, {
+          name: input.name,
+          base: input.version ?? null,
+          files: Object.fromEntries(input.files.map((entry) => [entry.path, entry.text])),
+        });
+
+        return done(output);
+      },
+      sources: () => [],
+    }),
+
+    'skills.edit': kit.operation({
+      toolName: 'skills_edit',
+      description:
+        'Edits one file of a skill and returns the new version. Use it to correct or extend a file you read with skills_read. To create a skill or replace the whole set of files, use skills_write. Give body or append. If the skill changed since you read it, nothing is written and stale names the current version. Each file can hold up to 1 MiB and the skill up to 10 MiB.',
+      input: editInputSchema,
+      output: editOutputSchema,
+      check: (input) =>
+        (input.body === undefined) === (input.append === undefined)
+          ? [{ path: [], message: 'give body or append, one of them' }]
+          : [],
+      impact: () => CHANGE_IMPACT,
+      describe: (input) => ({
+        sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
+        fields: [{ label: 'Text', value: input.body ?? input.append ?? '' }],
       }),
-    },
+      apply: async (tx, input) => {
+        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+
+        const skill = pickSkillView(deps.skills, deps.layer).find(
+          (entry) => entry.name === input.name,
+        );
+
+        if (skill === undefined) {
+          return done({ kind: 'not-listed', skill: input.name });
+        }
+
+        if (skill.version !== input.version) {
+          return done({ kind: 'stale', name: skill.name, version: skill.version });
+        }
+
+        const whole = await readWholeSkill(tx, versions, skill);
+
+        const edited = buildEditedFiles(whole, input);
+
+        if (edited.kind === 'refused') {
+          return done(edited);
+        }
+
+        const output = await writeSkill(tx, deps, {
+          name: skill.name,
+          base: skill.version,
+          files: edited.files,
+        });
+
+        return done(output);
+      },
+      sources: () => [],
+    }),
+
+    'skills.retire': kit.operation({
+      toolName: 'skills_retire',
+      description:
+        'Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You cannot retire a skill from the definitions folder.',
+      input: retireInputSchema,
+      output: retireOutputSchema,
+      impact: () => CHANGE_IMPACT,
+      describe: (input) => ({
+        sentence:
+          input.retired === false
+            ? `Restore the skill ${input.name}`
+            : `Retire the skill ${input.name}`,
+        fields: [],
+      }),
+      apply: async (tx, input) => {
+        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+
+        const output = await writeSkillRetirement(tx, deps, {
+          name: input.name,
+          retired: input.retired ?? true,
+        });
+
+        return done(output);
+      },
+      sources: () => [],
+    }),
+  } as const;
+
+  const feature = kit.feature({
+    operations,
+    projections: [versions.projection],
+    inMemory: [held.projection],
+  });
+
+  const listAssistantSkills = () => pickSkillView(held.list(), 'assistant');
+
+  // The marks a tool result gives the model: one for the instructions of a skill, so the gate knows
+  // the model holds them, and none for a file or a miss.
+  const collectResultMarks = (operation: string, value: unknown): readonly string[] => {
+    const parsed = readOutputSchema.safeParse(value);
+
+    if (operation !== 'skills.read' || parsed.data?.kind !== 'skill') {
+      return [];
+    }
+
+    const read = parsed.data;
+
+    return listAssistantSkills()
+      .filter((skill) => skill.name === read.skill && skill.version === read.version)
+      .map((skill) => buildSkillMark(skill));
   };
-}
 
-function parseReadInput(input: unknown) {
-  if (!isRecord(input)) {
-    return { kind: 'invalid', issue: 'send an object with the name of a skill' } as const;
-  }
-
-  const name = input['name'];
-  const path = input['path'];
-  const unknown = Object.keys(input).find((key) => key !== 'name' && key !== 'path');
-
-  if (unknown !== undefined) {
-    return {
-      kind: 'invalid',
-      issue: `remove ${unknown}; skills.read takes name and path`,
-    } as const;
-  }
-
-  if (typeof name !== 'string' || name.length === 0) {
-    return { kind: 'invalid', issue: 'name: write the name of a skill on your list' } as const;
-  }
-
-  if (path === undefined) {
-    return { kind: 'valid', input: { name } } as const;
-  }
-
-  return typeof path === 'string' && isInsideFolder(path)
-    ? ({ kind: 'valid', input: { name, path } } as const)
-    : ({
-        kind: 'invalid',
-        issue: "path: write a path inside the skill's folder, such as references/fields.md",
-      } as const);
+  return {
+    feature,
+    collectResultMarks,
+    gate: skillsGate({
+      conversationThreadID: options.conversationThreadID,
+      list: listAssistantSkills,
+      renderOutsideText: options.renderOutsideText,
+    }),
+    catalog: skillsContext({
+      conversationThreadID: options.conversationThreadID,
+      readContextWindow: options.readContextWindow,
+      list: listAssistantSkills,
+    }),
+  };
 }
 
 function isInsideFolder(path: string): boolean {
@@ -123,12 +265,19 @@ function isInsideFolder(path: string): boolean {
   );
 }
 
-function pickSkillRead(listed: readonly Skill[], input: SkillsReadInput): SkillsReadOutput {
-  const skill = listed.find((candidate) => candidate.name === input.name);
+async function readSkill(
+  tx: ReadTx<SkillsScope>,
+  versions: SkillVersions,
+  view: readonly ListedSkill[],
+  input: ReadInput,
+): Promise<ReadOutput> {
+  const listed = view.find((skill) => skill.name === input.name);
 
-  if (skill === undefined) {
+  if (listed === undefined) {
     return { kind: 'not-listed', skill: input.name };
   }
+
+  const skill = await readWholeSkill(tx, versions, listed);
 
   if (input.path === undefined) {
     return {
@@ -136,7 +285,7 @@ function pickSkillRead(listed: readonly Skill[], input: SkillsReadInput): Skills
       skill: skill.name,
       version: skill.version,
       text: skill.body,
-      files: collectOtherFiles(skill),
+      files: [...listed.files],
     };
   }
 
@@ -147,131 +296,18 @@ function pickSkillRead(listed: readonly Skill[], input: SkillsReadInput): Skills
     : { kind: 'file', skill: skill.name, version: skill.version, path: input.path, text };
 }
 
-function collectOtherFiles(skill: Skill): readonly string[] {
-  return [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted();
-}
+async function readWholeSkill(
+  tx: ReadTx<SkillsScope>,
+  versions: SkillVersions,
+  listed: ListedSkill,
+): Promise<Skill> {
+  const read = await versions.read(tx, listed.item);
 
-function parseNoInput(input: unknown) {
-  return isRecord(input) && Object.keys(input).length === 0
-    ? ({ kind: 'valid', input: {} } as const)
-    : ({ kind: 'invalid', issue: 'send an empty object' } as const);
-}
+  invariant(read.kind === 'found', `the skill ${listed.name} would not read: ${read.kind}`);
 
-function toListedSkill(skill: Skill) {
-  return {
-    name: skill.name,
-    description: skill.description,
-    version: skill.version,
-    coveredTools: skill.coveredTools,
-    body: skill.body,
-    files: collectOtherFiles(skill),
-  };
-}
+  const checked = checkWrittenSkill(read.item.body.name, read.item.body.files);
 
-function parseWriteInput(input: unknown) {
-  const unknown = isRecord(input)
-    ? Object.keys(input).find((key) => key !== 'name' && key !== 'version' && key !== 'files')
-    : undefined;
+  invariant(checked.kind === 'checked', `the skill ${listed.name} no longer checks`);
 
-  if (!isRecord(input) || unknown !== undefined) {
-    return {
-      kind: 'invalid',
-      issue: 'send an object with name, files, and version to replace a skill',
-    } as const;
-  }
-
-  const name = input['name'];
-  const version = input['version'];
-  const files = input['files'];
-
-  if (version !== undefined && typeof version !== 'string') {
-    return {
-      kind: 'invalid',
-      issue: 'version: give the version skills_read returned, or leave it out for a new skill',
-    } as const;
-  }
-
-  if (typeof name !== 'string' || !Array.isArray(files) || files.length === 0) {
-    return {
-      kind: 'invalid',
-      issue: 'name: write the skill name; files: give every file of the skill, SKILL.md first',
-    } as const;
-  }
-
-  const entries = files.flatMap((file: unknown) =>
-    isRecord(file) && typeof file['path'] === 'string' && typeof file['text'] === 'string'
-      ? [{ path: file['path'], text: file['text'] }]
-      : [],
-  );
-
-  return entries.length === files.length
-    ? ({
-        kind: 'valid',
-        input: {
-          name,
-          ...(version === undefined ? {} : { version }),
-          files: entries,
-        },
-      } as const)
-    : ({ kind: 'invalid', issue: 'files: give each file as { path, text }' } as const);
-}
-
-const EDIT_FIELDS = new Set(['name', 'version', 'path', 'body', 'append']);
-
-function parseEditInput(input: unknown) {
-  if (!isRecord(input) || Object.keys(input).some((key) => !EDIT_FIELDS.has(key))) {
-    return {
-      kind: 'invalid',
-      issue: 'send an object with name, version, and path, body or append',
-    } as const;
-  }
-
-  const name = input['name'];
-  const version = input['version'];
-  const path = input['path'];
-  const body = input['body'];
-  const append = input['append'];
-
-  if (
-    typeof name !== 'string' ||
-    typeof version !== 'string' ||
-    ![path, body, append].every((value) => isOptionalText(value))
-  ) {
-    return {
-      kind: 'invalid',
-      issue: 'name and version: give the name and the version skills_read returned',
-    } as const;
-  }
-
-  if ((body === undefined) === (append === undefined)) {
-    return { kind: 'invalid', issue: 'give body or append, one of them' } as const;
-  }
-
-  return {
-    kind: 'valid',
-    input: {
-      name,
-      version,
-      ...(typeof path === 'string' ? { path } : {}),
-      ...(typeof body === 'string' ? { body } : {}),
-      ...(typeof append === 'string' ? { append } : {}),
-    },
-  } as const;
-}
-
-function isOptionalText(value: unknown): boolean {
-  return value === undefined || typeof value === 'string';
-}
-
-function parseRetireInput(input: unknown) {
-  if (!isRecord(input) || Object.keys(input).some((key) => key !== 'name' && key !== 'retired')) {
-    return { kind: 'invalid', issue: 'send an object with name, and retired to restore' } as const;
-  }
-
-  const name = input['name'];
-  const retired = input['retired'] ?? true;
-
-  return typeof name === 'string' && typeof retired === 'boolean'
-    ? ({ kind: 'valid', input: { name, retired } } as const)
-    : ({ kind: 'invalid', issue: 'name: write the skill name; retired: true or false' } as const);
+  return checked.skill;
 }

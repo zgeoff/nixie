@@ -2,7 +2,7 @@
   "name": "@heynixie/sandbox",
   "version": "0.0.0",
   "private": true,
-  "description": "the sandbox port, and running a command in a sandbox",
+  "description": "what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -13,8 +13,5 @@
   },
   "dependencies": {
     "@heynixie/wire": "workspace:*"
-  },
-  "devDependencies": {
-    "@zgeoff/std": "catalog:"
   }
 }

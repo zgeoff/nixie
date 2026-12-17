@@ -2,54 +2,126 @@ import { expect, test } from 'bun:test';
 import type { LoopRecord } from '../state/types.ts';
 import { collectGivenSources } from './collect-given-sources.ts';
 
-test('it collects the sources of context from the compacting turn and after, unless erased', () => {
-  const contexts = (
-    [
-      [1, 'turn-a', 'dropped', false],
-      [2, 'turn-b', 'compacting-turn', false],
-      [4, 'turn-c', 'after', false],
-      [5, 'turn-d', 'forgotten', true],
-    ] as const
-  ).map(([seq, turnID, id, erased]): LoopRecord => ({
-    seq,
-    eventID: `event-${String(seq)}`,
-    atMs: seq,
-    erased,
-    kind: 'context',
-    turnID,
-    sources: [{ type: 'skill-catalog', id }],
-  }));
+type RecordSpec = LoopRecord extends infer Item
+  ? Item extends LoopRecord
+    ? Omit<Item, 'seq' | 'eventID' | 'atMs' | 'erased'>
+    : never
+  : never;
 
-  const compacted: LoopRecord = {
-    seq: 3,
-    eventID: 'event-3',
-    atMs: 3,
-    erased: false,
-    kind: 'compacted',
-    turnID: 'turn-b',
-    requestID: null,
-    covers: [],
-    unlinked: false,
+function setupTest() {
+  return {
+    build: (...specs: readonly RecordSpec[]): LoopRecord[] =>
+      specs.map((spec, index) =>
+        Object.assign(spec, {
+          seq: index + 1,
+          eventID: `e-${String(index + 1)}`,
+          atMs: index + 1,
+          erased: false,
+        }),
+      ),
+    input: (turnID: string): RecordSpec => ({
+      kind: 'input',
+      turnID,
+      wake: false,
+      messageID: `m-${turnID}`,
+      source: { type: 'chat.message', id: `m-${turnID}` },
+      sentAtMs: 1,
+    }),
+    context: (turnID: string, itemID: string, version: number): RecordSpec => ({
+      kind: 'context',
+      turnID,
+      sources: [{ type: 'memory.item', id: itemID }],
+      marks: [`memory:${itemID}@${String(version)}`],
+    }),
+    ended: (turnID: string): RecordSpec => ({
+      kind: 'turn-ended',
+      turnID,
+      outcome: 'finished',
+      silent: false,
+      omitted: false,
+    }),
   };
+}
 
-  expect(
-    collectGivenSources([...contexts.slice(0, 2), compacted, ...contexts.slice(2)]),
-  ).toStrictEqual([
-    { type: 'skill-catalog', id: 'compacting-turn' },
-    { type: 'skill-catalog', id: 'after' },
-  ]);
+test('it gives every mark and source the transcript still carries, so a source sends an item once', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-1'),
+    ctx.context('t-1', 'pin', 1),
+    ctx.ended('t-1'),
+    ctx.input('t-2'),
+    ctx.context('t-2', 'trigger', 3),
+  );
+
+  expect(collectGivenSources(records)).toStrictEqual({
+    given: [
+      { type: 'memory.item', id: 'pin' },
+      { type: 'memory.item', id: 'trigger' },
+    ],
+    givenMarks: ['memory:pin@1', 'memory:trigger@3'],
+  });
 });
 
-test('it collects the sources of every context when nothing compacted', () => {
-  const context: LoopRecord = {
-    seq: 1,
-    eventID: 'event-1',
-    atMs: 1,
-    erased: false,
-    kind: 'context',
-    turnID: 'turn-a',
-    sources: [{ type: 'skill-catalog', id: 'first' }],
-  };
+test('it gives each version of an edited item that the transcript carries, so a source sends the new version once', () => {
+  const ctx = setupTest();
 
-  expect(collectGivenSources([context])).toStrictEqual([{ type: 'skill-catalog', id: 'first' }]);
+  const records = ctx.build(
+    ctx.input('t-1'),
+    ctx.context('t-1', 'pin', 1),
+    ctx.ended('t-1'),
+    ctx.input('t-2'),
+    ctx.context('t-2', 'pin', 2),
+  );
+
+  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:pin@2']);
+});
+
+test("it keeps the compacting turn's context and drops what came before the summary", () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-1'),
+    ctx.context('t-1', 'old', 1),
+    ctx.ended('t-1'),
+    ctx.input('t-2'),
+    ctx.context('t-2', 'pin', 1),
+    { kind: 'compacted', turnID: 't-2', requestID: 'r-1' },
+    ctx.context('t-2', 'after', 1),
+  );
+
+  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:after@1']);
+});
+
+test("it keeps only the open turn's context and what came after a renewal", () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-1'),
+    ctx.context('t-1', 'old', 1),
+    ctx.ended('t-1'),
+    ctx.input('t-2'),
+    ctx.context('t-2', 'pin', 1),
+    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
+    ctx.context('t-2', 'after', 1),
+  );
+
+  expect(collectGivenSources(records).givenMarks).toStrictEqual(['memory:pin@1', 'memory:after@1']);
+});
+
+test('it drops the marks and sources of a context record a forget erased', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input('t-1'),
+    ctx.context('t-1', 'forgotten', 1),
+    ctx.context('t-1', 'kept', 1),
+  );
+
+  Object.assign(records[1] ?? {}, { erased: true });
+
+  expect(collectGivenSources(records)).toStrictEqual({
+    given: [{ type: 'memory.item', id: 'kept' }],
+    givenMarks: ['memory:kept@1'],
+  });
 });

@@ -4,4 +4,5 @@ import type { ImageName } from './image-names.ts';
 // rounded up. A size is the compressed bytes in the image's registry manifest: its config and layers.
 export const imageSizeBudgets: Record<ImageName, number> = {
   nixie: 131,
+  code: 327,
 };

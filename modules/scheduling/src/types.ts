@@ -1,4 +1,4 @@
-import type { JsonObject, WriteTx } from '@heynixie/core';
+import type { JsonObject, NewEvent, SubjectRef, WiredPort } from '@heynixie/kernel';
 
 export interface TimerDraft {
   // Starts with `<topic>/`, so one topic can never replace or cancel another topic's timer.
@@ -8,7 +8,13 @@ export interface TimerDraft {
 
   // IDs only. Scheduling keeps it until the timer fires and hands it back in Due.
   readonly payload: JsonObject;
+
+  // The caller's subject that this timer serves. Each timer event names it as a copy, so forgetting
+  // that subject erases the timer's events too.
+  readonly copies?: SubjectRef;
 }
+
+export type TimerReferences = NonNullable<NewEvent['references']>;
 
 export type SetTimer =
   | { readonly kind: 'set' }
@@ -17,10 +23,11 @@ export type SetTimer =
 
 export type CancelTimer = { readonly kind: 'cancelled' } | { readonly kind: 'not-pending' };
 
+// Scheduling's own ports, run in the caller's transaction. Before the key fires, the same key
+// replaces the pending timer. After it fires, nothing changes.
 export interface Timers {
-  // Before the key fires, the same key replaces the pending timer. After it fires, nothing changes.
-  readonly at: (tx: WriteTx, timer: TimerDraft) => SetTimer;
-  readonly cancel: (tx: WriteTx, key: string) => CancelTimer;
+  readonly at: WiredPort<[timer: TimerDraft], SetTimer>;
+  readonly cancel: WiredPort<[key: string], CancelTimer>;
 }
 
 export interface Due {
@@ -39,9 +46,12 @@ export type DueResult =
   | { readonly kind: 'done' }
   | { readonly kind: 'retry'; readonly reason: string };
 
-// Runs inside the transaction that marks the timer fired. A throw rolls back only the handler's
-// own writes, and the timer is tried again later.
-export type DueHandler = (tx: WriteTx, due: Due) => DueResult;
+// The receiving feature's port, run inside the transaction that marks the timer fired. A throw
+// rolls back only the handler's own writes, and the timer is tried again later.
+export type DueHandler = WiredPort<[due: Due], DueResult>;
+
+// Scheduling's port around a handler, which checks what the handler returned.
+export type DeliverDue = WiredPort<[handler: DueHandler, due: Due], DueResult>;
 
 export interface TimerSetPayload {
   readonly key: string;
@@ -79,7 +89,30 @@ export interface TimerFiredPayload {
 
 type TimerState = 'pending' | 'fired';
 
-// A timer as scheduling's table holds it, parsed from its row.
+interface TimerTable {
+  key: string;
+  topic: string;
+  set_event_id: string;
+  set_seq: number;
+  due_at_ms: number;
+  next_try_at_ms: number;
+  attempts: number;
+  state: TimerState;
+  copies_type: string | null;
+  copies_id: string | null;
+}
+
+export interface SchedulingTables {
+  scheduling_timers: TimerTable;
+}
+
+export interface SchedulingScope {
+  readonly name: 'scheduling';
+  readonly tables: SchedulingTables;
+  readonly subjects: 'scheduling.timer';
+}
+
+// A timer as scheduling's table holds it.
 export interface TimerRow {
   readonly key: string;
   readonly topic: string;
@@ -88,4 +121,10 @@ export interface TimerRow {
   readonly nextTryAtMs: number;
   readonly attempts: number;
   readonly state: TimerState;
+  readonly copies: SubjectRef | null;
 }
+
+// The outcome of one call to a handler, as the delivery saw it.
+export type HandlerOutcome =
+  | { readonly kind: 'returned'; readonly value: DueResult }
+  | { readonly kind: 'threw'; readonly error: string };

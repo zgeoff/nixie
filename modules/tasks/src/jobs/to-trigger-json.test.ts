@@ -21,18 +21,6 @@ test.each<[string, Trigger]>([
       },
     },
   ],
-  [
-    'a v1 schedule with a window and quiet time',
-    {
-      schedule: {
-        every: 'day',
-        window: { from: '08:00', until: '20:00' },
-        idleMinutes: 15,
-        zone: 'owner',
-        catchUp: 'once',
-      },
-    },
-  ],
 ])('it writes %s as JSON that parses back to the same trigger', (_, trigger) => {
   expect(parseTrigger(toTriggerJson(trigger))).toStrictEqual({ kind: 'valid', input: trigger });
 });

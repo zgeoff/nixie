@@ -1,0 +1,382 @@
+import { expect, test } from 'bun:test';
+import { startNotebookTestHost } from '../test-utils/start-notebook-test-host.ts';
+
+function setupTest() {
+  return startNotebookTestHost({ startMs: Date.parse('2031-05-02T08:00:00.000Z') });
+}
+
+test('it refuses a part-of link that would make a note part of itself through a chain', async () => {
+  const ctx = await setupTest();
+
+  const shed = await ctx.asOwner('notebook.write', {
+    title: 'Shed',
+    body: 'Back of the garden.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const shelf = await ctx.asOwner('notebook.write', {
+    title: 'Shelf',
+    body: 'Left wall.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const box = await ctx.asOwner('notebook.write', {
+    title: 'Seed box',
+    body: 'Tin with a red lid.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asOwner('notebook.link', {
+    fromNoteID: box.noteID,
+    to: { kind: 'note', noteID: shelf.noteID },
+    type: 'part-of',
+  });
+
+  await ctx.asOwner('notebook.link', {
+    fromNoteID: shelf.noteID,
+    to: { kind: 'note', noteID: shed.noteID },
+    type: 'part-of',
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: shed.noteID,
+    to: { kind: 'note', noteID: box.noteID },
+    type: 'part-of',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'cycle', noteIDs: [shed.noteID, box.noteID] });
+});
+
+test('it refuses a part-of link back to a note that is already part of the other', async () => {
+  const ctx = await setupTest();
+
+  const shelf = await ctx.asOwner('notebook.write', {
+    title: 'Shelf',
+    body: 'Left wall.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const box = await ctx.asOwner('notebook.write', {
+    title: 'Seed box',
+    body: 'Tin with a red lid.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asOwner('notebook.link', {
+    fromNoteID: box.noteID,
+    to: { kind: 'note', noteID: shelf.noteID },
+    type: 'part-of',
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: shelf.noteID,
+    to: { kind: 'note', noteID: box.noteID },
+    type: 'part-of',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'cycle', noteIDs: [shelf.noteID, box.noteID] });
+});
+
+test('it allows a related link that runs against a part-of link', async () => {
+  const ctx = await setupTest();
+
+  const shelf = await ctx.asOwner('notebook.write', {
+    title: 'Shelf',
+    body: 'Left wall.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const box = await ctx.asOwner('notebook.write', {
+    title: 'Seed box',
+    body: 'Tin with a red lid.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asOwner('notebook.link', {
+    fromNoteID: box.noteID,
+    to: { kind: 'note', noteID: shelf.noteID },
+    type: 'part-of',
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: shelf.noteID,
+    to: { kind: 'note', noteID: box.noteID },
+    type: 'related',
+  });
+
+  expect(linked).toStrictEqual({
+    kind: 'linked',
+    linkID: expect.any(String),
+    noteIDs: [shelf.noteID, box.noteID],
+  });
+});
+
+test('it refuses the owner a link to a private note as if the note did not exist', async () => {
+  const ctx = await setupTest();
+
+  const open = await ctx.asAssistant('notebook.write', {
+    title: 'Holiday',
+    body: 'Coast in June.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const secret = await ctx.asAssistant('notebook.write', {
+    title: 'Surprise',
+    body: 'Book the cabin.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'note', noteID: secret.noteID },
+    type: 'related',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
+});
+
+test('it refuses the owner a link to a version written while its note was private', async () => {
+  const ctx = await setupTest();
+
+  const draft = await ctx.asAssistant('notebook.write', {
+    title: 'Gift ideas',
+    body: 'A kite for the birthday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const history = await ctx.readHistory();
+
+  const cited = history.find(
+    (found) => found.kind === 'notebook.note-written' && found.subjectID === draft.noteID,
+  );
+
+  await ctx.asAssistant('notebook.edit', {
+    noteID: draft.noteID,
+    body: 'Ask about the weekend.',
+    isPrivate: false,
+  });
+
+  const open = await ctx.asOwner('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
+});
+
+test('it refuses the owner a link to an event of a private note as if the event did not exist', async () => {
+  const ctx = await setupTest();
+
+  const hidden = await ctx.asAssistant('notebook.write', {
+    title: 'Surprise',
+    body: 'Party on Friday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const open = await ctx.asOwner('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const history = await ctx.readHistory();
+
+  const cited = history.find(
+    (found) => found.kind === 'notebook.note-written' && found.subjectID === hidden.noteID,
+  );
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
+});
+
+test('it names both notes a link joins as sources of the link', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.asAssistant('notebook.write', { title: 'Flat', body: 'Rent.' });
+  const to = await ctx.asAssistant('notebook.write', { title: 'Landlord', body: 'Name.' });
+
+  const result = await ctx.assistant().act('notebook.link', {
+    fromNoteID: from.noteID,
+    to: { kind: 'note', noteID: to.noteID },
+    type: 'related',
+  });
+
+  expect(result).toMatchObject({
+    sources: [
+      { type: 'notebook.note', id: from.noteID },
+      { type: 'notebook.note', id: to.noteID },
+    ],
+  });
+});
+
+test('it names both notes as sources of a link that was already made', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.asAssistant('notebook.write', { title: 'Flat', body: 'Rent.' });
+  const to = await ctx.asAssistant('notebook.write', { title: 'Landlord', body: 'Name.' });
+
+  const input = {
+    fromNoteID: from.noteID,
+    to: { kind: 'note' as const, noteID: to.noteID },
+    type: 'related' as const,
+  };
+
+  await ctx.asAssistant('notebook.link', input);
+
+  const result = await ctx.assistant().act('notebook.link', { ...input, reason: 'same street' });
+
+  expect(result).toMatchObject({
+    value: { kind: 'already-linked' },
+    sources: [
+      { type: 'notebook.note', id: from.noteID },
+      { type: 'notebook.note', id: to.noteID },
+    ],
+  });
+});
+
+test('it names the note as the source of a link from a note to itself', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.asAssistant('notebook.write', { title: 'Flat', body: 'Rent.' });
+
+  const result = await ctx.assistant().act('notebook.link', {
+    fromNoteID: note.noteID,
+    to: { kind: 'note', noteID: note.noteID },
+    type: 'related',
+    reason: 'see above',
+  });
+
+  expect(result).toMatchObject({
+    value: { kind: 'same-note' },
+    sources: [{ type: 'notebook.note', id: note.noteID }],
+  });
+});
+
+test('it names both notes as sources of a part-of link refused as a cycle', async () => {
+  const ctx = await setupTest();
+  const room = await ctx.asAssistant('notebook.write', { title: 'Room', body: 'Desk.' });
+  const house = await ctx.asAssistant('notebook.write', { title: 'House', body: 'Rooms.' });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: room.noteID,
+    to: { kind: 'note', noteID: house.noteID },
+    type: 'part-of',
+  });
+
+  const result = await ctx.assistant().act('notebook.link', {
+    fromNoteID: house.noteID,
+    to: { kind: 'note', noteID: room.noteID },
+    type: 'part-of',
+    reason: 'the house is in the room',
+  });
+
+  expect(result).toMatchObject({
+    value: { kind: 'cycle' },
+    sources: [
+      { type: 'notebook.note', id: house.noteID },
+      { type: 'notebook.note', id: room.noteID },
+    ],
+  });
+});
+
+test('it names only the from-note when the owner links to a private note', async () => {
+  const ctx = await setupTest();
+
+  const hidden = await ctx.asAssistant('notebook.write', {
+    title: 'Surprise',
+    body: 'Party on Friday.',
+    isPrivate: true,
+  });
+
+  const open = await ctx.asOwner('notebook.write', { title: 'Week plan', body: 'Errands.' });
+
+  const result = await ctx.owner().act('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'note', noteID: hidden.noteID },
+    type: 'related',
+  });
+
+  expect(result).toMatchObject({
+    value: { kind: 'not-found', which: 'to', noteIDs: [open.noteID] },
+    sources: [{ type: 'notebook.note', id: open.noteID }],
+  });
+});
+
+test('it draws a link to an event as a link from a note to an event', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.asAssistant('notebook.write', { title: 'Flat', body: 'Rent.' });
+
+  const card = await ctx.describeLink({
+    fromNoteID: note.noteID,
+    to: { kind: 'event', eventID: 'event-1' },
+    type: 'cites',
+  });
+
+  expect(card).toStrictEqual({
+    sentence: 'Link a note to an event',
+    fields: [],
+    approveLabel: 'Link note',
+    basis: 'from active at version 1; to unseen',
+  });
+});
+
+test('it answers stale to an approval of a held link once the target note changed', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.asOwner('notebook.write', { title: 'Flat', body: 'Rent.' });
+  const to = await ctx.asOwner('notebook.write', { title: 'Landlord', body: 'Name.' });
+
+  const held = await ctx.holdForOwner('notebook.link', {
+    fromNoteID: from.noteID,
+    to: { kind: 'note', noteID: to.noteID },
+    type: 'related',
+  });
+
+  await ctx.asOwner('notebook.edit', { noteID: to.noteID, body: 'Name and number.' });
+
+  const answered = await ctx.approveAsOwner(held);
+
+  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
+});
+
+test('it offers a link to the rules as a change that cannot be undone', async () => {
+  const ctx = await setupTest();
+  const shop = await ctx.asAssistant('notebook.write', { title: 'Shop', body: 'Oats.', tags: [] });
+
+  const meals = await ctx.asAssistant('notebook.write', {
+    title: 'Meals',
+    body: 'Porridge.',
+    tags: [],
+  });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: meals.noteID,
+    to: { kind: 'note', noteID: shop.noteID },
+    type: 'related',
+  });
+
+  const judged = ctx.readJudged().filter((call) => call.operation === 'notebook.link');
+
+  expect(judged).toContainEqual({ operation: 'notebook.link', undoable: false });
+});

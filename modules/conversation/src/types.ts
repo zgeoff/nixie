@@ -1,24 +1,92 @@
-import type { Feature, Operation, Ref, WriteTx } from '@heynixie/core';
+import type { Deliver, IdleWake, ResolveNoticeThread, Thread, ThreadInbox } from '@heynixie/agent';
+import type { Feature, FeatureKit, UntypedCapability, WiredReadPort } from '@heynixie/kernel';
+import type { buildForgetMessage } from './operations/build-forget-message.ts';
+import type { buildPostMessage } from './operations/build-post-message.ts';
+import type { buildReadMessages } from './operations/build-read-messages.ts';
 
-// A sender declares the same shapes structurally, so neither package imports the other. The app
-// wires them with `inbox.receiveFrom('<sender>')`.
-export type Received =
-  | { readonly kind: 'accepted'; readonly receipt: string }
-  | { readonly kind: 'wait'; readonly reason: string };
+// The tables hold no words. A message's text stays sealed in its event, and conversation.read
+// opens it from there.
+export interface ConversationTables {
+  conversation_messages: {
+    message_id: string;
+    event_id: string;
+    seq: number;
+    at_ms: number;
+    author_kind: 'actor' | 'sender';
+    author: string;
 
-export interface ReceivedItem {
-  // Stable per item and sender. A repeat of the same key from the same sender posts nothing.
-  readonly key: string;
-  readonly text: string;
+    // The short ID the kernel minted with the message, or null for one imported without it.
+    short_id: string | null;
+    forgotten: number;
+  };
 
-  // The record the text is copied from verbatim. Erasing that record erases this message too.
-  readonly source?: Ref;
+  // The records a received message copies, from its event's copies references.
+  conversation_sources: { message_id: string; source_type: string; source_id: string };
 
-  // A file the message refers to, sealed with the text. The text may be blank when a file is set.
-  readonly file?: MessageFile;
+  // Kept when a message is forgotten, so a sender's retry still gets its first receipt. The key is a
+  // keyed fingerprint, so nobody without the key ring can test a guessed key against it.
+  conversation_deliveries: { sender: string; key_digest: string; message_id: string };
+
+  // Kept when a message is forgotten, so a retry of the same key still posts nothing.
+  conversation_posts: { actor_id: string; key_digest: string; message_id: string };
 }
 
-// A reference to a file that the sending feature stores and serves, such as a code run's output.
+export interface ConversationScope {
+  readonly name: 'conversation';
+  readonly tables: ConversationTables;
+  readonly subjects: 'conversation.message' | 'conversation.context';
+}
+
+export type ConversationKit = FeatureKit<ConversationScope>;
+
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
+export type ConversationOperations = {
+  readonly 'conversation.post': ReturnType<typeof buildPostMessage>;
+  readonly 'conversation.read': ReturnType<typeof buildReadMessages>;
+  readonly 'conversation.forget': ReturnType<typeof buildForgetMessage>;
+};
+
+// The distribution decides these, as it does today: a thread may end silently when an idle wake
+// can start its turn.
+export interface ThreadOptions {
+  readonly system?: string;
+  readonly canEndSilently?: boolean;
+  readonly idleWake?: IdleWake;
+
+  // Each sender's system-message type as the model reads it, chosen by the distribution. A sender
+  // missing from the map gets none, and the loop shows its own default.
+  readonly messageTypes?: Readonly<Record<string, string>>;
+
+  // Senders whose messages only the owner's conversation.read shows, such as a file the model sent.
+  // The thread never reads them, so they start no turn.
+  readonly ownerOnlySenders?: readonly string[];
+}
+
+export interface Conversation {
+  readonly feature: Feature<ConversationScope, ConversationOperations>;
+
+  // A sender's port into the conversation, in the sender's transaction, so the message commits or
+  // rolls back with the sender's own writes.
+  readonly deliverFrom: (sender: string) => Deliver;
+
+  // The conversation's thread as one inbox, for late notices.
+  readonly threadInbox: (sender: string) => ThreadInbox;
+  readonly resolveNoticeThread: ResolveNoticeThread;
+
+  // The time of the actor's newest message, or null when it has posted none.
+  readonly readLastMessageAtMs: WiredReadPort<[actorID: string], number | null>;
+
+  // The conversation as the loop's thread. It acts through the capability and reads through a read
+  // port, so a poll never becomes an action.
+  readonly thread: (capability: UntypedCapability, options?: ThreadOptions) => Thread;
+}
+
+export interface ConversationOptions {
+  // Senders whose messages only the loop's thread reads, such as notices worded for the model. The
+  // owner's conversation.read leaves them out before it pages, so every page stays full.
+  readonly threadOnlySenders?: readonly string[];
+}
+
 export interface MessageFile {
   readonly file: string;
   readonly name: string;
@@ -26,121 +94,16 @@ export interface MessageFile {
   readonly mediaType: string;
 }
 
-export type Receive = (tx: WriteTx, item: ReceivedItem) => Received;
-
-export type MessageAuthor =
-  | { readonly kind: 'actor'; readonly actorID: string }
-  | { readonly kind: 'sender'; readonly sender: string };
-
-export type ConversationMessage =
-  | {
-      readonly messageID: string;
-      readonly atMs: number;
-      readonly author: MessageAuthor;
-      readonly state: 'present';
-      readonly text: string;
-      readonly file?: MessageFile;
-    }
-  | {
-      readonly messageID: string;
-      readonly atMs: number;
-      readonly author: MessageAuthor;
-      readonly state: 'forgotten';
-    }
-  | {
-      // The sealed text would not open. The message is reported, never dropped.
-      readonly messageID: string;
-      readonly atMs: number;
-      readonly author: MessageAuthor;
-      readonly state: 'damaged';
-      readonly detail: string;
-    };
-
-export interface PostInput {
+export interface ReceivedItem {
+  // Stable per item and sender. A repeat of the same key from the same sender posts nothing.
+  readonly key: string;
   readonly text: string;
 
-  // Names this one message for its author, such as a client's message ID, so a retry posts once.
-  readonly key?: string;
-}
+  // The record the text is copied from verbatim. Erasing that record erases this message too.
+  readonly source?: { readonly type: string; readonly id: string };
 
-// repeat is set only when the key was used before: same-text answers the first message, and
-// other-text answers it too but means the caller reused the key for other words, which posts nothing.
-export interface Posted {
-  readonly messageID: string;
-  readonly repeat?: 'same-text' | 'other-text';
-}
-
-// Kept in the clear: a keyed fingerprint of the post's key, never words.
-export interface PostedOpen {
-  readonly keyDigest: string;
-}
-
-// Each page is oldest first. With no cursor, the first page of the conversation; with newest, the
-// last page. Pass a page's last message ID as afterMessageID for the page after it, or its first as
-// beforeMessageID for the page before it.
-export interface ReadInput {
-  readonly afterMessageID?: string;
-  readonly beforeMessageID?: string;
-  readonly newest?: true;
-  readonly messageID?: string;
-  readonly forgotten?: true;
-  readonly limit?: number;
-}
-
-export interface ForgetInput {
-  readonly messageID: string;
-}
-
-// A record a forgotten message copied. Forgetting the message leaves the record itself untouched.
-// sender is the name the app gave the receiver that delivered the copy.
-export interface MessageSource {
-  readonly sender: string;
-  readonly type: string;
-  readonly id: string;
-}
-
-export type Forgotten =
-  | { readonly kind: 'forgotten'; readonly sources: readonly MessageSource[] }
-  | { readonly kind: 'already-forgotten' }
-  | { readonly kind: 'not-found' };
-
-export interface ConversationOperations {
-  readonly 'conversation.post': Operation<PostInput, Posted>;
-  readonly 'conversation.read': Operation<ReadInput, readonly ConversationMessage[]>;
-  readonly 'conversation.forget': Operation<ForgetInput, Forgotten>;
-}
-
-export interface Conversation extends Feature<ConversationOperations> {
-  // Returns a receiver that posts each item as a message from `sender`, inside the caller's
-  // transaction, so the message commits or rolls back with the caller's own writes.
-  readonly receiveFrom: (sender: string) => Receive;
-
-  // The time of the actor's newest message, or null when it has posted none, read in the caller's
-  // transaction.
-  readonly readLastMessageAtMs: (tx: Pick<WriteTx, 'get'>, actorID: string) => number | null;
-}
-
-// Sealed under the event's own key, and destroyed when the message is forgotten.
-export interface MessagePayload {
-  readonly text: string;
+  // A file the message refers to, sealed with the text. The text may be blank when a file is set.
   readonly file?: MessageFile;
-}
-
-// Kept in the clear after erasure. It holds the sender's name and a keyed fingerprint of its key, never words.
-export interface ReceivedOpen {
-  readonly sender: string;
-  readonly keyDigest: string;
-}
-
-export interface MessageRow {
-  readonly message_id: string;
-  readonly event_id: string;
-  readonly seq: number;
-  readonly at_ms: number;
-  readonly author_kind: string;
-  readonly author: string;
-  readonly forgotten: boolean;
-  readonly context_id: string | null;
 }
 
 export type OpenedText =

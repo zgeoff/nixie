@@ -1,46 +1,54 @@
+import { defineFeature } from '@heynixie/kernel';
 import { DEFAULT_PINNED_CORE_TOKENS } from './constants.ts';
-import { buildChangeState } from './operations/build-change-state.ts';
-import { buildContext } from './operations/build-context.ts';
-import { buildEdit } from './operations/build-edit.ts';
-import { buildForget } from './operations/build-forget.ts';
-import { buildNotices } from './operations/build-notices.ts';
-import { buildPin } from './operations/build-pin.ts';
-import { buildRecall } from './operations/build-recall.ts';
-import { buildRemember } from './operations/build-remember.ts';
-import { buildUndo } from './operations/build-undo.ts';
-import { createMemorySearch } from './search/create-memory-search.ts';
-import { memoryProjection } from './state/memory-projection.ts';
-import { MEMORY_SCHEMA } from './state/memory-schema.ts';
-import type { Memory, MemoryOptions } from './types.ts';
-import { buildEncodeWorker } from './workers/build-encode-worker.ts';
+import { buildMemoryItems } from './items/build-memory-items.ts';
+import { buildNotices } from './operations/notices/build-notices.ts';
+import { buildUndo } from './operations/notices/build-undo.ts';
+import { buildContext } from './operations/reads/build-context.ts';
+import { buildRecall } from './operations/reads/build-recall.ts';
+import type { MemoryParts } from './operations/types.ts';
+import { buildChangeState } from './operations/writes/build-change-state.ts';
+import { buildEdit } from './operations/writes/build-edit.ts';
+import { buildForget } from './operations/writes/build-forget.ts';
+import { buildPin } from './operations/writes/build-pin.ts';
+import { buildRemember } from './operations/writes/build-remember.ts';
+import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
+import { memoryFactsProjection } from './state/memory-facts-projection.ts';
+import type { MemoryOptions, MemoryTables } from './types.ts';
 import { buildLapseWorker } from './workers/build-lapse-worker.ts';
 
-// Durable items with versions, cited sources, an end time, pinning, retirement, forgetting, search
-// by keywords and meaning, and a notice the owner can undo for each change another actor makes.
-// Text, labels and vectors never reach a table: text stays sealed, and indexes stay in memory.
-export function memory(options: MemoryOptions): Memory {
-  const search = createMemorySearch(options);
-  const budget = options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS;
+// Text and labels never reach a table: they stay in each version's sealed body. Each call builds
+// its own kit, so every host installs a fresh memory feature.
+export function memory(options: MemoryOptions) {
+  const items = buildMemoryItems();
 
-  return {
+  const kit = defineFeature<MemoryTables>()({
     name: 'memory',
-    schema: MEMORY_SCHEMA,
-    projections: [memoryProjection],
-    operations: {
-      'memory.remember': buildRemember(budget),
-      'memory.edit': buildEdit(budget),
-      'memory.retire': buildChangeState('retire', budget),
-      'memory.restore': buildChangeState('restore', budget),
-      'memory.pin': buildPin(budget),
-      'memory.forget': buildForget(search),
-      'memory.notices': buildNotices(),
-      'memory.undo': buildUndo(budget),
-      'memory.recall': buildRecall(search),
-      'memory.context': buildContext(search),
-    },
-    workers: [
-      buildLapseWorker(),
-      ...(options.encoder === undefined ? [] : [buildEncodeWorker(search)]),
-    ],
+    subjects: { item: { shortIDPrefix: 'i' } },
+    migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
+  });
+
+  const parts: MemoryParts = {
+    items,
+    search: options.search,
+    isOwner: options.isOwner,
+    pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
   };
+
+  return kit.feature({
+    operations: {
+      'memory.remember': kit.operation(buildRemember(parts)),
+      'memory.edit': kit.operation(buildEdit(parts)),
+      'memory.retire': kit.operation(buildChangeState('retire', parts)),
+      'memory.restore': kit.operation(buildChangeState('restore', parts)),
+      'memory.pin': kit.operation(buildPin(parts)),
+      'memory.forget': kit.operation(buildForget(parts)),
+      'memory.notices': kit.operation(buildNotices(parts)),
+      'memory.undo': kit.operation(buildUndo(parts)),
+      'memory.recall': kit.operation(buildRecall(parts)),
+      'memory.context': kit.operation(buildContext(parts)),
+    },
+    projections: [kit.projection(items.projection), kit.projection(memoryFactsProjection)],
+    inMemory: [options.search.feed],
+    workers: [kit.worker(buildLapseWorker(items)), kit.worker(options.search.encodeWorker)],
+  });
 }

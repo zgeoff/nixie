@@ -1,37 +1,69 @@
-import type { Worker } from '@heynixie/core';
+import type {
+  DeliveryItem,
+  ReplyItem,
+  RequestEnded,
+  ResolveNoticeThread,
+  ThreadInbox,
+  ThreadPool,
+  TurnEnded,
+} from '@heynixie/agent';
+import { defineFeature } from '@heynixie/kernel';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
-import { runIdleClock } from './clock/run-idle-clock.ts';
 import {
   DEFAULT_CLEANUP_EVERY_MS,
   DEFAULT_HOP_LIMIT,
   DEFAULT_SLOTS,
-  IDLE_CLOCK_EVERY_MS,
+  ZONE_CHECK_EVERY_MS,
 } from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
+import { runZoneRearm } from './jobs/run-zone-rearm.ts';
 import { buildForgetJob } from './operations/build-forget-job.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
 import { buildListJobs } from './operations/build-list-jobs.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
-import { buildReadInbox } from './operations/build-read-inbox.ts';
-import { buildReadRunnable } from './operations/build-read-runnable.ts';
+import { buildRaiseLimits } from './operations/build-raise-limits.ts';
+import { buildReadLimits } from './operations/build-read-limits.ts';
 import { buildScheduleTask } from './operations/build-schedule-task.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
+import { buildSetLimits } from './operations/build-set-limits.ts';
 import { buildStartTask } from './operations/build-start-task.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
+import { TASKS_MIGRATIONS } from './schema/tasks-migrations.ts';
+import { tasksSettings } from './settings/tasks-settings.ts';
 import { tasksProjection } from './state/tasks-projection.ts';
-import { TASKS_SCHEMA } from './state/tasks-schema.ts';
 import { buildLiveTurns } from './thread/build-live-turns.ts';
 import { buildTaskThread } from './thread/build-task-thread.ts';
-import type { RunnableTask, Tasks, TasksOptions } from './types.ts';
-import { isTimeZone } from './zone/is-time-zone.ts';
+import type { ReadMark } from './thread/build-task-thread.ts';
+import { readNoticeThread } from './thread/read-notice-thread.ts';
+import { readRunInbox } from './thread/read-run-inbox.ts';
+import { readRunnableTasks } from './thread/read-runnable-tasks.ts';
+import type { TurnRun } from './thread/types.ts';
+import { writeDeliveredItem } from './thread/write-delivered-item.ts';
+import { writeReply } from './thread/write-reply.ts';
+import { writeRequestMeter } from './thread/write-request-meter.ts';
+import { writeTaskEnd } from './thread/write-task-end.ts';
+import type { DueHandler, TasksOptions, TasksTables } from './types.ts';
 
-// Background tasks, each a model loop thread with only the tools its start names. A started task
-// ends with its first turn and reports its final reply to the main thread. A job's task reports
-// each run, and rests between runs with its thread kept.
-export function tasks(options: TasksOptions): Tasks {
-  const nested = options.tools.filter((tool) => tool.operation.startsWith('tasks.'));
+// Background tasks, each a model loop thread whose capability reaches only the tools its start
+// names. A started task reports its final reply and ends; a job's task reports each run and rests.
+export function tasks(options: TasksOptions) {
+  const grantableTools = options.grantableTools ?? options.taskTools;
+
+  const ungrantable = options.taskTools.filter(
+    (tool) => !grantableTools.some((grantable) => grantable.name === tool.name),
+  );
+
+  if (ungrantable.length > 0) {
+    throw new RangeError(
+      `list every task tool among the grantable tools too, so a job may be granted it: ${ungrantable.map((tool) => tool.name).join(', ')}`,
+    );
+  }
+
+  const nested = [...options.taskTools, ...grantableTools].filter((tool) =>
+    tool.operation.startsWith('tasks.'),
+  );
 
   if (nested.length > 0) {
     throw new RangeError(
@@ -39,140 +71,165 @@ export function tasks(options: TasksOptions): Tasks {
     );
   }
 
-  if (!isTimeZone(options.ownerZone)) {
-    throw new RangeError(
-      `set ownerZone to an IANA zone, such as Australia/Sydney: ${options.ownerZone}`,
-    );
-  }
+  const kit = defineFeature<TasksTables>()({
+    name: 'tasks',
+    subjects: {
+      task: { shortIDPrefix: 't' },
+      job: { shortIDPrefix: 'j' },
+      run: { shortIDPrefix: 'k' },
+      settings: { shortIDPrefix: 'h' },
+    },
+    migrations: TASKS_MIGRATIONS,
+  });
 
-  if (
-    options.idleClock !== undefined &&
-    !(Number.isFinite(options.idleClock.wakeAfterMs) && options.idleClock.wakeAfterMs > 0)
-  ) {
-    throw new RangeError(
-      `set idleClock.wakeAfterMs to a wait longer than zero, in milliseconds: ${options.idleClock.wakeAfterMs}`,
-    );
-  }
+  const turns = buildLiveTurns(options.ids);
 
-  const turns = buildLiveTurns();
+  const readMarks = new Map<string, ReadMark>();
 
-  const ports = {
-    system: options.system,
-    dispatchFor: options.dispatchFor,
-    deliver: options.deliver,
-    tools: options.tools,
-    turns,
-  };
+  const hopLimit = options.hopLimit ?? DEFAULT_HOP_LIMIT;
 
   const messagePorts = {
     deliver: options.deliver,
-    hopLimit: options.hopLimit ?? DEFAULT_HOP_LIMIT,
+    hopLimit,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
   };
 
-  const forgetPorts = { eraseTranscript: options.eraseTranscript, turns };
-  const readRunnable = options.dispatchFor(['tasks.runnable']);
+  const slotPorts = {
+    readZone: options.readZone,
+    hasPrices: options.hasPrices,
+    deliver: options.deliver,
+    readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
+    timers: options.timers,
+  };
 
-  return {
-    name: 'tasks',
-    schema: TASKS_SCHEMA,
-    projections: [tasksProjection],
+  const startPorts = {
+    hopLimit,
+    readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
+    taskTools: options.taskTools,
+    hasPrices: options.hasPrices,
+  };
+
+  const forgetPorts = { runtime: options.runtime, turns };
+
+  const feature = kit.feature({
     operations: {
-      'tasks.start': buildStartTask(options.tools, messagePorts),
-      'tasks.list': buildListTasks(),
-      'tasks.stop': buildStopTask(),
-      'tasks.forget': buildForgetTask(forgetPorts),
-      'tasks.schedule': buildScheduleTask(options),
-      'tasks.jobs': buildListJobs(),
-      'tasks.unschedule': buildUnscheduleJob(options.timers),
-      'tasks.forget-job': buildForgetJob({ ...forgetPorts, timers: options.timers }),
-      'tasks.message': buildMessageTask(messagePorts),
-      'tasks.send': buildSendTaskMessage(messagePorts),
-      'tasks.runnable': buildReadRunnable(),
-      'tasks.inbox': buildReadInbox(),
+      'tasks.start': kit.operation(buildStartTask(startPorts)),
+      'tasks.list': kit.operation(buildListTasks()),
+      'tasks.stop': kit.operation(buildStopTask(slotPorts)),
+      'tasks.forget': kit.operation(buildForgetTask(forgetPorts)),
+      'tasks.schedule': kit.operation(
+        buildScheduleTask({
+          ...startPorts,
+          timers: options.timers,
+          readZone: options.readZone,
+          readCarriedJob: options.readCarriedJob ?? readNoCarriedJob,
+          grantableTools,
+        }),
+      ),
+      'tasks.jobs': kit.operation(buildListJobs()),
+      'tasks.unschedule': kit.operation(buildUnscheduleJob(options.timers)),
+      'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: options.timers })),
+      'tasks.message': kit.operation(buildMessageTask(messagePorts)),
+      'tasks.send': kit.operation(buildSendTaskMessage(messagePorts)),
+      'tasks.raise-limits': kit.operation(buildRaiseLimits()),
+      'tasks.limits': kit.operation(buildReadLimits()),
+      'tasks.set-limits': kit.operation(buildSetLimits()),
     },
-    pool: {
-      name: 'tasks',
-      slots: options.slots ?? DEFAULT_SLOTS,
-      list: async () => {
-        const result = await readRunnable('tasks.runnable', {});
-
-        if (result.kind !== 'done') {
-          return [];
-        }
-
-        const runnable = parseRunnable(result.value);
-
-        // Listed, so the loop may start a turn of it before the next list.
-        for (const task of runnable) {
-          turns.add(task.taskID);
-        }
-
-        return runnable.map((task) => buildTaskThread(ports, task));
-      },
-    },
-    onDue: (tx, due) => runJobDue(options, tx, due),
+    projections: [kit.projection(tasksProjection), kit.projection(tasksSettings.projection)],
     workers: [
-      {
+      kit.worker({
         name: 'cleanup',
         everyMs: options.cleanupEveryMs ?? DEFAULT_CLEANUP_EVERY_MS,
-        run: (ctx) =>
-          Promise.try(() => {
-            runTaskCleanup(ctx, forgetPorts);
-          }),
-      },
-      ...buildClockWorkers(options),
+        pass: (context) => runTaskCleanup(context, forgetPorts),
+      }),
+      kit.worker({
+        name: 'zone-rearm',
+        everyMs: ZONE_CHECK_EVERY_MS,
+        pass: (context) =>
+          runZoneRearm(context, { timers: options.timers, readZone: options.readZone }),
+      }),
     ],
-  };
-}
+  });
 
-function parseRunnable(value: unknown): RunnableTask[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
+  const reply = kit.port((tx, run: TurnRun, item: ReplyItem) => writeReply(tx, run, item));
 
-  return value.flatMap((task: unknown): RunnableTask[] =>
-    typeof task === 'object' &&
-    task !== null &&
-    'taskID' in task &&
-    typeof task.taskID === 'string' &&
-    'name' in task &&
-    typeof task.name === 'string' &&
-    'brief' in task &&
-    typeof task.brief === 'string' &&
-    'runEventID' in task &&
-    typeof task.runEventID === 'string' &&
-    'tools' in task &&
-    Array.isArray(task.tools)
-      ? [
-          {
-            taskID: task.taskID,
-            name: task.name,
-            brief: task.brief,
-            runEventID: task.runEventID,
-            tools: task.tools.filter((tool) => typeof tool === 'string'),
-            ...('jobID' in task && typeof task.jobID === 'string' ? { jobID: task.jobID } : {}),
-          },
-        ]
-      : [],
+  const endTurn = kit.port(async (tx, run: TurnRun, end: TurnEnded) => {
+    await writeTaskEnd(tx, slotPorts, run, end);
+
+    tx.afterCommit(() => {
+      turns.remove(run.taskID);
+    });
+  });
+
+  const meter = kit.port((tx, run: TurnRun, end: RequestEnded) =>
+    writeRequestMeter(tx, options.priceAnswer, run, end),
   );
+
+  const readInbox = kit.readPort(
+    (tx, taskID: string, afterMessageID: string | null, limit: number) =>
+      readRunInbox(tx, taskID, afterMessageID, limit),
+  );
+
+  const availableOperations = new Set(options.taskTools.map((tool) => tool.operation));
+
+  const pool: ThreadPool = {
+    name: 'tasks',
+    slots: options.slots ?? DEFAULT_SLOTS,
+
+    // A read port, so an idle poll writes nothing.
+    list: kit.readPort(async (tx) => {
+      const runnable = await readRunnableTasks(tx);
+
+      const threadPorts = {
+        system: options.system,
+        availableOperations,
+        makeCapability: options.makeCapability.get(),
+        readInbox,
+        reply,
+        endTurn,
+        meter,
+        turns,
+        readMarks,
+      };
+
+      const listedIDs = new Set(runnable.map((task) => task.taskID));
+
+      for (const taskID of readMarks.keys()) {
+        if (!listedIDs.has(taskID)) {
+          readMarks.delete(taskID);
+        }
+      }
+
+      // Listed, so the loop may start a turn of it before the next list.
+      for (const task of runnable) {
+        turns.add(task.taskID);
+      }
+
+      return runnable.map((task) => buildTaskThread(threadPorts, task));
+    }),
+  };
+
+  // The distribution passes it to scheduling as the handler for topic 'tasks'.
+  const onDue: DueHandler = kit.port((tx, due) => runJobDue(slotPorts, tx, due));
+
+  const deliverItem = kit.port((tx, sender: string, threadID: string, item: DeliveryItem) =>
+    writeDeliveredItem(tx, { sender, taskID: threadID.slice('tasks/'.length), item }),
+  );
+
+  // The inbox of every task's thread, for items the sender named delivers.
+  const threadInbox = (sender: string): ThreadInbox => ({
+    owns: (threadID) => threadID.startsWith('tasks/'),
+    deliver: (tx, threadID, item) => deliverItem(tx, sender, threadID, item),
+  });
+
+  const resolveNoticeThread: ResolveNoticeThread = kit.readPort((tx, notice) =>
+    readNoticeThread(tx, notice),
+  );
+
+  return { feature, pool, onDue, threadInbox, resolveNoticeThread };
 }
 
-function buildClockWorkers(options: TasksOptions): Worker[] {
-  const clock = options.idleClock;
-
-  if (clock === undefined) {
-    return [];
-  }
-
-  return [
-    {
-      name: 'idle-clock',
-      everyMs: IDLE_CLOCK_EVERY_MS,
-      run: (ctx) =>
-        Promise.try(() => {
-          runIdleClock(ctx, clock, options.ownerZone);
-        }),
-    },
-  ];
+// A running system carries no job over.
+function readNoCarriedJob(): null {
+  return null;
 }

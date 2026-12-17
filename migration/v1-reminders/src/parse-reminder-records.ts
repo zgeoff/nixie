@@ -1,4 +1,4 @@
-import type { CancelFact, FireFact, ReminderRecords, SetFact, V1Record } from './types';
+import type { CancelFact, FireFact, ReminderRecords, SetFact, V1Record } from './types.ts';
 
 // Reads the plain payloads of the reminder and trigger records, oldest first. A payload that does not
 // hold the fields v1 wrote is a problem, never a guess.
@@ -49,7 +49,6 @@ export function parseReminderRecords(records: readonly V1Record[]): ReminderReco
       const cancel = {
         sequence: record.sequence,
         atMs: record.recorded_at,
-        isByOwner: record.content_source === 'owner',
         reminderID,
       };
 
@@ -102,7 +101,6 @@ function buildSetFact(record: V1Record, payload: JsonObject): SetFact | null {
   return {
     sequence: record.sequence,
     atMs: record.recorded_at,
-    isByOwner: record.content_source === 'owner',
     reminderID,
     hash,
     trigger: toCanonicalJSON(trigger),

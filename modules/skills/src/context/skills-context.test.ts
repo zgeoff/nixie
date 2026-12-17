@@ -1,95 +1,73 @@
 import { expect, test } from 'bun:test';
+import { buildMockListedSkill } from '../test-utils/build-mock-listed-skill.ts';
+import { buildCatalogMark } from './build-catalog-mark.ts';
 import { skillsContext } from './skills-context.ts';
 
-test('it gives the conversation the catalog as a block whose source names its text', async () => {
-  const read = skillsContext({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Plans a vegetable bed.',
-              version: 'v-garden',
-              coveredTools: [],
-              body: 'Water.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-    contextWindow: 50_000,
-  });
+function setupTest() {
+  const skills = [
+    buildMockListedSkill({ name: 'garden', description: 'Plans a vegetable bed.', number: 2 }),
+    buildMockListedSkill({
+      name: 'orchard',
+      description: 'Prunes fruit trees in late winter, '.repeat(6),
+    }),
+  ];
 
-  const blocks = await read({ threadID: 'conversation', given: [] }, new AbortController().signal);
+  return {
+    skills,
+    read: (contextWindow: number) =>
+      skillsContext({
+        conversationThreadID: 'conversation',
+        readContextWindow: () => contextWindow,
+        list: () => skills,
+      }),
+    readEach: (readContextWindow: () => number) =>
+      skillsContext({
+        conversationThreadID: 'conversation',
+        readContextWindow,
+        list: () => skills,
+      }),
+  };
+}
+
+test('it gives the conversation the catalog with each skill as a source and one mark', async () => {
+  const ctx = setupTest();
+
+  const blocks = await ctx.read(50_000)(
+    { threadID: 'conversation', givenMarks: [] },
+    new AbortController().signal,
+  );
 
   expect(blocks).toStrictEqual([
     {
       title: 'Skills',
       text: expect.stringContaining('- garden: Plans a vegetable bed.'),
-      sources: [{ type: 'skill-catalog', id: expect.stringMatching(/^[0-9a-f]{64}$/u) }],
+      sources: [
+        { type: 'skills.skill', id: 'garden' },
+        { type: 'skills.skill', id: 'orchard' },
+      ],
+      marks: [buildCatalogMark(ctx.skills)],
     },
   ]);
 });
 
-test('it gives nothing while the model still holds the same catalog', async () => {
-  const read = skillsContext({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Plans a vegetable bed.',
-              version: 'v-garden',
-              coveredTools: [],
-              body: 'Water.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-    contextWindow: 50_000,
-  });
+test('it gives nothing while the model holds the current catalog beside an older one', async () => {
+  const ctx = setupTest();
+  const older = buildCatalogMark([buildMockListedSkill({ name: 'garden', number: 1 })]);
 
-  const first = await read({ threadID: 'conversation', given: [] }, new AbortController().signal);
-
-  const again = await read(
-    { threadID: 'conversation', given: first.flatMap((block) => block.sources) },
+  const blocks = await ctx.read(50_000)(
+    { threadID: 'conversation', givenMarks: [older, buildCatalogMark(ctx.skills)] },
     new AbortController().signal,
   );
 
-  expect(again).toStrictEqual([]);
+  expect(blocks).toStrictEqual([]);
 });
 
-test('it gives the catalog again when the model holds an older one', async () => {
-  const read = skillsContext({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Plans a vegetable bed.',
-              version: 'v-garden',
-              coveredTools: [],
-              body: 'Water.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-    contextWindow: 50_000,
-  });
+test('it gives the catalog again when the model holds only an older one', async () => {
+  const ctx = setupTest();
+  const older = buildCatalogMark([buildMockListedSkill({ name: 'garden', number: 1 })]);
 
-  const blocks = await read(
-    { threadID: 'conversation', given: [{ type: 'skill-catalog', id: 'older' }] },
+  const blocks = await ctx.read(50_000)(
+    { threadID: 'conversation', givenMarks: [older] },
     new AbortController().signal,
   );
 
@@ -97,63 +75,40 @@ test('it gives the catalog again when the model holds an older one', async () =>
 });
 
 test("it gives a task's thread no catalog, as v1 gave a task without a skill list none", async () => {
-  const read = skillsContext({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Plans a vegetable bed.',
-              version: 'v-garden',
-              coveredTools: [],
-              body: 'Water.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-    contextWindow: 50_000,
-  });
+  const ctx = setupTest();
 
-  const blocks = await read({ threadID: 'task-7', given: [] }, new AbortController().signal);
+  const blocks = await ctx.read(50_000)(
+    { threadID: 'task-7', givenMarks: [] },
+    new AbortController().signal,
+  );
 
   expect(blocks).toStrictEqual([]);
 });
 
 test("it cuts the catalog at 2% of the model's context window", async () => {
-  const read = skillsContext({
-    callList: () =>
-      Promise.resolve({
-        kind: 'done',
-        value: {
-          skills: [
-            {
-              name: 'garden',
-              description: 'Plans a vegetable bed.',
-              version: 'v-garden',
-              coveredTools: [],
-              body: 'Water.',
-              files: [],
-            },
-            {
-              name: 'orchard',
-              description: 'Prunes fruit trees in late winter, '.repeat(6),
-              version: 'v-orchard',
-              coveredTools: [],
-              body: 'Prune.',
-              files: [],
-            },
-          ],
-        },
-      }),
-    conversationThreadID: 'conversation',
-    contextWindow: 4500,
-  });
+  const ctx = setupTest();
 
-  const blocks = await read({ threadID: 'conversation', given: [] }, new AbortController().signal);
+  const blocks = await ctx.read(4500)(
+    { threadID: 'conversation', givenMarks: [] },
+    new AbortController().signal,
+  );
+
+  expect(blocks.map((block) => block.text.split('\n').slice(2, -1))).toStrictEqual([
+    ['- garden: Plans a vegetable bed.', '- More skills, without descriptions: orchard'],
+  ]);
+});
+
+test('it fits the catalog to the window it reads at each call, so a model change takes effect', async () => {
+  const ctx = setupTest();
+  const windows = [50_000, 4500];
+  const catalog = ctx.readEach(() => windows.shift() ?? 0);
+
+  await catalog({ threadID: 'conversation', givenMarks: [] }, new AbortController().signal);
+
+  const blocks = await catalog(
+    { threadID: 'conversation', givenMarks: [] },
+    new AbortController().signal,
+  );
 
   expect(blocks.map((block) => block.text.split('\n').slice(2, -1))).toStrictEqual([
     ['- garden: Plans a vegetable bed.', '- More skills, without descriptions: orchard'],

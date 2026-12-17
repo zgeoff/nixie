@@ -1,9 +1,13 @@
-import type { Labels, MemorySubject } from '@heynixie/memory';
+import type { MemorySubject } from '@heynixie/memory';
 import type {
+  Gone,
   ImportedItem,
   ImportedPin,
+  ImportedRetire,
   ImportedStateChange,
   ImportedVersion,
+  InaccessibleItem,
+  Labels,
   MemoryPlan,
   Opened,
   Refusal,
@@ -20,11 +24,12 @@ import { parseQuoteEvidence } from './parse-quote-evidence.ts';
 import { parseVersionSources } from './parse-version-sources.ts';
 
 // Decides what each v1 memory item becomes, or why the import must refuse. Each v1 version keeps
-// its number: a retire or a restore arrives as an edit of the same text and the state change. A
-// label edit folds into the version it labelled, since v2 keeps labels on the version.
+// its number, and v1's item row decides the final state, pin and newest version. A live item whose
+// newest version has no text is left out, so no older text stands in for it.
 export function collectMemoryPlan(source: V1MemorySource): MemoryPlan {
   const refusals: Refusal[] = [...collectOpenWorkRefusals(source)];
   const items: ImportedItem[] = [];
+  const inaccessible: InaccessibleItem[] = [];
   const marks = collectSubjectMarks(source.records);
   const pins = collectPins(source.records);
 
@@ -33,12 +38,14 @@ export function collectMemoryPlan(source: V1MemorySource): MemoryPlan {
 
     if (planned.kind === 'refused') {
       refusals.push(planned.refusal);
+    } else if (planned.kind === 'inaccessible') {
+      inaccessible.push(planned.item);
     } else {
       items.push(planned.item);
     }
   }
 
-  return { items, refusals };
+  return { items, inaccessible, refusals };
 }
 
 function collectOpenWorkRefusals(source: V1MemorySource): readonly Refusal[] {
@@ -64,12 +71,15 @@ function collectOpenWorkRefusals(source: V1MemorySource): readonly Refusal[] {
 
 type PlannedItem =
   | { readonly kind: 'planned'; readonly item: ImportedItem }
+  | { readonly kind: 'inaccessible'; readonly item: InaccessibleItem }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
 interface SubjectMark {
   readonly sequence: number;
   readonly subject: MemorySubject;
 }
+
+const ITEM_STATES = new Set(['active', 'retired', 'forgotten', 'forgetting']);
 
 function collectItem(
   item: V1ItemRow,
@@ -78,6 +88,10 @@ function collectItem(
   pins: ReturnType<typeof collectPins>,
 ): PlannedItem {
   const isForgotten = item.state === 'forgotten' || item.state === 'forgetting';
+
+  if (!ITEM_STATES.has(item.state)) {
+    return refuse(item, `it has the unknown state ${item.state}`);
+  }
 
   const rows = source.versions
     .filter((row) => row.item_id === item.item_id)
@@ -90,11 +104,25 @@ function collectItem(
   const versions: ImportedVersion[] = [];
   const changes: ImportedStateChange[] = [];
 
+  const labelSequences = new Set<number>();
+
+  const labelsGone = {
+    removed: new Set<number>(),
+    discarded: new Set<number>(),
+    lost: new Set<number>(),
+  };
+
+  let skippedVersions = 0;
+
   // v1 showed a quote's record apart from the sources, on the quoting version only. Recall shows only
   // cited events, which an edit keeps, so each version cites every record quoted up to it.
   const quoted = new Set<number>();
 
   for (const [index, row] of rows.entries()) {
+    if (row.version !== index + 1) {
+      return refuse(item, `its version rows skip a number before version ${String(row.version)}`);
+    }
+
     const nextSequence = rows[index + 1]?.sequence ?? Number.POSITIVE_INFINITY;
     const text = source.texts.get(`${item.item_id}/${String(row.version)}`);
 
@@ -112,16 +140,30 @@ function collectItem(
       changes.push(change);
     }
 
-    // A purge removed an older version's text on purpose, so that version arrives missing, and only
-    // its state change stays.
-    if (!isForgotten && text?.kind === 'removed') {
+    // A purge removed the oldest versions on purpose, so they arrive missing. A later version a
+    // purge removed keeps its place, erased.
+    if (!isForgotten && text?.kind === 'purged' && versions.length === 0) {
+      skippedVersions += 1;
       continue;
     }
 
-    const quotes = isForgotten ? [] : collectQuotes(row, text);
+    for (const sequence of collectEvidenceSequences(row)) {
+      quoted.add(sequence);
+    }
 
-    for (const quote of quotes) {
-      quoted.add(quote.sequence);
+    const picked = pickLabels(labels, source.labelValues, nextSequence);
+
+    if (!isForgotten && picked.opened?.kind === 'unreadable') {
+      return refuse(
+        item,
+        `the label revision of version ${String(row.version)} does not open with its key`,
+      );
+    }
+
+    if (picked.sequence !== null && (isForgotten || picked.opened?.kind === 'open')) {
+      labelSequences.add(picked.sequence);
+    } else if (picked.sequence !== null) {
+      collectLabelGone(labelsGone, picked.sequence, picked.opened);
     }
 
     versions.push({
@@ -132,18 +174,37 @@ function collectItem(
       subject: pickSubject(marks, nextSequence),
       untilMs: row.until,
       citedSequences: [...new Set([...parseVersionSources(row.sources), ...quoted])],
-      quotes,
-      content: isForgotten
-        ? null
-        : {
-            text: text?.kind === 'open' ? text.value.text : '',
-            ...pickLabels(labels, source.labelValues, nextSequence),
-          },
+      quotes: isForgotten ? [] : collectQuotes(row, text),
+      content: pickVersionContent(isForgotten, text, picked.labels),
     });
   }
 
-  if (versions.length === 0) {
+  const newestRow = rows.at(-1);
+  const newest = versions.at(-1);
+
+  if (newestRow === undefined || newest === undefined) {
     return refuse(item, 'none of its versions can be read');
+  }
+
+  if (newestRow.version !== item.version) {
+    return refuse(
+      item,
+      `its item row names version ${String(item.version)} but its newest version row is ${String(newestRow.version)}`,
+    );
+  }
+
+  if (!isForgotten && newest.content.kind === 'gone') {
+    return {
+      kind: 'inaccessible',
+      item: {
+        itemID: item.item_id,
+        shortID: item.short_id ?? buildV1ShortID(item.item_id),
+        version: newest.version,
+        gone: newest.content.gone,
+        versionRows: rows.length,
+        labelRows: labels.length,
+      },
+    };
   }
 
   return {
@@ -153,8 +214,18 @@ function collectItem(
       shortID: item.short_id ?? buildV1ShortID(item.item_id),
       isForgotten,
       versions,
-      changes: isForgotten ? [] : changes,
-      pins: isForgotten ? [] : collectItemPins(pins.get(item.item_id) ?? [], changes),
+      retired: item.state === 'retired' ? pickRetire(changes, newestRow) : null,
+      pinned:
+        !isForgotten && item.is_pinned === 1
+          ? pickPin(pins.get(item.item_id) ?? [], newestRow)
+          : null,
+      skippedVersions,
+      labelSequences: [...labelSequences],
+      labelsGone: {
+        removed: [...labelsGone.removed],
+        discarded: [...labelsGone.discarded],
+        lost: [...labelsGone.lost],
+      },
     },
   };
 }
@@ -185,6 +256,65 @@ function collectStateChange(row: V1VersionRow): ImportedStateChange | null | 'un
     : 'unknown';
 }
 
+// The records a version quoted, from its plain evidence columns, whether or not the quote opens.
+function collectEvidenceSequences(row: V1VersionRow): number[] {
+  return [parseQuoteEvidence(row.evidence), parseQuoteEvidence(row.intent_evidence)].flatMap(
+    (evidence) => (evidence === null ? [] : [evidence.recordSequence]),
+  );
+}
+
+const emptyLabels: Labels = { gist: '', topic: '', triggers: [] };
+
+interface PickedLabels {
+  readonly labels: Labels;
+
+  // the label revision the labels came from and what it opened to, or null when there was none
+  readonly sequence: number | null;
+  readonly opened: Opened<Labels> | null;
+}
+
+function pickLabels(
+  rows: readonly V1LabelRow[],
+  values: ReadonlyMap<number, Opened<Labels>>,
+  beforeSequence: number,
+): PickedLabels {
+  const row = rows.findLast((label) => label.sequence < beforeSequence);
+
+  if (row === undefined) {
+    return { labels: emptyLabels, sequence: null, opened: null };
+  }
+
+  const opened = values.get(row.sequence) ?? { kind: 'unreadable' };
+
+  return {
+    labels: opened.kind === 'open' ? opened.value : emptyLabels,
+    sequence: row.sequence,
+    opened,
+  };
+}
+
+interface LabelSets {
+  readonly removed: Set<number>;
+  readonly discarded: Set<number>;
+  readonly lost: Set<number>;
+}
+
+function collectLabelGone(sets: LabelSets, sequence: number, opened: Opened<Labels> | null): void {
+  if (opened?.kind === 'discarded') {
+    sets.discarded.add(sequence);
+  } else if (opened?.kind === 'lost') {
+    sets.lost.add(sequence);
+  } else {
+    sets.removed.add(sequence);
+  }
+}
+
+// The subject in effect when the next version began, so a mark written just after its version
+// counts for it.
+function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
+  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
+}
+
 function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined) {
   if (text?.kind !== 'open') {
     return [];
@@ -200,38 +330,51 @@ function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined)
   );
 }
 
-// The subject in effect when the next version began, so a mark written just after its version
-// counts for it.
-function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
-  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
+function pickVersionContent(
+  isForgotten: boolean,
+  text: Opened<VersionText> | undefined,
+  labels: Labels,
+): ImportedVersion['content'] {
+  if (isForgotten) {
+    return { kind: 'gone', gone: 'forgotten' };
+  }
+
+  return text?.kind === 'open'
+    ? { kind: 'present', text: text.value.text, ...labels }
+    : { kind: 'gone', gone: pickGone(text) };
 }
 
-const emptyLabels: Labels = { gist: '', topic: '', triggers: [] };
+function pickGone(text: Opened<VersionText> | undefined): Gone {
+  if (text?.kind === 'discarded' || text?.kind === 'purged') {
+    return text.kind;
+  }
 
-function pickLabels(
-  rows: readonly V1LabelRow[],
-  values: ReadonlyMap<number, Opened<Labels>>,
-  beforeSequence: number,
-): Labels {
-  const row = rows.findLast((label) => label.sequence < beforeSequence);
-  const opened = row === undefined ? undefined : values.get(row.sequence);
-
-  return opened?.kind === 'open' ? opened.value : emptyLabels;
+  return text?.kind === 'lost' ? 'lost' : 'forgotten';
 }
 
-// v1's retire also unpinned the item, with no record of its own. v2's retire keeps the pin, so a
-// retire of a pinned item arrives with an unpin, and a restore after it stays unpinned as in v1.
-function collectItemPins(
-  pins: readonly ImportedPin[],
-  changes: readonly ImportedStateChange[],
-): readonly ImportedPin[] {
-  const unpins = changes.flatMap((change) => {
-    const before = pins.findLast((pin) => pin.sequence < change.sequence);
+// The retire v1's item row ends on: its last retire change, or the newest version when v1 kept
+// none. A lapse retire has no person behind it.
+function pickRetire(changes: readonly ImportedStateChange[], newest: V1VersionRow): ImportedRetire {
+  const last = changes.findLast((change) => change.kind === 'retired');
 
-    return change.kind === 'retired' && before?.isPinned === true
-      ? [{ sequence: change.sequence, atMs: change.atMs, isPinned: false }]
-      : [];
-  });
+  return last === undefined
+    ? {
+        sequence: newest.sequence,
+        atMs: newest.recorded_at,
+        isByOwner: newest.source === 'owner',
+        isLapse: false,
+      }
+    : {
+        sequence: last.sequence,
+        atMs: last.atMs,
+        isByOwner: last.isByOwner,
+        isLapse: last.isLapse,
+      };
+}
 
-  return [...pins, ...unpins].toSorted((left, right) => left.sequence - right.sequence);
+// The pin v1's item row holds: its last pin record, or the newest version when v1 kept none.
+function pickPin(pins: readonly ImportedPin[], newest: V1VersionRow): ImportedPin {
+  const last = pins.findLast((pin) => pin.isPinned);
+
+  return last ?? { sequence: newest.sequence, atMs: newest.recorded_at, isPinned: true };
 }

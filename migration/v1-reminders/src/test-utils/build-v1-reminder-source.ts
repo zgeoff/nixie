@@ -5,7 +5,7 @@ import type {
   V1ReminderRow,
   V1ReminderSource,
   V1VersionRow,
-} from '../types';
+} from '../types.ts';
 
 export interface MockOneOff {
   readonly reminderID: string;
@@ -18,6 +18,9 @@ export interface MockOneOff {
   // what v1 did to the slot after the set; each adds the records and keys v1 writes for it
   readonly after: 'nothing' | 'fired' | 'skipped' | 'cancelled';
   readonly firedAt?: string;
+
+  // conversation when v1's model set it, the default; migration when v1's start-up moved it in
+  readonly origin?: 'conversation' | 'migration';
 }
 
 // Plain v1 data for one-time reminders, written the way v1 at the pinned version writes them: the
@@ -26,6 +29,7 @@ export interface MockOneOff {
 export function buildV1ReminderSource(
   oneOffs: readonly MockOneOff[],
   overrides: Partial<V1ReminderSource> = {},
+  afterSequence = 0,
 ): V1ReminderSource {
   const reminders: V1ReminderRow[] = [];
   const versions: V1VersionRow[] = [];
@@ -33,7 +37,7 @@ export function buildV1ReminderSource(
   const sourceKeys: V1KeyRow[] = [];
   const records: V1Record[] = [];
   const source = { reminders, versions, definitions, sourceKeys, records };
-  let sequence = 0;
+  let sequence = afterSequence;
 
   for (const oneOff of oneOffs) {
     const hash = new Bun.CryptoHasher('sha256')
@@ -50,13 +54,13 @@ export function buildV1ReminderSource(
       sequence: setSequence,
       recorded_at: oneOff.setAtMs,
       kind: 'reminder.set',
-      content_source: 'owner',
+      content_source: null,
       payload: JSON.stringify({
         reminderID: oneOff.reminderID,
         shortID: oneOff.shortID,
         hash,
         trigger: { at: oneOff.at },
-        origin: 'conversation',
+        origin: oneOff.origin ?? 'conversation',
       }),
     });
 
@@ -113,7 +117,7 @@ export function buildV1ReminderSource(
         sequence: ++sequence,
         recorded_at: oneOff.setAtMs + 1000,
         kind: 'reminder.cancelled',
-        content_source: 'owner',
+        content_source: null,
         payload: JSON.stringify({ reminderID: oneOff.reminderID, shortID: oneOff.shortID }),
       });
     }
@@ -124,7 +128,7 @@ export function buildV1ReminderSource(
       reminder_hash: hash,
       trigger,
       state,
-      origin: 'conversation',
+      origin: oneOff.origin ?? 'conversation',
       set_sequence: setSequence,
       fired_at:
         oneOff.after === 'fired' || oneOff.after === 'skipped'

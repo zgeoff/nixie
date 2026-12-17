@@ -9,23 +9,11 @@ type DeclaredCode<T> = T extends { '~orpc': { errorMap: infer TErrorMap } }
 
 const declaredStatuses = {
   ENROLMENT_CODE_INVALID: 400,
-  INVALID: 400,
   UNAUTHORIZED: 401,
-  DENIED: 403,
   NOT_FOUND: 404,
-  FILE_NOT_FOUND: 404,
-  SESSION_NOT_FOUND: 404,
-  CARD_STALE: 409,
   CLIENT_ACTION_ID_REUSED: 409,
-  CLOSED: 409,
-  HELD: 409,
-  NOT_ACTIVE: 409,
-  PINNED_CORE_FULL: 409,
-  STALE_VERSION: 409,
-  UNTIL_PASSED: 409,
-  WRONG_STATE: 409,
-  FILE_DAMAGED: 422,
-  UNAVAILABLE: 501,
+  NOT_DONE: 409,
+  NOT_A_FILE: 422,
   STOPPED: 503,
 } satisfies Record<DeclaredCode<typeof contract>, number>;
 

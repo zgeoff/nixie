@@ -6,13 +6,15 @@ import {
   EVENT_TARGET_TYPE,
   MESSAGE_SUBJECT_TYPE,
   POSTED_KIND,
+  RECEIVED_KIND,
 } from '@heynixie/conversation';
 import type { ImportRecord } from '@heynixie/events/import';
-import type { ConversationPlan } from './types.ts';
+import type { ConversationPlan, PlannedMessage } from './types.ts';
 
 interface BuildOptions {
   readonly systemID: string;
   readonly newID: () => string;
+  readonly newShortID: () => string;
 }
 
 // The thread's context first, then each message in v1 order, each taking the next seq above the
@@ -44,8 +46,9 @@ export function buildConversationEvents(
     eventID: options.newID(),
     atMs: message.atMs,
     actorID: message.actorID,
-    kind: POSTED_KIND,
+    ...pickKindAndClear(message),
     subject: { type: MESSAGE_SUBJECT_TYPE, id: message.messageID },
+    shortID: options.newShortID(),
     references: [
       ...message.copiedFrom.map((eventID) => buildCopiedFrom(eventID)),
       { role: CONTEXT_ROLE, target: context },
@@ -61,4 +64,19 @@ export function buildConversationEvents(
 
 function buildCopiedFrom(eventID: string) {
   return { role: COPIED_FROM_ROLE, target: { type: EVENT_TARGET_TYPE, id: eventID } };
+}
+
+// The key digest of an imported delivery. No live delivery key fingerprints to it, so a later
+// delivery is never taken for a repeat of an imported one.
+const IMPORTED_KEY_PREFIX = 'imported/';
+
+function pickKindAndClear(message: PlannedMessage) {
+  if (message.sender === null) {
+    return { kind: POSTED_KIND, clear: {} };
+  }
+
+  return {
+    kind: RECEIVED_KIND,
+    clear: { sender: message.sender, keyDigest: `${IMPORTED_KEY_PREFIX}${message.messageID}` },
+  };
 }

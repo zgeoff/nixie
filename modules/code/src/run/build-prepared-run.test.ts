@@ -25,7 +25,6 @@ test.each([
       signal: null,
       stdout: { bytes: kept, totalBytes, isCut },
       stderr: empty,
-      durationMs: 5,
     },
     didStop: false,
     before: { kind: 'unsupported' },

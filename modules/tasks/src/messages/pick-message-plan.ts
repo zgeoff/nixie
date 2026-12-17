@@ -1,5 +1,5 @@
 import { CONVERSATION_ID } from '../constants.ts';
-import type { MessageHold, TaskMessagedOpen, TaskState } from '../types.ts';
+import type { MessageHold, TaskMessagedClear, TaskState } from '../types.ts';
 
 export interface MessageRequest {
   readonly from: string;
@@ -22,7 +22,7 @@ export type MessagePlan =
   | {
       readonly kind: 'send';
       readonly hop: number;
-      readonly state: TaskMessagedOpen['state'];
+      readonly state: TaskMessagedClear['state'];
       readonly wakes: boolean;
       readonly hold: MessageHold | null;
 
@@ -45,6 +45,7 @@ export function pickMessagePlan(request: MessageRequest, facts: MessageFacts): M
   if (
     facts.receiver !== CONVERSATION_ID &&
     facts.receiver !== 'running' &&
+    facts.receiver !== 'limited' &&
     facts.receiver !== 'idle'
   ) {
     return { kind: 'refused', reason: 'ended' };

@@ -1,5 +1,5 @@
 import type { V1Source } from '@heynixie/v1-import/extension';
-import type { V1ReminderSource } from './types';
+import type { V1ReminderSource } from './types.ts';
 
 const recordKinds = [
   'reminder.set',

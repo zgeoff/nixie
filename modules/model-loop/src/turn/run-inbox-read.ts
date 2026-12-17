@@ -1,24 +1,29 @@
-import { match } from 'ts-pattern';
+import type { ThreadMessage } from '@heynixie/agent';
+import type { WriteTx } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
-import type { LoopRecord } from '../state/types.ts';
-import type { HoldState, ThreadMessage } from '../types.ts';
+import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { findCursor } from './find-cursor.ts';
+import { pickMarkIssue } from './pick-mark-issue.ts';
+import { pickMessageTags } from './pick-message-tags.ts';
+import { pickTurnScope } from './pick-turn-scope.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 
 const PAGE_LIMIT = 100;
 
-// Opens one turn with the new messages after the cursor and each held call the owner decided, or
-// else with the queued wakes: a wake beside a message or a decision is dropped. The assistant's own
-// replies stay behind the cursor, so the next read pages past them again.
+// Opens one turn with the new messages after the cursor, or else with the queued wakes: a wake
+// beside a message is dropped. The assistant's own replies stay behind the cursor, so the next read
+// pages past them again. A held action's outcome reaches the thread as a delivered message.
 export async function runInboxRead(run: StepRun): Promise<Moved> {
   const messages: ThreadMessage[] = [];
   let after = findCursor(run.records);
 
   while (true) {
-    const page = await run.thread.read(after, PAGE_LIMIT);
+    const pageAfter = after;
+
+    const page = await run.ctx.write((tx) => run.thread.read(tx.wired, pageAfter, PAGE_LIMIT));
 
     if (page.kind === 'unavailable') {
       return 'wait';
@@ -39,123 +44,40 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
     (message) => message.from !== 'assistant' && message.text !== null,
   );
 
-  const last = messages.at(-1);
-  const settled = readSettled(run);
-
-  if (inputs.length === 0 && settled.length === 0) {
+  if (inputs.length === 0) {
     return writeWakeTurn(run);
   }
 
-  const turnID = crypto.randomUUID();
-
-  run.ctx.transaction((tx) => {
-    for (const message of inputs) {
-      appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
-        open: { turnID, messageID: message.messageID, source: { ...message.source } },
-        payload: {
-          text: message.text ?? '',
-          from: message.from,
-          ...(message.sender === undefined ? {} : { sender: message.sender }),
-        },
-        references: [{ role: 'copies', target: message.source }],
-      });
-    }
-
-    for (const decision of settled) {
-      appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.settled, {
-        open: {
-          turnID,
-          callID: decision.callID,
-          holdID: decision.holdID,
-          state: decision.state.kind,
-          ...(decision.state.kind === 'approved' ? { outcome: decision.state.outcome } : {}),
-        },
-        payload: { text: renderSettled(decision) },
-      });
-    }
-
-    if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
-      appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.cursor, {
-        open: { messageID: last.messageID },
-        payload: {},
-      });
-    }
-  });
+  const turnID = await run.ctx.write((tx) => writeMessageTurn(tx, run, inputs, messages.at(-1)));
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
 
   return 'continue';
 }
 
-type Resolved = Exclude<HoldState, { kind: 'pending' } | { kind: 'unavailable' }>;
-
-interface Settled {
-  readonly callID: string;
-  readonly holdID: string;
-  readonly operation: string;
-  readonly state: Resolved;
-}
-
-function readSettled(run: StepRun): Settled[] {
-  const readHold = run.runtime.readHold;
-
-  if (readHold === null) {
-    return [];
-  }
-
-  const delivered = new Set(
-    run.records.flatMap((record) => (record.kind === 'settled' ? [record.holdID] : [])),
-  );
-
-  return run.records.flatMap((record) => {
-    if (record.kind !== 'call-ended' || record.holdID === null || delivered.has(record.holdID)) {
-      return [];
-    }
-
-    const state = readHold(record.holdID);
-
-    if (state.kind === 'pending' || state.kind === 'unavailable') {
-      return [];
-    }
-
-    return [
-      {
-        callID: record.callID,
-        holdID: record.holdID,
-        operation: getOperation(run.records, record.callID),
-        state,
-      },
-    ];
-  });
-}
-
-function getOperation(records: readonly LoopRecord[], callID: string): string {
-  const started = records.findLast(
-    (record) => record.kind === 'call-started' && record.callID === callID,
-  );
-
-  return started?.kind === 'call-started' ? started.operation : 'a tool';
-}
-
-function writeWakeTurn(run: StepRun): Moved {
+// No message to answer: a queued wake opens the turn.
+async function writeWakeTurn(run: StepRun): Promise<Moved> {
   const wakes = collectPendingWakes(run.records);
 
   if (wakes.length === 0) {
     return 'wait';
   }
 
-  const turnID = crypto.randomUUID();
+  const turnID = await run.ctx.write(async (tx) => {
+    const id = tx.newID();
 
-  run.ctx.transaction((tx) => {
     for (const wake of wakes) {
-      const opened = tx.readPayload(wake.eventID);
+      const opened = await tx.readPayload(wake.eventID);
+
       const text = opened.kind === 'present' ? opened.payload['text'] : undefined;
 
-      appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
-        open: { turnID, wake: true, key: wake.key },
+      await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
+        clear: { turnID: id, wake: true, key: wake.key, ...pickTurnScope(run.thread) },
         payload: { text: typeof text === 'string' ? text : '' },
       });
     }
+
+    return id;
   });
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
@@ -163,28 +85,52 @@ function writeWakeTurn(run: StepRun): Moved {
   return 'continue';
 }
 
-function renderSettled(decision: Settled): string {
-  const call = `Your call to ${decision.operation} that waited for the owner`;
+async function writeMessageTurn(
+  tx: WriteTx<LoopScope>,
+  run: StepRun,
+  inputs: readonly ThreadMessage[],
+  last: ThreadMessage | undefined,
+): Promise<string> {
+  const turnID = tx.newID();
 
-  return match(decision.state)
-    .with({ kind: 'approved', outcome: 'done' }, () => `${call} was approved, and it ran.`)
-    .with(
-      { kind: 'approved', outcome: 'failed' },
-      () => `${call} was approved, but it failed when it ran.`,
-    )
-    .with(
-      { kind: 'approved', outcome: 'invalid' },
-      () => `${call} was approved, but its input was refused when it ran.`,
-    )
-    .with(
-      { kind: 'approved', outcome: 'denied' },
-      () => `${call} was approved, but the owner's rules now refuse it, so it did not run.`,
-    )
-    .with({ kind: 'rejected' }, () => `${call} was rejected by the owner, so it did not run.`)
-    .with(
-      { kind: 'withdrawn' },
-      () =>
-        `${call} no longer waits: it was withdrawn before the owner decided, so it did not run.`,
-    )
-    .exhaustive();
+  for (const message of inputs) {
+    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
+      clear: {
+        turnID,
+        messageID: message.messageID,
+        source: { type: message.source.type, id: message.source.id },
+        sentAtMs: message.atMs,
+        ...pickMessageTags(message),
+        ...pickMessageMarks(message),
+        ...pickTurnScope(run.thread),
+      },
+      payload: {
+        text: message.text ?? '',
+        from: message.from,
+        ...(message.sender === undefined ? {} : { sender: message.sender }),
+      },
+      references: [{ role: 'copies', target: message.source }],
+    });
+  }
+
+  if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
+    await writeCursor(tx, run, last.messageID);
+  }
+
+  return turnID;
+}
+
+// A malformed mark is dropped, never stored: the loop stores marks in the clear, and a gate treats a
+// missing mark as unseen.
+function pickMessageMarks(message: ThreadMessage): { marks?: string[] } {
+  const marks = (message.marks ?? []).filter((mark) => pickMarkIssue([mark]) === null);
+
+  return marks.length === 0 ? {} : { marks };
+}
+
+async function writeCursor(tx: WriteTx<LoopScope>, run: StepRun, messageID: string): Promise<void> {
+  await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.cursor, {
+    clear: { messageID },
+    payload: {},
+  });
 }

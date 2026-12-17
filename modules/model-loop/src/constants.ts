@@ -2,6 +2,7 @@ export const LOOP_KINDS = {
   input: 'loop.input',
   cursor: 'loop.cursor',
   context: 'loop.context',
+  headsUp: 'loop.heads-up',
   requestStarted: 'loop.request-started',
   message: 'loop.message',
   callInput: 'loop.call-input',
@@ -11,13 +12,13 @@ export const LOOP_KINDS = {
   turnEnded: 'loop.turn-ended',
   compacted: 'loop.compacted',
   interrupt: 'loop.interrupt',
-  settled: 'loop.settled',
+  limited: 'loop.limited',
   cleared: 'loop.cleared',
   renewed: 'loop.renewed',
   wake: 'loop.wake',
 } as const;
 
-export const THREAD_SUBJECT_TYPE = 'loop-thread';
+export const LOOP_THREAD_TYPE = 'loop.thread';
 
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_TOOL = {
@@ -30,13 +31,18 @@ export const SILENT_END_TOOL = {
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 } as const;
 
+export const UNKNOWN_RESULT_TEXT =
+  'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';
+
 export const DEFAULT_LOOP_SETTINGS = {
   everyMs: 500,
   contextWindow: 200_000,
   compactionThreshold: 0.8,
+  headsUp: 0.7,
   summaryTokens: 2000,
   recentTokens: 20_000,
-  maxRequestsPerTurn: 25,
+  maxRequestsPerTurn: 100,
   unansweredLimit: 3,
-  retryDelayMs: 5000,
+  retryDelayMs: 30_000,
+  maxRetryDelayMs: 300_000,
 } as const;

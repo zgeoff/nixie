@@ -1,10 +1,5 @@
-import { NO_RULES_WARNING } from '../rules/constants.ts';
+// How the output of a start that runs begins.
+export const RUNNING_PREFIX = 'running ';
 
-// The words the served check posts through the API, then through the browser.
-export const SERVED_TEXTS = [
-  'image check: posted through the API',
-  'image check: posted in the browser',
-] as const;
-
-// How the output of a start that runs begins, after the no-rules warning a fresh deployment prints.
-export const RUNNING_PREFIX = `${NO_RULES_WARNING}\nrunning `;
+// The operations a signed-in device must list, one from each feature the image serves.
+export const SERVED_OPERATIONS = ['devices.list', 'rules.list', 'kernel.activity'] as const;

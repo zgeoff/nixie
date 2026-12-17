@@ -1,0 +1,263 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { readInstallation, startHost } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import type { ConversionSession } from '../extension/types.ts';
+import { createAskingFeature } from '../test-utils/create-asking-feature.ts';
+import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
+import { createV1Source } from '../test-utils/create-v1-source.ts';
+import { openTargetStore } from '../test-utils/open-target-store.ts';
+import { runImport } from './run-import.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-import-kernel-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const files = await createV1Source(folder, {
+    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    withErasure: true,
+  });
+
+  const targetDir = join(folder, 'v2');
+  const targetKeyFile = join(folder, 'root.key');
+
+  mkdirSync(targetDir);
+  writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
+
+  const garden = createAskingFeature();
+  const kernel = createKernelTestTarget({ features: [garden.feature], policy: garden.policy });
+  const target = kernel.target;
+  const buildHostPlan = kernel.buildHostPlan;
+
+  const options = {
+    sourceDir: files.sourceDir,
+    keyFile: files.keyFile,
+    fingerprintFile: files.fingerprintFile,
+    targetPath: join(targetDir, 'nixie.db'),
+    targetKeyFile,
+  };
+
+  // Opens the imported store as nixie start would, for the test's end to close.
+  const openImported = async () => {
+    const opened = await openTargetStore(options.targetPath);
+
+    invariant(opened.kind === 'opened', `the imported store opens: ${JSON.stringify(opened)}`);
+
+    onTestFinished(async () => {
+      await opened.store.close();
+    });
+
+    return opened.store;
+  };
+
+  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+
+  // Starts the imported store as nixie start does, and stops it at the test's end.
+  const startImported = async (actors?: Parameters<typeof startHost>[1]) => {
+    const store = await openImported();
+
+    const started = await startHost(
+      { ...buildHostPlan(store, keyRing), store: { ...store, close: () => Promise.resolve() } },
+      actors,
+    );
+
+    invariant(started.kind === 'started', `the imported store starts: ${JSON.stringify(started)}`);
+
+    onTestFinished(async () => {
+      await started.host.stop();
+    });
+
+    return { store, host: started.host };
+  };
+
+  return { options, target, buildHostPlan, openImported, startImported, keyRing };
+}
+
+test('it imports through the kernel, and a start afterwards keeps the imported and generated actor IDs the manifest lists', async () => {
+  const ctx = await setupTest();
+  const outcome = await runImport(ctx.options, [], ctx.target);
+  const store = await ctx.openImported();
+
+  const started = await startHost({
+    ...ctx.buildHostPlan(store, ctx.keyRing),
+    store: { ...store, close: () => Promise.resolve() },
+  });
+
+  invariant(
+    started.kind === 'started' && outcome.kind === 'imported',
+    `expected an import and a start: ${JSON.stringify({ outcome, started })}`,
+  );
+
+  onTestFinished(async () => {
+    await started.host.stop();
+  });
+
+  const log = openEventLog({
+    keyRing: ctx.keyRing,
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [],
+    inMemory: [],
+  });
+
+  const ownerMessage = await store.withReadTransaction((tx) =>
+    log.readEnvelope(tx, '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10'),
+  );
+
+  const installation = await readInstallation(store);
+
+  const received: unknown = {
+    hostActors: [...started.host.actors].map(([role, actor]) => ({ role, id: actor.id })),
+    ownerMessageActorID: ownerMessage?.actorID,
+    state: installation?.state,
+    storedActors: installation?.summary?.manifest['actors'],
+    storedGeneratedActors: installation?.summary?.manifest['generatedActors'],
+  };
+
+  expect(received).toStrictEqual({
+    hostActors: [
+      { role: 'owner', id: outcome.manifest.actors.find((actor) => actor.role === 'owner')?.id },
+      {
+        role: 'assistant',
+        id: outcome.manifest.actors.find((actor) => actor.role === 'assistant')?.id,
+      },
+      { role: 'host', id: expect.any(String) },
+    ],
+    ownerMessageActorID: outcome.manifest.actors.find((actor) => actor.role === 'owner')?.id,
+    state: 'active',
+    storedActors: outcome.manifest.actors,
+    storedGeneratedActors: [
+      { role: 'host', id: started.host.actors.get('host')?.id, label: 'Host' },
+    ],
+  });
+});
+
+test('it keeps the imported actor IDs across a restart', async () => {
+  const ctx = await setupTest();
+
+  await runImport(ctx.options, [], ctx.target);
+
+  const store = await ctx.openImported();
+
+  const plan = {
+    ...ctx.buildHostPlan(store, ctx.keyRing),
+    store: { ...store, close: () => Promise.resolve() },
+  };
+
+  const first = await startHost(plan);
+
+  invariant(first.kind === 'started', `the first start refused: ${JSON.stringify(first)}`);
+
+  const firstIDs = [...first.host.actors].map(([role, actor]) => [role, actor.id]);
+
+  await first.host.stop();
+
+  const second = await startHost(plan);
+
+  invariant(second.kind === 'started', `the second start refused: ${JSON.stringify(second)}`);
+
+  onTestFinished(async () => {
+    await second.host.stop();
+  });
+
+  expect([...second.host.actors].map(([role, actor]) => [role, actor.id])).toStrictEqual(firstIDs);
+});
+
+test('it refuses a start that brings an owner ID other than the one the import kept', async () => {
+  const ctx = await setupTest();
+
+  await runImport(ctx.options, [], ctx.target);
+
+  const store = await ctx.openImported();
+
+  const started = await startHost(
+    {
+      ...ctx.buildHostPlan(store, ctx.keyRing),
+      store: { ...store, close: () => Promise.resolve() },
+    },
+    { importedActors: [{ role: 'owner', id: crypto.randomUUID(), label: 'Owner' }] },
+  );
+
+  expect(started).toMatchObject({ kind: 'refused', reason: 'actors' });
+});
+
+test('it acts in the conversion window on a conversion-mode host, then activates', async () => {
+  const ctx = await setupTest();
+
+  const converting = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: async (_source: unknown, session: ConversionSession) => {
+      const asked = await session.act('owner', 'kernel.questions', {});
+
+      return {
+        applied: [{ what: 'synthetic definition', detail: asked.kind }],
+        pending: [],
+        unrepresentable: [],
+      };
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [converting], ctx.target);
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: { conversions: { synthetic: { applied: [{ detail: 'done' }] } } },
+  });
+});
+
+test('it leaves a definition the policy asks about pending, with its question open after a start', async () => {
+  const ctx = await setupTest();
+
+  const planting = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: async (_source: unknown, session: ConversionSession) => {
+      const asked = await session.act('assistant', 'garden.plant', { bed: 'north' });
+
+      invariant(asked.kind === 'asked', `the policy asks before planting, got ${asked.kind}`);
+
+      return {
+        applied: [],
+        pending: [{ what: 'synthetic definition', detail: asked.questionShortID }],
+        unrepresentable: [],
+      };
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [planting], ctx.target);
+  const opened = await ctx.startImported();
+
+  const owner = opened.host.actors.get('owner');
+
+  invariant(owner !== undefined, 'the import kept an owner');
+
+  const open = await opened.host
+    .capability(owner, ['kernel.questions'])
+    .actUnchecked('kernel.questions', { state: 'open' });
+
+  invariant(outcome.kind === 'imported', 'the import finished');
+  invariant(open.kind === 'done', 'the questions read');
+
+  const questions = z.array(z.object({ shortID: z.string() })).parse(open.value);
+
+  const pendingShortIDs = outcome.manifest.conversions['synthetic']?.pending.map(
+    (item) => item.detail,
+  );
+
+  const openShortIDs: unknown = questions.map((question) => question.shortID);
+
+  expect(openShortIDs).toStrictEqual(pendingShortIDs);
+});

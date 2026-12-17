@@ -1,5 +1,5 @@
-import type { Sql } from '@heynixie/storage';
-import { getRowField } from '../log/get-row-field.ts';
+import type { ReadTransaction } from '@heynixie/storage';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
 
 export interface LedgerEntry {
   readonly owner: string;
@@ -8,14 +8,15 @@ export interface LedgerEntry {
 }
 
 // Every projection the log has ever rebuilt, with the kinds it read at its last rebuild.
-export function readProjectionLedger(sql: Sql): LedgerEntry[] {
-  return sql
-    .all('SELECT owner, name, kinds FROM events_projections ORDER BY owner, name')
-    .map((row) => ({
-      owner: getRowField(row, 'owner', 'text'),
-      name: getRowField(row, 'name', 'text'),
-      kinds: parseKinds(getRowField(row, 'kinds', 'text')),
-    }));
+export async function readProjectionLedger(tx: ReadTransaction): Promise<LedgerEntry[]> {
+  const rows = await EVENTS_OWNER.toTables(tx)
+    .selectFrom('events_projections')
+    .select(['owner', 'name', 'kinds'])
+    .orderBy('owner')
+    .orderBy('name')
+    .execute();
+
+  return rows.map((row) => ({ owner: row.owner, name: row.name, kinds: parseKinds(row.kinds) }));
 }
 
 function parseKinds(text: string): string[] {

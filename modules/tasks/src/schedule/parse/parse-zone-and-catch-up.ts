@@ -1,5 +1,5 @@
-import type { Parsed } from '@heynixie/core';
 import { isOneOf } from '@zgeoff/std';
+import type { Parsed } from '../../types.ts';
 import { isTimeZone } from '../../zone/is-time-zone.ts';
 import type { CatchUp } from '../types.ts';
 import { toInvalid } from './to-invalid.ts';

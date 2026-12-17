@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import { Tokenizer } from '@huggingface/tokenizers';
 import pinnedFilesText from '../model-files.txt' with { type: 'text' };
+import { buildEncoderID } from './build-encoder-id.ts';
 import { collectTextChunks } from './collect-text-chunks.ts';
+import { parsePinnedFiles } from './parse-pinned-files.ts';
 import { readModelFaults } from './read-model-faults.ts';
-import type { PinnedFile } from './read-model-faults.ts';
 
 // The shape memory's encoder port takes, so the distribution can hand it over as it is. A query
 // and a stored text encode differently.
@@ -24,6 +25,12 @@ const chunkTokens = 100;
 
 // The model card asks for this prefix on a query and for none on a stored text.
 const queryPrefix = 'Represent this sentence for searching relevant passages: ';
+
+// The id search keys stored vectors by, known without loading the model.
+export const ONNX_ENCODER_ID = buildEncoderID(
+  parsePinnedFiles(pinnedFilesText),
+  `window ${windowTokens}, chunk ${chunkTokens}`,
+);
 
 // Refuses to start on a folder whose files differ from the pinned ones, so a wrong revision or a
 // damaged download never encodes.
@@ -126,22 +133,6 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
       await session.release();
     },
   };
-}
-
-// The pins travel inside the bundle, so a built image checks its model files without the source.
-function parsePinnedFiles(text: string): readonly PinnedFile[] {
-  return text
-    .split('\n')
-    .filter((line) => line.trim() !== '' && !line.startsWith('#'))
-    .map((line) => {
-      const [name, , sha256] = line.trim().split(/\s+/u);
-
-      if (name === undefined || sha256 === undefined) {
-        throw new Error(`model-files.txt has a bad line: ${line}`);
-      }
-
-      return { name, sha256 };
-    });
 }
 
 async function readJSONObject(path: string): Promise<object> {

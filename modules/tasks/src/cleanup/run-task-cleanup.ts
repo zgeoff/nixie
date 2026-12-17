@@ -1,11 +1,11 @@
-import type { WorkContext, WriteTx } from '@heynixie/core';
-import { FORGET_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
+import type { Deferred, WorkerPassContext, WriteTx } from '@heynixie/kernel';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import type { LiveTurns } from '../thread/build-live-turns.ts';
 import { toThreadID } from '../to-thread-id.ts';
-import type { EraseTranscript } from '../types.ts';
+import type { TasksScope, TranscriptEraser } from '../types.ts';
 
 export interface CleanupPorts {
-  readonly eraseTranscript: EraseTranscript;
+  readonly runtime: Deferred<TranscriptEraser>;
   readonly turns: LiveTurns;
 }
 
@@ -14,57 +14,54 @@ const CLEANUP_BATCH = 20;
 // Erases the transcript of each ended task, and records that it did in the same transaction, so a
 // kill leaves the work for the next pass and never half done. The task's own record, its report
 // included, stays until the owner forgets the task.
-export function runTaskCleanup(ctx: WorkContext, ports: CleanupPorts): void {
-  ctx.transaction((tx) => {
-    const ended = tx.all(
-      `SELECT task_id FROM tasks_items WHERE state NOT IN ('running', 'idle') AND cleaned = 0
-        ORDER BY ended_at_ms, task_id LIMIT ?`,
-      CLEANUP_BATCH,
-    );
+export async function runTaskCleanup(
+  context: WorkerPassContext<TasksScope>,
+  ports: CleanupPorts,
+): Promise<void> {
+  await context.write(async (tx) => {
+    const ended = await tx.db
+      .selectFrom('tasks_items')
+      .select('task_id')
+      .where('state', 'not in', ['running', 'idle', 'limited'])
+      .where('cleaned', '=', 0)
+      .orderBy('ended_at_ms')
+      .orderBy('task_id')
+      .limit(CLEANUP_BATCH)
+      .execute();
 
     for (const row of ended) {
-      const taskID = row['task_id'];
+      await ports.runtime.get().eraseTranscript(tx.wired, toThreadID(row.task_id));
 
-      if (typeof taskID !== 'string') {
-        continue;
-      }
-
-      ports.eraseTranscript(tx, toThreadID(taskID));
-
-      tx.append({
+      await tx.append({
         kind: 'tasks.cleaned',
-        subject: { type: TASK_SUBJECT_TYPE, id: taskID },
-        payload: {},
+        subject: { type: TASK_SUBJECT_TYPE, id: row.task_id },
       });
     }
 
-    writeForgetSweep(tx, ports);
+    await writeForgetSweep(tx, ports);
   });
 }
 
 // Erases the thread of each task forgotten while a turn of it ran, as often as cleanup runs, and
 // lets the marker go once no turn can write there again: that turn ended, or ran in a process that
 // has since stopped.
-function writeForgetSweep(tx: WriteTx, ports: CleanupPorts): void {
-  const forgets = tx.all(
-    'SELECT task_id, boot_id, ready FROM tasks_forgets ORDER BY forgotten_at_ms, task_id LIMIT ?',
-    CLEANUP_BATCH,
-  );
+async function writeForgetSweep(tx: WriteTx<TasksScope>, ports: CleanupPorts): Promise<void> {
+  const forgets = await tx.db
+    .selectFrom('tasks_forgets')
+    .selectAll()
+    .orderBy('forgotten_at_ms')
+    .orderBy('task_id')
+    .limit(CLEANUP_BATCH)
+    .execute();
 
   for (const row of forgets) {
-    const taskID = row['task_id'];
+    await ports.runtime.get().eraseTranscript(tx.wired, toThreadID(row.task_id));
 
-    if (typeof taskID !== 'string') {
-      continue;
-    }
-
-    ports.eraseTranscript(tx, toThreadID(taskID));
-
-    if (row['ready'] === 1 || row['boot_id'] !== ports.turns.bootID) {
-      tx.append({
+    if (row.ready === 1 || row.boot_id !== ports.turns.bootID) {
+      await tx.append({
         kind: 'tasks.forget-settled',
-        subject: { type: FORGET_SUBJECT_TYPE, id: taskID },
-        payload: {},
+        subject: { type: RUN_SUBJECT_TYPE, id: row.run_id },
+        clear: { taskID: row.task_id },
       });
     }
   }

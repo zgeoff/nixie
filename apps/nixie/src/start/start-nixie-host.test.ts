@@ -1,0 +1,378 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
+import { installNixieHost } from './install-nixie-host.ts';
+import { startNixieHost } from './start-nixie-host.ts';
+import { systemIDs } from './system-ids.ts';
+
+function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-host-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const writeKey = (name: string) => {
+    const path = join(folder, name);
+
+    writeFileSync(path, crypto.getRandomValues(new Uint8Array(32)));
+
+    return path;
+  };
+
+  const config = {
+    dataPath: join(folder, 'nixie.db'),
+    rootKeyPath: writeKey('root.key'),
+    zone: 'UTC',
+  };
+
+  const scripted = buildScriptedEncoder();
+
+  const deps = {
+    clock: systemClock,
+    ids: systemIDs,
+    encoder: scripted.encoder,
+    onCommitHookError: (error: unknown) => {
+      throw error;
+    },
+  };
+
+  const start = async (rootKeyPath = config.rootKeyPath) => {
+    const started = await startNixieHost({ ...config, rootKeyPath }, deps);
+
+    if (started.kind === 'started') {
+      onTestFinished(() => started.nixie.stop());
+    }
+
+    return started;
+  };
+
+  const startInstalled = async () => {
+    await installNixieHost(config, deps);
+
+    const started = await start();
+
+    invariant(started.kind === 'started', 'the installed store did not start');
+
+    return started.nixie;
+  };
+
+  return {
+    config,
+    encoderSessions: scripted.sessionEvents,
+    writeKey,
+    install: () => installNixieHost(config, deps),
+    start,
+    startInstalled,
+  };
+}
+
+test('it refuses to start when nothing was installed at the data path', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.start();
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    reason: 'not-installed',
+    detail: `no store at ${ctx.config.dataPath}; run nixie install first`,
+  });
+});
+
+test('it refuses to start with no root key at the path, before it opens the store', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const result = await ctx.start(join(ctx.config.dataPath, '..', 'absent.key'));
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    reason: 'missing-root',
+  });
+});
+
+test('it refuses a root key the store was not installed with', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const result = await ctx.start(ctx.writeKey('other.key'));
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    reason: 'key',
+  });
+});
+
+test('it refuses a second host on a store another host holds', async () => {
+  const ctx = setupTest();
+
+  await ctx.startInstalled();
+
+  const result = await ctx.start();
+
+  expect(result).toMatchObject({ kind: 'refused', reason: 'store-locked' });
+});
+
+test('it opens the search encoder in a start and closes it once the host stops', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  await waitFor(() => {
+    expect(ctx.encoderSessions).toStrictEqual(['open']);
+  });
+
+  await nixie.stop();
+
+  expect(ctx.encoderSessions).toStrictEqual(['open', 'close']);
+});
+
+test('it never opens the search encoder while it installs', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  expect(ctx.encoderSessions).toStrictEqual([]);
+});
+
+test('it refuses to install over a file already at the data path', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  const result = await ctx.install();
+
+  expect(result).toMatchObject({ kind: 'refused', reason: 'exists' });
+});
+
+test('it issues a sign-in code from the host command on a fresh install, asking nothing', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+  const result = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'issued', code: expect.any(String) },
+  });
+});
+
+test('it signs a browser in with the code the host command issued', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+  const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
+
+  const result = await nixie.sessions.enrol({
+    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
+    code: issued.value.code,
+    deviceName: 'kitchen tablet',
+  });
+
+  expect(result).toMatchObject({ kind: 'enrolled', token: expect.any(String) });
+});
+
+test('it checks a signed-in session as live and leaves the check out of your activity', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+  const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
+
+  const enrolled = await nixie.sessions.enrol({
+    clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
+    code: issued.value.code,
+    deviceName: 'kitchen tablet',
+  });
+
+  invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+
+  const checked = await nixie.sessions.check(enrolled.token);
+  const activity = await nixie.you.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', 'activity did not read');
+
+  expect({
+    checked: checked.kind,
+    hasCheck: activity.value.records.some((record) => record.operation === 'devices.check'),
+  }).toStrictEqual({
+    checked: 'live',
+    hasCheck: false,
+  });
+});
+
+test.each(['allow', 'ask', 'deny'] as const)(
+  'it keeps a session live and issues host codes after you save a rule that says %s and names only an absent effect',
+  async (ruling) => {
+    const ctx = setupTest();
+
+    const nixie = await ctx.startInstalled();
+    const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+    invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
+
+    const enrolled = await nixie.sessions.enrol({
+      clientActionID: 'c3d4e5f6-0718-4a29-8b3c-4d5e6f708192',
+      code: issued.value.code,
+      deviceName: 'kitchen tablet',
+    });
+
+    invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+
+    await nixie.you.act('rules.change', {
+      kind: 'write',
+      body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
+    });
+
+    const checked = await nixie.sessions.check(enrolled.token);
+    const again = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+    expect({ checked: checked.kind, again: again.kind }).toStrictEqual({
+      checked: 'live',
+      again: 'done',
+    });
+  },
+);
+
+test.each(['allow', 'ask', 'deny'] as const)(
+  "it rules the assistant's note the same after you save a rule that says %s and names only an absent effect",
+  async (ruling) => {
+    const ctx = setupTest();
+
+    const nixie = await ctx.startInstalled();
+
+    await nixie.you.act('rules.change', {
+      kind: 'write',
+      body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
+    });
+
+    const result = await nixie.host
+      .capability(nixie.actors.assistant, ['notebook.write'])
+      .act('notebook.write', { title: 'Seed order', body: 'Order the bean seeds.' });
+
+    expect(result).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'written', noteID: expect.any(String), version: 1 },
+      sources: [{ type: 'notebook.note', id: expect.any(String) }],
+    });
+  },
+);
+
+test('it refuses a host code when you deny it in a rule that also names an absent effect', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  await nixie.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'no host codes',
+      ruling: 'deny',
+      effects: ['garden.water', 'devices.issue-operator-code'],
+    },
+  });
+
+  const result = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+  expect(result).toStrictEqual({
+    kind: 'denied',
+    actionID: expect.any(String),
+    reason: {
+      text: 'the rule no host codes refuses devices.issue-operator-code',
+      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+    },
+  });
+});
+
+test("it holds the assistant's new allow rule as a question for you", async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const assistant = nixie.host.capability(nixie.actors.assistant, ['rules.change']);
+
+  const result = await assistant.act('rules.change', {
+    kind: 'write',
+    body: { name: 'codes', ruling: 'allow', effects: ['devices.issue-code'] },
+  });
+
+  expect(result).toMatchObject({ kind: 'asked', questionID: expect.any(String) });
+});
+
+test('it writes the held rule once you approve the question', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const assistant = nixie.host.capability(nixie.actors.assistant, ['rules.change']);
+
+  await assistant.act('rules.change', {
+    kind: 'write',
+    body: { name: 'codes', ruling: 'allow', effects: ['devices.issue-code'] },
+  });
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done' && open.value[0] !== undefined, 'no open question');
+
+  const [question] = open.value;
+
+  invariant(question.description.kind === 'drawn', 'the question has no description');
+
+  const result = await nixie.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'answered', result: { kind: 'done' } },
+  });
+});
+
+test('it asks you before the assistant issues a sign-in code', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const assistant = nixie.host.capability(nixie.actors.assistant, ['devices.issue-code']);
+
+  const result = await assistant.act('devices.issue-code', {
+    clientActionID: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+  });
+
+  expect(result).toMatchObject({ kind: 'asked' });
+});
+
+test('it warns you that the rules never decide your own action when you test a draft against one', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const tested = await nixie.you.act('rules.test', {
+    draft: { body: { name: 'no device list', ruling: 'deny', effects: ['devices.list'] } },
+    action: {
+      operation: 'devices.list',
+      actorID: nixie.actors.owner.id,
+      input: {},
+      impact: { changesData: false, undoable: true, widensAccess: false, destinations: [] },
+    },
+  });
+
+  expect(tested).toMatchObject({
+    kind: 'done',
+    value: { issues: [expect.stringContaining('the rules never decide your own actions')] },
+  });
+});

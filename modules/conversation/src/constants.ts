@@ -1,9 +1,18 @@
 export const MESSAGE_SUBJECT_TYPE = 'conversation.message';
+
+// The first letter of each message's short ID, which an import gives the messages it writes.
+export const MESSAGE_SHORT_ID_PREFIX = 'm';
 export const POSTED_KIND = 'conversation.posted';
 export const RECEIVED_KIND = 'conversation.received';
 
+// The one thread the conversation is, as the loop and the outbox name it.
+export const CONVERSATION_THREAD_ID = 'conversation';
+
+// The sender name the loop's replies arrive under.
+export const ASSISTANT_SENDER = 'assistant';
+
 // Only an import writes this kind. It names the earlier system's session material for one thread,
-// such as transcripts and summaries, which forgetting any imported message of that thread erases.
+// such as transcripts and summaries. A forget leaves it alone, as it leaves every summary.
 export const CONTEXT_IMPORTED_KIND = 'conversation.context-imported';
 export const CONTEXT_SUBJECT_TYPE = 'conversation.context';
 

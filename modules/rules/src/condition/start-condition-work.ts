@@ -1,0 +1,8 @@
+import { conditionWork } from './condition-work.ts';
+
+export function startConditionWork(zone: string): void {
+  conditionWork.loweredUnits = 0;
+  conditionWork.comparedValues = 0;
+  conditionWork.exceeded = false;
+  conditionWork.zone = zone;
+}

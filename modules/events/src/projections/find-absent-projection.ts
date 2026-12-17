@@ -1,4 +1,4 @@
-import type { Projection } from '../types.ts';
+import type { BoundProjection } from '../types.ts';
 import type { LedgerEntry } from './read-projection-ledger.ts';
 
 export interface AbsentProjection {
@@ -11,7 +11,7 @@ export interface AbsentProjection {
 // now. Its rows may hold a copy of those events' content that only its own forget can clear.
 export function findAbsentProjection(
   ledger: readonly LedgerEntry[],
-  installed: readonly Projection[],
+  installed: readonly BoundProjection[],
   kinds: readonly string[],
 ): AbsentProjection | undefined {
   for (const entry of ledger) {

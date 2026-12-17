@@ -1,4 +1,4 @@
-import type { MemoryKillRead } from '@heynixie/sandbox';
+import type { MemoryKillRead } from '../types.ts';
 import { formatCodeRunSize } from './format-code-run-size.ts';
 
 type CodeRunLimitKind = 'wall_time' | 'memory' | 'killed' | 'output' | 'files';

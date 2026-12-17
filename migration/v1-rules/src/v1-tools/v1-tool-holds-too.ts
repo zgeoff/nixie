@@ -1,0 +1,26 @@
+// The v2 operations a v1 ask or deny holds besides the ones its v1 tools became, where v2 split a
+// tool's work off or gave its effect's work a new operation. Only a hold takes them: an allow keeps
+// what it named, so it never reaches further than v1's did.
+export interface HeldToo {
+  readonly operations: readonly string[];
+  readonly reason: string;
+}
+
+// by the v2 operation a v1 tool became, once the rule's tools and effects matched it
+export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
+  [
+    'notebook.find',
+    { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
+  ],
+]);
+
+// by the v1 effect an effects-only hold lists
+export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
+  [
+    'memory_write',
+    {
+      operations: ['memory.restore'],
+      reason: 'v2 can restore a retired memory, which writes memory, though no v1 tool could',
+    },
+  ],
+]);

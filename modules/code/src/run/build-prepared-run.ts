@@ -1,6 +1,5 @@
-import type { CollectedOutput } from '@heynixie/sandbox';
 import { CODE_RUN_LIMITS } from '../constants.ts';
-import type { PreparedRun, UsedInput, WrittenFile } from '../types.ts';
+import type { CollectedOutput, PreparedRun, UsedInput, WrittenFile } from '../types.ts';
 import { isFilesLimitPassed, sumBytes } from './collect-out-listing.ts';
 import { pickCodeRunLimit } from './pick-code-run-limit.ts';
 import { pickMediaType } from './pick-media-type.ts';

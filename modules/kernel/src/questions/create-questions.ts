@@ -1,0 +1,307 @@
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import type { JsonObject } from '../core-tier/types.ts';
+import type {
+  KernelContext,
+  KernelParts,
+  KernelReadTx,
+  KernelWriteTx,
+  QuestionDraft,
+  Questions,
+} from '../kernel-parts.ts';
+import type {
+  Description,
+  Issue,
+  Question,
+  QuestionID,
+  QuestionReason,
+  QuestionsFilter,
+  WithdrawnBy,
+} from '../types.ts';
+import { answerQuestion } from './answer-question.ts';
+import { claimQuestion, readCurrentDescription, readQuestionRow } from './claim-question.ts';
+import { closeQuestion } from './close-question.ts';
+import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
+import type { RaisedText } from './decisions/build-question.ts';
+import { isCausedBy } from './decisions/is-caused-by.ts';
+import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
+import { pickExpiry } from './decisions/pick-expiry.ts';
+import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readOpenQuestionCount } from './read-open-question-count.ts';
+import type { QuestionRow } from './types.ts';
+
+export function createQuestions(context: KernelContext, parts: KernelParts): Questions {
+  return {
+    raise: (ktx, draft) => raiseQuestion(ktx, draft),
+    claim: async (ktx, request) => {
+      const claimed = await claimQuestion(ktx, parts, request);
+
+      if (claimed.kind === 'unknown') {
+        throw new Error(`no question ${request.questionID} was raised, so it can not be claimed`);
+      }
+
+      if (claimed.kind === 'claimed') {
+        invariant(
+          claimed.step.kind === 'approve-action',
+          'the action path claims only an approval of a held action',
+        );
+
+        return { kind: 'claimed' };
+      }
+
+      if (claimed.kind === 'closed') {
+        return { kind: 'closed', state: claimed.state };
+      }
+
+      return {
+        kind: 'stale',
+        current: claimed.kind === 'stale' ? claimed.current : buildUndescribed(claimed.issues),
+      };
+    },
+    answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer),
+    withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
+    read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
+    readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
+    expireDue: () => expireDueQuestions(context, parts),
+  };
+}
+
+async function raiseQuestion(
+  ktx: KernelWriteTx,
+  draft: QuestionDraft,
+): Promise<{ readonly questionID: QuestionID; readonly shortID: string }> {
+  const questionID = QUESTION_SCHEMAS.questionID.parse(ktx.newID());
+  const expiry = pickExpiry(draft.expiry);
+  const description = draft.description;
+
+  const envelope = await ktx.append({
+    kind: 'kernel.question-raised',
+    subject: { type: 'kernel.question', id: questionID },
+    references: [{ role: 'copies', target: { type: 'kernel.action', id: draft.actionID } }],
+    clear: {
+      actionID: draft.actionID,
+      reason: draft.reason.kind,
+      reasonJSON: JSON.stringify(pickClearReason(draft.reason)),
+      sendID: draft.reason.sendID,
+      choicesJSON: JSON.stringify(draft.choices),
+      expiresAtMs: expiry?.atMs ?? null,
+      expirySource: expiry?.source ?? null,
+      descriptionVersion: description.kind === 'drawn' ? description.version : null,
+    },
+    payload: {
+      ...(description.kind === 'drawn'
+        ? { descriptionJSON: JSON.stringify(description.value) }
+        : {}),
+      ...pickSealedReason(draft.reason),
+    },
+  });
+
+  invariant(envelope.shortID !== null, "the kernel mints a short ID on a question's first event");
+
+  return { questionID, shortID: envelope.shortID };
+}
+
+// Credits name rules by ID and version, so they stay readable after a forget.
+function pickClearReason(reason: QuestionReason): JsonObject {
+  return reason.kind === 'unknown-send'
+    ? { kind: reason.kind, sendID: reason.sendID, attempts: reason.attempts }
+    : {
+        kind: reason.kind,
+        sendID: reason.sendID,
+        credits: reason.reason.credits.map((credit) => ({
+          item: { type: credit.item.type, id: credit.item.id },
+          version: credit.version,
+        })),
+      };
+}
+
+// A ruling's text quotes the owner's rules and its detail is free data, so both stay sealed.
+function pickSealedReason(reason: QuestionReason): { readonly reasonJSON?: string } {
+  if (reason.kind === 'unknown-send') {
+    return {};
+  }
+
+  const sealed =
+    reason.reason.detail === undefined
+      ? { text: reason.reason.text }
+      : { text: reason.reason.text, detail: reason.reason.detail };
+
+  return { reasonJSON: JSON.stringify(sealed) };
+}
+
+// A description that fails to draw at the claim leaves only a rejection, so the claim reports it as
+// stale with a sentence saying so.
+function buildUndescribed(issues: readonly Issue[]): Description {
+  return { sentence: issues.map((issue) => issue.message).join('; '), fields: [] };
+}
+
+async function withdrawQuestions(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  by: WithdrawnBy,
+  erasedEventIDs: readonly string[],
+): Promise<number> {
+  const rows = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .where('state', '=', 'open')
+    .execute();
+
+  const erased = new Set(erasedEventIDs);
+
+  let withdrawn = 0;
+
+  for (const row of rows) {
+    const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
+
+    const action = await parts().actions.readAction(ktx, actionID);
+    const stored = await parts().actions.readInput(ktx, actionID);
+
+    const candidate = {
+      actionID: row.action_id,
+      questionID: row.question_id,
+      reason: row.reason,
+      cause: action?.cause ?? [],
+      inputErased: stored.kind === 'erased',
+      raisedEventErased: erased.has(row.raised_event_id),
+    };
+
+    if (isWithdrawnBy(by, candidate)) {
+      await closeQuestion(ktx, parts, row, { kind: 'withdrawn', by });
+
+      withdrawn += 1;
+    }
+  }
+
+  return withdrawn;
+}
+
+async function readQuestions(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  parts: KernelParts,
+  filter: QuestionsFilter,
+): Promise<readonly Question[]> {
+  const rows = await ktx.db
+    .selectFrom('kernel_questions')
+    .selectAll()
+    .$if(filter.state !== undefined, (query) => query.where('state', '=', filter.state ?? 'open'))
+    .orderBy('raised_at_ms')
+    .orderBy('question_id')
+    .execute();
+
+  const questions: Question[] = [];
+  const cause = filter.cause;
+
+  for (const row of rows) {
+    const action = await parts().actions.readAction(
+      ktx,
+      QUESTION_SCHEMAS.actionID.parse(row.action_id),
+    );
+
+    const caused = cause === undefined || (action !== null && isCausedBy(action.cause, cause));
+
+    if (action !== null && caused) {
+      // An open question about an unknown send draws its card now and its reason holds no words, so
+      // it needs nothing from the sealed payload.
+      const raised: RaisedText =
+        row.reason === 'unknown-send' && row.state === 'open'
+          ? { kind: 'unreadable' }
+          : await readRaisedText(ktx, context, row);
+
+      const description =
+        row.state === 'open'
+          ? await readOpenDescription(ktx, parts, row)
+          : buildStoredDescription(row, raised);
+
+      questions.push(buildQuestion(row, action, description, raised));
+    }
+  }
+
+  return questions;
+}
+
+async function readRaisedText(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  row: QuestionRow,
+): Promise<RaisedText> {
+  const read = await context.log.readPayload(ktx.tx, row.raised_event_id);
+
+  return match(read)
+    .returnType<RaisedText>()
+    .with({ kind: 'present' }, (present) => {
+      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(present.payload);
+
+      return payload.success
+        ? {
+            kind: 'present',
+            reasonJSON: payload.data.reasonJSON,
+            descriptionJSON: payload.data.descriptionJSON,
+          }
+        : { kind: 'unreadable' };
+    })
+    .with({ kind: 'erased' }, () => ({ kind: 'erased' }))
+    .with({ kind: 'missing' }, { kind: 'damaged' }, () => ({ kind: 'unreadable' }))
+    .exhaustive();
+}
+
+// An open question shows the description as it would be drawn now, so its version is the one an
+// approval must name.
+async function readOpenDescription(
+  ktx: KernelReadTx,
+  parts: KernelParts,
+  row: QuestionRow,
+): Promise<Question['description']> {
+  const stored = await parts().actions.readInput(
+    ktx,
+    QUESTION_SCHEMAS.actionID.parse(row.action_id),
+  );
+
+  return stored.kind === 'present'
+    ? readCurrentDescription(ktx, parts, row, stored.input)
+    : { kind: 'failed' };
+}
+
+// Each expiry commits on its own, so one that fails leaves the others expired; the first failure is
+// rethrown once every due question was tried.
+async function expireDueQuestions(context: KernelContext, parts: KernelParts): Promise<void> {
+  const due = await context.read((ktx) =>
+    ktx.db
+      .selectFrom('kernel_questions')
+      .select('question_id')
+      .where('state', '=', 'open')
+      .where('expires_at_ms', '<=', ktx.nowMs)
+      .orderBy('expires_at_ms')
+      .orderBy('question_id')
+      .execute(),
+  );
+
+  const failures: unknown[] = [];
+
+  for (const dueRow of due) {
+    try {
+      await context.write(async (ktx) => {
+        const questionID = QUESTION_SCHEMAS.questionID.parse(dueRow.question_id);
+
+        const row = await readQuestionRow(ktx, questionID);
+
+        if (row?.state === 'open' && row.expires_at_ms !== null && row.expires_at_ms <= ktx.nowMs) {
+          await closeQuestion(ktx, parts, row, {
+            kind: 'expired',
+            source: row.expiry_source ?? 'operation',
+          });
+        }
+      });
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `${failures.length} of ${due.length} due questions failed to expire`,
+    );
+  }
+}

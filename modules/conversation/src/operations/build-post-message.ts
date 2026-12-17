@@ -1,0 +1,103 @@
+import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import { done } from '@heynixie/kernel';
+import { z } from 'zod';
+import { MESSAGE_SUBJECT_TYPE, POSTED_KIND } from '../constants.ts';
+import type { ConversationKit, ConversationScope } from '../types.ts';
+
+const TEXT_ISSUE = 'set text to the words of the message';
+const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
+
+const postInput = z.object(
+  {
+    text: z
+      .string({ error: TEXT_ISSUE })
+      .refine((text) => text.trim() !== '', { error: TEXT_ISSUE }),
+
+    // Names this one message for its author, such as a client's message ID, so a retry posts once.
+    key: z.string({ error: KEY_ISSUE }).min(1, { error: KEY_ISSUE }).optional(),
+  },
+  { error: TEXT_ISSUE },
+);
+
+// repeat is set only when the key was used before: same-text answers the first message, and
+// other-text answers it too but means the caller reused the key for other words, which posts nothing.
+const postOutput = z.object({
+  messageID: z.string(),
+  repeat: z.enum(['same-text', 'other-text']).optional(),
+});
+
+type PostOutput = z.infer<typeof postOutput>;
+
+// With a key, a repeat from the same actor posts nothing and answers the first message, even after
+// a restart or a forget. The key is kept only as a keyed fingerprint.
+export function buildPostMessage(kit: ConversationKit) {
+  return kit.operation({
+    description: 'Posts a message in the conversation.',
+    input: postInput,
+    output: postOutput,
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    describe: (input) => ({
+      sentence: 'Post a message in the conversation',
+      fields: [{ label: 'Message', value: input.text }],
+      approveLabel: 'Post',
+    }),
+    apply: async (tx, input) => {
+      if (input.key === undefined) {
+        return done<PostOutput>({ messageID: await appendPosted(tx, input.text, null) });
+      }
+
+      const keyDigest = tx.fingerprint(input.key);
+
+      const first = await readKeyedPost(tx, keyDigest);
+
+      if (first === undefined) {
+        return done<PostOutput>({ messageID: await appendPosted(tx, input.text, keyDigest) });
+      }
+
+      return done<PostOutput>({
+        messageID: first.message_id,
+        repeat: await readRepeat(tx, first.event_id, input.text),
+      });
+    },
+  });
+}
+
+type PostTx = ApplyTx<ConversationScope, NoIntent>;
+
+async function appendPosted(tx: PostTx, text: string, keyDigest: string | null): Promise<string> {
+  const subject = tx.newSubject(MESSAGE_SUBJECT_TYPE);
+
+  await tx.append({
+    kind: POSTED_KIND,
+    subject,
+    payload: { text },
+    ...(keyDigest === null ? {} : { clear: { keyDigest } }),
+  });
+
+  return subject.id;
+}
+
+function readKeyedPost(tx: PostTx, keyDigest: string) {
+  return tx.db
+    .selectFrom('conversation_posts')
+    .innerJoin(
+      'conversation_messages',
+      'conversation_messages.message_id',
+      'conversation_posts.message_id',
+    )
+    .select(['conversation_posts.message_id', 'conversation_messages.event_id'])
+    .where('conversation_posts.actor_id', '=', tx.action.actor.id)
+    .where('conversation_posts.key_digest', '=', keyDigest)
+    .executeTakeFirst();
+}
+
+// A forgotten first message can't be compared, so its repeat counts as the same text.
+async function readRepeat(
+  tx: PostTx,
+  eventID: string,
+  text: string,
+): Promise<'same-text' | 'other-text'> {
+  const opened = await tx.readPayload(eventID);
+
+  return opened.kind === 'present' && opened.payload['text'] !== text ? 'other-text' : 'same-text';
+}

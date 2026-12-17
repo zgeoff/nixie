@@ -1,38 +1,70 @@
 import { expect, test } from 'bun:test';
-import type { Sql, SqlValue, Store } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { openEventLog } from '../open-event-log.ts';
+import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
+import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
 import { seedStaleProjections } from './seed-stale-projections.ts';
 
-// A store that records each statement, since this package cannot open SQLite. The testbed checks
-// the rebuild the cleared ledger causes on a real store.
-function setupTest() {
-  const statements: { text: string; params: SqlValue[] }[] = [];
+async function setupTest() {
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
 
-  const sql: Sql = {
-    run: (text, ...params) => {
-      statements.push({ text, params });
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
 
-      return { changes: 0 };
-    },
-    get: () => ({}),
-    all: () => [],
-    savepoint: (work) => work(sql),
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [],
+  });
+
+  await store.withWriteTransaction(async (tx) => {
+    await log.bindKeyRing(tx);
+    await log.syncProjections(tx);
+
+    await log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+      ],
+    });
+  });
+
+  return {
+    store,
+    log,
+    readRows: () =>
+      store.withReadTransaction(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return {
+          log: await db.selectFrom('events_log').selectAll().execute(),
+          attachments: await db
+            .selectFrom('events_attachments')
+            .selectAll()
+            .orderBy('attachment_id')
+            .execute(),
+          keyChecks: await db.selectFrom('events_key_check').selectAll().execute(),
+          projections: await db.selectFrom('events_projections').selectAll().execute(),
+          derived: await db.selectFrom('events_derived').selectAll().execute(),
+        };
+      }),
   };
-
-  const store: Store = {
-    transaction: (work) => work(sql),
-    readCatalog: () => [],
-    writeLedger: (ledgerSql, text, ...params) => ledgerSql.run(text, ...params),
-    scrub: () => {},
-    close: () => {},
-  };
-
-  return { store, statements };
 }
 
-test('it clears every projection ledger row in one transaction', () => {
-  const ctx = setupTest();
+test('it deletes every projection ledger row', async () => {
+  const ctx = await setupTest();
 
-  seedStaleProjections(ctx.store);
+  await seedStaleProjections(ctx.store);
 
-  expect(ctx.statements).toStrictEqual([{ text: 'DELETE FROM events_projections', params: [] }]);
+  const rows = await ctx.readRows();
+
+  expect(rows.projections).toStrictEqual([]);
 });

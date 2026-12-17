@@ -1,17 +1,22 @@
-import type { WriteTx } from '@heynixie/core';
-import { parseReminderRow } from '../state/parse-reminder-row.ts';
-import type { ReminderRow } from '../types.ts';
+import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import type { ReminderOptions, ReminderRow, RemindersScope } from '../types.ts';
 
-// An actor with role owner sees every reminder; any other actor sees only the ones it set.
-export function readVisibleReminder(tx: WriteTx, reminderID: string): ReminderRow | undefined {
-  const seesAll = tx.actor.role === 'owner' ? 1 : 0;
+// An actor that sees all, as the owner does, sees every reminder; any other actor sees only the
+// ones it set.
+export async function readVisibleReminder(
+  tx: Pick<ApplyTx<RemindersScope, NoIntent>, 'db' | 'action'>,
+  reminderID: string,
+  seesAll: ReminderOptions['seesAll'],
+): Promise<ReminderRow | undefined> {
+  const row = await tx.db
+    .selectFrom('reminders_items')
+    .selectAll()
+    .where('reminder_id', '=', reminderID)
+    .executeTakeFirst();
 
-  const row = tx.get(
-    'SELECT * FROM reminders_items WHERE reminder_id = ? AND (? = 1 OR owner_id = ?)',
-    reminderID,
-    seesAll,
-    tx.actor.actorID,
-  );
+  if (row === undefined || seesAll(tx.action.actor) || row.owner_id === tx.action.actor.id) {
+    return row;
+  }
 
-  return row === undefined ? undefined : parseReminderRow(row);
+  return undefined;
 }

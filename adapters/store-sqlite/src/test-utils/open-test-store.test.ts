@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { demoOwner, readRejection } from '@heynixie/storage/test-utils';
 import { openTestStore } from './open-test-store.ts';
 
 function setupTest() {
@@ -14,24 +15,28 @@ function setupTest() {
   return { path: join(folder, 'store.db') };
 }
 
-test('it returns an open store for a path in a fresh folder', () => {
+test("it returns an open store migrated with the setup's owners", async () => {
   const ctx = setupTest();
-  const store = openTestStore(ctx.path);
 
-  onTestFinished(() => {
-    store.close();
-  });
+  const store = await openTestStore(ctx.path, { owners: [demoOwner], onCommitHookError: () => {} });
 
-  expect(store.transaction((sql) => sql.get('SELECT 1 AS one'))).toStrictEqual({ one: 1 });
+  const items = await store.withReadTransaction((tx) =>
+    demoOwner.toTables(tx).selectFrom('demo_items').selectAll().execute(),
+  );
+
+  expect(items).toStrictEqual([]);
 });
 
-test('it throws when the store is locked', () => {
+test('it throws when the store is locked', async () => {
   const ctx = setupTest();
-  const store = openTestStore(ctx.path);
 
-  onTestFinished(() => {
-    store.close();
+  await openTestStore(ctx.path, { owners: [], onCommitHookError: () => {} });
+
+  const refusal = await readRejection(
+    openTestStore(ctx.path, { owners: [], onCommitHookError: () => {} }),
+  );
+
+  expect(refusal).toMatchObject({
+    message: expect.stringContaining('the store did not open: locked'),
   });
-
-  expect(() => openTestStore(ctx.path)).toThrow('the store did not open: locked');
 });

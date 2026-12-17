@@ -8,5 +8,4 @@ export const folderTags: Readonly<Record<WorkspaceGroup, readonly string[]>> = {
   adapters: ['adapter'],
   apps: ['distribution'],
   migration: ['migration'],
-  testbeds: ['testbed'],
 };

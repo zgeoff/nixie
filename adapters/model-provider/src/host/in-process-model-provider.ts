@@ -1,9 +1,9 @@
 import { streamModelAnswer } from '../guest/stream-model-answer.ts';
 import type {
+  ModelEvent,
   ModelProvider,
-  ProviderEvent,
+  ModelRequest,
   ProviderProfile,
-  ProviderRequest,
   SendRequest,
 } from '../types.ts';
 import { makeBrokerSend } from './make-broker-send.ts';
@@ -31,10 +31,10 @@ export function inProcessModelProvider(plan: ModelProviderPlan): ModelProvider {
 
 async function* streamFrames(
   profile: ProviderProfile,
-  request: ProviderRequest,
+  request: ModelRequest,
   send: SendRequest,
   signal: AbortSignal,
-): AsyncGenerator<ProviderEvent> {
+): AsyncGenerator<ModelEvent> {
   try {
     for await (const event of streamModelAnswer(profile, request, send, signal)) {
       const frameText = JSON.stringify(event);

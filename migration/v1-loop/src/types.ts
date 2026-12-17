@@ -25,6 +25,9 @@ export interface LoopPlan {
     readonly text: string;
     readonly atMs: number;
     readonly throughMessageID: string | null;
+
+    // The history event that holds v1's summary record, which the imported summary copies.
+    readonly eventID: string;
   } | null;
 
   // The newest message v1 had read; the loop reads after it.

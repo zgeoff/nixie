@@ -1,0 +1,91 @@
+import type { CodeImportPlan } from '@heynixie/code/import';
+import type { TableAccount } from '@heynixie/v1-import/extension';
+
+// One v1 code_files row: a file a v1 tool run wrote, held as the attachment at `position` of the
+// tool result record at `sequence`.
+export interface V1CodeFile {
+  readonly fileID: string;
+  readonly thread: string;
+  readonly sequence: number;
+  readonly position: number;
+  readonly bytes: number;
+  readonly mediaType: string;
+}
+
+// One v1 code_file_sends row: the record at `sequence` showed the file in `thread`.
+export interface V1CodeSend {
+  readonly sequence: number;
+  readonly fileID: string;
+  readonly thread: string;
+}
+
+export interface V1CodeRecord {
+  readonly sequence: number;
+  readonly recordedAtMs: number;
+  readonly thread: string | null;
+}
+
+export interface V1CodeSource {
+  readonly files: readonly V1CodeFile[];
+  readonly sends: readonly V1CodeSend[];
+
+  // the record behind each file and send, by sequence
+  readonly records: ReadonlyMap<number, V1CodeRecord>;
+
+  // the ID of each v1 task, whose thread v1 named by that ID
+  readonly taskIDs: ReadonlySet<string>;
+}
+
+// What the staged history holds for one v1 file: its bytes and the path the tool result named;
+// forgotten when the owner forgot the result in v1; discarded when v1 dropped its key as routine
+// cleanup; lost when its key is gone with neither behind it.
+export type StagedFile =
+  | { readonly kind: 'present'; readonly content: Uint8Array; readonly path: string | null }
+  | { readonly kind: GoneKind };
+
+// Why the staged history holds a v1 record's content no more: the owner forgot it in v1, v1 dropped
+// its key as routine cleanup, or its key is gone with neither behind it.
+export type GoneKind = 'forgotten' | 'discarded' | 'lost';
+
+// What the staged history holds of one v1 send's own record.
+export type StagedRecord = 'present' | GoneKind;
+
+// What the import does with one v1 file: copies it into a scope, with the scope of each send mark,
+// or leaves it out for a reason.
+export type FileOutcome =
+  | { readonly kind: 'copied'; readonly scope: string; readonly sendScopes: readonly string[] }
+  | { readonly kind: 'left-out'; readonly reason: string };
+
+interface CodeImportCounts {
+  readonly runs: number;
+  readonly files: number;
+  readonly sends: number;
+
+  // the bytes copied out of history into the code feature, each held twice from then on
+  readonly bytesCopied: number;
+
+  // files whose tool result named no path, which keep their v1 ID as their name
+  readonly filesWithoutPath: number;
+  readonly filesForgotten: number;
+  readonly filesDiscarded: number;
+  readonly filesLost: number;
+  readonly filesOffThread: number;
+  readonly sendsLeftOut: number;
+}
+
+export interface CodePlan {
+  readonly plan: CodeImportPlan;
+  readonly counts: CodeImportCounts;
+  readonly accounted: Readonly<Record<string, TableAccount>>;
+
+  // the files copied into each task's scope, by v1 task ID
+  readonly filesByTask: ReadonlyMap<string, number>;
+
+  // what becomes of each v1 file, by its v1 ID, for verify to hold the store to
+  readonly outcomes: ReadonlyMap<string, FileOutcome>;
+  readonly excluded: readonly {
+    readonly table: string;
+    readonly rows: number;
+    readonly reason: string;
+  }[];
+}

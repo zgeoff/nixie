@@ -1,0 +1,1263 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { join } from 'node:path';
+import { toThreadRef } from '@heynixie/agent';
+import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { QuestionID } from '@heynixie/kernel';
+import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { buildNixieSearch } from '../search/build-nixie-search.ts';
+import { buildNixieFeatures } from '../start/build-nixie-features.ts';
+import type { NixieModelDeps } from '../start/build-nixie-features.ts';
+import { startNixieHost } from '../start/start-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { ASSISTANT_REACH } from './build-nixie-assistant.ts';
+import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
+
+interface HeldCall {
+  readonly questionID: QuestionID;
+  readonly version: string;
+}
+
+async function setupTest(replies: readonly ScriptedReply[]) {
+  const fake = buildFakeCodeSandboxes(runFakeLines);
+
+  const testHost = await startAssistantTestHost(replies, {
+    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+  });
+
+  let nixie = testHost.nixie;
+  const readYou = () => nixie.you;
+
+  const coder = (threadID: string) =>
+    nixie.host.capability(nixie.actors.assistant, ['code.run', 'code.send-file'], {
+      cause: [toThreadRef(threadID)],
+    });
+
+  const writeCodeFile = async (threadID: string, path: string, text: string) => {
+    const ran = await coder(threadID).act('code.run', {
+      language: 'bash',
+      program: `write ${path} ${text}`,
+    });
+
+    invariant(ran.kind === 'done' && ran.value.kind === 'ran', `the run ended ${ran.kind}`);
+
+    const [written] = ran.value.files;
+
+    invariant(written !== undefined, 'the run wrote one file');
+
+    return written.file;
+  };
+
+  const setReminder = async (text: string, dueAtMs: number) => {
+    const set = await readYou().act('reminders.set', { text, dueAtMs });
+
+    invariant(
+      set.kind === 'done' && set.value.kind === 'set',
+      `the reminder set ended ${set.kind}`,
+    );
+
+    return set.value.reminderID;
+  };
+
+  const assistant = () =>
+    nixie.host.capability(nixie.actors.assistant, ['skills.write'], {
+      cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+    });
+
+  return {
+    requests: testHost.scripted.requests,
+    usedModels: testHost.usedModels,
+    chooseConversationModel: async (model: string, contextWindow: number) => {
+      const profile = await readYou().act('models.set-profile', {
+        profileID: 'chosen',
+        model,
+        effort: 'low',
+        contextWindow,
+        prices: null,
+      });
+
+      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
+
+      return readYou().act('models.set-roles', { conversation: 'chosen' });
+    },
+    askToWriteSkill: async (text: string) => {
+      const asked = await assistant().act('skills.write', {
+        name: 'garden',
+        files: [{ path: 'SKILL.md', text }],
+      });
+
+      invariant(
+        asked.kind === 'asked',
+        `the starter rules ask before the assistant writes a skill, got ${asked.kind}`,
+      );
+
+      const listed = await readYou().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `kernel.questions answered ${listed.kind}`);
+
+      const question = listed.value.find((candidate) => candidate.actionID === asked.actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held skill write has a question');
+
+      return { questionID: question.id, version: question.description.version };
+    },
+    answer: (held: HeldCall, choice: 'approve' | 'reject') =>
+      readYou().act('kernel.answer', {
+        questionID: held.questionID,
+        choice,
+        seenDescriptionVersion: held.version,
+      }),
+    approveOpenQuestion: async () => {
+      const questions = await readYou().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const [question] = questions.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      return readYou().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+    writeNote: (title: string, body: string) => readYou().act('notebook.write', { title, body }),
+    readSkillText: async () => {
+      const read = await readYou().act('skills.read', { name: 'garden' });
+
+      return read.kind === 'done' && read.value.kind === 'skill' ? read.value.text : null;
+    },
+    writeSkill: (text: string) =>
+      readYou().act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
+    post: async (text: string) => {
+      const posted = await readYou().act('conversation.post', { text });
+
+      invariant(posted.kind === 'done', `the owner's post ended ${posted.kind}`);
+
+      return posted.value.messageID;
+    },
+    forget: (messageID: string) => readYou().act('conversation.forget', { messageID }),
+    writeCodeFile,
+    readCodeFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
+      readYou().act('code.read-file', { file: fileID }),
+    sendCodeFile: (
+      threadID: string,
+      fileID: Awaited<ReturnType<typeof writeCodeFile>>,
+      caption: string,
+    ) => coder(threadID).act('code.send-file', { file: fileID, caption }),
+    restart: async (model: NixieModelDeps = testHost.model) => {
+      await nixie.stop();
+
+      const started = await startNixieHost(
+        {
+          dataPath: join(testHost.folder, 'nixie.db'),
+          rootKeyPath: join(testHost.folder, 'root.key'),
+          zone: 'UTC',
+        },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error: unknown) => {
+            throw error;
+          },
+          model,
+        },
+      );
+
+      invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
+      onTestFinished(() => started.nixie.stop());
+
+      nixie = started.nixie;
+    },
+    advanceClock: testHost.advanceClock,
+    readNowMs: () => testHost.clock.now(),
+    reply: testHost.scripted.push,
+    recallSources: async (query: string) => {
+      const recalled = await readYou().act('memory.recall', { query });
+
+      invariant(recalled.kind === 'done', `the recall ended ${recalled.kind}`);
+
+      return recalled.value.items.map((item) => ({
+        text: item.text,
+        version: item.version,
+        sources: item.sources,
+      }));
+    },
+    readOnlyNoteID: async () => {
+      const listed = await readYou().act('notebook.list', {});
+
+      invariant(listed.kind === 'done', `the note list ended ${listed.kind}`);
+
+      const [note, ...others] = listed.value;
+
+      invariant(note !== undefined && others.length === 0, 'the notebook holds one note');
+
+      return note.noteID;
+    },
+    readShortID: (index: number, pattern: RegExp) => {
+      const message = testHost.scripted.requests[index]?.messages.at(-1);
+      const text = message !== undefined && 'text' in message ? message.text : '';
+      const shortID = pattern.exec(text)?.groups?.['shortID'];
+
+      invariant(shortID !== undefined, `request ${index} shows no short ID in ${text}`);
+
+      return shortID;
+    },
+    scheduleJob: async (name: string, brief: string, atMs: number) => {
+      const scheduled = await readYou().act('tasks.schedule', {
+        name,
+        brief,
+        at: new Date(atMs).toISOString(),
+      });
+
+      invariant(scheduled.kind === 'done', `the schedule ended ${scheduled.kind}`);
+    },
+    setReminder,
+    forgetReminder: async (reminderID: Awaited<ReturnType<typeof setReminder>>) => {
+      const forgotten = await readYou().act('reminders.forget', { reminderID });
+
+      invariant(forgotten.kind === 'done', `the reminder forget ended ${forgotten.kind}`);
+    },
+    readJobs: async () => {
+      const read = await readYou().act('tasks.jobs', { include: 'all' });
+
+      invariant(read.kind === 'done', `the job list ended ${read.kind}`);
+
+      return read.value.jobs.map((job) => ({ name: job.name, state: job.state, fires: job.fires }));
+    },
+    readTaskNames: async () => {
+      const read = await readYou().act('tasks.list', { include: 'all' });
+
+      invariant(read.kind === 'done', `the task list ended ${read.kind}`);
+
+      return read.value.tasks.map((task) => task.name);
+    },
+    readReminders: async () => {
+      const read = await readYou().act('reminders.list', { include: 'all' });
+
+      invariant(read.kind === 'done', `the reminder list ended ${read.kind}`);
+
+      return read.value.map((reminder) => ({
+        text: reminder.text,
+        state: reminder.state,
+        attempts: reminder.attempts,
+      }));
+    },
+    readRequestCount: () => testHost.scripted.requests.length,
+    remember: async (text: string) => {
+      const remembered = await readYou().act('memory.remember', {
+        text,
+        subject: 'owner',
+        isPinned: true,
+      });
+
+      invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
+    },
+    rememberUnpinned: async (text: string) => {
+      const remembered = await readYou().act('memory.remember', { text, subject: 'owner' });
+
+      invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
+    },
+
+    // How many of the conversation's model requests have ended, failed ones included.
+    readEndedRequestCount: async () => {
+      const read = await readYou().act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
+
+      return read.value.filter((entry) => entry.kind === 'request-ended').length;
+    },
+    withoutBootstrap: (): NixieModelDeps => ({ ...testHost.model, bootstrap: null }),
+    readContextTexts: async () => {
+      const read = await readYou().act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
+
+      return read.value.filter((entry) => entry.kind === 'context').map((entry) => entry.text);
+    },
+    readTexts: async () => {
+      const read = await readYou().act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    },
+    readPagedTexts: async () => {
+      const texts: (string | null)[] = [];
+      let after: string | undefined;
+
+      while (true) {
+        const cursor = after === undefined ? {} : { afterMessageID: after };
+
+        const read = await readYou().act('conversation.read', { limit: 1, ...cursor });
+
+        invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+        const [message] = read.value;
+
+        if (message === undefined) {
+          return texts;
+        }
+
+        const text = message.state === 'present' ? message.text : null;
+
+        texts.push(text);
+
+        after = message.messageID;
+      }
+    },
+    readUserTexts: (index: number) =>
+      (testHost.scripted.requests[index]?.messages ?? []).flatMap((message) =>
+        message.role === 'user' ? [message.text] : [],
+      ),
+    readLastUserText: (index: number) => {
+      const message = testHost.scripted.requests[index]?.messages.at(-1);
+
+      return message?.role === 'user' ? message.text : null;
+    },
+  };
+}
+
+test('it answers a message you post in the conversation with the model reply', async () => {
+  const ctx = await setupTest([{ text: 'The tomatoes need water today.' }]);
+
+  await ctx.post('What needs doing in the garden?');
+
+  const texts = await waitFor(async () => {
+    const read = await ctx.readTexts();
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  expect(texts).toStrictEqual([
+    'What needs doing in the garden?',
+    'The tomatoes need water today.',
+  ]);
+});
+
+test('it shows the model your message framed with its short ID and the time you sent it', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  expect(ctx.requests[0]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<owner-message id="m\w+" from="your human" sent="[^"]+">\nPlant the garlic in March\.\n<\/owner-message>$/u,
+    ),
+  });
+});
+
+test("it offers the model the skills, time and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const names = ctx.requests[0]?.tools.map((tool) => tool.name) ?? [];
+
+  expect(
+    names.filter((name) => /^(?:skills|time|instructions|code)_/u.test(name)).toSorted(),
+  ).toStrictEqual([
+    'code_run',
+    'code_send_file',
+    'skills_edit',
+    'skills_read',
+    'skills_retire',
+    'skills_write',
+    'time_now',
+  ]);
+});
+
+test('it shows the model a skill fenced as outside text before the first call to a tool it covers', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'time_now', input: {} }], stop: 'calls' },
+    { text: 'It is morning.' },
+  ]);
+
+  const written = await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\ncovered-tools: [time_now]\n---\nWater before nine.\n',
+  );
+
+  invariant(written.kind === 'done', `the skill write ended ${written.kind}`);
+
+  await ctx.post('Is it time to water?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
+    /<tool-result source=\\"untrusted\\" fence=\\"[0-9a-f]{12}\\">[^]*Water before nine\./u,
+  );
+});
+
+test('it tells the model a call that waited for you ran once you approve it, and lets it reply', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'garden',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+              },
+            ],
+          },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'I asked you to approve the skill.' },
+    { text: 'The garden skill is saved.' },
+  ]);
+
+  await ctx.post('Save a skill for watering the garden.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const approved = await ctx.approveOpenQuestion();
+
+  invariant(approved.kind === 'done', `the approval ended ${approved.kind}`);
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect(JSON.stringify(ctx.requests[2]?.messages)).toMatch(
+    /<system-message type=\\"outcome\\"[^<]*>\\nYour call to skills\.write that waited for the owner was approved, and it ran\./u,
+  );
+});
+
+test('it tells the conversation once that the owner rejected a held call, across a restart', async () => {
+  const ctx = await setupTest([
+    { text: 'Understood, I will not save it.' },
+    { text: 'Nothing else.' },
+    { text: 'Still nothing.' },
+  ]);
+
+  const held = await ctx.askToWriteSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  const notice =
+    'Your call to skills.write that waited for the owner was rejected by the owner, so it did not run.';
+
+  await ctx.answer(held, 'reject');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.restart();
+  await ctx.post('Anything else?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.post('Is that all?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const told = ctx.readUserTexts(2).filter((text) => text.includes(notice));
+
+  expect(told).toHaveLength(1);
+});
+
+test('it tells the conversation what the owner decided after a forget renews the transcript', async () => {
+  const ctx = await setupTest([
+    { text: 'I will water the ferns.' },
+    { text: 'Good, the skill is saved.' },
+  ]);
+
+  const ferns = await ctx.post('Remind me to water the ferns.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const held = await ctx.askToWriteSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  await ctx.forget(ferns);
+  await ctx.answer(held, 'approve');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const texts = ctx.readUserTexts(1);
+
+  expect({
+    hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
+    notices: texts.filter((text) =>
+      text.includes(
+        'Your call to skills.write that waited for the owner was approved, and it ran.',
+      ),
+    ).length,
+  }).toStrictEqual({ hasFerns: false, notices: 1 });
+});
+
+test('it keeps a held call outcome out of your conversation, page by page, while the model reads it once across a restart', async () => {
+  const ctx = await setupTest([
+    { text: 'Good, the skill is saved.' },
+    { text: 'Noted.' },
+    { text: 'Noted again.' },
+  ]);
+
+  const held = await ctx.askToWriteSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  await ctx.answer(held, 'approve');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.restart();
+  await ctx.post('Is the skill saved?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  await ctx.post('Thanks.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts.at(-1)).toBe('Noted again.');
+  });
+
+  const pages = await ctx.readPagedTexts();
+
+  const heard = ctx
+    .readUserTexts(2)
+    .filter((text) => text.includes('was approved, and it ran.')).length;
+
+  expect({ pages, heard }).toStrictEqual({
+    pages: [
+      'Good, the skill is saved.',
+      'Is the skill saved?',
+      'Noted.',
+      'Thanks.',
+      'Noted again.',
+    ],
+    heard: 1,
+  });
+});
+
+test('it tells the model a call it made waits for the owner, without running it', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'garden',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+              },
+            ],
+          },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'I asked you to approve the skill.' },
+  ]);
+
+  await ctx.post('Save a skill for watering the garden.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const skill = await ctx.readSkillText();
+
+  expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
+    result: expect.stringMatching(
+      /This call has not run\. It waits for the owner's approval, because the rule can't undo asks before skills\.write/u,
+    ),
+    skill: null,
+  });
+});
+
+test('it sends the conversation to the profile you choose for it, from the next request on', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted again.' }]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const chosen = await ctx.chooseConversationModel('orchard-small', 50_000);
+
+  invariant(chosen.kind === 'done', `the role choice ended ${chosen.kind}`);
+
+  await ctx.post('Plant the onions in April.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.usedModels).toStrictEqual(['orchard-large', 'orchard-small']);
+});
+
+test('it lets the model list your notes and shows each note by its short ID', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notebook_list', input: {} }], stop: 'calls' },
+    { text: 'You have a shopping note.' },
+  ]);
+
+  const written = await ctx.writeNote('Shop', 'Oats.');
+
+  invariant(written.kind === 'done', `the note write ended ${written.kind}`);
+
+  await ctx.post('What notes do I have?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual(
+    expect.objectContaining({
+      role: 'result',
+      name: 'notebook_list',
+      isError: false,
+      text: expect.stringMatching(/"n[a-z0-9]{4}"[^]*Shop/u),
+    }),
+  );
+});
+
+test('it reads an empty skill catalog, and no failure, while the conversation has no model', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.restart(ctx.withoutBootstrap());
+  await ctx.post('When do the peas go in?');
+
+  await waitFor(async () => {
+    const texts = await ctx.readContextTexts();
+
+    expect(texts).toHaveLength(1);
+  });
+
+  const texts = await ctx.readContextTexts();
+
+  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+});
+
+test('it keeps retrying an overloaded model for the conversation, past three tries, as the waits grow', async () => {
+  const overloaded = { fail: { error: 'overloaded', detail: 'the model is busy' } } as const;
+
+  const ctx = await setupTest([
+    overloaded,
+    overloaded,
+    overloaded,
+    overloaded,
+    { text: 'The peas go in in March.' },
+  ]);
+
+  await ctx.post('When do the peas go in?');
+
+  for (const [index, waitMs] of [30_000, 60_000, 120_000, 240_000].entries()) {
+    await waitFor(async () => {
+      const ended = await ctx.readEndedRequestCount();
+
+      expect(ended).toBe(index + 1);
+    });
+
+    ctx.advanceClock(waitMs);
+  }
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts.at(-1)).toBe('The peas go in in March.');
+  });
+
+  expect(ctx.readRequestCount()).toBe(5);
+});
+
+test('it asks the model for a readable time only in the fields that carry a time', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tools = ctx.requests[0]?.tools ?? [];
+
+  expect(
+    tools
+      .filter((tool) => JSON.stringify(tool.inputSchema).includes('Write it as an ISO 8601'))
+      .map((tool) => tool.name)
+      .toSorted(),
+  ).toStrictEqual([
+    'memory_edit',
+    'memory_remember',
+    'notebook_find',
+    'notebook_list',
+    'reminders_reschedule',
+    'reminders_set',
+  ]);
+});
+
+test('it shows the model a time field as ISO text read in your zone', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const set = ctx.requests[0]?.tools.find((tool) => tool.name === 'reminders_set');
+
+  const dueAtMs = {
+    type: 'string',
+    description:
+      'When the reminder comes. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in UTC, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
+  };
+
+  expect(set?.inputSchema).toStrictEqual(
+    expect.objectContaining({ properties: expect.objectContaining({ dueAtMs }) }),
+  );
+});
+
+test("it refuses the conversation's code a file that a task's code wrote", async () => {
+  const ctx = await setupTest([]);
+  const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
+  const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
+
+  expect(sent).toMatchObject({ kind: 'refused' });
+});
+
+test('it posts a file that a task sends to the conversation, under its caption', async () => {
+  const ctx = await setupTest([]);
+  const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
+
+  await ctx.sendCodeFile('tasks/gardenrun1', fileID, 'The beet count');
+
+  const texts = await ctx.readTexts();
+
+  expect(texts).toStrictEqual(['The beet count']);
+});
+
+test('it lets you read a file that a task sent to the conversation', async () => {
+  const ctx = await setupTest([]);
+  const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
+
+  await ctx.sendCodeFile('tasks/gardenrun1', fileID, 'The beet count');
+
+  const read = await ctx.readCodeFile(fileID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { kind: 'file', name: 'beet.txt', mediaType: 'text/plain', content: btoa('beet') },
+  });
+});
+
+test("it lets you read a file that the conversation's code wrote", async () => {
+  const ctx = await setupTest([]);
+  const fileID = await ctx.writeCodeFile('conversation', 'out/beet.txt', 'beet');
+  const read = await ctx.readCodeFile(fileID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { kind: 'file', name: 'beet.txt', mediaType: 'text/plain', content: btoa('beet') },
+  });
+});
+
+test('it names the operation each task tool runs, under its tool name', () => {
+  const tools = buildNixieFeatures().assistant.taskTools;
+
+  expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
+    { name: 'reminders_set', operation: 'reminders.set' },
+    { name: 'reminders_list', operation: 'reminders.list' },
+    { name: 'reminders_reschedule', operation: 'reminders.reschedule' },
+    { name: 'reminders_cancel', operation: 'reminders.cancel' },
+  ]);
+});
+
+test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
+  const names = buildNixieFeatures().assistant.taskToolNames;
+
+  expect(names.filter((name) => name.startsWith('code_')).toSorted()).toStrictEqual([
+    'code_run',
+    'code_send_file',
+  ]);
+});
+
+test('it lets the conversation reach every assistant operation in order, the code ones included, when a code runner is set', () => {
+  const fake = buildFakeCodeSandboxes(runFakeLines);
+
+  const features = buildNixieFeatures({
+    zone: () => 'UTC',
+    ids: systemIDs,
+    ownerName: null,
+    model: null,
+    wakeAfterMs: null,
+    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+    clock: systemClock,
+    search: buildNixieSearch({ owners: [MEMORY_SEARCH_OWNER], encoder: null, report: () => {} }),
+  });
+
+  expect(features.assistant.reach).toStrictEqual(ASSISTANT_REACH);
+});
+
+test('it keeps the code operations from the conversation, and reaches every other assistant operation in order, with no code runner', () => {
+  expect(buildNixieFeatures().assistant.reach).toStrictEqual(
+    ASSISTANT_REACH.filter((operation) => !operation.startsWith('code.')),
+  );
+});
+
+test('it brings a pinned memory into a conversation turn', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.post('Good morning!');
+
+  await waitFor(async () => {
+    const texts = await ctx.readContextTexts();
+
+    expect(texts).toHaveLength(1);
+  });
+
+  const texts = await ctx.readContextTexts();
+
+  expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
+});
+
+test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }]);
+
+  await ctx.rememberUnpinned('Takes the early train to Leeds');
+  await ctx.post('Any news from Leeds?');
+
+  await waitFor(async () => {
+    const texts = await ctx.readContextTexts();
+
+    expect(texts).toHaveLength(1);
+  });
+
+  const texts = await ctx.readContextTexts();
+
+  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+});
+
+test('it brings an unpinned memory that matches your message into the conversation, through search', async () => {
+  const ctx = await setupTest([{ text: 'It is.' }]);
+
+  for (const text of [
+    'Likes oat milk in coffee',
+    'Sister lives in Bristol',
+    'Allergic to penicillin',
+    'Plays five-a-side football on Thursdays',
+    'Prefers window seats on flights',
+    'Works from home on Fridays',
+    'Dentist is on Mill Road',
+    'Car insurance renews in March',
+    'Favourite band is Elbow',
+    'Reads before bed every night',
+    'Sister-in-law is a nurse',
+    'Grows chillies on the windowsill',
+    'Learning to play the cello',
+    'Owns a grey cat called Moss',
+    'Studied geology at university',
+    'Bakes sourdough at weekends',
+    'Collects old maps of Scotland',
+    'Volunteers at the food bank',
+    'Swims at the lido in summer',
+    'Keeps bees at the allotment',
+  ]) {
+    await ctx.rememberUnpinned(text);
+  }
+
+  await ctx.rememberUnpinned('Takes the early train to Leeds');
+  await ctx.post('Is the early train to Leeds running?');
+
+  await waitFor(async () => {
+    const texts = await ctx.readContextTexts();
+
+    expect(texts).toHaveLength(1);
+  });
+
+  const texts = await ctx.readContextTexts();
+
+  expect(texts).toStrictEqual([expect.stringContaining('Takes the early train to Leeds')]);
+});
+
+test('it remembers a fact from your message and a note it wrote, citing both by short ID', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { text: 'Saved a note.' },
+  ]);
+
+  const messageID = await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+
+  ctx.reply(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: {
+            text: 'Plants garlic in March',
+            subject: 'owner',
+            from: [messageShortID, noteShortID],
+          },
+        },
+      ],
+    },
+    { text: 'Remembered.' },
+  );
+
+  await ctx.post('Remember that.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const noteID = await ctx.readOnlyNoteID();
+  const remembered = await ctx.recallSources('garlic');
+
+  expect(remembered).toStrictEqual([
+    {
+      text: 'Plants garlic in March',
+      version: 1,
+      sources: [
+        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+      ],
+    },
+  ]);
+});
+
+test('it edits a memory to come from a note alone, citing the note by short ID', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { text: 'Saved a note.' },
+  ]);
+
+  await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+
+  ctx.reply(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
+        },
+      ],
+    },
+    { text: 'Remembered.' },
+  );
+
+  await ctx.post('Remember that.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>i[a-z0-9]+)"/u);
+
+  ctx.reply(
+    {
+      calls: [
+        { name: 'memory_edit', input: { item: itemShortID, version: 1, from: [noteShortID] } },
+      ],
+    },
+    { text: 'Updated.' },
+  );
+
+  await ctx.post('It came from the note.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(6);
+  });
+
+  const noteID = await ctx.readOnlyNoteID();
+  const remembered = await ctx.recallSources('garlic');
+
+  expect(remembered).toStrictEqual([
+    {
+      text: 'Plants garlic in March',
+      version: 2,
+      sources: [{ source: { type: 'notebook.note', id: noteID }, isForgotten: false }],
+    },
+  ]);
+});
+
+test('it refuses a memory from a short ID nixie never gave, and remembers nothing', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: 'Plants garlic in March', subject: 'owner', from: ['m9zzz'] },
+        },
+      ],
+    },
+    { text: 'I could not.' },
+  ]);
+
+  await ctx.post('Remember that I plant garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect({
+    result: ctx.requests[1]?.messages.at(-1),
+    remembered: await ctx.recallSources('garlic'),
+  }).toStrictEqual({
+    result: expect.objectContaining({
+      role: 'result',
+      name: 'memory_remember',
+      isError: true,
+      text: expect.stringContaining('is no short ID nixie knows'),
+    }),
+    remembered: [],
+  });
+});
+
+test('it refuses a memory from a message you forgot, and remembers nothing', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const messageID = await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
+
+  await ctx.forget(messageID);
+
+  ctx.reply(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: 'Plants garlic in March', subject: 'owner', from: [messageShortID] },
+        },
+      ],
+    },
+    { text: 'I could not.' },
+  );
+
+  await ctx.post('Remember what I said about garlic.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect({
+    result: ctx.requests[2]?.messages.at(-1),
+    remembered: await ctx.recallSources('garlic'),
+  }).toStrictEqual({
+    result: expect.objectContaining({
+      role: 'result',
+      name: 'memory_remember',
+      isError: true,
+      text: expect.stringContaining('is no short ID nixie knows'),
+    }),
+    remembered: [],
+  });
+});
+
+test('it edits a memory to come from your message and a note together, citing both by short ID', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
+    { text: 'Saved a note.' },
+  ]);
+
+  const messageID = await ctx.post('Plant the garlic in March.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+
+  ctx.reply(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: 'Plants garlic in March', subject: 'owner' },
+        },
+      ],
+    },
+    { text: 'Remembered.' },
+  );
+
+  await ctx.post('Remember that.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>i[a-z0-9]+)"/u);
+
+  ctx.reply(
+    {
+      calls: [
+        {
+          name: 'memory_edit',
+          input: { item: itemShortID, version: 1, from: [messageShortID, noteShortID] },
+        },
+      ],
+    },
+    { text: 'Updated.' },
+  );
+
+  await ctx.post('It came from my message and the note.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(6);
+  });
+
+  const noteID = await ctx.readOnlyNoteID();
+  const remembered = await ctx.recallSources('garlic');
+
+  expect(remembered).toStrictEqual([
+    {
+      text: 'Plants garlic in March',
+      version: 2,
+      sources: [
+        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+      ],
+    },
+  ]);
+});
+
+test('it runs a one-time job and a reminder due at the same moment on the one scheduler, and a later pass runs neither again', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The gutters are clear.',
+      when: (request) => request.system.includes('Check the gutters'),
+    },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
+  ]);
+
+  const dueAtMs = ctx.readNowMs() + 60_000;
+
+  await ctx.scheduleJob('Check the gutters', 'Check the gutters, and say what you find.', dueAtMs);
+  await ctx.setReminder('Call the plumber', dueAtMs);
+
+  // Due only once the clock moves again, so its delivery shows that a later pass ran over both.
+  await ctx.setReminder('Feed the cat', dueAtMs + 60_000);
+
+  ctx.advanceClock(60_000);
+
+  await waitFor(async () => {
+    const fired = await ctx.readJobs();
+    const posted = await ctx.readTexts();
+
+    expect({ fired, posted: posted.includes('Call the plumber') }).toStrictEqual({
+      fired: [{ name: 'Check the gutters', state: 'spent', fires: 1 }],
+      posted: true,
+    });
+  });
+
+  ctx.advanceClock(60_000);
+
+  await waitFor(async () => {
+    const posted = await ctx.readTexts();
+
+    expect(posted).toContain('Feed the cat');
+  });
+
+  const jobs = await ctx.readJobs();
+  const tasks = await ctx.readTaskNames();
+  const reminders = await ctx.readReminders();
+  const texts = await ctx.readTexts();
+
+  expect({
+    jobs,
+    tasks,
+    reminders,
+    texts: texts.filter((text) => text === 'Call the plumber'),
+  }).toStrictEqual({
+    jobs: [{ name: 'Check the gutters', state: 'spent', fires: 1 }],
+    tasks: ['Check the gutters'],
+    reminders: [
+      { text: 'Call the plumber', state: 'delivered', attempts: 1 },
+      { text: 'Feed the cat', state: 'delivered', attempts: 1 },
+    ],
+    texts: ['Call the plumber'],
+  });
+});
+
+test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Nothing else is due.' }]);
+  const reminderID = await ctx.setReminder('Call the plumber', ctx.readNowMs() + 60_000);
+
+  ctx.advanceClock(60_000);
+
+  await waitFor(() => {
+    expect(ctx.readUserTexts(0).join('\n')).toContain('Call the plumber');
+  });
+
+  await ctx.forgetReminder(reminderID);
+  await ctx.post('Anything else?');
+
+  await waitFor(() => {
+    expect(ctx.readRequestCount()).toBe(2);
+  });
+
+  const nextRequest = ctx.readUserTexts(1).join('\n');
+
+  expect({
+    asks: nextRequest.includes('Anything else?'),
+    remindsOfPlumber: nextRequest.includes('Call the plumber'),
+  }).toStrictEqual({ asks: true, remindsOfPlumber: false });
+});

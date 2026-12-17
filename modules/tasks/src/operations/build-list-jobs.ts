@@ -1,39 +1,75 @@
-import { operation } from '@heynixie/core';
-import type { Operation, WriteTx } from '@heynixie/core';
-import { parseListJobsInput } from '../inputs/parse-list-jobs-input.ts';
-import { parseJobRow } from '../state/parse-job-row.ts';
+import { done, meaning } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
+import { z } from 'zod';
+import { READS_TASKS } from '../constants.ts';
+import { listJobsInput } from '../inputs/list-jobs-input.ts';
+import { toTriggerJson } from '../jobs/to-trigger-json.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
 import { readEventText } from '../state/read-event-text.ts';
-import type { JobRow, JobView, ListJobsInput } from '../types.ts';
+import { toSubjectID } from '../to-subject-id.ts';
+import type { JobRow, TasksScope } from '../types.ts';
 
-export function buildListJobs(): Operation<ListJobsInput, readonly JobView[]> {
-  return operation<ListJobsInput, readonly JobView[]>({
-    parse: parseListJobsInput,
-    run(tx, input) {
-      const rows =
-        input.include === 'all'
-          ? tx.all('SELECT * FROM tasks_jobs ORDER BY created_at_ms, job_id')
-          : tx.all(
-              "SELECT * FROM tasks_jobs WHERE state = 'scheduled' ORDER BY created_at_ms, job_id",
-            );
+const jobView = z.object({
+  jobID: meaning.id('tasks.job'),
+  name: z.string().nullable(),
+  trigger: z.record(z.string(), z.unknown()),
+  tools: z.array(z.string()),
+  state: z.enum(['scheduled', 'unscheduled', 'spent']),
+  nextFireAtMs: meaning.time().nullable(),
+  fires: z.int(),
+  skips: z.int(),
+  taskID: meaning.id('tasks.task'),
+  createdAtMs: meaning.time(),
+});
 
-      return rows.map((row) => readJobView(tx, parseJobRow(row)));
+const listJobsOutput = z.object({ jobs: z.array(jobView) });
+
+export function buildListJobs(): Operation<
+  TasksScope,
+  z.infer<typeof listJobsInput>,
+  z.infer<typeof listJobsOutput>
+> {
+  return {
+    description:
+      'Lists scheduled jobs with their ID, name, schedule, tools, state, next run time and ' +
+      'counts of runs and skips. Set include to all for jobs that have ended too.',
+    toolName: 'tasks_jobs',
+    input: listJobsInput,
+    output: listJobsOutput,
+    impact: () => READS_TASKS,
+    describe: (input) => ({
+      sentence: input.include === 'all' ? 'List every job' : 'List scheduled jobs',
+      fields: [],
+      approvingChangesNothing: true,
+    }),
+    apply: async (tx, input) => {
+      const query = tx.db
+        .selectFrom('tasks_jobs')
+        .selectAll()
+        .orderBy('created_at_ms')
+        .orderBy('job_id');
+
+      const rows = await (
+        input.include === 'all' ? query : query.where('state', '=', 'scheduled')
+      ).execute();
+
+      return done({ jobs: await Promise.all(rows.map((row) => readJobView(tx, row))) });
     },
-  });
+  };
 }
 
-function readJobView(tx: WriteTx, row: JobRow): JobView {
+async function readJobView(tx: ReadTx<TasksScope>, row: JobRow): Promise<z.infer<typeof jobView>> {
   return {
-    jobID: row.job_id,
-    name: readEventText(tx, row.scheduled_event_id, 'name'),
-    trigger: parseTriggerColumn(row.trigger),
-    tools: parseToolsColumn(row.tools),
+    jobID: toSubjectID(row.job_id, 'tasks.job'),
+    name: await readEventText(tx, row.scheduled_event_id, 'name'),
+    trigger: toTriggerJson(parseTriggerColumn(row.trigger)),
+    tools: [...parseToolsColumn(row.tools)],
     state: row.state,
     nextFireAtMs: row.next_fire_at_ms,
     fires: row.fires,
     skips: row.skips,
-    taskID: row.task_id,
+    taskID: toSubjectID(row.task_id, 'tasks.task'),
     createdAtMs: row.created_at_ms,
   };
 }

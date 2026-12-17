@@ -1,13 +1,18 @@
 import type { Refusal, V1Source } from '../extension/types.ts';
 import { collectKeyStates } from '../history/collect-key-states.ts';
+import type { KeyState } from '../history/collect-key-states.ts';
 import { collectUnkeyedForgets } from '../history/collect-unkeyed-forgets.ts';
-import { excludedTables, historyTables } from '../history/history-tables.ts';
+import { historyTables } from '../history/history-tables.ts';
 import { collectHistoryDamage } from '../source/collect-history-damage.ts';
 import { collectSourceRefusals } from '../source/collect-source-refusals.ts';
+import { collectTableInventory } from '../source/collect-table-inventory.ts';
 import type { SealedOpener } from '../source/create-sealed-opener.ts';
 import { readV1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Database } from '../source/types.ts';
+import { v1Tables } from '../source/v1-tables.ts';
+import { pickGoneKey } from './pick-gone-key.ts';
+import type { GoneKeys } from './pick-gone-key.ts';
 import { readOpenedRecords } from './read-opened-records.ts';
 import { describeError, refuse } from './refuse.ts';
 import type { CheckedSource, ImportRun, Refused, V1Copies } from './types.ts';
@@ -86,7 +91,7 @@ export async function readCheckedSource(
         importer.tables,
       ]),
     ]),
-    excluded: excludedTables,
+    catalog: v1Tables,
   };
 
   const refusals: Refusal[] = collectSourceRefusals(snapshot, keyStates, opened.unreadable, claims);
@@ -98,7 +103,13 @@ export async function readCheckedSource(
     });
   }
 
-  const source = buildV1Source(snapshot, databases.nixie, run.opener);
+  const goneKeys = {
+    recordKeyIDs: new Set(snapshot.records.flatMap((record) => record.keyID ?? [])),
+    forgottenKeyIDs: collectKeyIDsIn(snapshot.records, keyStates, 'forgotten'),
+    discardedKeyIDs: collectKeyIDsIn(snapshot.records, keyStates, 'discarded'),
+  };
+
+  const source = buildV1Source(snapshot, databases.nixie, run.opener, goneKeys);
 
   if (refusals.length === 0) {
     for (const importer of run.importers) {
@@ -112,11 +123,37 @@ export async function readCheckedSource(
     return refuse(refusals);
   }
 
-  return { kind: 'checked', snapshot, keyStates: allStates, opened: opened.records, source };
+  const tables = collectTableInventory(snapshot.tableRowCounts, claims.importers, claims.catalog);
+
+  return {
+    kind: 'checked',
+    snapshot,
+    keyStates: allStates,
+    opened: opened.records,
+    source,
+    tables: tables.entries,
+  };
+}
+
+function collectKeyIDsIn(
+  records: V1Snapshot['records'],
+  keyStates: ReadonlyMap<number, KeyState>,
+  kind: KeyState['kind'],
+): ReadonlySet<string> {
+  return new Set(
+    records.flatMap((record) =>
+      record.keyID !== null && keyStates.get(record.sequence)?.kind === kind ? [record.keyID] : [],
+    ),
+  );
 }
 
 // A feature's own sealed values open through the same opener and wrapped keys as the history.
-function buildV1Source(snapshot: V1Snapshot, nixie: V1Database, opener: SealedOpener): V1Source {
+function buildV1Source(
+  snapshot: V1Snapshot,
+  nixie: V1Database,
+  opener: SealedOpener,
+  keys: GoneKeys,
+): V1Source {
   return {
     head: { recordedAtMs: snapshot.records.at(-1)?.recordedAtMs ?? 0 },
     all: (text, ...params) => nixie.all(text, ...params),
@@ -125,7 +162,7 @@ function buildV1Source(snapshot: V1Snapshot, nixie: V1Database, opener: SealedOp
       const wrapped = snapshot.wrappedKeys.get(keyID);
 
       if (wrapped === undefined) {
-        return { kind: 'missing' };
+        return pickGoneKey(keyID, keys);
       }
 
       const opened = await opener.open(keyID, wrapped, sealed, additionalData);

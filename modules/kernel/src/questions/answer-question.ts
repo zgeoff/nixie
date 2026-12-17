@@ -1,0 +1,191 @@
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import type {
+  Answerer,
+  KernelContext,
+  KernelParts,
+  KernelWriteTx,
+  StoredInput,
+} from '../kernel-parts.ts';
+import type { Answer, AnswerResult, Issue } from '../types.ts';
+import {
+  buildAnswerSnapshot,
+  claimQuestion,
+  readAnswerFacts,
+  readQuestionRow,
+} from './claim-question.ts';
+import { buildEditedInput } from './decisions/build-edited-input.ts';
+import type { AnswerFacts } from './decisions/pick-answer-step.ts';
+import { pickAnswerStep } from './decisions/pick-answer-step.ts';
+import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import type { WriterClaim } from './types.ts';
+
+export interface AnswerArea {
+  readonly context: KernelContext;
+  readonly parts: KernelParts;
+}
+
+// An approval of a held action goes to the action path, which prepares outside any transaction and
+// claims the question in its commit. Every other answer is claimed and acted on in one transaction.
+export async function answerQuestion(
+  area: AnswerArea,
+  answerer: Answerer,
+  answer: Answer,
+): Promise<AnswerResult> {
+  const before = await area.context.read(async (ktx) => {
+    const row = await readQuestionRow(ktx, answer.questionID);
+
+    return row === undefined
+      ? undefined
+      : { row, reading: await readAnswerFacts(ktx, area.parts, row) };
+  });
+
+  if (before === undefined) {
+    return { kind: 'unknown', questionID: answer.questionID };
+  }
+
+  const step = pickAnswerStep(buildAnswerSnapshot(before.row), answer, before.reading.facts);
+
+  if (step.kind === 'invalid') {
+    return { kind: 'invalid-edit', issues: step.issues };
+  }
+
+  if (step.kind === 'stale') {
+    return { kind: 'stale', current: step.current };
+  }
+
+  if (step.kind !== 'approve-action') {
+    return area.context.write(async (ktx) => {
+      const claimed = await claimQuestion(ktx, area.parts, { answer, answerer, input: null });
+
+      return runClaim(ktx, area.parts, claimed, answerer);
+    });
+  }
+
+  const input = buildApprovedInput(before.reading.stored, before.reading.facts.current, answer);
+
+  if (input.kind === 'invalid') {
+    return { kind: 'invalid-edit', issues: input.issues };
+  }
+
+  const resumed = await area.parts().actions.resume({
+    actionID: QUESTION_SCHEMAS.actionID.parse(before.row.action_id),
+    answer,
+    answerer,
+    input: input.value,
+    check: {
+      kind: 'answer',
+      questionID: answer.questionID,
+      answeredBy: answerer.actor,
+      presence: answerer.presence,
+      atMs: before.reading.facts.nowMs,
+    },
+  });
+
+  if (resumed.kind === 'closed') {
+    return resumed.result;
+  }
+
+  if (resumed.kind === 'not-run') {
+    return resumed;
+  }
+
+  return { kind: 'answered', result: resumed };
+}
+
+async function runClaim(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  claimed: WriterClaim,
+  answerer: Answerer,
+): Promise<AnswerResult> {
+  if (claimed.kind === 'unknown' || claimed.kind === 'invalid' || claimed.kind === 'stale') {
+    invariant(claimed.kind !== 'unknown', 'a question read before the claim is still recorded');
+
+    return claimed.kind === 'invalid' ? { kind: 'invalid-edit', issues: claimed.issues } : claimed;
+  }
+
+  const actionID = QUESTION_SCHEMAS.actionID.parse(claimed.row.action_id);
+
+  if (claimed.kind === 'closed') {
+    return {
+      kind: 'closed',
+      state: claimed.state,
+      result: await parts().actions.readResult(ktx, actionID),
+    };
+  }
+
+  const sendID = claimed.row.send_id;
+
+  await match(claimed.step)
+    .with({ kind: 'reject-action' }, async () => {
+      await parts().actions.settle(ktx, actionID, {
+        kind: 'rejected',
+        actionID,
+        byActorID: answerer.actor.id,
+      });
+
+      await parts().notices.notifyLate(ktx, actionID);
+    })
+    .with({ kind: 'attempt' }, async (attempt) => {
+      await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
+        choice: attempt.choice,
+        atMs: ktx.nowMs,
+      });
+    })
+    .with({ kind: 'unknown-send' }, async (unknown) => {
+      await parts().sends.onUnknownAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
+        choice: unknown.choice,
+        by: answerer.actor,
+        atMs: ktx.nowMs,
+      });
+    })
+    .with({ kind: 'approve-action' }, () => {
+      throw new Error('an approval of a held action runs through the action path, never here');
+    })
+    .exhaustive();
+
+  return { kind: 'answered', result: await parts().actions.readResult(ktx, actionID) };
+}
+
+type ApprovedInput =
+  | { readonly kind: 'parsed'; readonly value: unknown }
+  | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
+
+// The stored input stays on the action; an edited copy goes back through the operation's schema.
+function buildApprovedInput(
+  stored: StoredInput,
+  current: AnswerFacts['current'],
+  answer: Answer,
+): ApprovedInput {
+  invariant(stored.kind === 'present', 'an approval reaches here only while the input is present');
+
+  const edits = answer.edits ?? [];
+
+  if (edits.length === 0) {
+    return { kind: 'parsed', value: stored.input };
+  }
+
+  const json = z.json().safeParse(stored.input);
+
+  if (!json.success || current?.kind !== 'drawn') {
+    return {
+      kind: 'invalid',
+      issues: [{ path: ['edits'], message: 'this input can not be edited' }],
+    };
+  }
+
+  const edited = buildEditedInput(json.data, current.value, edits);
+
+  if (edited.kind === 'invalid-edit') {
+    return { kind: 'invalid', issues: edited.issues };
+  }
+
+  const parsed = stored.parse(edited.input);
+
+  // The action path parses the input it runs, so it takes the edited JSON and never a parsed value.
+  return parsed.ok
+    ? { kind: 'parsed', value: edited.input }
+    : { kind: 'invalid', issues: parsed.issues };
+}

@@ -1,4 +1,4 @@
-import type { ThreadMessage } from '../types.ts';
+import type { ThreadMessage } from '@heynixie/agent';
 
 // Where a renewal's messages end: at a message it holds, or just before one that comes after it.
 export interface HistoryEnd {

@@ -1,0 +1,256 @@
+import type { Description, Issue, ReadTx, SubjectRef } from '@heynixie/kernel';
+import { defineFeature, done, refuse } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import { normalizeInstructions } from './definitions/normalize-instructions.ts';
+import { collectOverrideIssues } from './prompt/collect-override-issues.ts';
+import { renderPrompt } from './prompt/render-prompt.ts';
+import { changeInputSchema, changeRefusalSchema, readOutputSchema } from './schema/constants.ts';
+import type { ChangeInput, ReadOutput } from './schema/constants.ts';
+import { promptBodySchema } from './schema/prompt-body-schema.ts';
+import type { PromptBody } from './schema/prompt-body-schema.ts';
+import { createCurrentBodies } from './state/create-current-bodies.ts';
+import { createPromptVersions } from './state/create-prompt-versions.ts';
+import type { InstructionsTables } from './state/create-prompt-versions.ts';
+import type { PromptContexts, PromptOverrides } from './types.ts';
+
+interface InstructionsScope {
+  readonly name: 'instructions';
+  readonly tables: InstructionsTables;
+  readonly subjects: 'instructions.prompt';
+}
+
+interface StoredPrompt {
+  readonly item: SubjectRef;
+  readonly version: number;
+  readonly body: PromptBody;
+}
+
+const READ_IMPACT = {
+  changesData: false,
+  undoable: true,
+  destinations: [],
+  widensAccess: false,
+} as const;
+
+// The owner's persona and prompt overrides, each a versioned item that only the owner changes, and
+// the prompts rendered from them. One per host.
+export function instructions() {
+  const prompts = createPromptVersions();
+
+  const kit = defineFeature<InstructionsTables>()({
+    name: 'instructions',
+    subjects: { prompt: { shortIDPrefix: 'p' } },
+    migrations: [...prompts.migrations],
+  });
+
+  const current = createCurrentBodies('instructions.prompt', promptBodySchema);
+
+  const readStored = async (tx: ReadTx<InstructionsScope>): Promise<readonly StoredPrompt[]> => {
+    const stored: StoredPrompt[] = [];
+
+    for (const head of await prompts.list(tx, { state: 'any' })) {
+      const read = await prompts.read(tx, head.item);
+
+      if (read.kind === 'found') {
+        stored.push({ item: head.item, version: read.item.version, body: read.item.body });
+      }
+    }
+
+    return stored;
+  };
+
+  const operations = {
+    'instructions.read': kit.operation({
+      description:
+        'Returns the persona and the override of each prompt, each with the version a change names.',
+      input: z.strictObject({}),
+      output: readOutputSchema,
+      impact: () => READ_IMPACT,
+      describe: () => ({ sentence: 'Read the persona and prompt overrides', fields: [] }),
+      apply: async (tx) => {
+        const stored = await readStored(tx);
+
+        return done(toReadOutput(stored));
+      },
+    }),
+
+    'instructions.change': kit.operation({
+      description:
+        'Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.',
+      input: changeInputSchema,
+      output: z.strictObject({ version: z.int() }),
+      refusal: changeRefusalSchema,
+      check: (input) => collectChangeIssues(input),
+      impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+      describe: (input) => describeChange(input),
+      apply: async (tx, input) => {
+        const body = toPromptBody(input);
+        const key = pickPromptKey(body);
+
+        const stored = await readStored(tx);
+
+        const existing = stored.find((entry) => pickPromptKey(entry.body) === key);
+
+        if (existing === undefined) {
+          if (input.base !== null) {
+            return refuse({ code: 'stale', current: null });
+          }
+
+          const written = await prompts.write(tx, body);
+
+          return written.kind === 'applied'
+            ? done({ version: written.item.version })
+            : refuse({ code: 'damaged', detail: JSON.stringify(written) });
+        }
+
+        if (input.base === null) {
+          return refuse({ code: 'stale', current: existing.version });
+        }
+
+        const edited = await prompts.edit(tx, existing.item, { base: input.base, body });
+
+        return match(edited)
+          .with({ kind: 'applied' }, (applied) => done({ version: applied.item.version }))
+          .with({ kind: 'unchanged' }, () => refuse({ code: 'unchanged' }))
+          .with({ kind: 'stale' }, (stale) => refuse({ code: 'stale', current: stale.current }))
+          .with({ kind: 'damaged' }, (damaged) =>
+            refuse({ code: 'damaged', detail: damaged.detail }),
+          )
+          .with({ kind: 'missing' }, () => refuse({ code: 'stale', current: null }))
+          .with({ kind: 'refused' }, (refused) =>
+            refuse({ code: 'damaged', detail: refused.message }),
+          )
+          .exhaustive();
+      },
+    }),
+  } as const;
+
+  const feature = kit.feature({
+    operations,
+    projections: [prompts.projection],
+    inMemory: [current.projection],
+  });
+
+  const collectHeld = (): { persona: string; overrides: PromptOverrides } => {
+    const active = current.list().filter((entry) => entry.state === 'active');
+    let persona = '';
+
+    const overrides: Record<string, { parts: Record<string, string>; template: string | null }> =
+      {};
+
+    for (const entry of active) {
+      if (entry.body.kind === 'persona') {
+        persona = entry.body.text;
+      } else if (Object.keys(entry.body.parts).length > 0 || entry.body.template !== null) {
+        overrides[entry.body.prompt] = { parts: entry.body.parts, template: entry.body.template };
+      }
+    }
+
+    return { persona, overrides };
+  };
+
+  return {
+    feature,
+
+    // The session prompt from the persona and overrides committed so far. Call it after the host
+    // has started, when the replay has filled them in.
+    renderSession: (context: Omit<PromptContexts['session'], 'persona'>) => {
+      const held = collectHeld();
+
+      return renderPrompt('session', { ...context, persona: held.persona }, held.overrides);
+    },
+    renderTask: (context: Omit<PromptContexts['task'], 'persona'>) => {
+      const held = collectHeld();
+
+      return renderPrompt('task', { ...context, persona: held.persona }, held.overrides);
+    },
+    readOverrides: (): PromptOverrides => collectHeld().overrides,
+  };
+}
+
+function toReadOutput(stored: readonly StoredPrompt[]): ReadOutput {
+  const pickOverride = (prompt: 'session' | 'task') => {
+    const found = stored.find(
+      (entry) => entry.body.kind === 'override' && entry.body.prompt === prompt,
+    );
+
+    return found === undefined || found.body.kind !== 'override'
+      ? null
+      : { parts: found.body.parts, template: found.body.template, version: found.version };
+  };
+
+  const persona = stored.find((entry) => entry.body.kind === 'persona');
+
+  return {
+    persona:
+      persona === undefined || persona.body.kind !== 'persona'
+        ? null
+        : { text: persona.body.text, version: persona.version },
+    session: pickOverride('session'),
+    task: pickOverride('task'),
+  };
+}
+
+function collectChangeIssues(input: ChangeInput): readonly Issue[] {
+  return input.kind === 'override'
+    ? collectOverrideIssues(input.prompt, { parts: input.parts, template: input.template })
+    : [];
+}
+
+function describeChange(input: ChangeInput): Description {
+  return match(input)
+    .with({ kind: 'persona' }, (persona) => ({
+      sentence: persona.text.trim() === '' ? 'Remove the persona' : 'Set the persona',
+      fields: [
+        { label: 'Persona', value: persona.text, edit: { path: ['text'], kind: 'text' as const } },
+      ],
+    }))
+    .with({ kind: 'override' }, (override) => ({
+      sentence: `Change the override of the ${override.prompt} prompt`,
+      fields: [
+        ...Object.entries(override.parts).map(([part, text]) => ({
+          label: part,
+          value: text,
+          edit: { path: ['parts', part], kind: 'text' as const },
+        })),
+        ...(override.template === null
+          ? []
+          : [
+              {
+                label: 'Template',
+                value: override.template,
+                edit: { path: ['template'], kind: 'text' as const },
+              },
+            ]),
+      ],
+    }))
+    .exhaustive();
+}
+
+function toPromptBody(input: ChangeInput): PromptBody {
+  return match(input)
+    .with({ kind: 'persona' }, (persona): PromptBody => ({
+      kind: 'persona',
+      text: normalizeInstructions(persona.text).trim(),
+    }))
+    .with({ kind: 'override' }, (override): PromptBody => ({
+      kind: 'override',
+      prompt: override.prompt,
+      parts: Object.fromEntries(
+        Object.entries(override.parts).map(([part, text]) => [part, trimLineBreaks(text)]),
+      ),
+      template: override.template === null ? null : trimLineBreaks(override.template),
+    }))
+    .exhaustive();
+}
+
+// An editor ends a file, and a YAML block scalar ends its text, with a line break that the
+// prompt's own layout never wants.
+function trimLineBreaks(text: string): string {
+  return text.replace(/(?:\r\n|\r|\n)+$/u, '');
+}
+
+function pickPromptKey(body: PromptBody): string {
+  return body.kind === 'persona' ? 'persona' : body.prompt;
+}

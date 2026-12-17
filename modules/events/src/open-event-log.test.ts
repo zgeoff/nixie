@@ -1,0 +1,1792 @@
+import { expect, test } from 'bun:test';
+import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
+import { importEvents } from './import/import-events.ts';
+import { EVENTS_OWNER } from './log/events-owner.ts';
+import { openEventLog } from './open-event-log.ts';
+import { buildOwnedProjections } from './projections/build-owned-projections.ts';
+import { KEYED_OWNER, buildKeyedProjection } from './test-utils/build-keyed-projection.ts';
+import { NOTES_OWNER, buildNotesProjection } from './test-utils/build-notes-projection.ts';
+import type { NotesTables } from './test-utils/build-notes-projection.ts';
+import {
+  seedDamagedAttachment,
+  seedDamagedPayload,
+  seedErasedFlag,
+  seedLostAttachment,
+  seedLostKeyCheck,
+  seedStaleProjections,
+} from './test-utils/index.ts';
+import type {
+  AppendDraft,
+  EventEnvelope,
+  EventsTables,
+  OwnedProjections,
+  ProjectedEvent,
+  Projection,
+} from './types.ts';
+
+async function setupTest() {
+  const otherRootKey = crypto.getRandomValues(new Uint8Array(32));
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const ids = { uuid: () => crypto.randomUUID() };
+  const notes = buildNotesProjection('1');
+
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER, KEYED_OWNER]);
+
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids,
+    projections: [buildOwnedProjections(NOTES_OWNER, [notes])],
+    inMemory: [],
+  });
+
+  await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+
+  return {
+    store,
+    log,
+    notes,
+    write: <T>(work: (tx: WriteTransaction) => Promise<T>) => store.withWriteTransaction(work),
+    read: <T>(work: (tx: ReadTransaction) => Promise<T>) => store.withReadTransaction(work),
+    openLog: (projections: readonly OwnedProjections[]) =>
+      openEventLog({ keyRing: openLocalKeyRing(rootKey), ids, projections, inMemory: [] }),
+    openOtherLog: (projections: readonly OwnedProjections[]) =>
+      openEventLog({
+        keyRing: openLocalKeyRing(otherRootKey),
+        ids,
+        projections,
+        inMemory: [],
+      }),
+    readNotes: () =>
+      store.withReadTransaction((tx) =>
+        NOTES_OWNER.toTables(tx).selectFrom('notes_items').selectAll().orderBy('seq').execute(),
+      ),
+    readKeyed: () =>
+      store.withReadTransaction((tx) =>
+        KEYED_OWNER.toTables(tx).selectFrom('keyed_items').selectAll().orderBy('key').execute(),
+      ),
+    countRows: (table: keyof EventsTables) =>
+      store.withReadTransaction(async (tx) => {
+        const rows = await EVENTS_OWNER.toTables(tx).selectFrom(table).selectAll().execute();
+
+        return rows.length;
+      }),
+    readRowBytes: () =>
+      store.withReadTransaction(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        const tables: (keyof EventsTables)[] = [
+          'events_log',
+          'events_keys',
+          'events_key_check',
+          'events_references',
+          'events_attachments',
+          'events_derived',
+          'events_short_ids',
+          'events_projections',
+        ];
+
+        const rows = await Promise.all(
+          tables.map((table) => db.selectFrom(table).selectAll().execute()),
+        );
+
+        const values = rows.flat().flatMap((row) => Object.values(row));
+
+        return Buffer.concat(
+          values.map((value) => {
+            const bytes = value instanceof Uint8Array ? value : Buffer.from(String(value));
+
+            return bytes;
+          }),
+        );
+      }),
+  };
+}
+
+test('it appends events in increasing seq order and reads back each envelope', async () => {
+  const ctx = await setupTest();
+
+  const envelopes = await ctx.write(async (tx) => [
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1000,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } }],
+      clear: { label: 'groceries' },
+      payload: { text: 'buy synthetic oats' },
+    }),
+    await ctx.log.append(tx, {
+      eventID: 'e-2',
+      atMs: 1001,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      payload: { text: 'second' },
+    }),
+  ]);
+
+  expect(envelopes).toStrictEqual([
+    {
+      eventID: 'e-1',
+      seq: 1,
+      atMs: 1000,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } }],
+      clear: { label: 'groceries' },
+      origin: 'native',
+      payload: { kind: 'present' },
+      attachments: [],
+    },
+    {
+      eventID: 'e-2',
+      seq: 2,
+      atMs: 1001,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      shortID: null,
+      references: [],
+      clear: {},
+      origin: 'native',
+      payload: { kind: 'present' },
+      attachments: [],
+    },
+  ]);
+});
+
+test('it applies an appended event to the projection that lists its kind in the same transaction', async () => {
+  const ctx = await setupTest();
+
+  const inside = await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'hello' },
+    });
+
+    return NOTES_OWNER.toTables(tx).selectFrom('notes_items').selectAll().execute();
+  });
+
+  expect(inside).toStrictEqual([{ event_id: 'e-1', seq: 1, text: 'hello', label: null }]);
+});
+
+test('it decrypts the payload and attachments it sealed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'sealed words', nested: { list: [1, true, null] } },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([0, 1, 2, 250]) }],
+    }),
+  );
+
+  const read = await ctx.read(async (tx) => ({
+    payload: await ctx.log.readPayload(tx, 'e-1'),
+    attachment: await ctx.log.readAttachment(tx, 'a-1'),
+    envelope: await ctx.log.readEnvelope(tx, 'e-1'),
+  }));
+
+  expect(read).toStrictEqual({
+    payload: {
+      kind: 'present',
+      payload: { text: 'sealed words', nested: { list: [1, true, null] } },
+    },
+    attachment: { kind: 'present', bytes: new Uint8Array([0, 1, 2, 250]) },
+    envelope: expect.objectContaining({ attachments: [{ attachmentID: 'a-1', sizeBytes: 4 }] }),
+  });
+});
+
+test("it stores no plaintext payload or attachment in the log's rows", async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { secret: 'plaintext-marker-payload' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new TextEncoder().encode('plaintext-marker-attachment') },
+      ],
+    }),
+  );
+
+  const bytes = await ctx.readRowBytes();
+
+  expect([
+    bytes.includes('plaintext-marker-payload'),
+    bytes.includes('plaintext-marker-attachment'),
+  ]).toStrictEqual([false, false]);
+});
+
+test('it leaves no event, key, short ID, reference or attachment when the transaction rolls back', async () => {
+  const ctx = await setupTest();
+
+  const attempt = ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-1' } }],
+      payload: { text: 'never kept' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
+    });
+
+    throw new Error('the feature failed after appending');
+  });
+
+  await attempt.catch(() => {});
+
+  expect(attempt).rejects.toThrow('the feature failed after appending');
+
+  const tables = [
+    'events_log',
+    'events_keys',
+    'events_short_ids',
+    'events_references',
+    'events_attachments',
+  ] as const;
+
+  const counts = await Promise.all(tables.map((table) => ctx.countRows(table)));
+  const notes = await ctx.readNotes();
+
+  expect({ counts, notes }).toStrictEqual({ counts: [0, 0, 0, 0, 0], notes: [] });
+});
+
+test.each([
+  ['a kind no projection lists', { kind: 'notes.unlisted' }, /no projection lists that kind/u],
+  [
+    'a kind the log reserves',
+    { kind: 'events.erased', subject: { type: 'events.note', id: 'n-1' } },
+    /the log owns its kinds/u,
+  ],
+  ['a malformed kind', { kind: 'Notes' }, /set kind/u],
+  ['an empty subject id', { subject: { type: 'notes.note', id: '' } }, /set subject/u],
+  [
+    "another owner's subject",
+    { subject: { type: 'reminders.reminder', id: 'r-1' } },
+    /a kind may name only its own owner's subjects/u,
+  ],
+  ['a subject type with no owner', { subject: { type: 'note', id: 'n-1' } }, /set subject.type/u],
+  ['an empty short ID', { shortID: '' }, /set shortID/u],
+  [
+    'a repeated attachment ID',
+    {
+      attachments: [
+        { attachmentID: 'a', bytes: new Uint8Array() },
+        { attachmentID: 'a', bytes: new Uint8Array() },
+      ],
+    },
+    /appears twice/u,
+  ],
+])('it refuses to append %s', async (_name, change, message) => {
+  const ctx = await setupTest();
+
+  const draft: AppendDraft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: 'n-1' },
+    payload: { text: 'x' },
+    ...change,
+  };
+
+  expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow(message);
+});
+
+test('it refuses a duplicate event ID', async () => {
+  const ctx = await setupTest();
+
+  const draft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: 'n-1' },
+    payload: {},
+  };
+
+  await ctx.write((tx) => ctx.log.append(tx, draft));
+
+  expect(ctx.write((tx) => ctx.log.append(tx, draft))).rejects.toThrow();
+});
+
+test('it shows a short ID on every event of its subject and resolves it until the subject is erased', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      payload: { text: 'first' },
+    });
+
+    await ctx.log.append(tx, {
+      eventID: 'e-2',
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'second' },
+    });
+  });
+
+  const before = await ctx.read(async (tx) => {
+    const events = await ctx.log.read(tx, {});
+
+    return {
+      shortIDs: events.map((event) => event.shortID),
+      resolved: await ctx.log.resolveShortID(tx, 'n1abc'),
+      unknown: await ctx.log.resolveShortID(tx, 'n9zzz'),
+    };
+  });
+
+  await ctx.write((tx) =>
+    ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'n-1' } },
+      { actorID: 'actor-a', atMs: 3 },
+    ),
+  );
+
+  const after = await ctx.read((tx) => ctx.log.resolveShortID(tx, 'n1abc'));
+
+  expect({ before, after }).toStrictEqual({
+    before: {
+      shortIDs: ['n1abc', 'n1abc'],
+      resolved: { type: 'notes.note', id: 'n-1' },
+      unknown: null,
+    },
+    after: null,
+  });
+});
+
+test('it reads the short ID of a subject, and null for a subject with none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      payload: {},
+    }),
+  );
+
+  const read = await ctx.read(async (tx) => ({
+    named: await ctx.log.readShortID(tx, { type: 'notes.note', id: 'n-1' }),
+    unnamed: await ctx.log.readShortID(tx, { type: 'notes.note', id: 'n-2' }),
+  }));
+
+  expect(read).toStrictEqual({ named: 'n1abc', unnamed: null });
+});
+
+test.each([
+  ['a second short ID for the subject', 'n-1', 'n1xyz', /already has the short ID n1abc/u],
+  ['a short ID another subject holds', 'n-2', 'n1abc', /already names notes.note n-1/u],
+])('it refuses %s and writes nothing', async (_name, subjectID, shortID, message) => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      payload: {},
+    }),
+  );
+
+  const attempt = ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-2',
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: subjectID },
+      shortID,
+      payload: {},
+    }),
+  );
+
+  await attempt.catch(() => {});
+
+  expect(attempt).rejects.toThrow(message);
+
+  const count = await ctx.countRows('events_log');
+
+  expect(count).toBe(1);
+});
+
+test('#readHeadSeq reads 0 for a log with no events', async () => {
+  const ctx = await setupTest();
+  const headSeq = await ctx.read((tx) => ctx.log.readHeadSeq(tx));
+
+  expect(headSeq).toBe(0);
+});
+
+test('#readHeadSeq reads the seq of the newest event, counting the record an erasure appends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: {},
+    });
+  });
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const envelopes = await ctx.read((tx) => ctx.log.read(tx, { afterSeq: 0, limit: 10 }));
+  const headSeq = await ctx.read((tx) => ctx.log.readHeadSeq(tx));
+
+  expect(envelopes.map((envelope) => [envelope.kind, envelope.seq])).toStrictEqual([
+    ['notes.written', expect.any(Number)],
+    ['events.erased', headSeq],
+  ]);
+});
+
+test('it reads a subject as unknown with no event, present while one is, and erased once none is', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: {},
+      });
+    }
+  });
+
+  const readNoteState = () =>
+    ctx.read((tx) => ctx.log.readSubjectState(tx, { type: 'notes.note', id: 'n-1' }));
+
+  const never = await ctx.read((tx) =>
+    ctx.log.readSubjectState(tx, { type: 'notes.note', id: 'none' }),
+  );
+
+  const otherType = await ctx.read((tx) =>
+    ctx.log.readSubjectState(tx, { type: 'notes.folder', id: 'n-1' }),
+  );
+
+  const beforeAny = await readNoteState();
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const afterOne = await readNoteState();
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-2' }, { actorID: 'actor-a', atMs: 3 }));
+
+  const afterBoth = await readNoteState();
+
+  expect({ never, otherType, beforeAny, afterOne, afterBoth }).toStrictEqual({
+    never: 'unknown',
+    otherType: 'unknown',
+    beforeAny: 'present',
+    afterOne: 'present',
+    afterBoth: 'erased',
+  });
+});
+
+test('it reports a subject as erased only once every event of it is erased', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: {},
+      });
+    }
+  });
+
+  const readSubjectErased = () =>
+    ctx.read((tx) => ctx.log.readIsErased(tx, { type: 'notes.note', id: 'n-1' }));
+
+  const never = await ctx.read((tx) =>
+    ctx.log.readIsErased(tx, { type: 'notes.note', id: 'none' }),
+  );
+
+  const beforeAny = await readSubjectErased();
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const afterOne = await readSubjectErased();
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-2' }, { actorID: 'actor-a', atMs: 3 }));
+
+  expect({ never, beforeAny, afterOne, afterBoth: await readSubjectErased() }).toStrictEqual({
+    never: false,
+    beforeAny: false,
+    afterOne: false,
+    afterBoth: true,
+  });
+});
+
+test('it refuses to read a payload or attachment under a key ring the log was not bound to', async () => {
+  const ctx = await setupTest();
+
+  const other = ctx.openOtherLog([]);
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    }),
+  );
+
+  expect(ctx.read((tx) => other.readPayload(tx, 'e-1'))).rejects.toThrow(
+    'cannot read a payload: the key ring is not the one this log was bound to',
+  );
+
+  expect(ctx.read((tx) => other.readAttachment(tx, 'a-1'))).rejects.toThrow(
+    'cannot read an attachment: the key ring is not the one this log was bound to',
+  );
+});
+
+test('it reports the key ring check as unbound, then matched for the bound key and mismatched for another', async () => {
+  const otherRootKey = crypto.getRandomValues(new Uint8Array(32));
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+
+  const store = await createTestStore([EVENTS_OWNER]);
+
+  const keyRing = openLocalKeyRing(rootKey);
+  const ids = { uuid: () => crypto.randomUUID() };
+  const log = openEventLog({ keyRing, ids, projections: [], inMemory: [] });
+
+  const other = openEventLog({
+    keyRing: openLocalKeyRing(otherRootKey),
+    ids,
+    projections: [],
+    inMemory: [],
+  });
+
+  const checks = await store.withWriteTransaction(async (tx) => ({
+    before: await log.checkKeyRing(tx),
+    bind: await log.bindKeyRing(tx),
+    again: await log.bindKeyRing(tx),
+    same: await log.checkKeyRing(tx),
+    other: await other.checkKeyRing(tx),
+  }));
+
+  expect(checks).toStrictEqual({
+    before: { kind: 'unbound' },
+    bind: { kind: 'bound' },
+    again: { kind: 'already-bound' },
+    same: { kind: 'matched' },
+    other: { kind: 'mismatched' },
+  });
+});
+
+test('it refuses to append to a log whose key ring is not bound yet', async () => {
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
+
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [],
+  });
+
+  expect(
+    store.withWriteTransaction((tx) =>
+      log.append(tx, {
+        eventID: 'e-1',
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: 'x' },
+      }),
+    ),
+  ).rejects.toThrow('bind the key ring before the first write');
+});
+
+test('it refuses to append, erase, sync or replay under a key ring the log was not bound to', async () => {
+  const ctx = await setupTest();
+
+  const other = ctx.openOtherLog([buildOwnedProjections(NOTES_OWNER, [ctx.notes])]);
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    }),
+  );
+
+  const attempts = [
+    ctx.write((tx) =>
+      other.append(tx, {
+        eventID: 'e-2',
+        atMs: 2,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-2' },
+        payload: { text: 'y' },
+      }),
+    ),
+    ctx.write((tx) => other.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 3 })),
+    ctx.write((tx) => other.syncProjections(tx)),
+    ctx.write((tx) => other.replayInMemory(tx)),
+  ];
+
+  const outcomes = await Promise.allSettled(attempts);
+
+  expect(outcomes).toSatisfyAll(
+    (outcome: PromiseSettledResult<unknown>) =>
+      outcome.status === 'rejected' &&
+      String(outcome.reason).includes('the key ring is not the one this log was bound to'),
+  );
+
+  const events = await ctx.read((tx) => ctx.log.read(tx, {}));
+
+  expect(events.map((event) => event.eventID)).toStrictEqual(['e-1']);
+});
+
+test('it reads a payload with a flipped bit as damaged, never as erased or missing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-1');
+
+  const read = await ctx.read(async (tx) => ({
+    payload: await ctx.log.readPayload(tx, 'e-1'),
+    envelope: await ctx.log.readEnvelope(tx, 'e-1'),
+  }));
+
+  expect({ payload: read.payload, state: read.envelope?.payload }).toStrictEqual({
+    payload: {
+      kind: 'damaged',
+      detail: expect.stringMatching(/^event e-1 is damaged: its payload could not be opened/u),
+    },
+    state: { kind: 'present' },
+  });
+});
+
+test('it names the event and the cause when a rebuild cannot open a payload', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-1');
+  await seedStaleProjections(ctx.store);
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-1',
+    detail: 'payload could not be opened for event e-1',
+  });
+});
+
+test('it erases one event, keeping its envelope and clear fields, and records the erasure', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      clear: { label: 'kept' },
+      payload: { text: 'gone' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([7]) }],
+    }),
+  );
+
+  const result = await ctx.write((tx) =>
+    ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 50 }),
+  );
+
+  expect(result).toStrictEqual({ erasedEventIDs: ['e-1'] });
+
+  const read = await ctx.read(async (tx) => ({
+    events: await ctx.log.read(tx, {}),
+    payload: await ctx.log.readPayload(tx, 'e-1'),
+    attachment: await ctx.log.readAttachment(tx, 'a-1'),
+  }));
+
+  expect(read).toStrictEqual({
+    events: [
+      {
+        eventID: 'e-1',
+        seq: 1,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        shortID: null,
+        references: [],
+        clear: { label: 'kept' },
+        origin: 'native',
+        payload: { kind: 'erased', erasedAtMs: 50 },
+        attachments: [],
+      },
+      {
+        eventID: expect.any(String),
+        seq: 2,
+        atMs: 50,
+        actorID: 'owner-1',
+        kind: 'events.erased',
+        subject: { type: 'notes.note', id: 'n-1' },
+        shortID: null,
+        references: [{ role: 'erases', target: { type: 'events.event', id: 'e-1' } }],
+        clear: { count: 1, target: 'event' },
+        origin: 'native',
+        payload: { kind: 'present' },
+        attachments: [],
+      },
+    ],
+    payload: { kind: 'erased', erasedAtMs: 50 },
+    attachment: { kind: 'missing' },
+  });
+
+  expect({
+    keys: await ctx.countRows('events_keys'),
+    notes: await ctx.readNotes(),
+  }).toStrictEqual({ keys: 1, notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }] });
+});
+
+test('it erases a subject with every event that copies from it, and nothing else', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    const references = {
+      'e-own': [],
+      'e-copy': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-cause': [{ role: 'cause', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-other': [],
+    };
+
+    for (const [eventID, subjectID] of [
+      ['e-own', 'n-1'],
+      ['e-copy', 'n-2'],
+      ['e-cause', 'n-3'],
+      ['e-other', 'n-4'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        references: references[eventID],
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  const result = await ctx.write((tx) =>
+    ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'n-1' } },
+      { actorID: 'owner-1', atMs: 9 },
+    ),
+  );
+
+  const after = await ctx.read(async (tx) => {
+    const payloads = await Promise.all(
+      ['e-own', 'e-copy', 'e-cause', 'e-other'].map((id) => ctx.log.readPayload(tx, id)),
+    );
+
+    const events = await ctx.log.read(tx, {});
+
+    return {
+      kinds: payloads.map((payload) => payload.kind),
+      records: events
+        .filter((event) => event.kind === 'events.erased')
+        .map((event) => [event.subject, event.clear]),
+    };
+  });
+
+  expect({ result, after }).toStrictEqual({
+    result: { erasedEventIDs: ['e-own', 'e-copy'] },
+    after: {
+      kinds: ['erased', 'erased', 'present', 'present'],
+      records: [
+        [
+          { type: 'notes.note', id: 'n-1' },
+          { count: 2, target: 'subject' },
+        ],
+      ],
+    },
+  });
+});
+
+test('it erases nothing and records nothing for a target with no live events', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.write((tx) =>
+    ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'none' } },
+      { actorID: 'owner-1', atMs: 9 },
+    ),
+  );
+
+  expect(result).toStrictEqual({ erasedEventIDs: [] });
+
+  const eventsAgain = await ctx.read((tx) => ctx.log.read(tx, {}));
+
+  expect(eventsAgain).toStrictEqual([]);
+});
+
+test("it leaves no erased key, ciphertext or plaintext in the log's rows after erasure", async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'erase-marker-payload' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new TextEncoder().encode('erase-marker-attachment') },
+      ],
+    }),
+  );
+
+  const sealed = await ctx.read(async (tx) => {
+    const db = EVENTS_OWNER.toTables(tx);
+
+    const key = await db.selectFrom('events_keys').select('wrapped').executeTakeFirstOrThrow();
+    const log = await db.selectFrom('events_log').select('payload').executeTakeFirstOrThrow();
+
+    const attachment = await db
+      .selectFrom('events_attachments')
+      .select('content')
+      .executeTakeFirstOrThrow();
+
+    return {
+      wrapped: Buffer.from(key.wrapped),
+      payload: Buffer.from(log.payload ?? []),
+      attachment: Buffer.from(attachment.content),
+    };
+  });
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 2 }));
+
+  const bytes = await ctx.readRowBytes();
+
+  expect({
+    wrappedKey: bytes.includes(sealed.wrapped),
+    sealedPayload: bytes.includes(sealed.payload),
+    sealedAttachment: bytes.includes(sealed.attachment),
+    plaintext: bytes.includes('erase-marker'),
+  }).toStrictEqual({
+    wrappedKey: false,
+    sealedPayload: false,
+    sealedAttachment: false,
+    plaintext: false,
+  });
+});
+
+test("it keeps the sealed bytes in the log's rows until erasure, so the erasure check can fail", async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+  });
+
+  const key = await ctx.read((tx) =>
+    EVENTS_OWNER.toTables(tx).selectFrom('events_keys').select('wrapped').executeTakeFirstOrThrow(),
+  );
+
+  const bytes = await ctx.readRowBytes();
+
+  expect(bytes.includes(Buffer.from(key.wrapped))).toBe(true);
+});
+
+test('it reads, erases and reports events of a kind whose feature is not installed', async () => {
+  const ctx = await setupTest();
+
+  const withFeature = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        name: 'gone',
+        version: '1',
+        kinds: ['gone.thing'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      },
+    ]),
+  ]);
+
+  await ctx.write((tx) =>
+    withFeature.append(tx, {
+      eventID: 'e-gone',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'gone.thing',
+      subject: { type: 'gone.thing', id: 'g-1' },
+      clear: { tool: 'synthetic.tool' },
+      payload: { text: 'from a removed feature' },
+    }),
+  );
+
+  const read = await ctx.write(async (tx) => ({
+    envelope: await ctx.log.readEnvelope(tx, 'e-gone'),
+    payload: await ctx.log.readPayload(tx, 'e-gone'),
+    erased: await ctx.log.erase(tx, { eventID: 'e-gone' }, { actorID: 'owner-1', atMs: 5 }),
+    after: await ctx.log.readPayload(tx, 'e-gone'),
+  }));
+
+  expect(read).toStrictEqual({
+    envelope: {
+      eventID: 'e-gone',
+      seq: 1,
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'gone.thing',
+      subject: { type: 'gone.thing', id: 'g-1' },
+      shortID: null,
+      references: [],
+      clear: { tool: 'synthetic.tool' },
+      origin: 'native',
+      payload: { kind: 'present' },
+      attachments: [],
+    },
+    payload: { kind: 'present', payload: { text: 'from a removed feature' } },
+    erased: { erasedEventIDs: ['e-gone'] },
+    after: { kind: 'erased', erasedAtMs: 5 },
+  });
+});
+
+test('it reads a page after a seq, limited, and filtered by subject', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const [eventID, noteID] of [
+      ['e-1', 'n-a'],
+      ['e-2', 'n-b'],
+      ['e-3', 'n-a'],
+      ['e-4', 'n-a'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: noteID },
+        payload: {},
+      });
+    }
+  });
+
+  const pages = await ctx.read(async (tx) => {
+    const afterFirst = await ctx.log.read(tx, { afterSeq: 1, limit: 2 });
+
+    const subject = await ctx.log.read(tx, {
+      subject: { type: 'notes.note', id: 'n-a' },
+      afterSeq: 1,
+    });
+
+    return {
+      afterFirst: afterFirst.map((event) => event.eventID),
+      subject: subject.map((event) => event.eventID),
+    };
+  });
+
+  expect(pages).toStrictEqual({ afterFirst: ['e-2', 'e-3'], subject: ['e-3', 'e-4'] });
+});
+
+test('it reads committed events through a log opened again over the same store, and appends after them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'durable' },
+    }),
+  );
+
+  const reopened = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [ctx.notes])]);
+
+  const appended = await ctx.write((tx) =>
+    reopened.append(tx, {
+      eventID: 'e-2',
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      payload: {},
+    }),
+  );
+
+  expect({
+    seq: appended.seq,
+    payload: await ctx.read((tx) => reopened.readPayload(tx, 'e-1')),
+  }).toStrictEqual({ seq: 2, payload: { kind: 'present', payload: { text: 'durable' } } });
+});
+
+test('it rebuilds a projection whose version changed to the rows the live path left, erasures included', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2', 'e-3']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: eventID },
+        clear: { label: `label-${eventID}` },
+        payload: { text: `text-${eventID}` },
+      });
+    }
+
+    await ctx.log.erase(tx, { eventID: 'e-2' }, { actorID: 'owner-1', atMs: 2 });
+  });
+
+  const live = await ctx.readNotes();
+
+  const nextLog = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('2')])]);
+
+  const sync = await ctx.write((tx) => nextLog.syncProjections(tx));
+
+  expect({ sync, rows: await ctx.readNotes() }).toStrictEqual({
+    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 3 }] },
+    rows: live,
+  });
+});
+
+test('it skips a projection whose recorded version matches', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'synced',
+    rebuilt: [],
+  });
+});
+
+test('it reports a failed rebuild and leaves that projection as it was', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'kept' },
+    });
+  });
+
+  const failing: Projection<NotesTables> = {
+    ...buildNotesProjection('2'),
+    apply: () => Promise.reject(new Error('synthetic apply failure')),
+  };
+
+  const sync = await ctx.write((tx) =>
+    ctx.openLog([buildOwnedProjections(NOTES_OWNER, [failing])]).syncProjections(tx),
+  );
+
+  expect({ sync, rows: await ctx.readNotes() }).toStrictEqual({
+    sync: {
+      kind: 'failed',
+      owner: 'notes',
+      name: 'items',
+      eventID: 'e-1',
+      detail: 'synthetic apply failure',
+    },
+    rows: [{ event_id: 'e-1', seq: 1, text: 'kept', label: null }],
+  });
+});
+
+test('it refuses two projections with the same owner and name', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1'), buildNotesProjection('1')]),
+  ]);
+
+  const sync = await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'duplicate-projection',
+    owner: 'notes',
+    name: 'items',
+  });
+});
+
+test('it rebuilds every projection at the next sync once the ledger is seeded stale', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'rebuilt' },
+    });
+  });
+
+  await seedStaleProjections(ctx.store);
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect({ sync, rows: await ctx.readNotes() }).toStrictEqual({
+    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 1 }] },
+    rows: [{ event_id: 'e-1', seq: 1, text: 'rebuilt', label: null }],
+  });
+});
+
+test('it refuses an erasure that a projection left out after use would miss, and erases once it is back', async () => {
+  const ctx = await setupTest();
+
+  const withoutNotes = ctx.openLog([]);
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      references: [{ role: 'copies', target: { type: 'tasks.task', id: 't-1' } }],
+      clear: { label: 'kept' },
+      payload: { text: 'copied from the task' },
+    });
+  });
+
+  const refused = ctx.write((tx) =>
+    withoutNotes.erase(
+      tx,
+      { subject: { type: 'tasks.task', id: 't-1' } },
+      { actorID: 'actor-a', atMs: 2 },
+    ),
+  );
+
+  await refused.catch(() => {});
+
+  expect(refused).rejects.toThrow(
+    'cannot erase: projection notes/items read notes.written events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
+  );
+
+  const refusedPayload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
+
+  const refusedState = { payload: refusedPayload.kind, notes: await ctx.readNotes() };
+
+  const erased = await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    return ctx.log.erase(
+      tx,
+      { subject: { type: 'tasks.task', id: 't-1' } },
+      { actorID: 'actor-a', atMs: 3 },
+    );
+  });
+
+  expect({ refusedState, erased, notes: await ctx.readNotes() }).toStrictEqual({
+    refusedState: {
+      payload: 'present',
+      notes: [{ event_id: 'e-1', seq: 1, text: 'copied from the task', label: null }],
+    },
+    erased: { erasedEventIDs: ['e-1'] },
+    notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
+  });
+});
+
+test('it leaves nothing behind from an append that failed inside a transaction the caller commits', async () => {
+  const ctx = await setupTest();
+
+  const draft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: 'n-1' },
+    payload: { text: 'x' },
+  };
+
+  await ctx.write((tx) => ctx.log.append(tx, draft));
+
+  const failure = await ctx.write((tx) =>
+    ctx.log
+      .append(tx, { ...draft, subject: { type: 'notes.note', id: 'n-2' }, shortID: 'n2abc' })
+      .then(() => null)
+      .catch((error: unknown) => error),
+  );
+
+  expect({
+    failure,
+    keys: await ctx.countRows('events_keys'),
+    shortIDs: await ctx.countRows('events_short_ids'),
+  }).toStrictEqual({ failure: expect.any(Error), keys: 1, shortIDs: 0 });
+});
+
+test.each([
+  ['a negative limit', { limit: -1 }, 'set limit to a whole number of 1 or more'],
+  ['a zero limit', { limit: 0 }, 'set limit to a whole number of 1 or more'],
+  ['a fractional afterSeq', { afterSeq: 1.5 }, 'set afterSeq to a whole number of 0 or more'],
+])('it refuses to read with %s', async (_name, query, message) => {
+  const ctx = await setupTest();
+
+  expect(ctx.read((tx) => ctx.log.read(tx, query))).rejects.toThrow(message);
+});
+
+test('it refuses to append a draft whose reference is not an object', async () => {
+  const ctx = await setupTest();
+
+  const references: unknown = [null];
+
+  const draft: AppendDraft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: 'n-1' },
+    payload: {},
+    references: [],
+  };
+
+  // An untyped caller can send any value, so the log checks each reference's shape.
+  const untyped = Object.assign(draft, { references });
+
+  expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(
+    'give each reference a non-empty role and a target',
+  );
+});
+
+test.each(['references', 'attachments'])(
+  'it refuses to append a draft whose %s array has a hole',
+  async (field) => {
+    const ctx = await setupTest();
+
+    const holey: unknown[] = [];
+
+    const draft: AppendDraft = {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: {},
+    };
+
+    holey.length = 1;
+
+    // An untyped caller can send a sparse array, whose hole a plain every() would skip.
+    const untyped = Object.assign(draft, { [field]: holey });
+
+    expect(ctx.write((tx) => ctx.log.append(tx, untyped))).rejects.toThrow(/give each/u);
+  },
+);
+
+test('it calls forget once for a live erasure, and not again at the next sync', async () => {
+  const ctx = await setupTest();
+
+  const forgotten: string[] = [];
+
+  const counting: Projection<NotesTables> = {
+    ...ctx.notes,
+    forget: async (tx, event: EventEnvelope) => {
+      forgotten.push(event.eventID);
+
+      await ctx.notes.forget(tx, event);
+    },
+  };
+
+  const log = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [counting])]);
+
+  await ctx.write(async (tx) => {
+    await log.syncProjections(tx);
+
+    await log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+
+    await log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 });
+  });
+
+  await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(forgotten).toStrictEqual(['e-1']);
+});
+
+test('it gives a projection the same payload values live as in a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const seen: boolean[] = [];
+
+  const watching: Projection<NotesTables> = {
+    ...ctx.notes,
+    apply: async (tx, event: ProjectedEvent) => {
+      seen.push(Object.is(event.data['value'], -0));
+
+      await ctx.notes.apply(tx, event);
+    },
+  };
+
+  const log = ctx.openLog([buildOwnedProjections(NOTES_OWNER, [watching])]);
+
+  await ctx.write(async (tx) => {
+    await log.syncProjections(tx);
+
+    await log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x', value: -0 },
+    });
+  });
+
+  await seedStaleProjections(ctx.store);
+
+  await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(seen).toStrictEqual([false, false]);
+});
+
+test('it rebuilds a projection that replaces rows by key to the rows live work left', async () => {
+  const ctx = await setupTest();
+
+  const keyed = buildKeyedProjection('1');
+  const log = ctx.openLog([buildOwnedProjections(KEYED_OWNER, [keyed])]);
+
+  // k-1 loses its last set, as a replaced timer does. k-2 loses an earlier set after a later one.
+  await ctx.write(async (tx) => {
+    await log.syncProjections(tx);
+
+    for (const [index, [eventID, key]] of [
+      ['e-1', 'k-1'],
+      ['e-2', 'k-1'],
+      ['e-3', 'k-2'],
+      ['e-4', 'k-2'],
+    ].entries()) {
+      await log.append(tx, {
+        eventID: eventID ?? '',
+        atMs: index + 1,
+        actorID: 'actor-a',
+        kind: 'keyed.set',
+        subject: { type: 'keyed.key', id: key ?? '' },
+        payload: { value: eventID ?? '' },
+      });
+    }
+
+    for (const eventID of ['e-2', 'e-3']) {
+      await log.erase(tx, { eventID }, { actorID: 'actor-a', atMs: 9 });
+    }
+  });
+
+  const live = await ctx.readKeyed();
+
+  await ctx.write((tx) =>
+    ctx
+      .openLog([buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection('2')])])
+      .syncProjections(tx),
+  );
+
+  expect({ live, rebuilt: await ctx.readKeyed() }).toStrictEqual({
+    live: [{ key: 'k-2', set_seq: 4, value: 'e-4' }],
+    rebuilt: [{ key: 'k-2', set_seq: 4, value: 'e-4' }],
+  });
+});
+
+test('it still refuses the erasure after an import while the projection was left out', async () => {
+  const ctx = await setupTest();
+
+  const withoutNotes = ctx.openLog([]);
+
+  const records = ['old-1', 'old-2'].map((eventID, index) => ({
+    eventID,
+    atMs: index + 1,
+    actorID: 'old-actor',
+    kind: 'notes.written',
+    subject: { type: 'notes.note', id: eventID },
+    content: { kind: 'present' as const, payload: { text: `imported as ${eventID}` } },
+  }));
+
+  const imports = await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    return [
+      await importEvents(tx, ctx.log, records.slice(0, 1)),
+      await importEvents(tx, withoutNotes, records.slice(1)),
+    ];
+  });
+
+  expect(imports).toStrictEqual([
+    { kind: 'imported', imported: 1, skipped: 0 },
+    { kind: 'imported', imported: 1, skipped: 0 },
+  ]);
+
+  expect(
+    ctx.write((tx) =>
+      withoutNotes.erase(tx, { eventID: 'old-1' }, { actorID: 'actor-a', atMs: 3 }),
+    ),
+  ).rejects.toThrow(
+    'cannot erase: projection notes/items read notes.written events and is not installed',
+  );
+});
+
+test('it reads the payload of an event marked erased that still holds an attachment as damaged, and refuses its envelope', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'still sealed' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
+    });
+  });
+
+  await seedErasedFlag(ctx.store, 'e-1');
+  await seedStaleProjections(ctx.store);
+
+  const damage =
+    'event e-1 is damaged: it is marked erased but still holds its key, payload or attachments';
+
+  const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
+
+  expect(payload).toStrictEqual({ kind: 'damaged', detail: damage });
+  expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
+  expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-1',
+    detail: damage,
+  });
+});
+
+test('it reads an event whose attachment row was lost as damaged, naming the event, and refuses its envelope', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'with two files' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+      ],
+    });
+  });
+
+  await seedLostAttachment(ctx.store, 'a-2');
+  await seedStaleProjections(ctx.store);
+
+  const damage = 'event e-1 is damaged: it was written with 2 attachments but 1 remain';
+
+  const reads = await ctx.read(async (tx) => ({
+    payload: await ctx.log.readPayload(tx, 'e-1'),
+    attachment: await ctx.log.readAttachment(tx, 'a-1'),
+  }));
+
+  expect(reads).toStrictEqual({
+    payload: { kind: 'damaged', detail: damage },
+    attachment: { kind: 'damaged', detail: damage },
+  });
+
+  expect(ctx.read((tx) => ctx.log.readEnvelope(tx, 'e-1'))).rejects.toThrow(damage);
+  expect(ctx.read((tx) => ctx.log.read(tx, {}))).rejects.toThrow(damage);
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-1',
+    detail: damage,
+  });
+});
+
+test('it refuses to bind a key ring to a log that holds sealed keys but lost its key check', async () => {
+  const ctx = await setupTest();
+
+  const other = ctx.openOtherLog([buildOwnedProjections(NOTES_OWNER, [ctx.notes])]);
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+  });
+
+  await seedLostKeyCheck(ctx.store);
+
+  const bind = ctx.write((tx) => other.bindKeyRing(tx));
+
+  await bind.catch(() => {});
+
+  expect(bind).rejects.toThrow(
+    'cannot bind: the log holds sealed keys but no key check, so it is damaged',
+  );
+
+  const checkAgain = await ctx.read((tx) => other.checkKeyRing(tx));
+
+  expect(checkAgain).toStrictEqual({ kind: 'unbound' });
+});
+
+test('it reads an attachment with a flipped bit as damaged, and keeps the payload readable', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'x' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1, 2]) }],
+    }),
+  );
+
+  await seedDamagedAttachment(ctx.store, 'a-1');
+
+  const reads = await ctx.read(async (tx) => ({
+    attachment: await ctx.log.readAttachment(tx, 'a-1'),
+    payload: await ctx.log.readPayload(tx, 'e-1'),
+  }));
+
+  expect(reads).toStrictEqual({
+    attachment: {
+      kind: 'damaged',
+      detail: expect.stringMatching(
+        /^event e-1 is damaged: its attachment a-1 could not be opened/u,
+      ),
+    },
+    payload: { kind: 'present', payload: { text: 'x' } },
+  });
+});
+
+test.each([
+  ['a payload with a flipped bit', 'flipped', ['a-1', 'a-2']],
+  ['a lost attachment row', 'lost-attachment', ['a-1']],
+])(
+  'it refuses to erase an event with %s, and changes nothing',
+  async (_name, damage, attachmentsLeft) => {
+    const ctx = await setupTest();
+
+    await ctx.write((tx) =>
+      ctx.log.append(tx, {
+        eventID: 'e-1',
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: 'damaged before erasure' },
+        attachments: [
+          { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+          { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+        ],
+      }),
+    );
+
+    const seeds: Record<string, () => Promise<void>> = {
+      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
+      'lost-attachment': () => seedLostAttachment(ctx.store, 'a-2'),
+    };
+
+    await seeds[damage]?.();
+
+    const readState = () =>
+      ctx.read(async (tx) => {
+        const db = EVENTS_OWNER.toTables(tx);
+
+        return {
+          log: await db
+            .selectFrom('events_log')
+            .select(['key_id', 'erased', 'attachment_count'])
+            .execute(),
+          attachments: await db
+            .selectFrom('events_attachments')
+            .select('attachment_id')
+            .orderBy('attachment_id')
+            .execute(),
+        };
+      });
+
+    const before = await readState();
+
+    const erase = ctx.write((tx) =>
+      ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
+    );
+
+    await erase.catch(() => {});
+
+    expect(erase).rejects.toThrow(
+      expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
+    );
+
+    expect({ after: await readState(), keys: await ctx.countRows('events_keys') }).toStrictEqual({
+      after: {
+        log: before.log,
+        attachments: attachmentsLeft.map((attachmentID) => ({ attachment_id: attachmentID })),
+      },
+      keys: 1,
+    });
+  },
+);
+
+test('#readCopies lists the events not yet erased that record a copy of the subject', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    const references = {
+      'e-own': [],
+      'e-copy': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-gone': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-cause': [{ role: 'cause', target: { type: 'notes.note', id: 'n-1' } }],
+    };
+
+    for (const [eventID, subjectID] of [
+      ['e-own', 'n-1'],
+      ['e-copy', 'n-2'],
+      ['e-gone', 'n-3'],
+      ['e-cause', 'n-4'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        references: references[eventID],
+        payload: { text: eventID },
+      });
+    }
+
+    await ctx.log.erase(tx, { eventID: 'e-gone' }, { actorID: 'owner-1', atMs: 9 });
+  });
+
+  const copies = await ctx.read((tx) => ctx.log.readCopies(tx, { type: 'notes.note', id: 'n-1' }));
+
+  expect(copies).toStrictEqual(['e-copy']);
+});

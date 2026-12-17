@@ -1,0 +1,110 @@
+import { expect, test } from 'bun:test';
+import type { WithdrawalCandidate } from './is-withdrawn-by.ts';
+import { isWithdrawnBy } from './is-withdrawn-by.ts';
+
+function setupTest() {
+  const candidate: WithdrawalCandidate = {
+    actionID: 'action-1',
+    questionID: 'question-1',
+    reason: 'ruling',
+    cause: [
+      { type: 'tasks.run', id: 'run-7' },
+      { type: 'tasks.job', id: 'job-2' },
+    ],
+    inputErased: false,
+    raisedEventErased: false,
+  };
+
+  return { candidate };
+}
+
+test.each([
+  {
+    name: 'a stop of a subject in the cause',
+    by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-7' } },
+    overrides: {},
+    expected: true,
+  },
+  {
+    name: 'a stop of another run',
+    by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-8' } },
+    overrides: {},
+    expected: false,
+  },
+  {
+    name: 'a stop of the same ID under another type',
+    by: { kind: 'stop', cause: { type: 'tasks.job', id: 'run-7' } },
+    overrides: {},
+    expected: false,
+  },
+  {
+    name: 'a stop when the input was erased',
+    by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-8' } },
+    overrides: { inputErased: true },
+    expected: false,
+  },
+  {
+    name: 'a forget of a subject in the cause',
+    by: { kind: 'forget', subject: { type: 'tasks.job', id: 'job-2' } },
+    overrides: {},
+    expected: true,
+  },
+  {
+    name: 'a forget of the action',
+    by: { kind: 'forget', subject: { type: 'kernel.action', id: 'action-1' } },
+    overrides: {},
+    expected: true,
+  },
+  {
+    name: 'a forget of the question',
+    by: { kind: 'forget', subject: { type: 'kernel.question', id: 'question-1' } },
+    overrides: {},
+    expected: true,
+  },
+  {
+    name: 'a forget that erased the held input',
+    by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
+    overrides: { inputErased: true },
+    expected: true,
+  },
+  {
+    name: 'a forget that erased the raised event',
+    by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
+    overrides: { raisedEventErased: true },
+    expected: true,
+  },
+  {
+    name: 'a stop of the cause of a question about an unknown send',
+    by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-7' } },
+    overrides: { reason: 'unknown-send' },
+    expected: false,
+  },
+  {
+    name: 'a forget of the action behind a question about an unknown send',
+    by: { kind: 'forget', subject: { type: 'kernel.action', id: 'action-1' } },
+    overrides: { reason: 'unknown-send' },
+    expected: true,
+  },
+  {
+    name: 'a forget of the cause of a question about an unknown send',
+    by: { kind: 'forget', subject: { type: 'tasks.run', id: 'run-7' } },
+    overrides: { reason: 'unknown-send' },
+    expected: false,
+  },
+  {
+    name: 'a forget that erased the input of a question about an unknown send',
+    by: { kind: 'forget', subject: { type: 'tasks.run', id: 'run-7' } },
+    overrides: { reason: 'unknown-send', inputErased: true },
+    expected: true,
+  },
+  {
+    name: 'a forget of something unrelated',
+    by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
+    overrides: {},
+    expected: false,
+  },
+] as const)('#isWithdrawnBy answers $expected for $name', (row) => {
+  const ctx = setupTest();
+
+  expect(isWithdrawnBy(row.by, { ...ctx.candidate, ...row.overrides })).toBe(row.expected);
+});

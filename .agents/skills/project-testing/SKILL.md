@@ -1,8 +1,8 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts: the test commands and which ones CI runs, where a test that needs a real
-  SQLite store goes (a testbed), and the heavy lane that holds the boundary proofs. Load it beside
+  "nixie's test facts: the test commands and which ones CI runs, how to test a feature or core-tier
+  code on a real SQLite store, and the heavy lane that holds the boundary proofs. Load it beside
   testing before you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
@@ -44,12 +44,16 @@ metadata:
 
 ## Tests on real SQLite
 
-- Run storage code against the real SQLite store, never a stand-in: a stand-in can't run raw SQL.
+- Run storage code against the real SQLite store, never a stand-in, because a stand-in can't run the
+  SQL that Kysely builds.
+- Test a feature on the real kernel with `startTestHost` from `@heynixie/kernel/test-utils`, in a
+  test file beside the code. It runs the feature's migrations on the test's own store, with a manual
+  clock and repeatable IDs.
+- Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
+  the code.
 - Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
-  because `turbo boundaries` counts dev dependencies. Put such a test in `testbeds/<name>/`, a
-  package named `@heynixie/<name>-testbed` with the tag `testbed` and no `exports`. Write a small
-  module there that opens a store in the test's temp folder and starts the package on it, such as
-  `src/start-reminders.ts`, and put the tests beside it.
+  because `turbo boundaries` counts dev dependencies. Neither `startTestHost` nor `createTestStore`
+  needs it.
 - Test pure logic beside its module in the package itself, with plain values.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
 

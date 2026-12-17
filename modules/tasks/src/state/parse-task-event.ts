@@ -1,160 +1,132 @@
-import type { JsonObject, Parsed } from '@heynixie/core';
-import { isOneOf } from '@zgeoff/std';
-import { match } from 'ts-pattern';
-import type { RunEndState, TaskEvent, TaskMessagedOpen } from '../types.ts';
-import { parseJobEvent } from './parse-job-event.ts';
+import type { JsonObject } from '@heynixie/kernel';
+import { z } from 'zod';
+import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
+import type { Trigger } from '../schedule/types.ts';
+import type { Parsed } from '../types.ts';
 
-const MESSAGE_STATES = [
-  'sent',
-  'held',
-  'next-run',
-] as const satisfies readonly TaskMessagedOpen['state'][];
+const hop = z.int().nonnegative();
+const id = z.string().min(1);
+const nameList = z.array(z.string());
+const subject = z.object({ type: z.string().min(1), id });
+const limit = z.number().nonnegative().nullable();
+const limits = z.object({ turns: limit, dollars: limit });
+const runEndState = z.enum(['done', 'failed', 'interrupted', 'stopped']);
+const meter = z.enum(['turns', 'dollars', 'unpriced']);
+const armedKey = id.nullable();
+const armedDue = z.number().nullable();
+const armedZone = z.string().nullable();
 
-const ENDED_STATES = [
-  'done',
-  'failed',
-  'interrupted',
-  'stopped',
-] as const satisfies readonly RunEndState[];
+// A key and its due time are both set, or both null.
+const armed = z
+  .object({ key: armedKey, dueAtMs: armedDue, zone: armedZone })
+  .refine((value) => (value.key === null) === (value.dueAtMs === null), {
+    error: 'set both key and dueAtMs, or neither',
+  });
 
-// Checks one event's kind and open fields against the public event shapes. The projection applies
+const trigger = z.custom<Trigger>((value) => parseTrigger(value).kind === 'valid');
+const starterThread = z.string().nullable();
+const ended = z.object({ state: runEndState, reportHop: hop.optional() });
+const slot = { slotMs: z.number(), missedCount: z.int().nonnegative(), armed };
+const optionalLimits = limits.optional();
+const fired = z.object({ ...slot, taskID: id, limits: optionalLimits });
+const skipReason = z.enum(['too-late', 'catch-up-off', 'window-closed', 'not-a-slot', 'unpriced']);
+const messageState = z.enum(['sent', 'held', 'next-run']);
+const deliveredState = z.enum(['sent', 'next-run']);
+
+const started = z.object({
+  nameDigest: id,
+  briefDigest: id,
+  tools: nameList,
+  reach: nameList,
+  hop: hop.optional(),
+  starterThread,
+  limits,
+});
+
+const scheduled = z.object({
+  taskID: id,
+  nameDigest: id,
+  briefDigest: id,
+  tools: nameList,
+  reach: nameList,
+  trigger,
+  starterThread,
+  limits,
+  afterMs: z.number(),
+  armed,
+});
+
+const skipped = z.object({ ...slot, reason: skipReason, queued: z.boolean().optional() });
+const waited = z.object({ slotMs: z.number(), armed, queued: z.boolean().optional() });
+const messaged = z.object({ from: id, to: id, hop, state: messageState, wakes: z.boolean() });
+const delivered = z.object({ key: id, sender: id, source: subject, state: deliveredState });
+
+const metered = z.object({
+  runID: id,
+  turns: z.int().nonnegative(),
+  dollars: z.number().nonnegative(),
+});
+
+const taskOnly = z.object({ taskID: id });
+const jobOfRun = id.nullable();
+const runOpened = z.object({ taskID: id, jobID: jobOfRun });
+const replied = z.object({ key: id, final: z.boolean() });
+
+const taskEventSchema = z.discriminatedUnion('kind', [
+  buildEventSchema('tasks.started', started),
+  buildEventSchema('tasks.run-opened', runOpened),
+  buildEventSchema('tasks.replied', replied),
+  buildEventSchema('tasks.ended', ended),
+  buildEventSchema('tasks.rested', ended),
+  buildEventSchema('tasks.forgotten', z.object({ taskID: id, bootID: id })),
+  buildEventSchema('tasks.forget-ready', taskOnly),
+  buildEventSchema('tasks.forget-settled', taskOnly),
+  buildBareEventSchema('tasks.cleaned'),
+  buildBareEventSchema('tasks.cleanup-due'),
+  buildEventSchema('tasks.scheduled', scheduled),
+  buildEventSchema('tasks.fired', fired),
+  buildEventSchema('tasks.skipped', skipped),
+  buildEventSchema('tasks.queued', z.object(slot)),
+  buildEventSchema('tasks.waited', waited),
+  buildEventSchema('tasks.rearmed', z.object({ armed })),
+  buildBareEventSchema('tasks.unscheduled'),
+  buildEventSchema('tasks.messaged', messaged),
+  buildEventSchema('tasks.delivered', delivered),
+  buildEventSchema('tasks.limited', z.object({ hop })),
+  buildEventSchema('tasks.read', z.object({ runEventID: id, messageID: id })),
+  buildEventSchema('tasks.metered', metered),
+  buildEventSchema('tasks.limit-reached', z.object({ runID: id, meter })),
+  buildEventSchema('tasks.limits-raised', z.object({ runID: id, limits })),
+]);
+
+export type TaskEvent = z.infer<typeof taskEventSchema>;
+
+// Checks one event's kind and clear fields against the public event shapes. The projection applies
 // only what passes, and an importer can check what it builds before appending it.
-export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<TaskEvent> {
-  const fields = open ?? {};
+export function parseTaskEvent(kind: string, clear: JsonObject): Parsed<TaskEvent> {
+  const parsed = taskEventSchema.safeParse({ kind, clear });
 
-  return match(kind)
-    .returnType<Parsed<TaskEvent>>()
-    .with('tasks.started', (named) => {
-      const nameDigest = fields['nameDigest'];
-      const briefDigest = fields['briefDigest'];
-      const tools = fields['tools'];
-      const hop = fields['hop'];
+  if (parsed.success) {
+    return { kind: 'valid', input: parsed.data };
+  }
 
-      if (typeof nameDigest !== 'string' || nameDigest === '') {
-        return invalid(kind, 'nameDigest');
-      }
+  const [issue] = parsed.error.issues;
+  const field = issue?.path.slice(1).join('.') ?? '';
 
-      if (typeof briefDigest !== 'string' || briefDigest === '') {
-        return invalid(kind, 'briefDigest');
-      }
+  if (issue?.path[0] === 'kind') {
+    return { kind: 'invalid', issue: `${kind} is not a tasks event` };
+  }
 
-      if (!Array.isArray(tools) || !tools.every((tool) => typeof tool === 'string')) {
-        return invalid(kind, 'tools');
-      }
-
-      if (hop !== undefined && !isHop(hop)) {
-        return invalid(kind, 'hop');
-      }
-
-      const started = {
-        nameDigest,
-        briefDigest,
-        tools: tools.filter((tool) => typeof tool === 'string'),
-      };
-
-      return {
-        kind: 'valid',
-        input: { kind: named, open: hop === undefined ? started : { ...started, hop } },
-      };
-    })
-    .with('tasks.replied', (named) => {
-      const key = fields['key'];
-      const final = fields['final'];
-
-      if (typeof key !== 'string' || key === '') {
-        return invalid(kind, 'key');
-      }
-
-      if (typeof final !== 'boolean') {
-        return invalid(kind, 'final');
-      }
-
-      return { kind: 'valid', input: { kind: named, open: { key, final } } };
-    })
-    .with('tasks.ended', 'tasks.rested', (named) => {
-      const state = fields['state'];
-      const reportHop = fields['reportHop'];
-
-      if (typeof state !== 'string' || !isOneOf(state, ENDED_STATES)) {
-        return invalid(kind, 'state');
-      }
-
-      if (reportHop !== undefined && !isHop(reportHop)) {
-        return invalid(kind, 'reportHop');
-      }
-
-      return {
-        kind: 'valid',
-        input: { kind: named, open: reportHop === undefined ? { state } : { state, reportHop } },
-      };
-    })
-    .with('tasks.forgotten', (named) => {
-      const bootID = fields['bootID'];
-
-      return typeof bootID === 'string' && bootID !== ''
-        ? { kind: 'valid', input: { kind: named, open: { bootID } } }
-        : invalid(kind, 'bootID');
-    })
-    .with('tasks.messaged', (named) => {
-      const from = fields['from'];
-      const to = fields['to'];
-      const hop = fields['hop'];
-      const state = fields['state'];
-      const wakes = fields['wakes'];
-
-      if (typeof from !== 'string' || from === '' || typeof to !== 'string' || to === '') {
-        return invalid(kind, 'from and to');
-      }
-
-      if (!isHop(hop)) {
-        return invalid(kind, 'hop');
-      }
-
-      if (typeof state !== 'string' || !isOneOf(state, MESSAGE_STATES)) {
-        return invalid(kind, 'state');
-      }
-
-      if (typeof wakes !== 'boolean') {
-        return invalid(kind, 'wakes');
-      }
-
-      return { kind: 'valid', input: { kind: named, open: { from, to, hop, state, wakes } } };
-    })
-    .with('tasks.read', (named) => {
-      const runEventID = fields['runEventID'];
-      const messageID = fields['messageID'];
-
-      return typeof runEventID === 'string' &&
-        runEventID !== '' &&
-        typeof messageID === 'string' &&
-        messageID !== ''
-        ? { kind: 'valid', input: { kind: named, open: { runEventID, messageID } } }
-        : invalid(kind, 'runEventID and messageID');
-    })
-    .with('tasks.limited', (named) => {
-      const hop = fields['hop'];
-
-      return isHop(hop)
-        ? { kind: 'valid', input: { kind: named, open: { hop } } }
-        : invalid(kind, 'hop');
-    })
-    .with(
-      'tasks.cleaned',
-      'tasks.cleanup-due',
-      'tasks.forget-ready',
-      'tasks.forget-settled',
-      (named) => ({
-        kind: 'valid',
-        input: { kind: named },
-      }),
-    )
-    .otherwise(() => parseJobEvent(kind, fields));
+  return { kind: 'invalid', issue: `${kind} needs a valid ${field === '' ? 'clear' : field}` };
 }
 
-function invalid(kind: string, field: string): Parsed<TaskEvent> {
-  return { kind: 'invalid', issue: `${kind} needs a valid ${field}` };
+function buildEventSchema<const Kind extends string, Clear extends z.ZodType>(
+  kind: Kind,
+  clear: Clear,
+) {
+  return z.object({ kind: z.literal(kind), clear });
 }
 
-function isHop(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+function buildBareEventSchema<const Kind extends string>(kind: Kind) {
+  return z.object({ kind: z.literal(kind) });
 }

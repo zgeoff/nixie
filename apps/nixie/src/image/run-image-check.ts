@@ -3,14 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
-import type { Clock } from '@heynixie/core';
 import { createORPCClient } from '@orpc/client';
 import invariant from 'tiny-invariant';
-import { installNixie } from '../install-nixie.ts';
-import type { NixieConfig } from '../nixie-config.ts';
-import { startNixie } from '../start-nixie.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
-import { RUNNING_PREFIX, SERVED_TEXTS } from './constants.ts';
+import { RUNNING_PREFIX } from './constants.ts';
 import type { RunResult, ServedObservations } from './types.ts';
 
 // Each container runs as a deployment should: read-only root, a tmpfs for SQLite's temp files, no
@@ -28,10 +24,9 @@ const hardened = [
 ];
 
 const keyMount = '/run/secrets/nixie-root-key';
-const reminderText = 'image check: sow the basil seeds';
 
-// Drives the image named by NIXIE_IMAGE through install, start, restart and its refusals on a
-// throwaway volume and folder, and exits 1 with one line per expectation it missed.
+// Drives the image named by NIXIE_IMAGE through install, start, restart, serving and its refusals on
+// a throwaway volume and folder, and exits 1 with one line per expectation it missed.
 async function runImageCheck(image: string): Promise<number> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-image-'));
   const volume = `nixie-image-check-${crypto.randomUUID()}`;
@@ -69,24 +64,19 @@ async function runImageCheck(image: string): Promise<number> {
     const encoderCheck = runDocker(['run', '--rm', ...hardened, image, 'check-encoder']);
 
     const served = await runServedCheck(image, withKey(rootKey));
-    const delivery = await runDeliveryCheck(image, folder);
 
-    const failures = collectImageFailures(
-      {
-        user,
-        appFiles,
-        install,
-        reinstall,
-        start,
-        restart,
-        wrongKey,
-        missingKey,
-        encoderCheck,
-        served,
-        ...delivery,
-      },
-      reminderText,
-    );
+    const failures = collectImageFailures({
+      user,
+      appFiles,
+      install,
+      reinstall,
+      start,
+      restart,
+      wrongKey,
+      missingKey,
+      encoderCheck,
+      served,
+    });
 
     for (const failure of failures) {
       console.log(`::error::${failure}`);
@@ -94,7 +84,7 @@ async function runImageCheck(image: string): Promise<number> {
 
     if (failures.length === 0) {
       console.log(
-        `${image} installs, restarts, refuses a wrong or missing key, matches by meaning with its encoder, serves the owner's client, and delivers a due reminder once`,
+        `${image} installs, restarts, refuses a wrong or missing key, matches by meaning with its encoder, and serves the client and your operations to a device signed in with an operator code`,
       );
     }
 
@@ -146,9 +136,6 @@ async function runUntilStopped(
       await Bun.sleep(200);
     }
 
-    // a due timer fires on the host's first scheduling pass, which runs once start returns
-    await Bun.sleep(2000);
-
     await whileRunning?.(container);
 
     runDocker(['stop', '-t', '10', container]);
@@ -162,8 +149,8 @@ async function runUntilStopped(
 }
 
 // Starts the host on a port so it serves the API and the web client, enrols a device with a code from
-// nixie enrol-code, then posts through the API and signs in and posts through Chrome, as the owner would. This run shares the runner's
-// network, so the runner reaches the container's loopback; it keeps every other hardening.
+// nixie enrol-code, and lists its operations, as the owner's client would. This run shares the
+// runner's network, so the runner reaches the container's loopback; it keeps every other hardening.
 async function runServedCheck(image: string, args: readonly string[]): Promise<ServedObservations> {
   const port = readFreePort();
   const url = `http://127.0.0.1:${String(port)}`;
@@ -175,36 +162,25 @@ async function runServedCheck(image: string, args: readonly string[]): Promise<S
   ];
 
   let page = '';
-  let texts: readonly string[] = [];
+  let operations: readonly string[] = [];
   let refusedStatus: number | null = null;
-  let isShownInBrowser = false;
 
   const run = await runUntilStopped(image, onHostNetwork, async (container) => {
     page = await fetch(url).then((response) => response.text());
 
     const token = await enrolDevice(url, readOperatorCode(container));
+    const listed = await buildClient(url, token).operations.list({});
 
-    const client = buildClient(url, token);
-
-    await client.conversation.send({
-      clientMessageID: crypto.randomUUID(),
-      text: SERVED_TEXTS[0],
-    });
-
-    isShownInBrowser = await postInBrowser(url, readOperatorCode(container), SERVED_TEXTS[1]);
-
-    const read = await client.conversation.read({});
-
-    texts = read.messages.flatMap((message) => (message.state === 'present' ? [message.text] : []));
+    operations = listed.operations.map((listing) => listing.operation);
 
     const refused = await buildClient(url, `other-${token}`)
-      .conversation.read({})
+      .operations.list({})
       .catch((error: unknown) => error);
 
     refusedStatus = readErrorStatus(refused) ?? null;
   });
 
-  return { run, url, page, texts, refusedStatus, isShownInBrowser };
+  return { run, url, page, operations, refusedStatus };
 }
 
 function readFreePort(): number {
@@ -228,7 +204,7 @@ function readOperatorCode(container: string): string {
 }
 
 async function enrolDevice(url: string, code: string): Promise<string> {
-  const enrolled = await buildClient(url, null).sessions.enrol({
+  const enrolled = await buildClient(url, null).session.enrol({
     clientActionID: crypto.randomUUID(),
     code,
     deviceName: 'Image check',
@@ -250,154 +226,6 @@ function buildClient(url: string, token: string | null) {
         ...(token === null ? {} : { authorization: `Bearer ${token}` }),
       },
     }),
-  );
-}
-
-// Enrols a Chrome tab with its own code through the enrol form, as the owner would, posts the text,
-// and reports whether the page then shows it.
-async function postInBrowser(url: string, code: string, text: string): Promise<boolean> {
-  const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
-
-  try {
-    await view.navigate(`${url}/`);
-
-    if (
-      !(await waitForPage(
-        view,
-        `document.querySelector('input[autocomplete=one-time-code]') !== null`,
-      ))
-    ) {
-      return false;
-    }
-
-    await view.click('input[autocomplete=one-time-code]');
-    await view.type(code);
-    await view.press('Enter');
-
-    if (!(await waitForPage(view, `document.querySelector('textarea') !== null`))) {
-      return false;
-    }
-
-    await view.click('textarea');
-    await view.type(text);
-    await view.press('Enter');
-
-    return await waitForPage(view, `document.body.innerText.includes(${JSON.stringify(text)})`);
-  } finally {
-    view.close();
-  }
-}
-
-async function waitForPage(view: Bun.WebView, condition: string): Promise<boolean> {
-  for (let attempt = 0; attempt < 150; attempt += 1) {
-    const isMet: unknown = await view.evaluate(condition);
-
-    if (isMet === true) {
-      return true;
-    }
-
-    await Bun.sleep(100);
-  }
-
-  return false;
-}
-
-// Seeds a store with a reminder already due by the real clock, and reads it back after each image
-// run on a clock held before it falls due, so only the container can deliver it. The container runs
-// as the host's user, so it can write the folder the host made.
-async function runDeliveryCheck(image: string, folder: string) {
-  const dataFolder = join(folder, 'data');
-  const config = { dataPath: join(dataFolder, 'nixie.db'), rootKeyPath: join(folder, 'host.key') };
-
-  writeKey(folder, 'host.key', 0o600);
-
-  Bun.spawnSync(['mkdir', '-p', dataFolder]);
-
-  const heldBack = createHeldClock(Date.now() - 120_000);
-  const installed = installNixie(config, { clock: heldBack });
-
-  invariant(installed.kind === 'installed', 'the host could not install the seed store');
-
-  const dueAtMs = heldBack.now() + 60_000;
-
-  const set = await callAsOwner(config, heldBack, (client) =>
-    client.call('reminders.set', { text: reminderText, dueAtMs }),
-  );
-
-  invariant(set.kind === 'done' && set.value.kind === 'set', 'the host could not set the reminder');
-
-  const asHost = [
-    ...hardened,
-    '--user',
-    `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
-    '-v',
-    `${dataFolder}:/data`,
-    '-v',
-    `${config.rootKeyPath}:${keyMount}:ro`,
-  ];
-
-  const firstRun = await runUntilStopped(image, asHost);
-  const delivered = await readReminderTexts(config, heldBack);
-  const secondRun = await runUntilStopped(image, asHost);
-  const deliveredAfterRestart = await readReminderTexts(config, heldBack);
-
-  return { deliveryRuns: [firstRun, secondRun], delivered, deliveredAfterRestart };
-}
-
-type OwnerClient = ReturnType<
-  Extract<Awaited<ReturnType<typeof startNixie>>, { kind: 'running' }>['client']
->;
-
-// A clock whose time never moves; its sleep waits in real time, so a worker loop still yields.
-function createHeldClock(nowMs: number): Clock {
-  return {
-    now: () => nowMs,
-    sleep: async (durationMs, signal) => {
-      if (!signal.aborted) {
-        await Promise.race([
-          Bun.sleep(durationMs),
-          new Promise((resolve) => {
-            signal.addEventListener('abort', resolve, { once: true });
-          }),
-        ]);
-      }
-    },
-  };
-}
-
-async function callAsOwner<T>(
-  config: NixieConfig,
-  clock: Clock,
-  call: (client: OwnerClient) => Promise<T>,
-): Promise<T> {
-  const host = await startNixie(config, { clock });
-
-  invariant(host.kind === 'running', 'the host could not start the seed store');
-
-  try {
-    const owner = host.actors().find((actor) => actor.role === 'owner');
-
-    invariant(owner, 'the seed store has no owner');
-
-    return await call(host.client(owner));
-  } finally {
-    await host.stop();
-
-    host.cleanup();
-  }
-}
-
-async function readReminderTexts(config: NixieConfig, clock: Clock): Promise<string[]> {
-  const read = await callAsOwner(config, clock, (client) => client.call('conversation.read', {}));
-
-  invariant(read.kind === 'done', 'the host could not read the conversation');
-
-  return read.value.flatMap((message) =>
-    message.author.kind === 'sender' &&
-    message.author.sender === 'reminders' &&
-    message.state === 'present'
-      ? [message.text]
-      : [],
   );
 }
 

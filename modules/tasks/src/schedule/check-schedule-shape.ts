@@ -8,7 +8,8 @@ export interface ScheduleRefusal {
     | 'BY_MONTH_DAY_NOT_ALLOWED'
     | 'STARTS_REQUIRED'
     | 'NO_FIRE'
-    | 'MIN_GAP';
+    | 'MIN_GAP'
+    | 'IDLE_NEEDS_HOURS';
 
   // the field the refusal is about, such as repeat.at
   readonly path: string;
@@ -21,6 +22,16 @@ export interface ScheduleRefusal {
 // a path and a fix.
 export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | null {
   const repeat = schedule.repeat;
+
+  if (schedule.idleMinutes !== undefined && schedule.hours === undefined) {
+    return {
+      code: 'IDLE_NEEDS_HOURS',
+      path: 'idleMinutes',
+      sentence:
+        'idleMinutes waits within hours, and skips the run once they end: add hours, such as { "from": "09:00", "until": "17:00" }, or drop idleMinutes.',
+    };
+  }
+
   const isElapsed = repeat.frequency === 'minutely' || repeat.frequency === 'hourly';
 
   if (!isElapsed && repeat.at === undefined) {

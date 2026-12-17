@@ -52,7 +52,7 @@ const configFiles = [
 ];
 
 // A scratch copy of the workspace that holds one legal package of each kind: core, an adapter,
-// two features, the distribution, the v1 import with its narrow zones, and a testbed. Each proof
+// two features, the distribution, and the v1 import with its narrow zones. Each proof
 // adds one violation and runs the repo's checks on it.
 export async function startBoundaryWorkspace(): Promise<BoundaryWorkspace> {
   const root = await mkdtemp(join(tmpdir(), 'nixie-boundaries-'));
@@ -83,15 +83,14 @@ async function writeFixturePackage(
   dependencies: readonly string[],
 ): Promise<void> {
   const folderName = folder.split('/').at(-1) ?? '';
-  const isTestbed = folder.startsWith('testbeds/');
 
   const manifest = {
-    name: isTestbed ? `@heynixie/${folderName}-testbed` : `@heynixie/${folderName}`,
+    name: `@heynixie/${folderName}`,
     version: '0.0.0',
     private: true,
     description: `the ${folderName} fixture`,
     type: 'module',
-    ...(isTestbed ? {} : { exports: { '.': './src/index.ts' } }),
+    exports: { '.': './src/index.ts' },
     dependencies: Object.fromEntries(dependencies.map((name) => [name, 'workspace:*'])),
   };
 
@@ -134,23 +133,23 @@ function toResult(exitCode: number): CheckResult {
 }
 
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
-  await workspace.writePackage('modules/core', 'core', []);
-  await workspace.writeFile('modules/core/src/index.ts', 'export const coreName = "core";\n');
-  await workspace.writePackage('modules/events', 'core', ['@heynixie/core']);
+  await workspace.writePackage('modules/agent', 'core', []);
+  await workspace.writeFile('modules/agent/src/index.ts', 'export const agentName = "agent";\n');
+  await workspace.writePackage('modules/events', 'core', ['@heynixie/agent']);
 
   await workspace.writeFile(
     'modules/events/src/index.ts',
     "import { createCipheriv } from 'node:crypto';\n\nexport function sealData(key: Uint8Array, iv: Uint8Array) {\n  return { cipher: createCipheriv('aes-256-gcm', key, iv), subtle: crypto.subtle };\n}\n",
   );
 
-  await workspace.writePackage('adapters/store-sqlite', 'adapter', ['@heynixie/core']);
+  await workspace.writePackage('adapters/store-sqlite', 'adapter', ['@heynixie/agent']);
 
   await workspace.writeFile(
     'adapters/store-sqlite/src/index.ts',
     "import { Database } from 'bun:sqlite';\n\nexport function openStore(path: string) {\n  return new Database(path);\n}\n",
   );
 
-  await workspace.writePackage('modules/alpha', 'feature', ['@heynixie/core']);
+  await workspace.writePackage('modules/alpha', 'feature', ['@heynixie/agent']);
 
   await workspace.writeFile(
     'modules/alpha/src/index.ts',
@@ -158,11 +157,11 @@ async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
   );
 
   await workspace.writeFile('modules/alpha/src/alpha-secret.ts', 'export const alphaSecret = 1;\n');
-  await workspace.writePackage('modules/beta', 'feature', ['@heynixie/core']);
+  await workspace.writePackage('modules/beta', 'feature', ['@heynixie/agent']);
   await workspace.writeFile('modules/beta/src/index.ts', 'export const betaName = "beta";\n');
 
   await workspace.writePackage('apps/nixie', 'distribution', [
-    '@heynixie/core',
+    '@heynixie/agent',
     '@heynixie/store-sqlite',
     '@heynixie/alpha',
     '@heynixie/beta',
@@ -191,15 +190,5 @@ async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
   await workspace.writeFile(
     'migration/v1-import/src/source/create-sealed-opener.ts',
     'export function createSealedOpener() {\n  return crypto.subtle;\n}\n',
-  );
-
-  await workspace.writePackage('testbeds/alpha', 'testbed', [
-    '@heynixie/alpha',
-    '@heynixie/store-sqlite',
-  ]);
-
-  await workspace.writeFile(
-    'testbeds/alpha/src/start-alpha.ts',
-    "import { alphaID } from '@heynixie/alpha';\nimport { openStore } from '@heynixie/store-sqlite';\n\nexport function startAlpha() {\n  return { alphaID, store: openStore(':memory:') };\n}\n",
   );
 }

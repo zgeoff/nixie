@@ -1,0 +1,293 @@
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { manualClock } from '@heynixie/kernel/test-utils';
+import { systemIDs } from '@heynixie/nixie';
+import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { runImport } from '@heynixie/v1-import';
+import type { ImportOutcome } from '@heynixie/v1-import';
+import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
+import { buildV1ReminderContents, buildV1ReminderSource } from '@heynixie/v1-reminders/test-utils';
+import { buildMockV1RuleSource, buildV1RuleSQL } from '@heynixie/v1-rules/test-utils';
+import {
+  buildMockV1TaskRow,
+  buildMockV1TaskSource,
+  buildMockV1TaskTriggerRow,
+  buildMockV1VersionRow,
+  buildV1TaskContents,
+} from '@heynixie/v1-tasks/test-utils';
+import invariant from 'tiny-invariant';
+import { buildImportPlan } from '../build-import-plan.ts';
+
+// The v1 data the combined source holds, which a test names when its assertion depends on it.
+interface CombinedV1Fixture {
+  // the time the import ran at, which a test starts its own clock from
+  readonly startsAtMs: number;
+  readonly ownerZone: string;
+  readonly limits: { readonly turns: number; readonly dollars: number };
+  readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
+  readonly reminders: readonly {
+    readonly reminderID: string;
+    readonly name: string;
+    readonly atMs: number;
+    readonly origin: 'conversation' | 'migration';
+  }[];
+  readonly tasks: readonly {
+    readonly taskID: string;
+    readonly definitionID: string;
+    readonly tools: readonly string[];
+    readonly schedule: Readonly<Record<string, unknown>>;
+  }[];
+  readonly files: readonly {
+    readonly fileID: string;
+    readonly taskID: string;
+    readonly path: string;
+    readonly text: string;
+    readonly sentTo: string | null;
+  }[];
+}
+
+export interface CombinedImportCopy {
+  // the test's own copy of the fixture, as the outcome is
+  readonly fixture: CombinedV1Fixture;
+
+  // the test's own copy of the import's outcome, which it may change
+  readonly outcome: ImportOutcome;
+
+  // the test's own copy of the imported store and its root key
+  readonly dataPath: string;
+  readonly rootKeyPath: string;
+}
+
+// Copies the combined v1 import into the test's folder, with its own copies of the outcome and the
+// fixture. The import runs once per test process, since it takes most of a test's time limit, and
+// nothing changes it: the store is copied, and the shared outcome and fixture are frozen.
+export async function copyCombinedV1Import(folder: string): Promise<CombinedImportCopy> {
+  imported ??= writeCombinedImport();
+
+  const combined = await imported;
+
+  const rootKeyPath = join(folder, 'root.key');
+
+  cpSync(combined.dataFolder, join(folder, 'v2'), { recursive: true });
+  cpSync(combined.rootKeyPath, rootKeyPath);
+
+  return {
+    fixture: structuredClone(combined.fixture),
+    outcome: structuredClone(combined.outcome),
+    dataPath: join(folder, 'v2', 'nixie.db'),
+    rootKeyPath,
+  };
+}
+
+interface CombinedImport {
+  readonly fixture: CombinedV1Fixture;
+  readonly outcome: ImportOutcome;
+  readonly dataFolder: string;
+  readonly rootKeyPath: string;
+}
+
+let imported: Promise<CombinedImport> | null = null;
+
+async function writeCombinedImport(): Promise<CombinedImport> {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-combined-'));
+
+  process.once('exit', () => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const fixture = buildCombinedV1Fixture(Date.parse('2026-03-02T12:00:00Z'));
+  const nowMs = fixture.startsAtMs;
+  const [task] = fixture.tasks;
+
+  invariant(task !== undefined, 'the fixture holds a task');
+
+  const meterTasks = buildMockV1TaskSource({
+    tasks: [buildMockV1TaskRow({ task_id: task.taskID, definition_id: task.definitionID })],
+    versions: [
+      buildMockV1VersionRow({
+        definition_hash: 'h-meter',
+        definition_id: task.definitionID,
+        form: JSON.stringify({ name: 'Meter', brief: 'Read the water meter.', tools: task.tools }),
+      }),
+    ],
+    triggers: [
+      buildMockV1TaskTriggerRow({
+        definition_id: task.definitionID,
+        definition_hash: 'h-meter',
+        trigger: JSON.stringify({ schedule: task.schedule }),
+        after: nowMs - 86_400_000,
+      }),
+    ],
+  });
+
+  const meterFiles = buildV1TaskCodeFiles({
+    taskID: task.taskID,
+    sequence: 10,
+    files: fixture.files.map((file) => ({
+      fileID: file.fileID,
+      path: file.path,
+      text: file.text,
+      mediaType: file.path.endsWith('.csv') ? 'text/csv' : 'text/plain',
+    })),
+  });
+
+  const reminderSource = buildV1ReminderSource(
+    fixture.reminders.map((reminder, index) => ({
+      reminderID: reminder.reminderID,
+      shortID: `r${index}x`,
+      name: reminder.name,
+      note: '',
+      at: new Date(reminder.atMs).toISOString(),
+      setAtMs: nowMs - 7_200_000,
+      origin: reminder.origin,
+      after: 'nothing',
+    })),
+    {},
+    11,
+  );
+
+  const reminders = buildV1ReminderContents(reminderSource);
+  const sentReply = buildV1Record({ sequence: 11, kind: 'model.reply', thread: 'conversation' });
+
+  const sends = fixture.files.flatMap((file) =>
+    file.sentTo === null
+      ? []
+      : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
+  );
+
+  const files = await createV1Source(folder, {
+    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    withErasure: false,
+    extraRecords: reminders.records,
+    extraSealedRecords: [
+      {
+        record: meterFiles.record,
+        keyID: 'c0de0000-0000-4000-8000-000000000001',
+        content: meterFiles.content,
+        attachments: meterFiles.attachments,
+      },
+      {
+        record: sentReply,
+        keyID: 'c0de0000-0000-4000-8000-000000000002',
+        content: '{"text":"Here is the meter log."}',
+      },
+    ],
+    extraSQL: [
+      ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
+      ...buildV1TaskContents(meterTasks).extraSQL,
+      ...reminders.extraSQL,
+      ...meterFiles.sql,
+      ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...sends,
+    ],
+  });
+
+  const v1ConfigFile = join(folder, 'config.yaml');
+  const limits = `{ turns: ${fixture.limits.turns}, dollars: ${fixture.limits.dollars} }`;
+
+  writeFileSync(
+    v1ConfigFile,
+    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+  );
+
+  const rootKeyPath = join(folder, 'root.key');
+
+  mkdirSync(join(folder, 'v2'));
+  writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
+
+  const dataPath = join(folder, 'v2', 'nixie.db');
+  const plan = buildImportPlan({ clock: manualClock(nowMs), ids: systemIDs });
+
+  const outcome = await runImport(
+    { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
+    plan.buildImporters({ ownerZone: fixture.ownerZone, definitionsDir: null, v1ConfigFile }),
+    plan.target,
+  );
+
+  return {
+    fixture: freezeDeep(fixture),
+    outcome: freezeDeep(outcome),
+    dataFolder: join(folder, 'v2'),
+    rootKeyPath,
+  };
+}
+
+function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
+  return {
+    startsAtMs,
+    ownerZone: 'Australia/Sydney',
+    limits: { turns: 40, dollars: 2 },
+    rules: [
+      { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
+      { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },
+      { id: 'ask-schedules', outcome: 'ask', effects: ['schedule'] },
+      { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+      { id: 'reads', outcome: 'allow', effects: ['read'] },
+      { id: 'no-health', outcome: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
+      {
+        id: 'keep-fern',
+        outcome: 'deny',
+        tools: ['memory.retire'],
+        checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
+      },
+    ],
+    reminders: [
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000071',
+        name: 'Overdue call',
+        atMs: startsAtMs - 3_600_000,
+        origin: 'conversation',
+      },
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000072',
+        name: 'Future walk',
+        atMs: startsAtMs + 86_400_000,
+        origin: 'migration',
+      },
+    ],
+    tasks: [
+      {
+        taskID: 'meterrun01',
+        definitionID: 'meter',
+        tools: ['reminder.set', 'time.now'],
+        schedule: {
+          every: 'day',
+          window: { from: '07:00', until: '17:00' },
+          idleMinutes: 30,
+          zone: 'owner',
+          catchUp: 'once',
+        },
+      },
+    ],
+    files: [
+      {
+        fileID: 'meterlog01',
+        taskID: 'meterrun01',
+        path: 'out/log.txt',
+        text: 'reading 412',
+        sentTo: 'conversation',
+      },
+      {
+        fileID: 'meterraw01',
+        taskID: 'meterrun01',
+        path: 'out/raw.csv',
+        text: '412,413',
+        sentTo: null,
+      },
+    ],
+  };
+}
+
+function freezeDeep<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const item of Object.values(value)) {
+      freezeDeep(item);
+    }
+
+    Object.freeze(value);
+  }
+
+  return value;
+}

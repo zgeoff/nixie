@@ -1,10 +1,15 @@
-import type { Store } from '../types.ts';
+import type { OwnerSchema, Store } from '../types.ts';
 
-// Opens a store on a database file at path. The suites close every store they open.
-export type OpenTestStore = (path: string) => Store;
+export interface TestStoreSetup {
+  readonly owners: readonly OwnerSchema[];
+  readonly onCommitHookError: (error: unknown) => void;
+}
 
-// One shared test. The adapter runs it with test.each, passing its own opener to run.
+// Opens a store migrated with the given owners, and closes it when the test finishes.
+export type OpenTestStore = (setup: TestStoreSetup) => Promise<Store>;
+
+// One shared test. Each engine runs it with test.each, passing its own opener to run.
 export interface StoreCase {
   readonly name: string;
-  readonly run: (openStore: OpenTestStore) => void;
+  readonly run: (openStore: OpenTestStore) => Promise<void>;
 }

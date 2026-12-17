@@ -1,16 +1,18 @@
-import type { ModelProvider } from '@heynixie/model-loop';
 import type { ProviderProfile, SendRequest } from '@heynixie/model-provider';
 import { sandboxModelProvider } from '@heynixie/model-provider';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { Clock } from '@zgeoff/std';
-import type { NixieModel } from '../build-nixie-features.ts';
+import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { serveModelBroker } from './serve-model-broker.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startModelSandboxes } from './start-model-sandboxes.ts';
 import { toGuestProfile } from './to-guest-profile.ts';
 
 export interface NixieModelPlan {
+  // The deployment's binding: the profile that runs until the owner chooses another, and whose
+  // route every stored profile shares.
   readonly profile: ProviderProfile;
+  readonly contextWindow: number;
 
   // Reads the provider's key at each request, so a rotated key file takes effect without a restart.
   readonly readSecret: () => Promise<string>;
@@ -28,12 +30,11 @@ export interface NixieModelPlan {
   // The bundled guest entry of the provider package.
   readonly guestScript: Uint8Array<ArrayBuffer>;
   readonly clock: Clock;
-  readonly contextWindow: number;
   readonly onFailure: (failure: ModelSandboxFailure) => void;
 }
 
 export interface NixieModelRunning {
-  readonly model: NixieModel;
+  readonly model: NixieModelDeps;
   readonly stop: () => Promise<void>;
 }
 
@@ -42,7 +43,8 @@ export interface NixieModelRunning {
 const IDLE_MS = 10 * 60_000;
 
 // The model the standard distribution runs: each request goes to a fresh guest in its thread's
-// sandbox, and only the host broker adds the provider's key, on its way to the provider.
+// sandbox, on whichever profile its role has, and only the host broker adds the provider's key, on
+// its way to the binding's origin.
 export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelRunning> {
   const broker = await serveModelBroker({
     profile: plan.profile,
@@ -61,19 +63,22 @@ export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelR
       onFailure: plan.onFailure,
     });
 
-    const guestProfile = toGuestProfile(plan.profile);
-
-    const provider: ModelProvider = {
-      stream: (request, signal) =>
-        sandboxModelProvider({
-          profile: guestProfile,
-          clock: plan.clock,
-          startGuest: () => sandboxes.startGuest(request.cacheKey),
-        }).stream(request, signal),
-    };
-
     return {
-      model: { provider, contextWindow: plan.contextWindow },
+      model: {
+        bootstrap: { profile: plan.profile, contextWindow: plan.contextWindow },
+        makeProvider: (profile) => {
+          const guestProfile = toGuestProfile(profile);
+
+          return {
+            stream: (request, signal) =>
+              sandboxModelProvider({
+                profile: guestProfile,
+                clock: plan.clock,
+                startGuest: () => sandboxes.startGuest(request.cacheKey),
+              }).stream(request, signal),
+          };
+        },
+      },
       stop: async () => {
         try {
           await sandboxes.stop();

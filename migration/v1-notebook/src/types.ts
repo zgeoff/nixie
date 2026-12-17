@@ -32,12 +32,14 @@ export interface V1LinkRow {
 }
 
 // What a v1 record's sealed content is in the imported history: its opened fields, nothing because
-// v1 never sealed it, erased by a finished forget, or absent. It is unchecked until the history is
-// staged, because the importer reads content only from there and never decrypts.
+// v1 never sealed it, erased by a finished forget, lost with no erasure behind it, or absent. It is
+// unchecked until the history is staged, because the importer reads only from there.
 export type V1Sealed =
   | { readonly kind: 'open'; readonly fields: JsonValue }
   | { readonly kind: 'unsealed' }
   | { readonly kind: 'forgotten' }
+  | { readonly kind: 'lost' }
+  | { readonly kind: 'discarded' }
   | { readonly kind: 'unreadable' }
   | { readonly kind: 'unchecked' };
 
@@ -92,6 +94,10 @@ export interface ImportedNote {
   // notebook.linked records of the note's links this release leaves out, which forgetting the note
   // erases with it
   readonly excludedLinkSequences: readonly number[];
+
+  // the records of versions left out because a later version's text was lost, which forgetting
+  // the note erases with it
+  readonly skippedVersionSequences: readonly number[];
 }
 
 export type ImportedLinkTarget =
@@ -117,6 +123,9 @@ export interface ImportedLink {
   // null for a link with no reason, and for one whose note was forgotten
   readonly reason: string | null;
   readonly isForgotten: boolean;
+
+  // the reason v1 sealed was lost with its key, so the link arrives with none
+  readonly isReasonLost: boolean;
 }
 
 export interface Refusal {

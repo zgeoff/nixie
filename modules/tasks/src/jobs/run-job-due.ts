@@ -1,145 +1,247 @@
-import type { WriteTx } from '@heynixie/core';
+import type { Deliver } from '@heynixie/agent';
+import type { JsonObject, WriteTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import { pickDueFire } from '../schedule/pick-due-fire.ts';
-import type { DueSlots, SkipReason } from '../schedule/pick-due-fire.ts';
-import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
+import type { DueFire, DueSlots, SkipReason } from '../schedule/pick-due-fire.ts';
+import { pickNextFire } from '../schedule/pick-next-fire.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
-import type {
-  ArmedTimer,
-  Due,
-  DueResult,
-  JobRow,
-  ReadLastOwnerMessageAtMs,
-  TaskEndedOpen,
-  Timers,
-} from '../types.ts';
-import type { NextTimer } from './pick-next-timer.ts';
-import { resolveZone } from './resolve-zone.ts';
+import type { ArmedTimer, Due, DueResult, JobRow, TasksScope, Timers } from '../types.ts';
+import { readJobRunLimits } from './read-job-run-limits.ts';
+import type { RunLimitPorts } from './read-job-run-limits.ts';
+import { readLastMessageAtMs } from './read-last-message-at-ms.ts';
+import type { QuietPorts } from './read-last-message-at-ms.ts';
+import { readZonedNext } from './read-zoned-next.ts';
 import { writeNextTimer } from './write-next-timer.ts';
+import type { ZonedNextTimer } from './write-next-timer.ts';
+import { writeRunOpen } from './write-run-open.ts';
+import { WAIT_KEY_PART, writeSlotWait } from './write-slot-wait.ts';
+import { writeSpentEnd } from './write-spent-end.ts';
+import { writeUnpricedNotice } from './write-unpriced-notice.ts';
 
-export interface JobDuePorts {
+export interface JobDuePorts extends RunLimitPorts, QuietPorts {
   readonly timers: Timers;
-  readonly ownerZone: string;
-  readonly readLastOwnerMessageAtMs: ReadLastOwnerMessageAtMs;
+  readonly readZone: () => string;
+  readonly deliver: Deliver;
 }
 
 const DONE: DueResult = { kind: 'done' };
 
 // Runs in scheduling's transaction for the timer, so the run it opens, its record and the next
 // timer commit with the timer's own fired mark, or none of them do.
-export function runJobDue(ports: JobDuePorts, tx: WriteTx, due: Due): DueResult {
+export async function runJobDue(
+  ports: JobDuePorts,
+  tx: WriteTx<TasksScope>,
+  due: Due,
+): Promise<DueResult> {
   const jobID = due.payload['jobID'];
-  const row = typeof jobID === 'string' ? readJobRow(tx, jobID) : null;
+  const row = typeof jobID === 'string' ? await readJobRow(tx, jobID) : null;
 
   // A timer the job no longer holds, such as one armed before an unschedule, does nothing.
   if (row === null || row.state !== 'scheduled' || row.armed_key !== due.key) {
     return DONE;
   }
 
-  const trigger = parseTriggerColumn(row.trigger);
-  const next = { jobID: row.job_id, trigger, zone: resolveZone(trigger, ports.ownerZone) };
+  const next = readZonedNext(row, ports.readZone());
 
   const step = pickDueFire({
     ...next,
     afterMs: row.after_ms,
     nowMs: tx.nowMs,
-    lastMessageAtMs: ports.readLastOwnerMessageAtMs(tx),
+    lastMessageAtMs: await readLastMessageAtMs(tx, ports, next.trigger),
   });
 
-  return match(step)
-    .returnType<DueResult>()
-    .with({ kind: 'none' }, () => ({ kind: 'retry', reason: 'the slot is not due yet' }))
-    .with({ kind: 'wait' }, (wait) => {
-      // Built from the slot's own key, so a run of waits never grows the key.
-      const slotKey = due.key.split('/idle/')[0] ?? due.key;
-      const key = `${slotKey}/idle/${wait.retryAtMs}`;
-
-      ports.timers.at(tx, { key, topic: due.topic, dueAtMs: wait.retryAtMs, payload: due.payload });
-
-      appendJobEvent(tx, row, 'tasks.waited', { armed: { key, dueAtMs: wait.retryAtMs } });
-
-      return DONE;
-    })
-    .with({ kind: 'skip' }, (skip) => {
-      writeSkip(tx, ports.timers, { row, next, slots: skip, reason: skip.reason });
-
-      return DONE;
-    })
-    .with({ kind: 'fire' }, (fire) => {
-      writeFire(tx, ports.timers, { row, next, slots: fire });
-
-      return DONE;
-    })
-    .exhaustive();
+  return writeStep(tx, ports, { row, next, due, step });
 }
 
-function appendJobEvent(
-  tx: WriteTx,
-  row: JobRow,
-  kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.queued' | 'tasks.waited',
-  open: NonNullable<Parameters<WriteTx['append']>[0]['open']>,
-): void {
-  tx.append({ kind, subject: { type: JOB_SUBJECT_TYPE, id: row.job_id }, open, payload: {} });
+interface DueStep {
+  readonly row: JobRow;
+  readonly next: Omit<ZonedNextTimer, 'afterMs'>;
+  readonly due: Due;
+  readonly step: DueFire;
+}
+
+function writeStep(
+  tx: WriteTx<TasksScope>,
+  ports: JobDuePorts,
+  dueStep: DueStep,
+): Promise<DueResult> {
+  const row = dueStep.row;
+  const next = dueStep.next;
+
+  return match(dueStep.step)
+    .returnType<Promise<DueResult>>()
+    .with({ kind: 'none' }, () =>
+      dueStep.due.key.includes(WAIT_KEY_PART)
+        ? writeLostWait(tx, ports.timers, { row, next, slotMs: readWaitSlotMs(dueStep.due) })
+        : Promise.resolve({ kind: 'retry', reason: 'the slot is not due yet' }),
+    )
+    .with({ kind: 'wait' }, async (wait) => {
+      await writeSlotWait(tx, ports.timers, row, {
+        slot: wait.slot,
+        retryAtMs: wait.retryAtMs,
+        isQueued: false,
+      });
+
+      return DONE;
+    })
+    .with({ kind: 'skip' }, async (skip) => {
+      await writeSkip(tx, ports.timers, { row, next, slots: skip, reason: skip.reason });
+
+      return DONE;
+    })
+    .with({ kind: 'fire' }, (fire) => writeFire(tx, ports, { row, next, slots: fire }))
+    .exhaustive();
 }
 
 interface SlotStep {
   readonly row: JobRow;
-  readonly next: Omit<NextTimer, 'afterMs'>;
+  readonly next: Omit<ZonedNextTimer, 'afterMs'>;
   readonly slots: DueSlots;
 }
 
-function writeSkip(
-  tx: WriteTx,
+interface LostWait extends Pick<SlotStep, 'row' | 'next'> {
+  readonly slotMs: number;
+}
+
+// A zone move can leave a waiting slot no longer one of the job's slots, which counts as skipped.
+// The job's next slot then waits under the same rule, on a key of its own, since it can share the
+// local time of one that fired.
+async function writeLostWait(
+  tx: WriteTx<TasksScope>,
+  timers: Timers,
+  lost: LostWait,
+): Promise<DueResult> {
+  const row = lost.row;
+  const slot = pickNextFire(row.job_id, lost.next.trigger, row.after_ms, lost.next.zone);
+
+  const armed =
+    slot === null
+      ? await writeLostRearm(tx, timers, lost)
+      : await writeSlotWait(tx, timers, row, {
+          slot,
+          retryAtMs: slot.scheduledFor,
+          isQueued: false,
+        });
+
+  await appendJobEvent(tx, row, {
+    kind: 'tasks.skipped',
+    clear: { slotMs: lost.slotMs, missedCount: 0, reason: 'not-a-slot', armed: { ...armed } },
+  });
+
+  await writeSpentEnd(tx, row, armed);
+
+  return DONE;
+}
+
+// A schedule with no slot left arms nothing, so the job is spent.
+async function writeLostRearm(
+  tx: WriteTx<TasksScope>,
+  timers: Timers,
+  lost: LostWait,
+): Promise<ArmedTimer> {
+  const armed = await writeNextTimer(tx, timers, { ...lost.next, afterMs: lost.row.after_ms });
+
+  await tx.append({
+    kind: 'tasks.rearmed',
+    subject: { type: JOB_SUBJECT_TYPE, id: lost.row.job_id },
+    clear: { armed: { ...armed } },
+  });
+
+  return armed;
+}
+
+type JobEventDraft =
+  | {
+      readonly kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.queued';
+      readonly clear: JsonObject;
+    }
+  | { readonly kind: 'tasks.unscheduled' };
+
+async function appendJobEvent(
+  tx: WriteTx<TasksScope>,
+  row: JobRow,
+  draft: JobEventDraft,
+): Promise<void> {
+  await tx.append({
+    kind: draft.kind,
+    subject: { type: JOB_SUBJECT_TYPE, id: row.job_id },
+    clear: 'clear' in draft ? draft.clear : {},
+  });
+}
+
+// The slot a wait timer waits for, which its payload carries.
+function readWaitSlotMs(due: Due): number {
+  const slotMs = due.payload['slotMs'];
+
+  invariant(typeof slotMs === 'number', `wait timer ${due.key} names no slot`);
+
+  return slotMs;
+}
+
+async function writeSkip(
+  tx: WriteTx<TasksScope>,
   timers: Timers,
   step: SlotStep & { readonly reason: SkipReason },
-): void {
-  const armed = writeNextTimer(tx, timers, { ...step.next, afterMs: step.slots.slot.scheduledFor });
-
-  appendJobEvent(tx, step.row, 'tasks.skipped', {
-    slotMs: step.slots.slot.scheduledFor,
-    missedCount: step.slots.missedCount,
-    reason: step.reason,
-    armed: { ...armed },
+): Promise<void> {
+  const armed = await writeNextTimer(tx, timers, {
+    ...step.next,
+    afterMs: step.slots.slot.scheduledFor,
   });
 
-  writeSpentEnd(tx, step.row, armed);
-}
-
-// A job with no slot left ends its idle task, so cleanup erases the task's transcript.
-function writeSpentEnd(tx: WriteTx, row: JobRow, armed: ArmedTimer): void {
-  if (armed.key !== null || readTaskRow(tx, row.task_id)?.state !== 'idle') {
-    return;
-  }
-
-  const open: TaskEndedOpen = { state: 'done' };
-
-  tx.append({
-    kind: 'tasks.ended',
-    subject: { type: TASK_SUBJECT_TYPE, id: row.task_id },
-    open: { ...open },
-    payload: {},
+  await appendJobEvent(tx, step.row, {
+    kind: 'tasks.skipped',
+    clear: {
+      slotMs: step.slots.slot.scheduledFor,
+      missedCount: step.slots.missedCount,
+      reason: step.reason,
+      armed: { ...armed },
+    },
   });
+
+  await writeSpentEnd(tx, step.row, armed);
 }
+
+const UNPRICED_RETRY: DueResult = {
+  kind: 'retry',
+  reason: 'the run has a dollar limit and the task model has no prices',
+};
 
 // A job's runs share one task, so a slot that comes due while a run works waits for that run to
-// end, as v1 ran the newest unread fire of a definition's task.
-function writeFire(tx: WriteTx, timers: Timers, step: SlotStep): void {
-  const task = readTaskRow(tx, step.row.task_id);
+// end, as v1 ran the newest unread fire of a definition's task. An unpriced dollar limit leaves the
+// slot due, so the timer tries again and the run opens metered once prices are set.
+async function writeFire(
+  tx: WriteTx<TasksScope>,
+  ports: JobDuePorts,
+  step: SlotStep,
+): Promise<DueResult> {
+  const task = await readTaskRow(tx, step.row.task_id);
 
   // The job's task ended outside the job, so the job can run no more.
-  if (task?.state !== 'running' && task?.state !== 'idle') {
-    tx.append({
-      kind: 'tasks.unscheduled',
-      subject: { type: JOB_SUBJECT_TYPE, id: step.row.job_id },
-      payload: {},
-    });
+  if (task === null || !['running', 'idle', 'limited'].includes(task.state)) {
+    await appendJobEvent(tx, step.row, { kind: 'tasks.unscheduled' });
 
-    return;
+    return DONE;
   }
 
-  const armed = writeNextTimer(tx, timers, { ...step.next, afterMs: step.slots.slot.scheduledFor });
+  const limits = await readJobRunLimits(tx, ports, step.row);
+
+  // The notice's key is the slot's, so each retry of the slot tells the main thread nothing new.
+  if (task.state === 'idle' && limits.kind === 'unpriced') {
+    await writeUnpricedNotice(tx, ports.deliver, step.row, {
+      slotMs: step.slots.slot.scheduledFor,
+      isSkipped: false,
+    });
+
+    return UNPRICED_RETRY;
+  }
+
+  const armed = await writeNextTimer(tx, ports.timers, {
+    ...step.next,
+    afterMs: step.slots.slot.scheduledFor,
+  });
 
   const slot = {
     slotMs: step.slots.slot.scheduledFor,
@@ -147,11 +249,18 @@ function writeFire(tx: WriteTx, timers: Timers, step: SlotStep): void {
     armed: { ...armed },
   };
 
-  if (task.state === 'running') {
-    appendJobEvent(tx, step.row, 'tasks.queued', slot);
+  if (task.state !== 'idle' || limits.kind !== 'limits') {
+    await appendJobEvent(tx, step.row, { kind: 'tasks.queued', clear: slot });
 
-    return;
+    return DONE;
   }
 
-  appendJobEvent(tx, step.row, 'tasks.fired', { ...slot, taskID: task.task_id });
+  await appendJobEvent(tx, step.row, {
+    kind: 'tasks.fired',
+    clear: { ...slot, taskID: task.task_id, limits: { ...limits.limits } },
+  });
+
+  await writeRunOpen(tx, { taskID: task.task_id, jobID: step.row.job_id });
+
+  return DONE;
 }

@@ -1,29 +1,63 @@
-import { forgetMessage } from './forget-message.ts';
-import { conversationSchema } from './messages/conversation-schema.ts';
-import { messagesProjection } from './messages/messages-projection.ts';
-import { postMessage } from './post-message.ts';
-import { readLastMessageAtMs } from './read-last-message-at-ms.ts';
-import { readMessages } from './read-messages.ts';
-import { receiveMessage } from './receive/receive-message.ts';
-import type { Conversation } from './types.ts';
+import { CONVERSATION_THREAD_ID } from './constants.ts';
+import { defineConversationKit } from './define-conversation-kit.ts';
+import { buildConversationThread } from './inbox/build-conversation-thread.ts';
+import { pickNoticeThread } from './inbox/pick-notice-thread.ts';
+import { readLastMessageAtMs } from './inbox/read-last-message-at-ms.ts';
+import { receiveMessage } from './inbox/receive-message.ts';
+import { buildMessagesProjection } from './messages/build-messages-projection.ts';
+import type { PageQuery } from './messages/read-message-page.ts';
+import { readMessagePage } from './messages/read-message-page.ts';
+import { buildForgetMessage } from './operations/build-forget-message.ts';
+import { buildPostMessage } from './operations/build-post-message.ts';
+import { buildReadMessages } from './operations/build-read-messages.ts';
+import type { Conversation, ConversationOptions, ReceivedItem } from './types.ts';
 
-export function conversation(): Conversation {
-  return {
-    name: 'conversation',
-    schema: conversationSchema,
-    projections: [messagesProjection],
+export function conversation(config: ConversationOptions = {}): Conversation {
+  const kit = defineConversationKit();
+
+  const receive = kit.port((tx, sender: string, item: ReceivedItem) =>
+    receiveMessage(tx, sender, item),
+  );
+
+  const readPage = kit.readPort((tx, query: PageQuery, leftOutSenders: readonly string[]) =>
+    readMessagePage(tx, query, leftOutSenders),
+  );
+
+  const feature = kit.feature({
     operations: {
-      'conversation.post': postMessage,
-      'conversation.read': readMessages,
-      'conversation.forget': forgetMessage,
+      'conversation.post': buildPostMessage(kit),
+      'conversation.read': buildReadMessages(kit, config.threadOnlySenders ?? []),
+      'conversation.forget': buildForgetMessage(kit),
     },
-    receiveFrom(sender) {
-      if (sender.trim() === '') {
-        throw new Error('receiveFrom needs the name of the sender it posts as');
-      }
+    projections: [buildMessagesProjection(kit)],
+  });
 
-      return (tx, item) => receiveMessage(tx, sender, item);
+  return {
+    feature,
+    deliverFrom(sender) {
+      refuseBlankSender(sender);
+
+      return (wired, item) => receive(wired, sender, item);
     },
-    readLastMessageAtMs,
+    threadInbox(sender) {
+      refuseBlankSender(sender);
+
+      return {
+        owns: (threadID) => threadID === CONVERSATION_THREAD_ID,
+        deliver: (wired, _threadID, item) => receive(wired, sender, item),
+      };
+    },
+    resolveNoticeThread: kit.readPort((_tx, notice) =>
+      Promise.resolve(pickNoticeThread(notice.cause)),
+    ),
+    readLastMessageAtMs: kit.readPort((tx, actorID: string) => readLastMessageAtMs(tx, actorID)),
+    thread: (capability, options = {}) =>
+      buildConversationThread(capability, { receive, readPage }, options),
   };
+}
+
+function refuseBlankSender(sender: string): void {
+  if (sender.trim() === '') {
+    throw new Error('a delivery port needs the name of the sender it posts as');
+  }
 }

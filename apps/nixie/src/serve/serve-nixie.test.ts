@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { APIHandler } from '@heynixie/api';
+import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
 
 function setupTest(hasWebDir = true) {
@@ -14,10 +14,9 @@ function setupTest(hasWebDir = true) {
   writeFileSync(join(webDir, 'assets', 'app.js'), 'console.log("client")');
   writeFileSync(join(folder, 'secret.txt'), 'outside the web folder');
 
-  const api: APIHandler = {
+  const api: Pick<HTTPTransport, 'answerRequest'> = {
     answerRequest: (request) =>
       Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
-    writeUpdate: () => {},
   };
 
   const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });

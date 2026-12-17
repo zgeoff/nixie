@@ -1,5 +1,6 @@
-import type { JsonObject, JsonValue } from '@heynixie/events';
+import type { JsonObject, JsonValue, Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
+import { v1RecordKinds } from '../source/v1-record-kinds.ts';
 import type { V1Record } from '../types.ts';
 import type { KeyState } from './collect-key-states.ts';
 
@@ -44,10 +45,17 @@ export function pickEventIDs(
 export interface HistoryInputs {
   readonly records: readonly V1Record[];
   readonly eventIDs: ReadonlyMap<number, string>;
+
+  // References a feature importer adds to a record's event, by v1 sequence.
+  readonly extraReferences: ReadonlyMap<number, readonly Reference[]>;
   readonly keyStates: ReadonlyMap<number, KeyState>;
   readonly opened: ReadonlyMap<number, OpenedRecord>;
   readonly actors: HistoryActors;
 }
+
+// A kind no supported v1 release registers keeps its place as inert history, with its v1 kind in
+// the clear part, so nothing replays it as a feature event.
+const unrecognisedKind = 'history.unrecognised';
 
 export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
   return inputs.records.map((record) => {
@@ -58,21 +66,23 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
       seq: record.sequence,
       atMs: record.recordedAtMs,
       actorID: pickActorID(record, inputs.actors),
-      kind: `history.${record.kind}`,
+      kind: v1RecordKinds.has(record.kind) ? `history.${record.kind}` : unrecognisedKind,
       subject:
         record.thread === null
-          ? { type: 'history', id: String(record.sequence) }
-          : { type: 'thread', id: record.thread },
-      references:
-        record.parent === null
+          ? { type: 'history.record', id: eventID }
+          : { type: 'history.thread', id: record.thread },
+      references: [
+        ...(record.parent === null
           ? []
           : [
               {
                 role: 'parent',
                 target: { type: 'event', id: getEventID(inputs.eventIDs, record.parent) },
               },
-            ],
-      open: buildOpenPart(record),
+            ]),
+        ...(inputs.extraReferences.get(record.sequence) ?? []),
+      ],
+      clear: buildClearPart(record),
     };
 
     const state =
@@ -99,12 +109,17 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
       return { ...base, content: { kind: 'erased', erasedAtMs: state.erasedAtMs } };
     }
 
-    if (state?.kind === 'discarded') {
-      return { ...base, content: { kind: 'erased', erasedAtMs: null } };
+    // The clear part says which, so no reader takes routine cleanup for lost data.
+    if (state?.kind === 'lost' || state?.kind === 'discarded') {
+      return {
+        ...base,
+        clear: buildClearPart(record, state.kind),
+        content: { kind: 'erased', erasedAtMs: null },
+      };
     }
 
     throw new Error(
-      `record ${String(record.sequence)} has no usable key; the source check must refuse it first`,
+      `record ${String(record.sequence)} has a contradicted key; the source check must refuse it first`,
     );
   });
 }
@@ -136,11 +151,12 @@ function pickActorID(record: V1Record, actors: HistoryActors): string {
 // Only structural v1 columns stay readable without the root key: IDs, hashes, versions and fixed
 // codes. v1's payload and decision columns can carry user text, such as a destination or a reason,
 // and its action hash is a plain hash of a tool's input that would confirm a guess.
-function buildOpenPart(record: V1Record): JsonObject {
+function buildClearPart(record: V1Record, keyGone?: 'lost' | 'discarded'): JsonObject {
   const v1: Record<string, JsonValue> = {
     sequence: record.sequence,
     kind: record.kind,
     snapshotHash: record.snapshotHash,
+    ...(keyGone === undefined ? {} : { keyGone }),
   };
 
   const optional: Record<string, string | null> = {

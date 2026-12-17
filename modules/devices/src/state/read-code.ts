@@ -1,25 +1,10 @@
-import type { WriteTx } from '@heynixie/core';
-import type { CodeRow } from '../types.ts';
-import { readColumns } from './read-columns.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import type { CodeRow, DeviceScope } from '../types.ts';
 
 export function readCode(
-  tx: WriteTx,
+  tx: ReadTx<DeviceScope>,
   key: 'code_id' | 'code_digest',
   value: string,
-): CodeRow | undefined {
-  const row = tx.get(`SELECT * FROM devices_codes WHERE ${key} = ?`, value);
-
-  if (row === undefined) {
-    return undefined;
-  }
-
-  const columns = readColumns(row);
-
-  return {
-    code_id: columns.text('code_id'),
-    code_digest: columns.text('code_digest'),
-    issued_by: columns.optionalText('issued_by'),
-    expires_at_ms: columns.integer('expires_at_ms'),
-    used_by: columns.optionalText('used_by'),
-  };
+): Promise<CodeRow | undefined> {
+  return tx.db.selectFrom('devices_codes').selectAll().where(key, '=', value).executeTakeFirst();
 }

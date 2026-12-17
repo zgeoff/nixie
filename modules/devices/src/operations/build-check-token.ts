@@ -1,33 +1,41 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { SESSION_SUBJECT_TYPE, USED_INTERVAL_MS } from '../constants.ts';
-import { parseCheckTokenInput } from '../inputs/parse-check-token-input.ts';
+import { done } from '@heynixie/kernel';
+import { z } from 'zod';
+import { READ_IMPACT, USED_INTERVAL_MS } from '../constants.ts';
+import { deviceInputs } from '../inputs/device-inputs.ts';
 import { digestToken } from '../secrets/digest-token.ts';
 import { isSessionLive } from '../state/is-session-live.ts';
 import { readSession } from '../state/read-session.ts';
-import type { CheckTokenInput, CheckedToken } from '../types.ts';
+import type { DeviceKit } from '../types.ts';
 
-// The session a request's token belongs to, while it is live. Records the session's use at most once
-// an hour.
-export function buildCheckToken(): Operation<CheckTokenInput, CheckedToken> {
-  return operation<CheckTokenInput, CheckedToken>({
-    parse: parseCheckTokenInput,
-    run(tx, input) {
-      const session = readSession(tx, 'token_digest', digestToken(tx, input.token));
+const output = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('live'), sessionID: z.string(), isUseDue: z.boolean() }),
+  z.object({ kind: z.literal('refused') }),
+]);
+
+// The session a request's token belongs to, while it is live. It writes nothing, so a check stays a
+// routine read; isUseDue says an hour has passed since the session's recorded use.
+export function buildCheckToken(kit: DeviceKit) {
+  return kit.operation({
+    description:
+      'Answers which live session a token belongs to, or refused, and whether its use is due to be recorded.',
+    input: deviceInputs.checkToken,
+    content: ['token'],
+    output,
+    secret: { input: ['token'] },
+    impact: () => READ_IMPACT,
+    describe: () => ({ sentence: "Check a device's session token", fields: [] }),
+    apply: async (tx, input) => {
+      const session = await readSession(tx, 'token_digest', digestToken(tx, input.token));
 
       if (session === undefined || !isSessionLive(session, tx.nowMs)) {
-        return { kind: 'refused' };
+        return done({ kind: 'refused' as const });
       }
 
-      if (tx.nowMs - session.last_used_at_ms >= USED_INTERVAL_MS) {
-        tx.append({
-          kind: 'devices.used',
-          subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
-          payload: {},
-        });
-      }
-
-      return { kind: 'live', sessionID: session.session_id };
+      return done({
+        kind: 'live' as const,
+        sessionID: session.session_id,
+        isUseDue: tx.nowMs - session.last_used_at_ms >= USED_INTERVAL_MS,
+      });
     },
   });
 }

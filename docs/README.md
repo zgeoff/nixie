@@ -2,8 +2,12 @@
 
 ## Architecture
 
+- [Features and operations](architecture/features.md): the layers, what an operation declares, and a
+  feature from its definition to the tool the model sees.
 - [Code layout](architecture/code-layout.md): the workspace folders, the package tags and the checks
   that hold each boundary.
+- [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
+  imported history.
 
 ## Decisions
 
@@ -47,7 +51,7 @@ links the architecture docs of that time at the last commit that held them.
 - [0070: A distribution chooses the tools the model sees](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [0071: A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)
 - [0072: Forget is narrow; retire is the everyday act](decisions/0072-forget-is-narrow.md)
-- [0073: Search sits beside events and uses derived attachments sealed under the source key](decisions/0073-search-sits-beside-events.md)
+- [0073: Search is shared, and each feature owns its derived attachments](decisions/0073-search-sits-beside-events.md)
 - [0074: Short IDs are global, minted by the kernel](decisions/0074-short-ids-are-global.md)
 - [0075: v2 is unaware of v1; a one-time import carries history and converts definitions](decisions/0075-v2-is-unaware-of-v1.md)
 - [0076: Settings and secrets are two feature-scoped stores; secrets leave only in a bound fetch](decisions/0076-settings-and-secrets-are-two-stores.md)

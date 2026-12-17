@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
-import type { ProviderEvent } from '../types.ts';
+import type { ModelEvent } from '../types.ts';
 import { inProcessModelProvider } from './in-process-model-provider.ts';
 
 function setupTest(answers: readonly ScriptedAnswer[]) {
@@ -22,8 +22,8 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     send: scripted.send,
   });
 
-  const readEvents = async (): Promise<ProviderEvent[]> => {
-    const events: ProviderEvent[] = [];
+  const readEvents = async (): Promise<ModelEvent[]> => {
+    const events: ModelEvent[] = [];
 
     const request = {
       cacheKey: 'thread-garden',
@@ -84,7 +84,7 @@ test('it turns an error the guest throws into one failed event', async () => {
     send: ctx.scripted.send,
   });
 
-  const events: ProviderEvent[] = [];
+  const events: ModelEvent[] = [];
 
   for await (const event of provider.stream(
     { cacheKey: 'k', system: '', tools: [], messages: [] },

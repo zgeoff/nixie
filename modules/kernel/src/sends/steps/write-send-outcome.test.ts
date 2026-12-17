@@ -1,0 +1,323 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { done } from '../../authoring/done.ts';
+import { SendRefusedError } from '../../authoring/send-refused-error.ts';
+import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { startTestHost } from '../../test-utils/start-test-host.ts';
+
+async function setupTest() {
+  const delivered = Promise.withResolvers<undefined>();
+
+  const kit = defineFeature<object>()({
+    name: 'post',
+    subjects: { board: { shortIDPrefix: 'b' } },
+    migrations: [],
+  });
+
+  const deliver = kit.operation({
+    description: 'Posts a private note to the test service.',
+    input: z.object({ text: z.string(), boardEventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
+    sources: (_output, reads) => reads,
+    isPrivate: () => true,
+    apply: async (tx, input) => {
+      await tx.readPayload(input.boardEventID);
+
+      tx.send({ text: input.text });
+
+      return done(null);
+    },
+    send: {
+      intent: z.object({ text: z.string() }),
+      retry: { kind: 'with-key', windowMs: 60_000 },
+      attempt: async () => {
+        await delivered.promise;
+
+        return null;
+      },
+      record: () => Promise.resolve(),
+    },
+  });
+
+  // The service refuses for good, and its refusal quotes the service's own words.
+  const refuse = kit.operation({
+    description: 'Posts a note the test service refuses.',
+    input: z.object({ text: z.string(), refusal: z.string(), boardEventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
+    sources: (_output, reads) => reads,
+    apply: async (tx, input) => {
+      await tx.readPayload(input.boardEventID);
+
+      tx.send({ refusal: input.refusal });
+
+      return done(null);
+    },
+    send: {
+      intent: z.object({ refusal: z.string() }),
+      retry: { kind: 'with-key', windowMs: 60_000 },
+      attempt: (intent) => Promise.reject(new SendRefusedError(intent.refusal)),
+      record: () => Promise.resolve(),
+    },
+  });
+
+  const attemptStarted = Promise.withResolvers<undefined>();
+  const answer = Promise.withResolvers<() => Promise<unknown>>();
+
+  // The attempt waits for the test's answer, so a test can forget while it is out.
+  const hold = kit.operation({
+    description: 'Posts a note to a test service that answers when the test says.',
+    input: z.object({ boardEventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Post a note.', fields: [] }),
+    sources: (_output, reads) => reads,
+    apply: async (tx, input) => {
+      await tx.readPayload(input.boardEventID);
+
+      tx.send({ board: input.boardEventID });
+
+      return done(null);
+    },
+    send: {
+      intent: z.object({ board: z.string() }),
+      retry: { kind: 'with-key', windowMs: 60_000 },
+      attempt: async () => {
+        attemptStarted.resolve(undefined);
+
+        const reply = await answer.promise;
+
+        return reply();
+      },
+      record: () => Promise.resolve(),
+    },
+  });
+
+  const post = kit.feature({
+    operations: { 'post.deliver': deliver, 'post.refuse': refuse, 'post.hold': hold },
+    projections: [
+      kit.projection({
+        name: 'boards',
+        version: '1',
+        kinds: ['post.board-opened'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const testHost = await startTestHost({ features: [post] });
+
+  return {
+    ...testHost,
+    deliver: () => {
+      delivered.resolve(undefined);
+    },
+    openBoard: () =>
+      testHost.write(post, (tx) =>
+        tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board'), payload: {} }),
+      ),
+    post: (text: string, boardEventID: string, waitForOutcomeMs: number) =>
+      testHost.capability().act('post.deliver', { text, boardEventID }, { waitForOutcomeMs }),
+    refuse: (text: string, refusal: string, boardEventID: string) =>
+      testHost
+        .capability()
+        .act('post.refuse', { text, refusal, boardEventID }, { waitForOutcomeMs: 5000 }),
+    holdLate: async (boardEventID: string) => {
+      const sending = await testHost.capability().act('post.hold', { boardEventID });
+
+      invariant(
+        sending.kind === 'sending',
+        `a send with no wait answers sending, got ${sending.kind}`,
+      );
+
+      await attemptStarted.promise;
+
+      return sending.actionID;
+    },
+    answerAttempt: (reply: () => Promise<unknown>) => {
+      answer.resolve(reply);
+    },
+    settlesAgain: (actionID: string) =>
+      waitFor(async () => {
+        const payloads = await testHost.readActionPayloads(actionID);
+
+        expect(payloads.settled).toMatchObject({
+          kind: 'present',
+          payload: { result: { kind: 'sent' } },
+        });
+      }),
+    forgetBoard: (boardID: string) =>
+      testHost.write(post, (tx) => tx.forget({ type: 'post.board', id: boardID })),
+    readOutcomePayloads: () => testHost.readKindPayloads('kernel.send-outcome'),
+    readTextsInFile: (texts: readonly string[]) => {
+      const bytes = new TextDecoder('latin1').decode(testHost.store.readBytes());
+
+      return texts.filter((text) => bytes.includes(text));
+    },
+    readSettledAfterRestart: async (actionID: string) => {
+      const restarted = await testHost.restart();
+      const payloads = await restarted.readActionPayloads(actionID);
+
+      return payloads.settled;
+    },
+    settlesAsSent: (actionID: string) =>
+      waitFor(async () => {
+        const payloads = await testHost.readActionPayloads(actionID);
+
+        expect(payloads.settled).toMatchObject({ payload: { result: { kind: 'sent' } } });
+      }),
+  };
+}
+
+test('it keeps the sources and privacy of a send that answers within the wait', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  ctx.deliver();
+
+  const result = await ctx.post('north', board.eventID, 5000);
+
+  expect(result).toStrictEqual({
+    kind: 'sent',
+    actionID: expect.any(String),
+    value: null,
+    outcome: { kind: 'done', sent: null, confirmedBy: null },
+    sources: [board.subject],
+    isPrivate: true,
+  });
+});
+
+test('it keeps the sources and privacy of a late outcome across a restart', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const sending = await ctx.post('north', board.eventID, 0);
+
+  invariant(sending.kind === 'sending', `a send with no wait answers sending, got ${sending.kind}`);
+
+  ctx.deliver();
+
+  await ctx.settlesAsSent(sending.actionID);
+
+  const settled = await ctx.readSettledAfterRestart(sending.actionID);
+
+  expect(settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'sent',
+        actionID: sending.actionID,
+        value: null,
+        outcome: { kind: 'done', sent: null, confirmedBy: null },
+        sources: [{ type: 'post.board', id: board.subject.id }],
+        isPrivate: true,
+      },
+    },
+  });
+});
+
+test('it gives the caller the reason a send failed', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const result = await ctx.refuse('south', 'the service says the bed is flooded', board.eventID);
+
+  expect(result).toStrictEqual({
+    kind: 'sent',
+    actionID: expect.any(String),
+    value: null,
+    outcome: { kind: 'failed', reason: 'the service says the bed is flooded' },
+    sources: [board.subject],
+  });
+});
+
+test('it keeps the reason a send failed out of the database file', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  await ctx.refuse('south', 'the service says marker-refusal-7301', board.eventID);
+
+  expect(ctx.readTextsInFile(['marker-refusal-7301', 'kernel.send-outcome'])).toStrictEqual([
+    'kernel.send-outcome',
+  ]);
+});
+
+test('it erases the outcome of a send with the action a forget erases', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  await ctx.refuse('west', 'the service says no', board.eventID);
+  await ctx.forgetBoard(board.subject.id);
+
+  const outcomes = await ctx.readOutcomePayloads();
+
+  expect(outcomes).toStrictEqual([{ kind: 'erased', erasedAtMs: expect.any(Number) }]);
+});
+
+test('it records a send that fails after a forget erased its action, with none of its words', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  await ctx.forgetBoard(board.subject.id);
+
+  ctx.answerAttempt(() =>
+    Promise.reject(new SendRefusedError('the service refused marker-late-6620')),
+  );
+
+  await ctx.settlesAgain(actionID);
+  await ctx.runWorker('kernel.due');
+
+  const reason = 'The reason was erased with the action.';
+
+  const outcomes = await ctx.readOutcomePayloads();
+  const payloads = await ctx.readActionPayloads(actionID);
+
+  expect({
+    outcomes,
+    settled: payloads.settled,
+    notices: ctx.notices.map((notice) => notice.result),
+  }).toStrictEqual({
+    outcomes: [{ kind: 'present', payload: { reason } }],
+    settled: {
+      kind: 'present',
+      payload: {
+        result: { kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } },
+      },
+    },
+    notices: [{ kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } }],
+  });
+});
+
+test('it records a send that lands after a forget erased its action, without the service reply', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  await ctx.forgetBoard(board.subject.id);
+
+  ctx.answerAttempt(() => Promise.resolve({ receipt: 'marker-receipt-6621' }));
+
+  await ctx.settlesAgain(actionID);
+
+  const outcome = { kind: 'done', sent: null, confirmedBy: null };
+
+  const outcomes = await ctx.readOutcomePayloads();
+  const payloads = await ctx.readActionPayloads(actionID);
+
+  expect({
+    outcomes,
+    settled: payloads.settled,
+  }).toStrictEqual({
+    outcomes: [{ kind: 'present', payload: { sent: null } }],
+    settled: {
+      kind: 'present',
+      payload: { result: { kind: 'sent', actionID, value: null, outcome } },
+    },
+  });
+});

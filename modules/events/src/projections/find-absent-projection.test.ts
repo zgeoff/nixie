@@ -17,9 +17,9 @@ test.each([
     ...entry,
     version: '1',
     kinds: ['notes.written'],
-    reset: () => {},
-    apply: () => {},
-    forget: () => {},
+    reset: () => Promise.resolve(),
+    apply: () => Promise.resolve(),
+    forget: () => Promise.resolve(),
   }));
 
   expect(findAbsentProjection(ledger, projections, kinds)).toStrictEqual(expected);

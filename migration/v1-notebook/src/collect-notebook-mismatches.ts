@@ -7,8 +7,9 @@ export interface StagedNoteEvent {
   readonly atMs: number;
   readonly actorID: string;
   readonly origin: string;
+  readonly shortID: string | null;
   readonly references: unknown;
-  readonly open: unknown;
+  readonly clear: unknown;
 
   // null once erased
   readonly payload: unknown;
@@ -24,16 +25,18 @@ export function collectNotebookMismatches(
   const noteIDs = [...new Set(expected.map((record) => record.subject.id))];
 
   for (const noteID of noteIDs) {
-    const wanted = expected
-      .filter((record) => record.subject.id === noteID)
-      .map((record) => formatEvent(toStagedShape(record)));
+    const records = expected.filter((record) => record.subject.id === noteID);
 
-    const found = (staged.get(noteID) ?? []).map((event) => formatEvent(event));
+    // Every envelope of a subject carries the short ID its first event gave it.
+    const shortID = records.find((record) => record.shortID !== undefined)?.shortID ?? null;
+    const wanted = records.map((record) => toStagedShape(record, shortID));
+    const found = staged.get(noteID) ?? [];
+    const differing = collectDifferingFields(wanted, found);
 
-    if (wanted.join('\n') !== found.join('\n')) {
+    if (differing !== null) {
       mismatches.push({
         what: `note ${noteID}`,
-        detail: `the staged log holds [${found.length} events] that differ from the ${wanted.length} the v1 notebook needs`,
+        detail: `the staged log holds ${found.length} events where the v1 notebook needs ${wanted.length}; event ${differing.position} differs in ${differing.fields.join(', ')}`,
       });
     }
   }
@@ -41,26 +44,52 @@ export function collectNotebookMismatches(
   return mismatches;
 }
 
-function formatEvent(event: StagedNoteEvent): string {
-  return JSON.stringify([
-    event.kind,
-    event.atMs,
-    event.actorID,
-    event.origin,
-    event.references,
-    event.open,
-    event.payload,
-  ]);
-}
-
-function toStagedShape(record: ImportRecord): StagedNoteEvent {
+function toStagedShape(record: ImportRecord, shortID: string | null): StagedNoteEvent {
   return {
     kind: record.kind,
     atMs: record.atMs,
     actorID: record.actorID,
     origin: 'imported',
+    shortID,
     references: record.references ?? [],
-    open: record.open ?? null,
+    clear: record.clear ?? {},
     payload: record.content.kind === 'present' ? record.content.payload : null,
   };
+}
+
+const COMPARED_FIELDS = [
+  'kind',
+  'atMs',
+  'actorID',
+  'origin',
+  'shortID',
+  'references',
+  'clear',
+  'payload',
+] as const;
+
+// The first event, counted from 1, whose fields differ, and the names of those fields. It names no
+// value, so a report never shows a note's words.
+function collectDifferingFields(
+  wanted: readonly StagedNoteEvent[],
+  found: readonly StagedNoteEvent[],
+): { readonly position: number; readonly fields: readonly string[] } | null {
+  for (let index = 0; index < Math.max(wanted.length, found.length); index += 1) {
+    const left = wanted[index];
+    const right = found[index];
+
+    if (left === undefined || right === undefined) {
+      return { position: index + 1, fields: ['presence'] };
+    }
+
+    const fields = COMPARED_FIELDS.filter(
+      (field) => JSON.stringify(left[field]) !== JSON.stringify(right[field]),
+    );
+
+    if (fields.length > 0) {
+      return { position: index + 1, fields };
+    }
+  }
+
+  return null;
 }

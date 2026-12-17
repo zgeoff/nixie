@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ModelMessage } from '../types.ts';
+import type { ModelMessage } from '@heynixie/agent';
 import { buildFittedMessages } from './build-fitted-messages.ts';
 
 function setupTest() {
@@ -63,7 +63,7 @@ test('it drops the oldest messages first and opens on a user message', () => {
 test('it keeps the previous summary whole and fits the messages after it', () => {
   const summary: ModelMessage = {
     role: 'user',
-    text: `The transcript was shortened. This is the summary you wrote of it:\n\n${'s'.repeat(40)}`,
+    text: `<system-message type="summary" id="a1b2c3d4e5f6" at="Thu 1 Jan, 00:00, UTC">\n${'s'.repeat(4)}\n</system-message id="a1b2c3d4e5f6">`,
   };
 
   const fitted = buildFittedMessages(

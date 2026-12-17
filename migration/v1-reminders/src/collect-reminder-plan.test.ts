@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { collectReminderPlan } from './collect-reminder-plan';
-import { buildV1ReminderSource } from './test-utils/build-v1-reminder-source';
-import type { V1ReminderSource } from './types';
+import { collectReminderPlan } from './collect-reminder-plan.ts';
+import { buildV1ReminderSource } from './test-utils/build-v1-reminder-source.ts';
+import type { V1ReminderSource } from './types.ts';
 
 test('it imports an armed one-time reminder as pending at its original due time', () => {
   const source = buildV1ReminderSource([
@@ -25,7 +25,7 @@ test('it imports an armed one-time reminder as pending at its original due time'
         text: 'Water the ferns',
         setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
         setSequence: 1,
-        isSetByOwner: true,
+        setBy: 'assistant',
         updateSequence: null,
         dueAtMs: Date.parse('2027-01-02T09:00:00.000Z'),
         occurrence: { kind: 'pending', isOverdue: false },
@@ -121,7 +121,6 @@ test.each([
       kind: 'cancelled',
       cancelledAtMs: Date.parse('2026-12-15T00:00:01.000Z'),
       cancelSequence: 2,
-      isCancelledByOwner: true,
     },
   ],
 ] as const)('it imports a %s one-time reminder as spent', (after, occurrence) => {
@@ -248,7 +247,7 @@ test('it refuses a reminder whose row lags its newest reminder.updated record', 
     sequence: 2,
     recorded_at: Date.parse('2026-12-15T01:00:00.000Z'),
     kind: 'reminder.updated',
-    content_source: 'owner',
+    content_source: null,
     payload: JSON.stringify({
       reminderID: '00000000-0000-4000-8000-000000000009',
       shortID: 'aa9',
@@ -308,7 +307,7 @@ test('it imports the version and due time of the newest reminder.updated record'
         sequence: 2,
         recorded_at: 5,
         kind: 'reminder.updated',
-        content_source: 'owner',
+        content_source: null,
         payload: JSON.stringify({
           reminderID: '00000000-0000-4000-8000-000000000010',
           shortID: 'ab1',
@@ -394,6 +393,33 @@ test('it refuses an active repeating reminder and leaves out a cancelled one', (
   });
 });
 
+test('it refuses a reminder whose v1 origin names no setter, before any guess at who set it', () => {
+  const source = buildV1ReminderSource([
+    {
+      reminderID: '00000000-0000-4000-8000-0000000000f1',
+      shortID: 'og1',
+      name: 'Water the ferns',
+      note: '',
+      at: '2027-01-02T09:00:00.000Z',
+      setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+      after: 'nothing',
+    },
+  ]);
+
+  const [row] = source.reminders;
+
+  invariant(row !== undefined, 'the source holds the reminder row');
+
+  const unknownOrigin = { ...source, reminders: [{ ...row, origin: 'garden' }] };
+
+  expect(collectReminderPlan(unknownOrigin)).toMatchObject({
+    reminders: [],
+    refusals: [
+      { code: 'reminder-state-inconsistent', detail: expect.stringContaining('"garden"') },
+    ],
+  });
+});
+
 test('it refuses a pending reminder whose text v1 no longer stores', () => {
   const pending = buildV1ReminderSource([
     {
@@ -418,13 +444,22 @@ test('it refuses reminder moves that v1 has not finished', () => {
   ]);
 });
 
-test('it refuses an armed conversation wake, leaves armed task schedules to the tasks importer, and counts withdrawn ones, other keys and cursors', () => {
+test('it refuses an armed conversation wake, counts a withdrawn one, other keys and cursors, and leaves every task trigger and task key to the tasks importer', () => {
   const source = buildV1ReminderSource([], {
     definitions: [
       {
         definition_id: 'weekly-review',
         source_id: 'schedule',
         definition_hash: 'h1',
+        target: 'conversation',
+        trigger: '{}',
+        hold_slot: null,
+        hold_until: null,
+      },
+      {
+        definition_id: 'old-review',
+        source_id: 'schedule',
+        definition_hash: null,
         target: 'conversation',
         trigger: '{}',
         hold_slot: null,
@@ -453,6 +488,7 @@ test('it refuses an armed conversation wake, leaves armed task schedules to the 
       { source_key: 'schedule\nold-digest|2026-01-01T09:00', sequence: 1 },
       { source_key: 'mail\nmsg-1', sequence: 2 },
       { source_key: 'schedule\nreminder:gone|2026-01-01T09:00:00.000Z', sequence: 3 },
+      { source_key: 'schedule\nretired-job|2026-01-01T09:00', sequence: 4 },
     ],
     sourcesCount: 1,
   });
@@ -463,17 +499,13 @@ test('it refuses an armed conversation wake, leaves armed task schedules to the 
     excluded: [
       {
         table: 'trigger_definitions',
-        reason: "an armed task trigger; the tasks importer imports it as its task's job",
-        rows: 1,
-      },
-      {
-        table: 'trigger_definitions',
-        reason: 'a withdrawn task trigger that can never fire',
+        reason: 'a withdrawn conversation wake that can never fire',
         rows: 1,
       },
       {
         table: 'trigger_keys',
-        reason: 'the fire key of a task or mail trigger; its records stay in imported history',
+        reason:
+          'the fire key of a mail trigger, or of a trigger v1 no longer holds; its records stay in imported history',
         rows: 2,
       },
       {

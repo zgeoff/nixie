@@ -50,14 +50,13 @@ test('it gives the next Friday slot of a weekly schedule in the zone', () => {
 
   const fire = pickNextFire(
     'water-the-tomatoes',
-    ctx.buildSchedule({ every: 'week', on: 'fri', at: '08:00' }),
+    ctx.buildSchedule({ repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] } }),
     1_804_194_000_000,
     'Australia/Sydney',
   );
 
   expect(fire).toStrictEqual({
     scheduledFor: 1_804_798_800_000,
-    until: null,
     dedupeKey: 'water-the-tomatoes|2027-03-12T08:00',
   });
 });
@@ -66,7 +65,7 @@ test('it fires once per local day across a spring gap that skips the slot', () =
   const ctx = setupTest();
 
   const fires = ctx.readFires(
-    ctx.buildSchedule({ every: 'day', at: '02:30' }),
+    ctx.buildSchedule({ repeat: { frequency: 'daily', at: ['02:30'] } }),
     Date.parse('2026-10-02T00:00:00Z'),
     'Australia/Sydney',
     4,
@@ -96,7 +95,7 @@ test('it fires once per local day across an autumn repeat, at the first of the 2
   const ctx = setupTest();
 
   const fires = ctx.readFires(
-    ctx.buildSchedule({ every: 'day', at: '02:30' }),
+    ctx.buildSchedule({ repeat: { frequency: 'daily', at: ['02:30'] } }),
     Date.parse('2026-04-03T00:00:00Z'),
     'Australia/Sydney',
     3,
@@ -122,7 +121,7 @@ test('it fires 25 times on the day the clock goes back for an hour schedule', ()
   const ctx = setupTest();
 
   const count = ctx.countFiresBetween(
-    ctx.buildSchedule({ every: 'hour' }),
+    ctx.buildSchedule({ repeat: { frequency: 'hourly' } }),
     Date.parse('2026-04-04T13:00:00Z'),
     Date.parse('2026-04-05T14:00:00Z'),
     'Australia/Sydney',
@@ -135,7 +134,7 @@ test('it fires 23 times on the day the clock goes forward for an hour schedule',
   const ctx = setupTest();
 
   const count = ctx.countFiresBetween(
-    ctx.buildSchedule({ every: 'hour' }),
+    ctx.buildSchedule({ repeat: { frequency: 'hourly' } }),
     Date.parse('2026-10-03T14:00:00Z'),
     Date.parse('2026-10-04T13:00:00Z'),
     'Australia/Sydney',
@@ -149,7 +148,7 @@ test('it fires an hour schedule on the half hour of a zone with a half-hour offs
 
   const fire = pickNextFire(
     'water-the-tomatoes',
-    ctx.buildSchedule({ every: 'hour' }),
+    ctx.buildSchedule({ repeat: { frequency: 'hourly' } }),
     Date.parse('2027-03-09T03:00:00Z'),
     'Asia/Kolkata',
   );
@@ -159,7 +158,7 @@ test('it fires an hour schedule on the half hour of a zone with a half-hour offs
 
 test('it fires once per local date when the zone changes between fires', () => {
   const ctx = setupTest();
-  const trigger = ctx.buildSchedule({ every: 'day', at: '08:00' });
+  const trigger = ctx.buildSchedule({ repeat: { frequency: 'daily', at: ['08:00'] } });
 
   const taken = new Set<string>();
 
@@ -187,40 +186,6 @@ test('it fires once per local date when the zone changes between fires', () => {
   ]);
 });
 
-test('it gives window.from and window.until for a window that ends the next day', () => {
-  const ctx = setupTest();
-
-  const fire = pickNextFire(
-    'water-the-tomatoes',
-    ctx.buildSchedule({
-      every: 'day',
-      window: { from: '22:00', until: '02:00' },
-      idleMinutes: 30,
-    }),
-    Date.parse('2027-03-10T00:00:00Z'),
-    'Australia/Sydney',
-  );
-
-  expect(fire).toStrictEqual({
-    scheduledFor: Date.parse('2027-03-10T11:00:00Z'),
-    until: Date.parse('2027-03-10T15:00:00Z'),
-    dedupeKey: 'water-the-tomatoes|2027-03-10T22:00',
-  });
-});
-
-test('it gives window.until on the same day for a window that ends that day', () => {
-  const ctx = setupTest();
-
-  const fire = pickNextFire(
-    'water-the-tomatoes',
-    ctx.buildSchedule({ every: 'day', window: { from: '07:00', until: '09:00' } }),
-    Date.parse('2027-03-10T00:00:00Z'),
-    'Australia/Sydney',
-  );
-
-  expect(fire?.until).toBe(Date.parse('2027-03-10T22:00:00Z'));
-});
-
 test.each([0, Date.parse('2030-01-01T00:00:00Z')])(
   'it gives the instant of an at trigger for the watermark %p',
   (afterMs) => {
@@ -233,35 +198,17 @@ test.each([0, Date.parse('2030-01-01T00:00:00Z')])(
 
     expect(fire).toStrictEqual({
       scheduledFor: Date.parse('2027-03-09T03:00:00Z'),
-      until: null,
       dedupeKey: 'dentist|2027-03-09T03:00:00.000Z',
     });
   },
 );
-
-test.each([
-  [0, 2_700_000],
-  [2_700_000, 5_400_000],
-  [10_000_000, 10_800_000],
-])('it fires a 45-minute schedule after the watermark %p at %p', (afterMs, expected) => {
-  const ctx = setupTest();
-
-  const fire = pickNextFire(
-    'water-the-tomatoes',
-    ctx.buildSchedule({ every: { minutes: 45 } }),
-    afterMs,
-    'Australia/Sydney',
-  );
-
-  expect(fire?.scheduledFor).toBe(expected);
-});
 
 test('it keys a minutes fire by its UTC instant', () => {
   const ctx = setupTest();
 
   const fire = pickNextFire(
     'water-the-tomatoes',
-    ctx.buildSchedule({ every: { minutes: 5 } }),
+    ctx.buildSchedule({ repeat: { frequency: 'minutely', interval: 5 } }),
     Date.parse('2027-03-09T03:02:00Z'),
     'Australia/Sydney',
   );

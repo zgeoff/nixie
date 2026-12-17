@@ -1,10 +1,10 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
 import type {
+  ModelMessage,
+  ModelRequest,
   ProviderCredential,
-  ProviderMessage,
   ProviderProfile,
-  ProviderRequest,
-  ToolDeclaration,
+  ToolSpec,
 } from '../types.ts';
 import { isJsonObject } from './is-json-object.ts';
 import { isRequestNumber } from './is-request-number.ts';
@@ -99,7 +99,7 @@ function parseCredential(value: unknown): ProviderCredential | null {
     : null;
 }
 
-function parseBody(value: unknown): ProviderRequest | null {
+function parseBody(value: unknown): ModelRequest | null {
   if (!isRecord(value) || !Array.isArray(value['tools']) || !Array.isArray(value['messages'])) {
     return null;
   }
@@ -123,7 +123,7 @@ function parseBody(value: unknown): ProviderRequest | null {
   return { cacheKey, system, tools, messages };
 }
 
-function parseTool(value: unknown): ToolDeclaration | null {
+function parseTool(value: unknown): ToolSpec | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -137,7 +137,7 @@ function parseTool(value: unknown): ToolDeclaration | null {
     : null;
 }
 
-function parseMessage(value: unknown): ProviderMessage | null {
+function parseMessage(value: unknown): ModelMessage | null {
   if (!isRecord(value)) {
     return null;
   }

@@ -1,6 +1,13 @@
-import type { Labels } from '@heynixie/memory';
+import { match } from 'ts-pattern';
 import { parseQuoteEvidence } from '../plan/parse-quote-evidence.ts';
-import type { OpenSealed, Opened, V1MemoryRows, V1VersionRow, VersionText } from '../types.ts';
+import type {
+  Labels,
+  OpenSealed,
+  Opened,
+  V1MemoryRows,
+  V1VersionRow,
+  VersionText,
+} from '../types.ts';
 import { pickValueKey } from './pick-value-key.ts';
 import type { ValueKey } from './pick-value-key.ts';
 
@@ -9,8 +16,8 @@ interface OpenedValues {
   readonly labelValues: ReadonlyMap<number, Opened<Labels>>;
 }
 
-// Opens each version's text and quotes and each label revision, the way v1 read them. A value v1
-// meant removed reads removed. A key that is gone or does not open the value reads unreadable.
+// Opens each version's text and quotes and each label revision, the way v1 read them, and says
+// why a value that does not open is gone, or that its key does not open it.
 export async function readOpenedValues(
   rows: V1MemoryRows,
   openSealed: OpenSealed,
@@ -119,17 +126,24 @@ async function readSealedJSON(
   }
 
   if (key.isRemoved) {
-    return { kind: 'removed' };
+    return { kind: 'purged' };
   }
 
   const opened = await openSealed(key.keyID, Uint8Array.fromBase64(sealed), additionalData);
 
-  if (opened.kind !== 'open') {
-    return { kind: 'unreadable' };
-  }
+  return match(opened)
+    .returnType<Opened<unknown>>()
+    .with({ kind: 'open' }, (open) => parseSealedJSON(open.bytes))
+    .with({ kind: 'missing' }, () => ({ kind: 'forgotten' }))
+    .with({ kind: 'discarded' }, () => ({ kind: 'discarded' }))
+    .with({ kind: 'lost' }, { kind: 'absent' }, () => ({ kind: 'lost' }))
+    .with({ kind: 'unreadable' }, () => ({ kind: 'unreadable' }))
+    .exhaustive();
+}
 
+function parseSealedJSON(bytes: Uint8Array): Opened<unknown> {
   try {
-    return { kind: 'open', value: JSON.parse(new TextDecoder().decode(opened.bytes)) };
+    return { kind: 'open', value: JSON.parse(new TextDecoder().decode(bytes)) };
   } catch {
     return { kind: 'unreadable' };
   }

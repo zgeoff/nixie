@@ -1,0 +1,335 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import type { WriteTransaction } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
+import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { openEventLog } from '../open-event-log.ts';
+import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
+import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
+import { seedDamagedPayload } from '../test-utils/index.ts';
+import type { AppendDraft, MemoryProjection } from '../types.ts';
+
+async function setupTest() {
+  const rootKey = crypto.getRandomValues(new Uint8Array(32));
+  const hookErrors: unknown[] = [];
+
+  const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER], {
+    onCommitHookError: (error) => {
+      hookErrors.push(error);
+    },
+  });
+
+  onTestFinished(() => {
+    expect(hookErrors).toStrictEqual([]);
+  });
+
+  const seen: string[] = [];
+
+  const recorder: MemoryProjection = {
+    name: 'recorder',
+    kinds: ['notes.written'],
+    apply: (event) => {
+      seen.push(`load ${event.eventID} ${JSON.stringify(event.data)}`);
+    },
+    forget: (event) => {
+      seen.push(`forget ${event.eventID}`);
+    },
+  };
+
+  const log = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [recorder],
+  });
+
+  await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+
+  const pairSeen: string[] = [];
+
+  const fragile: MemoryProjection = {
+    name: 'fragile',
+    kinds: ['notes.written'],
+    apply: (event) => {
+      if (event.data['text'] === 'unloadable') {
+        throw new Error(`fragile cannot load ${event.eventID}`);
+      }
+    },
+    forget: () => {},
+  };
+
+  const steady: MemoryProjection = {
+    name: 'steady',
+    kinds: ['notes.written', 'events.erased'],
+    apply: (event) => {
+      pairSeen.push(`steady load ${event.kind} ${event.subject.id}`);
+    },
+    forget: (event) => {
+      pairSeen.push(`steady forget ${event.kind} ${event.subject.id}`);
+    },
+  };
+
+  const pairLog = openEventLog({
+    keyRing: openLocalKeyRing(rootKey),
+    ids: { uuid: () => crypto.randomUUID() },
+    projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection('1')])],
+    inMemory: [fragile, steady],
+  });
+
+  return {
+    store,
+    log,
+    seen,
+    pairLog,
+    pairSeen,
+    buildNote: (eventID: string, text: string): AppendDraft => ({
+      eventID,
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: eventID },
+      payload: { text },
+    }),
+    write: <T>(work: (tx: WriteTransaction) => Promise<T>) => store.withWriteTransaction(work),
+    takeHookErrors: () => hookErrors.splice(0),
+  };
+}
+
+test('it replays committed events into a memory projection once, after the replay commits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, ctx.buildNote('e-1', 'first'));
+    await ctx.log.append(tx, ctx.buildNote('e-2', 'second'));
+    await ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 });
+  });
+
+  const replay = await ctx.write(async (tx) => {
+    const result = await ctx.log.replayInMemory(tx);
+
+    return { result, seenInside: [...ctx.seen] };
+  });
+
+  expect({ replay, seen: ctx.seen }).toStrictEqual({
+    replay: { result: { kind: 'replayed', events: 2 }, seenInside: [] },
+    seen: ['forget e-1', 'load e-2 {"text":"second"}'],
+  });
+});
+
+test('it feeds a memory projection an appended event only after its transaction commits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  const seenInside = await ctx.write(async (tx) => {
+    await ctx.log.append(tx, ctx.buildNote('e-1', 'kept'));
+
+    return [...ctx.seen];
+  });
+
+  expect({ seenInside, seen: ctx.seen }).toStrictEqual({
+    seenInside: [],
+    seen: ['load e-1 {"text":"kept"}'],
+  });
+});
+
+test('it never feeds a memory projection an event whose transaction rolled back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  const attempt = ctx.write(async (tx) => {
+    await ctx.log.append(tx, ctx.buildNote('e-1', 'rolled back'));
+
+    throw new Error('the feature failed after appending');
+  });
+
+  await attempt.catch(() => {});
+
+  expect(ctx.seen).toStrictEqual([]);
+});
+
+test('it never feeds a memory projection an event whose savepoint rolled back, and feeds the rest', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  await ctx.write(async (tx) => {
+    await tx
+      .withSavepoint(async (inner) => {
+        await ctx.log.append(inner, ctx.buildNote('e-1', 'undone'));
+
+        throw new Error('the step failed');
+      })
+      .catch(() => {});
+
+    await ctx.log.append(tx, ctx.buildNote('e-2', 'kept'));
+  });
+
+  expect(ctx.seen).toStrictEqual(['load e-2 {"text":"kept"}']);
+});
+
+test('it feeds a memory projection the forget of an erasure after the erasure commits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.replayInMemory(tx);
+    await ctx.log.append(tx, ctx.buildNote('e-1', 'gone soon'));
+  });
+
+  await ctx.write((tx) => ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  expect(ctx.seen).toStrictEqual(['load e-1 {"text":"gone soon"}', 'forget e-1']);
+});
+
+test('it feeds nothing before the replay and loads each earlier event once through the replay', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-1', 'before')));
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, ctx.buildNote('e-2', 'same transaction, before the replay'));
+    await ctx.log.replayInMemory(tx);
+    await ctx.log.append(tx, ctx.buildNote('e-3', 'same transaction, after the replay'));
+  });
+
+  expect(ctx.seen).toStrictEqual([
+    'load e-1 {"text":"before"}',
+    'load e-2 {"text":"same transaction, before the replay"}',
+    'load e-3 {"text":"same transaction, after the replay"}',
+  ]);
+});
+
+test('it replays again after a replay whose transaction rolled back, with no event fed twice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-1', 'before')));
+
+  const rolledBack = ctx.write(async (tx) => {
+    await ctx.log.replayInMemory(tx);
+
+    throw new Error('start failed after the replay');
+  });
+
+  await rolledBack.catch(() => {});
+  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-2', 'between')));
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  expect(ctx.seen).toStrictEqual(['load e-1 {"text":"before"}', 'load e-2 {"text":"between"}']);
+});
+
+test('it refuses a second replay once the first committed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.replayInMemory(tx));
+
+  expect(ctx.write((tx) => ctx.log.replayInMemory(tx))).rejects.toThrow(
+    'the memory projections were already replayed; replay them once, at start',
+  );
+});
+
+test('it reports a replay that cannot open a payload, naming the projection and the event', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.append(tx, ctx.buildNote('e-1', 'damaged')));
+
+  await seedDamagedPayload(ctx.store, 'e-1');
+
+  expect({
+    replay: await ctx.write((tx) => ctx.log.replayInMemory(tx)),
+    seen: ctx.seen,
+  }).toStrictEqual({
+    replay: {
+      kind: 'failed',
+      name: 'recorder',
+      eventID: 'e-1',
+      detail: 'payload could not be opened for event e-1',
+    },
+    seen: [],
+  });
+});
+
+test('it feeds the other memory projections an event one of them threw on, and names the one that threw', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-1', 'unloadable')));
+
+  expect({ hookErrors: ctx.takeHookErrors(), seen: ctx.pairSeen }).toStrictEqual({
+    hookErrors: [
+      expect.objectContaining({
+        message: 'in-memory projection fragile stopped at event e-1: fragile cannot load e-1',
+      }),
+    ],
+    seen: ['steady load notes.written e-1'],
+  });
+});
+
+test('it feeds a memory projection that threw no later event, and keeps feeding the others', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-1', 'unloadable')));
+
+  ctx.takeHookErrors();
+
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-2', 'unloadable')));
+
+  expect({ hookErrors: ctx.takeHookErrors(), seen: ctx.pairSeen }).toStrictEqual({
+    hookErrors: [],
+    seen: ['steady load notes.written e-1', 'steady load notes.written e-2'],
+  });
+});
+
+test('it finishes a replay for the other memory projections when one throws, and names the one that threw', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.pairLog.append(tx, ctx.buildNote('e-1', 'unloadable'));
+    await ctx.pairLog.append(tx, ctx.buildNote('e-2', 'kept'));
+  });
+
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+
+  expect({ hookErrors: ctx.takeHookErrors(), seen: ctx.pairSeen }).toStrictEqual({
+    hookErrors: [
+      expect.objectContaining({
+        message: 'in-memory projection fragile stopped at event e-1: fragile cannot load e-1',
+      }),
+    ],
+    seen: ['steady load notes.written e-1', 'steady load notes.written e-2'],
+  });
+});
+
+test('it goes live after a replay in which a memory projection threw', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-1', 'unloadable')));
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+
+  ctx.takeHookErrors();
+
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-2', 'kept')));
+
+  expect({ hookErrors: ctx.takeHookErrors(), seen: ctx.pairSeen }).toStrictEqual({
+    hookErrors: [],
+    seen: ['steady load notes.written e-1', 'steady load notes.written e-2'],
+  });
+});
+
+test('it feeds a memory projection that lists the erasure kind the erasure record after the erasure commits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.pairLog.replayInMemory(tx));
+  await ctx.write((tx) => ctx.pairLog.append(tx, ctx.buildNote('e-1', 'kept')));
+
+  await ctx.write((tx) =>
+    ctx.pairLog.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
+  );
+
+  expect(ctx.pairSeen).toStrictEqual([
+    'steady load notes.written e-1',
+    'steady forget notes.written e-1',
+    'steady load events.erased e-1',
+  ]);
+});

@@ -33,9 +33,16 @@ test.each([
   ['a subject with an empty type', { subject: { type: '', id: 'n-1' } }, /set subject/u],
   [
     'a reference with no role',
-    { references: [{ role: '', target: { type: 'note', id: 'n-2' } }] },
+    { references: [{ role: '', target: { type: 'notes.note', id: 'n-2' } }] },
     /each reference/u,
   ],
+  [
+    "another owner's subject",
+    { subject: { type: 'reminders.reminder', id: 'r-1' } },
+    /a kind may name only its own owner's subjects/u,
+  ],
+  ['a subject type with no owner', { subject: { type: 'note', id: 'n-1' } }, /set subject.type/u],
+  ['an empty short ID', { shortID: '' }, /set shortID/u],
   [
     'an attachment with no ID',
     { attachments: [{ attachmentID: '', bytes: new Uint8Array() }] },
@@ -47,7 +54,7 @@ test.each([
     atMs: 1,
     actorID: 'actor-a',
     kind: 'notes.written',
-    subject: { type: 'note', id: 'n-1' },
+    subject: { type: 'notes.note', id: 'n-1' },
     payload: {},
     ...change,
   };
@@ -55,21 +62,26 @@ test.each([
   expect(findDraftIssue(draft)).toMatch(issue);
 });
 
-test.each(['notes.written', 'history.owner_message', 'history.model.reply', 'core.hold-requested'])(
-  '#findDraftIssue accepts the kind %s',
-  (kind) => {
-    const draft = {
-      eventID: 'e-1',
-      atMs: 1,
-      actorID: 'actor-a',
-      kind,
-      subject: { type: 'note', id: 'n-1' },
-      payload: {},
-    };
+test.each([
+  ['notes.written', 'notes.note'],
+  ['history.owner_message', 'history.thread'],
+  ['history.model.reply', 'history.thread'],
+  ['core.hold-requested', 'core.hold'],
+  ['kernel.call-held', 'kernel.call'],
+  ['agent.turn-ended', 'agent.turn'],
+  ['search.reindexed', 'search.index'],
+])('#findDraftIssue accepts the kind %s on a %s subject', (kind, subjectType) => {
+  const draft = {
+    eventID: 'e-1',
+    atMs: 1,
+    actorID: 'actor-a',
+    kind,
+    subject: { type: subjectType, id: 's-1' },
+    payload: {},
+  };
 
-    expect(findDraftIssue(draft)).toBeUndefined();
-  },
-);
+  expect(findDraftIssue(draft)).toBeUndefined();
+});
 
 test.each([
   ['at the 100-level limit', 100, true],
@@ -93,7 +105,7 @@ test('#findDraftIssue refuses a payload nested 50,000 levels deep', () => {
       atMs: 1,
       actorID: 'actor-a',
       kind: 'notes.written',
-      subject: { type: 'note', id: 'n-1' },
+      subject: { type: 'notes.note', id: 'n-1' },
       payload: { deep: ctx.nested },
     }),
   ).toBe('set payload to a plain JSON object');

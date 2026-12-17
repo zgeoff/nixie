@@ -1,5 +1,10 @@
+export {
+  buildNixieClient,
+  type ActRequestOptions,
+  type NixieClient,
+} from './client/build-nixie-client.ts';
+
 export { buildRPCLink, type NixieLinkOptions } from './link/build-rpc-link.ts';
-export { cardLimits } from './contract/card-limits.ts';
 export { clientHeaderName } from './contract/client-header-name.ts';
 export { contract } from './contract/contract.ts';
 export { ERROR_STATUS_MAP } from './errors/error-status-map.ts';
@@ -9,4 +14,20 @@ export type { LinkFetch } from './link/make-link-fetch.ts';
 export { renderSessionCookie } from './contract/render-session-cookie.ts';
 export { sessionCookieName } from './contract/session-cookie-name.ts';
 export { readErrorStatus } from './errors/read-error-status.ts';
-export type { ContractClient, ContractInputs, ContractOutputs, Message } from './types.ts';
+export type { Operations } from './generated/operations.ts';
+
+export type {
+  ContractClient,
+  ContractInputs,
+  ContractOutputs,
+  InputOf,
+  OperationName,
+  OutputOf,
+  RefusalOf,
+  ResultOf,
+  WireActionResult,
+  WireEvent,
+  WireListing,
+  WireLiveEvent,
+  WirePreview,
+} from './types.ts';

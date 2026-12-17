@@ -1,4 +1,4 @@
-import type { Labels, MemorySubject } from '@heynixie/memory';
+import type { MemorySubject } from '@heynixie/memory';
 import type { V1Source } from '@heynixie/v1-import/extension';
 
 // The v1 rows the memory importer reads, as the pinned v1 schema stores them.
@@ -43,12 +43,24 @@ export interface V1MemoryRecord {
   readonly payload: string;
 }
 
-// What a sealed v1 value opened to. removed: a forget or a purge took it, as v1 meant. unreadable:
-// its key is gone or does not open it, which v1 never meant, so the import refuses.
+// What a sealed v1 value opened to. purged: memory's own rows removed its key. forgotten: a v1
+// erasure removed it. discarded: v1's routine cleanup. lost: the key is gone with nothing behind it.
 export type Opened<Value> =
   | { readonly kind: 'open'; readonly value: Value }
-  | { readonly kind: 'removed' }
+  | { readonly kind: 'purged' }
+  | { readonly kind: 'forgotten' }
+  | { readonly kind: 'discarded' }
+  | { readonly kind: 'lost' }
   | { readonly kind: 'unreadable' };
+
+// Why a version arrives with no content, kept apart in counts and in the staged event.
+export type Gone = 'forgotten' | 'purged' | 'discarded' | 'lost';
+
+export interface Labels {
+  readonly gist: string;
+  readonly topic: string;
+  readonly triggers: readonly string[];
+}
 
 export interface VersionText {
   readonly text: string;
@@ -123,12 +135,12 @@ export interface ImportedVersion {
   readonly citedSequences: readonly number[];
   readonly quotes: readonly QuoteCopy[];
 
-  // null for a forgotten item
-  readonly content: (Labels & { readonly text: string }) | null;
+  readonly content:
+    | ({ readonly kind: 'present'; readonly text: string } & Labels)
+    | { readonly kind: 'gone'; readonly gone: Gone };
 }
 
-// A v1 version whose change retired or restored the item. It also arrives as an edit of the same
-// text, so v1's version numbers carry over unchanged.
+// A v1 version whose change retired or restored the item.
 export interface ImportedStateChange {
   readonly kind: 'retired' | 'restored';
   readonly sequence: number;
@@ -143,13 +155,46 @@ export interface ImportedPin {
   readonly isPinned: boolean;
 }
 
+export interface ImportedRetire {
+  readonly sequence: number;
+  readonly atMs: number;
+  readonly isByOwner: boolean;
+  readonly isLapse: boolean;
+}
+
+// the label revisions a version took its labels from but whose value is gone, by sequence
+interface LabelsGone {
+  readonly removed: readonly number[];
+  readonly discarded: readonly number[];
+  readonly lost: readonly number[];
+}
+
 export interface ImportedItem {
   readonly itemID: string;
   readonly shortID: string;
   readonly isForgotten: boolean;
   readonly versions: readonly ImportedVersion[];
-  readonly changes: readonly ImportedStateChange[];
-  readonly pins: readonly ImportedPin[];
+
+  // the final state and pin, as v1's item row holds them
+  readonly retired: ImportedRetire | null;
+  readonly pinned: ImportedPin | null;
+
+  // version rows a finished v1 purge removed, which arrive as the gap before the first version
+  readonly skippedVersions: number;
+
+  // the label revisions a version took its labels from, by sequence
+  readonly labelSequences: readonly number[];
+  readonly labelsGone: LabelsGone;
+}
+
+// A live v1 item whose newest version has no text, left out so no older text stands in for it.
+export interface InaccessibleItem {
+  readonly itemID: string;
+  readonly shortID: string;
+  readonly version: number;
+  readonly gone: Gone;
+  readonly versionRows: number;
+  readonly labelRows: number;
 }
 
 export interface Refusal {
@@ -159,5 +204,6 @@ export interface Refusal {
 
 export interface MemoryPlan {
   readonly items: readonly ImportedItem[];
+  readonly inaccessible: readonly InaccessibleItem[];
   readonly refusals: readonly Refusal[];
 }

@@ -9,6 +9,12 @@ export interface ScriptedStream {
   readonly kind: 'stream';
   readonly events: readonly ScriptedEvent[];
   readonly isHeldOpen?: boolean;
+
+  // LF when unset; the event stream standard allows each of these
+  readonly lineEnd?: '\n' | '\r' | '\r\n';
+
+  // ends the stream after the last event's data line, with no blank line after it
+  readonly isUnended?: boolean;
 }
 
 // One scripted answer: a stream, an error response before any stream, or a redirect.
@@ -76,9 +82,13 @@ export function buildScriptedFetch(answers: readonly ScriptedAnswer[]): Scripted
 const ENCODER = new TextEncoder();
 
 function renderStream(stream: ScriptedStream, signal: AbortSignal | null): Response {
-  const text = stream.events
-    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+  const end = stream.lineEnd ?? '\n';
+
+  const events = stream.events
+    .map((event) => `event: ${event.type}${end}data: ${JSON.stringify(event)}${end}${end}`)
     .join('');
+
+  const text = stream.isUnended === true ? events.slice(0, -end.length) : events;
 
   const body = new ReadableStream<Uint8Array>({
     start: (controller) => {

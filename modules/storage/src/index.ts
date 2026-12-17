@@ -1,15 +1,21 @@
-export { buildRevisionChecksum } from './build-revision-checksum.ts';
-export { migrate } from './migrate.ts';
+export { buildOwner } from './build-owner.ts';
+export { createStore } from './create-store.ts';
+export { readOwnerRevisions } from './migrations/read-owner-revisions.ts';
+export { NestedTransactionError } from './nested-transaction-error.ts';
+export { OutsideWaitError } from './outside-wait-error.ts';
 
 export type {
   AppliedRevision,
   CatalogEntry,
+  Migration,
   MigrationRefusal,
   MigrationResult,
-  Revision,
-  Schema,
-  Sql,
-  SqlRow,
-  SqlValue,
+  Owner,
+  OwnerRevision,
+  OwnerSchema,
+  ReadTransaction,
   Store,
+  StoreEngine,
+  TableShapes,
+  WriteTransaction,
 } from './types.ts';

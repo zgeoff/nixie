@@ -1,0 +1,25 @@
+import { checkWrittenSkill } from '../definitions/check-written-skill.ts';
+import type { SkillBody } from '../schema/skill-body-schema.ts';
+
+export type SkillVersion =
+  | {
+      readonly kind: 'checked';
+      readonly body: SkillBody;
+
+      // the content hash the model reads as the skill's version
+      readonly version: string;
+    }
+  | { readonly kind: 'refused'; readonly problems: readonly string[] };
+
+// The body of one imported version of a skill, checked as skills_write checks one, with the content
+// hash that v1 gave the same files.
+export function buildSkillVersion(
+  name: string,
+  files: Readonly<Record<string, string>>,
+): SkillVersion {
+  const checked = checkWrittenSkill(name, files);
+
+  return checked.kind === 'refused'
+    ? checked
+    : { kind: 'checked', body: { name, files: { ...files } }, version: checked.skill.version };
+}

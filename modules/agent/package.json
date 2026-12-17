@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the agent layer: the thread, context, delivery, model tool and harness contracts that features implement and the model loop consumes",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*"
+  }
+}

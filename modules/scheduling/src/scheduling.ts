@@ -1,9 +1,12 @@
-import type { Feature } from '@heynixie/core';
+import { defineFeature } from '@heynixie/kernel';
 import { topicPattern } from './constants.ts';
+import { runCheckedHandler } from './delivery/run-checked-handler.ts';
 import { runDueTimers } from './delivery/run-due-timers.ts';
-import { schedulingSchema } from './scheduling-schema.ts';
+import { SCHEDULING_MIGRATIONS } from './schema/scheduling-migrations.ts';
 import { timerProjection } from './timers/timer-projection.ts';
-import type { DueHandler } from './types.ts';
+import { writeTimerCancel } from './timers/write-timer-cancel.ts';
+import { writeTimerSet } from './timers/write-timer-set.ts';
+import type { DueHandler, SchedulingTables, Timers } from './types.ts';
 
 export interface SchedulingOptions {
   // One handler per topic. A timer whose topic has no handler stays pending and is never tried.
@@ -11,7 +14,8 @@ export interface SchedulingOptions {
   readonly everyMs?: number;
 }
 
-export function scheduling(options: SchedulingOptions): Feature {
+// Each call builds its own kit, so every host installs a fresh scheduling feature.
+export function scheduling(options: SchedulingOptions) {
   const handlers = { ...options.handlers };
 
   for (const topic of Object.keys(handlers)) {
@@ -22,19 +26,26 @@ export function scheduling(options: SchedulingOptions): Feature {
     }
   }
 
-  return {
+  const kit = defineFeature<SchedulingTables>()({
     name: 'scheduling',
-    schema: schedulingSchema,
-    projections: [timerProjection],
+    subjects: { timer: { shortIDPrefix: 'w' } },
+    migrations: SCHEDULING_MIGRATIONS,
+  });
+
+  const timers: Timers = { at: kit.port(writeTimerSet), cancel: kit.port(writeTimerCancel) };
+  const deliver = kit.port(runCheckedHandler);
+
+  const feature = kit.feature({
+    operations: {},
+    projections: [kit.projection(timerProjection)],
     workers: [
-      {
+      kit.worker({
         name: 'due-timers',
         everyMs: options.everyMs ?? 1000,
-        run: (ctx) =>
-          Promise.try(() => {
-            runDueTimers(ctx, handlers);
-          }),
-      },
+        pass: (context) => runDueTimers(context, handlers, deliver),
+      }),
     ],
-  };
+  });
+
+  return { feature, timers };
 }

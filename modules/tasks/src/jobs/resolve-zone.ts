@@ -8,3 +8,8 @@ export function resolveZone(trigger: Trigger, ownerZone: string): string {
 
   return trigger.schedule.zone;
 }
+
+// The owner's zone when the trigger follows it, so a change of zone arms the job again; else null.
+export function pickFollowedZone(trigger: Trigger, ownerZone: string): string | null {
+  return 'schedule' in trigger && trigger.schedule.zone === 'owner' ? ownerZone : null;
+}

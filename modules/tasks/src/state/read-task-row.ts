@@ -1,9 +1,12 @@
-import type { WriteTx } from '@heynixie/core';
-import type { TaskRow } from '../types.ts';
-import { parseTaskRow } from './parse-task-row.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import type { TaskRow, TasksScope } from '../types.ts';
 
-export function readTaskRow(tx: WriteTx, taskID: string): TaskRow | null {
-  const row = tx.get('SELECT * FROM tasks_items WHERE task_id = ?', taskID);
+export async function readTaskRow(tx: ReadTx<TasksScope>, taskID: string): Promise<TaskRow | null> {
+  const row = await tx.db
+    .selectFrom('tasks_items')
+    .selectAll()
+    .where('task_id', '=', taskID)
+    .executeTakeFirst();
 
-  return row === undefined ? null : parseTaskRow(row);
+  return row ?? null;
 }

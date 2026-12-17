@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { StagedStore } from '../extension/types.ts';
+import type { ConversionSession, StagedStore, V1Source } from '../extension/types.ts';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
 import { buildV1Record } from '../test-utils/build-v1-record.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
@@ -65,9 +65,12 @@ test('it imports readable, erased and attached v1 records into a new v2 file and
 
   expect(outcome).toMatchObject({
     kind: 'imported',
-    head: 5,
-    counts: { 'history.events': 5, 'history.erased': 1 },
-    excluded: [],
+    manifest: {
+      head: 5,
+      counts: { 'history.events': 5, 'history.erased': 1 },
+      excluded: [],
+      accounts: [],
+    },
   });
 
   expect(readdirSync(ctx.targetDir).toSorted()).toStrictEqual(['nixie.db', 'nixie.db-lock']);
@@ -77,12 +80,112 @@ test('it imports readable, erased and attached v1 records into a new v2 file and
   expect(after).toBe(before);
 });
 
-test('it refuses a removed key that no finished erasure explains, and writes nothing', async () => {
-  const ctx = await setupTest(false, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+test('it imports a record whose key is gone with no erasure behind it as erased, lists it apart from erasures, and keeps a record that cites it', async () => {
+  const ctx = await setupTest(false, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [buildV1Record({ sequence: 4, kind: 'model.reply', parent: 3 })],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      counts: { 'history.events': 4, 'history.erased': 0, 'history.key-missing': 1 },
+      history: { missingKeys: [{ sequence: 3, kind: 'owner_message' }], unrecognisedKinds: [] },
+    },
+  });
+});
+
+test("it refuses a keys.db that holds none of the install's keys, and writes nothing", async () => {
+  const ctx = await setupTest(false, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    dropKeptKey: true,
+  });
+
   const outcome = await runImport(ctx.options, [], createTestTarget());
 
   expect(outcome).toMatchObject({ kind: 'refused', code: 'key-lost' });
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it imports a well-formed record kind no v1 release registers as unrecognised history, and lists it', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [buildV1Record({ sequence: 6, kind: 'synthetic.later_kind' })],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      counts: { 'history.unrecognised': 1 },
+      history: { unrecognisedKinds: [{ sequence: 6, kind: 'synthetic.later_kind' }] },
+    },
+  });
+});
+
+test('it refuses a record kind that is not a dotted lower-case name as damage, and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [buildV1Record({ sequence: 6, kind: 'Not A Kind' })],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'kind-unsupported' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it stores the copies reference a feature importer gives on the history event of that v1 record', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const stored: unknown[] = [];
+
+  const citing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    historyReferences: () =>
+      Promise.resolve(
+        new Map([
+          [2, [{ role: 'copies', target: { type: 'reminders.reminder', id: 'reminder-1' } }]],
+        ]),
+      ),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    verify: async (_source: unknown, target: StagedStore) => {
+      const envelope = await target.read((tx, log) => log.readEnvelope(tx, target.eventIDOf(2)));
+
+      stored.push(envelope?.references);
+
+      return [];
+    },
+  };
+
+  const outcome = await runImport(ctx.options, [citing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'imported' });
+
+  expect(stored).toStrictEqual([
+    [{ role: 'copies', target: { type: 'reminders.reminder', id: 'reminder-1' } }],
+  ]);
+});
+
+test('it refuses a history reference for a sequence v1 never wrote', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const citing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    historyReferences: () =>
+      Promise.resolve(
+        new Map([[99, [{ role: 'copies', target: { type: 'synthetic.thing', id: 'thing-1' } }]]]),
+      ),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [citing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'staging-failed' });
 });
 
 test('it refuses a deployment key that opens no record, and writes nothing', async () => {
@@ -132,23 +235,23 @@ test('it imports when a feature importer erases a readable record and reports it
     name: 'synthetic',
     tables: [],
     check: () => Promise.resolve([]),
-    run: (_source: unknown, target: StagedStore) => {
-      target.transaction((sql, log) =>
+    run: async (_source: unknown, target: StagedStore) => {
+      await target.write((tx, log) =>
         log.erase(
-          sql,
+          tx,
           { eventID: target.eventIDOf(2) },
           { actorID: target.actors.systemID, atMs: 1_900_000_000_000 },
         ),
       );
 
-      return Promise.resolve({ counts: {}, excluded: [], erasedHistory: [2] });
+      return { counts: {}, excluded: [], accounted: {}, erasedHistory: [2] };
     },
     verify: () => Promise.resolve([]),
   };
 
   const outcome = await runImport(ctx.options, [erasing], createTestTarget());
 
-  expect(outcome).toMatchObject({ kind: 'imported', head: 5 });
+  expect(outcome).toMatchObject({ kind: 'imported', manifest: { head: 5 } });
 });
 
 test('it refuses through verify when a feature importer erases a readable record it does not report', async () => {
@@ -158,16 +261,16 @@ test('it refuses through verify when a feature importer erases a readable record
     name: 'synthetic',
     tables: [],
     check: () => Promise.resolve([]),
-    run: (_source: unknown, target: StagedStore) => {
-      target.transaction((sql, log) =>
+    run: async (_source: unknown, target: StagedStore) => {
+      await target.write((tx, log) =>
         log.erase(
-          sql,
+          tx,
           { eventID: target.eventIDOf(2) },
           { actorID: target.actors.systemID, atMs: 1_900_000_000_000 },
         ),
       );
 
-      return Promise.resolve({ counts: {}, excluded: [] });
+      return { counts: {}, excluded: [], accounted: {} };
     },
     verify: () => Promise.resolve([]),
   };
@@ -236,7 +339,7 @@ test('it refuses to write when a link replaces the target folder after the check
 
       return Promise.resolve([]);
     },
-    run: () => Promise.resolve({ counts: {}, excluded: [] }),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
     verify: () => Promise.resolve([]),
   };
 
@@ -257,7 +360,7 @@ test('it refuses a target file that appears after the checks, and leaves that fi
 
       return Promise.resolve([]);
     },
-    run: () => Promise.resolve({ counts: {}, excluded: [] }),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
     verify: () => Promise.resolve([]),
   };
 
@@ -324,7 +427,7 @@ test('it refuses before activation when the source write-ahead log gains writes 
     name: 'synthetic',
     tables: [],
     check: () => Promise.resolve([]),
-    run: () => Promise.resolve({ counts: {}, excluded: [] }),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
     verify: () => {
       writeFileSync(join(ctx.sourceDir, 'nixie.db-wal'), new Uint8Array(4096).fill(1));
 
@@ -348,7 +451,10 @@ test('it imports a record with no key that v1 forgot as erased, and keeps its te
 
   const outcome = await runImport(ctx.options, [], createTestTarget());
 
-  expect(outcome).toMatchObject({ kind: 'imported', counts: { 'history.erased': 2 } });
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: { counts: { 'history.erased': 2 } },
+  });
 
   for (const name of readdirSync(ctx.targetDir)) {
     expect(readFileSync(join(ctx.targetDir, name)).includes('SYNTH-gamma')).toBe(false);
@@ -365,3 +471,489 @@ test('it refuses a v1 payload with a number too large for JSON before it creates
   expect(outcome).toMatchObject({ kind: 'refused', code: 'source-damaged' });
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });
+
+test('it stages one owner and one assistant with random IDs, and lists the same actors in the manifest it activates', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const target = createTestTarget();
+
+  const outcome = await runImport(ctx.options, [], target);
+
+  expect(target.staged).toStrictEqual([
+    {
+      actors: [
+        { role: 'owner', id: expect.stringMatching(/^[0-9a-f-]{36}$/u), label: 'Owner' },
+        { role: 'assistant', id: expect.stringMatching(/^[0-9a-f-]{36}$/u), label: 'Assistant' },
+      ],
+      activated: {
+        sourceFingerprint: expect.stringMatching(/^nixie\.db:[0-9a-f]{64},keys\.db:[0-9a-f]{64}$/u),
+        manifest: expect.objectContaining({ actors: target.staged[0]?.actors }),
+      },
+    },
+  ]);
+
+  expect(outcome).toMatchObject({ manifest: { actors: target.staged[0]?.actors } });
+});
+
+test('it lists every table of the source in the manifest with its class and rows', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    manifest: {
+      tables: expect.arrayContaining([
+        { table: 'records', rows: 5, class: 'imported', importer: 'history' },
+        { table: 'record_attachments', rows: 1, class: 'imported', importer: 'history' },
+      ]),
+    },
+  });
+});
+
+test('it imports the attachments of an added sealed record with the record', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSealedRecords: [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'tool_result', thread: 'gardenrun1' }),
+        keyID: '3c9d1e44-7b2a-4f60-9e15-a8d2c6f0b731',
+        content: '{"result":"SYNTH-files"}',
+        attachments: [
+          new TextEncoder().encode('SYNTH-file-one'),
+          new TextEncoder().encode('SYNTH-file-two'),
+        ],
+      },
+    ],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      tables: expect.arrayContaining([
+        { table: 'record_attachments', rows: 3, class: 'imported', importer: 'history' },
+      ]),
+    },
+  });
+});
+
+test('it converts definitions after every importer ran and before verify, and lists applied, pending and unrepresentable items in the manifest', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const steps: string[] = [];
+
+  const target = createTestTarget({
+    answer: (act) =>
+      act.role === 'owner'
+        ? { kind: 'done', value: null }
+        : { kind: 'asked', questionShortID: 'q1a2b' },
+  });
+
+  const converting = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => {
+      steps.push('run');
+
+      return Promise.resolve({ counts: {}, excluded: [], accounted: {} });
+    },
+    convert: async (_source: unknown, session: ConversionSession) => {
+      steps.push('convert');
+
+      const narrow = await session.act('owner', 'synthetic.change', { id: 'rule-1' });
+      const wide = await session.act('assistant', 'synthetic.change', { id: 'rule-2' });
+
+      return {
+        applied: [{ what: 'v1 rule rule-1', detail: narrow.kind }],
+        pending: [{ what: 'v1 rule rule-2', detail: wide.kind }],
+        unrepresentable: [{ what: 'v1 rule rule-3', detail: 'v2 has no condition on a moment' }],
+      };
+    },
+    verify: () => {
+      steps.push('verify');
+
+      return Promise.resolve([]);
+    },
+  };
+
+  const outcome = await runImport(ctx.options, [converting], target);
+
+  expect({ steps, acts: target.acts }).toStrictEqual({
+    steps: ['run', 'convert', 'verify'],
+    acts: [
+      { role: 'owner', operation: 'synthetic.change', input: { id: 'rule-1' } },
+      { role: 'assistant', operation: 'synthetic.change', input: { id: 'rule-2' } },
+    ],
+  });
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      conversions: {
+        synthetic: {
+          applied: [{ what: 'v1 rule rule-1', detail: 'done' }],
+          pending: [{ what: 'v1 rule rule-2', detail: 'asked' }],
+          unrepresentable: [{ what: 'v1 rule rule-3', detail: 'v2 has no condition on a moment' }],
+        },
+      },
+    },
+  });
+});
+
+test('it refuses a converter refusal and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const refusing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: () =>
+      Promise.resolve({
+        applied: [],
+        pending: [],
+        unrepresentable: [],
+        refusals: [{ code: 'synthetic-unconverted', detail: 'a v1 deny could not be kept' }],
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [refusing], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'synthetic-unconverted' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it refuses when the conversion window cannot open, and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const converting = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: () => Promise.resolve({ applied: [], pending: [], unrepresentable: [] }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(
+    ctx.options,
+    [converting],
+    createTestTarget({ refuseConversion: 'the conversion host did not start' }),
+  );
+
+  expect(outcome).toMatchObject({
+    kind: 'refused',
+    code: 'staging-failed',
+    detail: expect.stringContaining('the conversion host did not start'),
+  });
+
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it refuses when activation is refused, and leaves no target', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const outcome = await runImport(
+    ctx.options,
+    [],
+    createTestTarget({ refuseActivation: 'the store is no longer staged' }),
+  );
+
+  expect(outcome).toMatchObject({
+    kind: 'refused',
+    code: 'staging-failed',
+    detail: expect.stringContaining('the store is no longer staged'),
+  });
+
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test.each([
+  [
+    'a record key a finished v1 erasure removed as missing',
+    true,
+    '0b5e8c27-3d41-4f7a-8e2c-91a4d6b3f058',
+    'missing',
+  ],
+  [
+    'a record key gone with no erasure behind it as lost',
+    false,
+    '0b5e8c27-3d41-4f7a-8e2c-91a4d6b3f058',
+    'lost',
+  ],
+  ['a gone key no record names as absent', true, 'c4d2e8a1-7b3f-4e9a-b1c6-5f0a2d8e3b74', 'absent'],
+])('it opens a feature value under %s', async (_case, withErasure, keyID, expected) => {
+  const ctx = await setupTest(
+    withErasure,
+    Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+  );
+
+  const opened: unknown[] = [];
+
+  const reading = {
+    name: 'synthetic',
+    tables: [],
+    check: async (source: V1Source) => {
+      const value = await source.openSealed(keyID, new Uint8Array([1, 2, 3]), 'synthetic');
+
+      opened.push(value.kind);
+
+      return [];
+    },
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    verify: () => Promise.resolve([]),
+  };
+
+  await runImport(ctx.options, [reading], createTestTarget());
+
+  expect(opened).toStrictEqual([expected]);
+});
+
+test.each([
+  [
+    'refuses rows-unaccounted when the importer omits one row',
+    2,
+    { kind: 'refused', code: 'rows-unaccounted' },
+  ],
+  ['imports when the importer accounts for every row', 3, { kind: 'imported' }],
+])('it %s of a table it claims', async (_case, imported, expected) => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSQL: [
+      'CREATE TABLE notebook_notes (note_id TEXT PRIMARY KEY)',
+      "INSERT INTO notebook_notes VALUES ('note-1'), ('note-2'), ('note-3')",
+    ],
+  });
+
+  const notebook = {
+    name: 'notebook',
+    tables: ['notebook_notes'],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {
+          notebook_notes: {
+            kind: 'rows' as const,
+            imported,
+            skipped: 0,
+            pending: 0,
+            unrepresentable: 0,
+          },
+        },
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [notebook], createTestTarget());
+
+  expect(outcome).toMatchObject(expected);
+});
+
+test.each([
+  [
+    'refuses rows-unaccounted when the sharer calls the table derived over an omitted row',
+    { kind: 'derived' as const, reason: 'a search index' },
+    { kind: 'refused', code: 'rows-unaccounted' },
+  ],
+  [
+    'refuses rows-unaccounted when the shares leave one row out',
+    { kind: 'rows' as const, imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
+    { kind: 'refused', code: 'rows-unaccounted' },
+  ],
+  [
+    'imports when the shares account for every row',
+    { kind: 'rows' as const, imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+    { kind: 'imported' },
+  ],
+])('it %s of a table two importers share', async (_case, share, expected) => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSQL: [
+      'CREATE TABLE notebook_notes (note_id TEXT PRIMARY KEY)',
+      "INSERT INTO notebook_notes VALUES ('note-1'), ('note-2'), ('note-3')",
+    ],
+  });
+
+  const notebook = {
+    name: 'notebook',
+    tables: ['notebook_notes'],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {
+          notebook_notes: {
+            kind: 'rows' as const,
+            imported: 2,
+            skipped: 0,
+            pending: 0,
+            unrepresentable: 0,
+          },
+        },
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const sharer = {
+    name: 'sharer',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: { notebook_notes: share } }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [notebook, sharer], createTestTarget());
+
+  expect(outcome).toMatchObject(expected);
+});
+
+test('it shows the refusal an importer gives from verify, not rows-unaccounted, when the importer refused before it could account', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSQL: [
+      'CREATE TABLE notebook_notes (note_id TEXT PRIMARY KEY)',
+      "INSERT INTO notebook_notes VALUES ('note-1'), ('note-2'), ('note-3')",
+    ],
+  });
+
+  const notebook = {
+    name: 'notebook',
+    tables: ['notebook_notes'],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    verify: () =>
+      Promise.resolve([
+        { what: 'note-version-lost', detail: 'restore the v1 key store, then import again' },
+      ]),
+  };
+
+  const outcome = await runImport(ctx.options, [notebook], createTestTarget());
+
+  expect(outcome).toStrictEqual({
+    kind: 'refused',
+    code: 'verify-failed',
+    detail: 'note-version-lost: restore the v1 key store, then import again',
+    refusals: [
+      {
+        code: 'verify-failed',
+        detail: 'note-version-lost: restore the v1 key store, then import again',
+      },
+    ],
+  });
+});
+
+test('it refuses with the refusals an importer gives from its run, before row accounts, and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSQL: [
+      'CREATE TABLE notebook_notes (note_id TEXT PRIMARY KEY)',
+      "INSERT INTO notebook_notes VALUES ('note-1'), ('note-2'), ('note-3')",
+    ],
+  });
+
+  const notebook = {
+    name: 'notebook',
+    tables: ['notebook_notes'],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {},
+        refusals: [
+          {
+            code: 'note-version-lost' as const,
+            detail: 'note-1 has no readable newest version; edit or forget it in v1',
+          },
+        ],
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [notebook], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    kind: 'refused',
+    code: 'note-version-lost',
+    refusals: [
+      {
+        code: 'note-version-lost',
+        detail: 'note-1 has no readable newest version; edit or forget it in v1',
+      },
+    ],
+  });
+});
+
+test('it lists in the manifest, by importer, what an importer kept in history that no read shows', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const conversation = {
+    name: 'conversation',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {},
+        unseen: [
+          {
+            what: 'v1 message 2',
+            detail: 'it has no words, and its one image stays only in imported history',
+          },
+        ],
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [conversation], createTestTarget());
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: {
+      unseen: [
+        {
+          importer: 'conversation',
+          what: 'v1 message 2',
+          detail: 'it has no words, and its one image stays only in imported history',
+        },
+      ],
+    },
+  });
+});
+
+test.each([
+  ['imported', undefined],
+  ['refused at activation', 'the store is no longer staged'],
+])('it closes the target once when the import is %s', async (_, refuseActivation) => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const options = refuseActivation === undefined ? {} : { refuseActivation };
+  const target = createTestTarget(options);
+
+  await runImport(ctx.options, [], target);
+
+  expect(target.closes.count).toBe(1);
+});
+
+test.each([
+  ['imported', undefined, 'imported'],
+  ['refused at activation', 'the store is no longer staged', 'refused'],
+])(
+  'it keeps the outcome when the import is %s and closing what staging opened fails',
+  async (_, refuseActivation, kind) => {
+    const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+    const target = createTestTarget({
+      failClose: 'the keyword index would not close',
+      ...(refuseActivation === undefined ? {} : { refuseActivation }),
+    });
+
+    const outcome = await runImport(ctx.options, [], target);
+
+    expect({ outcome, closes: target.closes.count }).toMatchObject({
+      outcome: { kind },
+      closes: 1,
+    });
+  },
+);

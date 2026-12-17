@@ -1,0 +1,130 @@
+import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
+import type { SecretScrub, SecretSource } from '../types.ts';
+
+export type SecretRef = string & { readonly __secret: true };
+
+export interface SecretRow {
+  readonly ref: string;
+  readonly subject_id: string;
+  readonly version: number;
+  readonly event_id: string;
+  readonly seq: number;
+}
+
+export interface SecretAuditRow {
+  readonly event_id: string;
+  readonly ref: string;
+  readonly subject_id: string;
+  readonly version: number;
+  readonly change: 'created' | 'replaced';
+  readonly at_ms: number;
+  readonly actor_id: string;
+}
+
+export type SecretsTables<Owner extends string, Type extends string> = Readonly<
+  Record<`${Owner}_${Type}_current`, SecretRow> & Record<`${Owner}_${Type}_audit`, SecretAuditRow>
+>;
+
+export interface SecretTableNames {
+  readonly current: string;
+  readonly audit: string;
+}
+
+export type TableShape<Tables> = { readonly [K in keyof Tables]: object };
+
+export interface SecretsScope<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+> {
+  readonly name: Owner;
+  readonly tables: Tables;
+  readonly subjects: `${Owner}.${Type}`;
+}
+
+// The parts of the kernel's read transaction stored secrets use, so any read transaction of the
+// feature's scope fits.
+export type SecretsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload'>;
+
+export type SecretsWriteTx<S extends Scope> = Pick<
+  WriteTx<S>,
+  'db' | 'readPayload' | 'append' | 'newSubject' | 'newID' | 'forget'
+>;
+
+// The read a prepare, a worker pass or a send attempt gets, which opens a read transaction.
+export type ReadWork<S extends Scope> = <T>(
+  work: (tx: SecretsReadTx<S>) => Promise<T>,
+) => Promise<T>;
+
+export interface SecretsSpec<Owner extends string, Type extends string> {
+  readonly owner: Owner;
+  readonly type: Type;
+
+  // The host's scrub. Each value created, replaced or found at start is added to it, so a reply that
+  // echoes a value is cut before any request reads it.
+  readonly scrub: SecretScrub;
+}
+
+export type SecretReplace =
+  | { readonly kind: 'applied'; readonly version: number }
+  | { readonly kind: 'stale'; readonly current: number }
+  | { readonly kind: 'missing' };
+
+// The owner sees the label, never the value. The label is sealed with the value, so it is null when
+// that payload is damaged.
+export interface SecretHead {
+  readonly ref: SecretRef;
+  readonly label: string | null;
+  readonly version: number;
+}
+
+export interface SecretAuditLine {
+  readonly version: number;
+  readonly change: 'created' | 'replaced';
+  readonly atMs: number;
+  readonly actorID: string;
+}
+
+interface SecretMeta {
+  readonly label: string;
+}
+
+interface SecretReplaceOptions {
+  readonly base: number;
+}
+
+export interface StoredSecrets<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+> {
+  readonly subjectType: `${Owner}.${Type}`;
+  readonly migrations: readonly Migration[];
+  readonly projection: Projection<Tables>;
+  readonly create: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    value: string,
+    meta: SecretMeta,
+  ) => Promise<SecretHead>;
+  readonly replace: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+    value: string,
+    options: SecretReplaceOptions,
+  ) => Promise<SecretReplace>;
+  readonly list: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly SecretHead[]>;
+  readonly audit: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<readonly SecretAuditLine[]>;
+
+  // Adds every value the log holds for this feature to the host's scrub, once at start. Returns no
+  // value.
+  readonly readIntoScrub: (tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>) => Promise<void>;
+  readonly source: (
+    ref: SecretRef,
+    read: ReadWork<SecretsScope<Owner, Type, Tables>>,
+  ) => SecretSource;
+}

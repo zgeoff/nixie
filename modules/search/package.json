@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/search",
+  "version": "0.0.0",
+  "private": true,
+  "description": "keyword and vector search over declared event kinds, held in memory and fed by the event log",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

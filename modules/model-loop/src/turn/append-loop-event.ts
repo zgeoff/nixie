@@ -1,22 +1,23 @@
-import type { JsonObject, Ref, WriteTx } from '@heynixie/core';
-import { THREAD_SUBJECT_TYPE } from '../constants.ts';
+import type { JsonObject, SubjectRef, WriteTx } from '@heynixie/kernel';
+import { LOOP_THREAD_TYPE } from '../constants.ts';
+import type { LoopScope } from '../types.ts';
 
 export interface EventParts {
-  readonly open: JsonObject;
+  readonly clear: JsonObject;
   readonly payload: JsonObject;
-  readonly references?: readonly { readonly role: string; readonly target: Ref }[];
+  readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
 }
 
-export function appendLoopEvent(
-  tx: WriteTx,
+export async function appendLoopEvent(
+  tx: WriteTx<LoopScope>,
   threadID: string,
-  kind: string,
+  kind: `loop.${string}`,
   parts: EventParts,
-): void {
-  tx.append({
+): Promise<void> {
+  await tx.append({
     kind,
-    subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    open: parts.open,
+    subject: { type: LOOP_THREAD_TYPE, id: threadID },
+    clear: parts.clear,
     payload: parts.payload,
     references: parts.references ?? [],
   });

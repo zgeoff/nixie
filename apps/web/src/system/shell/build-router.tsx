@@ -1,0 +1,68 @@
+import type { AnyRoute } from '@tanstack/react-router';
+import {
+  Outlet,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { ActivityPage } from '../activity/activity-page.tsx';
+import type { WebModule } from '../modules/types.ts';
+import { QuestionsPage } from '../questions/questions-page.tsx';
+import { AppShell } from './app-shell.tsx';
+
+export interface RouterContext {
+  // ends the session on nixie; rejects when nixie did not confirm it
+  readonly signOut: () => Promise<void>;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Root });
+
+const questionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approvals',
+  component: QuestionsPage,
+});
+
+const activityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/activity',
+  component: ActivityPage,
+});
+
+// With no module on the home page, the open questions are the home page.
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: QuestionsPage,
+});
+
+// The system's own pages, then each module's, in the order the build lists the modules.
+export function buildRouter(context: RouterContext, modules: readonly WebModule[]) {
+  const moduleRoutes: AnyRoute[] = modules.flatMap((module) => [
+    ...(module.routes?.(rootRoute) ?? []),
+  ]);
+
+  const ownsHome = modules.some((module) => module.nav?.some((entry) => entry.to === '/') === true);
+
+  const routeTree = rootRoute.addChildren([
+    questionsRoute,
+    activityRoute,
+    ...(ownsHome ? [] : [homeRoute]),
+    ...moduleRoutes,
+  ]);
+
+  return createRouter({ context, routeTree, scrollRestoration: true });
+}
+
+function Root(): ReactNode {
+  const signOut = rootRoute.useRouteContext({
+    select: (context: RouterContext) => context.signOut,
+  });
+
+  return (
+    <AppShell signOut={signOut}>
+      <Outlet />
+    </AppShell>
+  );
+}

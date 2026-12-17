@@ -1,6 +1,9 @@
+import type { ConversionItem, TableAccount } from '@heynixie/v1-import/extension';
+
 // The v1 rows the definitions importer reads, as v1 at 47e72bf47 stores them.
 
-// A written_skills row joined to its skill_versions row. files is v1's JSON object of path to text.
+// A written_skills row joined to its skill_versions row. files is v1's JSON object of path to text,
+// or null when v1 holds no skill_versions row for the skill's hash.
 export interface V1WrittenSkillRow {
   readonly approval_id: string;
   readonly proposal_id: string;
@@ -9,7 +12,7 @@ export interface V1WrittenSkillRow {
   readonly state: string;
   readonly approved_at: number;
   readonly updated_at: number;
-  readonly files: string;
+  readonly files: string | null;
 }
 
 export interface V1DefinitionsSource {
@@ -45,7 +48,14 @@ export interface V1Seed {
 // definitions files, with and without the voice folder, which v1 read only with voice on.
 export type DefinitionsFolder =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'read'; readonly path: string; readonly contentHashes: readonly string[] }
+  | {
+      readonly kind: 'read';
+      readonly path: string;
+      readonly contentHashes: readonly string[];
+
+      // each definitions file v1 read, by its path inside the folder
+      readonly files: ReadonlyMap<string, Uint8Array>;
+    }
   | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
 
 export interface ImportedSkill {
@@ -74,4 +84,21 @@ export interface DefinitionsPlan {
   readonly skills: readonly ImportedSkill[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
+
+  // by claimed table, what became of its rows
+  readonly accounted: Readonly<Record<string, TableAccount>>;
+}
+
+// One v2 operation the conversion acts as the owner, for one v1 definition named by what.
+export interface ConversionAct {
+  readonly what: string;
+  readonly operation: 'skills.write' | 'instructions.change';
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+export interface ConversionPlan {
+  readonly acts: readonly ConversionAct[];
+
+  // v1 definitions this release cannot hold, each by its v1 name and never its content
+  readonly unrepresentable: readonly ConversionItem[];
 }

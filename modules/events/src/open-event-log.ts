@@ -1,29 +1,46 @@
-import type { Sql } from '@heynixie/storage';
+import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
 import { ERASED_KIND } from './constants.ts';
+import { createDerivedAttachments } from './derived/create-derived-attachments.ts';
+import type { LogInternals } from './log-internals.ts';
 import { registerLogInternals } from './log-internals.ts';
 import { buildStoredPayload } from './log/build-stored-payload.ts';
+import { isDamagedRecord } from './log/damaged-record-error.ts';
 import { eraseEventRecord } from './log/erase-event-record.ts';
-import { EVENT_LOG_SCHEMA } from './log/event-log-schema.ts';
+import { EVENTS_OWNER } from './log/events-owner.ts';
 import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
-import { getRowField } from './log/get-row-field.ts';
+import { readCopies } from './log/read-copies.ts';
 import {
   readAttachmentOf,
   readEnvelope,
   readEnvelopes,
   readPayloadOf,
 } from './log/read-envelope.ts';
+import { readIsErased } from './log/read-is-erased.ts';
+import { readSubjectState } from './log/read-subject-state.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { applyToProjections, forgetInProjections } from './projections/apply-to-projections.ts';
+import { createMemoryFeed } from './projections/create-memory-feed.ts';
 import { findAbsentProjection } from './projections/find-absent-projection.ts';
 import { readProjectionLedger } from './projections/read-projection-ledger.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
 import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
-import type { EraseTarget, Eraser, EventLog, KeyRing, Projection } from './types.ts';
+import type {
+  EraseTarget,
+  Eraser,
+  EventLog,
+  IDSource,
+  KeyRing,
+  MemoryProjection,
+  OwnedProjections,
+} from './types.ts';
 
 export interface EventLogOptions {
   readonly keyRing: KeyRing;
-  readonly projections: readonly Projection[];
+  readonly ids: IDSource;
+  readonly projections: readonly OwnedProjections[];
+  readonly inMemory: readonly MemoryProjection[];
 }
 
 const RESERVED_PREFIX = 'events.';
@@ -31,51 +48,66 @@ const DEFAULT_LIMIT = 100;
 
 export function openEventLog(options: EventLogOptions): EventLog {
   const keyRing = options.keyRing;
-  const projections = [...options.projections];
+  const ids = options.ids;
+  const projections = options.projections.flatMap((owned) => owned.projections);
+  const memory = createMemoryFeed(options.inMemory, keyRing);
 
-  const listedKinds = new Set(projections.flatMap((projection) => projection.kinds));
+  const listedKinds = new Set([
+    ...projections.flatMap((projection) => projection.kinds),
+    ...memory.kinds,
+  ]);
+
+  const refuseUnboundKeyRing = async (tx: ReadTransaction, action: string): Promise<void> => {
+    const check = await log.checkKeyRing(tx);
+
+    const issue = findKeyRingIssue(check);
+
+    if (issue !== null) {
+      throw new Error(`cannot ${action}: ${issue}`);
+    }
+  };
 
   const log: EventLog = {
-    schema: EVENT_LOG_SCHEMA,
-
-    checkKeyRing: (sql) => {
-      const row = sql.get('SELECT sealed FROM events_key_check WHERE id = 1');
+    checkKeyRing: async (tx) => {
+      const row = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_key_check')
+        .select('sealed')
+        .where('id', '=', 1)
+        .executeTakeFirst();
 
       if (row === undefined) {
         return { kind: 'unbound' };
       }
 
-      if (keyRing.check.matches(getRowField(row, 'sealed', 'blob'))) {
-        return { kind: 'matched' };
-      }
-
-      return { kind: 'mismatched' };
+      return keyRing.check.matches(row.sealed) ? { kind: 'matched' } : { kind: 'mismatched' };
     },
 
-    bindKeyRing: (sql) => {
-      const hasCheck = sql.get('SELECT id FROM events_key_check WHERE id = 1') !== undefined;
+    bindKeyRing: async (tx) => {
+      const db = EVENTS_OWNER.toTables(tx);
+
+      const check = await db.selectFrom('events_key_check').select('id').executeTakeFirst();
+
+      if (check !== undefined) {
+        return { kind: 'already-bound' };
+      }
 
       // Keys with no check row mean a damaged file. Binding then would let a new root key seal
       // events beside keys it can never open.
-      if (!hasCheck && sql.get('SELECT key_id FROM events_keys LIMIT 1') !== undefined) {
+      if ((await db.selectFrom('events_keys').select('key_id').executeTakeFirst()) !== undefined) {
         throw new Error(
           'cannot bind: the log holds sealed keys but no key check, so it is damaged',
         );
       }
 
-      const inserted = sql.run(
-        'INSERT INTO events_key_check (id, sealed) VALUES (1, ?) ON CONFLICT (id) DO NOTHING',
-        keyRing.check.seal(),
-      );
+      await db
+        .insertInto('events_key_check')
+        .values({ id: 1, sealed: keyRing.check.seal() })
+        .execute();
 
-      if (inserted.changes === 1) {
-        return { kind: 'bound' };
-      }
-
-      return { kind: 'already-bound' };
+      return { kind: 'bound' };
     },
 
-    append: (sql, draft) => {
+    append: async (tx, draft) => {
       const issue = findDraftIssue(draft);
 
       if (issue !== undefined) {
@@ -90,60 +122,70 @@ export function openEventLog(options: EventLogOptions): EventLog {
         throw new Error(`cannot append ${draft.kind}: no projection lists that kind`);
       }
 
-      const keyRingIssue = findKeyRingIssue(log.checkKeyRing(sql));
+      await refuseUnboundKeyRing(tx, `append ${draft.kind}`);
 
-      if (keyRingIssue !== undefined) {
-        throw new Error(`cannot append ${draft.kind}: ${keyRingIssue}`);
-      }
-
-      // A savepoint keeps a failed append from leaving a key or a reference behind when the caller
-      // catches the error and commits the rest of its transaction.
       const payload = buildStoredPayload(draft.payload);
 
-      return sql.savepoint((inner) => {
-        const envelope = writeEventRecord(inner, keyRing, {
-          eventID: draft.eventID,
-          seq: null,
-          atMs: draft.atMs,
-          actorID: draft.actorID,
-          kind: draft.kind,
-          subject: draft.subject,
-          references: draft.references ?? [],
-          open: draft.open ?? null,
-          origin: 'native',
-          content: {
-            kind: 'present',
-            payload,
-            attachments: draft.attachments ?? [],
-            keyID: null,
+      // A savepoint keeps a failed append from leaving a key, a short ID or a reference behind when
+      // the caller catches the error and commits the rest of its transaction.
+      return tx.withSavepoint(async (inner) => {
+        const envelope = await writeEventRecord(
+          inner,
+          { keyRing, ids },
+          {
+            eventID: draft.eventID,
+            seq: null,
+            atMs: draft.atMs,
+            actorID: draft.actorID,
+            kind: draft.kind,
+            subject: { type: draft.subject.type, id: draft.subject.id },
+            shortID: draft.shortID ?? null,
+            references: draft.references ?? [],
+            clear: draft.clear ?? {},
+            origin: 'native',
+            content: {
+              kind: 'present',
+              payload,
+              attachments: draft.attachments ?? [],
+              keyID: null,
+            },
           },
-        });
+        );
 
-        applyToProjections(inner, projections, envelope, payload);
-        writeAbsentProjectionsStale(inner, projections, envelope.kind);
+        await applyToProjections(inner, projections, envelope, payload);
+        await writeAbsentProjectionsStale(inner, projections, envelope.kind);
+
+        memory.queueApply(inner, { ...envelope, data: payload });
 
         return envelope;
       });
     },
 
-    erase: (sql, target, by) => {
-      const keyRingIssue = findKeyRingIssue(log.checkKeyRing(sql));
+    erase: async (tx, target, by) => {
+      await refuseUnboundKeyRing(tx, 'erase');
 
-      if (keyRingIssue !== undefined) {
-        throw new Error(`cannot erase: ${keyRingIssue}`);
-      }
-
-      return sql.savepoint((inner) => {
-        const matched = collectErasable(inner, target);
+      return tx.withSavepoint(async (inner) => {
+        const matched = await readErasable(inner, target);
 
         // Opening each payload first refuses a damaged record before anything changes, so erasure
         // never deletes content it could not authenticate.
         for (const eventID of matched) {
-          readPayloadOf(inner, keyRing, eventID);
+          await readPayloadOf(inner, keyRing, eventID);
         }
 
-        const erasedKinds = matched.flatMap((eventID) => readEnvelope(inner, eventID)?.kind ?? []);
-        const absent = findAbsentProjection(readProjectionLedger(inner), projections, erasedKinds);
+        const erasedKinds: string[] = [];
+
+        for (const eventID of matched) {
+          const envelope = await readEnvelope(inner, eventID);
+
+          if (envelope !== null) {
+            erasedKinds.push(envelope.kind);
+          }
+        }
+
+        const ledger = await readProjectionLedger(inner);
+
+        const absent = findAbsentProjection(ledger, projections, erasedKinds);
 
         if (absent !== undefined) {
           throw new Error(
@@ -152,19 +194,21 @@ export function openEventLog(options: EventLogOptions): EventLog {
         }
 
         for (const eventID of matched) {
-          eraseEventRecord(inner, eventID, by.atMs);
+          await eraseEventRecord(inner, eventID, by.atMs);
 
-          const envelope = readEnvelope(inner, eventID);
+          const envelope = await readEnvelope(inner, eventID);
 
           if (envelope !== null) {
-            forgetInProjections(inner, projections, envelope);
+            await forgetInProjections(inner, projections, envelope);
+
+            memory.queueForget(inner, envelope);
           }
         }
 
         if (matched.length > 0) {
-          writeErasedEvent(
+          await writeErasedEvent(
             inner,
-            { keyRing, projections },
+            { keyRing, ids, projections, memory },
             { target, erasedEventIDs: matched, by },
           );
         }
@@ -173,7 +217,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       });
     },
 
-    read: (sql, query) => {
+    read: (tx, query) => {
       const afterSeq = query.afterSeq ?? 0;
       const limit = query.limit ?? DEFAULT_LIMIT;
 
@@ -185,66 +229,129 @@ export function openEventLog(options: EventLogOptions): EventLog {
         throw new Error('set limit to a whole number of 1 or more');
       }
 
-      return readEnvelopes(sql, {
-        afterSeq,
-        limit,
-        subject: query.subject ?? null,
-        kinds: null,
-      });
+      return readEnvelopes(tx, { afterSeq, limit, subject: query.subject ?? null, kinds: null });
     },
 
-    readEvent: (sql, eventID) => readEnvelope(sql, eventID),
-    readPayload: (sql, eventID) => readPayloadOf(sql, keyRing, eventID),
-    readAttachment: (sql, attachmentID) => readAttachmentOf(sql, keyRing, attachmentID),
-    syncProjections: (sql) => {
-      const keyRingIssue = findKeyRingIssue(log.checkKeyRing(sql));
+    readEnvelope: (tx, eventID) => readEnvelope(tx, eventID),
+    readPayload: async (tx, eventID) => {
+      await refuseUnboundKeyRing(tx, 'read a payload');
 
-      if (keyRingIssue !== undefined) {
-        throw new Error(`cannot sync projections: ${keyRingIssue}`);
+      return readDamageAsValue(() => readPayloadOf(tx, keyRing, eventID));
+    },
+
+    readAttachment: async (tx, attachmentID) => {
+      await refuseUnboundKeyRing(tx, 'read an attachment');
+
+      return readDamageAsValue(() => readAttachmentOf(tx, keyRing, attachmentID));
+    },
+
+    readIsErased: (tx, subject) => readIsErased(tx, subject),
+
+    readHeadSeq: async (tx) => {
+      const row = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select((eb) => eb.fn.max('seq').as('headSeq'))
+        .executeTakeFirst();
+
+      return row?.headSeq ?? 0;
+    },
+
+    readSubjectState: (tx, subject) => readSubjectState(tx, subject),
+
+    readCopies: (tx, subject) => readCopies(tx, subject),
+
+    resolveShortID: async (tx, shortID) => {
+      const row = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_short_ids')
+        .select(['subject_type', 'subject_id'])
+        .where('short_id', '=', shortID)
+        .executeTakeFirst();
+
+      if (row === undefined) {
+        return null;
       }
 
-      return syncAllProjections(sql, keyRing, projections);
+      const subject = { type: row.subject_type, id: row.subject_id };
+
+      const isErased = await readIsErased(tx, subject);
+
+      return isErased ? null : subject;
     },
+
+    readShortID: async (tx, subject) => {
+      const row = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_short_ids')
+        .select('short_id')
+        .where('subject_type', '=', subject.type)
+        .where('subject_id', '=', subject.id)
+        .executeTakeFirst();
+
+      return row?.short_id ?? null;
+    },
+
+    syncProjections: async (tx) => {
+      await refuseUnboundKeyRing(tx, 'sync projections');
+
+      return syncAllProjections(tx, keyRing, projections);
+    },
+
+    replayInMemory: async (tx) => {
+      await refuseUnboundKeyRing(tx, 'replay in-memory projections');
+
+      return memory.replay(tx);
+    },
+
+    derived: createDerivedAttachments(keyRing, (tx) => log.checkKeyRing(tx)),
   };
 
-  registerLogInternals(log, { keyRing, projections });
+  registerLogInternals(log, { keyRing, ids, projections, memory });
 
   return log;
 }
 
 // Events not yet erased that the target names: one event, or a subject's events plus every event
 // that copies from that subject. The log's own records are never erased.
-function collectErasable(sql: Sql, target: EraseTarget): string[] {
+async function readErasable(tx: WriteTransaction, target: EraseTarget): Promise<string[]> {
+  const db = EVENTS_OWNER.toTables(tx);
+
   if ('eventID' in target) {
-    return sql
-      .all(
-        'SELECT event_id FROM events_log WHERE event_id = ? AND erased = 0 AND kind <> ?',
-        target.eventID,
-        ERASED_KIND,
-      )
-      .map((row) => getRowField(row, 'event_id', 'text'));
+    const rows = await db
+      .selectFrom('events_log')
+      .select('event_id')
+      .where('event_id', '=', target.eventID)
+      .where('erased', '=', 0)
+      .where('kind', '<>', ERASED_KIND)
+      .execute();
+
+    return rows.map((row) => row.event_id);
   }
 
-  return sql
-    .all(
-      `SELECT event_id FROM events_log
-       WHERE erased = 0 AND kind <> ? AND (
-         (subject_type = ? AND subject_id = ?)
-         OR event_id IN (
-           SELECT event_id FROM events_references WHERE role = 'copies' AND target_type = ? AND target_id = ?))
-       ORDER BY seq`,
-      ERASED_KIND,
-      target.subject.type,
-      target.subject.id,
-      target.subject.type,
-      target.subject.id,
-    )
-    .map((row) => getRowField(row, 'event_id', 'text'));
-}
+  const subject = target.subject;
 
-interface ErasedEventWriter {
-  readonly keyRing: KeyRing;
-  readonly projections: readonly Projection[];
+  const rows = await db
+    .selectFrom('events_log')
+    .select('event_id')
+    .where('erased', '=', 0)
+    .where('kind', '<>', ERASED_KIND)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb('subject_type', '=', subject.type), eb('subject_id', '=', subject.id)]),
+        eb(
+          'event_id',
+          'in',
+          eb
+            .selectFrom('events_references')
+            .select('event_id')
+            .where('role', '=', 'copies')
+            .where('target_type', '=', subject.type)
+            .where('target_id', '=', subject.id),
+        ),
+      ]),
+    )
+    .orderBy('seq')
+    .execute();
+
+  return rows.map((row) => row.event_id);
 }
 
 interface Erasure {
@@ -253,28 +360,30 @@ interface Erasure {
   readonly by: Eraser;
 }
 
-function writeErasedEvent(sql: Sql, writer: ErasedEventWriter, erasure: Erasure): void {
+async function writeErasedEvent(
+  tx: WriteTransaction,
+  writer: LogInternals,
+  erasure: Erasure,
+): Promise<void> {
   const firstID = erasure.erasedEventIDs.at(0) ?? '';
+  const firstEnvelope = 'subject' in erasure.target ? null : await readEnvelope(tx, firstID);
+  const subject = 'subject' in erasure.target ? erasure.target.subject : firstEnvelope?.subject;
 
-  const subject =
-    'subject' in erasure.target ? erasure.target.subject : readEnvelope(sql, firstID)?.subject;
+  invariant(subject !== undefined, 'an erased event vanished before its record was written');
 
-  if (subject === undefined) {
-    throw new Error('an erased event vanished before its record was written');
-  }
-
-  const envelope = writeEventRecord(sql, writer.keyRing, {
-    eventID: crypto.randomUUID(),
+  const envelope = await writeEventRecord(tx, writer, {
+    eventID: writer.ids.uuid(),
     seq: null,
     atMs: erasure.by.atMs,
     actorID: erasure.by.actorID,
     kind: ERASED_KIND,
     subject,
+    shortID: null,
     references: erasure.erasedEventIDs.map((eventID) => ({
       role: 'erases',
-      target: { type: 'event', id: eventID },
+      target: { type: 'events.event', id: eventID },
     })),
-    open: {
+    clear: {
       count: erasure.erasedEventIDs.length,
       target: 'subject' in erasure.target ? 'subject' : 'event',
     },
@@ -282,5 +391,23 @@ function writeErasedEvent(sql: Sql, writer: ErasedEventWriter, erasure: Erasure)
     content: { kind: 'present', payload: {}, attachments: [], keyID: null },
   });
 
-  applyToProjections(sql, writer.projections, envelope, {});
+  await applyToProjections(tx, writer.projections, envelope, {});
+
+  writer.memory.queueApply(tx, { ...envelope, data: {} });
+}
+
+// A reader that finds a damaged record returns it as a value, so damage never reads as erased or
+// missing. Any other failure, such as a store error, still throws.
+async function readDamageAsValue<T>(
+  read: () => Promise<T>,
+): Promise<T | { readonly kind: 'damaged'; readonly detail: string }> {
+  try {
+    return await read();
+  } catch (error) {
+    if (isDamagedRecord(error)) {
+      return { kind: 'damaged', detail: error.message };
+    }
+
+    throw error;
+  }
 }

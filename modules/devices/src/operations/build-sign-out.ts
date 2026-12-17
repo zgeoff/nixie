@@ -1,21 +1,36 @@
-import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
-import { parseSignOutInput } from '../inputs/parse-sign-out-input.ts';
-import type { SignOutInput, SignedOut } from '../types.ts';
+import { done, meaning } from '@heynixie/kernel';
+import { z } from 'zod';
+import { SESSION_IMPACT } from '../constants.ts';
+import { deviceInputs } from '../inputs/device-inputs.ts';
+import type { DeviceKit } from '../types.ts';
 import { writeRevocation } from './write-revocation.ts';
 
+const output = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('signed-out'), signedOutAtMs: meaning.time() }),
+  z.object({ kind: z.literal('not-found') }),
+]);
+
+type SignedOut = z.infer<typeof output>;
+
 // A session ends itself: the same revocation as revoke, with no client action to keep.
-export function buildSignOut(): Operation<SignOutInput, SignedOut> {
-  return operation<SignOutInput, SignedOut>({
-    parse: parseSignOutInput,
-    run(tx, input) {
-      const signedOutAtMs = writeRevocation(tx, {
+export function buildSignOut(kit: DeviceKit) {
+  return kit.operation({
+    description: 'Ends the session that asks.',
+    input: deviceInputs.signOut,
+    output,
+    impact: () => SESSION_IMPACT,
+    describe: () => ({ sentence: 'Sign this device out', fields: [] }),
+    apply: async (tx, input) => {
+      const signedOutAtMs = await writeRevocation(tx, {
         sessionID: input.sessionID,
-        revokedBy: input.sessionID,
+        revokedBy: tx.action.actor.id,
         actionDigest: null,
       });
 
-      return signedOutAtMs === null ? { kind: 'not-found' } : { kind: 'signed-out', signedOutAtMs };
+      const signedOut: SignedOut =
+        signedOutAtMs === null ? { kind: 'not-found' } : { kind: 'signed-out', signedOutAtMs };
+
+      return done(signedOut);
     },
   });
 }

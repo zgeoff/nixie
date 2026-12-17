@@ -1,16 +1,22 @@
-import type { WriteTx } from '@heynixie/core';
-import type { TaskRow } from '../types.ts';
+import type { ReadTx } from '@heynixie/kernel';
+import { sql } from 'kysely';
+import type { TaskRow, TasksScope } from '../types.ts';
 
 // The hop a task's message carries one past: that of the newest message that woke its run, or the
 // count that opened the run. So a fresh message from the owner's side starts the task's count again.
-export function readTaskHop(tx: WriteTx, row: TaskRow): number {
-  const found = tx.get(
-    `SELECT hop FROM tasks_messages
-      WHERE to_task = ? AND run_event_id = ? AND state = 'sent' AND kind = 'message' AND wakes = 1
-      ORDER BY rowid DESC LIMIT 1`,
-    row.task_id,
-    row.run_event_id,
-  )?.['hop'];
+export async function readTaskHop(tx: ReadTx<TasksScope>, row: TaskRow): Promise<number> {
+  const found = await tx.db
+    .selectFrom('tasks_messages')
+    .select('hop')
+    .where('to_task', '=', row.task_id)
+    .where('run_event_id', '=', row.run_event_id)
+    .where('state', '=', 'sent')
+    .where('kind', '=', 'message')
+    .where('wakes', '=', 1)
+    .where('sender', 'is', null)
+    .orderBy(sql`rowid`, 'desc')
+    .limit(1)
+    .executeTakeFirst();
 
-  return typeof found === 'number' ? found : row.hop;
+  return found?.hop ?? row.hop;
 }

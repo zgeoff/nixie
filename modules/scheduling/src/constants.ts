@@ -6,5 +6,5 @@ export const schedulingEventKinds = {
   fired: 'scheduling.fired',
 } as const;
 
-export const timerSubjectType = 'timer';
+export const timerSubjectType = 'scheduling.timer';
 export const topicPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;

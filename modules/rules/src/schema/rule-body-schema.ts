@@ -1,0 +1,116 @@
+import { z } from 'zod';
+
+const NAME_MAX_CHARS = 120;
+const NOTE_MAX_CHARS = 1000;
+
+const effectPatternSchema = z
+  .string()
+  .regex(
+    /^[a-z0-9*][a-z0-9*-]*\.[a-z0-9*][a-z0-9.*-]*$/u,
+    'an effect is a feature and a name joined by a dot, such as notebook.write, and * matches any run of text',
+  )
+  .describe(
+    'An effect, such as notebook.write, or a pattern whose only wildcard is *, such as notebook.*.',
+  );
+
+const subjectTypeSchema = z
+  .string()
+  .regex(/^[a-z0-9-]+\.[a-z0-9-]+$/u, 'a subject type is a feature and a type joined by a dot');
+
+const argumentPathSchema = z
+  .string()
+  .regex(/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/u, 'an argument path is names joined by dots')
+  .describe('The argument the check reads, such as subject or to.address.');
+
+const scalarSchema = z.union([z.string(), z.number(), z.boolean()]);
+
+const checkSchema = z
+  .discriminatedUnion('op', [
+    z.strictObject({ arg: argumentPathSchema, op: z.literal('eq'), value: scalarSchema }),
+    z.strictObject({
+      arg: argumentPathSchema,
+      op: z.literal('in'),
+      value: z.array(scalarSchema).min(1),
+    }),
+    z.strictObject({
+      arg: argumentPathSchema,
+      op: z.literal('matches'),
+      value: z.string().min(1).describe('Exact text, or a pattern whose only wildcard is *.'),
+    }),
+    z.strictObject({ arg: argumentPathSchema, op: z.literal('lt'), value: z.number() }),
+    z.strictObject({ arg: argumentPathSchema, op: z.literal('gt'), value: z.number() }),
+  ])
+  .describe('One check on an argument of the action, which the rule needs to pass.');
+
+const destinationSchema = z.strictObject({
+  kind: z.string().min(1).describe('The kind of place, such as email.'),
+  in: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'The places of that kind, exact or with *, such as *@example.org. Leave it out for any.',
+    ),
+});
+
+const impactSchema = z
+  .strictObject({
+    changesData: z.boolean().optional(),
+    undoable: z.boolean().optional(),
+    widensAccess: z.boolean().optional(),
+    destinations: z
+      .union([z.literal('none'), z.array(destinationSchema).min(1)])
+      .optional()
+      .describe(
+        'none matches an action that reaches no place outside nixie. A list matches the places an action reaches: an allow rule covers an action only when every place fits the list.',
+      ),
+  })
+  .refine((impact) => Object.values(impact).some((value) => value !== undefined), {
+    message: 'an impact needs at least one field',
+  });
+
+const subjectSchema = z.strictObject({ type: subjectTypeSchema, id: z.string().min(1) });
+
+// The fields that say which actions a rule matches. An except block holds only these.
+const matchFields = {
+  effects: listOf(effectPatternSchema),
+  impact: impactSchema.optional(),
+  cause: listOf(subjectTypeSchema).describe(
+    "Subject types in the action's cause, such as tasks.run for a job run. Leave it out for any cause.",
+  ),
+  subjects: listOf(subjectSchema).describe(
+    "Exact subjects in the action's cause, such as one job. Leave it out for any.",
+  ),
+  actors: listOf(z.string().min(1)),
+  checks: listOf(checkSchema),
+};
+
+export const matchFieldsSchema = z.strictObject(matchFields);
+
+const exceptBlockSchema = matchFieldsSchema.refine(
+  (block) => Object.values(block).some((value) => value !== undefined),
+  { message: 'an except block needs at least one field, or it would skip every action' },
+);
+
+export const ruleBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(NAME_MAX_CHARS),
+    ruling: z.enum(['allow', 'ask', 'deny']),
+    ...matchFields,
+    except: listOf(exceptBlockSchema),
+    expiresAtMs: z.int().nonnegative().optional(),
+    condition: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('A CEL condition the action must meet, which needs a note.'),
+    note: z.string().trim().min(1).max(NOTE_MAX_CHARS).optional(),
+  })
+  .refine((rule) => rule.condition === undefined || rule.note !== undefined, {
+    message: 'a rule with a condition needs a note that says what the condition means',
+    path: ['note'],
+  });
+
+function listOf<Item extends z.ZodType>(item: Item) {
+  return z.array(item).min(1).optional();
+}

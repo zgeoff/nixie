@@ -10,6 +10,7 @@ import { runModelGuest } from './run-model-guest.ts';
 function setupTest(answers: readonly ScriptedAnswer[]) {
   const scripted = buildScriptedFetch(answers);
   const written: GuestFrame[] = [];
+  const aborted: string[] = [];
   const firstWrite = Promise.withResolvers<void>();
   const input = Promise.withResolvers<ReadableStreamDefaultController<unknown>>();
 
@@ -48,7 +49,13 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
       return Promise.resolve();
     },
-    send: scripted.send,
+    send: (url, init) => {
+      init.signal?.addEventListener('abort', () => {
+        aborted.push(url);
+      });
+
+      return scripted.send(url, init);
+    },
   });
 
   const sendFrame = async (frame: unknown): Promise<void> => {
@@ -63,7 +70,15 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     controller.close();
   };
 
-  return { written, firstWrite: firstWrite.promise, requestFrame, sendFrame, close, run };
+  return {
+    written,
+    aborted,
+    firstWrite: firstWrite.promise,
+    requestFrame,
+    sendFrame,
+    close,
+    run,
+  };
 }
 
 test('it answers a request with its deltas and answer, each under the request number', async () => {
@@ -142,16 +157,73 @@ test('it holds back an answer that would carry the stand-in out of the guest', a
   expect({
     frames: ctx.written,
     leaked: JSON.stringify(ctx.written).includes(CREDENTIAL_STAND_IN),
-  }).toMatchObject({
+  }).toStrictEqual({
     frames: [
       {
         request: 4,
         kind: 'failed',
+        error: 'auth',
         detail: 'the guest held back an answer that holds the stand-in credential',
       },
     ],
     leaked: false,
   });
+});
+
+test('it ends a request it cannot route as a guest failure', async () => {
+  const ctx = setupTest([]);
+  const frame = ctx.requestFrame(6);
+
+  await ctx.sendFrame({
+    ...frame,
+    profile: {
+      api: 'openai-responses',
+      model: 'gpt-6.2-sol',
+      baseURL: 'https://model.test',
+      credential: { kind: 'claude_plan' },
+      effort: 'medium',
+      cacheLifetime: 'short',
+    },
+  });
+
+  await ctx.close();
+
+  await ctx.run;
+
+  expect(ctx.written).toStrictEqual([
+    {
+      request: 6,
+      kind: 'failed',
+      error: 'guest',
+      detail:
+        'the guest failed: no route sends a claude_plan credential to the openai-responses API',
+    },
+  ]);
+});
+
+test('it ends a request whose answer the host would refuse as a guest failure', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Peas.' }],
+      stopReason: 'end_turn',
+      usage: { input: 40, output: 2.5, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+    }),
+  ]);
+
+  await ctx.sendFrame(ctx.requestFrame(7));
+  await ctx.close();
+
+  await ctx.run;
+
+  expect(ctx.written).toStrictEqual([
+    { request: 7, kind: 'text-delta', text: 'Peas.' },
+    {
+      request: 7,
+      kind: 'failed',
+      error: 'guest',
+      detail: 'the guest built an answer the host would refuse',
+    },
+  ]);
 });
 
 test('it rejects a host frame it cannot read, so the guest exits', async () => {
@@ -162,4 +234,179 @@ test('it rejects a host frame it cannot read, so the guest exits', async () => {
   const error = await ctx.run.catch(String);
 
   expect(error).toContain("the host sent a frame the guest can't read");
+});
+
+test('it rejects a host frame it cannot read and aborts the open requests', async () => {
+  const ctx = setupTest([
+    {
+      ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Pe' }], stopReason: null }),
+      isHeldOpen: true,
+    },
+  ]);
+
+  await ctx.sendFrame(ctx.requestFrame(3));
+
+  await ctx.firstWrite;
+
+  await ctx.sendFrame({ type: 'request', request: 4 });
+
+  await expect(ctx.run).toReject();
+
+  expect(ctx.aborted).toStrictEqual(['https://model.test/v1/messages?beta=true']);
+});
+
+test('it rejects a request that reuses the number of an open request', async () => {
+  const ctx = setupTest([
+    {
+      ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Pe' }], stopReason: null }),
+      isHeldOpen: true,
+    },
+  ]);
+
+  await ctx.sendFrame(ctx.requestFrame(6));
+  await ctx.sendFrame(ctx.requestFrame(6));
+
+  expect(ctx.run).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
+});
+
+test('it holds back answer text that holds the stand-in', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: `Your token is ${CREDENTIAL_STAND_IN}.` }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  await ctx.sendFrame(ctx.requestFrame(14));
+  await ctx.close();
+
+  await ctx.run;
+
+  expect(ctx.written).toStrictEqual([
+    {
+      request: 14,
+      kind: 'failed',
+      error: 'guest',
+      detail: 'the guest held back an answer that holds the stand-in credential',
+    },
+    {
+      request: 14,
+      kind: 'failed',
+      error: 'guest',
+      detail: 'the guest held back an answer that holds the stand-in credential',
+    },
+  ]);
+});
+
+test('it rejects when an answer fails to write', () => {
+  const frames = new ReadableStream<unknown>({
+    start: (controller) => {
+      controller.enqueue({
+        type: 'request',
+        request: 2,
+        profile: {
+          api: 'anthropic-messages',
+          model: 'claude-haiku-5-5',
+          baseURL: 'https://model.test',
+          credential: { kind: 'api_key' },
+          effort: 'medium',
+          cacheLifetime: 'short',
+        },
+        body: {
+          cacheKey: 'thread-garden',
+          system: '',
+          tools: [],
+          messages: [{ role: 'user', text: 'Plant?' }],
+        },
+      });
+
+      controller.close();
+    },
+  });
+
+  const scripted = buildScriptedFetch([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const run = runModelGuest({
+    frames,
+    write: () => Promise.reject(new Error('stdout closed')),
+    send: scripted.send,
+  });
+
+  expect(run).rejects.toThrowWithMessage(Error, /stdout closed/u);
+});
+
+test('it stops reading, aborts every open request and writes nothing more on the first failed write', async () => {
+  const input = Promise.withResolvers<ReadableStreamDefaultController<unknown>>();
+
+  const frames = new ReadableStream<unknown>({
+    start: (controller) => {
+      input.resolve(controller);
+    },
+  });
+
+  const scripted = buildScriptedFetch([
+    {
+      ...buildMessagesStream({ blocks: [], stopReason: null }),
+      isHeldOpen: true,
+    },
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const aborted: string[] = [];
+  const writes = { count: 0 };
+
+  const run = runModelGuest({
+    frames,
+    write: () => {
+      writes.count += 1;
+
+      return Promise.reject(new Error('stdout closed'));
+    },
+    send: (url, init) => {
+      init.signal?.addEventListener('abort', () => {
+        aborted.push(url);
+      });
+
+      return scripted.send(url, init);
+    },
+  });
+
+  const controller = await input.promise;
+
+  const frame = {
+    type: 'request',
+    profile: {
+      api: 'anthropic-messages',
+      model: 'claude-haiku-5-5',
+      baseURL: 'https://model.test',
+      credential: { kind: 'api_key' },
+      effort: 'medium',
+      cacheLifetime: 'short',
+    },
+    body: { system: '', tools: [], messages: [{ role: 'user', text: 'Plant?' }] },
+  };
+
+  controller.enqueue({ ...frame, request: 1, body: { ...frame.body, cacheKey: 'held' } });
+  controller.enqueue({ ...frame, request: 2, body: { ...frame.body, cacheKey: 'answered' } });
+
+  await Promise.allSettled([run]);
+
+  controller.enqueue({ ...frame, request: 3, body: { ...frame.body, cacheKey: 'after' } });
+
+  expect({
+    result: await Promise.allSettled([run]),
+    requests: scripted.requests.length,
+    aborted,
+    writes: writes.count,
+  }).toStrictEqual({
+    result: [{ status: 'rejected', reason: new Error('stdout closed') }],
+    requests: 2,
+    aborted: [
+      'https://model.test/v1/messages?beta=true',
+      'https://model.test/v1/messages?beta=true',
+    ],
+    writes: 1,
+  });
 });

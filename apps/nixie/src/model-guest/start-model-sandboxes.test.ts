@@ -11,10 +11,18 @@ function setupTest() {
   const destroyed: string[] = [];
   const created: string[] = [];
 
-  const runtime: { stop: 'settles' | 'never' | 'rejects'; isDestroyRefused: boolean } = {
+  const runtime: {
+    stop: 'settles' | 'never' | 'rejects';
+    isDestroyRefused: boolean;
+    memoryKills: number;
+  } = {
     stop: 'settles',
     isDestroyRefused: false,
+    memoryKills: 0,
   };
+
+  // the sandbox calls a guest start makes, in order
+  const steps: string[] = [];
 
   // how long each destroy takes on the test's clock, as a slow runtime's would, and the sandboxes
   // whose destroy has finished
@@ -54,12 +62,20 @@ function setupTest() {
         id,
         spec,
         exec: () => Promise.reject(new Error('no exec here')),
-        spawn: () => Promise.resolve(stream),
+        spawn: () => {
+          steps.push('spawn');
+
+          return Promise.resolve(stream);
+        },
         copyIn: () => Promise.resolve(),
         copyOut: () => Promise.resolve([]),
         readFilePaths: () => Promise.resolve([]),
         toolRoute: () => Promise.resolve({ url: 'http://127.0.0.1:8901' }),
-        readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
+        readMemoryKills: () => {
+          steps.push('read kills');
+
+          return Promise.resolve({ kind: 'count', kills: runtime.memoryKills });
+        },
         destroy: async () => {
           destroyed.push(id);
 
@@ -92,7 +108,7 @@ function setupTest() {
     },
   });
 
-  return { clock, runtime, slowness, models, failures, destroyed, finished, created };
+  return { clock, runtime, slowness, models, failures, destroyed, finished, created, steps };
 }
 
 test('it reports a destroy that fails at idle, and keeps serving', async () => {
@@ -209,4 +225,24 @@ test('it waits, when stopped, for the destroy of a sandbox that idled out before
   await stopping;
 
   expect(state.finishedAtStop).toStrictEqual(['sandbox-1']);
+});
+
+test("it hands each guest the sandbox's memory limit, the kill count read before the guest started, and the reader", async () => {
+  const ctx = setupTest();
+
+  ctx.runtime.memoryKills = 4;
+
+  const guest = await ctx.models.startGuest('session-garden');
+
+  ctx.runtime.memoryKills = 5;
+
+  const before = await guest.memory?.killsBefore;
+  const after = await guest.memory?.readKills(new AbortController().signal);
+
+  expect({ steps: ctx.steps, limitMiB: guest.memory?.limitMiB, before, after }).toStrictEqual({
+    steps: ['read kills', 'spawn', 'read kills'],
+    limitMiB: 512,
+    before: { kind: 'count', kills: 4 },
+    after: { kind: 'count', kills: 5 },
+  });
 });

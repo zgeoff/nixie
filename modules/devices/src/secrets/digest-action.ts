@@ -1,5 +1,5 @@
-import type { WriteTx } from '@heynixie/core';
+import type { DigestTx } from './types.ts';
 
-export function digestAction(tx: WriteTx, clientActionID: string): string {
+export function digestAction(tx: DigestTx, clientActionID: string): string {
   return tx.fingerprint(`action:${clientActionID}`);
 }

@@ -1,37 +1,44 @@
-import type { JsonObject } from '@heynixie/core';
+import type { AnswerMessage, ModelUsage } from '@heynixie/agent';
+import type { JsonObject } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef } from '../state/types.ts';
-import type { AnswerMessage, ModelUsage } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
-import type { AnswerEvent } from './run-model-request.ts';
+import { pickOpenedScope } from './pick-opened-scope.ts';
+import type { AnswerEvent, SentRequest } from './run-model-request.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
 import type { StepRun } from './types.ts';
 import { writeReply } from './write-reply.ts';
+import { writeRequestVerdict } from './write-request-verdict.ts';
+
+type AnsweredRequest = Extract<SentRequest, { kind: 'answer' }>;
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply
-// nor deliver it twice. Progress text beside a call reaches the owner too, as v1 kept it.
-export function writeAnswer(
+// nor deliver it twice. A rollback still hands the thread the request's end, with its usage.
+export async function writeAnswer(
   run: StepRun,
   turnID: string,
-  requestID: string,
-  event: AnswerEvent,
-): void {
+  answer: AnsweredRequest,
+): Promise<void> {
+  const requestID = answer.requestID;
+  const event = answer.event;
   const threadID = run.thread.threadID;
   const calls = event.stop === 'calls' ? collectCalls(event) : [];
   const inputs = collectCallInputs(event);
   const text = collectAnswerText(event.message);
   const isFinal = event.stop !== 'calls';
 
-  run.ctx.transaction((tx) => {
+  const kept = run.ctx.write(async (tx) => {
     const receipt =
-      text === '' ? null : writeReply(tx, run.thread, { key: requestID, text, final: isFinal });
+      text === ''
+        ? null
+        : await writeReply(tx, run.thread, { key: requestID, text, final: isFinal });
 
     const reply = receipt === null ? null : { type: run.thread.receiptType, id: receipt };
 
-    appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
-      open: {
+    await appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
+      clear: {
         turnID,
         requestID,
         stop: event.stop,
@@ -46,21 +53,43 @@ export function writeAnswer(
     });
 
     for (const [callID, input] of inputs) {
-      appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
-        open: { turnID, callID },
+      await appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
+        clear: { turnID, callID },
         payload: { input },
       });
     }
 
+    await writeRequestVerdict(tx, run, {
+      turnID,
+      requestID,
+      startedAtMs: answer.startedAtMs,
+      purpose: 'turn',
+      isAnswered: true,
+      usage: event.usage ?? null,
+      source: event.message.source,
+    });
+
     if (isFinal) {
-      appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
-        open: { turnID, outcome: 'finished' },
+      await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
+        clear: { turnID, outcome: 'finished' },
         payload: {},
       });
 
-      run.thread.turnEnded?.(tx, { turnID, outcome: 'finished' });
+      await run.thread.turnEnded?.(tx.wired, {
+        turnID,
+        outcome: 'finished',
+        ...pickOpenedScope(run.records, turnID),
+      });
     }
   });
+
+  try {
+    await kept;
+  } catch (error) {
+    await writeUnkeptAnswer(run, { turnID, answer, error });
+
+    throw error;
+  }
 
   if (isFinal) {
     sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: 'finished' });
@@ -73,8 +102,7 @@ function collectCalls(event: AnswerEvent): CallRef[] {
   );
 }
 
-// Each call's input is its own record, so forgetting what a call made can erase what the model
-// wrote into the call and leave the rest of the answer.
+// Each call's input is its own record, so the owner's transcript shows it beside the call.
 function collectCallInputs(event: AnswerEvent): Map<string, JsonObject> {
   return new Map(
     event.message.content.flatMap((block) =>
@@ -95,4 +123,41 @@ function buildMessageWithoutInputs(event: AnswerEvent): AnswerMessage {
       block.type === 'call' ? { ...block, input: {} } : block,
     ),
   };
+}
+
+interface UnkeptAnswer {
+  readonly turnID: string;
+  readonly answer: AnsweredRequest;
+  readonly error: unknown;
+}
+
+// The failure waits out the retry delay, so a receiver that keeps refusing isn't asked at once.
+async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<void> {
+  await run.ctx.write(async (tx) => {
+    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.requestEnded, {
+      clear: {
+        turnID: unkept.turnID,
+        requestID: unkept.answer.requestID,
+        purpose: 'turn',
+        outcome: 'failed',
+        error: 'unknown',
+        ...(unkept.answer.event.usage === undefined
+          ? {}
+          : { usage: { ...unkept.answer.event.usage } }),
+      },
+      payload: {
+        detail: `the answer was not kept: ${unkept.error instanceof Error ? unkept.error.message : String(unkept.error)}`,
+      },
+    });
+
+    await writeRequestVerdict(tx, run, {
+      turnID: unkept.turnID,
+      requestID: unkept.answer.requestID,
+      startedAtMs: unkept.answer.startedAtMs,
+      purpose: 'turn',
+      isAnswered: false,
+      usage: unkept.answer.event.usage ?? null,
+      source: unkept.answer.event.message.source,
+    });
+  });
 }

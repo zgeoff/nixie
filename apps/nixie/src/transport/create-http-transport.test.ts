@@ -1,0 +1,835 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
+import type { ContractClient, ContractInputs } from '@heynixie/contract';
+import { createORPCClient } from '@orpc/client';
+import { isRecord } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import { createHTTPTransport } from './create-http-transport.ts';
+import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
+import { createSessionStandIn } from './test-utils/create-session-stand-in.ts';
+
+function setupTest() {
+  const baseURL = 'http://nixie.test';
+  const streams: { controller: AbortController; done: Promise<void> }[] = [];
+
+  onTestFinished(async () => {
+    for (const stream of streams) {
+      stream.controller.abort();
+    }
+
+    await Promise.all(streams.map((stream) => stream.done));
+  });
+
+  const clock = createFakeClock({ startMs: 1000 });
+  const sessions = createSessionStandIn();
+  const printed: string[] = [];
+
+  const you = createCapabilityStandIn({
+    'example.write': {
+      listing: {
+        description: 'Writes a note.',
+        input: { type: 'object', properties: { text: { type: 'string' } } },
+        output: { type: 'object', properties: { noteID: { type: 'string' } } },
+        refusal: { type: 'object', properties: { code: { const: 'too-long' } } },
+      },
+      run: (input) =>
+        JSON.stringify(input).length > 40
+          ? {
+              kind: 'refused',
+              actionID: 'action-1',
+              refusal: { code: 'too-long', limit: 40 },
+              sentence: 'Keep the note under 40 characters.',
+            }
+          : { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
+    },
+    'example.revoke': {
+      listing: {
+        description: 'Revokes a session.',
+        input: { type: 'object', properties: { sessionID: { type: 'string' } } },
+        output: { type: 'object', properties: {} },
+        refusal: null,
+      },
+      run: (input) => {
+        const sessionID = isRecord(input) ? String(input['sessionID']) : '';
+
+        sessions.revoke(sessionID);
+
+        return { kind: 'done', actionID: 'action-2', value: {} };
+      },
+    },
+    'example.read-file': {
+      listing: {
+        description: 'Reads a file.',
+        input: { type: 'object', properties: { name: { type: 'string' } } },
+        output: { type: 'object', meaning: 'file', properties: {} },
+        refusal: null,
+      },
+      run: (input) => {
+        const name = isRecord(input) ? String(input['name']) : '';
+
+        if (name === 'missing.png') {
+          return { kind: 'failed', actionID: 'action-4', reason: 'no such file' };
+        }
+
+        return {
+          kind: 'done',
+          actionID: 'action-3',
+          value: {
+            name,
+            mediaType: name.endsWith('.png') ? 'image/png' : 'text/html',
+            base64: btoa('<b>bytes</b>'),
+          },
+        };
+      },
+    },
+  });
+
+  const transport = createHTTPTransport({
+    you,
+    actor: { id: 'actor-you', label: 'you' },
+    sessions,
+    readHeadSeq: you.readHeadSeq,
+    verifyPresence: (_request, check) => {
+      const verified = check.evidence === `tap-for-${check.inputDigest}`;
+      const presence = verified ? { transport: 'test', evidence: check.evidence } : null;
+
+      return Promise.resolve(presence);
+    },
+    clock,
+    sessionRecheckMs: 60_000,
+    printFailure: (line) => {
+      printed.push(line);
+    },
+  });
+
+  const send = (url: string, init: RequestInit) => transport.answerRequest(new Request(url, init));
+
+  const buildClient = (token: string | null): ContractClient =>
+    createORPCClient<ContractClient>(
+      buildRPCLink({
+        baseURL,
+        fetch: send,
+        headers: {
+          [clientHeaderName]: 'test',
+          ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+        },
+      }),
+    );
+
+  const signIn = async (code: string) => {
+    sessions.issueCode(code);
+
+    const enrolled = await buildClient(null).session.enrol({
+      clientActionID: `enrol-${code}`,
+      code,
+      deviceName: 'Laptop',
+      tokenDelivery: 'bearer',
+    });
+
+    return { sessionID: enrolled.sessionID, client: buildClient(enrolled.token ?? '') };
+  };
+
+  const follow = async (
+    client: ContractClient,
+    input: ContractInputs['live']['follow'],
+    lastEventId?: string,
+  ) => {
+    const controller = new AbortController();
+
+    const stream = await client.live.follow(input, {
+      signal: controller.signal,
+      ...(lastEventId === undefined ? {} : { lastEventId }),
+    });
+
+    const events: unknown[] = [];
+    const state: { error: unknown } = { error: null };
+
+    const done = (async () => {
+      try {
+        for await (const event of stream) {
+          events.push(Object.fromEntries(Object.entries(event)));
+        }
+      } catch (error) {
+        state.error = controller.signal.aborted ? null : error;
+      }
+    })();
+
+    streams.push({ controller, done });
+
+    return { events, state };
+  };
+
+  return { baseURL, clock, sessions, printed, you, transport, send, buildClient, signIn, follow };
+}
+
+test('it runs nothing for a call without the client header, and answers 403', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.send(`${ctx.baseURL}/rpc/operations/act`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ json: { operation: 'example.write', input: { text: 'hi' } } }),
+  });
+
+  expect({ status: response.status, acts: ctx.you.acts }).toStrictEqual({ status: 403, acts: [] });
+});
+
+test('it refuses a GET to a procedure with 405, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const response = await ctx.send(`${ctx.baseURL}/rpc/operations/list`, {
+    method: 'GET',
+    headers: { [clientHeaderName]: 'test' },
+  });
+
+  expect({ status: response.status, acts: ctx.you.acts }).toStrictEqual({ status: 405, acts: [] });
+});
+
+test('it refuses a call without a session token with UNAUTHORIZED and 401', async () => {
+  const ctx = setupTest();
+
+  const failure = await ctx
+    .buildClient(null)
+    .operations.list({})
+    .catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'UNAUTHORIZED' }),
+    status: 401,
+  });
+});
+
+test('it refuses a token nixie never issued with UNAUTHORIZED and 401', async () => {
+  const ctx = setupTest();
+
+  const failure = await ctx
+    .buildClient('token-never')
+    .operations.list({})
+    .catch((error: unknown) => error);
+
+  expect(readErrorStatus(failure)).toBe(401);
+});
+
+test('it answers STOPPED with 503 while the host stops, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.stop();
+
+  const failure = await signedIn.client.operations
+    .act({ operation: 'example.write', input: { text: 'hi' } })
+    .catch((error: unknown) => error);
+
+  expect({ status: readErrorStatus(failure), acts: ctx.you.acts }).toStrictEqual({
+    status: 503,
+    acts: [],
+  });
+});
+
+test('it answers 500 to a call whose session check failed, runs nothing, and prints the reason with no token', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.sessions.fail('devices.check ended denied');
+
+  const failure = await signedIn.client.operations
+    .act({ operation: 'example.write', input: { text: 'hi' } })
+    .catch((error: unknown) => error);
+
+  expect({
+    status: readErrorStatus(failure),
+    acts: ctx.you.acts,
+    printed: ctx.printed,
+  }).toStrictEqual({
+    status: 500,
+    acts: [],
+    printed: ['a session check failed: devices.check ended denied'],
+  });
+});
+
+test('#session.enrol sets a host-only HttpOnly Secure SameSite=Lax cookie that signs later calls in, and sends no token', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1');
+
+  const enrolled = await ctx.send(`${ctx.baseURL}/rpc/session/enrol`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [clientHeaderName]: 'test' },
+    body: JSON.stringify({
+      json: {
+        clientActionID: 'enrol-1',
+        code: 'code-1',
+        deviceName: 'Phone',
+        tokenDelivery: 'cookie',
+      },
+    }),
+  });
+
+  const cookie = enrolled.headers.get('set-cookie') ?? '';
+
+  const current = await ctx.send(`${ctx.baseURL}/rpc/session/current`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      [clientHeaderName]: 'test',
+      cookie: cookie.split(';')[0] ?? '',
+    },
+    body: JSON.stringify({ json: {} }),
+  });
+
+  expect({
+    cookie,
+    body: await enrolled.json(),
+    current: await current.json(),
+  }).toStrictEqual({
+    cookie: 'nixie_session=token-1; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=34560000',
+    body: { json: { sessionID: 'session-1' } },
+    current: { json: { sessionID: 'session-1', actor: { id: 'actor-you', label: 'you' } } },
+  });
+});
+
+test('#session.enrol sends no cookie to a client that takes a bearer token, and gives it the token once', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1');
+
+  const enrolled = await ctx.send(`${ctx.baseURL}/rpc/session/enrol`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [clientHeaderName]: 'test' },
+    body: JSON.stringify({
+      json: {
+        clientActionID: 'enrol-1',
+        code: 'code-1',
+        deviceName: 'CLI',
+        tokenDelivery: 'bearer',
+      },
+    }),
+  });
+
+  expect({ cookie: enrolled.headers.get('set-cookie'), body: await enrolled.json() }).toStrictEqual(
+    {
+      cookie: null,
+      body: { json: { sessionID: 'session-1', token: 'token-1' } },
+    },
+  );
+});
+
+test('#session.enrol refuses a used code with ENROLMENT_CODE_INVALID and 400', async () => {
+  const ctx = setupTest();
+
+  await ctx.signIn('code-1');
+
+  const failure = await ctx
+    .buildClient(null)
+    .session.enrol({
+      clientActionID: 'enrol-2',
+      code: 'code-1',
+      deviceName: 'Tablet',
+      tokenDelivery: 'bearer',
+    })
+    .catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'ENROLMENT_CODE_INVALID' }),
+    status: 400,
+  });
+});
+
+test('#operations.act answers a done action as a value, through your capability', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const result = await signedIn.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+  });
+
+  expect({ result, acts: ctx.you.acts }).toStrictEqual({
+    result: { kind: 'done', actionID: 'action-1', value: { noteID: 'note-1' } },
+    acts: [{ operation: 'example.write', input: { text: 'Buy milk' }, presence: null }],
+  });
+});
+
+test('#operations.act answers a feature refusal as a value with its sentence, never as a transport error', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const result = await signedIn.client.operations.act({
+    operation: 'example.write',
+    input: {
+      text: 'A note far longer than the stand-in allows',
+    },
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { code: 'too-long', limit: 40 },
+    sentence: 'Keep the note under 40 characters.',
+  });
+});
+
+test('#operations.list lists the operations your capability reaches, without the model tool names', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const listed = await signedIn.client.operations.list({});
+
+  expect(listed.operations.map((listing) => Object.keys(listing).toSorted())).toStrictEqual([
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
+  ]);
+});
+
+test('#operations.act ends the open streams of a session the action revoked, and refuses its later calls', async () => {
+  const ctx = setupTest();
+
+  const phone = await ctx.signIn('code-1');
+  const laptop = await ctx.signIn('code-2');
+  const live = await ctx.follow(phone.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  });
+
+  await laptop.client.operations.act({
+    operation: 'example.revoke',
+    input: { sessionID: phone.sessionID },
+  });
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  const later = await phone.client.operations.list({}).catch((error: unknown) => error);
+
+  expect(readErrorStatus(later)).toBe(401);
+});
+
+test('#operations.act drops the cookie of a browser that revokes its own session', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1');
+
+  await ctx.send(`${ctx.baseURL}/rpc/session/enrol`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [clientHeaderName]: 'test' },
+    body: JSON.stringify({
+      json: {
+        clientActionID: 'enrol-1',
+        code: 'code-1',
+        deviceName: 'Phone',
+        tokenDelivery: 'cookie',
+      },
+    }),
+  });
+
+  const revoked = await ctx.send(`${ctx.baseURL}/rpc/operations/act`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      [clientHeaderName]: 'test',
+      cookie: 'nixie_session=token-1',
+    },
+    body: JSON.stringify({
+      json: { operation: 'example.revoke', input: { sessionID: 'session-1' } },
+    }),
+  });
+
+  expect(revoked.headers.get('set-cookie')).toBe(
+    'nixie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
+  );
+});
+
+test('#session.signOut ends the session and its streams, and refuses its later calls', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  });
+
+  const signedOut = await signedIn.client.session.signOut({});
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  const later = await signedIn.client.operations.list({}).catch((error: unknown) => error);
+
+  expect({ signedOut, status: readErrorStatus(later) }).toStrictEqual({
+    signedOut: { signedOutAtMs: 5000 },
+    status: 401,
+  });
+});
+
+test('#live.follow ends a stream whose session a revoke elsewhere ended, at its next check', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  });
+
+  ctx.sessions.revoke(signedIn.sessionID);
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+test('#live.follow sends each event after the head with its clear part, and runs no action', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  ctx.you.append({
+    kind: 'example.written',
+    subject: { type: 'example.note', id: 'note-1' },
+    clear: {},
+  });
+
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 1 }]);
+  });
+
+  ctx.you.append({
+    kind: 'example.retired',
+    subject: { type: 'example.note', id: 'note-1' },
+    clear: { reason: 'done' },
+  });
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([
+      { kind: 'opened', headSeq: 1 },
+      {
+        kind: 'event',
+        event: {
+          seq: 2,
+          atMs: 1001,
+          actorID: 'you',
+          eventKind: 'example.retired',
+          subject: { type: 'example.note', id: 'note-1' },
+          shortID: null,
+          references: [],
+          clear: { reason: 'done' },
+          origin: 'native',
+          erased: false,
+        },
+      },
+    ]);
+  });
+
+  expect(ctx.you.acts).toStrictEqual([]);
+});
+
+test('#live.follow resumes after the last event ID with exactly the events it missed', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  for (const id of ['note-1', 'note-2', 'note-3']) {
+    ctx.you.append({ kind: 'example.written', subject: { type: 'example.note', id }, clear: {} });
+  }
+
+  const live = await ctx.follow(signedIn.client, {}, '1');
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([
+      { kind: 'opened', headSeq: 3 },
+      {
+        kind: 'event',
+        event: expect.objectContaining({ seq: 2, subject: { type: 'example.note', id: 'note-2' } }),
+      },
+      {
+        kind: 'event',
+        event: expect.objectContaining({ seq: 3, subject: { type: 'example.note', id: 'note-3' } }),
+      },
+    ]);
+  });
+});
+
+test('#live.follow refuses a cursor past the head of the log with NOT_FOUND', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, { afterSeq: 9 });
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+test('#live.follow sends previews only to a stream that asked, in the order they were written', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const asked = await ctx.follow(signedIn.client, { previews: true });
+  const quiet = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect([asked.events, quiet.events]).toStrictEqual([
+      [{ kind: 'opened', headSeq: 0 }],
+      [{ kind: 'opened', headSeq: 0 }],
+    ]);
+  });
+
+  ctx.transport.writePreview({ kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' });
+
+  ctx.transport.writePreview({
+    kind: 'text-delta',
+    threadID: 'thread-1',
+    turnID: 'turn-1',
+    text: 'Six',
+  });
+
+  await waitFor(() => {
+    expect(asked.events).toStrictEqual([
+      { kind: 'opened', headSeq: 0 },
+      {
+        kind: 'preview',
+        preview: { kind: 'turn-started', threadID: 'thread-1', turnID: 'turn-1' },
+      },
+      {
+        kind: 'preview',
+        preview: { kind: 'text-delta', threadID: 'thread-1', turnID: 'turn-1', text: 'Six' },
+      },
+    ]);
+  });
+
+  expect(quiet.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+});
+
+test.each([
+  ['an image as itself', 'chart.png', 'image/png'],
+  ['any other file as bytes to download', 'page.html', 'application/octet-stream'],
+])('#operations.download serves %s', async (_name, fileName, servedType) => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const file = await signedIn.client.operations.download({
+    operation: 'example.read-file',
+    input: { name: fileName },
+  });
+
+  expect({ name: file.name, type: file.type, text: await file.text() }).toStrictEqual({
+    name: fileName,
+    type: servedType,
+    text: '<b>bytes</b>',
+  });
+});
+
+test('#operations.download refuses an operation whose output is no file with NOT_A_FILE, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const failure = await signedIn.client.operations
+    .download({ operation: 'example.write', input: { text: 'hi' } })
+    .catch((error: unknown) => error);
+
+  expect({ failure, acts: ctx.you.acts }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'NOT_A_FILE' }),
+    acts: [],
+  });
+});
+
+test('#session.enrol refuses a client action ID of only spaces with BAD_REQUEST and 400', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1');
+
+  const failure = await ctx
+    .buildClient(null)
+    .session.enrol({
+      clientActionID: '   ',
+      code: 'code-1',
+      deviceName: 'Tablet',
+      tokenDelivery: 'bearer',
+    })
+    .catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'BAD_REQUEST' }),
+    status: 400,
+  });
+});
+
+test('#session.enrol refuses a client action ID used before with CLIENT_ACTION_ID_REUSED and 409', async () => {
+  const ctx = setupTest();
+
+  await ctx.signIn('code-1');
+
+  ctx.sessions.issueCode('code-2');
+
+  const failure = await ctx
+    .buildClient(null)
+    .session.enrol({
+      clientActionID: 'enrol-code-1',
+      code: 'code-2',
+      deviceName: 'Tablet',
+      tokenDelivery: 'bearer',
+    })
+    .catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'CLIENT_ACTION_ID_REUSED' }),
+    status: 409,
+  });
+});
+
+test('#session.signOut drops the cookie of a browser that signs out', async () => {
+  const ctx = setupTest();
+
+  ctx.sessions.issueCode('code-1');
+
+  await ctx.send(`${ctx.baseURL}/rpc/session/enrol`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [clientHeaderName]: 'test' },
+    body: JSON.stringify({
+      json: {
+        clientActionID: 'enrol-1',
+        code: 'code-1',
+        deviceName: 'Phone',
+        tokenDelivery: 'cookie',
+      },
+    }),
+  });
+
+  const signedOut = await ctx.send(`${ctx.baseURL}/rpc/session/signOut`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      [clientHeaderName]: 'test',
+      cookie: 'nixie_session=token-1',
+    },
+    body: JSON.stringify({ json: {} }),
+  });
+
+  expect(signedOut.headers.get('set-cookie')).toBe(
+    'nixie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
+  );
+});
+
+test('#operations.digest answers the digest your capability gives the input, and runs nothing', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const digested = await signedIn.client.operations.digest({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+  });
+
+  expect({ digested, acts: ctx.you.acts }).toStrictEqual({
+    digested: { kind: 'parsed', inputDigest: 'digest-of-example.write' },
+    acts: [],
+  });
+});
+
+test('#operations.act passes on the presence the transport verified against the input digest', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  await signedIn.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+    presence: { evidence: 'tap-for-digest-of-example.write' },
+  });
+
+  expect(ctx.you.acts).toStrictEqual([
+    {
+      operation: 'example.write',
+      input: { text: 'Buy milk' },
+      presence: { transport: 'test', evidence: 'tap-for-digest-of-example.write' },
+    },
+  ]);
+});
+
+test('#operations.act acts without presence when the evidence does not verify', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  await signedIn.client.operations.act({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+    presence: { evidence: 'tap-for-another-input' },
+  });
+
+  expect(ctx.you.acts).toStrictEqual([
+    { operation: 'example.write', input: { text: 'Buy milk' }, presence: null },
+  ]);
+});
+
+test('#operations.download answers NOT_DONE with the result when the action did not finish', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const failure = await signedIn.client.operations
+    .download({ operation: 'example.read-file', input: { name: 'missing.png' } })
+    .catch((error: unknown) => error);
+
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({
+      code: 'NOT_DONE',
+      data: { kind: 'failed', actionID: 'action-4', reason: 'no such file' },
+    }),
+    status: 409,
+  });
+});
+
+test('#live.follow ends a stream with STOPPED when the host stops, at its next check', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  });
+
+  ctx.sessions.stop();
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(live.state.error).toMatchObject({ code: 'STOPPED' });
+  });
+});
+
+test('#live.follow keeps a stream open when its session check fails, and prints the reason with no token', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+  const live = await ctx.follow(signedIn.client, {});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened', headSeq: 0 }]);
+  });
+
+  ctx.sessions.fail('devices.check ended denied');
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect({ printed: ctx.printed, error: live.state.error }).toStrictEqual({
+      printed: ['a session check failed: devices.check ended denied'],
+      error: null,
+    });
+  });
+});

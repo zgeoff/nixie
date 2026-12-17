@@ -1,0 +1,170 @@
+import type { EventEnvelope, Projection } from '@heynixie/kernel';
+import type { Transaction } from 'kysely';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { CODE_SUBJECT_TYPE, DEVICE_EVENT_KINDS, SESSION_SUBJECT_TYPE } from '../constants.ts';
+import type { ActionProcedure, DeviceKit, DeviceTables } from '../types.ts';
+import { parseDeviceEvent } from './parse-device-event.ts';
+
+// Reads only the event and the devices tables, never the clock, so a rebuild gives the same rows.
+export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
+  return kit.projection({
+    name: 'sessions',
+    version: '2',
+    kinds: DEVICE_EVENT_KINDS,
+    reset: async (db) => {
+      await db.deleteFrom('devices_sessions').execute();
+      await db.deleteFrom('devices_codes').execute();
+      await db.deleteFrom('devices_actions').execute();
+    },
+    apply: (db, event) => applyDeviceEvent(db, event),
+    forget: (db, event) => forgetDeviceEvent(db, event),
+  });
+}
+
+type Db = Transaction<DeviceTables>;
+
+type ProjectedEvent = Parameters<Projection<DeviceTables>['apply']>[1];
+
+async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
+  const parsed = parseDeviceEvent(event.kind, event.data);
+
+  invariant(parsed.success, () => `devices projection got a bad event ${event.eventID}`);
+
+  const subjectID = event.subject.id;
+
+  await match(parsed.data)
+    .with({ kind: 'devices.code-issued' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .insertInto('devices_codes')
+        .values({
+          code_id: subjectID,
+          code_digest: payload.codeDigest,
+          issued_by: payload.issuedBy,
+          expires_at_ms: payload.expiresAtMs,
+          used_by: null,
+        })
+        .execute();
+
+      if (payload.actionDigest !== null) {
+        await writeAction(db, {
+          actionDigest: payload.actionDigest,
+          procedure: 'issue-code',
+          inputKey: payload.issuedBy ?? '',
+          subjectID,
+        });
+      }
+    })
+    .with({ kind: 'devices.code-replaced' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .updateTable('devices_codes')
+        .set({ code_digest: payload.codeDigest })
+        .where('code_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.enrolled' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .insertInto('devices_sessions')
+        .values({
+          session_id: subjectID,
+          code_id: payload.codeID,
+          enrolled_event_id: event.eventID,
+          token_digest: payload.tokenDigest,
+          created_at_ms: event.atMs,
+          last_used_at_ms: event.atMs,
+          revoked_at_ms: null,
+        })
+        .execute();
+
+      await db
+        .updateTable('devices_codes')
+        .set({ used_by: subjectID })
+        .where('code_id', '=', payload.codeID)
+        .execute();
+
+      await writeAction(db, {
+        actionDigest: payload.actionDigest,
+        procedure: 'enrol',
+        inputKey: payload.inputDigest,
+        subjectID,
+      });
+    })
+    .with({ kind: 'devices.token-replaced' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .updateTable('devices_sessions')
+        .set({ token_digest: payload.tokenDigest })
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.used' }, async () => {
+      await db
+        .updateTable('devices_sessions')
+        .set({ last_used_at_ms: event.atMs })
+        .where('session_id', '=', subjectID)
+        .execute();
+    })
+    .with({ kind: 'devices.revoked' }, async (deviceEvent) => {
+      const payload = deviceEvent.payload;
+
+      await db
+        .updateTable('devices_sessions')
+        .set({ revoked_at_ms: event.atMs })
+        .where('session_id', '=', subjectID)
+        .where('revoked_at_ms', 'is', null)
+        .execute();
+
+      if (payload.actionDigest !== null) {
+        await writeAction(db, {
+          actionDigest: payload.actionDigest,
+          procedure: 'revoke',
+          inputKey: subjectID,
+          subjectID,
+        });
+      }
+    })
+    .exhaustive();
+}
+
+interface ActionDraft {
+  readonly actionDigest: string;
+  readonly procedure: ActionProcedure;
+  readonly inputKey: string;
+  readonly subjectID: string;
+}
+
+async function writeAction(db: Db, action: ActionDraft): Promise<void> {
+  await db
+    .insertInto('devices_actions')
+    .values({
+      action_digest: action.actionDigest,
+      procedure: action.procedure,
+      input_key: action.inputKey,
+      subject_id: action.subjectID,
+    })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+}
+
+// Erasing any event of a session or a code removes it, so an erased history never brings a
+// revoked session back, and the live rows match a rebuild.
+async function forgetDeviceEvent(db: Db, event: EventEnvelope): Promise<void> {
+  const subjectID = event.subject.id;
+
+  if (event.subject.type === SESSION_SUBJECT_TYPE) {
+    await db.deleteFrom('devices_sessions').where('session_id', '=', subjectID).execute();
+  }
+
+  if (event.subject.type === CODE_SUBJECT_TYPE) {
+    await db.deleteFrom('devices_codes').where('code_id', '=', subjectID).execute();
+  }
+
+  await db.deleteFrom('devices_actions').where('subject_id', '=', subjectID).execute();
+}

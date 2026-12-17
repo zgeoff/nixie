@@ -1,34 +1,794 @@
 import { expect, test } from 'bun:test';
+import type { PolicyInput, Ruling } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { isRecord } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { skills } from './skills.ts';
 
-test.each([
-  [{ name: 'garden' }, { kind: 'valid', input: { name: 'garden' } }],
-  [
-    { name: 'garden', path: 'beds/raised.md' },
-    { kind: 'valid', input: { name: 'garden', path: 'beds/raised.md' } },
-  ],
-  [
-    { name: 'garden', path: '../persona.md' },
-    {
-      kind: 'invalid',
-      issue: "path: write a path inside the skill's folder, such as references/fields.md",
-    },
-  ],
-  [
-    { name: 'garden', path: '/etc/hosts' },
-    {
-      kind: 'invalid',
-      issue: "path: write a path inside the skill's folder, such as references/fields.md",
-    },
-  ],
-  [{ name: '' }, { kind: 'invalid', issue: 'name: write the name of a skill on your list' }],
-  [
-    { name: 'garden', version: 'v1' },
-    { kind: 'invalid', issue: 'remove version; skills.read takes name and path' },
-  ],
-  [[], { kind: 'invalid', issue: 'send an object with the name of a skill' }],
-] as const)('it parses %j as the input of skills.read', (input, parsed) => {
-  const feature = skills({ skills: [], tools: [] });
+async function setupTest() {
+  const options = {
+    readAssistantActorID: () => 'assistant',
+    conversationThreadID: 'conversation',
+    readContextWindow: () => 200_000,
+    renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
+  };
 
-  expect(feature.operations?.['skills.read'].parse(input)).toStrictEqual(parsed);
+  const skilling = skills(options);
+
+  const testHost = await startTestHost({
+    features: [skilling.feature],
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
+
+    // The owner approves each skill the assistant writes under a name that starts with held-, and
+    // the approval runs it.
+    policy: (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
+      const name = isRecord(input.input) ? input.input['name'] : null;
+      const isHeld = typeof name === 'string' && name.startsWith('held-');
+
+      const ruling: Ruling =
+        input.actor.id === 'assistant' &&
+        input.operation === 'skills.write' &&
+        input.check.kind === 'new' &&
+        isHeld
+          ? {
+              kind: 'ask',
+              reason: { text: 'the owner approves each skill you write', credits: [] },
+            }
+          : { kind: 'allow', reason: { text: 'allowed', credits: [] } };
+
+      return Promise.resolve(ruling);
+    },
+  });
+
+  return {
+    skilling,
+    testHost,
+    owner: testHost.capability(),
+    assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
+      'skills.read',
+      'skills.write',
+      'skills.edit',
+      'skills.retire',
+    ]),
+    restart: async () => {
+      const fresh = skills(options);
+
+      await testHost.restart([fresh.feature]);
+
+      return fresh;
+    },
+  };
+}
+
+test("it gives the assistant the owner's skill with its version, its other files and the skill as the source", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+      { path: 'beds/raised.md', text: 'Raised beds drain.' },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'skill',
+      skill: 'garden',
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      text: 'Water.\n',
+      files: ['beds/raised.md'],
+    },
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
+  });
+});
+
+test('it names the skill as the source of a read of one of its files, so a forget of the skill reaches the text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+      { path: 'beds/raised.md', text: 'Raised beds drain.' },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden', path: 'beds/raised.md' });
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'file',
+      skill: 'garden',
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      path: 'beds/raised.md',
+      text: 'Raised beds drain.',
+    },
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
+  });
+});
+
+test.each([
+  ['a file the skill lacks', { name: 'garden', path: 'beds/sunken.md' }, 'no-file'],
+  ['a skill not on the list', { name: 'orchard' }, 'not-listed'],
+])(
+  'it names no source for a read of %s, which gives no text of a skill',
+  async (_case, input, kind) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('skills.write', {
+      name: 'garden',
+      files: [
+        { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+        { path: 'beds/raised.md', text: 'Raised beds drain.' },
+      ],
+    });
+
+    const read = await ctx.assistant.act('skills.read', input);
+
+    expect(read).toMatchObject({ kind: 'done', value: { kind }, sources: [] });
+  },
+);
+
+test.each([['../persona.md'], ['/etc/hosts'], ['beds//raised.md']])(
+  'it refuses a read of the path %s outside the skill folder',
+  async (path) => {
+    const ctx = await setupTest();
+    const read = await ctx.assistant.act('skills.read', { name: 'garden', path });
+
+    expect(read).toStrictEqual({
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['path'],
+          message: "write a path inside the skill's folder, such as references/fields.md",
+        },
+      ],
+    });
+  },
+);
+
+test("it gives the assistant its own skill in place of the owner's, and the owner still the owner's", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const ownerRead = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  const version =
+    ownerRead.kind === 'done' && ownerRead.value.kind === 'skill' ? ownerRead.value.version : '';
+
+  await ctx.assistant.act('skills.write', {
+    name: 'garden',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater at dawn.\n',
+      },
+    ],
+  });
+
+  const reads = await Promise.all([
+    ctx.assistant.act('skills.read', { name: 'garden' }),
+    ctx.owner.act('skills.read', { name: 'garden' }),
+  ]);
+
+  expect(reads).toMatchObject([
+    { kind: 'done', value: { text: 'Water at dawn.\n' } },
+    { kind: 'done', value: { text: 'Water.\n' } },
+  ]);
+});
+
+test("it brings the owner's skill back when the assistant retires its own of the same name", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const ownerRead = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  const version =
+    ownerRead.kind === 'done' && ownerRead.value.kind === 'skill' ? ownerRead.value.version : '';
+
+  await ctx.assistant.act('skills.write', {
+    name: 'garden',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater at dawn.\n',
+      },
+    ],
+  });
+
+  await ctx.assistant.act('skills.retire', { name: 'garden' });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  expect(read).toMatchObject({ kind: 'done', value: { text: 'Water.\n', version } });
+});
+
+test("it refuses the assistant's retirement of the owner's skill", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const retired = await ctx.assistant.act('skills.retire', { name: 'garden' });
+
+  expect(retired).toMatchObject({
+    kind: 'done',
+    value: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
+  });
+});
+
+test("it refuses to restore the assistant's retired skill while the owner holds its name", async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  await ctx.assistant.act('skills.retire', { name: 'compost' });
+
+  await ctx.owner.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Feeds the heap.\n---\nAdd leaves.\n',
+      },
+    ],
+  });
+
+  const restored = await ctx.assistant.act('skills.retire', { name: 'compost', retired: false });
+
+  expect(restored).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'refused',
+      reason: 'You can only restore a skill you retired, and only while its name is free.',
+    },
+  });
+});
+
+test('it refuses a write against a version another write replaced, and names the current version', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const first = await ctx.assistant.act('skills.read', { name: 'compost' });
+
+  const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+      },
+    ],
+  });
+
+  const stale = await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it daily.\n',
+      },
+    ],
+  });
+
+  const anotherVersion: unknown = expect.not.stringMatching(version);
+
+  expect(stale).toMatchObject({
+    kind: 'done',
+    value: { kind: 'stale', name: 'compost', version: anotherVersion },
+  });
+});
+
+test("it refuses the assistant's write as stale once the owner changed the owner's skill", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const first = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater twice.\n',
+      },
+    ],
+  });
+
+  const stale = await ctx.assistant.act('skills.write', {
+    name: 'garden',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater at dawn.\n',
+      },
+    ],
+  });
+
+  expect(stale).toMatchObject({ kind: 'done', value: { kind: 'stale', name: 'garden' } });
+});
+
+test('it answers unchanged for a write of the files the skill holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const first = await ctx.assistant.act('skills.read', { name: 'compost' });
+
+  const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
+
+  const again = await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    version,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  expect(again).toMatchObject({ kind: 'done', value: { kind: 'unchanged', version } });
+});
+
+test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [{ path: 'SKILL.md', text: 'Turn it.\n' }],
+  });
+
+  expect(written).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'refused',
+      problems: [
+        'skills/compost/SKILL.md: the file does not open with YAML frontmatter between --- lines',
+      ],
+    },
+  });
+});
+
+test('it appends to the instructions of a skill and keeps its frontmatter', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const first = await ctx.assistant.act('skills.read', { name: 'compost' });
+
+  const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
+
+  await ctx.assistant.act('skills.edit', { name: 'compost', version, append: 'Keep it damp.\n' });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'compost', path: 'SKILL.md' });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\nKeep it damp.\n',
+    },
+  });
+});
+
+test('it refuses an edit that gives both body and append', async () => {
+  const ctx = await setupTest();
+
+  const edited = await ctx.assistant.act('skills.edit', {
+    name: 'compost',
+    version: 'v-1',
+    body: 'Turn it.',
+    append: 'Keep it damp.',
+  });
+
+  expect(edited).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: [], message: 'give body or append, one of them' }],
+  });
+});
+
+test('it keeps a covered call waiting after a file read, and runs it once skills_read gave the instructions', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+      { path: 'beds/raised.md', text: 'Raised beds drain.' },
+    ],
+  });
+
+  const signal = new AbortController().signal;
+
+  const fileRead = await ctx.assistant.act('skills.read', {
+    name: 'garden',
+    path: 'beds/raised.md',
+  });
+
+  const fileValue = fileRead.kind === 'done' ? fileRead.value : null;
+  const fileMarks = ctx.skilling.collectResultMarks('skills.read', fileValue);
+
+  const afterFile = await ctx.skilling.gate(
+    { threadID: 'conversation', name: 'notebook_write', seenMarks: fileMarks },
+    signal,
+  );
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  const readValue = read.kind === 'done' ? read.value : null;
+  const marks = ctx.skilling.collectResultMarks('skills.read', readValue);
+
+  const afterInstructions = await ctx.skilling.gate(
+    { threadID: 'conversation', name: 'notebook_write', seenMarks: [...fileMarks, ...marks] },
+    signal,
+  );
+
+  expect({ fileMarks, afterFile, marks, afterInstructions }).toStrictEqual({
+    fileMarks: [],
+    afterFile: {
+      kind: 'stop',
+      text: expect.stringContaining('notebook_write did not run. The skill garden covers it.'),
+      sources: [{ type: 'skills.skill', id: expect.any(String) }],
+      marks: [expect.stringMatching(/^skills:.+@1$/u)],
+    },
+    marks: [expect.stringMatching(/^skills:.+@1$/u)],
+    afterInstructions: { kind: 'run' },
+  });
+});
+
+test("it lets a covered call run once the model holds the gate's own showing of the skill", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+    ],
+  });
+
+  const signal = new AbortController().signal;
+
+  const first = await ctx.skilling.gate(
+    { threadID: 'conversation', name: 'notebook_write', seenMarks: [] },
+    signal,
+  );
+
+  const seenMarks = first.kind === 'stop' ? first.marks : [];
+
+  const second = await ctx.skilling.gate(
+    { threadID: 'conversation', name: 'notebook_write', seenMarks },
+    signal,
+  );
+
+  expect(second).toStrictEqual({ kind: 'run' });
+});
+
+test('it erases both the instructions and the file the assistant read when the owner forgets the skill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+      { path: 'beds/raised.md', text: 'Raised beds drain.' },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  await ctx.assistant.act('skills.read', { name: 'garden', path: 'beds/raised.md' });
+
+  const [skill = { type: 'skills.skill', id: '' }] =
+    read.kind === 'done' ? (read.sources ?? []) : [];
+
+  const forgotten = await ctx.testHost.write(ctx.skilling.feature, (tx) =>
+    tx.forget({ type: 'skills.skill', id: skill.id }),
+  );
+
+  const again = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  expect({ forgotten, again }).toMatchObject({
+    forgotten: { erasedResults: 2 },
+    again: { kind: 'done', value: { kind: 'not-listed', skill: 'garden' } },
+  });
+});
+
+test('it gives the catalog of the skills kept before a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const fresh = await ctx.restart();
+
+  const blocks = await fresh.catalog(
+    { threadID: 'conversation', givenMarks: [] },
+    new AbortController().signal,
+  );
+
+  expect(blocks).toStrictEqual([
+    {
+      title: 'Skills',
+      text: expect.stringContaining('- compost: Turns the heap.\n- garden: Plans a bed.\n'),
+      sources: [
+        { type: 'skills.skill', id: expect.any(String) },
+        { type: 'skills.skill', id: expect.any(String) },
+      ],
+      marks: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
+    },
+  ]);
+});
+
+test("it lists the owner's active skills for the owner, with each one's layer, version and files", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+      { path: 'beds/raised.md', text: 'Raised beds drain.' },
+    ],
+  });
+
+  await ctx.assistant.act('skills.write', {
+    name: 'compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const listed = await ctx.owner.act('skills.list', {});
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      skills: [
+        {
+          name: 'garden',
+          layer: 'owner',
+          description: 'Plans a bed.',
+          version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          coveredTools: [],
+          files: ['beds/raised.md'],
+        },
+      ],
+    },
+    sources: [],
+  });
+});
+
+test('it writes one skill and answers stale for the other of two writes of a new name at once', async () => {
+  const ctx = await setupTest();
+
+  const results = await Promise.all([
+    ctx.assistant.act('skills.write', {
+      name: 'compost',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+        },
+      ],
+    }),
+    ctx.assistant.act('skills.write', {
+      name: 'compost',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: compost\ndescription: Feeds the heap.\n---\nAdd leaves.\n',
+        },
+      ],
+    }),
+  ]);
+
+  const kinds = results.map((result) => (result.kind === 'done' ? result.value.kind : result.kind));
+
+  expect(kinds.toSorted()).toStrictEqual(['applied', 'stale']);
+});
+
+test("it holds the assistant's skill for the owner, and lists nothing until the owner answers", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'held-compost' });
+
+  expect({ written, read }).toStrictEqual({
+    written: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: { text: 'the owner approves each skill you write', credits: [] },
+    },
+    read: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'not-listed', skill: 'held-compost' },
+      sources: [],
+    },
+  });
+});
+
+test.each([
+  ['approves', 'approve', 'skill'],
+  ['rejects', 'reject', 'not-listed'],
+] as const)(
+  "it lists the assistant's held skill only when the owner %s it",
+  async (_case, choice, readKind) => {
+    const ctx = await setupTest();
+
+    await ctx.assistant.act('skills.write', {
+      name: 'held-compost',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+        },
+      ],
+    });
+
+    const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+    const [question] = questions.kind === 'done' ? questions.value : [];
+
+    invariant(question?.description.kind === 'drawn', 'the held write has a question');
+
+    await ctx.owner.act('kernel.answer', {
+      questionID: question.id,
+      choice,
+      seenDescriptionVersion: question.description.version,
+    });
+
+    const read = await ctx.assistant.act('skills.read', { name: 'held-compost' });
+
+    const kind = read.kind === 'done' ? read.value.kind : read.kind;
+
+    expect(kind).toBe(readKind);
+  },
+);
+
+test("it writes an approved skill into the assistant's own layer, where the owner's list leaves it out", async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('skills.write', {
+    name: 'held-compost',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+      },
+    ],
+  });
+
+  const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  const [question] = questions.kind === 'done' ? questions.value : [];
+
+  invariant(question?.description.kind === 'drawn', 'the held write has a question');
+
+  await ctx.owner.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const listed = await ctx.owner.act('skills.list', {});
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { skills: [] },
+    sources: [],
+  });
 });

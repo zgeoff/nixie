@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { TurnOutcome } from '../types.ts';
+import type { TurnOutcome } from '@heynixie/agent';
 import { pickTaskEnd } from './pick-task-end.ts';
 
 test('it ends a finished task with its final reply as the report', () => {

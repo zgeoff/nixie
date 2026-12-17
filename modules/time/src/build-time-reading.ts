@@ -1,4 +1,10 @@
-import type { TimeNowOutput } from './types.ts';
+export interface TimeNowOutput {
+  readonly utc: string;
+  readonly local: string;
+  readonly weekday: string;
+  readonly timeZone: string;
+  readonly nowMs: number;
+}
 
 export function buildTimeReading(nowMs: number, timeZone: string): TimeNowOutput {
   const now = new Date(nowMs);

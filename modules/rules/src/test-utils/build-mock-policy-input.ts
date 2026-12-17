@@ -1,0 +1,33 @@
+import type { Actor, PolicyInput, QuestionID, SendID } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
+
+export function buildMockPolicyInput(overrides: Partial<PolicyInput> = {}): PolicyInput {
+  return {
+    check: { kind: 'new' },
+    actor: { id: 'assistant', label: 'the assistant' },
+    operation: 'notebook.write',
+    input: { title: 'groceries' },
+    inputDigest: 'digest-1',
+    contentArgs: null,
+    impact: { changesData: true, undoable: true, destinations: [], widensAccess: false },
+    effects: ['notebook.write'],
+    cause: [{ type: 'agent.thread', id: 'main' }],
+    presence: null,
+    atMs: Date.UTC(2031, 2, 3),
+    ...overrides,
+  };
+}
+
+export function buildMockAnswerCheck(answeredBy: Actor): PolicyInput['check'] {
+  return {
+    kind: 'answer',
+    questionID: toTagged<QuestionID>('question-1'),
+    answeredBy,
+    presence: null,
+    atMs: Date.UTC(2031, 2, 3),
+  };
+}
+
+export function buildMockAttemptCheck(answeredAtMs: number | null): PolicyInput['check'] {
+  return { kind: 'attempt', sendID: toTagged<SendID>('send-1'), attempt: 1, answeredAtMs };
+}

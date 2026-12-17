@@ -1,6 +1,6 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
 import { parseAnswerMessage } from '../protocol/parse-answer-message.ts';
-import type { FailureKind, ProviderEvent, ProviderUsage, Stop } from '../types.ts';
+import type { FailureKind, ModelEvent, ModelUsage, Stop } from '../types.ts';
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 
@@ -15,12 +15,13 @@ const FAILURE_KINDS = [
   'rate_limit',
   'overloaded',
   'server_error',
+  'guest',
   'unknown',
 ] as const satisfies readonly FailureKind[];
 
 // The host accepts a frame from the guest only when it is one event in exactly the shape the loop
 // reads, so a guest that parsed a hostile answer can hand the host nothing else.
-export function parseProviderEvent(frame: unknown): ProviderEvent | null {
+export function parseProviderEvent(frame: unknown): ModelEvent | null {
   if (!isRecord(frame)) {
     return null;
   }
@@ -60,7 +61,7 @@ export function parseProviderEvent(frame: unknown): ProviderEvent | null {
   return null;
 }
 
-function parseUsage(value: unknown): ProviderUsage | null {
+function parseUsage(value: unknown): ModelUsage | null {
   if (!isRecord(value)) {
     return null;
   }

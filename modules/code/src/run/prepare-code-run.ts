@@ -1,13 +1,21 @@
-import type { Clock, PrepareScope } from '@heynixie/core';
-import type { FileSpec, Sandbox, SandboxAdapter } from '@heynixie/sandbox';
+import type { Clock, PrepareContext } from '@heynixie/kernel';
+import type { z } from 'zod';
 import {
   CODE_RUN_LIMITS,
   CODE_RUN_MESSAGES,
   CODE_RUN_OWNER,
   CODE_RUN_SANDBOX_LIMITS,
 } from '../constants.ts';
+import type { codeRunInput } from '../inputs/code-run-input.ts';
 import { pickScope } from '../state/pick-scope.ts';
-import type { CodeRunInput, PreparedRun, UsedInput } from '../types.ts';
+import type {
+  CodeFile,
+  CodeSandbox,
+  CodeSandboxes,
+  CodeScope,
+  PreparedRun,
+  UsedInput,
+} from '../types.ts';
 import { buildPreparedRun } from './build-prepared-run.ts';
 import type { CodeRunCleanup } from './destroy-code-sandbox.ts';
 import { destroyCodeSandbox } from './destroy-code-sandbox.ts';
@@ -17,26 +25,35 @@ import { readInputFiles } from './read-input-files.ts';
 import { runCodeProgram } from './run-code-program.ts';
 import { waitWithinLimit } from './wait-within-limit.ts';
 
+type CodeRunInput = z.infer<typeof codeRunInput>;
+
 export interface CodeRunPlan {
-  readonly sandboxes: SandboxAdapter;
+  readonly sandboxes: CodeSandboxes | null;
   readonly image: string;
   readonly clock: Clock;
   readonly slots: CodeRunSlots;
+  readonly homeThreadID: string;
 }
 
 // Reads the inputs in the caller's scope, then runs the program in a sandbox of its own, which it
 // destroys on every way out. It stores nothing: the run step checks the inputs again and writes.
-export function prepareCodeRun(
+export async function prepareCodeRun(
   plan: CodeRunPlan,
   input: CodeRunInput,
-  signal: AbortSignal,
-  scope: PrepareScope,
+  context: PrepareContext<CodeScope>,
 ): Promise<PreparedRun> {
-  const scopeKey = pickScope(scope.context);
-  const resolved = scope.read((tx) => readInputFiles(tx, scopeKey, input.files ?? []));
+  const sandboxes = plan.sandboxes;
+
+  if (sandboxes === null) {
+    return { kind: 'refused', message: CODE_RUN_MESSAGES.noImage };
+  }
+
+  const scopeKey = pickScope(context.action.cause, plan.homeThreadID);
+
+  const resolved = await context.read((tx) => readInputFiles(tx, scopeKey, input.files ?? []));
 
   if (resolved.kind === 'refused') {
-    return Promise.resolve(resolved);
+    return resolved;
   }
 
   const bytes =
@@ -47,38 +64,42 @@ export function prepareCodeRun(
     const size = formatCodeRunSize(bytes);
     const limit = formatCodeRunSize(CODE_RUN_LIMITS.inputBytes);
 
-    return Promise.resolve({
+    return {
       kind: 'refused',
       message: `The inputs come to ${size}, past the limit of ${limit}.`,
-    });
+    };
   }
 
   if (!plan.slots.take()) {
-    return Promise.resolve({ kind: 'refused', message: CODE_RUN_MESSAGES.runsAtOnce });
+    return { kind: 'refused', message: CODE_RUN_MESSAGES.runsAtOnce };
   }
 
   return runWithinCallLimit(
-    plan,
+    { ...plan, sandboxes },
     { input, files: resolved.files, inputs: resolved.inputs, scope: scopeKey },
-    signal,
+    context.signal,
   );
+}
+
+interface SandboxedPlan extends CodeRunPlan {
+  readonly sandboxes: CodeSandboxes;
 }
 
 interface SandboxedRun {
   readonly input: CodeRunInput;
-  readonly files: readonly FileSpec[];
+  readonly files: readonly CodeFile[];
   readonly inputs: readonly UsedInput[];
   readonly scope: string;
 }
 
 interface CallState {
-  sandbox: Sandbox | null;
+  sandbox: CodeSandbox | null;
 }
 
 // Answers within the call limit, whichever step hangs: create, copy in, the program, copy out or
 // destroy. A call past its limit leaves its cleanup to go on after it answers.
 async function runWithinCallLimit(
-  plan: CodeRunPlan,
+  plan: SandboxedPlan,
   run: SandboxedRun,
   signal: AbortSignal,
 ): Promise<PreparedRun> {
@@ -92,8 +113,13 @@ async function runWithinCallLimit(
 
   const stop = new AbortController();
 
+  const state: CallState = { sandbox: null };
+
+  // A host that stops destroys the sandbox at once, which ends the program with it, so the stop
+  // need not wait out the program's grace for a signal it may ignore.
   const onStop = () => {
     stop.abort();
+    void cleanUpLateCall(cleanup, state);
   };
 
   signal.addEventListener('abort', onStop, { once: true });
@@ -103,11 +129,9 @@ async function runWithinCallLimit(
     stop.abort();
   }
 
-  const state: CallState = { sandbox: null };
-
   try {
     const outcome = await waitWithinLimit(
-      runInSandbox(plan, run, { cleanup, stop, state }),
+      runInSandbox(plan, run, { cleanup, stop, state, hostSignal: signal }),
       plan.clock,
       deadlineMs,
     );
@@ -139,14 +163,25 @@ function buildReleaseOnce(slots: CodeRunSlots): () => void {
   };
 }
 
+// A call past its limit destroys the sandbox it has, even when a step inside it still hangs. A
+// create that has not answered frees the slot when it does, or when the cleanup ends.
+async function cleanUpLateCall(cleanup: CodeRunCleanup, state: CallState): Promise<void> {
+  if (state.sandbox !== null) {
+    await destroyCodeSandbox(cleanup, state.sandbox);
+  }
+}
+
 interface CallControl {
   readonly cleanup: CodeRunCleanup;
   readonly stop: AbortController;
   readonly state: CallState;
+
+  // aborts only when the host stops; the stop controller also aborts at the wall time
+  readonly hostSignal: AbortSignal;
 }
 
 async function runInSandbox(
-  plan: CodeRunPlan,
+  plan: SandboxedPlan,
   run: SandboxedRun,
   control: CallControl,
 ): Promise<PreparedRun> {
@@ -196,7 +231,12 @@ async function runInSandbox(
 
     return buildPreparedRun(run.scope, run.inputs, program);
   } catch {
-    return { kind: 'refused', message: CODE_RUN_MESSAGES.runFailed };
+    // a stop destroys the sandbox under the program, which fails the step that was running
+    const message = control.hostSignal.aborted
+      ? CODE_RUN_MESSAGES.stopped
+      : CODE_RUN_MESSAGES.runFailed;
+
+    return { kind: 'refused', message };
   } finally {
     await destroyCodeSandbox(control.cleanup, sandbox);
   }
@@ -205,7 +245,7 @@ async function runInSandbox(
 // A create that answers after the cleanup ended still makes a sandbox, which goes when it arrives.
 async function destroyLateSandbox(
   cleanup: CodeRunCleanup,
-  creating: Promise<Sandbox>,
+  creating: Promise<CodeSandbox>,
 ): Promise<void> {
   try {
     const late = await creating;
@@ -213,13 +253,5 @@ async function destroyLateSandbox(
     await destroyCodeSandbox(cleanup, late);
   } catch {
     // a create that failed made no sandbox
-  }
-}
-
-// A call past its limit destroys the sandbox it has, even when a step inside it still hangs. A
-// create that has not answered frees the slot when it does, or when the cleanup ends.
-async function cleanUpLateCall(cleanup: CodeRunCleanup, state: CallState): Promise<void> {
-  if (state.sandbox !== null) {
-    await destroyCodeSandbox(cleanup, state.sandbox);
   }
 }

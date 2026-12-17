@@ -1,0 +1,458 @@
+// The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
+// Inside one, await only database work on that transaction.
+import type { z } from 'zod';
+import type { SubjectID } from './authoring/meaning.ts';
+import type {
+  DerivedAttachments,
+  EventEnvelope,
+  EventID,
+  JsonObject,
+  JsonValue,
+  MemoryProjection,
+  NewEvent,
+  Projection,
+  ReadDb,
+  SearchDeclaration,
+  SubjectRef,
+  SubjectState,
+} from './core-tier/types.ts';
+import type { Declined } from './feature-kit/declined.ts';
+import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
+import type { wiredKey } from './feature-kit/wired-key.ts';
+import type { OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
+
+export type * from './host/types.ts';
+
+export type Awaitable<T> = T | Promise<T>;
+
+// ---------------------------------------------------------------------------------------------
+// Ports the distribution passes in. No kernel code calls Date.now, setTimeout or randomUUID.
+export interface Clock {
+  readonly now: () => number;
+  readonly sleep: (durationMs: number, signal: AbortSignal) => Promise<void>;
+}
+
+export interface IDSource {
+  readonly uuid: () => string;
+  readonly bytes: (count: number) => Uint8Array;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Actors and presence. The kernel holds no roles.
+export interface Actor {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface Presence {
+  readonly transport: string;
+  readonly evidence: JsonValue;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Impact, effects, descriptions.
+export interface Destination {
+  readonly kind: string;
+  readonly id: string;
+}
+
+export interface Impact {
+  readonly changesData: boolean;
+  readonly undoable: boolean;
+  readonly destinations: readonly Destination[];
+  readonly widensAccess: boolean;
+}
+
+export type Effect = `${string}.${string}`;
+
+export type FieldEdit =
+  | { readonly path: readonly (string | number)[]; readonly kind: 'text' | 'time' | 'list' }
+  | {
+      readonly path: readonly (string | number)[];
+      readonly kind: 'schema';
+      readonly schema: Record<string, unknown>;
+    };
+
+export interface DescriptionField {
+  readonly label: string;
+  readonly value: string;
+  readonly edit?: FieldEdit;
+}
+
+export interface Description {
+  readonly sentence: string;
+  readonly fields: readonly DescriptionField[];
+
+  // The words on the approve choice, such as 'Post'; 'Approve' when left out.
+  readonly approveLabel?: string;
+  readonly approvingChangesNothing?: true;
+
+  // A value that changes when what the description was drawn from changes, such as a note's
+  // version. It goes into the description's version, so an answer to an older drawing is stale,
+  // and nobody is shown it.
+  readonly basis?: string;
+}
+
+export interface Issue {
+  readonly path: readonly (string | number)[];
+  readonly message: string;
+
+  // The schema library's code for the issue, such as invalid_type, when it gave one.
+  readonly code?: string;
+}
+
+export type Applied<Output, Refusal> =
+  | { readonly kind: 'done'; readonly value: Output }
+  | { readonly kind: 'refused'; readonly refusal: Refusal };
+
+export type ActionID = string & { readonly __action: true };
+
+export type SendID = string & { readonly __send: true };
+
+export type QuestionID = string & { readonly __question: true };
+
+export interface ForgetResult {
+  readonly erasedEvents: number;
+  readonly erasedResults: number;
+  readonly withdrawnQuestions: number;
+  readonly abandonedSends: number;
+}
+
+export interface NoIntent {
+  readonly kind: 'no-intent';
+}
+
+export interface CauseStopped {
+  readonly withdrawnQuestions: number;
+  readonly abandonedSends: number;
+  readonly revokedCapabilities: number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Every transaction a feature sees is typed by its scope, so another feature's table, event kind
+// or subject type is a compile error.
+export interface Scope {
+  readonly name: string;
+  readonly tables: object;
+  readonly subjects: `${string}.${string}`;
+}
+
+type ScopeTables<S extends Scope> = Extract<
+  S['tables'],
+  { readonly [K in keyof S['tables']]: object }
+>;
+
+export interface AnyScope extends Scope {
+  // oxlint-disable-next-line typescript/no-explicit-any -- tables differ per feature, and Kysely's tables are invariant
+  readonly tables: any;
+}
+
+export interface WiredTx {
+  readonly [wiredKey]: 'write';
+}
+
+export interface WiredRead {
+  readonly [wiredKey]: 'read' | 'write';
+}
+
+export type PayloadOpened =
+  | { readonly kind: 'present'; readonly payload: JsonObject }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
+export type AttachmentOpened =
+  | { readonly kind: 'present'; readonly bytes: Uint8Array }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
+export interface ReadTx<S extends Scope> {
+  readonly db: ReadDb<S['tables']>;
+  readonly readPayload: (eventID: EventID) => Promise<PayloadOpened>;
+  readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
+  readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
+
+  // Whether the log holds the subject, so an operation can refuse an ID that names nothing.
+  readonly readSubjectState: (subject: SubjectRef) => Promise<SubjectState>;
+  readonly nowMs: number;
+
+  // Bytes derived from one of this feature's own events, such as search vectors. Another owner's
+  // event throws.
+  readonly derived: Pick<DerivedAttachments, 'read'>;
+
+  // Pass it to another feature's read port, which reads in this same transaction.
+  readonly wired: WiredRead;
+
+  // How many questions are open on actions whose cause names the subject, which must be one of
+  // this feature's own.
+  readonly readOpenQuestionCount: (cause: SubjectRef) => Promise<number>;
+}
+
+export interface WriteTx<S extends Scope> extends ReadTx<S> {
+  readonly append: (
+    event: NewEvent & {
+      readonly kind: `${S['name']}.${string}`;
+      readonly subject: { readonly type: S['subjects']; readonly id: string };
+    },
+  ) => Promise<EventEnvelope>;
+  readonly newID: () => string;
+
+  // A keyed hex digest of the text, the same for the same text under this host's key ring.
+  readonly fingerprint: (value: string) => string;
+  readonly newSubject: <const Type extends S['subjects']>(
+    type: Type,
+  ) => { readonly type: Type; readonly id: SubjectID<Type> };
+  readonly afterCommit: (hook: () => void) => void;
+  readonly wired: WiredTx;
+  readonly derived: DerivedAttachments;
+
+  // Erases the subject's events, each event that copies it and each event a copy came from, and
+  // the records of actions whose results came from any of them. It counts no action as undone.
+  readonly forget: (subject: OwnSubject<S>) => Promise<ForgetResult>;
+
+  // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
+  // revokes every capability in it.
+  readonly stopCause: (cause: OwnSubject<S>) => Promise<CauseStopped>;
+}
+
+export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
+  readonly action: {
+    readonly id: ActionID;
+    readonly actor: Actor;
+    readonly cause: readonly SubjectRef[];
+    readonly askedAtMs: number;
+    readonly appliedAtMs: number;
+
+    // The log seq of the action's own start, the same when it applies after an answer, so a
+    // feature can order a change made while the action waited, even within one millisecond.
+    readonly startedSeq: number;
+  };
+  readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => SendID;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sends. The kernel owns intent, attempts, outcome, unknown, the start sweep and the outbox.
+export type RetryRule =
+  | { readonly kind: 'never' }
+  | { readonly kind: 'with-key'; readonly windowMs: number }
+  | { readonly kind: 'repeatable' };
+
+export interface AttemptContext<S extends Scope = AnyScope> {
+  readonly key: string;
+  readonly attempt: number;
+  readonly signal: AbortSignal;
+
+  // Reads the feature's own tables, such as a stored secret, each call in its own short read
+  // transaction. Read before the request, never across it: a read after the attempt ends is refused.
+  readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+}
+
+export type Outcome<Sent> =
+  | { readonly kind: 'done'; readonly sent: Sent | null; readonly confirmedBy: string | null }
+  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'unknown'; readonly attempts: number }
+  | { readonly kind: 'abandoned'; readonly by: 'owner' | 'forget' | 'ruling' | 'stop' };
+
+export type FinalOutcome<Sent> = Exclude<Outcome<Sent>, { kind: 'unknown' }>;
+
+export type ProbeResult<Sent> =
+  | { readonly kind: 'landed'; readonly sent: Sent | null }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unknown' };
+
+export interface Send<S extends Scope, Intent, Sent> {
+  // The kernel stores the parsed intent and parses it again before each attempt, so the schema
+  // must not transform the intent.
+  readonly intent: z.ZodType<Intent>;
+  readonly attempt: (intent: Intent, context: AttemptContext<S>) => Promise<Sent>;
+  readonly probe?: (intent: Intent, context: AttemptContext<S>) => Promise<ProbeResult<Sent>>;
+  readonly retry: RetryRule;
+  readonly record: (tx: WriteTx<S>, intent: Intent, outcome: FinalOutcome<Sent>) => Promise<void>;
+}
+
+// ---------------------------------------------------------------------------------------------
+export interface PrepareContext<S extends Scope> {
+  readonly action: { readonly actor: Actor; readonly cause: readonly SubjectRef[] };
+  readonly signal: AbortSignal;
+  readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+}
+
+interface OperationFields<
+  S extends Scope,
+  Input,
+  Output,
+  Refusal = never,
+  Prepared = undefined,
+  Intent = NoIntent,
+  Sent = unknown,
+> {
+  readonly description: string;
+  readonly toolName?: string;
+  readonly input: z.ZodType<Input>;
+
+  // The top-level input fields that hold content, such as a message's text, which a rule must not
+  // read. Leave it out and the policy treats every field as content.
+  readonly content?: readonly (keyof Input & string)[];
+  readonly output: z.ZodType<Output>;
+  readonly refusal?: z.ZodType<Refusal>;
+
+  // The sentence a client shows the user for a refusal. The model never reads it.
+  readonly describeRefusal?: DescribeRefusal<Refusal>;
+  readonly check?: (input: Input) => readonly Issue[];
+  readonly impact: (input: Input, tx: ReadTx<S>) => Awaitable<Impact>;
+  readonly effects?: readonly Effect[];
+  readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;
+  readonly expiresAtMs?: (input: Input, tx: ReadTx<S>) => Awaitable<number | null>;
+  readonly prepare?: (input: Input, context: PrepareContext<S>) => Promise<Prepared>;
+  readonly apply: (
+    tx: ApplyTx<S, Intent>,
+    input: Input,
+    prepared: Prepared,
+  ) => Awaitable<Applied<Output, Refusal>>;
+  readonly send?: Send<S, Intent, Sent>;
+
+  // The subjects a result derives from, which a forget of any of them follows. Each must be one the
+  // action read or wrote; by default it is all of them.
+  readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
+
+  // Fields the kernel stores only as a keyed digest, the same digest WriteTx.fingerprint gives, so
+  // the log never keeps a token or a code. A script cannot call an operation with secret output.
+  readonly secret?: {
+    readonly input?: readonly (keyof Input & string)[];
+    readonly output?: readonly (Output extends unknown ? keyof Output & string : never)[];
+  };
+
+  // A private result is shown only to the actor who asked, never in a broad activity listing.
+  readonly isPrivate?: (input: Input, output: Output) => boolean;
+}
+
+// An apply that takes a prepared value needs the prepare that makes it, or apply gets undefined.
+type PrepareFor<S extends Scope, Input, Prepared> = undefined extends Prepared
+  ? unknown
+  : { readonly prepare: (input: Input, context: PrepareContext<S>) => Promise<Prepared> };
+
+export type Operation<
+  S extends Scope,
+  Input,
+  Output,
+  Refusal = never,
+  Prepared = undefined,
+  Intent = NoIntent,
+  Sent = unknown,
+> = OperationFields<S, Input, Output, Refusal, Prepared, Intent, Sent> &
+  PrepareFor<S, Input, Prepared>;
+
+// An operation that never refuses has nothing to describe, and still fits the table of every
+// operation, whose refusal is open.
+type DescribeRefusal<Refusal> = [Refusal] extends [never] ? never : (refusal: Refusal) => string;
+
+// oxlint-disable typescript/no-explicit-any -- the table holds operations of every shape, and infer leaves the other slots open
+export type AnyOperation = Operation<any, any, any, any, any, any, any>;
+
+export type InputOf<O> =
+  O extends OperationFields<any, infer I, any, any, any, any, any> ? I : never;
+
+export type OutputOf<O> =
+  O extends OperationFields<any, any, infer Out, any, any, any, any> ? Out : never;
+
+export type RefusalOf<O> =
+  O extends OperationFields<any, any, any, infer R, any, any, any> ? R : never;
+
+export type SentOf<O> =
+  O extends OperationFields<any, any, any, any, any, any, infer Sent> ? Sent : never;
+
+// oxlint-enable typescript/no-explicit-any
+
+// ---------------------------------------------------------------------------------------------
+export interface Worker<S extends Scope> {
+  readonly name: string;
+  readonly everyMs: number;
+  readonly pass: (context: WorkerPassContext<S>) => Promise<void>;
+}
+
+export interface WorkerPassContext<S extends Scope> {
+  readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
+  readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+  readonly signal: AbortSignal;
+  readonly atMs: number;
+}
+
+export interface OwnSubject<S extends Scope> {
+  readonly type: S['subjects'];
+  readonly id: string;
+}
+
+export interface SubjectDecl {
+  readonly shortIDPrefix: string;
+}
+
+export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;
+
+export type SubjectTypes<
+  Name extends string,
+  Subjects extends SubjectDecls,
+> = `${Name}.${keyof Subjects & string}`;
+
+export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = OperationMap> {
+  readonly [kitKey]: KitHandle<S>;
+  readonly name: S['name'];
+  readonly subjects: SubjectDecls;
+  readonly projections: readonly Projection<ScopeTables<S>>[];
+  readonly inMemory: readonly MemoryProjection[];
+  readonly search: readonly SearchDeclaration[];
+  readonly operations: Ops;
+  readonly workers: readonly Worker<S>[];
+}
+
+export type AnyFeature = Feature;
+
+export interface FeatureParts<S extends Scope, Ops> {
+  readonly operations: Ops;
+  readonly projections?: readonly Projection<ScopeTables<S>>[];
+  readonly inMemory?: readonly MemoryProjection[];
+  readonly search?: readonly SearchDeclaration[];
+  readonly workers?: readonly Worker<S>[];
+}
+
+export interface FeatureKit<S extends Scope> {
+  readonly name: S['name'];
+  readonly operation: <
+    Input,
+    Output,
+    Refusal = never,
+    Prepared = undefined,
+    Intent = NoIntent,
+    Sent = unknown,
+  >(
+    definition: Operation<S, Input, Output, Refusal, Prepared, Intent, Sent>,
+  ) => Operation<S, Input, Output, Refusal, Prepared, Intent, Sent>;
+  readonly projection: (projection: Projection<ScopeTables<S>>) => Projection<ScopeTables<S>>;
+  readonly worker: (worker: Worker<S>) => Worker<S>;
+  readonly feature: <const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation>>>(
+    parts: FeatureParts<S, Ops>,
+  ) => Feature<S, Ops>;
+  readonly port: <Args extends readonly unknown[], R>(
+    impl: (tx: WriteTx<S>, ...args: Args) => Promise<R | Declined<R>>,
+  ) => WiredPort<Args, R>;
+  readonly readPort: <Args extends readonly unknown[], R>(
+    impl: (tx: ReadTx<S>, ...args: Args) => Promise<R>,
+  ) => WiredReadPort<Args, R>;
+  readonly policy: (impl: (input: PolicyInput, tx: ReadTx<S>) => Promise<Ruling>) => Policy;
+}
+
+export interface KitBinding<S extends Scope> {
+  readonly runPort: <R>(
+    wired: WiredTx,
+    work: (tx: WriteTx<S>) => Promise<R | Declined<R>>,
+  ) => Promise<R>;
+  readonly enterRead: (wired: WiredRead) => ReadTx<S>;
+}
+
+export type WiredPort<Args extends readonly unknown[], R> = (
+  tx: WiredTx,
+  ...args: Args
+) => Promise<R>;
+
+export type WiredReadPort<Args extends readonly unknown[], R> = (
+  tx: WiredRead,
+  ...args: Args
+) => Promise<R>;

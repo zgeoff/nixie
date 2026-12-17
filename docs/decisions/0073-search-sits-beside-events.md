@@ -1,39 +1,50 @@
-# 0073: Search sits beside events and uses derived attachments sealed under the source key
+# 0073: Search is shared, and each feature owns its derived attachments
 
 - Date: 2026-12-17
+- Updated: 2026-12-17
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-Search is its own core-tier package beside events. Events owns replay, sealing, erasure, and feeding
-committed changes in order to in-memory projections. Search owns the keyword and vector indexes,
-ranking and the encoder. Features opt into keyword search, vector search or both by event kind.
+The distribution builds one search service beside the event log and passes each feature its own
+port. Search owns the keyword and vector indexes, ranking and the encoder. Each feature chooses
+which event kinds to index and feeds search through its own in-memory projection. The log replays
+the projection at startup and feeds it committed changes in order.
 
-nixie stores data derived from your text on disk only in a sealed payload or a sealed derived
-attachment. A memory or a note the assistant writes is its own item in a sealed payload, never a
-derived attachment. A derived attachment holds data nixie can compute again from one source event,
-such as vectors, and the log seals it under that event's key, outside the event's own attachment
-list. The log refuses a derived attachment whose source is missing or erased, and erases it with its
-source.
+The log seals a derived attachment under the key of one source event, outside that event's original
+attachment list. Use one only for data you can compute again from that event, such as a vector.
+Store a note or memory in its own sealed payload. Keep text and anything derived from it sealed on
+disk.
 
-Opening the log never waits on an encoder. During replay, search rebuilds the keyword index and
-loads the stored vectors. Its worker opens the encoder afterwards and fills the gaps in the
-background.
+Each feature reads and replaces derived attachments on its own events through `tx.derived`
+(`DerivedAttachments`). The log refuses writes to missing or erased events and erases the
+attachments with their source. Treat them as a cache. A reader must accept a missing attachment, an
+import never copies one, and replacing one adds no event, activity entry or migration.
+
+Each feature runs the encode worker that search supplies. On its first pass the worker loads stored
+vectors. It encodes missing ones outside a transaction and adds them to the index only after the
+write commits. The distribution closes search after the host stops or fails to start.
+
+Find the derived attachment calls in
+[the event log](../architecture/event-log.md#derived-attachments).
 
 ## Why
 
-- The source event stays the authority and never changes, and background work saves data it can
-  compute again without a second way to store it.
-- A slow or missing model runtime never stops nixie from working, and keyword search still answers.
-- An in-memory index sees only committed changes, because a rollback can't undo an in-memory update.
+- A feature owns its events and runs its own workers, so it indexes its events without giving any
+  worker access to another feature's data.
+- Keyword search works after replay even when the encoder is slow or unavailable.
+- A rollback cannot undo an in-memory update, so only committed changes reach an index.
 
 ## Rejected alternatives
 
-| Option                                      | Why not                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| search inside events                        | It ties the log's duties to indexing, ranking and an optional encoder.             |
-| search in each feature                      | Each feature would copy the indexing, the ranking and the erasure of derived data. |
-| vectors as their own events                 | An erase by event ID can leave them behind.                                        |
-| attachments added to the event after commit | The seal binds the event's original attachment list.                               |
-| waiting for the encoder at startup          | A slow or missing model runtime would stop nixie from starting.                    |
+| Option                                            | Why not                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| Keep derived attachments private to core packages | Search would have to reach across features to update their vectors. |
+| Give the kernel a search hook                     | The kernel would have to know how search starts and stops.          |
+| Add a second kind of plug-in for core packages    | Search can use the same projections and workers as any feature.     |
+| Put search inside events                          | The log would have to handle ranking and an optional encoder.       |
+| Build search separately in each feature           | Each author would have to write the same indexing and ranking code. |
+| Store vectors as events                           | Erasing the source event by ID can leave its vectors behind.        |
+| Append to the original attachment list            | The seal binds the event's original list.                           |
+| Wait for the encoder at startup                   | A slow or missing model runtime would stop nixie from starting.     |

@@ -27,51 +27,29 @@ export interface RepeatSchedule {
   readonly repeat: Repeat;
   readonly hours?: Hours;
 
+  // With hours, each run waits until the conversation has been quiet this many minutes.
+  readonly idleMinutes?: number;
+
   // An IANA zone, or owner for the owner's zone.
   readonly zone: string;
   readonly catchUp: CatchUp;
 }
 
-// The shape of a v1 schedule written before the repeat shape. Only an import writes it.
-export interface LegacySchedule {
-  readonly every: 'day' | 'week' | 'hour' | { readonly minutes: number };
-  readonly at?: string;
-  readonly on?: Weekday;
-  readonly window?: Hours;
-  readonly idleMinutes?: number;
-  readonly zone: string;
-  readonly catchUp: CatchUp;
-}
-
-export type Schedule = RepeatSchedule | LegacySchedule;
+export type Schedule = RepeatSchedule;
 
 // A one-shot at an instant with its offset, or a repeating schedule.
 export type Trigger = { readonly at: string } | { readonly schedule: Schedule };
 
-// What a legacy schedule needs beyond its repeat, so it fires at the same times as in v1.
-interface LegacyTraits {
-  // minute schedules counted from the epoch, not from the start of a local day
-  readonly isEpochAnchored: boolean;
-
-  // the old window fired once, at its start, and let a late fire through until its end
-  readonly isOncePerWindow: boolean;
-  readonly idleMinutes: number | null;
-}
-
 export interface NormalizedSchedule {
   readonly repeat: Repeat;
   readonly hours: Hours | null;
+  readonly idleMinutes: number | null;
   readonly zone: string;
   readonly catchUp: CatchUp;
-
-  // null for a schedule in the repeat shape
-  readonly legacy: LegacyTraits | null;
 }
 
 export interface NextFire {
   readonly scheduledFor: number;
 
-  // the end of the window of a legacy window schedule, else null
-  readonly until: number | null;
   readonly dedupeKey: string;
 }

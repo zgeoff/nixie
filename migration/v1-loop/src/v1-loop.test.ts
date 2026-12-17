@@ -1,324 +1,409 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stageImport } from '@heynixie/core/import';
-import { manualClock } from '@heynixie/core/test-utils';
-import type { JsonObject } from '@heynixie/events';
+import { conversation } from '@heynixie/conversation';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
-import { buildNixieFeatures, openNixieKeyRing, startNixie } from '@heynixie/nixie';
-import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { startHost } from '@heynixie/kernel';
+import { modelLoop } from '@heynixie/model-loop';
+import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/model-loop/test-utils';
+import type { Store } from '@heynixie/storage';
 import { v1Conversation } from '@heynixie/v1-conversation';
-import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
-import { systemClock } from '@zgeoff/std';
+import { runImport } from '@heynixie/v1-import';
+import type { FeatureImporter } from '@heynixie/v1-import/extension';
+import {
+  buildV1Record,
+  createKernelTestTarget,
+  createV1Source,
+  openTargetStore,
+} from '@heynixie/v1-import/test-utils';
+import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
+import { buildLoopEvents } from './build-loop-events.ts';
+import type { LoopPlan } from './types.ts';
 import { v1Loop } from './v1-loop.ts';
 
-interface HistoryRecord {
-  readonly actor: 'owner' | 'assistant' | 'system';
-  readonly kind: string;
-  readonly atMs: number;
-  readonly content:
-    | { readonly kind: 'present'; readonly payload: JsonObject }
-    | { readonly kind: 'erased'; readonly erasedAtMs: number };
-}
-
 function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'v1-loop-'));
+  const folder = mkdtempSync(join(tmpdir(), 'v1-loop-import-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
+  const talk = conversation();
 
-  writeFileSync(config.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+  const loop = modelLoop({
+    provider: buildScriptedProvider().provider,
+    threads: [],
+    tools: buildScriptedSurface([]).tools,
+    system: 'Answer briefly.',
+    timeZone: 'UTC',
+    ownerName: 'Robin',
+  });
 
-  const actors = {
-    ownerID: crypto.randomUUID(),
-    assistantID: crypto.randomUUID(),
-    systemID: 'system/history',
+  const kernel = createKernelTestTarget({ features: [talk.feature, loop.feature] });
+  const targetPath = join(folder, 'v2', 'nixie.db');
+  const targetKeyFile = join(folder, 'root.key');
+  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+
+  mkdirSync(join(folder, 'v2'));
+  writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
+
+  const imported: { store: Store | null } = { store: null };
+
+  // Opens the imported store once, since it takes a lock that a second open would meet.
+  const openImported = async () => {
+    if (imported.store !== null) {
+      return imported.store;
+    }
+
+    const opened = await openTargetStore(targetPath);
+
+    invariant(opened.kind === 'opened', 'the imported store opens');
+    onTestFinished(() => opened.store.close());
+
+    imported.store = opened.store;
+
+    return opened.store;
   };
-
-  const source: V1Source = {
-    head: { recordedAtMs: 0 },
-    all: () => {
-      throw new Error('the loop importer reads no v1 table');
-    },
-    get: () => {
-      throw new Error('the loop importer reads no v1 table');
-    },
-    openSealed: () => {
-      throw new Error('the loop importer opens no sealed value of its own');
-    },
-  };
-
-  const actorIDs = {
-    owner: actors.ownerID,
-    assistant: actors.assistantID,
-    system: actors.systemID,
-  };
-
-  const clock = manualClock(Date.UTC(2031, 2, 4, 9, 0, 0));
 
   return {
-    // Stages a store as the v1 import does, writes the records as v1 history on the conversation
-    // thread, runs the conversation importer and then the loop importer, and activates the store.
-    importV1: async (records: readonly HistoryRecord[]) => {
-      const opened = openSqliteStore(config.dataPath);
-      const keyRing = openNixieKeyRing(config.rootKeyPath);
-      const keywordIndex = openKeywordIndex();
-
-      invariant(opened.kind === 'opened' && keyRing.kind === 'opened', 'the target opens');
-
-      const store = opened.store;
-
-      onTestFinished(() => {
-        store.close();
-        keywordIndex.close();
+    // Imports a stopped synthetic v1 source, with these sealed records after its own, through the
+    // general importer and the real kernel.
+    importV1: async (records: readonly V1SealedRecord[], importers: readonly FeatureImporter[]) => {
+      const files = await createV1Source(folder, {
+        deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+        withErasure: true,
+        extraSealedRecords: records,
       });
 
-      const staged = stageImport({
-        store,
-        keyRing: keyRing.keyRing,
-        features: buildNixieFeatures({ keywordIndex }),
-        clock: systemClock,
-      });
-
-      invariant(staged.kind === 'staged', 'the target stages');
-
-      staged.transaction((sql, log) => {
-        staged.actor(sql, { actorID: actors.ownerID, role: 'owner' });
-        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
-
-        const imported = importEvents(
-          sql,
-          log,
-          records.map((record, index) => ({
-            eventID: crypto.randomUUID(),
-            open: { v1: { sequence: index + 1, kind: record.kind } },
-            atMs: record.atMs,
-            actorID: actorIDs[record.actor],
-            kind: `history.${record.kind}`,
-            subject: { type: 'thread', id: 'conversation' },
-            content: record.content,
-          })),
-        );
-
-        invariant(imported.kind === 'imported', 'the history imports');
-      });
-
-      const target: StagedStore = {
-        transaction: (work) => staged.transaction(work),
-        eventIDOf: () => {
-          throw new Error('no importer here names a v1 sequence');
-        },
-        actors,
-      };
-
-      const counts = {};
-
-      for (const importer of [v1Conversation(), v1Loop()]) {
-        const report = await importer.run(source, target);
-
-        Object.assign(counts, report.counts);
-      }
-
-      const mismatches = await v1Loop().verify(source, target);
-
-      staged.activate({ sourceFingerprint: 'synthetic', counts });
-      store.close();
-
-      return { counts, mismatches };
+      return runImport({ ...files, targetPath, targetKeyFile }, importers, kernel.target);
     },
 
-    // Starts nixie on the imported store with a scripted model, and returns the owner's client.
-    startModelHost: async (replies: readonly ScriptedReply[]) => {
-      const scripted = buildScriptedProvider(replies);
+    // The conversation's loop events as any reader of the imported store sees them.
+    readLoopEvents: async () => {
+      const store = await openImported();
 
-      const model = {
-        provider: scripted.provider,
-        system: 'Answer briefly.',
-        contextWindow: 200_000,
-      };
+      const log = openEventLog({
+        keyRing,
+        ids: { uuid: () => crypto.randomUUID() },
+        projections: [],
+        inMemory: [],
+      });
 
-      const started = await startNixie(config, { clock, model });
+      return store.withReadTransaction(async (tx) => {
+        const events = await log.read(tx, { limit: 500 });
 
-      invariant(started.kind === 'running', 'the host did not start');
-      onTestFinished(() => started.stop());
+        const found = [];
 
-      const owner = started.actors().find((actor) => actor.role === 'owner');
+        for (const event of events.filter((each) => each.subject.type === 'loop.thread')) {
+          const opened = await log.readPayload(tx, event.eventID);
 
-      invariant(owner, 'no owner actor');
+          found.push({
+            kind: event.kind,
+            atMs: event.atMs,
+            clear: event.clear,
+            references: event.references,
+            payload: opened.kind === 'present' ? opened.payload : null,
+          });
+        }
 
-      return {
-        client: started.client(owner),
-        requests: scripted.requests,
-        runTurns: async () => {
-          for (let pass = 0; pass < 10; pass += 1) {
-            await started.idle();
+        return found;
+      });
+    },
 
-            clock.advance(500);
-          }
+    // A loop importer whose run writes the events of this plan in place of what v1 holds, so verify
+    // has to tell them apart from v1's records.
+    misreadingImporter: (plan: LoopPlan): FeatureImporter => ({
+      ...v1Loop(),
+      run: async (_source, target) => {
+        const records = buildLoopEvents(plan, {
+          threadID: 'conversation',
+          systemID: target.actors.systemID,
+          newID: () => crypto.randomUUID(),
+        });
 
-          await started.idle();
-        },
-      };
+        await target.write((tx, log) => importEvents(tx, log, records));
+
+        return { counts: {}, excluded: [], accounted: {} };
+      },
+    }),
+
+    // Starts the imported store and forgets one conversation message as its owner.
+    forgetMessage: async (messageID: string) => {
+      const store = await openImported();
+
+      const started = await startHost(
+        kernel.buildHostPlan({ ...store, close: () => Promise.resolve() }, keyRing),
+      );
+
+      invariant(
+        started.kind === 'started',
+        `the imported store starts: ${JSON.stringify(started)}`,
+      );
+
+      const owner = started.host.actors.get('owner');
+
+      invariant(owner !== undefined, 'the owner actor is kept');
+
+      const forgot = await started.host
+        .capability(owner, ['conversation.forget'])
+        .actUnchecked('conversation.forget', { messageID });
+
+      await started.host.stop();
+
+      return forgot;
     },
   };
 }
 
-test('it opens the first request after the move with the v1 summary and the messages after it, and runs no old message again', async () => {
+test("it carries v1's newest summary and both cursors into the loop, the summary copying its v1 record", async () => {
   const ctx = setupTest();
 
-  await ctx.importV1([
-    {
-      actor: 'owner',
-      kind: 'owner_message',
-      atMs: 1000,
-      content: {
-        kind: 'present',
-        payload: { fields: { text: 'Plant the tulips in October.' }, payload: {} },
+  await ctx.importV1(
+    [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
       },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
+    ],
+    [v1Conversation(), v1Loop()],
+  );
+
+  const events = await ctx.readLoopEvents();
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'loop.cursor',
+      atMs: 7000,
+      clear: { messageID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12' },
+      references: [],
+      payload: {},
     },
     {
-      actor: 'assistant',
-      kind: 'model.reply',
-      atMs: 2000,
-      content: {
-        kind: 'present',
-        payload: { fields: { text: 'I will remind you then.' }, payload: {} },
-      },
-    },
-    {
-      actor: 'system',
-      kind: 'model.session_summarized',
-      atMs: 3000,
-      content: {
-        kind: 'present',
-        payload: {
-          fields: { text: 'The owner plans to plant tulips in October.' },
-          payload: { throughSequence: 2 },
+      kind: 'loop.compacted',
+      atMs: 7000,
+      clear: { turnID: null, requestID: null },
+      references: [
+        {
+          role: 'copied-from',
+          target: { type: 'event', id: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23' },
         },
-      },
+      ],
+      payload: { summary: 'Robin plants tulips in October.' },
     },
     {
-      actor: 'owner',
-      kind: 'owner_message',
-      atMs: 4000,
-      content: {
-        kind: 'present',
-        payload: { fields: { text: 'The bulbs are in the shed.' }, payload: {} },
-      },
+      kind: 'loop.cursor',
+      atMs: 8000,
+      clear: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34' },
+      references: [],
+      payload: {},
     },
-    {
-      actor: 'assistant',
-      kind: 'model.reply',
-      atMs: 5000,
-      content: { kind: 'present', payload: { fields: { text: 'Noted.' }, payload: {} } },
-    },
-  ]);
-
-  const host = await ctx.startModelHost([{ text: 'Water them after planting.' }]);
-
-  await host.client.call('conversation.post', { text: 'When do I water them?' });
-  await host.runTurns();
-
-  expect(
-    host.requests.map((request) =>
-      request.messages.map((message) => (message.role === 'assistant' ? '' : message.text)),
-    ),
-  ).toStrictEqual([
-    [
-      expect.stringContaining('The owner plans to plant tulips in October.'),
-      [
-        'nixie moved to a new version and kept this thread. These are its recent messages, oldest first:',
-        '[The owner, 1970-01-01T00:00:04.000Z]\nThe bulbs are in the shed.',
-        '[You, 1970-01-01T00:00:05.000Z]\nNoted.',
-      ].join('\n\n'),
-      'When do I water them?',
-    ],
+    { kind: 'loop.cleared', atMs: 8000, clear: { reason: 'import' }, references: [], payload: {} },
   ]);
 });
 
-test('it opens with the recent messages alone when v1 forgot its newest summary', async () => {
+test('it imports and verifies the loop through the history writer onto the kernel', async () => {
   const ctx = setupTest();
 
-  await ctx.importV1([
-    {
-      actor: 'owner',
-      kind: 'owner_message',
-      atMs: 1000,
-      content: {
-        kind: 'present',
-        payload: { fields: { text: 'Feed the cat at six.' }, payload: {} },
-      },
-    },
-    {
-      actor: 'system',
-      kind: 'model.session_summarized',
-      atMs: 2000,
-      content: { kind: 'erased', erasedAtMs: 2500 },
-    },
-  ]);
-
-  const host = await ctx.startModelHost([{ text: 'Will do.' }]);
-
-  await host.client.call('conversation.post', { text: 'And the dog?' });
-  await host.runTurns();
-
-  expect(
-    host.requests.map((request) =>
-      request.messages.map((message) => (message.role === 'assistant' ? '' : message.text)),
-    ),
-  ).toStrictEqual([
+  const outcome = await ctx.importV1(
     [
-      [
-        'nixie moved to a new version and kept this thread. These are its recent messages, oldest first:',
-        '[The owner, 1970-01-01T00:00:01.000Z]\nFeed the cat at six.',
-      ].join('\n\n'),
-      'And the dog?',
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
     ],
-  ]);
-});
+    [v1Conversation(), v1Loop()],
+  );
 
-test('it finds the loop events it wrote when it checks the import', async () => {
-  const ctx = setupTest();
-
-  const imported = await ctx.importV1([
-    {
-      actor: 'owner',
-      kind: 'owner_message',
-      atMs: 1000,
-      content: { kind: 'present', payload: { fields: { text: 'Call the plumber.' }, payload: {} } },
-    },
-  ]);
-
-  expect(imported).toStrictEqual({
-    counts: {
-      'conversation.messages': 1,
-      'conversation.forgotten': 0,
-      'conversation.contextRecords': 0,
-      'loop.summaries': 0,
-      'loop.cursors': 1,
-    },
-    mismatches: [],
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    manifest: { counts: { 'loop.summaries': 1, 'loop.cursors': 2 } },
   });
 });
 
-test('it refuses a v1 summary with no text', () => {
+test.each([
+  {
+    title: 'a cursor on the wrong message',
+    plan: {
+      summary: {
+        text: 'Robin plants tulips in October.',
+        atMs: 7000,
+        throughMessageID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10',
+        eventID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+      },
+      last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
+    },
+    detail: "loop event 1 of 4: loop.cursor has another clear than v1's records give",
+  },
+  {
+    title: 'the wrong summary text',
+    plan: {
+      summary: {
+        text: 'Robin plants roses.',
+        atMs: 7000,
+        throughMessageID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        eventID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+      },
+      last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
+    },
+    detail: "loop event 2 of 4: loop.compacted has another payload than v1's records give",
+  },
+  {
+    title: 'a summary the reader never found in the history',
+    plan: {
+      summary: null,
+      last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
+    },
+    detail: 'loop event 3 of 4: expected loop.cursor, found none',
+  },
+  {
+    title: 'no loop events at all',
+    plan: { summary: null, last: null },
+    detail: 'loop event 1 of 4: expected loop.cursor, found none',
+  },
+])('it refuses an import whose loop holds $title', async (row) => {
   const ctx = setupTest();
 
-  const imported = ctx.importV1([
-    {
-      actor: 'system',
-      kind: 'model.session_summarized',
-      atMs: 1000,
-      content: { kind: 'present', payload: { fields: {}, payload: { throughSequence: 0 } } },
-    },
-  ]);
+  const outcome = await ctx.importV1(
+    [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
+    ],
+    [v1Conversation(), ctx.misreadingImporter(row.plan)],
+  );
 
-  expect(imported).rejects.toThrow(/has no summary or throughSequence/u);
+  expect(outcome).toMatchObject({
+    kind: 'refused',
+    refusals: expect.arrayContaining([{ code: 'verify-failed', detail: row.detail }]),
+  });
+});
+
+test('it verifies the import when the conversion window posts a conversation message', async () => {
+  const ctx = setupTest();
+
+  const poster: FeatureImporter = {
+    name: 'poster',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: async (_source, session) => {
+      await session.act('owner', 'conversation.post', { text: 'Posted while converting.' });
+
+      return { applied: [], pending: [], unrepresentable: [] };
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await ctx.importV1(
+    [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
+    ],
+    [v1Conversation(), v1Loop(), poster],
+  );
+
+  expect(outcome).toMatchObject({ kind: 'imported' });
+});
+
+test('it keeps the imported summary when the owner forgets a message it covers', async () => {
+  const ctx = setupTest();
+
+  await ctx.importV1(
+    [
+      {
+        record: buildV1Record({ sequence: 6, kind: 'model.reply', parent: 2 }),
+        keyID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12',
+        content: '{"text":"Plant them in October."}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 7,
+          kind: 'model.session_summarized',
+          payload: '{"throughSequence":6}',
+        }),
+        keyID: 'b2d4f6a8-2c3e-4f70-9b1c-3d5e7f9a1b23',
+        content: '{"text":"Robin plants tulips in October."}',
+      },
+      {
+        record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+        keyID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34',
+        content: '{"text":"And the daffodils?"}',
+      },
+    ],
+    [v1Conversation(), v1Loop()],
+  );
+
+  await ctx.forgetMessage('a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12');
+
+  const events = await ctx.readLoopEvents();
+
+  expect(events.find((event) => event.kind === 'loop.compacted')?.payload).toStrictEqual({
+    summary: 'Robin plants tulips in October.',
+  });
 });

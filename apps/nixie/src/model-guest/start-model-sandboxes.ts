@@ -79,6 +79,10 @@ export function startModelSandboxes(plan: ModelSandboxesPlan): ModelSandboxes {
 
 const GUEST_PATH = '/tmp/model-guest.js';
 
+// v1 gave each read of the kill count this long
+const MEMORY_READ_MS = 2000;
+const LIMITS: SandboxLimits = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 };
+
 async function startSessionGuest(holder: Holder, sessionID: string): Promise<GuestChannel> {
   if (holder.isStopped) {
     throw new Error('the model sandboxes are stopped, so no guest starts');
@@ -93,6 +97,9 @@ async function startSessionGuest(holder: Holder, sessionID: string): Promise<Gue
   try {
     const sandbox = await held.sandbox;
 
+    // the count from before the guest, read beside its start so no request waits on it
+    const killsBefore = sandbox.readMemoryKills(AbortSignal.timeout(MEMORY_READ_MS));
+
     const stream = await sandbox.spawn({
       argv: buildModelGuestArgv('bun', GUEST_PATH),
       env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' },
@@ -104,6 +111,11 @@ async function startSessionGuest(holder: Holder, sessionID: string): Promise<Gue
     return {
       send: stream.send,
       messages: stream.messages,
+      memory: {
+        limitMiB: LIMITS.memoryMiB,
+        killsBefore,
+        readKills: sandbox.readMemoryKills,
+      },
       stop: () => {
         stopping.done ??= stopSessionGuest(holder, sessionID, held, stream.stop);
 
@@ -135,7 +147,6 @@ function openSessionSandbox(holder: Holder, sessionID: string): SessionSandbox {
 // Every model sandbox has this owner, which the host's sandboxes extend with its installation, so a
 // restarted host removes the ones its crash left and no other host's.
 export const MODEL_GUEST_OWNER = 'model-guest';
-const LIMITS: SandboxLimits = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 };
 
 async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> {
   const sandbox = await plan.sandboxes.create({

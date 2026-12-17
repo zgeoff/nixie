@@ -1,27 +1,32 @@
-import { CONTEXT_SUBJECT_TYPE } from '@heynixie/conversation';
-import type { JsonObject } from '@heynixie/events';
+import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from '@heynixie/conversation';
+import type { JsonObject, Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
-import { LOOP_KINDS, THREAD_SUBJECT_TYPE } from '@heynixie/model-loop';
+import { LOOP_KINDS, LOOP_THREAD_TYPE } from '@heynixie/model-loop/import';
 import type {
-  ClearedOpen,
-  CompactedOpen,
+  ClearedClear,
+  CompactedClear,
   CompactedPayload,
-  CursorOpen,
-} from '@heynixie/model-loop';
+  CursorClear,
+} from '@heynixie/model-loop/import';
 import type { LoopPlan } from './types.ts';
 
-// The v1 conversation thread, and the loop thread that carries it on.
-export const CONVERSATION_THREAD_ID = 'conversation';
-
-interface BuildOptions {
+export interface LoopEventOptions {
+  // The loop thread that carries v1's conversation on, the conversation importer's thread ID.
+  readonly threadID: string;
   readonly systemID: string;
   readonly newID: () => string;
 }
 
-// The summary after a cursor at the newest message it covers, a cursor at the newest message, then
-// a clear that renews the thread before its next request. v1 summaries hold words from every kind of
-// record, so the summary is untraced and copies the context any imported message's forget erases.
-export function buildLoopEvents(plan: LoopPlan, options: BuildOptions): ImportRecord[] {
+interface EventParts {
+  readonly clear: JsonObject;
+  readonly payload: JsonObject;
+  readonly references?: Reference[];
+}
+
+// A cursor at the newest message the summary covers, the summary, a cursor at the newest message,
+// then a clear that renews the thread before its first request. The renewal sends the summary and
+// the messages after its cursor, read again from the conversation.
+export function buildLoopEvents(plan: LoopPlan, options: LoopEventOptions): ImportRecord[] {
   const last = plan.last;
   const summary = plan.summary;
 
@@ -29,48 +34,58 @@ export function buildLoopEvents(plan: LoopPlan, options: BuildOptions): ImportRe
     return [];
   }
 
-  const context = { type: CONTEXT_SUBJECT_TYPE, id: CONVERSATION_THREAD_ID };
   const records: ImportRecord[] = [];
 
-  const append = (kind: string, open: JsonObject, payload: JsonObject, atMs: number) => {
+  const append = (kind: string, parts: EventParts, atMs: number): void => {
     records.push({
       eventID: options.newID(),
       atMs,
       actorID: options.systemID,
       kind,
-      subject: { type: THREAD_SUBJECT_TYPE, id: CONVERSATION_THREAD_ID },
-      references: kind === LOOP_KINDS.compacted ? [{ role: 'copies', target: context }] : [],
-      open,
-      content: { kind: 'present', payload },
+      subject: { type: LOOP_THREAD_TYPE, id: options.threadID },
+      clear: parts.clear,
+      references: parts.references ?? [],
+      content: { kind: 'present', payload: parts.payload },
     });
   };
 
+  if (summary !== null && summary.throughMessageID !== null) {
+    const cursor = { messageID: summary.throughMessageID } satisfies CursorClear;
+
+    append(LOOP_KINDS.cursor, { clear: { ...cursor }, payload: {} }, summary.atMs);
+  }
+
   if (summary !== null) {
-    if (summary.throughMessageID !== null) {
-      const cursor = { messageID: summary.throughMessageID } satisfies CursorOpen;
-
-      append(LOOP_KINDS.cursor, cursor, {}, summary.atMs);
-    }
-
-    const compacted = {
-      turnID: null,
-      requestID: null,
-      covers: [context],
-      unlinked: true,
-    } satisfies CompactedOpen;
-
+    const compacted = { turnID: null, requestID: null } satisfies CompactedClear;
     const words = { summary: summary.text } satisfies CompactedPayload;
 
-    append(LOOP_KINDS.compacted, compacted, words, summary.atMs);
+    // The summary names the v1 record it copies, as every imported copy does, so forgetting the
+    // transcript forgets that record too.
+    const source = {
+      role: COPIED_FROM_ROLE,
+      target: { type: EVENT_TARGET_TYPE, id: summary.eventID },
+    };
+
+    append(
+      LOOP_KINDS.compacted,
+      { clear: { ...compacted }, payload: { ...words }, references: [source] },
+      summary.atMs,
+    );
   }
 
   if (last !== null && last.messageID !== summary?.throughMessageID) {
-    append(LOOP_KINDS.cursor, { messageID: last.messageID } satisfies CursorOpen, {}, last.atMs);
+    const cursor = { messageID: last.messageID } satisfies CursorClear;
+
+    append(LOOP_KINDS.cursor, { clear: { ...cursor }, payload: {} }, last.atMs);
   }
 
-  const cleared = { reason: 'import', forgetSeq: null, untracedSummaries: 0 } satisfies ClearedOpen;
+  const cleared = { reason: 'import' } satisfies ClearedClear;
 
-  append(LOOP_KINDS.cleared, cleared, {}, Math.max(last?.atMs ?? 0, summary?.atMs ?? 0));
+  append(
+    LOOP_KINDS.cleared,
+    { clear: { ...cleared }, payload: {} },
+    Math.max(last?.atMs ?? 0, summary?.atMs ?? 0),
+  );
 
   return records;
 }

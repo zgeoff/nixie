@@ -5,7 +5,8 @@
   "description": "the import extension for v1's reminders",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
@@ -19,9 +20,8 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/core": "workspace:*",
-    "@heynixie/store-sqlite": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/v1-tasks": "workspace:*",
     "tiny-invariant": "catalog:"
   }
 }

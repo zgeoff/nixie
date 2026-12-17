@@ -84,3 +84,28 @@ jobs:
         env:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
         run: bun run --silent ci:images:check-nixie-image
+
+      - name: Build the code image
+        id: code
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-code
+          dockerfile: guests/code/Dockerfile
+          cache-scope: code
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the code image size
+        env:
+          IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size code
+
+      # a sandbox starts its container from an image the Docker daemon holds, so pull the digest first
+      - name: Pull the code image
+        env:
+          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: docker pull "$NIXIE_CODE_IMAGE"
+
+      - name: Run the code runs' Docker tests on the code image
+        env:
+          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: bun run --silent ci:images:check-code-image

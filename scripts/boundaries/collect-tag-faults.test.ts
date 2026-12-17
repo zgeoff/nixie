@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { collectTagFaults } from './collect-tag-faults.ts';
 
 test.each([
-  { folder: 'modules/core', group: 'modules', tag: 'core' },
+  { folder: 'modules/kernel', group: 'modules', tag: 'core' },
   { folder: 'adapters/store-sqlite', group: 'adapters', tag: 'adapter' },
   { folder: 'modules/reminders', group: 'modules', tag: 'feature' },
   { folder: 'apps/nixie', group: 'apps', tag: 'distribution' },
@@ -19,21 +19,6 @@ test.each([
         tags: [row.tag],
         description: 'a package for this test',
         exportKeys: ['.'],
-      },
-    ]),
-  ).toStrictEqual([]);
-});
-
-test('it finds no fault in a testbed with no exports map', () => {
-  expect(
-    collectTagFaults([
-      {
-        folder: 'testbeds/reminders',
-        group: 'testbeds',
-        name: '@heynixie/reminders-testbed',
-        tags: ['testbed'],
-        description: 'a package for this test',
-        exportKeys: null,
       },
     ]),
   ).toStrictEqual([]);
@@ -103,21 +88,6 @@ test.each([
   ).toStrictEqual([row.fault]);
 });
 
-test('it reports a testbed named like the package it tests', () => {
-  expect(
-    collectTagFaults([
-      {
-        folder: 'testbeds/alpha',
-        group: 'testbeds',
-        name: '@heynixie/alpha',
-        tags: ['testbed'],
-        description: 'a package for this test',
-        exportKeys: null,
-      },
-    ]),
-  ).toStrictEqual(['testbeds/alpha is named @heynixie/alpha; name it @heynixie/alpha-testbed']);
-});
-
 test.each([
   {
     case: 'no exports map',
@@ -150,21 +120,6 @@ test.each([
       },
     ]),
   ).toStrictEqual([expect.stringMatching(row.fault)]);
-});
-
-test('it reports a testbed with an exports map, since nothing may depend on it', () => {
-  expect(
-    collectTagFaults([
-      {
-        folder: 'testbeds/alpha',
-        group: 'testbeds',
-        name: '@heynixie/alpha-testbed',
-        tags: ['testbed'],
-        description: 'a package for this test',
-        exportKeys: ['.'],
-      },
-    ]),
-  ).toStrictEqual([expect.stringMatching(/testbeds\/alpha has an exports map/u)]);
 });
 
 test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(

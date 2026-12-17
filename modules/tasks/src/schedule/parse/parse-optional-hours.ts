@@ -1,5 +1,5 @@
-import type { Parsed } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
+import type { Parsed } from '../../types.ts';
 import type { Hours } from '../types.ts';
 import { findUnknownKey } from './find-unknown-key.ts';
 import { parseClockTime } from './parse-clock-time.ts';
