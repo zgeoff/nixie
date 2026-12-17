@@ -47,7 +47,7 @@ metadata:
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
   job built. To run it yourself, set `NIXIE_CODE_IMAGE` to a local build of
-  `guests/code/Dockerfile`.
+  [the code image](../../../guests/code/Dockerfile).
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
   run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
