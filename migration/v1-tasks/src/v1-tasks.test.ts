@@ -467,11 +467,14 @@ test('it lists a windowed v1 schedule as unrepresentable, and acts nothing for i
 });
 
 test('it schedules a v1 window that waits for a quiet conversation as a job with hours and idleMinutes, which tasks.schedule accepts', async () => {
+  const afterMs = Date.parse('2026-02-27T09:00:00+11:00');
+
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [buildMockV1VersionRow()],
       triggers: [
         buildMockV1TaskTriggerRow({
+          after: afterMs,
           trigger:
             '{"schedule":{"every":"day","window":{"from":"09:00","until":"17:00"},"idleMinutes":30,"zone":"owner","catchUp":"once"}}',
         }),
@@ -538,6 +541,8 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
 });
 
 test('it accounts for every row of each table it reads, between its run and its conversion', async () => {
+  const afterMs = Date.parse('2026-02-27T07:30:00Z');
+
   const ctx = await setupTest(
     buildMockV1TaskSource({
       tasks: [
@@ -562,7 +567,7 @@ test('it accounts for every row of each table it reads, between its run and its 
         }),
       ],
       triggers: [
-        buildMockV1TaskTriggerRow(),
+        buildMockV1TaskTriggerRow({ after: afterMs }),
         buildMockV1TaskTriggerRow({
           definition_id: 'dentist',
           definition_hash: 'h2',
@@ -646,10 +651,12 @@ test('it accounts for every row of each table it reads, between its run and its 
 });
 
 test('it schedules a v1 schedule with no tools as a job with none, never every task tool', async () => {
+  const afterMs = Date.parse('2026-02-27T07:30:00Z');
+
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [buildMockV1VersionRow()],
-      triggers: [buildMockV1TaskTriggerRow()],
+      triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
     }),
     { kind: 'done', value: { jobID: 'job-1' } },
   );
