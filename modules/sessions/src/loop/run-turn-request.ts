@@ -63,7 +63,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   }
 
   if (end.kind === 'guest_failed') {
-    throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });
+    throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false, detail: end.detail });
   }
 
   if (NIXIE_TEST_BUILD) {

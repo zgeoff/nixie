@@ -1093,7 +1093,7 @@ test('it creates the conversation sandbox at the loop size', async () => {
     .map((spec) => ({ kind: spec.kind, limits: spec.limits }));
 
   expect(created).toStrictEqual([
-    { kind: 'conversation', limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 } },
+    { kind: 'conversation', limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 } },
   ]);
 });
 

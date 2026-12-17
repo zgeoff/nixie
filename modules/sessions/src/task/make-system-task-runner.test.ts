@@ -54,7 +54,7 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
     {
       profile: { profile: { id: 'task-direct', model: 'claude-test-writer' } },
       image: 'nixie-loop-0123456789ab',
-      limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+      limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
       command: { argv: ['bun', '--no-install', '/app/loop/main.js'] },
     },
   ]);

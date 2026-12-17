@@ -1,9 +1,11 @@
 import { withWriteTransaction } from '@heynixie/log/records';
+import type { MemoryKillRead } from '@heynixie/sandbox';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { buildLoopStepError } from './build-loop-step-error';
 import { pickFrameOverflow } from './pick-frame-overflow';
+import { pickMemoryKillEnd } from './pick-memory-kill-end';
 import { probeStepCut } from './probe-step-cut';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
@@ -77,6 +79,10 @@ export async function runModelRequest(
     loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
   };
 
+  // read beside the guest's start, and done before the request goes, so no kill of this request
+  // falls before it
+  const killsBefore = readSandboxMemoryKills(loop);
+
   const started = await startRequestGuest(loop, log);
 
   if (started.guest === null) {
@@ -85,6 +91,8 @@ export async function runModelRequest(
 
   const guest = bindGuestStop(loop, started.guest, log);
   const frame = { type: 'request' as const, request, ...body };
+
+  const before = await killsBefore;
 
   const end = await runGuestRequest(loop, guest, frame, {
     interrupt: input.interrupt,
@@ -100,7 +108,7 @@ export async function runModelRequest(
     log,
   });
 
-  return { request, end };
+  return { request, end: await resolveMemoryKillEnd(loop, end, before) };
 }
 
 function requireFrameWithinLimit(loop: LoopStep, input: FrameInput): void {
@@ -113,6 +121,12 @@ function requireFrameWithinLimit(loop: LoopStep, input: FrameInput): void {
       causeText: `This request holds ${String(over.frameBytes)} bytes, more than the ${String(over.limitBytes)} bytes the guest reads in one frame, so nixie sent nothing.`,
     });
   }
+}
+
+const memoryKillReadMs = 2000;
+
+function readSandboxMemoryKills(loop: LoopStep): Promise<MemoryKillRead> {
+  return loop.step.run.sandbox.readMemoryKills(AbortSignal.timeout(memoryKillReadMs));
 }
 
 type GuestStart =
@@ -205,4 +219,18 @@ async function requireReadyUncut(loop: LoopStep): Promise<void> {
   if (isCut) {
     throw new StepCutError();
   }
+}
+
+async function resolveMemoryKillEnd(
+  loop: LoopStep,
+  end: RequestEnd,
+  before: MemoryKillRead,
+): Promise<RequestEnd> {
+  if (end.kind !== 'guest_failed' || before.kind !== 'count') {
+    return end;
+  }
+
+  const after = await readSandboxMemoryKills(loop);
+
+  return pickMemoryKillEnd(end, before, after, loop.step.run.sandbox.spec.limits.memoryMiB);
 }

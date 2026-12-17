@@ -1,6 +1,13 @@
 import { join } from 'node:path';
 import { testStepObservers } from '../sandbox/test-step-observers';
-import type { FileSpec, Sandbox, SandboxAdapter, SandboxSpec, SecretSpec } from '../types';
+import type {
+  FileSpec,
+  MemoryKillRead,
+  Sandbox,
+  SandboxAdapter,
+  SandboxSpec,
+  SecretSpec,
+} from '../types';
 import type { StubTurn } from './build-stub-guest-sandboxes';
 import { runStubGuestTurn } from './run-stub-guest-turn';
 import { startStubGuest } from './start-stub-guest';
@@ -18,6 +25,9 @@ export interface StubSandboxes {
 
   // makes every later destroy reject, or restores it with null
   readonly setDestroyError: (error: Error | null) => void;
+
+  // gives every sandbox this memory kill count, or no count with null, as a runtime that keeps none
+  readonly setMemoryKills: (kills: number | null) => void;
 }
 
 interface StubState {
@@ -29,6 +39,7 @@ interface StubState {
   readonly destroyed: string[];
   readonly sandboxes: Sandbox[];
   destroyError: Error | null;
+  memoryKills: number | null;
 }
 
 export function buildStubSandboxes(): StubSandboxes {
@@ -41,6 +52,7 @@ export function buildStubSandboxes(): StubSandboxes {
     destroyed: [],
     sandboxes: [],
     destroyError: null,
+    memoryKills: null,
   };
 
   const buildSandbox = (spec: SandboxSpec): Sandbox => buildStubSandbox(spec, buildHooks(state));
@@ -83,6 +95,9 @@ export function buildStubSandboxes(): StubSandboxes {
     setDestroyError: (error) => {
       state.destroyError = error;
     },
+    setMemoryKills: (kills) => {
+      state.memoryKills = kills;
+    },
   };
 }
 
@@ -90,6 +105,7 @@ interface StubSandboxHooks {
   readonly answer: (turn: StubTurn) => ReturnType<Reply>;
   readonly onDestroy: (id: string) => Promise<void>;
   readonly isDestroyed: (id: string) => boolean;
+  readonly readMemoryKills: () => Promise<MemoryKillRead>;
 }
 
 function buildStubSandbox(spec: SandboxSpec, hooks: StubSandboxHooks): Sandbox {
@@ -147,7 +163,7 @@ function buildStubSandbox(spec: SandboxSpec, hooks: StubSandboxHooks): Sandbox {
     ...buildStubFileOps(id, hooks),
     toolRoute: () => Promise.resolve({ url: 'http://127.0.0.1:8901' }),
     suspension: { kind: 'none' },
-    readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
+    readMemoryKills: hooks.readMemoryKills,
     isRetired: false,
     destroy: () => hooks.onDestroy(id),
   };
@@ -234,6 +250,7 @@ interface RecordingState {
   readonly reply: Reply;
   readonly destroyed: string[];
   readonly destroyError: Error | null;
+  readonly memoryKills: number | null;
 }
 
 function buildHooks(state: RecordingState): StubSandboxHooks {
@@ -253,6 +270,14 @@ function buildHooks(state: RecordingState): StubSandboxHooks {
       return Promise.resolve();
     },
     isDestroyed: (id) => state.destroyed.includes(id),
+    readMemoryKills: () => {
+      const read: MemoryKillRead =
+        state.memoryKills === null
+          ? { kind: 'unsupported' }
+          : { kind: 'count', kills: state.memoryKills };
+
+      return Promise.resolve(read);
+    },
   };
 }
 
