@@ -190,6 +190,45 @@ test('it runs exactly one pass for a commit that lands while the worker sleeps',
   expect(ctx.readPasses('weeder')).toStrictEqual([0, 0, 60_000]);
 });
 
+test.each([
+  { ending: 'ends', finish: () => Promise.resolve() },
+  { ending: 'fails', finish: () => Promise.reject(new Error('the hose burst')) },
+])(
+  'it wakes the others only once a worker that wakes them at its end $ending its pass',
+  async (row) => {
+    const ctx = setupTest();
+    const gate = Promise.withResolvers<undefined>();
+
+    const started = await ctx.start(
+      { name: 'weeder', everyMs: 60_000, wakesOnCommit: true, pass: () => Promise.resolve() },
+      {
+        name: 'waterer',
+        everyMs: 60_000,
+        wakesOthersAtEnd: true,
+        pass: async (context) => {
+          await context.write((tx) => ctx.weedPort(tx.wired));
+          await context.write((tx) => ctx.weedPort(tx.wired));
+
+          await gate.promise;
+
+          return row.finish();
+        },
+      },
+    );
+
+    const duringPass = ctx.readPasses('weeder').length;
+
+    gate.resolve(undefined);
+
+    await started.advance(0);
+
+    expect({ duringPass, isWokenAfter: ctx.readPasses('weeder').length > 1 }).toStrictEqual({
+      duringPass: 1,
+      isWokenAfter: true,
+    });
+  },
+);
+
 test('it lets a worker whose every pass appends, itself and through a port, sleep until its interval', async () => {
   const ctx = setupTest();
 

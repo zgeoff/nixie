@@ -102,6 +102,9 @@ function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): Worker
       everyMs: worker.everyMs,
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
+      ...(worker.wakesOthersAtEnd === undefined
+        ? {}
+        : { wakesOthersAtEnd: worker.wakesOthersAtEnd }),
       pass: (atMs, signal) =>
         worker.pass({
           atMs,

@@ -11,6 +11,10 @@ export interface CommitWakes {
   // Names the loop whose pass opened this transaction. Call it before the transaction commits.
   readonly claim: (tx: WriteTransaction, loop: string) => void;
 
+  // Keeps the loop's commits from the listeners until the returned release, which tells them once
+  // when the loop committed anything.
+  readonly hold: (loop: string) => () => void;
+
   // Returns what ends the listening.
   readonly listen: (listener: CommitListener) => () => void;
 }

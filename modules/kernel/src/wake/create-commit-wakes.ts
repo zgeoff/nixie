@@ -8,6 +8,15 @@ export function createCommitWakes(): CommitWakes {
   const claims = new WeakMap<AbortSignal, string>();
   const told = new WeakSet<AbortSignal>();
 
+  // Each held loop, and whether it has committed since its hold.
+  const held = new Map<string, boolean>();
+
+  const tellListeners = (loop: string | null): void => {
+    for (const listener of listeners) {
+      listener(loop);
+    }
+  };
+
   // Each append queues a hook, since a savepoint that rolls back drops the hooks queued in it.
   const queueTell = (tx: WriteTransaction): void => {
     const signal = tx.signal;
@@ -19,8 +28,12 @@ export function createCommitWakes(): CommitWakes {
 
       told.add(signal);
 
-      for (const listener of listeners) {
-        listener(claims.get(signal) ?? null);
+      const loop = claims.get(signal) ?? null;
+
+      if (loop !== null && held.has(loop)) {
+        held.set(loop, true);
+      } else {
+        tellListeners(loop);
       }
     });
   };
@@ -47,6 +60,19 @@ export function createCommitWakes(): CommitWakes {
     }),
     claim: (tx, loop) => {
       claims.set(tx.signal, loop);
+    },
+    hold: (loop) => {
+      held.set(loop, false);
+
+      return () => {
+        const hasCommitted = held.get(loop) === true;
+
+        held.delete(loop);
+
+        if (hasCommitted) {
+          tellListeners(loop);
+        }
+      };
     },
     listen: (listener) => {
       listeners.add(listener);

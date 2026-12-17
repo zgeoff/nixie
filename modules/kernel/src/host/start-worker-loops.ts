@@ -11,6 +11,7 @@ export interface WorkerLoop {
   // everyMs by default.
   readonly backOffMs?: number;
   readonly wakesOnCommit?: boolean;
+  readonly wakesOthersAtEnd?: boolean;
   readonly pass: (atMs: number, signal: AbortSignal) => Promise<WorkerPassEnd | void>;
 }
 
@@ -107,8 +108,11 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 
     deps.running.add(loop.name);
 
+    const release = loop.wakesOthersAtEnd === true ? deps.wakes.hold(loop.name) : null;
+
     const ended = await runPass(loop, deps, atMs);
 
+    release?.();
     deps.running.delete(loop.name);
 
     if (ended === null) {

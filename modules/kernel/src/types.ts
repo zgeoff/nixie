@@ -378,6 +378,10 @@ export interface Worker<S extends Scope> {
   // waits its back-off.
   readonly wakesOnCommit?: boolean;
 
+  // Wakes the other workers once, when the pass ends, for all the transactions the pass wrote. Set
+  // it on a worker whose short pass delivers a batch, so its reader sees the whole batch at once.
+  readonly wakesOthersAtEnd?: boolean;
+
   // A pass that returns its next due time runs again then, or after everyMs when that comes first.
   readonly pass: (context: WorkerPassContext<S>) => Promise<WorkerPassEnd | void>;
 }
