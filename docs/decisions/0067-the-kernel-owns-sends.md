@@ -21,8 +21,8 @@ sends.
 - One mechanism holds the rules on retries and unknown outcomes for every outward feature, as
   [decision 0019](0019-never-retry-a-possibly-sent-action-blindly.md) sets them.
 - An attempt made after commit never reaches a service for an action that rolled back.
-- Model requests stream, run on every turn and are safe to send again after a failure, so they don't
-  fit a send. A web fetch is a plain request and reply with a real use.
+- Model requests stream and run on every turn, so they don't fit a send. A web fetch is a plain
+  request and reply with a real use.
 
 ## Rejected alternatives
 

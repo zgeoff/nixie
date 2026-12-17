@@ -20,9 +20,7 @@ the attempt is inside the service's window, or when a repeat has no further effe
 When you answer happened, nixie records the send as done with no reply, confirmed by you. Before
 each attempt, nixie asks the policy again, and a deny abandons the send.
 
-The wallet has an existing exception for a payment it may have submitted: it can close such a send
-without raising a question. The exception conflicts with the question above, so this record leaves
-its details to the wallet's port.
+In v1, the wallet closed an uncertain payment without asking and recorded a possible charge.
 
 ## Why
 
