@@ -1,0 +1,29 @@
+# 0065: A cause is a list of subject references
+
+- Date: 2026-12-17
+- Decided by: the user
+- Status: decided
+
+## Decision
+
+An action's cause is a list of references to the subjects that led to it, such as a task, a job run,
+a message or a thread. The distribution sets the cause when it makes a capability, and an action
+never sets it from its input. Each reference names a subject type that an installed feature or a
+core-tier package declares, and start refuses an unknown type. A reference can repeat a type.
+
+Rules match a cause by subject type. Stopping a cause matches its reference. Activity can open every
+reference in a cause.
+
+## Why
+
+- The kernel stores and matches causes without knowing what a task or a job is, so the core tier
+  names no feature.
+- A rule can match job runs by their `tasks.run` cause.
+- You can follow any action back to what led to it.
+
+## Rejected alternatives
+
+| Option                                     | Why not                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| typed task and job ID fields in the kernel | The kernel would name the tasks feature, and each new kind of cause, such as a phone call, would change the kernel. |
+| a map of keys with a feature prefix        | A map can't hold two references of one type, and its values aren't subjects that activity can open.                 |

@@ -1,7 +1,7 @@
 # 0007: Forget a memory item by destroying its keys
 
 - Date: 2026-10-08
-- Updated: 2026-11-22
+- Updated: 2026-12-17
 - Decided by: the user
 - Status: decided
 
@@ -11,6 +11,9 @@ nixie forgets a memory item by destroying its entire family of encryption keys. 
 evidence from a forgotten source, it can keep the memory item's current text readable. nixie reports
 local erasure and erasure from its configured backups separately. Model providers control any copies
 they retain.
+
+Forget is narrow. It erases the item, the data derived from it, and the tool results of actions that
+read it. It never chases text the model wrote, as [narrow forget](0072-forget-is-narrow.md) says.
 
 See
 [how nixie forgets content](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/forgetting.md).
