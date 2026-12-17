@@ -1,15 +1,20 @@
 import { expect, test } from 'bun:test';
 import { nixieSchema } from '@heynixie/db/migration';
-import { runProjectionRebuild, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import {
+  logProjections,
+  runProjectionRebuild,
+  withWriteTransaction,
+  writeRecords,
+} from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { seedReceivedMail, startTestMail } from '@heynixie/mail/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildServerLog } from './build-server-log';
 
-async function setupTest() {
-  const base = await startTestLog();
-
-  const log = buildServerLog(base.writer, base.log.deploymentKey);
+function setupTest(writer: Writer, deploymentKey: CryptoKey) {
+  const log = buildServerLog(writer, deploymentKey);
 
   const migration = nixieSchema.migrations.find(
     (candidate) => candidate.name === 'remove the retired read-only rule ID',
@@ -35,9 +40,32 @@ async function setupTest() {
   };
 }
 
-test('it gives the same rows after a projection rebuild as it left, with no row naming the ID', async () => {
-  const ctx = await setupTest();
+test('it rebuilds the mailbox index from earlier records before the mail part starts', async () => {
+  const mail = await startTestMail();
 
+  const ctx = setupTest(mail.writer, mail.context.log.deploymentKey);
+
+  const received = await seedReceivedMail(
+    {
+      host: mail.host,
+      context: { ...mail.context, log: { ...ctx.log, projections: logProjections } },
+    },
+    { from: 'desk@archive.example.org', subject: 'Catalogue', text: 'We found the map.' },
+  );
+
+  await runProjectionRebuild(ctx.log);
+
+  const opened = await mail.callTool('mail.read', { message: received.shortID });
+
+  invariant(opened.status === 'ok');
+
+  expect(opened.record?.['subject']).toBe('Catalogue');
+});
+
+test('it gives the same rows after a projection rebuild as it left, with no row naming the ID', async () => {
+  const base = await startTestLog();
+
+  const ctx = setupTest(base.writer, base.log.deploymentKey);
   const definitions = { snapshotHash: 'sha256:aa11', personaVersion: 'p1' };
 
   await writeRecords(ctx.log, [

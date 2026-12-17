@@ -15,8 +15,6 @@ import { buildImageForgetTool } from '../forget/build-image-forget-tool';
 import { buildLogForgetTool } from '../forget/build-log-forget-tool';
 import { addGoogleConnectors } from '../google/add-google-connectors';
 import { addMailConnectors } from '../mail/add-mail-connectors';
-import { buildServerMailContext } from '../mail/build-server-mail-context';
-import { buildServerMailTools } from '../mail/build-server-mail-tools';
 import { addPhoneConnectors } from '../phone/add-phone-connectors';
 import { startPhonePart } from '../phone/start-phone-part';
 import { readPlaceContext } from '../place/read-place-context';
@@ -220,7 +218,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'actions',
     needs: ['inputs', 'context'],
-    uses: ['computer', 'google_tools', 'phone', 'vault', 'wallet'],
+    uses: ['computer', 'google_tools', 'mail', 'phone', 'vault', 'wallet'],
     start: (parts) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
@@ -239,9 +237,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
       const withComputer = addComputerConnector(withForget, parts.find('computer'));
       const withCoding = addCodingConnectors(withComputer, parts.get('context').coding);
-      const mail = parts.get('context').mail;
-      const mailContext = buildServerMailContext(mail, apiContext, options.log);
-      const withMail = addMailConnectors(withCoding, mail, mailContext);
+      const withMail = addMailConnectors(withCoding, parts.find('mail'));
       const withPhone = addPhoneConnectors(withMail, parts.find('phone'));
       const withVault = addVaultConnector(withPhone, parts.find('vault'));
       const withWallet = addWalletConnector(withVault, parts.find('wallet'));
@@ -260,6 +256,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'device_streams',
       'computer',
       'google_tools',
+      'mail',
       'phone',
       'code_run',
       'memory',
@@ -279,13 +276,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     start: (parts) => {
       const options = parts.get('inputs').options;
       const inForce = parts.get('context').inForce;
-
-      const mailContext = buildServerMailContext(
-        parts.get('context').mail,
-        parts.get('context').apiContext,
-        options.log,
-      );
-
       const definitionsExport = options.definitionsExport;
       const calls = parts.find('calls');
       const google = parts.find('google_tools');
@@ -309,7 +299,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           ],
           render: parts.find('render') ?? null,
           coding: buildServerCodingTools(parts.get('context')),
-          mail: buildServerMailTools(mailContext, parts.get('web_fetch')),
+          mail: parts.find('mail')?.buildTools(parts.get('web_fetch')) ?? [],
           phone: parts.find('phone')?.tools ?? [],
           google:
             google === null

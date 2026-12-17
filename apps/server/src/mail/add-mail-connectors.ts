@@ -1,19 +1,16 @@
-import { buildMailConnectors } from '@heynixie/mail';
-import type { MailToolContext } from '@heynixie/mail';
 import type { ActionConnectors } from '../types';
-import type { ServerMail } from './create-server-mail';
+import type { MailRuntime } from './mail-feature';
 
 export function addMailConnectors<Actions extends ActionConnectors>(
   actions: Actions,
-  mail: ServerMail | null,
-  context: MailToolContext | null,
+  mail: MailRuntime | null,
 ): Actions {
-  if (mail === null || context === null) {
+  if (mail === null) {
     return actions;
   }
 
   return {
     ...actions,
-    connectors: new Map([...actions.connectors, ...buildMailConnectors(context, mail.host)]),
+    connectors: new Map([...actions.connectors, ...mail.connectors]),
   };
 }

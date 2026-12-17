@@ -82,6 +82,14 @@ test('it shows the browser action and one-time choice even if the computer is of
   ]);
 });
 
+test('it drops the mail card reader when only the wake rules remain', () => {
+  setupTest();
+  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  fillBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } });
+
+  expect(bodyFieldReaders.list()).toHaveLength(1);
+});
+
 test('it gives the card of a code.run proposal its sandbox, network, skills and file paths from every source', async () => {
   const ctx = setupTest();
 

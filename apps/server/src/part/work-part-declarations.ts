@@ -13,7 +13,6 @@ import {
 import { checkPromptProposal, startMandateTimer } from '@heynixie/definitions';
 import { buildGmailArrivalSource, collectGmailConnections, gmailSourceID } from '@heynixie/google';
 import { toErrorFields } from '@heynixie/logger';
-import { buildMailSource } from '@heynixie/mail';
 import { startSpendWatcher } from '@heynixie/spend';
 import { callRunner, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
 import type { RunStep } from '@heynixie/tasks/task';
@@ -25,7 +24,6 @@ import invariant from 'tiny-invariant';
 import { findConversationClockMs } from '../conversation/find-conversation-clock-ms';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { startDefinitionsExports } from '../definition/start-definitions-exports';
-import { buildServerMailContext } from '../mail/build-server-mail-context';
 import { makePlaceSeed } from '../place/make-place-seed';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 import { startQueueCheckTask } from '../queue/start-queue-check-task';
@@ -224,19 +222,12 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     // Reads the assistant's own mailbox, and wakes the model when mail arrives.
     name: 'mail_source',
     feature: 'mail',
-    needs: ['server_parts', 'context', 'conversation_task', 'reminder_moves'],
+    needs: ['server_parts', 'mail', 'conversation_task', 'reminder_moves'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
-      const mail = reader.get('context').mail;
-      const mailContext = buildServerMailContext(mail, parts.context, parts.log);
-
-      invariant(
-        mail !== null && mailContext !== null,
-        'the mail source starts only with a mail section',
-      );
 
       const sources = await startTriggerSources(
-        [buildMailSource(mailContext, mail.host)],
+        [reader.get('mail').source],
         buildTriggerCore(parts),
       );
 
@@ -462,6 +453,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'connections',
       'gmail_source',
       'calls',
+      'mail',
       'phone',
       'vault',
       'vault_default_group',
@@ -487,7 +479,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       if (NIXIE_TEST_BUILD && harness !== undefined) {
         registerHarnessOperations(harness.link, parts.context, {
           calls: reader.find('calls')?.context,
-          mail: reader.get('context').mail?.memory ?? null,
+          mail: reader.find('mail')?.memory ?? null,
           phone: reader.find('phone')?.fake ?? null,
           vault: reader.find('vault')?.service ?? null,
           notebook: reader.get('notebook'),

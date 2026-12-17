@@ -11,7 +11,7 @@ import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildMailPorts } from '../mail/build-mail-ports';
+import { buildMailPorts } from './build-mail-ports';
 
 async function setupTest() {
   const mail = await startTestMail({ buildPorts: buildMailPorts });

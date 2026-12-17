@@ -131,16 +131,28 @@ test('it tags the mail_source part with the mail feature', () => {
   expect(ctx.findDeclaration('mail_source')?.feature).toBe('mail');
 });
 
-test('it leaves the mail source out of the plan when the config has no mail section', () => {
+test('it omits the mailbox and its arrival source when mail is off', () => {
   const plan = planParts(['devices', 'mcp'], serverPartDeclarations);
 
-  expect([...plan.leftOut].filter((name) => name === 'mail_source')).toStrictEqual(['mail_source']);
+  expect([...plan.leftOut]).toIncludeAllMembers(['mail', 'mail_source']);
 });
 
-test('it plans the mail source when the config has a mail section', () => {
-  const plan = planParts(['devices', 'mail', 'mcp'], serverPartDeclarations);
+test('it starts the mailbox before the queue and tools, and polls after conversation setup', () => {
+  const plan = planParts(
+    ['mail'],
+    [
+      { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+      ...serverPartDeclarations,
+    ],
+  );
 
-  expect(plan.parts.map((part) => part.name)).toContain('mail_source');
+  const names = planPartOrder(plan.parts, plan.leftOut).map((part) => part.name);
+
+  expect(
+    names.filter((name) =>
+      ['mail', 'actions', 'tool_endpoint', 'conversation_task', 'mail_source'].includes(name),
+    ),
+  ).toStrictEqual(['mail', 'actions', 'tool_endpoint', 'conversation_task', 'mail_source']);
 });
 
 test('it tags the spend_watcher part with the spend feature', () => {

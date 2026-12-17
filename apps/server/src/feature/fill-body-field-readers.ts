@@ -4,22 +4,18 @@ import { buildCodeRunBodyFields } from '@heynixie/connectors/code';
 import { buildBrowserBodyFields } from '@heynixie/connectors/computer';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
-import { readMailBodyFields } from '@heynixie/mail';
 import type { BodyFieldsRequest } from '@heynixie/policy/action';
 import { readVaultBodyFields } from '@heynixie/vault';
 import { readWalletBodyFields } from '@heynixie/wallet';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
-import { buildMailFileReader } from '../mail/build-mail-file-reader';
+import type { MailBodyFieldsConfig } from '../mail/build-mail-body-field-readers';
+import { buildMailBodyFieldReaders } from '../mail/build-mail-body-field-readers';
 
-interface BodyFieldReadersConfig {
+interface BodyFieldReadersConfig extends MailBodyFieldsConfig {
   readonly google?: unknown;
   readonly devices?: unknown;
-  readonly mail?: unknown;
   readonly vault?: unknown;
   readonly wallet?: unknown;
-
-  // the reply rule that a mail send shows when it sets none
-  readonly wake_rules?: { readonly reply_expiry: number };
 }
 
 // Fills the list of readers that add fields to an action's card with the readers of the features
@@ -38,14 +34,8 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
     (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildBrowserBodyFields(request)),
     ...(config.vault === undefined ? [] : [readVaultBodyFields]),
     ...(config.wallet === undefined ? [] : [readWalletBodyFields]),
-    ...(config.mail === undefined || config.wake_rules === undefined
-      ? []
-      : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),
+    ...buildMailBodyFieldReaders(config),
   ];
 
   bodyFieldReaders.set(readers);
-}
-
-function buildMailBodyFieldReader(replyExpiryMs: number): BodyFieldReader {
-  return (log, request) => readMailBodyFields(buildMailFileReader(log), request, replyExpiryMs);
 }

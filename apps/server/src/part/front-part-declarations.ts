@@ -25,7 +25,7 @@ import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
 import { listFeaturesOn } from '../feature/list-features-on';
-import { createServerMail } from '../mail/create-server-mail';
+import { mailFeature } from '../mail/mail-feature';
 import { listChatChannels } from '../place/list-chat-channels';
 import { readPlaceContext } from '../place/read-place-context';
 import { buildSeedInputs } from '../seed/build-seed-inputs';
@@ -125,17 +125,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       coding?.bindTasks(context.apiContext);
       fillSpendLists(context.spendContext);
 
-      const mail = createServerMail({
-        config: options.config,
-        now: () => context.apiContext.clock.now(),
-        credentials: options.credentials,
-        dataDir: options.config.server.dataDir,
-      });
-
       return {
         ...context,
         coding,
-        mail,
         apiContext: {
           ...context.apiContext,
           logger: options.log,
@@ -191,6 +183,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       };
     },
   },
+  mailFeature.part,
   {
     name: 'decisions',
     needs: ['inputs', 'context'],
