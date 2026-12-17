@@ -78,7 +78,7 @@ export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): St
               ? Promise.reject(new Error('the stub endpoint runs no approved call'))
               : options.runApproved(token, request);
           },
-          readTools: () => Promise.resolve([]),
+          readTools: () => Promise.resolve({ tools: [], groups: undefined }),
           runCall: (_token, _request, hooks) => {
             options.onCall?.(hooks);
 
