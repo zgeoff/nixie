@@ -281,7 +281,7 @@ test('it refuses a message to a closed task, and names it', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'Garden plan has closed or failed, and takes no messages',
+    message: 'Garden plan has ended and takes no messages; start a new task for more work',
   });
 });
 

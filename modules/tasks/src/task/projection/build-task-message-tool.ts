@@ -55,8 +55,8 @@ export function buildTaskMessageTool(
       'message can wake, you wait on that task until its reply comes, even with wake false. ' +
       'A task that a message cannot wake, such as one asleep until its next run, reads the ' +
       'message then, and any reply comes as a new message. A task that has sent its report ' +
-      'and stays open still takes messages, and one wakes it for more work. A closed or ' +
-      'failed task takes no messages.',
+      'and stays open still takes messages. A task that has ended, by finishing for good, ' +
+      'failing or closing, takes none.',
     input: inputSchema,
     output: z.strictObject({
       messageID: z.string(),
@@ -131,7 +131,7 @@ function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): s
     .with(
       { reason: 'finished' },
       (finished) =>
-        `${getTaskName(messaging, finished.taskID)} has closed or failed, and takes no messages`,
+        `${getTaskName(messaging, finished.taskID)} has ended and takes no messages; start a new task for more work`,
     )
     .with(
       { reason: 'unknown_reply' },
