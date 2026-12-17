@@ -27,7 +27,7 @@
             "migration/v1-import/src/source/create-sealed-opener.ts",
             "migration/v1-import/src/test-utils/create-v1-sealed.ts"
           ],
-          "wiring": ["apps/nixie/**", "migration/**", "testbeds/**"]
+          "wiring": ["apps/**", "migration/**", "testbeds/**"]
         },
         "modules": [
           {
