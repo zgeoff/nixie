@@ -1,6 +1,6 @@
 import { folderTags } from './folder-tags.ts';
 import { reservedTags } from './reserved-tags.ts';
-import type { TagRule, WorkspaceGroup, WorkspacePackage } from './types.ts';
+import type { TagRule, WorkspacePackage } from './types.ts';
 
 export interface PackageMap {
   // the table of every package, with its tag, what it holds and its subpaths
@@ -79,6 +79,6 @@ function renderFolders(tag: string): string {
   return reserved.length === 0 ? own.join(', ') : [...own, ...reserved, 'reserved'].join(', ');
 }
 
-function pickGroup(folder: string): WorkspaceGroup | string {
+function pickGroup(folder: string): string {
   return folder.split('/')[0] ?? folder;
 }

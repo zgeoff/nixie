@@ -31,15 +31,23 @@ function buildNoV1Names() {
       };
 
       return {
-        Identifier: (node) => check(node, node.name),
-        PrivateIdentifier: (node) => check(node, node.name),
-        JSXIdentifier: (node) => check(node, node.name),
+        Identifier: (node) => {
+          check(node, node.name);
+        },
+        PrivateIdentifier: (node) => {
+          check(node, node.name);
+        },
+        JSXIdentifier: (node) => {
+          check(node, node.name);
+        },
         Literal: (node) => {
           if (typeof node.value === 'string') {
             check(node, node.value);
           }
         },
-        TemplateElement: (node) => check(node, node.value.cooked ?? node.value.raw),
+        TemplateElement: (node) => {
+          check(node, node.value.cooked ?? node.value.raw);
+        },
       };
     },
   };
