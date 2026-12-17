@@ -8,15 +8,15 @@
 ## Decision
 
 When the assistant defines a job whose actions would ask at every job run, nixie asks you once, when
-it defines the job. Your yes is a change to your rules and nothing else. The question proposes two
-kinds of change:
+it defines the job. Your yes is a change to your rules and nothing else. The question proposes these
+rule changes:
 
 - an exception that names the job on each ask rule that the job's actions always meet;
 - an allow rule that names the job for each action that no rule covers.
 
 Each exception and each allow rule matches the job's own subject in the cause, as well as the
 `tasks.run` type, so it covers that job's runs and no other job. The yes never touches a deny rule,
-or a rule whose match depends on arguments, destinations, sources or a condition: those rules keep
+or a rule whose match depends on arguments, destinations, sources or a condition. Those rules keep
 deciding each action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens

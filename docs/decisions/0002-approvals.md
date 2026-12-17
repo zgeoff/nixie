@@ -13,8 +13,9 @@ working while you decide.
 
 Whoever raises a question declares its choices. A question about an action offers approve or reject,
 and you can edit the fields its description marks editable. A question about a send with an unknown
-outcome offers retry, happened or drop. The question records the version of the description it
-showed you. An answer that names an older version gets `stale`, with the current description.
+outcome offers retry, happened or drop. nixie records with each question the version of the
+description it showed you. When your answer names an older version, nixie replies `stale`, with the
+current description.
 
 A late outcome, an expired question and a withdrawn question reach the acting thread through the
 outbox. nixie never treats chat or speech as an answer.
@@ -23,7 +24,7 @@ outbox. nixie never treats chat or speech as an answer.
 
 - You can clarify what you want while an action waits.
 - After a restart, nixie recovers each question from the log.
-- The description version makes sure you answer what you saw.
+- nixie checks the description version, so you answer what you saw.
 - The model can misread chat text or speech and mistake outside content for an answer.
 
 ## Rejected alternatives

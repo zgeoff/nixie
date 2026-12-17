@@ -8,7 +8,8 @@
 ## Decision
 
 nixie defines the rule format and uses Common Expression Language (CEL) for optional rule
-conditions, with bounded input and work, no argument that holds a secret, and local time available.
+conditions. A condition runs with bounded input and work, never sees an argument that holds a
+secret, and can read the local time.
 
 Rule names carry no precedence. The ruling order is fixed:
 

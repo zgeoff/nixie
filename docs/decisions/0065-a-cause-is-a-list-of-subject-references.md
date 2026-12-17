@@ -14,7 +14,7 @@ feature or a core-tier package declares, and start refuses an unknown type. A re
 type.
 
 Rules match a cause by subject type, or by one subject, such as one job. Stopping a cause matches
-its reference. Activity can open every reference in a cause.
+its reference. In activity, you can open every reference in a cause.
 
 ## Why
 

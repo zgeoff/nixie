@@ -6,7 +6,7 @@
 
 ## Decision
 
-The kernel runs every action through one path and provides the mechanisms of consent: rulings,
+The kernel runs every action through one path and holds the mechanisms of consent: rulings,
 questions, answers and capabilities. It asks the policy at every check, and it enforces only the
 ruling and the capability's reach. It holds no roles, no consent choice and no reason of its own.
 

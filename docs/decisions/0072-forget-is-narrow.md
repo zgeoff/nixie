@@ -6,14 +6,14 @@
 
 ## Decision
 
-Retire is the everyday act. When you retire an item, the assistant stops using it and it leaves
-context and search. You can restore it. Retire erases nothing and changes nothing else.
+Retire is the everyday act. When you retire an item, the assistant stops using it, and the item
+leaves context and search. You can restore it. Retire erases nothing and changes nothing else.
 
 Forget is narrow and best effort. It erases the item's own data, the data derived from it, such as
 search entries and vectors, and the tool results of actions that opened it, found by each action's
 recorded reads. Forget never chases text the model wrote: inputs, scripts, journal entries, send
-intents, transcript arguments and summaries. Every doc that tells you about forget says what it
-leaves. You hold the root key, so you can decrypt your store and erase such text by hand, backups
+intents, transcript arguments and summaries. Say what forget leaves in every doc that describes
+forget. You hold the root key, so you can decrypt your store and erase such text by hand, backups
 included.
 
 ## Why

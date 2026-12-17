@@ -25,7 +25,7 @@ links the architecture docs of that time at the last commit that held them.
 - [0013: Encrypt offsite backups on the host](decisions/0013-host-encrypted-backups.md)
 - [0014: Let the speech model answer calls directly](decisions/0014-voice-pipeline.md)
 - [0015: nixie compacts conversation sessions](decisions/0015-own-compaction.md)
-- [0016: A rule change you make yourself doesn't ask again](decisions/0016-trust-the-definitions-repo.md)
+- [0016: nixie doesn't ask about a rule change you make yourself](decisions/0016-trust-the-definitions-repo.md)
 - [0017: Store backup publish numbers in snapshot tags](decisions/0017-publish-numbers-are-snapshot-tags.md)
 - [0019: nixie limits retries when a send has no recorded outcome](decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
 - [0020: A sandbox calls tools over its own channel](decisions/0020-the-tool-route-is-a-channel-per-sandbox.md)

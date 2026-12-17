@@ -12,7 +12,7 @@ many features implement for another part to consume. The core tier's own mechani
 settings and secrets, take registrations from every feature and name none. A lib holds no state, no
 registry and no feature's domain: no `*-schema.ts` file and no module-level mutable state.
 
-Copying code that a layer of glue could provide, while the boundaries hold, is a defect.
+Treat copied code as a defect when a layer of glue could provide it and the boundaries still hold.
 
 ## Why
 

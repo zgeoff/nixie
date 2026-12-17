@@ -21,8 +21,8 @@ each source by its subject type.
   [Standing consent through rules](0059-the-rules-are-the-consent.md)
 - You can spot a wrong memory in the notice and undo the write.
 - You can open a cited subject to check whether it supports the memory.
-- A memory is its own item that cites the note, not data computed from it, so forgetting one version
-  of the note doesn't forget the memory.
+- A memory is its own item, never data computed from the note it cites, so forgetting one version of
+  that note doesn't forget the memory.
 
 ## Rejected alternatives
 

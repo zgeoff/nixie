@@ -15,13 +15,13 @@ and says why, and never repeats the read.
 
 Each fresh invocation creates a distinct action, even with identical arguments, in one script or in
 one turn. nixie never infers intent from matching arguments. Replaying a committed action never
-queues a second send. The acting thread learns what ran, what is pending and what is unknown, so the
-assistant can decide whether to ask again.
+queues a second send. nixie tells the acting thread what ran, what is pending and what is unknown,
+so the assistant can decide whether to ask again.
 
 ## Why
 
-- A rerun continues the original execution. Fresh data could take another branch after you answer a
-  question.
+- A rerun continues the original execution. With fresh data, the script could take another branch
+  after you answer a question.
 - You can mean to send the same thing twice, such as a test email.
 - Reading again after a forget would either change the script's path or keep what you forgot.
 
