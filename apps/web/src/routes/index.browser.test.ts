@@ -267,6 +267,8 @@ test('it opens the conversation at a message that a hop-limit notice links, behi
 
   await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
 
+  // On one CPU, the test timed out when navigating straight from the setup page to the task.
+  await ctx.view.navigate('about:blank');
   await ctx.view.navigate(`${ctx.appURL}/tasks/k3vq8m2xpa`);
 
   // The task summary's arrival moves the link down, and a click lands where the link was
