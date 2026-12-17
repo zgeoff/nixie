@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
@@ -35,12 +36,8 @@ async function setupTest() {
   });
 
   return {
-    importSource: async (variant: V1JourneyVariant) => {
-      const source = await writeV1JourneySource(folder, variant);
-      const target = await mkdtemp(join(folder, 'target-'));
-
-      return writeImportedJourneyStore(target, source);
-    },
+    // the store and the report of one import, which runs once for every test of this file
+    copyImport: (variant: V1JourneyVariant) => copyImportedJourneyStore(folder, variant),
 
     // the v1 source without the definitions folder v1 ran, which the import must refuse
     importWithoutDefinitions: async (variant: V1JourneyVariant) => {
@@ -93,26 +90,23 @@ async function setupTest() {
 
 test('it imports the v1 journey source with its conversation, memory, notes and reminders', async () => {
   const ctx = await setupTest();
-  const imported = await ctx.importSource('journey');
+  const imported = await ctx.copyImport('journey');
 
-  expect(imported).toMatchObject({
+  expect(imported.report).toMatchObject({
     kind: 'imported',
-    report: {
-      kind: 'imported',
-      manifest: {
-        counts: {
-          'conversation.messages': 4,
-          'conversation.forgotten': 1,
-          'memory.items': 3,
-          'memory.forgotten': 1,
-          'memory.versions': 6,
-          'notebook.notes': 3,
-          'notebook.private': 2,
-          'notebook.forgotten': 1,
-          pending: 4,
-          overdue: 1,
-          'tasks.jobsPlanned': 1,
-        },
+    manifest: {
+      counts: {
+        'conversation.messages': 4,
+        'conversation.forgotten': 1,
+        'memory.items': 3,
+        'memory.forgotten': 1,
+        'memory.versions': 6,
+        'notebook.notes': 3,
+        'notebook.private': 2,
+        'notebook.forgotten': 1,
+        pending: 4,
+        overdue: 1,
+        'tasks.jobsPlanned': 1,
       },
     },
   });
@@ -132,10 +126,7 @@ test('it refuses the v1 journey source without the definitions folder v1 ran, an
 test("it shows you v1's memory, public notes and conversation on the imported store before the model runs, and nothing v1 erased", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
-  const imported = await ctx.importSource('journey');
-
-  invariant(imported.kind === 'imported', 'the v1 journey source did not import');
-
+  const imported = await ctx.copyImport('journey');
   const origin = await ctx.readOrigin(imported.store.dataPath);
   const served = await ctx.start(imported.store, 0);
   const laptop = await served.enrol('Laptop');
@@ -179,13 +170,7 @@ test("it shows you v1's memory, public notes and conversation on the imported st
 
 test('it starts an imported v1 install as imported, and signs you in as the owner v1 had across a restart', async () => {
   const ctx = await setupTest();
-  const imported = await ctx.importSource('empty');
-
-  invariant(
-    imported.kind === 'imported',
-    `the empty v1 source did not import: ${JSON.stringify(imported.report)}`,
-  );
-
+  const imported = await ctx.copyImport('empty');
   const origin = await ctx.readOrigin(imported.store.dataPath);
   const first = await ctx.start(imported.store, 0);
   const laptop = await first.enrol('Laptop');
@@ -223,9 +208,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
 test("it gives the model v1's pinned memory and every v1 item through recall on the imported store, runs its retire of a v1 item, and repeats nothing after a restart", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
-  const imported = await ctx.importSource('journey');
-
-  invariant(imported.kind === 'imported', 'the v1 journey source did not import');
+  const imported = await ctx.copyImport('journey');
 
   const question = 'Which plant gets water on Thursdays?';
 
@@ -403,12 +386,10 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 });
 
-test("it gives the model v1's public note, its own v1 reminders and, once you approve its one held schedule, v1's job through its regular tools on the imported store, and asks or delivers nothing twice after a restart", async () => {
+test("it gives the model v1's public note, its own v1 reminders and, once you approve its one held schedule, v1's job through its regular tools on the imported store", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
-  const imported = await ctx.importSource('journey');
-
-  invariant(imported.kind === 'imported', 'the v1 journey source did not import');
+  const imported = await ctx.copyImport('journey');
 
   const question = 'What is planned in the garden?';
 
@@ -460,13 +441,13 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   };
 
   const model = await ctx.writeModel(Array.from({ length: 16 }, () => answer));
-  const first = await ctx.start(imported.store, 0, { model });
-  const laptop = await first.enrol('Laptop');
+  const served = await ctx.start(imported.store, 0, { model });
+  const laptop = await served.enrol('Laptop');
 
-  const you = first.client(laptop.token);
+  const you = served.client(laptop.token);
 
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
+  const readTexts = async () => {
+    const read = await you.act('conversation.read', {});
 
     return read.kind === 'done'
       ? read.value.map((message) => (message.state === 'present' ? message.text : null))
@@ -478,7 +459,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
     const [found] = open.kind === 'done' ? open.value : [];
 
-    const texts = await readTexts(first);
+    const texts = await readTexts();
 
     expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.schedule', 'Noted.']);
 
@@ -505,13 +486,14 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
   await you.act('conversation.post', { text: question });
 
-  await waitFor(async () => {
-    const texts = await readTexts(first);
+  const conversation = await waitFor(async () => {
+    const texts = await readTexts();
 
     expect(texts.at(-1)).toBe('Here is the plan.');
+
+    return texts;
   });
 
-  const beforeRestart = await readTexts(first);
   const ownerNotes = await you.act('notebook.list', {});
 
   const plan =
@@ -532,27 +514,6 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     model.requests
       .map((body) => readModelToolResult(body, toolUseID))
       .find((result) => result !== null) ?? null;
-
-  await first.stop();
-
-  const second = await ctx.start(imported.store, first.port, { model });
-
-  await second.client(laptop.token).act('conversation.post', { text: 'Thanks.' });
-
-  const afterRestart = await waitFor(async () => {
-    const texts = await readTexts(second);
-
-    expect(texts.at(-1)).toBe('Noted.');
-
-    return texts;
-  });
-
-  const questions = await second.client(laptop.token).act('kernel.questions', {});
-  const jobs = await second.client(laptop.token).act('tasks.jobs', {});
-
-  const ownerReminders = await second
-    .client(laptop.token)
-    .act('reminders.list', { include: 'all' });
 
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
   const listedJob = z.object({ name: z.string() });
@@ -588,21 +549,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     ]),
     modelReadLength: modelBody?.length ?? null,
     isReadAsYouRead: modelBody !== null && modelBody === ownerBody,
-    ownerReminders:
-      ownerReminders.kind === 'done'
-        ? ownerReminders.value.map((reminder) => [reminder.text.split('\n')[0], reminder.state])
-        : ownerReminders.kind,
-    scheduleQuestions:
-      questions.kind === 'done'
-        ? questions.value
-            .filter((asked) => asked.operation === 'tasks.schedule')
-            .map((asked) => [asked.id, asked.state.kind])
-        : questions.kind,
-    jobNames: jobs.kind === 'done' ? jobs.value.jobs.map((job) => job.name) : jobs.kind,
     sentinels,
     unsent,
-    beforeRestart,
-    afterRestart,
+    conversation,
   }).toStrictEqual({
     held: reachable.job.name,
     jobsBeforeApproval: [],
@@ -622,20 +571,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     ],
     modelReadLength: 29,
     isReadAsYouRead: true,
-    ownerReminders: [
-      ['Starter', 'delivered'],
-      ['Seeds', 'cancelled'],
-      ['Bins', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Dentist', 'cancelled'],
-      ['Plumber', 'delivered'],
-      ['Chimney', 'scheduled'],
-    ],
-    scheduleQuestions: [[held.id, 'answered']],
-    jobNames: [reachable.job.name],
     sentinels: [],
     unsent: [],
-    beforeRestart: [
+    conversation: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
       null,
@@ -647,6 +585,118 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       question,
       'Here is the plan.',
     ],
+  });
+});
+
+test("it asks you once for v1's held schedule and delivers each v1 reminder once on the imported store, and repeats neither after a restart", async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+
+  const model = await ctx.writeModel(
+    Array.from({ length: 8 }, (): JourneyTurn => () => ({
+      blocks: [{ type: 'text', text: 'Noted.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const first = await ctx.start(imported.store, 0, { model });
+  const laptop = await first.enrol('Laptop');
+
+  const readTexts = async (served: ServedJourney) => {
+    const read = await served.client(laptop.token).act('conversation.read', {});
+
+    return read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : [];
+  };
+
+  const held = await waitFor(async () => {
+    const open = await first.client(laptop.token).act('kernel.questions', { state: 'open' });
+
+    const [found] = open.kind === 'done' ? open.value : [];
+
+    const texts = await readTexts(first);
+
+    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.schedule', 'Noted.']);
+
+    return found;
+  });
+
+  invariant(held?.description.kind === 'drawn', 'the imported job has no question');
+
+  await first.client(laptop.token).act('kernel.answer', {
+    questionID: held.id,
+    choice: 'approve',
+    seenDescriptionVersion: held.description.version,
+  });
+
+  await waitFor(async () => {
+    const listed = await first.client(laptop.token).act('tasks.jobs', {});
+
+    const names = listed.kind === 'done' ? listed.value.jobs.map((job) => job.name) : [];
+
+    expect(names).toStrictEqual([reachable.job.name]);
+  });
+
+  const beforeRestart = await readTexts(first);
+
+  await first.stop();
+
+  const second = await ctx.start(imported.store, first.port, { model });
+
+  const you = second.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'Thanks.' });
+
+  const afterRestart = await waitFor(async () => {
+    const texts = await readTexts(second);
+
+    expect(texts.slice(-2)).toStrictEqual(['Thanks.', 'Noted.']);
+
+    return texts;
+  });
+
+  const questions = await you.act('kernel.questions', {});
+  const jobs = await you.act('tasks.jobs', {});
+  const reminders = await you.act('reminders.list', { include: 'all' });
+
+  expect({
+    scheduleQuestions:
+      questions.kind === 'done'
+        ? questions.value
+            .filter((asked) => asked.operation === 'tasks.schedule')
+            .map((asked) => [asked.id, asked.state.kind])
+        : questions.kind,
+    jobNames: jobs.kind === 'done' ? jobs.value.jobs.map((job) => job.name) : jobs.kind,
+    reminders:
+      reminders.kind === 'done'
+        ? reminders.value.map((reminder) => [reminder.text.split('\n')[0], reminder.state])
+        : reminders.kind,
+    beforeRestart,
+    afterRestart,
+  }).toStrictEqual({
+    scheduleQuestions: [[held.id, 'answered']],
+    jobNames: [reachable.job.name],
+    reminders: [
+      ['Starter', 'delivered'],
+      ['Seeds', 'cancelled'],
+      ['Bins', 'delivered'],
+      ['Kiln', 'delivered'],
+      ['Dentist', 'cancelled'],
+      ['Plumber', 'delivered'],
+      ['Chimney', 'scheduled'],
+    ],
+    beforeRestart: [
+      reachable.messages.kept,
+      'Noted: tomatoes at seven, every evening.',
+      null,
+      'Understood, I will not keep that.',
+      'Bins\n\nPut the bins out.',
+      'Kiln\n\nUnload the kiln.',
+      'Plumber\n\nCall the plumber about the boiler.',
+      'Noted.',
+    ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
   });
 });
@@ -654,9 +704,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 test("it keeps the memory the model cites your message and v1's imported note for, through from, on the imported store", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
-  const imported = await ctx.importSource('journey');
-
-  invariant(imported.kind === 'imported', 'the v1 journey source did not import');
+  const imported = await ctx.copyImport('journey');
 
   const question = 'Remember that the garden plan is mine.';
 

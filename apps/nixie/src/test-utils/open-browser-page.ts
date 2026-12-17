@@ -20,7 +20,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     return String(shown);
   };
 
-  const waitForText = (text: string, timeoutMs = 15_000): Promise<string> =>
+  const waitForText = (text: string): Promise<string> =>
     waitFor(
       async () => {
         const shown = await readText();
@@ -29,7 +29,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
         return shown;
       },
-      { timeoutMs, intervalMs: 100, label: text },
+      { label: text },
     );
 
   const waitForSelector = (selector: string): Promise<void> =>
@@ -41,7 +41,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
         expect(isShown).toBe(true);
       },
-      { timeoutMs: 15_000, intervalMs: 100, label: selector },
+      { label: selector },
     );
 
   const enrol = async (code: string): Promise<void> => {
@@ -92,7 +92,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
           expect(isClicked).toBe(true);
         },
-        { timeoutMs: 15_000, intervalMs: 100, label },
+        { label },
       );
     },
     setOffline: async (isOffline: boolean) => {

@@ -1,12 +1,15 @@
 import { onTestFinished } from 'bun:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { Sandbox, SandboxSpec } from '@heynixie/sandbox';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
+import type { TestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { isRecord } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import type { ModelHostPorts } from '../model-guest/start-model-from-settings.ts';
-import { writeReleaseBundle } from '../release/write-release-bundle.ts';
+import { readModelGuest } from './read-model-guest.ts';
+import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 
 type JourneyAnswer = Parameters<typeof buildMessagesStream>[0];
 
@@ -33,7 +36,8 @@ export interface JourneyModel {
   // real fetch for everything else.
   readonly fetch: typeof fetch;
 
-  // Docker sandboxes in place of impd, and the guest the release build writes.
+  // Process sandboxes for the guests and Docker sandboxes for the model's code, in place of impd, and
+  // the guest the release build writes.
   readonly ports: ModelHostPorts;
 
   // The body of each conversation request the model got, in order.
@@ -48,6 +52,9 @@ export interface JourneyModel {
 
 const MODEL_ORIGIN = 'https://models.journey.test';
 
+// what the key file holds, which only the host broker reads
+const MODEL_KEY = 'journey-model-key';
+
 // the name nixie start pins the code image under
 const CODE_IMAGE_NAME = 'nixie-code';
 
@@ -58,9 +65,9 @@ interface JourneyRoute {
   readonly left: JourneyTurn[];
 }
 
-// Writes a scripted model's key into folder and returns the model, behind the real model route: each request runs the release guest in a Docker
-// sandbox, through the host broker, and is answered by the next turn. A request past the last turn
-// gets an error, so a re-delivery shows as an extra request.
+// Writes a scripted model's key into folder and returns the model. Each request runs the release
+// guest as a process of this host, through the host broker, and the next turn answers it. A request
+// past the last turn gets an error, so a re-delivery shows as an extra request.
 export async function writeJourneyModel(
   folder: string,
   turns: readonly JourneyTurn[],
@@ -68,10 +75,14 @@ export async function writeJourneyModel(
 ): Promise<JourneyModel> {
   const keyPath = join(folder, 'model.key');
 
-  await writeFile(keyPath, 'journey-model-key\n');
+  await writeFile(keyPath, `${MODEL_KEY}\n`);
 
   const conversation: JourneyRoute = { name: null, requests: [], left: [...turns] };
   const codeSandboxIDs: string[] = [];
+
+  // Opened by the first code run and kept across restarts, so a test that runs no code needs no
+  // Docker, and a restarted nixie finds the sandboxes its last run left.
+  const code: { sandboxes: Promise<TestSandboxes> | null } = { sandboxes: null };
 
   const tasks = Object.entries(options.tasks ?? {}).map(([name, taskTurns]): JourneyRoute => ({
     name,
@@ -80,7 +91,14 @@ export async function writeJourneyModel(
   }));
 
   const answer = async (url: string, init: RequestInit) => {
-    const body = await new Request(url, init).text();
+    const request = new Request(url, init);
+
+    const body = await request.text();
+
+    invariant(
+      request.headers.get('x-api-key') === MODEL_KEY,
+      'the broker sent the model a request without the key',
+    );
 
     const system = readSystemText(body);
     const route = tasks.find((task) => system.includes(task.name ?? '')) ?? conversation;
@@ -119,16 +137,17 @@ export async function writeJourneyModel(
     },
     fetch: send,
     ports: {
-      openSandboxes: async (toolTarget) => {
-        const sandboxes = await setupTestSandboxes(toolTarget);
-
-        // code runs as root with a writable work folder, as the code image's VM gives it
-        const codeSandboxes = await setupTestSandboxes(toolTarget, {
-          writablePaths: ['/work', '/opt/nixie'],
-        });
+      openSandboxes: (toolTarget) => {
+        const guests = setupProcessSandboxes(toolTarget);
 
         const createCode = async (spec: SandboxSpec) => {
-          const sandbox = await codeSandboxes.adapter.create(spec);
+          // code runs as root with a writable work folder, as the code image's VM gives it
+          code.sandboxes ??= setupTestSandboxes(toolTarget, {
+            writablePaths: ['/work', '/opt/nixie'],
+          });
+
+          const opened = await code.sandboxes;
+          const sandbox = await opened.adapter.create(spec);
 
           codeSandboxIDs.push(sandbox.id);
 
@@ -139,21 +158,31 @@ export async function writeJourneyModel(
 
         const images = new Map<string, string>();
 
-        return {
-          ...sandboxes.adapter,
+        return Promise.resolve({
+          checkRuntime: guests.checkRuntime,
           addImage: (image) => {
             images.set(image.name, image.ref);
 
             return Promise.resolve();
           },
-          create: (spec: SandboxSpec) => {
+          create: (spec) => {
             const pinned = { ...spec, image: images.get(spec.image) ?? spec.image };
 
-            return spec.image === CODE_IMAGE_NAME ? createCode(pinned) : sandboxes.create(pinned);
+            return spec.image === CODE_IMAGE_NAME ? createCode(pinned) : guests.create(pinned);
           },
-        };
+          removeOwned: async (owner) => {
+            const opened = await code.sandboxes;
+
+            const [removedGuests, removedCode] = await Promise.all([
+              guests.removeOwned(owner),
+              opened === null ? 0 : opened.adapter.removeOwned(owner),
+            ]);
+
+            return removedGuests + removedCode;
+          },
+        });
       },
-      readGuestScript: () => readReleaseGuest(folder),
+      readGuestScript: readModelGuest,
     },
     requests: conversation.requests,
     taskRequests: Object.fromEntries(
@@ -179,14 +208,4 @@ async function destroyLeftSandbox(sandbox: Sandbox): Promise<void> {
       throw error;
     }
   }
-}
-
-async function readReleaseGuest(folder: string): Promise<Uint8Array<ArrayBuffer>> {
-  const bundleDir = await mkdtemp(join(folder, 'bundle-'));
-
-  await writeReleaseBundle(bundleDir);
-
-  const bytes = await Bun.file(join(bundleDir, 'model-guest.js')).arrayBuffer();
-
-  return new Uint8Array(bytes);
 }
