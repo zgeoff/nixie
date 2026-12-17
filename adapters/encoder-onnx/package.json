@@ -2,6 +2,7 @@
   "name": "@heynixie/encoder-onnx",
   "version": "0.0.0",
   "private": true,
+  "description": "the text encoder on the ONNX runtime",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

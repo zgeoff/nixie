@@ -48,6 +48,7 @@ const configFiles = [
   'scripts/boundaries/reserved-tags.ts',
   'scripts/boundaries/run-tag-check.ts',
   'scripts/boundaries/types.ts',
+  'scripts/oxlint/nixie-plugin.js',
 ];
 
 // A scratch copy of the workspace that holds one legal package of each kind: core, an adapter,
@@ -88,6 +89,7 @@ async function writeFixturePackage(
     name: isTestbed ? `@heynixie/${folderName}-testbed` : `@heynixie/${folderName}`,
     version: '0.0.0',
     private: true,
+    description: `the ${folderName} fixture`,
     type: 'module',
     ...(isTestbed ? {} : { exports: { '.': './src/index.ts' } }),
     dependencies: Object.fromEntries(dependencies.map((name) => [name, 'workspace:*'])),

@@ -2,6 +2,7 @@
   "name": "@heynixie/conversation",
   "version": "0.0.0",
   "private": true,
+  "description": "the local conversation and its delivered messages",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

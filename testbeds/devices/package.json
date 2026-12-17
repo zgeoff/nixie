@@ -2,6 +2,7 @@
   "name": "@heynixie/devices-testbed",
   "version": "0.0.0",
   "private": true,
+  "description": "the real-SQLite tests of `modules/devices`",
   "type": "module",
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

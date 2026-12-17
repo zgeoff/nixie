@@ -2,6 +2,7 @@
   "name": "@heynixie/memory",
   "version": "0.0.0",
   "private": true,
+  "description": "what the assistant remembers, and the context it reads from it",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

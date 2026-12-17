@@ -2,6 +2,7 @@
   "name": "@heynixie/v1-notebook",
   "version": "0.0.0",
   "private": true,
+  "description": "the import extension for v1's notebook",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

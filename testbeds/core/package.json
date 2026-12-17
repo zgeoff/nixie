@@ -2,6 +2,7 @@
   "name": "@heynixie/core-testbed",
   "version": "0.0.0",
   "private": true,
+  "description": "the real-SQLite tests of `modules/core`",
   "type": "module",
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

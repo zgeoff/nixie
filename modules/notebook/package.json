@@ -2,6 +2,7 @@
   "name": "@heynixie/notebook",
   "version": "0.0.0",
   "private": true,
+  "description": "the assistant's notebook: notes, versions, links, privacy and forgetting",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

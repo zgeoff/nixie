@@ -65,6 +65,8 @@
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
     "lint": "chex ci-only lint -- oxlint",
+    "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json",
+    "package-map": "bun scripts/boundaries/run-package-map.ts",
     "lint:full": "TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "test": "rig unit",

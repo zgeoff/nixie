@@ -2,6 +2,7 @@
   "name": "@heynixie/devices",
   "version": "0.0.0",
   "private": true,
+  "description": "enrolled devices and their sessions",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

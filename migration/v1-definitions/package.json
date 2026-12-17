@@ -2,6 +2,7 @@
   "name": "@heynixie/v1-definitions",
   "version": "0.0.0",
   "private": true,
+  "description": "the import extension for v1's definitions",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

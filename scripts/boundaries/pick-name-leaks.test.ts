@@ -9,6 +9,7 @@ test('it checks the src folder of each core package for the name of each feature
         group: 'modules',
         name: '@heynixie/core',
         tags: ['core'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
       {
@@ -16,6 +17,7 @@ test('it checks the src folder of each core package for the name of each feature
         group: 'modules',
         name: '@heynixie/events',
         tags: ['core'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
       {
@@ -23,6 +25,7 @@ test('it checks the src folder of each core package for the name of each feature
         group: 'modules',
         name: '@heynixie/alpha',
         tags: ['feature'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
       {
@@ -30,6 +33,7 @@ test('it checks the src folder of each core package for the name of each feature
         group: 'adapters',
         name: '@heynixie/store-sqlite',
         tags: ['adapter'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
       {
@@ -37,6 +41,7 @@ test('it checks the src folder of each core package for the name of each feature
         group: 'apps',
         name: '@heynixie/nixie',
         tags: ['distribution'],
+        description: 'a package for this test',
         exportKeys: ['.'],
       },
     ]),

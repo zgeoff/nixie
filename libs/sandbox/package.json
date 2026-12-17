@@ -2,6 +2,7 @@
   "name": "@heynixie/sandbox",
   "version": "0.0.0",
   "private": true,
+  "description": "the sandbox port, and running a command in a sandbox",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

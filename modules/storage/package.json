@@ -2,6 +2,7 @@
   "name": "@heynixie/storage",
   "version": "0.0.0",
   "private": true,
+  "description": "the SQL port that every store implements, and the schema migration runner",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

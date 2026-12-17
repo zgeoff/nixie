@@ -1,37 +1,36 @@
-# 0019: nixie limits retries when an action has no recorded result
+# 0019: nixie limits retries when a send has no recorded outcome
 
 - Date: 2026-11-22
-- Updated: 2026-12-08
+- Updated: 2026-12-17
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-When an external action has no recorded result, nixie retries automatically only if the service
-still deduplicates requests with the original idempotency key or a reliable check shows the action
-didn't happen. If the check confirms the action happened, nixie closes the action as done. You can
-request a retry if nixie asks you to settle the outcome and offers a retry.
+When a send's attempt started and has no recorded outcome, nixie asks the feature's probe whether
+the attempt landed:
 
-If the wallet may have submitted a payment but can't confirm the payment during checkout, the wallet
-records an unconfirmed purchase and closes the action without asking you. If nixie restarts with the
-wallet enabled and the wallet logged that it may have submitted an interrupted payment, nixie closes
-the payment. In that case, nixie also adds an unconfirmed purchase for the payment if none exists.
-If the wallet didn't log that it may have submitted the payment, nixie marks the interrupted payment
-as failed. The wallet refuses to retry an unresolved payment if it logged that it may have submitted
-the payment.
+- `landed` records the send as done.
+- `missing` means the service never got the attempt, so nixie attempts the send again with the same
+  key.
+- `unknown`, or no probe, raises a question with the choices retry, happened and drop.
 
-See
-[retry limits and settlement choices](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/actions.md#settling-an-unknown-outcome).
+Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
+the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
+When you answer happened, nixie records the send as done with no reply, confirmed by you. Before
+each attempt, nixie asks the policy again, and a deny abandons the send.
+
+In v1, the wallet closed an uncertain payment without asking and recorded a possible charge.
 
 ## Why
 
-- An outside service can act before nixie records the result.
-- nixie cannot undo some duplicate actions, such as sending a second email.
+- An outside service can act before nixie records the outcome.
+- nixie can't undo some duplicate actions, such as a second email.
 
 ## Rejected alternatives
 
-| Option                                                                | Why not                                                                             |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Retry every attempt with no recorded result                           | The service could carry out the same action twice.                                  |
-| Drop every attempt with no recorded result                            | nixie could lose work without telling you if the service never received it.         |
-| Mark every missing result as unknown and ask about unresolved actions | nixie can mark an unsent payment as failed or log a possible charge without asking. |
+| Option                                       | Why not                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Retry every attempt with no recorded outcome | The service could carry out the same action twice.                                     |
+| Drop every attempt with no recorded outcome  | nixie could lose work without telling you if the service never received it.            |
+| Ask about every unknown payment outcome      | nixie can mark an unsent payment as failed or record a possible charge without asking. |

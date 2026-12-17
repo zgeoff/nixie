@@ -2,6 +2,7 @@
   "name": "@heynixie/contract",
   "version": "0.0.0",
   "private": true,
+  "description": "the oRPC contract of nixie's API, and the link every client calls it with",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -13,5 +14,8 @@
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/std": "catalog:"
   }
 }
