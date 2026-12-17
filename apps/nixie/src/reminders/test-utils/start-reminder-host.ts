@@ -3,7 +3,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import type { ReadTransaction, Store } from '@heynixie/storage';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
-import { systemClock } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openNixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -43,9 +43,10 @@ export type AfterReminderFired = (timers: readonly TimerLine[]) => void;
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 23);
 
 // The standard distribution's host, as nixie install and nixie start build it, on a SQLite file with
-// the system clock and no model. A test kills the process and starts it again on the same file.
+// the given clock and no model. A test kills the process and starts it again on the same file.
 export async function startReminderHost(
   dataPath: string,
+  clock: Clock,
   afterReminderFired: AfterReminderFired | null,
 ) {
   const mode = existsSync(dataPath) ? 'start' : 'install';
@@ -65,7 +66,7 @@ export async function startReminderHost(
     store,
     openLocalKeyRing(ROOT_KEY),
     { mode, zone: 'UTC' },
-    { clock: systemClock, ids: systemIDs },
+    { clock, ids: systemIDs },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);

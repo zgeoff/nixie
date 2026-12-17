@@ -5,8 +5,8 @@ import { readSendState, startSendHost } from './start-send-host.ts';
 
 const settleCheckMs = 20;
 
-// Well inside the heavy lane's limit, so a send that never settles fails with its state.
-const settleLimitMs = 20_000;
+// Inside the heavy lane's limit, so a send that never settles fails with its state.
+const settleLimitMs = 3000;
 
 const [mode = '', dataPath = '', serviceURL = '', atText = '0', retryText = '{}', probeText = ''] =
   process.argv.slice(2);

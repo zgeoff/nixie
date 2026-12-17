@@ -14,10 +14,12 @@ import { buildSearchNotebook } from './build-search-notebook.ts';
 export interface SearchHostPlan {
   readonly dataPath: string;
   readonly encoder: Encoder | null;
+
+  // how long a stop waits for the host, then for search; the kernel's default when left out
+  readonly stopTimeoutMs?: number;
 }
 
-// The kernel's default, set here so the host and search share one stop budget.
-const STOP_TIMEOUT_MS = 5000;
+const DEFAULT_STOP_TIMEOUT_MS = 5000;
 
 // One key for every process a test starts, so each opens the same log.
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
@@ -44,7 +46,8 @@ export async function startSearchHost(plan: SearchHostPlan) {
     },
   });
 
-  const clock = buildQuickClock();
+  const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
+  const clock = buildQuickClock(stopTimeoutMs);
 
   const started = await startHost(
     {
@@ -63,7 +66,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
       coreSubjects: [],
       bind: () => {},
     },
-    { mode, stopTimeoutMs: STOP_TIMEOUT_MS },
+    { mode, stopTimeoutMs },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -81,7 +84,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
     // As the distribution stops: the host first, then search, each within the stop timeout.
     stop: async () => {
       const report = await started.host.stop();
-      const pending = await closeNixieSearch(search, { clock, timeoutMs: STOP_TIMEOUT_MS });
+      const pending = await closeNixieSearch(search, { clock, timeoutMs: stopTimeoutMs });
 
       return { ...report, abandoned: [...report.abandoned, ...pending] };
     },
@@ -107,16 +110,27 @@ export async function startSearchHost(plan: SearchHostPlan) {
 }
 
 // Worker passes run every few seconds in production; a test process waits a few milliseconds
-// between them, so a kill lands between passes as it would in a running host. A wait as long as
-// the host's stop timeout runs in real time, so a stop gives a pass its real time to end.
+// between them, so a kill lands between passes as it would in a running host.
 const PASS_GAP_MS = 10;
 
-function buildQuickClock(): Clock {
+// Longer than any wait between two passes of one worker that has work to do.
+const REAL_WAIT_FROM_MS = 5000;
+
+// Runs the stop timeout in real time, so a stop gives a pass its real time to end.
+function buildQuickClock(stopTimeoutMs: number): Clock {
   return {
     now: () => Date.now(),
     sleep: (durationMs, signal) =>
       new Promise((resolve) => {
-        const waitMs = durationMs >= STOP_TIMEOUT_MS ? durationMs : PASS_GAP_MS;
+        // a worker whose pass ends after the stop began sleeps on a signal that has aborted
+        if (signal.aborted) {
+          resolve();
+
+          return;
+        }
+
+        const isReal = durationMs === stopTimeoutMs || durationMs >= REAL_WAIT_FROM_MS;
+        const waitMs = isReal ? durationMs : PASS_GAP_MS;
         const timer = setTimeout(resolve, waitMs);
 
         signal.addEventListener('abort', () => {

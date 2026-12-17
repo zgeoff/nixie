@@ -9,8 +9,8 @@ import type { TaskState } from './start-call-host.ts';
 
 const settleCheckMs = 20;
 
-// About 20 s, well inside the heavy lane's limit, so a turn that never ends fails with its state.
-const settleChecks = 1000;
+// About 3 s, inside the heavy lane's limit, so a turn that never ends fails with its state.
+const settleChecks = 150;
 const [mode = '', dataPath = '', serviceURL = ''] = process.argv.slice(2);
 const taskName = 'Compare kettles';
 

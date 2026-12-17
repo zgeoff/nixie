@@ -8,8 +8,8 @@ import { readJournalRows, startJournalHost } from './start-journal-host.ts';
 
 const settleCheckMs = 20;
 
-// Well inside the heavy lane's limit, so a host that never settles fails with its rows.
-const settleLimitMs = 20_000;
+// Inside the heavy lane's limit, so a host that never settles fails with its rows.
+const settleLimitMs = 3000;
 const journalKeySchema = z.object({ toolUseID: z.string(), operation: z.string(), count: z.int() });
 
 const stepSchema = z.discriminatedUnion('kind', [

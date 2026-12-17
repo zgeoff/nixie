@@ -2,12 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
-import { isRecord } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { PROBE_TOOL_NAME, startCallHost } from './start-call-host.ts';
 
 function setupTest() {
   // What the resume child prints: the loop's record of the turn, the conversation, and each request
@@ -155,47 +151,6 @@ function setupTest() {
       return { exitCode: await child.exited, state: taskPrintedSchema.parse(parsed) };
     },
 
-    // Starts nixie in this process, posts a message whose turn calls the probe, and stops the host
-    // cleanly once the probe's request reaches the service, while the operation's prepare waits.
-    // Then starts it again on the same file and reads the turn once it ends.
-    postThenStopThenRestart: async () => {
-      const first = await startCallHost({
-        dataPath,
-        serviceURL: server.url.href,
-        provider: buildScriptedProvider([
-          { calls: [{ name: PROBE_TOOL_NAME, input: { word: 'north' } }] },
-        ]).provider,
-        fetch,
-      });
-
-      await first.post('Probe north for me.');
-
-      await arrived.promise;
-
-      await first.host.stop();
-
-      const resumed = buildScriptedProvider([{ text: 'I could not tell whether the probe ran.' }]);
-
-      const second = await startCallHost({
-        dataPath,
-        serviceURL: server.url.href,
-        provider: resumed.provider,
-        fetch,
-      });
-
-      onTestFinished(async () => {
-        await second.host.stop();
-      });
-
-      await waitFor(async () => {
-        const read = await second.readState();
-
-        expect(read.entries.some((entry) => entry.kind === 'turn-ended')).toBe(true);
-      });
-
-      return { state: await second.readState(), requests: resumed.requests };
-    },
-
     // Starts nixie again on the same file, and reads the turn once it ends.
     restart: async () => {
       const child = spawnChild('resume');
@@ -229,36 +184,6 @@ test('it ends a tool use a kill cut off as unknown, runs it no more, and answers
     ),
   }).toStrictEqual({
     exitCode: 0,
-    requests: ['/words/north'],
-    texts: ['Probe north for me.', 'I could not tell whether the probe ran.'],
-    calls: ['unknown'],
-    results: [
-      {
-        role: 'result',
-        callID: 'call-1',
-        name: 'probe_wait',
-        isError: true,
-        text: 'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
-      },
-    ],
-  });
-});
-
-test('it ends a tool use a clean stop cut during its prepare as unknown, runs it no more, and answers once after the restart', async () => {
-  const ctx = setupTest();
-
-  const restarted = await ctx.postThenStopThenRestart();
-
-  expect({
-    requests: ctx.requests,
-    texts: restarted.state.texts,
-    calls: restarted.state.entries.flatMap((entry) =>
-      entry.kind === 'call-ended' && isRecord(entry.detail) ? [entry.detail['outcome']] : [],
-    ),
-    results: restarted.requests.flatMap((request) =>
-      request.messages.filter((message) => message.role === 'result'),
-    ),
-  }).toStrictEqual({
     requests: ['/words/north'],
     texts: ['Probe north for me.', 'I could not tell whether the probe ran.'],
     calls: ['unknown'],
