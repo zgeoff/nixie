@@ -171,7 +171,7 @@ function setupTest() {
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },
         stdout: 'pipe',
-        timeout: 30_000,
+        timeout: 4000,
       }),
   };
 }
