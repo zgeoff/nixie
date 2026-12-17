@@ -5,13 +5,14 @@ import { code } from '@heynixie/code';
 import type { CodeOperations } from '@heynixie/code';
 import { conversation } from '@heynixie/conversation';
 import type { ConversationOperations } from '@heynixie/conversation';
-import { install, start, systemClock } from '@heynixie/core';
+import { install, start } from '@heynixie/core';
 import type { Actor, CallContext, Client, EventEnvelope, Running, Store } from '@heynixie/core';
 import { openLocalKeyRing } from '@heynixie/events';
 import { seedDamagedAttachment, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { setupTestSandboxes } from '@heynixie/sandbox/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 
 const GRANTS = [
   'code.run',

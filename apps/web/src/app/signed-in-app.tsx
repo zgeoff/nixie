@@ -19,6 +19,9 @@ import { buildRouter } from './build-router.tsx';
 export interface SignedInAppProps {
   readonly client: ContractClient;
 
+  // the time in epoch milliseconds, from the clock the entry point passes in
+  readonly now: () => number;
+
   // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
   // signs out, with none
   readonly onSignedOut: (notice: string | null) => void;
@@ -42,7 +45,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const nixie: NixieClient = {
       client: props.client,
       queryUtils: createTanstackQueryUtils(props.client),
-      now: () => Date.now(),
+      now: props.now,
       startTimer: startPlatformTimer,
     };
 

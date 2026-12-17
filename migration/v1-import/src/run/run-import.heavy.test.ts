@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { install } from '@heynixie/core';
 import { openLocalKeyRing } from '@heynixie/events';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
 import { readInstallationState } from '../test-utils/read-installation-state.ts';
@@ -97,6 +98,7 @@ async function setupTest() {
           store: opened.store,
           keyRing: openLocalKeyRing(new Uint8Array(32).fill(3)),
           features: [],
+          clock: systemClock,
         },
         [{ role: 'owner' }],
       );

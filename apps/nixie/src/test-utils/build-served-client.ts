@@ -7,6 +7,7 @@ export function buildServedClient(url: string, token: string | null): ContractCl
   return createORPCClient<ContractClient>(
     buildRPCLink({
       baseURL: url,
+      fetch: (input, init) => fetch(input, init),
       headers: {
         [clientHeaderName]: 'test',
         ...(token === null ? {} : { authorization: `Bearer ${token}` }),

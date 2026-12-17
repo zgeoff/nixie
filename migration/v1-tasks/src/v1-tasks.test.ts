@@ -10,6 +10,7 @@ import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { tasks } from '@heynixie/tasks';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { RuleCandidate, RuleCandidateOptions } from './pick-rule-candidate';
 import { buildMockRuleNames } from './test-utils/build-mock-rule-names';
@@ -121,6 +122,7 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
         store: opened.store,
         keyRing: openLocalKeyRing(rootKey),
         features: buildFeatures(),
+        clock: systemClock,
       });
 
       invariant(staged.kind === 'staged', 'the target stages');

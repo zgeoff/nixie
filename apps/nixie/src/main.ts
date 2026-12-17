@@ -14,6 +14,7 @@ const stopRequested = new Promise<void>((resolve) => {
 process.exitCode = await runNixieCommand({
   argv: process.argv.slice(2),
   env: process.env,
+  fetch,
   print: (line) => {
     console.log(line);
   },

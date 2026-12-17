@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import type { APIHandler } from '@heynixie/api';
-import { start, systemClock } from '@heynixie/core';
+import { start } from '@heynixie/core';
 import type {
   Actor,
   CallContext,
@@ -14,6 +14,7 @@ import type {
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { buildReadHold } from '@heynixie/model-loop';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
@@ -153,7 +154,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
           : { code: { ...deps.code, clock: deps.clock ?? systemClock } }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
-      ...(deps.clock ? { clock: deps.clock } : {}),
+      clock: deps.clock ?? systemClock,
     };
   });
 

@@ -10,7 +10,6 @@ import type {
   JsonValue,
   OperationsOf,
 } from '@heynixie/core';
-import { systemClock } from '@heynixie/core';
 import { devices } from '@heynixie/devices';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
@@ -31,6 +30,7 @@ import {
 } from '@heynixie/tasks';
 import type { RenderTaskSystem } from '@heynixie/tasks';
 import { TIME_TOOL_SPECS, time } from '@heynixie/time';
+import { systemClock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import type { ReadMessages } from './build-conversation-thread.ts';

@@ -1,7 +1,6 @@
 import { migrate } from '@heynixie/storage';
 import { describeError } from '../describe-error.ts';
 import { createRuntime } from '../runtime/create-runtime.ts';
-import { systemClock } from '../system-clock.ts';
 import type {
   AnyFeature,
   Failed,
@@ -56,7 +55,7 @@ function startPlan<Features extends readonly AnyFeature[]>(
   handles: HandleScope,
 ): Promise<Started<OperationsOf<Features>>> {
   const store = plan.store;
-  const clock = plan.clock ?? systemClock;
+  const clock = plan.clock;
   const host = buildHost(plan.features, plan.keyRing, Object.keys(plan.policy));
 
   if (host.kind === 'refused') {

@@ -219,6 +219,7 @@ function setupTest() {
 
     const installed = await runNixieCommand({
       argv: ['install'],
+      fetch,
       env: startEnv,
       print,
       stopRequested: Promise.resolve(),
@@ -230,6 +231,7 @@ function setupTest() {
 
     const exit = runNixieCommand({
       argv: ['start'],
+      fetch,
       env: startEnv,
       print,
       stopRequested: stop.promise,
@@ -262,6 +264,7 @@ function setupTest() {
     // The owner's device, enrolled with the code nixie enrol-code prints.
     await runNixieCommand({
       argv: ['enrol-code'],
+      fetch,
       env: startEnv,
       print,
       stopRequested: Promise.resolve(),
@@ -300,6 +303,7 @@ function setupTest() {
     run: (argv: readonly string[], stopRequested: Promise<void>) =>
       runNixieCommand({
         argv,
+        fetch,
         env,
         print: (line) => {
           lines.push(line);

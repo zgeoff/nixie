@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import type { Store } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
@@ -54,6 +55,7 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
         store,
         keyRing: keyRing.keyRing,
         features: run.target.features,
+        clock: systemClock,
       });
 
       if (staged.kind === 'refused') {

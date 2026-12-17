@@ -66,6 +66,10 @@
         "message": "only modules/events seals data; seal through the event log"
       }
     ],
+    // The image check is a CI script with its own entry point: it drives docker, the network and
+    // the real clock to prove a built image, so it calls them directly. Moving it out of the app
+    // or behind ports is a later decision.
+    "zgeoff/no-unported-call": ["error", { "ignore": ["apps/nixie/src/image/run-image-check.ts"] }],
     // the shared test helpers register their matchers when a test file loads them
     "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
   },

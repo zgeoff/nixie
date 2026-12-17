@@ -8,7 +8,7 @@ import type { ContractClient } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { conversation } from '@heynixie/conversation';
 import type { ReadInput } from '@heynixie/conversation';
-import { install, operation, start, systemClock } from '@heynixie/core';
+import { install, operation, start } from '@heynixie/core';
 import type {
   Actor,
   CallCard,
@@ -34,7 +34,7 @@ import type { FileSpec, SandboxAdapter } from '@heynixie/sandbox';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { createORPCClient } from '@orpc/client';
-import { isRecord } from '@zgeoff/std';
+import { isRecord, systemClock } from '@zgeoff/std';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 
 export interface APIHostOptions {

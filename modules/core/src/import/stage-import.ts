@@ -5,7 +5,6 @@ import { writeActor } from '../host/install.ts';
 import { migrateThenFinish } from '../host/migrate-then-finish.ts';
 import type { Finish, MigratedThen } from '../host/migrate-then-finish.ts';
 import { PARTIAL_STORE, readInstallation } from '../host/read-installation.ts';
-import { systemClock } from '../system-clock.ts';
 import type { Actor, AnyFeature, EventLog, Plan, Sql } from '../types.ts';
 
 export interface StagedHold {
@@ -42,7 +41,7 @@ export type StageResult = StagedImport | { readonly kind: 'refused'; readonly re
 // Migrates and records an inactive installation, appending no event, so importEvents can run after
 // it. start refuses the store until activate commits.
 export function stageImport<const Features extends readonly AnyFeature[]>(
-  plan: Pick<Plan<Features>, 'store' | 'keyRing' | 'features'>,
+  plan: Pick<Plan<Features>, 'store' | 'keyRing' | 'features' | 'clock'>,
 ): StageResult {
   const store = plan.store;
   const host = buildHost(plan.features, plan.keyRing, []);
@@ -73,7 +72,7 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
     migrated = migrateThenFinish(
       store,
       host.schemas,
-      systemClock.now(),
+      plan.clock.now(),
       (sql): Finish<StageStep> => {
         const current = readInstallation(store, sql).kind;
 
@@ -97,7 +96,7 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
         sql.run(
           'INSERT INTO core_installation (singleton, installation_id, created_at_ms) VALUES (1, ?, ?)',
           installationID,
-          systemClock.now(),
+          plan.clock.now(),
         );
 
         return { kind: 'commit', value: { kind: 'staged', installationID } };
@@ -146,7 +145,7 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
         throw new Error(`import an actor with its source ID, not ${JSON.stringify(actor.actorID)}`);
       }
 
-      writeActor(sql, actor, systemClock.now());
+      writeActor(sql, actor, plan.clock.now());
     },
 
     // The held event carries the input; the row only points at it. A projection that already
@@ -197,7 +196,7 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
 
         sql.run(
           'UPDATE core_installation SET activated_at_ms = ?, source_fingerprint = ?, import_counts = ? WHERE installation_id = ?',
-          systemClock.now(),
+          plan.clock.now(),
           summary.sourceFingerprint,
           JSON.stringify(summary.counts),
           staged.installationID,

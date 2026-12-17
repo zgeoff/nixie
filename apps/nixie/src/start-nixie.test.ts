@@ -23,7 +23,7 @@ import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { buildJobImport } from '@heynixie/tasks';
-import { isRecord } from '@zgeoff/std';
+import { isRecord, systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildNixieFeatures } from './build-nixie-features.ts';
@@ -287,6 +287,7 @@ function setupTest() {
       store: opened.store,
       keyRing: keyRing.keyRing,
       features: buildNixieFeatures({ keywordIndex }),
+      clock: systemClock,
     });
 
     invariant(staged.kind === 'staged', 'the target stages');

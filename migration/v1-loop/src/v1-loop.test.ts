@@ -12,6 +12,7 @@ import { buildNixieFeatures, openNixieKeyRing, startNixie } from '@heynixie/nixi
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { v1Loop } from './v1-loop.ts';
 
@@ -83,6 +84,7 @@ function setupTest() {
         store,
         keyRing: keyRing.keyRing,
         features: buildNixieFeatures({ keywordIndex }),
+        clock: systemClock,
       });
 
       invariant(staged.kind === 'staged', 'the target stages');

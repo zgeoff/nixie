@@ -20,6 +20,9 @@ export interface CommandIO {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly print: (line: string) => void;
 
+  // the platform's fetch, which the operator code and the model's API calls send through
+  readonly fetch: typeof fetch;
+
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.
   readonly stopRequested: Promise<void>;
 
@@ -156,16 +159,15 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   if (modelSettings.kind === 'set') {
     try {
-      model = await startModelFromSettings(
-        modelSettings.settings,
-        dataPath,
-        (failure) => {
+      model = await startModelFromSettings(modelSettings.settings, dataPath, {
+        onFailure: (failure) => {
           io.print(
             `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
           );
         },
-        io.modelPorts,
-      );
+        send: io.fetch,
+        ...(io.modelPorts === undefined ? {} : { ports: io.modelPorts }),
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
 
@@ -250,7 +252,7 @@ function readSetting(env: Env, name: string): string | undefined {
 // The operator's way to enrol a device, as v1's `nixie enrol-code`: it works while other devices are
 // signed in, so an owner who lost every device gets back in.
 async function printOperatorCode(io: CommandIO, socketPath: string): Promise<number> {
-  const requested = await requestOperatorCode(socketPath);
+  const requested = await requestOperatorCode(socketPath, io.fetch);
 
   if (requested.kind === 'not-running') {
     io.print(`refused not-running: no nixie answers at ${socketPath}; run nixie start first`);

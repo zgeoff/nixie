@@ -82,6 +82,7 @@ function setupTest() {
     ) =>
       runNixieCommand({
         argv,
+        fetch,
         env: { ...env, ...extraEnv },
         print: (line) => {
           lines.push(line);
@@ -97,6 +98,7 @@ function setupTest() {
     ) =>
       runNixieCommand({
         argv,
+        fetch,
         env: { ...env, ...extraEnv },
         print: (line) => {
           lines.push(line);

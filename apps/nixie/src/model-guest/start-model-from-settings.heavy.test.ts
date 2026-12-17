@@ -25,12 +25,11 @@ async function setupTest() {
   };
 
   const start = async (settings: NixieModelSettings) => {
-    const running = await startModelFromSettings(
-      settings,
-      join(folder, 'nixie.db'),
-      () => {},
+    const running = await startModelFromSettings(settings, join(folder, 'nixie.db'), {
+      onFailure: () => {},
+      send: fetch,
       ports,
-    );
+    });
 
     onTestFinished(() => running.stop());
 

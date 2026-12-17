@@ -244,6 +244,7 @@ function buildClient(url: string, token: string | null) {
   return createORPCClient<ContractClient>(
     buildRPCLink({
       baseURL: url,
+      fetch: (input, init) => fetch(input, init),
       headers: {
         [clientHeaderName]: 'image-check',
         ...(token === null ? {} : { authorization: `Bearer ${token}` }),

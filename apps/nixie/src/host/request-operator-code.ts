@@ -14,14 +14,17 @@ const OPERATOR_TIMEOUT_MS = 3000;
 
 // Asks the running host for an enrolment code over its socket. A missing, stale or silent socket
 // means no nixie answers; an error the host sends back means it answered and failed.
-export async function requestOperatorCode(socketPath: string): Promise<RequestedCode> {
+export async function requestOperatorCode(
+  socketPath: string,
+  send: typeof fetch,
+): Promise<RequestedCode> {
   if (!existsSync(socketPath)) {
     return { kind: 'not-running', detail: 'no socket' };
   }
 
   const link = buildRPCLink({
     baseURL: 'http://nixie-host',
-    fetch: (url, init) => fetch(url, { ...init, unix: socketPath }),
+    fetch: (url, init) => send(url, { ...init, unix: socketPath }),
   });
 
   const client: ContractRouterClient<typeof hostContract> = createORPCClient(link);

@@ -11,6 +11,7 @@ import { skills } from '@heynixie/skills';
 import type { Skill } from '@heynixie/skills';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { seedV1Source } from './test-utils/seed-v1-source.ts';
 import type { V1DefinitionsRows } from './test-utils/seed-v1-source.ts';
@@ -67,6 +68,7 @@ function setupTest(data: V1DefinitionsRows, folderSkills: readonly Skill[]) {
         store: opened.store,
         keyRing: openLocalKeyRing(rootKey),
         features: buildFeatures(),
+        clock: systemClock,
       });
 
       invariant(staged.kind === 'staged', 'the target stages');

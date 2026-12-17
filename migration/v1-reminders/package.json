@@ -20,6 +20,7 @@
   "devDependencies": {
     "@heynixie/core": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

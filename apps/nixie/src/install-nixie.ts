@@ -2,6 +2,7 @@ import { closeSync, openSync } from 'node:fs';
 import { install } from '@heynixie/core';
 import type { Installed } from '@heynixie/core';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { nixieActorRoles } from './nixie-actor-roles.ts';
 import type { NixieConfig, NixieInstallDeps } from './nixie-config.ts';
@@ -44,7 +45,7 @@ export function installNixie(config: NixieConfig, deps: NixieInstallDeps = {}): 
         store: store.store,
         keyRing: opened.keyRing,
         features: buildNixieFeatures({ keywordIndex }),
-        ...(deps.clock ? { clock: deps.clock } : {}),
+        clock: deps.clock ?? systemClock,
       },
       nixieActorRoles.map((role) => ({ role })),
     );

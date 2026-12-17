@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { SendRequest } from '@heynixie/model-provider';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { buildImpPort, startImpSandboxes } from '@heynixie/sandbox-imp';
 import type { ImpSandboxes } from '@heynixie/sandbox-imp';
@@ -15,6 +16,16 @@ import type { NixieModelRunning } from './start-nixie-model.ts';
 export interface ModelHostPorts {
   readonly openSandboxes: (toolTarget: ToolTargetResolver) => Promise<ImpSandboxes>;
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;
+}
+
+export interface ModelFromSettingsDeps {
+  readonly onFailure: (failure: ModelSandboxFailure) => void;
+
+  // the platform's fetch, which the model's API calls send through
+  readonly send: SendRequest;
+
+  // left out, the operator's impd and the guest the release build writes
+  readonly ports?: ModelHostPorts;
 }
 
 export interface ModelFromSettings extends NixieModelRunning {
@@ -36,9 +47,9 @@ const CODE_IMAGE_NAME = 'nixie-code';
 export async function startModelFromSettings(
   settings: NixieModelSettings,
   dataPath: string,
-  onFailure: (failure: ModelSandboxFailure) => void,
-  ports: ModelHostPorts = buildImpdPorts(settings),
+  deps: ModelFromSettingsDeps,
 ): Promise<ModelFromSettings> {
+  const ports = deps.ports ?? buildImpdPorts(settings);
   const socketPath = join(dirname(dataPath), 'model-broker.sock');
 
   const shared = await ports.openSandboxes(() => ({ path: socketPath }));
@@ -57,14 +68,14 @@ export async function startModelFromSettings(
   const running = await startNixieModel({
     profile: settings.profile,
     readSecret: () => readTrimmed(settings.keyPath),
-    send: fetch,
+    send: deps.send,
     socketPath,
     sandboxes,
     image: MODEL_IMAGE_NAME,
     guestScript,
     clock: systemClock,
     contextWindow: settings.contextWindow,
-    onFailure,
+    onFailure: deps.onFailure,
   });
 
   return {

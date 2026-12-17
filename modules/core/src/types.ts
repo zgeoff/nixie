@@ -255,7 +255,7 @@ export interface Plan<Features extends readonly AnyFeature[]> {
   readonly keyRing: KeyRing;
   readonly features: Features;
   readonly policy: Policy<OperationsOf<Features>>;
-  readonly clock?: Clock;
+  readonly clock: Clock;
   readonly policyTimeoutMs?: number;
   readonly stopTimeoutMs?: number;
 }

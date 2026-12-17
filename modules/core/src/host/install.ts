@@ -1,5 +1,4 @@
 import { describeError } from '../describe-error.ts';
-import { systemClock } from '../system-clock.ts';
 import type { Actor, AnyFeature, InstallPlan, Installed, Sql } from '../types.ts';
 import { buildHost } from './build-host.ts';
 import { describeSyncFailure } from './describe-sync-failure.ts';
@@ -26,7 +25,7 @@ export function install<const Features extends readonly AnyFeature[]>(
     return { kind: 'refused', reason: 'check', detail: host.issue };
   }
 
-  const clock = plan.clock ?? systemClock;
+  const clock = plan.clock;
   const before = plan.store.transaction((sql) => readInstallation(plan.store, sql));
 
   if (before.kind === 'partial') {
