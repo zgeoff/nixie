@@ -260,7 +260,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       await waitFor(async () => {
         const questions = await readOpenQuestions();
 
-        expect(questions).toHaveLength(1);
+        const requests = testHost.scripted.requests.filter((request) => isTaskRequest(request));
+
+        expect([requests.length, questions.length]).toStrictEqual([2, 1]);
       });
     },
     waitForTaskRequests,
@@ -1183,7 +1185,7 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
   await waitFor(async () => {
     const openQuestions = await ctx.readOpenQuestionCount();
 
-    expect(openQuestions).toBe(1);
+    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
   });
 
   ctx.advanceClock(60 * 60_000);
