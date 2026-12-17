@@ -434,3 +434,31 @@ test('it fails boundaries when a package has no description for the package map'
     typecheck: 'pass',
   });
 });
+
+test("it fails lint when production code imports another package's test-utils subpath", async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/core/package.json',
+    `${JSON.stringify({ name: '@heynixie/core', version: '0.0.0', private: true, description: 'the core fixture', type: 'module', exports: { '.': './src/index.ts', './test-utils': './src/test-utils/index.ts' } }, null, 2)}\n`,
+  );
+
+  await ctx.workspace.writeFile(
+    'modules/core/src/test-utils/index.ts',
+    'export function buildCore() {\n  return { coreName: "core" };\n}\n',
+  );
+
+  await ctx.workspace.writeFile(
+    'modules/alpha/src/read-core.ts',
+    "import { buildCore } from '@heynixie/core/test-utils';\n\nexport function readCore() {\n  return buildCore();\n}\n",
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: ['zgeoff(import-zones)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});

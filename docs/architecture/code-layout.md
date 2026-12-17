@@ -8,15 +8,15 @@ then run `bun run package-map`.
 
 ## Folders
 
-| Folder       | Holds                                                                                |
-| ------------ | ------------------------------------------------------------------------------------ |
-| `modules/`   | core packages and features, one domain area each, with no I/O                        |
-| `libs/`      | code that belongs to no domain, such as the API contract                             |
-| `adapters/`  | one outside system each, such as SQLite, a model API or the API server               |
-| `apps/`      | what a person runs: the `nixie` distribution, which wires every package, and the web |
-| `migration/` | the offline import from v1; deleting this folder leaves a working build              |
-| `testbeds/`  | tests that run one package on a real SQLite store; nothing depends on a testbed      |
-| `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                     |
+| Folder       | Holds                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `modules/`   | core packages and features, one domain area each, with no I/O                         |
+| `libs/`      | code that belongs to no domain, such as the API contract                              |
+| `adapters/`  | one outside system each, such as SQLite, a model API or the API server                |
+| `apps/`      | what a person runs: the `nixie` distribution, which wires every feature, and the web  |
+| `migration/` | the offline import from v1; removing it as the steps below say leaves a working build |
+| `testbeds/`  | tests that run one package on a real SQLite store; nothing depends on a testbed       |
+| `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                      |
 
 ## Packages
 
@@ -132,7 +132,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `@heynixie/store-sqlite` outside apps, migration and testbeds;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, and the provider package outside `adapters/model-provider/src/guest/`;
-- an import of a `test-utils` file from any file but a test or another test helper;
+- an import of a `test-utils` file, or of another package's `./test-utils` subpath, from any file
+  but a test or another test helper;
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;

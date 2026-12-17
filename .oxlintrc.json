@@ -15,6 +15,9 @@
     "zgeoff/import-zones": [
       "error",
       {
+        // resolves a workspace import to the package's folder, so an edge sees another package's
+        // test-utils subpath and the SQLite store
+        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*", "testbeds/*"],
         "zones": {
           "sqlite-adapter": ["adapters/store-sqlite/**"],
           // the offline import reads a stopped v1 copy, and writes synthetic v1 copies for its tests
@@ -28,12 +31,12 @@
             "migration/v1-import/src/source/create-sealed-opener.ts",
             "migration/v1-import/src/test-utils/create-v1-sealed.ts"
           ],
-          "wiring": ["apps/**", "migration/**", "testbeds/**"],
+          "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
-          "test-utils": ["**/test-utils/**"],
+          "test-utils": ["**/test-utils", "**/test-utils/**"],
           // product code: every workspace file but a test, a test helper or a testbed
           "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"]
         },
@@ -44,6 +47,13 @@
             "to": ["test-utils"],
             "ignore": ["**/*.test.ts", "**/*.test.tsx", "**/test-utils/**"],
             "reason": "production code never imports a test helper; move the code it needs out of test-utils, or import it only from a test"
+          },
+          {
+            "name": "test-store",
+            "from": ["product"],
+            "to": ["sqlite-store"],
+            "ignore": ["apps/**", "migration/**", "adapters/store-sqlite/**"],
+            "reason": "only a distribution, migration or a testbed opens the SQLite store; take a Store from @heynixie/storage, and put a test on real SQLite in testbeds/<name>"
           }
         ],
         "modules": [
@@ -52,12 +62,6 @@
             "modules": ["bun:sqlite"],
             "allow": ["sqlite-adapter", "v1-reader"],
             "reason": "only adapters/store-sqlite opens SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
-          },
-          {
-            "name": "test-store",
-            "modules": ["@heynixie/store-sqlite"],
-            "allow": ["wiring"],
-            "reason": "only a distribution, migration or a testbed opens the SQLite store; take a Store from @heynixie/storage, and put a test on real SQLite in testbeds/<name>"
           },
           {
             "name": "onnx-runtime",
@@ -122,7 +126,6 @@
     // rebuild. Delete this block with apps/nixie/src/rules/.
     {
       "files": [
-        "apps/nixie/src/index.ts",
         "apps/nixie/src/rules/collect-rule-issues.ts",
         "apps/nixie/src/rules/v1-tool-names.ts"
       ],

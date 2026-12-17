@@ -53,8 +53,9 @@ on, and the check that holds each boundary in the [code layout](docs/architectur
 Name every package `@heynixie/<folder>`, keep it private, and say what it holds in its
 `description`. After you add, remove or retag a package, or change a description, run
 `bun run package-map`, which writes the package map into the code layout. Give every package but a
-testbed an `exports` map whose `.` points at `src/index.ts`, and consume it as source. Add a second
-named subpath, such as `./test-utils`, only when another package needs it, and never a wildcard.
+testbed an `exports` map whose `.` points at `src/index.ts`, and consume it as source. Each subpath
+is an entry that other packages can import, so add a second one, such as `./test-utils`, only when
+another package needs it. Never add a wildcard, which opens every file.
 
 ## Packages
 
@@ -71,7 +72,8 @@ Boundaries:
 - Put each package in the folder for its kind: a domain area with no I/O in `modules/`, code that
   belongs to no domain in `libs/`, one outside system in `adapters/`, and what a person runs in
   `apps/`. Give it the tag its folder takes, as the code layout lists. Tag a new package under
-  `modules/` as a feature, unless the user agrees to reserve another tag for it.
+  `modules/` as a feature, unless the user agrees to reserve another tag for it, so a module can't
+  tag itself out of the feature rules.
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.

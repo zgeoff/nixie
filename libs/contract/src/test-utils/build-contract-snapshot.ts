@@ -55,7 +55,8 @@ function isSchema(value: unknown): value is AnySchema {
   return isRecord(value) && '~standard' in value;
 }
 
-// A schema that JSON Schema can't express, such as a transform, shows as {} rather than failing
+// A schema that JSON Schema can't express, such as a transform or z.file(), shows as {}, so a
+// change from one such schema to another leaves the snapshot alone; the contract's diff shows it
 function toJSONSchema(schema: unknown, io: 'input' | 'output'): unknown {
   return isZodSchema(schema) ? z.toJSONSchema(schema, { io, unrepresentable: 'any' }) : null;
 }
