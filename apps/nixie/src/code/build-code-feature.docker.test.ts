@@ -22,10 +22,16 @@ async function setupTest(image = TEST_IMAGE) {
     writablePaths: ['/work', '/opt/nixie'],
   });
 
+  // an owner of the test's own, as each host labels its sandboxes with its installation, so another
+  // run on the same Docker daemon never counts here
+  const owner = `code-run-${crypto.randomUUID()}`;
   const clock = createFakeClock();
 
   const feature = buildCodeFeature({
-    runner: { sandboxes: { create: docker.create }, image },
+    runner: {
+      sandboxes: { create: (spec) => docker.create({ ...spec, owner }) },
+      image,
+    },
     deliver: () => Promise.reject(new Error('the test sends no file')),
     clock,
     homeThreadID: 'conversation',
@@ -46,7 +52,7 @@ async function setupTest(image = TEST_IMAGE) {
         'ps',
         '-q',
         '--filter',
-        'label=nixie.sandbox.owner=code-run',
+        `label=nixie.sandbox.owner=${owner}`,
       ])
         .stdout.toString()
         .trim()
@@ -56,7 +62,7 @@ async function setupTest(image = TEST_IMAGE) {
       return ids.map((id) => Bun.spawnSync(['docker', 'top', id]).stdout.toString()).join('');
     },
     readLeftSandboxes: () =>
-      Bun.spawnSync(['docker', 'ps', '-aq', '--filter', 'label=nixie.sandbox.owner=code-run'])
+      Bun.spawnSync(['docker', 'ps', '-aq', '--filter', `label=nixie.sandbox.owner=${owner}`])
         .stdout.toString()
         .trim(),
   };

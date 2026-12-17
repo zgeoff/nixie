@@ -12,9 +12,9 @@ export interface RootProfile {
   readonly writablePaths: readonly string[];
 }
 
-// The powers a root guest needs to chown its folders and run a program as another user. Docker
-// grants each by default, and no more of its defaults.
-const ROOT_CAPABILITIES = ['CHOWN', 'SETUID', 'SETGID'] as const;
+// The powers a root guest needs to chown its folders, and to run a program as another user and stop
+// it with a signal. Docker grants each by default, and no more of its defaults.
+const ROOT_CAPABILITIES = ['CHOWN', 'SETUID', 'SETGID', 'KILL'] as const;
 
 // A sandbox is a container with no network, a read-only root, no capability, no setuid gain, limits
 // on memory, processes and CPU, and a tmpfs at /tmp as its disk. Its own process only keeps it up,
