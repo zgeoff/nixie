@@ -226,6 +226,7 @@ async function writeAtCommit(
     askedAtMs: action.askedAtMs,
     startedSeq: commit.started.startedSeq,
     value: action.value,
+    impact: judged.impact,
     prepared: prepared.value,
     reads: prepared.reads,
     marks: commit.started.marks,

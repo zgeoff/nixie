@@ -107,7 +107,7 @@ export function buildBenchFeature() {
         impact: () => ({
           changesData: false,
           undoable: false,
-          destinations: [],
+          destinations: [{ kind: 'service', id: 'test-service' }],
           widensAccess: false,
         }),
         describe: (input) => ({ sentence: `Post "${input.text}"`, fields: [] }),

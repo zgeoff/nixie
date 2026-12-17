@@ -89,7 +89,12 @@ function setupTest() {
     description: 'Waters the beds through the irrigation service.',
     input: z.object({}),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: () => ({ sentence: 'Water the beds.', fields: [] }),
     apply: (tx) => {
       tx.send({ litres: 5 });

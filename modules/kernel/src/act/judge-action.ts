@@ -4,7 +4,7 @@ import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { Actor, Check, Presence, Ruling, WiredRead } from '../types.ts';
+import type { Actor, Check, Impact, Presence, Ruling, WiredRead } from '../types.ts';
 import { describeError } from './describe-error.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
@@ -38,7 +38,7 @@ export type Judgement =
       readonly kind: 'ruled';
       readonly ruling: Ruling;
       readonly atMs: number;
-      readonly changesData: boolean;
+      readonly impact: Impact;
     }
   | { readonly kind: 'failed'; readonly reason: string }
   | typeof POLICY_STOPPED;
@@ -76,7 +76,7 @@ export async function judgeAction(
     ),
   );
 
-  let impact;
+  let impact: Impact;
 
   markWaitStage(marks, 'impact');
 
@@ -109,7 +109,7 @@ export async function judgeAction(
   }
 
   if (marks?.waited === 'policy') {
-    return { kind: 'ruled', ruling: POLICY_WAITED, atMs, changesData: impact.changesData };
+    return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
   }
 
   markWaitStage(marks, 'policy');
@@ -141,5 +141,5 @@ export async function judgeAction(
     return POLICY_STOPPED;
   }
 
-  return { kind: 'ruled', ruling, atMs, changesData: impact.changesData };
+  return { kind: 'ruled', ruling, atMs, impact };
 }

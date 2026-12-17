@@ -76,7 +76,12 @@ async function setupTest() {
   });
 
   const plain = {
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: () => ({ sentence: 'Post a note to the gardening club.', fields: [] }),
     input: z.strictObject({ text: z.string() }),
     send: {

@@ -34,7 +34,12 @@ async function setupTest() {
     description: 'Posts a note to the test service.',
     input: z.object({ text: z.string() }),
     output: z.null(),
-    impact: () => ({ changesData: false, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'service', id: 'test-service' }],
+      widensAccess: false,
+    }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     apply: (tx, input) => {
       tx.send({ text: input.text });

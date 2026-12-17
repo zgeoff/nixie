@@ -12,6 +12,6 @@ export function isRoutine(
     request.journal === null &&
     judged.kind === 'ruled' &&
     judged.ruling.kind === 'allow' &&
-    !judged.changesData
+    !judged.impact.changesData
   );
 }

@@ -317,6 +317,7 @@ async function writeApproved(
     askedAtMs: view.askedAtMs,
     startedSeq: view.startedSeq,
     value: approved.value,
+    impact: judged.impact,
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
     marks,

@@ -5,7 +5,7 @@ test.each([
   {
     name: 'an allowed inspection read',
     inspection: true,
-    journalled: false,
+    journal: null,
     ruling: 'allow',
     changesData: false,
     routine: true,
@@ -13,7 +13,7 @@ test.each([
   {
     name: 'a read outside inspection',
     inspection: false,
-    journalled: false,
+    journal: null,
     ruling: 'allow',
     changesData: false,
     routine: false,
@@ -21,7 +21,7 @@ test.each([
   {
     name: 'a journalled read',
     inspection: true,
-    journalled: true,
+    journal: { toolUseID: 'tool-1', operation: 'garden.count', count: 0 },
     ruling: 'allow',
     changesData: false,
     routine: false,
@@ -29,7 +29,7 @@ test.each([
   {
     name: 'a read the policy asks about',
     inspection: true,
-    journalled: false,
+    journal: null,
     ruling: 'ask',
     changesData: false,
     routine: false,
@@ -37,20 +37,26 @@ test.each([
   {
     name: 'an inspection that changes data',
     inspection: true,
-    journalled: false,
+    journal: null,
     ruling: 'allow',
     changesData: true,
     routine: false,
   },
 ] as const)('it reads $name as routine: $routine', (row) => {
-  const journal = row.journalled
-    ? { toolUseID: 'tool-1', operation: 'garden.count', count: 0 }
-    : null;
-
   const ruling = { kind: row.ruling, reason: { text: 'The beds are open.', credits: [] } };
-  const judged = { kind: 'ruled', ruling, atMs: 0, changesData: row.changesData } as const;
 
-  expect(isRoutine({ inspection: row.inspection, journal }, judged)).toBe(row.routine);
+  const impact = {
+    changesData: row.changesData,
+    undoable: true,
+    destinations: [],
+    widensAccess: false,
+  };
+
+  const judged = { kind: 'ruled', ruling, atMs: 0, impact } as const;
+
+  expect(isRoutine({ inspection: row.inspection, journal: row.journal }, judged)).toStrictEqual(
+    row.routine,
+  );
 });
 
 test('it reads a failed judgement as not routine', () => {
