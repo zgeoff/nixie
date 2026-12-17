@@ -46,6 +46,10 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
   // A dynamic import loads the native ONNX runtime only in a process that runs the encoder.
   const ort = await import('onnxruntime-node');
 
+  // The runtime scans for GPUs even for a CPU session, and on some virtual machines it warns about a
+  // device it can't read.
+  ort.env.logLevel = 'error';
+
   const [tokenizerJSON, tokenizerConfig] = await Promise.all([
     readJSONObject(join(modelDir, 'tokenizer.json')),
     readJSONObject(join(modelDir, 'tokenizer_config.json')),
