@@ -9,8 +9,8 @@ export const sandboxSizes = {
   computer: { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 },
 
   // The guest holds each open request's input several times over, its images included, and 2
-  // checks can share the sandbox. A request of six 2.7 MB images went past the 290 MiB that the
-  // guest's memory group got of a 384 MiB sandbox.
+  // checks can share the sandbox. Its memory group gets about 94 MiB less than this figure, and a
+  // request of six 2.7 MB images needs more than 290 MiB.
   loop: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
 } as const satisfies Readonly<Record<string, SandboxLimits>>;
 

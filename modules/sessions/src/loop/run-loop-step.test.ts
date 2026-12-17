@@ -3355,6 +3355,40 @@ test("it gives the guest's failure in the step error's message", async () => {
   });
 });
 
+test('it says the guest ran out of memory when the sandbox killed it during the request', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([{ kind: 'close' }]);
+
+  ctx.sandboxes.setMemoryKills(2);
+
+  const started = await ctx.startRunner([], {
+    startGuest: async () => {
+      const guest = await scripted.startGuest();
+
+      return {
+        ...guest,
+        send: async (frame) => {
+          ctx.sandboxes.setMemoryKills(3);
+
+          await guest.send(frame);
+        },
+      };
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['task.step_errored']);
+
+  expect(records.at(-1)?.erasable).toMatchObject({
+    status: 'readable',
+    fields: {
+      message: 'the loop step failed: guest: the guest ran out of memory in its 1024 MiB sandbox',
+    },
+  });
+});
+
 test("it holds the commit of a step with nothing unread once a forget finishes after the step's claim", async () => {
   const ctx = await setupTest();
   const started = await ctx.startRunner([]);

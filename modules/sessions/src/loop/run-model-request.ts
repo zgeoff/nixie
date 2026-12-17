@@ -79,8 +79,8 @@ export async function runModelRequest(
     loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
   };
 
-  // the guest reads no frame before the request goes, so no kill of this request comes before
-  // this read
+  // read beside the guest's start, and done before the request goes, so no kill of this request
+  // falls before it
   const killsBefore = readSandboxMemoryKills(loop);
 
   const started = await startRequestGuest(loop, log);
@@ -91,6 +91,8 @@ export async function runModelRequest(
 
   const guest = bindGuestStop(loop, started.guest, log);
   const frame = { type: 'request' as const, request, ...body };
+
+  const before = await killsBefore;
 
   const end = await runGuestRequest(loop, guest, frame, {
     interrupt: input.interrupt,
@@ -106,7 +108,7 @@ export async function runModelRequest(
     log,
   });
 
-  return { request, end: await resolveMemoryKillEnd(loop, end, killsBefore) };
+  return { request, end: await resolveMemoryKillEnd(loop, end, before) };
 }
 
 function requireFrameWithinLimit(loop: LoopStep, input: FrameInput): void {
@@ -222,13 +224,13 @@ async function requireReadyUncut(loop: LoopStep): Promise<void> {
 async function resolveMemoryKillEnd(
   loop: LoopStep,
   end: RequestEnd,
-  killsBefore: Promise<MemoryKillRead>,
+  before: MemoryKillRead,
 ): Promise<RequestEnd> {
-  if (end.kind !== 'guest_failed') {
+  if (end.kind !== 'guest_failed' || before.kind !== 'count') {
     return end;
   }
 
-  const [before, after] = await Promise.all([killsBefore, readSandboxMemoryKills(loop)]);
+  const after = await readSandboxMemoryKills(loop);
 
   return pickMemoryKillEnd(end, before, after, loop.step.run.sandbox.spec.limits.memoryMiB);
 }
