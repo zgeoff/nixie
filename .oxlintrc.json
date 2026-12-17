@@ -122,8 +122,8 @@
       "files": ["libs/**"],
       "rules": { "nixie/no-lib-state": "error" }
     },
-    // Transitional: the rules-file reader, which the rules feature replaces in step 1 of the v2
-    // rebuild. Delete this block with apps/nixie/src/rules/.
+    // Transitional: the rules-file reader, which the rules feature replaces. Delete this block
+    // with apps/nixie/src/rules/.
     {
       "files": [
         "apps/nixie/src/rules/collect-rule-issues.ts",
@@ -143,7 +143,7 @@
       "rules": { "nixie/no-v1-names": "off" }
     },
     // Transitional: the hand-kept API contract, which the client generated from the operations
-    // replaces in step 1 of the v2 rebuild. Delete this block with those files.
+    // replaces. Delete this block with those files.
     {
       "files": [
         "libs/contract/src/contract/live-event-schema.ts",
