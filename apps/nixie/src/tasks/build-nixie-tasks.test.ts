@@ -43,14 +43,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const taskName = 'Compare kettles';
   const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
-  // A store read runs on the thread the host's own work waits for, so a test waits on the requests
-  // in memory before it polls the store.
-  const waitForTaskRequests = (count: number) =>
-    waitFor(() => {
-      expect(testHost.scripted.requests.filter((request) => isTaskRequest(request))).toHaveLength(
-        count,
-      );
-    });
+  // A store read runs on the thread the host's own work waits for, so a test waits on these in
+  // memory before it polls the store.
+  const readTaskRequests = () =>
+    testHost.scripted.requests.filter((request) => isTaskRequest(request));
 
   return {
     startTask: async (name: string, brief: string) => {
@@ -255,17 +251,17 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       await readYou().act('tasks.start', { name: 'Compare kettles', brief: 'Compare kettles.' });
-      await waitForTaskRequests(2);
+
+      await waitFor(() => {
+        expect(readTaskRequests()).toHaveLength(2);
+      });
 
       await waitFor(async () => {
         const questions = await readOpenQuestions();
 
-        const requests = testHost.scripted.requests.filter((request) => isTaskRequest(request));
-
-        expect([requests.length, questions.length]).toStrictEqual([2, 1]);
+        expect([readTaskRequests().length, questions.length]).toStrictEqual([2, 1]);
       });
     },
-    waitForTaskRequests,
     restart: async (atMs: number = testHost.clock.now()) => {
       await nixie.stop();
 
@@ -348,7 +344,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value;
     },
-    readTaskRequests: () => testHost.scripted.requests.filter((request) => isTaskRequest(request)),
+    readTaskRequests,
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -897,7 +893,9 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
 
   sendGate.resolve();
 
-  await ctx.waitForTaskRequests(3);
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
 
   const after = await waitFor(async () => {
     const read = await ctx.readConversationMessages();
@@ -1060,7 +1058,10 @@ test.each([
 
     await ctx.holdTask();
     await ctx.answerOpenQuestion(row.choice);
-    await ctx.waitForTaskRequests(3);
+
+    await waitFor(() => {
+      expect(ctx.readTaskRequests()).toHaveLength(3);
+    });
 
     await waitFor(async () => {
       const ended = await ctx.readTask('Compare kettles');
@@ -1099,7 +1100,10 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
   const waiting = [held?.state, await ctx.readOpenQuestionCount()];
 
   await ctx.answerOpenQuestion('approve');
-  await ctx.waitForTaskRequests(3);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
 
   await waitFor(async () => {
     const ended = await ctx.readTask('Compare kettles');
@@ -1137,7 +1141,9 @@ test('it tells a task once that its waiting call expired, and ends its run, when
 
   ctx.advanceClock(25 * 60 * 60_000);
 
-  await ctx.waitForTaskRequests(3);
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
 
   await waitFor(async () => {
     const ended = await ctx.readTask('Compare kettles');
@@ -1180,7 +1186,9 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
 
   ctx.advanceClock(firstAtMs - Date.now() + 1000);
 
-  await ctx.waitForTaskRequests(2);
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
 
   await waitFor(async () => {
     const openQuestions = await ctx.readOpenQuestionCount();

@@ -115,7 +115,10 @@ test('it refuses a second host on a store another host holds', async () => {
   const ctx = setupTest();
 
   await ctx.install();
-  await ctx.start();
+
+  const first = await ctx.start();
+
+  invariant(first.kind === 'started', 'the first host did not start');
 
   const result = await ctx.start();
 
