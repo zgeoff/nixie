@@ -35,4 +35,5 @@ preload = [
   "./scripts/test-run/refuse-wide-test-run.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
+  "./scripts/test-run/refuse-outside-request.ts",
 ]
