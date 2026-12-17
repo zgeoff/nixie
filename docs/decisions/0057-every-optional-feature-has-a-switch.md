@@ -10,7 +10,7 @@
 The distribution decides which features run: it turns a feature on by wiring it in, and leaves it
 out by leaving out its wiring. A feature left out adds no operations, so neither the model nor a
 client sees it. The web app's view of a feature's content comes from an optional package. nixie
-starts without the features a distribution leaves out.
+starts without the features a distribution never wired in.
 
 Put each provider-specific integration that uses nixie's credentials behind an adapter. Declare its
 port in the feature that consumes it, even when there is only one provider.

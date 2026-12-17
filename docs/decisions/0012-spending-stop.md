@@ -8,18 +8,15 @@
 ## Decision
 
 The tasks feature enforces your limits on turns and dollars for each task run, and shows each as a
-limit you can raise. Caps outside nixie, such as each provider's own spending limit, cover overall
-spending. The kernel keeps no spending meter.
+limit you can raise. Caps outside nixie cover overall spending. The kernel keeps no spending meter.
 
 A limit never becomes a question. A task that reaches a limit refuses or waits, and you raise the
-limit as an ordinary action. The model gateway is not ported yet, as
-[decision 0075](0075-v2-is-unaware-of-v1.md) says of every v1 capability that v2 lacks.
+limit as an ordinary action.
 
 ## Why
 
 - One task can run away, so each task needs its own limit.
-- Providers already cap overall spending, and a copy in nixie would only drift from it, as
-  [the decision that the rules are the consent](0059-the-rules-are-the-consent.md) says.
+- Caps outside nixie already cover overall spending, and a copy in nixie would only drift from them.
 
 ## Rejected alternatives
 

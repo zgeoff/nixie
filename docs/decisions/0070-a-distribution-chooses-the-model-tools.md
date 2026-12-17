@@ -7,8 +7,9 @@
 ## Decision
 
 Each distribution chooses what the model sees: regular tools, a typed client behind one execution
-tool, or both. The distribution generates each from the operations its capability reaches. The
-standard distribution offers both from the same operations, with little wiring for each.
+tool, or both. The distribution generates each from the operations the assistant's capability
+reaches. The standard distribution offers both from the same operations, with little wiring for
+each.
 
 The acceptance test of the architecture is one distribution that offers both, where each passes the
 assistant journeys. Offering both takes little code from the distribution author or the feature

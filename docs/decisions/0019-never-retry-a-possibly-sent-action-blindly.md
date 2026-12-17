@@ -20,10 +20,9 @@ the attempt is inside the service's window, or when a repeat has no further effe
 When you answer happened, nixie records the send as done with no reply, confirmed by you. Before
 each attempt, nixie asks the policy again, and a deny abandons the send.
 
-The wallet is not ported yet. When it is, it keeps its own rule for payments, which its send
-declares. It never retries a payment it may have submitted. When it can't confirm such a payment, it
-records an unconfirmed purchase and closes the send without asking you. When it didn't submit the
-payment, it records the payment as failed.
+The wallet has an existing exception for a payment it may have submitted: it can close such a send
+without raising a question. The exception conflicts with the question above, so this record leaves
+its details to the wallet's port.
 
 ## Why
 
@@ -36,4 +35,4 @@ payment, it records the payment as failed.
 | -------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Retry every attempt with no recorded outcome | The service could carry out the same action twice.                                     |
 | Drop every attempt with no recorded outcome  | nixie could lose work without telling you if the service never received it.            |
-| Ask about every unknown outcome              | nixie can mark an unsent payment as failed or record a possible charge without asking. |
+| Ask about every unknown payment outcome      | nixie can mark an unsent payment as failed or record a possible charge without asking. |

@@ -22,8 +22,8 @@ whether its send is safe to retry.
 - Each choice sits where the fact it needs is known: the kernel knows the mechanism, and the policy
   holds your preferences.
 - A distribution can set consent another way, or leave it out, without a change to the kernel.
-- Agents have pushed cautious defaults into the architecture more than once, and each one took a
-  choice away from you.
+- A cautious default built into the kernel or a feature would take that choice away from you and
+  from every distribution.
 
 ## Rejected alternatives
 

@@ -10,17 +10,20 @@
 In the standard distribution, you give nixie standing consent through rules. Inside your rules,
 nixie acts without asking and never tries to prove that you asked.
 
-The standard distribution's configuration holds the actions it always asks about:
+The standard distribution's configuration sets these consent choices:
 
 - An action of the assistant's whose impact widens access always becomes a question. A change you
   make yourself never does, as [decision 0016](0016-trust-the-definitions-repo.md) says.
 - Widening access yourself, or approving the assistant's widening, needs a fresh passkey tap.
 - A deny you write after your answer stops later attempts.
+- nixie always asks before it adds a site to a saved password and before it uses a locked entry.
+- Only you can undo a change to a job definition.
+- A rule change has no Undo action.
 
-nixie keeps your secrets from outsiders itself. It refuses or fails and tells you why, and never
-hands that work to you as a question or a tap. When a rule allows a purchase, nixie can attempt it
-without asking if the card is unlocked and the safety checks pass. nixie relies on any card limit
-you set with your bank.
+nixie keeps your secrets from outsiders itself. When a secret would reach a place its binding
+doesn't name, nixie refuses or fails and tells you why, and never hands that check to you as a
+question or a tap. When a rule allows a purchase, nixie can attempt it without asking if the card is
+unlocked and the safety checks pass. nixie relies on any card limit you set with your bank.
 
 ## Why
 

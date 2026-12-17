@@ -8,10 +8,11 @@
 
 An action's cause is a list of references to the subjects that led to it, such as a task, a job, a
 job run, a message or a thread. A job run's cause holds both the job's own subject, which stays the
-same across its runs, and the run. The distribution sets the cause when it makes a capability, and
-an action never sets it from its input. Each reference names a subject type that an installed
-feature or a core-tier package declares, and start refuses an unknown type. A reference can repeat a
-type.
+same across its runs, and the job run. A capability carries the cause: the distribution sets it when
+it makes the capability, and narrowing a capability can add to it, as the tasks feature does for a
+task or a job run. An action never sets its cause from its input. Each reference names a subject
+type that an installed feature or a core-tier package declares, and start refuses an unknown type. A
+reference can repeat a type.
 
 Rules match a cause by subject type, or by one subject, such as one job. Stopping a cause matches
 its reference. In activity, you can open every reference in a cause.

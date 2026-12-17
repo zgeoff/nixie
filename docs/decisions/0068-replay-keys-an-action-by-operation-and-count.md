@@ -6,7 +6,7 @@
 
 ## Decision
 
-Inside a single-tool script, the kernel keys each action by the tool use, the operation and its
+Inside a typed client's script, the kernel keys each action by the tool use, the operation and its
 count: the nth use of that operation in the tool use. When the script runs again after a crash, a
 key that committed returns the original result of a completed read and the current state of a
 pending action. A key that never committed runs. The same key with different input returns

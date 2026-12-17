@@ -26,13 +26,13 @@ each source by its subject type.
 
 ## Rejected alternatives
 
-| Option                                                                              | Why not                                                                   |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Require a typed quote, a destination check and a checker when no allow rule matches | You would have to review writes that the checker cannot confirm.          |
-| Propose every write                                                                 | You would have to review everyday writes in your approval digest.         |
-| Skip review only for writes you request                                             | You would have to approve facts you mention in passing.                   |
-| Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.             |
-| Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                         |
-| Keep the quote as a label only, with no checker                                     | The assistant rarely passes a quote, so the label shows nothing.          |
-| Label a memory by every event its turn read                                         | One email in a turn would label every memory from that turn.              |
-| Cite single events                                                                  | Forgetting one version of a note would forget every memory drawn from it. |
+| Option                                                                              | Why not                                                                                       |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Require a typed quote, a destination check and a checker when no allow rule matches | You would have to review writes that the checker cannot confirm.                              |
+| Propose every write                                                                 | You would have to review everyday writes in your approval digest.                             |
+| Skip review only for writes you request                                             | You would have to approve facts you mention in passing.                                       |
+| Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.                                 |
+| Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                                             |
+| Keep the quote as a label only, with no checker                                     | The assistant rarely passes a quote, so the label shows nothing.                              |
+| Label a memory by every event its turn read                                         | One email in a turn would label every memory from that turn.                                  |
+| Cite single events                                                                  | Forgetting one version of a note would erase the memory's source while the note still exists. |

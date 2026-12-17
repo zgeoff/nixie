@@ -18,8 +18,8 @@ has no rules file, no rules import and no rules export. Your existing rules arri
 ## Why
 
 - A ruling names the exact rule and version that decided an action.
-- The versions package already stores items, checks each edit against the version read, and keeps
-  retire, restore and history, so the rules feature writes none of that.
+- The versions package stores items, checks each edit against the version read, and keeps retire,
+  restore and history, so the rules feature writes none of that.
 - You want to change rules in the app or by asking the assistant.
 
 ## Rejected alternatives
