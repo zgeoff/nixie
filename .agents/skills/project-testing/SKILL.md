@@ -22,14 +22,16 @@ metadata:
 - Give a test file that spawns a process, installs a scratch workspace or holds a second store
   connection the `.heavy` suffix, where the "Where each test runs" table in the `testing` skill
   would make it an `e2e` test. These tests need the heavy lane's 60 s limit, and CI runs them after
-  each merge, as the `project-ci-design` skill says.
+  each merge. The boundary proofs run on every pull request too, as the `project-ci-design` skill
+  says.
 
 ## Test commands
 
-| Files                                   | Command                     | In CI                    |
-| --------------------------------------- | --------------------------- | ------------------------ |
-| `*.heavy.test.ts`                       | `bun run test:heavy <file>` | main, `v2/standard`      |
-| every other `*.test.ts`: the unit tests | `bun run test <file>`       | every pull request, main |
+| Files                                                            | Command                     | In CI                        |
+| ---------------------------------------------------------------- | --------------------------- | ---------------------------- |
+| the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>` | every pull request, main     |
+| every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>` | `main.yml`, after each merge |
+| every other `*.test.ts`: the unit tests                          | `bun run test <file>`       | every pull request, main     |
 
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
   run `bun run test:related` by hand first. When it says `origin/main` is missing, run
