@@ -24,7 +24,7 @@ export const taskPrompt: PromptEntry<TaskContext> = {
 
 You're running on your own, and nobody reads what you write here. Treat it as your own notes. To send anything to someone, use task.message. A turn where you send nothing is fine: just stop.
 
-When you've done what your brief or the latest message asks, call task.report with a short summary.{{ task.reportTargetSentence }} Calling it ends this run of your task. A message that comes for you after that starts your next run, and you report again when its work is done.`,
+When you've done what your brief or the latest message asks, call task.report with a short summary.{{ task.reportTargetSentence }} Calling it ends this run of your task. You read any message that comes for you after that in your next run, and you report again when its work is done.`,
     },
     skillCatalog: {
       text: '{{ skillCatalog }}\n\n',

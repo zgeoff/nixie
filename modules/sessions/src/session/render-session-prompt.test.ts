@@ -237,7 +237,7 @@ test.each([
   );
 
   expect(prompt).toInclude(
-    `with a short summary.${sentence} Calling it ends this run of your task. A message that comes for you after that starts your next run, and you report again when its work is done.`,
+    `with a short summary.${sentence} Calling it ends this run of your task. You read any message that comes for you after that in your next run, and you report again when its work is done.`,
   );
 });
 
@@ -258,7 +258,7 @@ test('it fills no report target sentence for a step with no open task run', () =
   );
 
   expect(prompt).toInclude(
-    'with a short summary. Calling it ends this run of your task. A message that comes for you after that starts your next run, and you report again when its work is done.',
+    'with a short summary. Calling it ends this run of your task. You read any message that comes for you after that in your next run, and you report again when its work is done.',
   );
 });
 

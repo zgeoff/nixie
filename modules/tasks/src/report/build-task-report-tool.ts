@@ -26,7 +26,8 @@ export function buildTaskReportTool(
     loaded: true,
     description:
       'Records your report, ends this run of your task, and returns the report ID. The ' +
-      "report goes to whoever started the task, or as your task's definition says. Use it " +
+      "report goes to whoever started the task, or as your task's definition says, unless " +
+      'your task was started to send none, when nixie keeps it with the task. Use it ' +
       'once the work your brief or the latest message asks for is done, or cannot be done. ' +
       'To send news and keep working, use task.message. A run sends one report, and it ' +
       'ends once your turn is over. A task that stays open after its report reads the next ' +
