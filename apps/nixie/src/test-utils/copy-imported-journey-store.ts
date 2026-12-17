@@ -21,11 +21,17 @@ interface ImportedJourney {
   readonly report: unknown;
 }
 
-const imports = new Map<V1JourneyVariant, Promise<ImportedJourney>>();
+// An import runs the CLI as its own process and takes over a second. The full source is imported
+// while the test file loads, so its cost never lands on whichever test runs first.
+const importedOnLoad = await createImport('journey');
+
+const imports = new Map<V1JourneyVariant, Promise<ImportedJourney>>([
+  ['journey', Promise.resolve(importedOnLoad)],
+]);
 
 // Copies the store that the import CLI makes of a v1 source, and its root key, into a folder of its
-// own in folder. Each source is imported once per test process and kept as bytes, since an import
-// takes over a second. Concurrent callers share one import.
+// own in folder. Each source is imported once per test process and kept as bytes. Concurrent
+// callers share one import.
 export async function copyImportedJourneyStore(
   folder: string,
   variant: V1JourneyVariant,
@@ -40,14 +46,6 @@ export async function copyImportedJourneyStore(
   await writeFile(store.dataPath, imported.data, { mode: 0o600 });
 
   return { store, report: structuredClone(imported.report) };
-}
-
-function createSharedImport(variant: V1JourneyVariant): Promise<ImportedJourney> {
-  const importing = createImport(variant);
-
-  imports.set(variant, importing);
-
-  return importing;
 }
 
 async function createImport(variant: V1JourneyVariant): Promise<ImportedJourney> {
@@ -73,4 +71,12 @@ async function createImport(variant: V1JourneyVariant): Promise<ImportedJourney>
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+}
+
+function createSharedImport(variant: V1JourneyVariant): Promise<ImportedJourney> {
+  const importing = createImport(variant);
+
+  imports.set(variant, importing);
+
+  return importing;
 }
