@@ -1,7 +1,7 @@
 import type { EventLog, WriteTransaction } from '../core-tier/types.ts';
 
 // Gets the name of the loop whose pass wrote the transaction, or null for any other writer.
-export type CommitListener = (loop: string | null) => void;
+type CommitListener = (loop: string | null) => void;
 
 export interface CommitWakes {
   // The log, which tells every listener of each transaction that appended or erased, once, after it
