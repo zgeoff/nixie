@@ -1,9 +1,11 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts: the test commands and which ones CI runs, how to test a feature or core-tier
-  code on a real SQLite store, and the heavy lane that holds the boundary proofs. Load it beside
-  testing before you design, write, run or review a nixie test."
+  "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
+  test preload does to requests and temp folders; how to test a feature or core-tier code on a real
+  SQLite store; how to start nixie from a copied installed store; how to wait on the model and on
+  workers that wake on a commit; and the boundary proofs. Load it beside testing before you design,
+  write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -15,24 +17,37 @@ metadata:
 | Fact          | Where                                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Test commands | the `test*` scripts in the root [`package.json`](../../../package.json), and `lanes` in [`rig.config.ts`](../../../rig.config.ts)  |
+| Test preload  | `preload` in the root [`bunfig.toml`](../../../bunfig.toml), which loads nixie's own from `scripts/test-run/`                      |
 | Test utils    | `src/test-utils/` in the package that owns what the helper starts, builds or fakes, exported as `./test-utils` when others need it |
 
 ## Departures
 
-- Give a test file that spawns a process, installs a scratch workspace or holds a second store
-  connection the `.heavy` suffix, though you'd make it an `e2e` test by the "Where each test runs"
-  table in the `testing` skill. These tests need the heavy lane's 60 s limit, and CI runs them after
-  each merge. The boundary proofs run on every pull request too, as the `project-ci-design` skill
-  says.
+- Give a test file the `.heavy` suffix when its tests need a process of their own to crash, stop on
+  a signal, exit or start up, or when they drive a whole nixie. You'd make it an `e2e` test by the
+  "Where each test runs" table in the `testing` skill.
+- Answer a request with a local server or a stand-in, as
+  [Requests and temp folders](#requests-and-temp-folders) says. The `testing` skill uses MSW, which
+  nixie doesn't install.
 
 ## Test commands
 
-| Files                                                            | Command                     | In CI                        |
-| ---------------------------------------------------------------- | --------------------------- | ---------------------------- |
-| the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>` | every pull request, main     |
-| every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>` | `main.yml`, after each merge |
-| every other `*.test.ts`: the unit tests                          | `bun run test <file>`       | every pull request, main     |
+| Files                                                            | Command                       | Limit | In CI                          |
+| ---------------------------------------------------------------- | ----------------------------- | ----- | ------------------------------ |
+| the boundary proofs: `turbo.heavy.test.ts` and its helper's test | `bun run test:heavy <file>`   | 5 s   | every pull request, `main.yml` |
+| every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
+| `*.docker.test.ts`, which need Docker                            | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
+| `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
+- Before you push, run each heavy, docker and browser file your change reaches, by name. `main.yml`
+  runs them after each merge, so your pull request stays green when you break one.
+- Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
+  the pull never counts against a test's limit.
+- Expect one test in
+  [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
+  to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
+  job built. To run it yourself, set `NIXIE_CODE_IMAGE` to a local build of
+  `guests/code/Dockerfile`.
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
   run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
@@ -44,6 +59,21 @@ metadata:
 - When a test starts a file as a child process by its path, add that file to the package's `entry`
   in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
 
+## Requests and temp folders
+
+- Answer a request from a server on a loopback host or a unix socket, or pass the code a stand-in
+  for `fetch`. The preload rejects every other `fetch`, and fails the test even when the code
+  catches the rejection. Find the hosts that pass in
+  [`make-guarded-fetch.ts`](../../../scripts/test-run/make-guarded-fetch.ts).
+- Check for yourself that a child process, a `WebSocket` or a raw socket reaches no outside host.
+  The preload guards only `fetch` in the test process.
+- Make each temp folder under `tmpdir()`, and remove it when the test ends. The preload points
+  `TMPDIR` at `/dev/shm` when [the host has room](../../../scripts/test-run/read-memory-tmpdir.ts),
+  because SQLite waits for the disk on every commit. A folder you leave there holds memory until the
+  host restarts.
+- To put a test's files on disk, name a folder such as `/var/tmp` in the test. The preload replaces
+  a `TMPDIR` that you set for the command.
+
 ## Tests on real SQLite
 
 - Run storage code against the real SQLite store, never a stand-in, because a stand-in can't run the
@@ -51,6 +81,8 @@ metadata:
 - Test a feature on the real kernel with `startTestHost` from `@heynixie/kernel/test-utils`, in a
   test file beside the code. It runs the feature's migrations on the test's own store, with a manual
   clock and repeatable IDs.
+- Test the rows a projection builds, live and after a rebuild, with `createProjectionStore` from
+  `@heynixie/kernel/test-utils`.
 - Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
   the code.
 - Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
@@ -58,6 +90,42 @@ metadata:
   needs it.
 - Test pure logic beside its module in the package itself, with plain values.
 - Run the store contract suite from `@heynixie/storage/test-utils` in `adapters/store-sqlite`.
+
+## Tests that start nixie
+
+- Start nixie on a store from
+  [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts), which
+  installs once per test process and copies the result into each test's folder. To drive the
+  assistant, call
+  [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts),
+  which starts on such a copy.
+- Run the real install only in a test of the install, or in a test that needs 2 installs to differ.
+  Copies made for the same install time share their root key, installation ID and actor IDs.
+- Wait for the model's requests with `waitFor` on the length of `scripted.requests` before you poll
+  a store. The requests are in memory, and a store read runs on the thread that the host's own work
+  waits for.
+- Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer that
+  lands commits, and that commit can start another turn.
+
+## Workers that wake on a commit
+
+- Expect a worker to run a pass when a commit lands, and when the due time that its last pass
+  returned comes. Its `everyMs` is only the longest it sleeps between passes.
+- To test one pass, leave `startTestHost` at its default, which starts no worker loop. Call
+  `runWorker`, and check the due time it returns.
+- To test that a commit wakes a worker, pass `workers: 'running'` to `startTestHost`, leave the
+  clock still after the commit, and await `waitForQuiet`. When you move the clock, the test passes
+  even if only the timer woke the worker.
+- To test work that comes due, `advance` the clock to its due time, then await `waitForQuiet`.
+- On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
+  `waitForQuiet` covers only a `startTestHost` host, whose store answers with no real I/O.
+- When you change what wakes a worker, run each lane file that starts nixie or a kernel host, by
+  name. Neither the pre-push hook nor a pull request runs them. Find them in this list, and count a
+  file whose child process starts the host:
+
+  ```bash
+  git ls-files 'apps/nixie/*.heavy.test.ts' 'apps/nixie/*.docker.test.ts' 'apps/nixie/*.browser.test.ts'
+  ```
 
 ## The boundary proofs
 
