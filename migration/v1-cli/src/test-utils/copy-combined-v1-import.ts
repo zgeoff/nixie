@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -64,19 +64,21 @@ export interface CombinedImportCopy {
 // fixture. The import runs once per test process, since it takes most of a test's time limit, and
 // nothing changes it: the store is copied, and the shared outcome and fixture are frozen.
 export async function copyCombinedV1Import(folder: string): Promise<CombinedImportCopy> {
-  imported ??= writeCombinedImport();
+  imported ??= createCombinedImport();
 
   const combined = await imported;
 
   const rootKeyPath = join(folder, 'root.key');
+  const dataPath = join(folder, 'v2', 'nixie.db');
 
-  cpSync(combined.dataFolder, join(folder, 'v2'), { recursive: true });
-  cpSync(combined.rootKeyPath, rootKeyPath);
+  mkdirSync(join(folder, 'v2'));
+  writeFileSync(dataPath, combined.data, { mode: 0o600 });
+  writeFileSync(rootKeyPath, combined.rootKey, { mode: 0o600 });
 
   return {
     fixture: structuredClone(combined.fixture),
     outcome: structuredClone(combined.outcome),
-    dataPath: join(folder, 'v2', 'nixie.db'),
+    dataPath,
     rootKeyPath,
   };
 }
@@ -84,19 +86,23 @@ export async function copyCombinedV1Import(folder: string): Promise<CombinedImpo
 interface CombinedImport {
   readonly fixture: CombinedV1Fixture;
   readonly outcome: ImportOutcome;
-  readonly dataFolder: string;
-  readonly rootKeyPath: string;
+  readonly data: Uint8Array;
+  readonly rootKey: Uint8Array;
 }
 
 let imported: Promise<CombinedImport> | null = null;
 
-async function writeCombinedImport(): Promise<CombinedImport> {
+async function createCombinedImport(): Promise<CombinedImport> {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-combined-'));
 
-  process.once('exit', () => {
+  try {
+    return await writeCombinedImport(folder);
+  } finally {
     rmSync(folder, { recursive: true, force: true });
-  });
+  }
+}
 
+async function writeCombinedImport(folder: string): Promise<CombinedImport> {
   const fixture = buildCombinedV1Fixture(Date.parse('2026-03-02T12:00:00Z'));
   const nowMs = fixture.startsAtMs;
   const [task] = fixture.tasks;
@@ -206,11 +212,14 @@ async function writeCombinedImport(): Promise<CombinedImport> {
     plan.target,
   );
 
+  // A write-ahead log left beside the data file holds commits the copied file would miss.
+  invariant(!existsSync(`${dataPath}-wal`), 'the import left a write-ahead log');
+
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
-    dataFolder: join(folder, 'v2'),
-    rootKeyPath,
+    data: readFileSync(dataPath),
+    rootKey: readFileSync(rootKeyPath),
   };
 }
 
