@@ -217,6 +217,6 @@ function renderReportNote(report: TaskReport, disposable: boolean): string {
     .exhaustive();
 
   return disposable
-    ? `${delivery} The task closes when its work ends; start a task with disposable set to false to keep it open.`
-    : delivery;
+    ? `${delivery} The task closes when its work ends, so you cannot message it after that. To keep talking to a task, start it with disposable set to false.`
+    : `${delivery} The task stays open after its report, and a message from you wakes it for more work. Close it with task.close once you no longer need it.`;
 }

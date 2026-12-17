@@ -25,12 +25,14 @@ export function buildTaskReportTool(
     name: taskReportToolName,
     loaded: true,
     description:
-      'Ends your task run with a report, which goes to whoever started the task, or as your ' +
-      "task's definition says. Use it once the work your brief asks for is done, or cannot " +
-      'be done. A run sends one report, and it ends once your turn is over. nixie checks ' +
-      'only that the fields match the report shape your task was started with, never that ' +
-      'they are true, and refuses fields from a task with no report shape. ' +
-      'To send news and keep working, use task.message.',
+      'Sends your report and ends this run of your task. The report goes to whoever started ' +
+      "the task, or as your task's definition says. Use it once the work your brief or the " +
+      'latest message asks for is done, or cannot be done. A run sends one report, and it ' +
+      'ends once your turn is over. A task that stays open after its report wakes on the ' +
+      'next message, which starts its next run, so a report never stops anyone writing to ' +
+      'you. To send news and keep working, use task.message. nixie checks only that the ' +
+      'fields match the report shape your task was started with, never that they are ' +
+      'true, and refuses fields from a task with no report shape.',
     input: z.strictObject({
       summary: z
         .string()
