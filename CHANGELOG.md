@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.179.1](https://github.com/zgeoff/nixie/compare/v0.179.0...v0.179.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tasks:** say that a kept task stays open after its report ([#2186](https://github.com/zgeoff/nixie/issues/2186)) ([4c51887](https://github.com/zgeoff/nixie/commit/4c51887803e14bbb006aba0ef5c5f042ad0c7edc))
+
 ## [0.179.0](https://github.com/zgeoff/nixie/compare/v0.178.1...v0.179.0) (2026-12-16)
 
 
