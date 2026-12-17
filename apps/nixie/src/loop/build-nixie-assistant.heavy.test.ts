@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sandboxModelProvider } from '@heynixie/model-provider';
@@ -15,9 +15,9 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildModelGuest } from '../release/build-model-guest.ts';
-import { installNixieHost } from '../start/install-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 async function setupTest(answers: readonly ScriptedAnswer[]) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-memory-turn-'));
@@ -77,41 +77,32 @@ async function setupTest(answers: readonly ScriptedAnswer[]) {
       },
     });
 
-  const rootKeyPath = join(folder, 'root.key');
+  const store = await writeInstalledStore(folder);
 
-  writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
-
-  const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath, zone: 'UTC' };
-
-  const deps = {
-    clock: systemClock,
-    ids: systemIDs,
-    onCommitHookError: (error: unknown) => {
-      throw error;
-    },
-  };
-
-  const installed = await installNixieHost(config, deps);
-
-  invariant(installed.kind === 'installed', `install refused: ${JSON.stringify(installed)}`);
-
-  const started = await startNixieHost(config, {
-    ...deps,
-    model: {
-      bootstrap: {
-        profile: {
-          api: 'anthropic-messages',
-          model: 'claude-haiku-5-5',
-          baseURL: api.baseURL,
-          credential: { kind: 'api_key' },
-          effort: 'low',
-          cacheLifetime: 'short',
-        },
-        contextWindow: 200_000,
+  const started = await startNixieHost(
+    { ...store, zone: 'UTC' },
+    {
+      clock: systemClock,
+      ids: systemIDs,
+      onCommitHookError: (error: unknown) => {
+        throw error;
       },
-      makeProvider,
+      model: {
+        bootstrap: {
+          profile: {
+            api: 'anthropic-messages',
+            model: 'claude-haiku-5-5',
+            baseURL: api.baseURL,
+            credential: { kind: 'api_key' },
+            effort: 'low',
+            cacheLifetime: 'short',
+          },
+          contextWindow: 200_000,
+        },
+        makeProvider,
+      },
     },
-  });
+  );
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
   onTestFinished(() => started.nixie.stop());

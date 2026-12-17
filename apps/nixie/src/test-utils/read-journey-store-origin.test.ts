@@ -12,7 +12,7 @@ import { NIXIE_ACTOR_ROLES } from '../start/constants.ts';
 import { openNixieKeyRing } from '../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
-import { writeFreshJourneyStore } from './write-fresh-journey-store.ts';
+import { writeInstalledStore } from './write-installed-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-journey-origin-'));
@@ -63,7 +63,7 @@ async function setupTest() {
   return {
     dataPath,
     stage,
-    writeFresh: () => writeFreshJourneyStore(folder, systemClock),
+    writeFresh: () => writeInstalledStore(folder),
     readOrigin: readJourneyStoreOrigin,
   };
 }

@@ -6,6 +6,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
@@ -53,7 +54,7 @@ function setupTest() {
   };
 
   const startInstalled = async () => {
-    await installNixieHost(config, deps);
+    await writeInstalledStore(folder);
 
     const started = await start();
 
@@ -113,7 +114,8 @@ test('it refuses a root key the store was not installed with', async () => {
 test('it refuses a second host on a store another host holds', async () => {
   const ctx = setupTest();
 
-  await ctx.startInstalled();
+  await ctx.install();
+  await ctx.start();
 
   const result = await ctx.start();
 
@@ -155,8 +157,13 @@ test('it refuses to install over a file already at the data path', async () => {
 test('it issues a sign-in code from the host command on a fresh install, asking nothing', async () => {
   const ctx = setupTest();
 
-  const nixie = await ctx.startInstalled();
-  const result = await nixie.hostCodes.act('devices.issue-operator-code', {});
+  await ctx.install();
+
+  const started = await ctx.start();
+
+  invariant(started.kind === 'started', 'the fresh install did not start');
+
+  const result = await started.nixie.hostCodes.act('devices.issue-operator-code', {});
 
   expect(result).toMatchObject({
     kind: 'done',

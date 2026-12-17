@@ -4,7 +4,7 @@ import type { Clock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { runNixieCommand } from '../run-nixie-command.ts';
-import type { JourneyStore } from './write-fresh-journey-store.ts';
+import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyModel } from './write-journey-model.ts';
 
 interface EnrolledDevice {
@@ -50,7 +50,7 @@ export interface ServedJourney {
 // it. It reads only the store and key the test passes, never the process environment. Port 0 picks
 // a free port. The caller stops it before it removes the folder.
 export async function startServedJourney(
-  store: JourneyStore,
+  store: InstalledStore,
   port: number,
   options: ServedJourneyOptions = {},
 ): Promise<ServedJourney> {

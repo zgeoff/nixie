@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runNixieCommand } from './run-nixie-command.ts';
+import { writeInstalledStore } from './test-utils/write-installed-store.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
@@ -21,6 +22,7 @@ function setupTest() {
   return {
     dataPath,
     lines,
+    writeInstalledStore: () => writeInstalledStore(folder),
     run: (argv: readonly string[], extraEnv: Readonly<Record<string, string>> = {}) =>
       runNixieCommand({
         argv,
@@ -173,11 +175,11 @@ test.each(['15', '0m', '1.5h', 'soon'])(
 test('it starts and stops with NIXIE_OWNER_NAME set and no model', async () => {
   const ctx = setupTest();
 
-  await ctx.run(['install']);
+  await ctx.writeInstalledStore();
 
   const code = await ctx.run(['start'], { NIXIE_OWNER_NAME: 'Robin Ashgrove' });
 
-  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+  expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
     lines: [`running ${ctx.dataPath}`, 'stopped'],
   });
@@ -241,7 +243,7 @@ test('it stops the host and exits 1 when the host socket cannot open, and a late
   const ctx = setupTest();
   const socketPath = `${ctx.dataPath}.host.sock`;
 
-  await ctx.run(['install']);
+  await ctx.writeInstalledStore();
 
   // A folder at the socket's path, which nixie never removes.
   mkdirSync(socketPath);
@@ -252,7 +254,7 @@ test('it stops the host and exits 1 when the host socket cannot open, and a late
 
   const started = await ctx.run(['start']);
 
-  expect({ failed, started, lines: ctx.lines.slice(1) }).toStrictEqual({
+  expect({ failed, started, lines: ctx.lines }).toStrictEqual({
     failed: 1,
     started: 0,
     lines: [
