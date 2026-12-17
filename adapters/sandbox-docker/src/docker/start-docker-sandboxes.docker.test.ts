@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
-import { TEST_IMAGE, setupTestSandboxes } from '../test-utils/setup-test-sandboxes.ts';
+import { TEST_IMAGE } from '../test-utils/constants.ts';
+import { setupTestSandboxes } from '../test-utils/setup-test-sandboxes.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'sandbox-docker-'));

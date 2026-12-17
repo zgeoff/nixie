@@ -12,4 +12,6 @@ scripts:
   - test:boundary-proofs
 slow-tests:
   test-heavy: always
+  test-docker: always
+  test-browser: always
   images: always
