@@ -693,7 +693,7 @@ test('it gives up on a socket that never answers, and says no nixie answers', as
   });
 
   // the command's own wait is 3 s of real time, which no fake clock moves
-  const timeout = AbortSignal.timeout;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
   const waits = spyOn(AbortSignal, 'timeout').mockImplementation((waitMs) => timeout(waitMs / 30));
 
   onTestFinished(() => {
