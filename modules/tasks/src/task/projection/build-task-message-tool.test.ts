@@ -11,6 +11,7 @@ import { createConversationTask } from '../../conversation/create-conversation-t
 import { readRunRows } from '../../run/read-run-rows';
 import { buildStepRunID } from '../../step/build-step-run-id';
 import { createTestConversationClaim } from '../../test-utils/create-test-conversation-claim';
+import { seedClosedTask } from '../../test-utils/seed-closed-task';
 import { seedConversationStep } from '../../test-utils/seed-conversation-step';
 import { seedDefinitionTask } from '../../test-utils/seed-definition-task';
 import { seedTask } from '../../test-utils/seed-task';
@@ -241,6 +242,46 @@ test('it refuses a message to a task the caller cannot message, pointing at task
   expect(outcome).toStrictEqual({
     status: 'error',
     message: 'no task you can message has the ID gardener; task.list gives the IDs',
+  });
+});
+
+test('it refuses a message to a closed task, and names it', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestConversationClaim(ctx.context, 'Ask the garden plan about tulips.');
+
+  const taskID = await seedClosedTask(ctx.context, {
+    starter: claim,
+    name: 'Garden plan',
+    brief: 'Plan the beds.',
+  });
+
+  const tool = buildTaskMessageTool(ctx.context, {
+    directory: [
+      {
+        taskID: 'conversation',
+        name: 'Conversation',
+        brief: 'Talks.',
+        wakeable: true,
+        speaker: 'conversation',
+      },
+    ],
+    unlisted: [],
+    hopLimit: 20,
+    ownerName: 'Robin',
+    agentName: null,
+  });
+
+  const outcome = await tool.run(
+    buildMockToolCall({
+      tool: 'task.message',
+      input: { to: taskID, kind: 'question', body: 'Will tulips fit in bed two?' },
+    }),
+    buildMockToolContext({ run: { thread: 'conversation', stepRunID: buildStepRunID(claim) } }),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'Garden plan has ended and takes no messages; start a new task for more work',
   });
 });
 

@@ -87,8 +87,9 @@ export function buildTasksListTool(
       'waits on, and whether a message wakes it. Use it before you start a task, to find ' +
       'one that already covers the work, or to see how your tasks are doing. A task is ' +
       'waiting while it waits on a reply, idle while it waits for a message, asleep until ' +
-      'its next run at nextRunAt, and finished once it reported. A disposable task closes ' +
-      'once it reports, and a kept one stays finished until you close it with task.close. ' +
+      'its next run at nextRunAt, and finished once it sent its report. A disposable task ' +
+      'closes once it reports. A kept one stays open after its report, a message wakes it ' +
+      'for more work, and it stays until you close it with task.close. ' +
       'When nextCursor is present, more tasks are left. A task that changes between pages ' +
       'moves to the top, so start again with no cursor for a fresh view.',
     input: z.strictObject({
