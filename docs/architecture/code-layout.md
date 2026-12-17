@@ -2,9 +2,9 @@
 
 nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
 package but a testbed is consumed as source through an `exports` map whose `.` points at
-`src/index.ts`. Nothing imports a testbed, so it has no `exports`. The package and tag tables below
-come from each package's `package.json` and `turbo.json` and the root `turbo.json`: change those,
-then run `bun run package-map`.
+`src/index.ts`. Nothing imports a testbed, so it has no `exports`. To change the package and tag
+tables below, edit a package's `package.json` and `turbo.json` or the root `turbo.json`, then run
+`bun run package-map`, which writes the tables.
 
 ## Folders
 
@@ -139,8 +139,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
 - the word v1 in an identifier or a string of product code outside `migration/`.
 
-Each file a lint rule leaves out is in the lint config, with the reason and the change that removes
-the exception.
+Find each exception to a lint rule, with its reason and the change that removes it, in the lint
+config for a whole file, or in a disable comment above a single line.
 
 `bun run check:name-leaks` refuses the folder name of a feature package in the `src/` of a core
 package.
