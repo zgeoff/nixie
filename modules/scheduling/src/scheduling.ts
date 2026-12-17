@@ -11,12 +11,18 @@ import type { DueHandler, SchedulingTables, Timers } from './types.ts';
 export interface SchedulingOptions {
   // One handler per topic. A timer whose topic has no handler stays pending and is never tried.
   readonly handlers: Readonly<Record<string, DueHandler>>;
+
+  // How often to look for due timers when no commit and no due time woke the worker first.
   readonly everyMs?: number;
 }
+
+const DEFAULT_EVERY_MS = 60_000;
+const BACK_OFF_MS = 1000;
 
 // Each call builds its own kit, so every host installs a fresh scheduling feature.
 export function scheduling(options: SchedulingOptions) {
   const handlers = { ...options.handlers };
+  const everyMs = options.everyMs ?? DEFAULT_EVERY_MS;
 
   for (const topic of Object.keys(handlers)) {
     if (!topicPattern.test(topic)) {
@@ -41,7 +47,9 @@ export function scheduling(options: SchedulingOptions) {
     workers: [
       kit.worker({
         name: 'due-timers',
-        everyMs: options.everyMs ?? 1000,
+        everyMs,
+        backOffMs: Math.min(everyMs, BACK_OFF_MS),
+        wakesOnCommit: true,
         pass: (context) => runDueTimers(context, handlers, deliver),
       }),
     ],

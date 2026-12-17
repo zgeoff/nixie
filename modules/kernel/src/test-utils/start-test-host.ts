@@ -79,8 +79,9 @@ export interface TestHost<Ops extends OperationMap> {
     work: (tx: WriteTx<S>) => Promise<T>,
   ) => Promise<T>;
 
-  // Runs one pass of a worker, such as kernel.due or garden.water, at the clock's time.
-  readonly runWorker: (name: string) => Promise<void>;
+  // Runs one pass of a worker, such as kernel.due or garden.water, at the clock's time, and returns
+  // the next due time the pass gave, or null when it gave none.
+  readonly runWorker: (name: string) => Promise<number | null>;
 
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
   // feature instances to start from nothing held in memory.
@@ -268,7 +269,9 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
         throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
       }
 
-      await loop.pass(shared.clock.now(), new AbortController().signal);
+      const ended = await loop.pass(shared.clock.now(), new AbortController().signal);
+
+      return ended?.nextAtMs ?? null;
     },
     restart: async (features) => {
       handle.restarted = true;
