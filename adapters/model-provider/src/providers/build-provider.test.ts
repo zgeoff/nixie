@@ -78,3 +78,26 @@ test('it offers the model in the settings first, when the list has no such model
   expect(provider.models[0]).toMatchObject({ id: 'orchard-large', contextWindow: 50_000 });
   expect(provider.buildProfile('orchard-large', 'medium')).toStrictEqual(profile);
 });
+
+test('it keeps the window that the settings give a model on the list, and its price', () => {
+  const provider = deploymentProvider({
+    profile: {
+      api: 'anthropic-messages',
+      model: 'claude-haiku-5-5',
+      baseURL: 'https://models.orchard.test',
+      credential: { kind: 'api_key' },
+      effort: 'medium',
+      cacheLifetime: 'short',
+    },
+    contextWindow: 50_000,
+  });
+
+  const offered = provider.models.filter((model) => model.id === 'claude-haiku-5-5');
+
+  expect(offered).toStrictEqual([
+    expect.objectContaining({
+      contextWindow: 50_000,
+      prices: { input: expect.any(Number), output: expect.any(Number) },
+    }),
+  ]);
+});
