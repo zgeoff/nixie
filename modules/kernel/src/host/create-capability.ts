@@ -4,8 +4,7 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
-import { CONNECTED } from '../authoring/connected.ts';
-import { isConnectedAllowed } from '../authoring/is-connected-allowed.ts';
+import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
@@ -31,7 +30,7 @@ export interface CapabilityGrant {
   readonly transport: string | null;
 }
 
-const CONNECTED_TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+const BROUGHT_TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
@@ -41,7 +40,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   const operations = deps.context.operations;
 
   const fixed = grant.reach
-    .filter((name) => name !== CONNECTED)
+    .filter((name) => operations.findBringer(name) === null)
     .map((name) => readInstalled(deps, name));
 
   const issues = collectToolNameIssues(
@@ -66,19 +65,19 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     fixed.map((entry) => buildToolName(entry.name, entry.operation.toolName)),
   );
 
-  // What it may ask of connected features now. One whose tool name is taken, or that no model takes,
+  // What it may ask of the features that one brings now. One whose tool name is taken, or that no model takes,
   // is left out, so nothing from outside stands in for an operation of nixie's.
-  const listConnected = (): readonly InstalledOperation[] => {
+  const listBrought = (by: string): readonly InstalledOperation[] => {
     const taken = new Set(fixedToolNames);
 
-    return operations.listConnected().filter((entry) => {
+    return operations.listBrought(by).filter((entry) => {
       const toolName = buildToolName(entry.name, entry.operation.toolName);
       const folded = toolName.toLowerCase();
 
       if (
         taken.has(folded) ||
-        !CONNECTED_TOOL_NAME.test(toolName) ||
-        !isConnectedAllowed(grant.onlyUses, entry)
+        !BROUGHT_TOOL_NAME.test(toolName) ||
+        !isBroughtAllowed(grant.onlyUses, { ...entry, broughtBy: by })
       ) {
         return false;
       }
@@ -89,22 +88,31 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     });
   };
 
+  const bringers = grant.reach.flatMap((name) => operations.findBringer(name) ?? []);
+
   const listOffered = (): readonly InstalledOperation[] =>
-    grant.reach.flatMap((name) =>
-      name === CONNECTED ? listConnected() : readInstalled(deps, name),
-    );
+    grant.reach.flatMap((name) => {
+      const bringer = operations.findBringer(name);
+
+      return bringer === null ? readInstalled(deps, name) : listBrought(bringer);
+    });
 
   const findOffered = (name: string): InstalledOperation | undefined => {
-    if (name !== CONNECTED && reach.has(name)) {
-      return operations.get(name);
+    const entry = operations.get(name);
+    const by = entry?.broughtBy ?? null;
+
+    if (by === null) {
+      return reach.has(name) ? entry : undefined;
     }
 
-    return reach.has(CONNECTED) ? listConnected().find((entry) => entry.name === name) : undefined;
+    return bringers.includes(by)
+      ? listBrought(by).find((brought) => brought.name === name)
+      : undefined;
   };
 
   // One that has gone can still be asked what an earlier action became.
   const hasGone = (name: string): boolean =>
-    reach.has(CONNECTED) && operations.canConnect(name) && operations.get(name) === undefined;
+    bringers.length > 0 && operations.canBeBrought(name) && operations.get(name) === undefined;
 
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
     if (findOffered(name) === undefined && !hasGone(name)) {

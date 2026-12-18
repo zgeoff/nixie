@@ -42,7 +42,6 @@ export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatu
 }
 
 const RESERVED_NAMES: ReadonlySet<string> = new Set([
-  'connected',
   'events',
   'kernel',
   'sqlite',
@@ -180,7 +179,7 @@ function findOperationIssue(
       outside: null,
       kernelImpact: null,
       storesResult: true,
-      isConnected: false,
+      broughtBy: null,
     });
   }
 

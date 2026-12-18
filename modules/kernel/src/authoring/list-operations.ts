@@ -12,12 +12,14 @@ export interface InstalledOperationFacts {
   readonly content: readonly string[] | null;
 }
 
-// Every operation that a host started with these installs, the kernel's and the services' included.
+// Every operation that a host started with these has now: the kernel's, the services' and those of
+// features that another brings.
 export function listOperations(
   features: readonly AnyFeature[],
   services: readonly Service[] = [],
 ): readonly InstalledOperationFacts[] {
-  const owners = [...services.flatMap((service) => service.owner ?? []), ...features];
+  const brought = features.flatMap((feature) => feature.features?.() ?? []);
+  const owners = [...services.flatMap((service) => service.owner ?? []), ...features, ...brought];
 
   return [
     ...owners.flatMap((owner) =>

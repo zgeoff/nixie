@@ -89,7 +89,7 @@ test('it shows a tool by its own name everywhere, and never the row it comes und
   };
 
   const plumbing = Object.entries(shown).flatMap(([place, value]) =>
-    /mcp[._]tools|connected/u.test(JSON.stringify(value)) ? [place] : [],
+    /what mcp brings|mcp[._]tools/u.test(JSON.stringify(value)) ? [place] : [],
   );
 
   expect({
@@ -108,7 +108,7 @@ test('it shows a tool by its own name everywhere, and never the row it comes und
     ),
   }).toStrictEqual({
     plumbing: [],
-    tools: ['bench_start', 'garden_soil', 'garden_dig', 'kernel_activity'],
+    tools: ['bench_start', 'kernel_activity', 'garden_soil', 'garden_dig'],
     schema: BED,
     served: ['soil {"bed":"north"}', 'dig {"bed":"north"}'],
     wrong: expect.stringContaining('The input was refused: input.bed '),
@@ -141,7 +141,7 @@ test('it holds one tool, and every tool of a server, to a rule', async () => {
   await ctx.addRule({ name: 'no digging', ruling: 'deny', effects: ['garden.dig'] });
   await ctx.addRule({ name: 'not the shed', ruling: 'deny', effects: ['shed.*'] });
 
-  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['what mcp brings']);
 
   const results = await Promise.all(
     ['garden.soil', 'garden.dig', 'shed.soil'].map((name) =>
@@ -180,7 +180,7 @@ test('it gives a task only the tools it was given, and passes that to what the t
     calls: ctx.calls,
   }).toStrictEqual({
     heard: 'You have no tool named garden_dig.',
-    tools: new Set(['bench_start garden_soil garden_water kernel_activity']),
+    tools: new Set(['bench_start kernel_activity garden_soil garden_water']),
     calls: [],
   });
 });
@@ -190,7 +190,7 @@ test('it calls an approval stale when the tool changed, and runs nothing once it
 
   await ctx.list([DIG]);
 
-  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['what mcp brings']);
 
   await assistant.actUnchecked('garden.dig', { bed: 'north' });
 
@@ -422,7 +422,7 @@ test('it drops an approval given in a pause when the server is gone as nixie goe
 
   await ctx.list([DIG]);
 
-  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['what mcp brings']);
 
   await assistant.actUnchecked('garden.dig', { bed: 'north' });
 
@@ -523,8 +523,8 @@ test('it narrows a task to one server by the name of the server', async () => {
 
   expect(ctx.specs[0]?.map((tool) => tool.name)).toStrictEqual([
     'bench_start',
-    'shed_soil',
     'kernel_activity',
+    'shed_soil',
   ]);
 });
 

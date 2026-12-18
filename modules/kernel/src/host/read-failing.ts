@@ -1,7 +1,7 @@
 import type { KernelContext } from '../kernel-parts.ts';
 import type { FailingWorker } from '../types.ts';
 
-// What keeps failing: each worker whose last round did, and each connected feature or operation that
+// What keeps failing: each worker whose last round did, and each brought feature or operation that
 // nixie can't use, which nobody would otherwise hear of.
 export function readFailing(context: KernelContext): readonly FailingWorker[] {
   return [

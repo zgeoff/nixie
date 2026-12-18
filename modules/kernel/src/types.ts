@@ -537,9 +537,20 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   // What this feature uses of each service the distribution turns on. Start refuses a use whose
   // service is not in the plan.
   readonly uses: readonly ServiceUse<string, S>[];
+
+  // The features it brings now, which come and go while nixie runs, or null for one that brings none.
+  readonly features: (() => readonly AnyFeature[]) | null;
+
+  // Who may use what it brings, by the names the capabilities table uses.
+  readonly usableBy: readonly string[];
 }
 
 export type AnyFeature = Feature;
+
+// A feature that brings others says who may use them, because the table can't name what isn't there yet.
+export type Brings =
+  | { readonly features: () => readonly AnyFeature[]; readonly usableBy: readonly string[] }
+  | { readonly features?: undefined; readonly usableBy?: undefined };
 
 export interface FeatureParts<S extends Scope, Ops> {
   readonly operations: Ops;
@@ -567,7 +578,7 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly worker: (worker: Worker<S>) => Worker<S>;
 
   readonly feature: <const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation>>>(
-    parts: FeatureParts<S, Ops>,
+    parts: FeatureParts<S, Ops> & Brings,
   ) => Feature<S, Ops>;
   readonly port: <Args extends readonly unknown[], R>(
     impl: (tx: WriteTx<S>, ...args: Args) => Promise<R | Declined<R>>,

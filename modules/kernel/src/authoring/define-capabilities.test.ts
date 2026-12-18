@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { defineCapabilities } from './define-capabilities.ts';
+import type { BroughtReach } from './to-brought-reach.ts';
 
 interface PondOperations {
   readonly 'pond.feed': object;
@@ -19,7 +21,7 @@ test('it lists what each caller may ask for, in the order of the rows', () => {
   const capabilities = setupTest();
   const tasks = capabilities.for('tasks');
 
-  expectTypeOf(tasks).toEqualTypeOf<readonly 'pond.feed'[]>();
+  expectTypeOf(tasks).toEqualTypeOf<readonly ('pond.feed' | BroughtReach)[]>();
 
   expect([capabilities.for('you'), tasks, capabilities.forKind('sign-in')]).toStrictEqual([
     ['pond.feed', 'pond.drain'],
@@ -57,14 +59,23 @@ test('it types a row for every installed operation, and no row for any other', (
   ).toStrictEqual(['pond.open']);
 });
 
-test('it takes one row for whatever a connected feature can do', () => {
-  const capabilities = defineCapabilities<Pick<PondOperations, 'pond.feed'>>()({
-    'pond.feed': ['you'],
-    'connected.*': ['you', 'tasks'],
+test('it gives what a feature brings to those the feature names, with no row for it', () => {
+  const kit = defineFeature<object>()({ name: 'market', subjects: {}, migrations: [] });
+  const market = kit.feature({ operations: {}, features: () => [], usableBy: ['you', 'tasks'] });
+
+  const capabilities = defineCapabilities<Pick<PondOperations, 'pond.feed'>>([market])({
+    'pond.feed': ['you', 'sign-in'],
   });
 
-  expect([capabilities.for('you'), capabilities.forKind('tasks')]).toStrictEqual([
-    ['pond.feed', 'connected.*'],
-    ['connected.*'],
+  expect([
+    capabilities.for('you'),
+    capabilities.forKind('tasks'),
+    capabilities.for('sign-in'),
+    capabilities.rows,
+  ]).toStrictEqual([
+    ['pond.feed', 'what market brings'],
+    ['what market brings'],
+    ['pond.feed'],
+    ['pond.feed'],
   ]);
 });

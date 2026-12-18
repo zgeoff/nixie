@@ -40,7 +40,7 @@ export interface KernelOpening {
   readonly scrubText: (text: string) => string;
   readonly outbox: Outbox;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
-  readonly connected: (() => readonly AnyFeature[]) | null;
+  readonly bringers: readonly AnyFeature[];
   readonly inputChecks: KernelContext['inputChecks'];
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
@@ -65,7 +65,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
 
   const operations = createInstalledOperations({
     fixed,
-    connected: opening.connected,
+    bringers: opening.bringers,
     owners,
   });
 
@@ -187,7 +187,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       outside: entry.outside,
       kernelImpact: entry.impact,
       storesResult: entry.storesResult !== false,
-      isConnected: false,
+      broughtBy: null,
     });
   }
 

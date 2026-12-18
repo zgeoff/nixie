@@ -140,8 +140,9 @@ export interface InstalledOperation {
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
 
-  // Whether a connected feature has it, so it can go while nixie runs.
-  readonly isConnected: boolean;
+  // The feature that brings the one it belongs to, so it can go while nixie runs; null for one that
+  // is there from the start.
+  readonly broughtBy: string | null;
 }
 
 export interface InstalledOperations {
@@ -149,14 +150,17 @@ export interface InstalledOperations {
   readonly get: (name: string) => InstalledOperation | undefined;
   readonly values: () => readonly InstalledOperation[];
 
-  // Those of connected features, in the order they were handed over.
-  readonly listConnected: () => readonly InstalledOperation[];
+  // Those of the features that one feature brings, in the order it lists them.
+  readonly listBrought: (by: string) => readonly InstalledOperation[];
 
   // What was handed over and can't be used, with the reason to tell the user.
   readonly listLeftOut: () => readonly { readonly name: string; readonly reason: string }[];
 
-  // Whether the name could be a connected feature's, now or before it went.
-  readonly canConnect: (name: string) => boolean;
+  // The feature whose brought ones an entry of a reach stands for, or null for an operation's name.
+  readonly findBringer: (name: string) => string | null;
+
+  // Whether the name could be a brought feature's, now or before it went.
+  readonly canBeBrought: (name: string) => boolean;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;

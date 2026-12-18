@@ -82,6 +82,8 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       inMemory: parts.inMemory ?? [],
       workers: parts.workers ?? [],
       uses: Object.values(uses).flatMap((use) => collectUses(use)),
+      features: parts.features ?? null,
+      usableBy: parts.usableBy ?? [],
     }),
     port:
       (impl) =>

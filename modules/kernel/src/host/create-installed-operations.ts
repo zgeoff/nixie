@@ -1,4 +1,5 @@
 import { buildOwner } from '@heynixie/storage';
+import { toBroughtReach } from '../authoring/to-brought-reach.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { FeatureTxScope, InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
 import type { AnyFeature, AnyScope } from '../types.ts';
@@ -8,27 +9,32 @@ export interface InstalledOperationsPlan {
   // Those that never change while nixie runs. The kernel adds its own before anything asks.
   readonly fixed: ReadonlyMap<string, InstalledOperation>;
 
-  // The features connected now, or null when nothing may connect.
-  readonly connected: (() => readonly AnyFeature[]) | null;
+  // The features there from the start, of which some bring others while nixie runs.
+  readonly bringers: readonly AnyFeature[];
 
-  // Every feature and service by name, which no connected one may take. A connected one gets a scope
+  // Every feature and service by name, which no brought one may take. A brought one gets a scope
   // of its own here, and keeps it, because an attempt may still be out when it goes.
   readonly owners: Map<string, FeatureTxScope['owner']>;
 }
 
-// Every operation there is now. Connected features are asked for each time, so one that came with a
+// Every operation there is now. Brought features are asked for each time, so one that came with a
 // commit is there for the next.
 export function createInstalledOperations(plan: InstalledOperationsPlan): InstalledOperations {
-  const taken = new Set([...plan.owners.keys(), 'connected']);
+  const taken = new Set(plan.owners.keys());
 
-  const collectConnected = () => {
+  const collectBrought = () => {
     const operations = new Map<string, InstalledOperation>();
 
     const leftOut: { name: string; reason: string }[] = [];
 
     const seen = new Set<string>();
 
-    for (const feature of plan.connected?.() ?? []) {
+    const brought = plan.bringers.flatMap((bringer) =>
+      (bringer.features?.() ?? []).map((feature) => ({ feature, by: bringer.name })),
+    );
+
+    for (const entry of brought) {
+      const feature = entry.feature;
       const issue = findFeatureIssue(feature, taken, seen);
 
       if (issue !== null) {
@@ -43,7 +49,7 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
       }
 
       for (const [name, operation] of Object.entries(feature.operations)) {
-        if (!isConnectedName(name, feature.name) || !isOperation(operation)) {
+        if (!isBroughtName(name, feature.name) || !isOperation(operation)) {
           leftOut.push({ name, reason: 'its name or its parts are not ones nixie can use' });
           continue;
         }
@@ -56,7 +62,7 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
           outside: null,
           kernelImpact: null,
           storesResult: true,
-          isConnected: true,
+          broughtBy: entry.by,
         });
       }
     }
@@ -65,17 +71,24 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
   };
 
   return {
-    get: (name) => plan.fixed.get(name) ?? collectConnected().operations.get(name),
-    values: () => [...plan.fixed.values(), ...collectConnected().operations.values()],
-    listConnected: () => [...collectConnected().operations.values()],
-    listLeftOut: () => collectConnected().leftOut,
-    canConnect: (name) => plan.connected !== null && !taken.has(name.slice(0, name.indexOf('.'))),
+    get: (name) => plan.fixed.get(name) ?? collectBrought().operations.get(name),
+    values: () => [...plan.fixed.values(), ...collectBrought().operations.values()],
+    listBrought: (by) =>
+      [...collectBrought().operations.values()].filter((entry) => entry.broughtBy === by),
+    listLeftOut: () => collectBrought().leftOut,
+    findBringer: (name) =>
+      plan.bringers.find(
+        (bringer) => bringer.features !== null && toBroughtReach(bringer.name) === name,
+      )?.name ?? null,
+    canBeBrought: (name) =>
+      plan.bringers.some((bringer) => bringer.features !== null) &&
+      !taken.has(name.slice(0, name.indexOf('.'))),
   };
 }
 
 const FEATURE_NAME = /^[a-z][a-z0-9]{0,31}$/u;
 
-// A connected feature has operations and nothing that a start must set up.
+// A brought feature has operations, and nothing that a start must set up or that brings others.
 function findFeatureIssue(
   feature: AnyFeature,
   taken: ReadonlySet<string>,
@@ -90,7 +103,11 @@ function findFeatureIssue(
   }
 
   if (seen.has(feature.name)) {
-    return `another connected feature is named ${feature.name}`;
+    return `another brought feature is named ${feature.name}`;
+  }
+
+  if (feature.features !== null) {
+    return 'a brought feature may not bring others';
   }
 
   const extra = [
@@ -109,7 +126,7 @@ function findFeatureIssue(
 
 const OPERATION_WORD = /^[A-Za-z0-9._-]{1,128}$/u;
 
-function isConnectedName(name: string, feature: string): boolean {
+function isBroughtName(name: string, feature: string): boolean {
   return name.startsWith(`${feature}.`) && OPERATION_WORD.test(name.slice(feature.length + 1));
 }
 

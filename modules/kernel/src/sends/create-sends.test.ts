@@ -78,7 +78,7 @@ async function setupTest() {
         outside: null,
         kernelImpact: null,
         storesResult: true,
-        isConnected: false,
+        broughtBy: null,
       },
     ],
     [
@@ -91,7 +91,7 @@ async function setupTest() {
         outside: null,
         kernelImpact: null,
         storesResult: true,
-        isConnected: false,
+        broughtBy: null,
       },
     ],
   ]);
@@ -133,7 +133,7 @@ async function setupTest() {
       inputChecks: [],
       operations: createInstalledOperations({
         fixed: operations,
-        connected: null,
+        bringers: [],
         owners: new Map(),
       }),
       outbox: () => Promise.reject(new Error('these tests deliver no notice')),

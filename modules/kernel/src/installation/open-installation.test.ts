@@ -2,11 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
 import { KERNEL_OPERATION_NAMES } from '../kernel-ops/build-kernel-operations.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { AnyFeature } from '../types.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
@@ -30,12 +30,10 @@ async function setupTest() {
     startOrchard: async (
       installation: OpenedInstallation<string>,
       rows: readonly string[] = [...KERNEL_OPERATION_NAMES, 'orchard.plant', 'orchard.post'],
-      connected?: () => readonly AnyFeature[],
     ) => {
       const started = await startHost(installation, {
         features: [buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false })],
         capabilities: { rows },
-        ...(connected === undefined ? {} : { connected }),
         policy: allowAll,
         outbox: () => Promise.resolve({ kind: 'delivered' }),
       });
@@ -229,7 +227,18 @@ test('it refuses to start, and changes nothing, when the table lacks an installe
   });
 });
 
-test('it refuses to start when features may connect and the table gives them to nobody', async () => {
+test.each([
+  {
+    title: 'the table was made without it',
+    facts: { callers: ['you'], bringers: [] },
+    detail: 'market brings features, and the capabilities table was made without it',
+  },
+  {
+    title: 'it names a caller that the table does not know',
+    facts: { callers: ['tasks'], bringers: ['market'] },
+    detail: 'market lets you use what it brings, and the capabilities table knows no you',
+  },
+])('it refuses to start with a feature that brings others when $title', async (row) => {
   const ctx = await setupTest();
 
   const installed = await openInstallation(ctx.store, {
@@ -242,11 +251,18 @@ test('it refuses to start when features may connect and the table gives them to 
     throw new Error(installed.detail);
   }
 
-  const started = await ctx.startOrchard(installed, undefined, () => []);
+  const kit = defineFeature<object>()({ name: 'market', subjects: {}, migrations: [] });
+
+  const started = await startHost(installed, {
+    features: [kit.feature({ operations: {}, features: () => [], usableBy: ['you'] })],
+    capabilities: { rows: KERNEL_OPERATION_NAMES, ...row.facts },
+    policy: allowAll,
+    outbox: () => Promise.resolve({ kind: 'delivered' }),
+  });
 
   expect(started).toStrictEqual({
     kind: 'refused',
     reason: 'capabilities',
-    detail: 'the capabilities table has no row for connected.*',
+    detail: row.detail,
   });
 });

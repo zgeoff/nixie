@@ -2,7 +2,6 @@ import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
-import { CONNECTED } from '../authoring/connected.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { readIsAllHeld } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
@@ -37,6 +36,7 @@ import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
+import { findBroughtIssue } from './find-brought-issue.ts';
 import { findRowsIssue } from './find-rows-issue.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
@@ -230,7 +230,7 @@ async function runStart<
     scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
-    connected: conversion ? null : (plan.connected ?? null),
+    bringers: conversion ? [] : plan.features,
     inputChecks: (plan.services ?? []).flatMap((service) => service.checkInput ?? []),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
@@ -359,12 +359,13 @@ async function openStore(
 
   const rowsIssue = findRowsIssue(plan.capabilities?.rows, [
     ...collected.operations.keys(),
-    ...(plan.connected === undefined ? [] : [CONNECTED]),
     ...KERNEL_OPERATION_NAMES,
   ]);
 
-  if (rowsIssue !== null) {
-    return { kind: 'refused', reason: 'capabilities', detail: rowsIssue };
+  const capabilitiesIssue = rowsIssue ?? findBroughtIssue(plan.capabilities, plan.features);
+
+  if (capabilitiesIssue !== null) {
+    return { kind: 'refused', reason: 'capabilities', detail: capabilitiesIssue };
   }
 
   const logged = await openLoggedStore(plan, request, points);

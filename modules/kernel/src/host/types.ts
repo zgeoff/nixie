@@ -1,5 +1,5 @@
-import type { CONNECTED } from '../authoring/connected.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
+import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Answer,
@@ -404,17 +404,25 @@ export interface Deferred<T> {
   readonly get: () => T;
 }
 
+// What start compares with the features: the rows, every caller, and the features it knows to bring
+// others.
+export interface TableFacts {
+  readonly rows: readonly string[];
+  readonly callers?: readonly string[];
+  readonly bringers?: readonly string[];
+}
+
 // What a distribution starts on an opened installation.
 export interface HostSetUp<
   Features extends readonly AnyFeature[],
   Services extends readonly Service[] = readonly Service[],
 > extends Pick<
   HostPlan<Features, Services>,
-  'connected' | 'features' | 'services' | 'policy' | 'resultsKeptMs' | 'scrubText'
+  'features' | 'services' | 'policy' | 'resultsKeptMs' | 'scrubText'
 > {
   // The table defineCapabilities returned. Start refuses when its rows and the installed operations
   // differ, which the types can't see for a service whose operations nobody joined to them.
-  readonly capabilities: { readonly rows: readonly string[] };
+  readonly capabilities: TableFacts;
   readonly outbox: Outbox;
 
   // How long stop waits for a running worker's work before it abandons it. 5 seconds when left out.
@@ -435,12 +443,9 @@ export interface HostPlan<
   // The services this distribution turns on. A feature's use of a service left out refuses start.
   readonly services?: Services;
 
-  // The features connected now, with operations alone. The connected.* row says who may use them.
-  readonly connected?: () => readonly AnyFeature[];
-
   // The table defineCapabilities returned. Start refuses when its rows and the installed operations
   // differ, which the types can't see for a service whose operations nobody joined to them.
-  readonly capabilities?: { readonly rows: readonly string[] };
+  readonly capabilities?: TableFacts;
   readonly policy: Policy;
 
   // 5 seconds when left out.
@@ -505,7 +510,7 @@ export interface Host<Ops extends OperationMap> {
   readonly readHeadSeq: () => Promise<number>;
   readonly capability: <Name extends keyof Ops & string>(
     actor: Actor,
-    reach: readonly (Name | typeof CONNECTED)[],
+    reach: readonly (Name | BroughtReach)[],
     options?: CapabilityOptions,
   ) => Capability<Pick<Ops, Name>>;
   readonly capabilityAllExcept: <Excluded extends keyof Ops & string>(

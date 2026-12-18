@@ -66,9 +66,18 @@ const POLL_MS = 30_000;
 const SEEN = z.object({ watch: z.string(), eventID: z.string() });
 const PLACE = z.object({ cursor: z.string().nullable() });
 
-// A stand-in for MCP. Each server the user connects is a feature of its own.
-// homeThreadID: the thread where the user reads what a server changed.
-export function createMcpFeature(client: McpClient, homeThreadID: string) {
+export interface McpOptions {
+  readonly client: McpClient;
+
+  // The thread where the user reads what a server changed.
+  readonly homeThreadID: string;
+
+  // Who may use the servers, by the names the capabilities table uses.
+  readonly usableBy: readonly string[];
+}
+
+// A stand-in for MCP. Each server the user connects is a feature of its own, which this one brings.
+export function createMcpFeature(options: McpOptions) {
   const kit = defineFeature<McpTables>()({
     name: 'mcp',
     subjects: { server: {}, call: {}, event: {}, watch: {} },
@@ -112,7 +121,7 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
   };
 
   const build = (name: string, tools: readonly ServerTool[]) =>
-    buildServerFeature({ name, tools, client, asks });
+    buildServerFeature({ name, tools, client: options.client, asks });
 
   // Built once for each listing, since the kernel asks on every use.
   const built = new Map<
@@ -145,7 +154,7 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
       tx.db.selectFrom('mcp_places').select('cursor').where('watch', '=', key).executeTakeFirst(),
     );
 
-    const page = await client.pollEvents({
+    const page = await options.client.pollEvents({
       server: watch.server,
       name: watch.event,
       arguments: watch.arguments,
@@ -221,6 +230,8 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
   };
 
   const feature = kit.feature({
+    usableBy: options.usableBy,
+    features: () => [...list.servers].map(([name, tools]) => readServer(name, tools)),
     operations: {
       'mcp.list': kit.operation({
         description: 'Keeps what a server lists.',
@@ -243,7 +254,7 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
           const change = pickChange(list.servers.get(input.server), input.tools);
 
           if (change !== null) {
-            await kit.uses.threads.deliver(tx.wired, homeThreadID, 'toolsChanged', {
+            await kit.uses.threads.deliver(tx.wired, options.homeThreadID, 'toolsChanged', {
               key: tx.newID(),
               value: { server: input.server, ...change },
               copies: [],
@@ -377,12 +388,7 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
     return [...new Map(rules.map((rule) => [JSON.stringify(rule.match), rule.match])).values()];
   };
 
-  return {
-    feature,
-
-    // Each connected server, as a feature of its own.
-    servers: () => [...list.servers].map(([name, tools]) => readServer(name, tools)),
-  };
+  return feature;
 }
 
 const ASKED = z.object({ requestState: z.string() });

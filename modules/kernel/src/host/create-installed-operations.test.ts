@@ -6,23 +6,24 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { AnyFeature } from '../types.ts';
 
 async function setupTest() {
-  // The features connected now, which a test changes as it goes.
-  const connected: AnyFeature[] = [];
+  // The features brought now, which a test changes as it goes.
+  const brought: AnyFeature[] = [];
+  const kit = defineFeature<object>()({ name: 'market', subjects: {}, migrations: [] });
+  const market = kit.feature({ operations: {}, features: () => brought, usableBy: ['you'] });
 
   const testHost = await startTestHost({
-    features: [buildStall('kiosk', ['greet'])],
-    connected: () => connected,
+    features: [buildStall('kiosk', ['greet']), market],
     policy: allowAll,
   });
 
   return {
-    connected,
+    brought,
     testHost,
     capability: testHost.host.capabilityAllExcept({ id: 'owner', label: '' }, []),
   };
 }
 
-test('it offers what a connected feature can do from the moment it comes until it goes', async () => {
+test('it offers what a brought feature can do from the moment it comes until it goes', async () => {
   const ctx = await setupTest();
 
   const names = () =>
@@ -32,13 +33,13 @@ test('it offers what a connected feature can do from the moment it comes until i
 
   const before = names();
 
-  ctx.connected.push(buildStall('stall', ['wave', 'nodYes']));
+  ctx.brought.push(buildStall('stall', ['wave', 'nodYes']));
 
   const during = names();
 
   const acted = await ctx.capability.actUnchecked('stall.wave', {});
 
-  ctx.connected.length = 0;
+  ctx.brought.length = 0;
 
   const gone = await ctx.capability.actUnchecked('stall.wave', {});
 
@@ -54,18 +55,18 @@ test('it offers what a connected feature can do from the moment it comes until i
 test.each([
   ['a feature', 'kiosk', 'kiosk is already the name of a part of nixie'],
   ['the kernel', 'kernel', 'kernel is already the name of a part of nixie'],
-  ['another connected one', 'stall', 'another connected feature is named stall'],
+  ['another brought one', 'stall', 'another brought feature is named stall'],
   [
     'nobody, and can not be a name',
     'My Stall',
     'its name must be up to 32 lowercase letters and digits, starting with a letter',
   ],
 ])(
-  'it leaves out a connected feature with the name of %s, and says why',
+  'it leaves out a brought feature with the name of %s, and says why',
   async (_case, name, why) => {
     const ctx = await setupTest();
 
-    ctx.connected.push(buildStall('stall', ['wave']), buildStall(name, ['bow']));
+    ctx.brought.push(buildStall('stall', ['wave']), buildStall(name, ['bow']));
 
     const health = await ctx.testHost.host.readHealth();
 
@@ -76,12 +77,12 @@ test.each([
   },
 );
 
-test('it leaves out a connected feature that has more than operations', async () => {
+test('it leaves out a brought feature that has more than operations', async () => {
   const ctx = await setupTest();
 
   const kit = defineFeature<object>()({ name: 'stall', subjects: { bell: {} }, migrations: [] });
 
-  ctx.connected.push(kit.feature({ operations: {} }));
+  ctx.brought.push(kit.feature({ operations: {} }));
 
   const health = await ctx.testHost.host.readHealth();
 
@@ -90,17 +91,31 @@ test('it leaves out a connected feature that has more than operations', async ()
   ]);
 });
 
+test('it leaves out a brought feature that brings others', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature<object>()({ name: 'stall', subjects: {}, migrations: [] });
+
+  ctx.brought.push(kit.feature({ operations: {}, features: () => [], usableBy: ['you'] }));
+
+  const health = await ctx.testHost.host.readHealth();
+
+  expect(health.failing.map((entry) => entry.reason)).toStrictEqual([
+    'a brought feature may not bring others',
+  ]);
+});
+
 test('it leaves out an operation whose tool name one of nixie’s own has', async () => {
   const ctx = await setupTest();
 
-  ctx.connected.push(buildStall('stall', ['wave'], 'Kiosk_greet'));
+  ctx.brought.push(buildStall('stall', ['wave'], 'Kiosk_greet'));
 
   expect(ctx.capability.list().map((entry) => entry.operation)).not.toContain('stall.wave');
 });
 
 test('it lets nothing act under the row itself', async () => {
   const ctx = await setupTest();
-  const acted = await ctx.capability.actUnchecked('connected.*', {});
+  const acted = await ctx.capability.actUnchecked('what market brings', {});
 
-  expect(acted).toStrictEqual({ kind: 'unreachable', operation: 'connected.*' });
+  expect(acted).toStrictEqual({ kind: 'unreachable', operation: 'what market brings' });
 });

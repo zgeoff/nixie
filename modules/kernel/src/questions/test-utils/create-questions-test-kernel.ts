@@ -238,7 +238,7 @@ function startKernel(
       }),
     policyTimeoutMs: 1000,
     inputChecks: [],
-    operations: createInstalledOperations({ fixed: new Map(), connected: null, owners: new Map() }),
+    operations: createInstalledOperations({ fixed: new Map(), bringers: [], owners: new Map() }),
     outbox,
     signal: new AbortController().signal,
     grants: createCauseGrants(),

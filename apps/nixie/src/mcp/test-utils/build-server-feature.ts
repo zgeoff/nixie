@@ -20,7 +20,7 @@ export interface ServerOptions {
 const jsonObject = z.record(z.string(), z.json());
 const ANSWER = z.object({ text: field.outsideText() });
 
-// A connected server as a feature: each of its tools is an operation, such as garden.dig.
+// A server as a feature of its own: each of its tools is an operation, such as garden.dig.
 export function buildServerFeature(options: ServerOptions) {
   const kit = defineFeature<object>()({ name: options.name, subjects: {}, migrations: [] });
 

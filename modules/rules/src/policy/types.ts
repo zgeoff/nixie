@@ -23,7 +23,7 @@ export interface RulesPolicyConfig {
   // your actor ID: your own actions never meet the rules
   readonly you: string;
 
-  // Every operation there is now, as listOperations gives them. Asked each time, because a connected
+  // Every operation there is now, as listOperations gives them. Asked each time, because a brought
   // feature comes and goes while nixie runs.
   readonly operations: () => readonly InstalledOperationFacts[];
 

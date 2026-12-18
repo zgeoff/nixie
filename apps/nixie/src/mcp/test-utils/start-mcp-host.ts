@@ -1,5 +1,6 @@
 import type { AnswerBlock, ModelProvider, ToolSpec } from '@heynixie/agent';
-import { listOperations } from '@heynixie/kernel';
+import { defineCapabilities, listOperations } from '@heynixie/kernel';
+import type { OperationsOf } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
@@ -41,7 +42,11 @@ export const ODD: ServerTool = {
   annotations: { readOnlyHint: true },
 };
 
-const REACH = ['bench.start', 'connected.*', 'kernel.activity'] as const;
+type ReachedName =
+  | 'bench.start'
+  | `kernel.${'activity' | 'answer' | 'forget' | 'pause' | 'questions' | 'resume'}`
+  | `mcp.${'list' | 'disconnect' | 'watch'}`
+  | `rules.${'change' | 'list' | 'test'}`;
 
 const ACTORS = [
   { id: 'owner', label: 'you' },
@@ -92,8 +97,10 @@ export async function startMcpHost() {
 
   // Everything that a start of nixie builds afresh.
   const createParts = () => {
-    const mcp = createMcpFeature(
-      {
+    const mcp = createMcpFeature({
+      usableBy: ['you', 'bench'],
+      homeThreadID: 'home',
+      client: {
         callTool: (request) => {
           calls.push(request);
 
@@ -112,8 +119,7 @@ export async function startMcpHost() {
           );
         },
       },
-      'home',
-    );
+    });
 
     const ruling = rules();
 
@@ -123,10 +129,13 @@ export async function startMcpHost() {
         provider,
         takes: { contextWindow: 1000, images: null, canLoadTools: false },
       }),
-      limits: { tools: (chosen) => ({ type: 'connected', in: chosen }) },
+      limits: { tools: (chosen) => ({ type: 'mcp', in: chosen }) },
       onRequest: () => {},
       wordMessage: async (message, threadID) => {
-        const assistant = running.testHost.host.capability({ id: 'assistant', label: '' }, REACH);
+        const assistant = running.testHost.host.capability(
+          { id: 'assistant', label: '' },
+          parts.current.capabilities.for('bench'),
+        );
 
         const findOperation = (name: string) =>
           assistant.list().find((listing) => listing.operation === name) ?? null;
@@ -139,20 +148,34 @@ export async function startMcpHost() {
       },
     });
 
+    const features = [ruling.feature, mcp, bench.feature] as const;
+
+    const capabilities = defineCapabilities<Pick<OperationsOf<typeof features>, ReachedName>>(
+      features,
+    )({
+      'bench.start': ['you', 'bench'],
+      'kernel.activity': ['you', 'bench'],
+      'kernel.answer': ['you'],
+      'kernel.forget': ['you'],
+      'kernel.pause': ['you'],
+      'kernel.questions': ['you'],
+      'kernel.resume': ['you'],
+      'mcp.list': ['you'],
+      'mcp.disconnect': ['you'],
+      'mcp.watch': ['you'],
+      'rules.change': ['you'],
+      'rules.list': ['you'],
+      'rules.test': ['you'],
+    });
+
     const service = threads({
       actorID: 'assistant',
       userID: 'owner',
-      operationsFor: () => REACH,
+      operationsFor: capabilities.forKind,
       exchange: { limit: 4, tells: 'home' },
     });
 
-    return {
-      ruling,
-      bench,
-      service,
-      features: [ruling.feature, mcp.feature, bench.feature] as const,
-      servers: mcp.servers,
-    };
+    return { ruling, bench, service, features, capabilities };
   };
 
   const parts = { current: createParts() };
@@ -160,17 +183,12 @@ export async function startMcpHost() {
   const start = () =>
     startTestHost({
       features: parts.current.features,
-      connected: () => parts.current.servers(),
       services: [parts.current.service],
       actors: ACTORS,
       policy: (wired, input) =>
         parts.current.ruling.policy({
           you: 'owner',
-          operations: () =>
-            listOperations(
-              [...parts.current.features, ...parts.current.servers()],
-              [parts.current.service],
-            ),
+          operations: () => listOperations(parts.current.features, [parts.current.service]),
           readZone: () => 'UTC',
           isFreshTap: () => false,
           widensAccess: 'ask',
@@ -188,22 +206,10 @@ export async function startMcpHost() {
   const running = { testHost: await start() };
 
   const getOwner = () =>
-    running.testHost.host.capability({ id: 'owner', label: 'you' }, [
-      'bench.start',
-      'kernel.activity',
-      'kernel.answer',
-      'kernel.forget',
-      'kernel.pause',
-      'kernel.questions',
-      'kernel.resume',
-      'mcp.list',
-      'connected.*',
-      'mcp.disconnect',
-      'mcp.watch',
-      'rules.change',
-      'rules.list',
-      'rules.test',
-    ]);
+    running.testHost.host.capability(
+      { id: 'owner', label: 'you' },
+      parts.current.capabilities.for('you'),
+    );
 
   const readQuestions = async (state: 'open' | 'answered') => {
     const read = await getOwner().act('kernel.questions', { state });
