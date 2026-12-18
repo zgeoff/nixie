@@ -3,10 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { collectPrinted } from './collect-printed.ts';
+import { parseJournalLine } from './parse-journal-line.ts';
+import type { JournalLine } from './parse-journal-line.ts';
 import type { JournalRetry, JournalStep } from './run-journal-steps.ts';
-import { collectPrinted } from './test-utils/collect-printed.ts';
-import { parseJournalLine } from './test-utils/parse-journal-line.ts';
-import type { JournalLine } from './test-utils/parse-journal-line.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-journal-'));

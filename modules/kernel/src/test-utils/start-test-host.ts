@@ -63,9 +63,6 @@ export interface TestHostOptions<
   // Runs on a restart whose features bring new migrations, before any of them.
   readonly beforeUpgrade?: () => Promise<void>;
 
-  // The core-tier subject types the plan lists, such as agent.thread; none by default.
-  readonly coreSubjects?: HostPlan<readonly AnyFeature[]>['coreSubjects'];
-
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
 
@@ -203,17 +200,13 @@ async function startOnStore<
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
-    outbox: {
-      get: () => (wired, notice) => {
-        shared.notices.push(notice);
+    outbox: (wired, notice) => {
+      shared.notices.push(notice);
 
-        return options.outbox === undefined
-          ? Promise.resolve({ kind: 'delivered' })
-          : options.outbox(wired, notice);
-      },
+      return options.outbox === undefined
+        ? Promise.resolve({ kind: 'delivered' })
+        : options.outbox(wired, notice);
     },
-    coreSubjects: options.coreSubjects ?? [],
-    bind: () => {},
   };
 
   const started = await startKernelHost(plan, {

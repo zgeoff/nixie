@@ -33,7 +33,6 @@ import type {
   Check,
   ChoiceSpec,
   Clock,
-  Deferred,
   Description,
   Destination,
   Edit,
@@ -200,7 +199,7 @@ export interface KernelContext {
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
 

@@ -1,6 +1,6 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../kernel-parts.ts';
 import type { KernelOperations } from '../types.ts';
-import { buildAnswerEntry } from './answer/build-answer-entry.ts';
+import { ANSWER_CONTENT, buildAnswerEntry } from './answer/build-answer-entry.ts';
 import { buildWithdrawEntry } from './answer/build-withdraw-entry.ts';
 import { buildForgetEntry } from './forget/build-forget-entry.ts';
 import { buildPauseEntry } from './holds/build-pause-entry.ts';
@@ -11,21 +11,26 @@ import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
 import { buildResultEntry } from './reads/build-result-entry.ts';
 import { buildStatusEntry } from './reads/build-status-entry.ts';
 
-// Their names, known before the kernel opens. A record, so a name left out doesn't compile.
-const NAMES: Readonly<Record<keyof KernelOperations, true>> = {
-  'kernel.answer': true,
-  'kernel.withdraw': true,
-  'kernel.questions': true,
-  'kernel.activity': true,
-  'kernel.result': true,
-  'kernel.forget': true,
-  'kernel.status': true,
-  'kernel.actors': true,
-  'kernel.pause': true,
-  'kernel.resume': true,
+interface KernelOperationFacts {
+  // The fields that hold free text, or null for none marked.
+  readonly content: readonly string[] | null;
+}
+
+// What is known of each before the kernel opens. A record, so a name left out doesn't compile.
+export const KERNEL_OPERATIONS: Readonly<Record<keyof KernelOperations, KernelOperationFacts>> = {
+  'kernel.answer': { content: ANSWER_CONTENT },
+  'kernel.withdraw': { content: null },
+  'kernel.questions': { content: null },
+  'kernel.activity': { content: null },
+  'kernel.result': { content: null },
+  'kernel.forget': { content: null },
+  'kernel.status': { content: null },
+  'kernel.actors': { content: null },
+  'kernel.pause': { content: null },
+  'kernel.resume': { content: null },
 };
 
-export const KERNEL_OPERATION_NAMES: readonly string[] = Object.keys(NAMES);
+export const KERNEL_OPERATION_NAMES: readonly string[] = Object.keys(KERNEL_OPERATIONS);
 
 // The kernel's own operations, each named kernel.<action>. Start installs every entry it returns.
 export function buildKernelOperations(

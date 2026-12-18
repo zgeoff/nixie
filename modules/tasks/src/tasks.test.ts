@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { DeliveryItem, ReplyItem, RequestEnded, Thread, TurnEnded } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { createDeferred } from '@heynixie/kernel';
@@ -10,7 +9,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { tasks } from './tasks.ts';
@@ -116,7 +115,7 @@ async function setupTest() {
   const firstParts = buildParts();
 
   const firstHost = await startTestHost({
-    coreSubjects: [AGENT_SUBJECTS],
+    services: [buildSubjectsService('threads', ['thread'])],
     features: [firstParts.delegating.feature, firstParts.bench.feature],
     policy,
     startMs: Date.parse('2026-03-02T08:00:00+11:00'),

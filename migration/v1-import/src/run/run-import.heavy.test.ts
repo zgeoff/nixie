@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openLocalKeyRing } from '@heynixie/events';
-import { readInstallation, startHostPlan } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel';
 import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
@@ -92,12 +92,11 @@ async function setupTest() {
 
     const installation = await readInstallation(opened.store);
 
-    const plan = createKernelTestTarget().buildHostPlan(
-      { ...opened.store, close: () => Promise.resolve() },
+    const started = await createKernelTestTarget().startImported(
+      opened.store,
       openLocalKeyRing(new Uint8Array(32).fill(3)),
+      { mode },
     );
-
-    const started = await startHostPlan(plan, { mode });
 
     if (started.kind === 'started') {
       await started.host.stop();

@@ -1,4 +1,4 @@
-import type { Service, WiredRead } from '@heynixie/kernel';
+import type { Listing, Service, ShortIDs, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type {
   ContextSource,
@@ -20,13 +20,22 @@ import { buildStepThread } from './build-step-thread.ts';
 import { AGENT_SERVICE } from './constants.ts';
 import { holdTools } from './hold-tools.ts';
 
+// The thread that reads a message.
+export interface MessageReader {
+  readonly threadID: string;
+
+  // The operation behind a late result, whether or not this thread may run it. null once no
+  // installed feature has it.
+  readonly findOperation: (operation: string) => Listing | null;
+}
+
 // What the model reads and does through, such as the regular tools. It words what only a surface
 // can: IDs and times as a model reads them, outside text fenced, and an action's late result.
 export interface AgentSurface {
   readonly tools: ToolSurfaceFor<ToolHolder>;
 
   // A message with nothing left to read has null text.
-  readonly wordMessage: (message: Message, threadID: string) => Promise<ThreadMessage>;
+  readonly wordMessage: (message: Message, reader: MessageReader) => Promise<ThreadMessage>;
 }
 
 // What one request goes out on.
@@ -45,12 +54,16 @@ export interface ChosenModel<Profile> {
 export interface AgentOptions<Profile> {
   readonly harness: Harness<Profile>;
 
-  // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until the user sets one up.
-  readonly readModel: (feature: string) => Promise<ChosenModel<Profile> | null>;
-  readonly surface: AgentSurface;
+  // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until
+  // the user sets one up.
+  readonly readModel: WiredReadPort<[feature: string], ChosenModel<Profile> | null>;
+  readonly surface: (shortIDs: ShortIDs) => AgentSurface;
 
   // Words for the start of a turn, such as the memories that match what was asked.
   readonly context: readonly ContextSource[];
+
+  // The operations a context source may run. None when left out.
+  readonly contextOperations?: readonly string[];
   readonly zone: string;
   readonly ownerName: string;
   readonly onUpdate?: WriteUpdate;
@@ -85,7 +98,9 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
         return isAttachable(use) ? [use[attachKey]] : [];
       });
 
-      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools'> = {
+      const surface = options.surface(context.shortIDs);
+
+      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'contextActFor'> = {
         system: '',
         context: options.context,
         onUpdate: options.onUpdate ?? (() => {}),
@@ -106,6 +121,21 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
             runs.options.system(runs.binding.enterRead(wired), step.thread.id),
           );
 
+          const actorID = step.capability.actor.id;
+
+          // Made from the cause a step acts under, so a stop of the run stops it too.
+          const contextCapability = context.capability(
+            actorID,
+            options.contextOperations ?? [],
+            step.capability.cause,
+          );
+
+          const reader: MessageReader = {
+            threadID: step.thread.id,
+            findOperation: (operation) =>
+              context.capability(actorID, [operation], []).list()[0] ?? null,
+          };
+
           const ended = await runThreadWork(
             {
               act: () => Promise.reject(new Error('a turn acts only through its thread')),
@@ -118,17 +148,21 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
             },
             {
               ...runtime,
-              tools: options.surface.tools,
-              toolsFor: (useKey) => options.surface.tools(holdTools(step, useKey)),
+              tools: surface.tools,
+              toolsFor: (useKey) => surface.tools(holdTools(step, useKey)),
+              contextActFor: () => (operation, input) =>
+                contextCapability.actUnchecked(operation, input),
               modelFor: async () => {
-                const chosen = await options.readModel(runs.binding.feature);
+                const chosen = await read((wired) =>
+                  options.readModel(wired, runs.binding.feature),
+                );
 
                 return chosen === null ? null : toLoopModel(options.harness, chosen);
               },
             },
             buildStepThread(step, runs.options, {
               system,
-              wordMessage: options.surface.wordMessage,
+              wordMessage: (message) => surface.wordMessage(message, reader),
             }),
           );
 

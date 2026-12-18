@@ -1,4 +1,4 @@
-import type { AnyFeature, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { InstalledOperationFacts, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import { match } from 'ts-pattern';
@@ -39,11 +39,6 @@ import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { RuledAction, StoredRule } from './types.ts';
 
-// The part of a started host the rules read once: every installed operation with its effects.
-export interface InstalledEffects {
-  readonly effects: () => ReadonlyMap<string, readonly string[]>;
-}
-
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 
 const READ_IMPACT = {
@@ -72,33 +67,19 @@ export function rules() {
     migrations: [...items.migrations, buildLapsesMigration()],
   });
 
-  let installed: ReadonlyMap<string, readonly string[]> | null = null;
-
-  let content: ReadonlyMap<string, readonly string[] | null> = new Map();
+  // policy fills this in, and no operation runs on a host without a policy.
+  let installed: ReadonlyMap<string, InstalledOperationFacts> = new Map();
 
   let readZone: (() => string) | null = null;
   let readYouID: (() => string) | null = null;
 
   let placeLists: ReadonlySet<string> = new Set();
 
-  const readKnown = (): ReadonlySet<string> | null => {
-    if (installed === null) {
-      return null;
-    }
+  const readKnown = (): ReadonlySet<string> =>
+    new Set([...installed.values()].flatMap((operation) => operation.effects));
 
-    // an operation that declares effects is known by them alone; a bare one is its own effect
-    return new Set(
-      [...installed].flatMap(([operation, effects]) =>
-        effects.length === 0 ? [operation] : effects,
-      ),
-    );
-  };
-
-  const readEffects = (operation: string): readonly string[] => {
-    const effects = installed?.get(operation) ?? [];
-
-    return effects.length === 0 ? [operation] : effects;
-  };
+  const readEffects = (operation: string): readonly string[] =>
+    installed.get(operation)?.effects ?? [operation];
 
   const readStoredRules = async (
     tx: ReadTx<RulesScope>,
@@ -347,7 +328,7 @@ export function rules() {
           return refuse({ code: 'missing' as const });
         }
 
-        const marked = content.get(input.action.operation);
+        const marked = installed.get(input.action.operation)?.content ?? null;
 
         const action: RuledAction = {
           operation: input.action.operation,
@@ -356,7 +337,7 @@ export function rules() {
           cause: input.action.cause ?? [],
           impact: input.action.impact,
           input: input.action.input,
-          contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
+          contentArgs: marked === null ? 'all' : new Set(marked),
           atMs: tx.nowMs,
           zone: readZone?.() ?? 'UTC',
         };
@@ -364,13 +345,7 @@ export function rules() {
         const condition = toConditionInput(action);
 
         const decide = (inForce: readonly StoredRule[]): RulesRuling =>
-          known === null
-            ? {
-                kind: 'ask',
-                text: 'the rules have not read the installed effects yet',
-                credits: [],
-              }
-            : pickRuling(inForce, action, () => ({ condition }));
+          pickRuling(inForce, action, () => ({ condition }));
 
         const toTested = (ruled: RulesRuling) => ({
           kind: ruled.kind,
@@ -434,10 +409,10 @@ export function rules() {
     readYouID = () => config.you;
 
     placeLists = new Set(Object.keys(config.placeLists ?? {}));
+    installed = new Map(config.operations.map((operation) => [operation.name, operation]));
 
     return kit.policy(async (input, tx) => {
       const stored = input.actor.id === config.you ? [] : await readStoredRules(tx, 'active');
-      const known = readKnown();
 
       const places = await readPlaces(tx.wired, input, config.placeLists ?? {});
 
@@ -445,10 +420,6 @@ export function rules() {
       const condition = toConditionInput(action);
 
       const ruleRuling = (latestAfterMs: number | null) => {
-        if (known === null) {
-          return null;
-        }
-
         const since = collectRulesSince(stored, latestAfterMs);
 
         return pickRuling(since, action, () => ({ condition }));
@@ -464,24 +435,7 @@ export function rules() {
     });
   };
 
-  return {
-    feature,
-    policy,
-
-    // features: every installed feature, for the arguments each operation marks as free text
-    bind: (host: InstalledEffects, features: readonly AnyFeature[]) => {
-      installed = host.effects();
-
-      content = new Map(
-        features.flatMap((installedFeature) =>
-          Object.entries(installedFeature.operations).map(([name, operation]) => [
-            name,
-            operation.content ?? null,
-          ]),
-        ),
-      );
-    },
-  };
+  return { feature, policy };
 }
 
 function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {

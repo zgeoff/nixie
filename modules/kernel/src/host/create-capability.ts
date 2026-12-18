@@ -48,7 +48,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   if (unknownCause !== undefined) {
     throw new Error(
-      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a core package in the host plan's coreSubjects declares each cause type`,
+      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a service declares each cause type`,
     );
   }
 

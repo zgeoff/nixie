@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { SendHeldError } from '../../authoring/send-held-error.ts';
+import { buildSubjectsService } from '../../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { buildPostFeature, buildThreadCause, pickPostRuling } from './build-post-feature.ts';
 import type { GivenAnswer } from './build-post-feature.ts';
@@ -42,7 +43,7 @@ async function setupTest() {
     ],
     startMs: 1_000_000,
     workers: 'running',
-    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
+    services: [buildSubjectsService('agent', ['thread'])],
   });
 
   const user = () => testHost.host.capability({ id: 'owner', label: 'you' }, operations);

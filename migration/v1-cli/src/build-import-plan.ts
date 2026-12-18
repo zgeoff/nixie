@@ -1,10 +1,11 @@
 import {
-  buildNixieFeatures,
-  buildNixieHostPlan,
+  buildIdleNixie,
+  buildNixieSetUp,
   collectNixieOperationEffects,
+  openNixieInstallation,
   openNixieKeyRing,
 } from '@heynixie/nixie';
-import type { NixieHostDeps, NixieHostPlan } from '@heynixie/nixie';
+import type { NixieActors, NixieHostDeps } from '@heynixie/nixie';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -27,7 +28,9 @@ type CarriedJob = Parameters<V1TasksOptions['carryJob']>[0];
 
 interface PlanState {
   zone: string;
-  hostPlan: NixieHostPlan | null;
+
+  // The installation's actors, once the import opened it.
+  actors: NixieActors | null;
 
   // The job the tasks conversion schedules next, which the conversion build's tasks feature reads.
   carriedJob: CarriedJob;
@@ -42,8 +45,8 @@ interface PlanState {
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { zone: 'UTC', hostPlan: null, carriedJob: null, jobIDs: new Map() };
-  const readActors = () => state.hostPlan?.readActors() ?? null;
+  const state: PlanState = { zone: 'UTC', actors: null, carriedJob: null, jobIDs: new Map() };
+  const readActors = () => state.actors;
 
   const target = createKernelTarget({
     openKeyRing: (rootKeyPath) => {
@@ -53,17 +56,27 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     },
     openStore: openTargetStore,
     close: () => Promise.resolve([]),
-    buildHostPlan: (store, keyRing) => {
-      const hostPlan = buildNixieHostPlan(
+    open: async (store, keyRing, importedActors) => {
+      const installation = await openNixieInstallation(
         store,
         keyRing,
+        { mode: 'stage', importedActors },
+        deps,
+      );
+
+      if (installation.kind === 'refused') {
+        return installation;
+      }
+
+      const nixie = buildNixieSetUp(
+        installation,
         { zone: state.zone },
         { clock: deps.clock, ids: deps.ids, readCarriedJob: () => state.carriedJob },
       );
 
-      state.hostPlan = hostPlan;
+      state.actors = nixie.actors;
 
-      return hostPlan.plan;
+      return { kind: 'opened', installation, setUp: nixie.setUp };
     },
   });
 
@@ -72,8 +85,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     buildImporters: (settings) => {
       state.zone = settings.ownerZone ?? 'UTC';
 
-      const nixie = buildNixieFeatures();
-      const assistant = nixie.assistant;
+      const nixie = buildIdleNixie();
 
       return [
         buildStarterRulesImporter(readActors),
@@ -84,9 +96,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Reminders(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Tasks({
-          taskTools: assistant.taskToolNames,
+          taskTools: nixie.taskToolNames,
           ownerZone: settings.ownerZone,
-          toolRenames: collectToolRenames(V1_TOOL_NAMES, assistant.taskTools),
+          toolRenames: collectToolRenames(V1_TOOL_NAMES, nixie.taskTools),
           onJobs: (jobIDs) => {
             state.jobIDs = jobIDs;
           },

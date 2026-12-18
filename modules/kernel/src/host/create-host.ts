@@ -1,6 +1,6 @@
 import { describeError } from '../act/describe-error.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import type { ReadTransaction, Store, SubjectRef } from '../core-tier/types.ts';
+import type { Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
   AnyFeature,
@@ -10,9 +10,9 @@ import type {
   OperationMap,
   RunningService,
   UntypedCapability,
-  WiredRead,
 } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
+import { buildShortIDs } from './build-short-ids.ts';
 import { buildWorkerLoops } from './build-worker-loops.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { createCapability } from './create-capability.ts';
@@ -61,8 +61,7 @@ const HELD_STORE_ERROR =
 export interface CreatedHost<Ops extends OperationMap> {
   readonly host: Host<Ops>;
 
-  // Starts the send worker and the worker loops; start calls it once the plan is bound and the
-  // start sweeps are done, so no feature hook runs before bind.
+  // Starts the send worker and the worker loops; start calls it once the start sweeps are done.
   readonly begin: () => void;
 
   // A capability for work that names its operations as plain text.
@@ -83,7 +82,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   const actorIDs = new Set([...parts.actors.values()].map((actor) => actor.id));
 
-  const causeTypes = collectCauseTypes(plan);
+  const causeTypes = collectCauseTypes(plan.features);
 
   const kitDeps: KitBindingDeps = {
     env: parts.opened.env,
@@ -204,23 +203,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   const host: Host<Ops> = {
     readHeadSeq: () => context.read((ktx) => context.log.readHeadSeq(ktx.tx)),
-    shortIDs: {
-      readShortID: (subject, wired) =>
-        readShortIDsIn(parts, wired, (tx) => context.log.readShortID(tx, subject)),
-      resolve: (shortID, wired) =>
-        readShortIDsIn(parts, wired, async (tx) => {
-          const subject = await context.log.resolveShortID(tx, shortID);
-
-          if (subject === null) {
-            return null;
-          }
-
-          const erased = await context.log.readIsErased(tx, subject);
-
-          return erased ? null : subject;
-        }),
-    },
-    effects: () => new Map([...context.operations].map(([name, entry]) => [name, entry.effects])),
+    shortIDs: buildShortIDs(parts.opened),
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
     capabilityAllExcept: (actor, exclude, options) => {
       const excluded = new Set<string>(exclude);
@@ -366,19 +349,4 @@ async function settleWithin<T>(
   timer.abort();
 
   return settled;
-}
-
-// A short-ID read runs in its own read transaction, or inside the caller's when it passes its handle.
-function readShortIDsIn<T>(
-  parts: HostParts,
-  wired: WiredRead | undefined,
-  read: (tx: ReadTransaction) => Promise<T>,
-): Promise<T> {
-  const context = parts.opened.context;
-
-  if (wired === undefined) {
-    return context.read((ktx) => read(ktx.tx));
-  }
-
-  return read(parts.opened.env.wired.readRead(wired));
 }

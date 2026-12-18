@@ -46,10 +46,8 @@ export interface RetirementRequest {
 }
 
 export interface SkillsOptions {
-  // Reads the assistant's actor ID, which the installation binds after the feature is built. A
-  // change the assistant asks for lands in the assistant's layer, and every other actor's in the
-  // owner's.
-  readonly readAssistantActorID: () => string;
+  // A change this actor asks for lands in the assistant's layer, and every other actor's in the owner's.
+  readonly assistantActorID: string;
 
   // Fences a skill the gate shows, as the tool surface fences text from outside nixie, with the
   // surface's tag and a fresh fence each call.

@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, listOwnerSchemas, startHostPlan } from '@heynixie/kernel';
+import { defineFeature, listOwnerSchemas } from '@heynixie/kernel';
 import type {
   AttemptContext,
   Clock,
   Host,
   OperationsOf,
+  Outbox,
   ProbeResult,
   RetryRule,
 } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -26,6 +28,9 @@ export interface SendHostPlan {
 
   // The service's HTTP client; the process that starts the host passes its own fetch.
   readonly fetch: (url: URL, init: RequestInit) => Promise<Response>;
+
+  // Takes each late notice. Left out, every notice is delivered.
+  readonly outbox?: Outbox;
 }
 
 export interface StartedSendHost {
@@ -81,25 +86,18 @@ export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost
 
   const feature = buildPostFeature(plan);
 
-  const started = await startHostPlan(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [feature],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode },
-  );
+    features: [feature],
+    roles: { owner: 'Owner' },
+    mode,
+    ...(plan.outbox === undefined ? {} : { outbox: plan.outbox }),
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

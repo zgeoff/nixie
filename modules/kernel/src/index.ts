@@ -1,12 +1,7 @@
 export { buildShortID, SHORT_ID_BYTES } from './host/build-short-id.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
-export { startHost, startHostPlan, type StartOptions } from './host/start-host.ts';
-
-export {
-  activateImport,
-  type Activation,
-  type ActivationPlan,
-} from './installation/activate-import.ts';
+export { startHost } from './host/start-host.ts';
+export { activateImport, type Activation } from './installation/activate-import.ts';
 
 export {
   readInstallation,
@@ -16,8 +11,8 @@ export {
 
 export {
   stageImport,
+  type ImportSetUp,
   type StagedImport,
-  type StagePlan,
   type StageRefusal,
 } from './installation/stage-import.ts';
 
@@ -30,6 +25,7 @@ export {
 
 export { defineCapabilities, type Capabilities } from './authoring/define-capabilities.ts';
 export { allowAll } from './authoring/allow-all.ts';
+export { listOperations, type InstalledOperationFacts } from './authoring/list-operations.ts';
 export { RULING_MEANING } from './constants.ts';
 export { RESTORED_REASON } from './holds/constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';

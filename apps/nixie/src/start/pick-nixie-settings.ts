@@ -2,7 +2,7 @@ import { INVALID_SETTING } from '../config/constants.ts';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
-import type { NixiePlanOptions } from './build-nixie-host-plan.ts';
+import type { NixieSetUpOptions } from './build-nixie-set-up.ts';
 
 export interface NixieServeSettings {
   // 0 picks a free port.
@@ -14,7 +14,7 @@ export interface NixieServeSettings {
 
 // The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
 // when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+export interface NixieSettings extends Pick<NixieSetUpOptions, 'ownerName' | 'wakeAfterMs'> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly zone: string;

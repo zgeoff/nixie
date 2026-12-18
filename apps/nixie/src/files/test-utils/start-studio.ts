@@ -3,8 +3,8 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { createStoreStorage, files } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
 import { buildShed } from '@heynixie/files/test-utils';
-import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { buildOwner } from '@heynixie/storage';
@@ -72,44 +72,32 @@ export async function startStudio(options: StudioOptions) {
     giveFiles: keeping.give,
   });
 
-  const started = await startHostPlan(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 31)),
-      clock: options.clock,
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [shed.feature, desk.feature, buildMill()],
-      services: [
-        keeping,
-        threading,
-        sandboxes({ runtime: createFakeRuntime().runtime, onFailure: () => {} }),
-      ],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [
-        { role: YOU.id, label: YOU.label },
-        { role: ASSISTANT.id, label: ASSISTANT.label },
-      ],
-      outbox: { get: () => threading.outbox },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 31)),
+    clock: options.clock,
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    {
-      mode: isNew ? 'install' : 'start',
-      stopTimeoutMs: 1000,
-      ...(isNew
-        ? {
-            importedActors: [
-              { role: YOU.id, ...YOU },
-              { role: ASSISTANT.id, ...ASSISTANT },
-            ],
-          }
-        : {}),
-    },
-  );
+    features: [shed.feature, desk.feature, buildMill()],
+    services: [
+      keeping,
+      threading,
+      sandboxes({ runtime: createFakeRuntime().runtime, onFailure: () => {} }),
+    ],
+    roles: { [YOU.id]: YOU.label, [ASSISTANT.id]: ASSISTANT.label },
+    outbox: threading.outbox,
+    mode: isNew ? 'install' : 'start',
+    stopTimeoutMs: 1000,
+    ...(isNew
+      ? {
+          importedActors: [
+            { role: YOU.id, ...YOU },
+            { role: ASSISTANT.id, ...ASSISTANT },
+          ],
+        }
+      : {}),
+  });
 
   invariant(started.kind === 'started', `the studio did not start: ${JSON.stringify(started)}`);
 

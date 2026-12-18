@@ -1,12 +1,12 @@
 import type { Store } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
 import { parsePlainData } from '../act/parse-plain-data.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { AnyFeature, HostPlan } from '../types.ts';
+import { installationKey } from './installation-key.ts';
+import type { OpenedInstallation } from './open-installation.ts';
 import { isImportSummary } from './read-installation.ts';
 import type { ImportSummary } from './read-installation.ts';
 import type { InstallationRefusal } from './types.ts';
-
-export type ActivationPlan = Pick<HostPlan<readonly AnyFeature[]>, 'store' | 'clock' | 'actors'>;
 
 export type Activation =
   | { readonly kind: 'activated'; readonly installationID: string }
@@ -19,19 +19,20 @@ export interface ActivationPoints {
 
 // The last step of an import, or of an install that stages first, in one commit: marks the staged
 // installation active and keeps the summary as given, or none for an install. Refuses unless the
-// store is staged and holds an actor for every declared role, so the first start mints none.
+// store is staged.
 export function activateImport(
-  plan: ActivationPlan,
+  installation: OpenedInstallation<string>,
   summary: ImportSummary | null,
 ): Promise<Activation> {
-  return activateImportAt(plan, summary, {});
+  return activateImportAt(installation, summary, {});
 }
 
 export function activateImportAt(
-  plan: ActivationPlan,
+  installation: OpenedInstallation<string>,
   summary: ImportSummary | null,
   points: ActivationPoints,
 ): Promise<Activation> {
+  const held = installation[installationKey];
   const plain = summary === null ? null : parsePlainData(summary);
 
   if (plain !== null && (plain.kind === 'invalid' || !isImportSummary(plain.input))) {
@@ -42,32 +43,20 @@ export function activateImportAt(
     });
   }
 
-  return withActivation(plan.store, async (db) => {
+  return withActivation(held.store, async (db) => {
     const row = await db.selectFrom('kernel_installation').selectAll().executeTakeFirst();
 
-    if (row === undefined) {
-      return refuse('not-staged', 'no import staged this store');
-    }
+    invariant(row !== undefined, 'an opened installation has a row');
 
     if (row.state === 'active') {
       return refuse('not-staged', 'the import is activated; start the installation instead');
-    }
-
-    const stored = await db.selectFrom('kernel_actors').select('role').execute();
-
-    const roles = new Set(stored.map((actor) => actor.role));
-
-    const missing = plan.actors.find((role) => !roles.has(role.role));
-
-    if (missing !== undefined) {
-      return refuse('actors', `stage an actor for the role ${missing.role} before activating`);
     }
 
     await db
       .updateTable('kernel_installation')
       .set({
         state: 'active',
-        activated_at_ms: plan.clock.now(),
+        activated_at_ms: held.clock.now(),
         summary: plain === null ? null : JSON.stringify(plain.input),
       })
       .execute();

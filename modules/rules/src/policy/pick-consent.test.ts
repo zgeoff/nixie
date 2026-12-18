@@ -11,6 +11,9 @@ import type { ConsentConfig, ConsentFacts } from './pick-consent.ts';
 
 function setupTest() {
   return {
+    refuseAsk: () => {
+      throw new Error('the rules were asked');
+    },
     pick: (facts: ConsentFacts, overrides: Partial<ConsentConfig> = {}) =>
       pickConsent(
         {
@@ -33,7 +36,7 @@ test('it allows your own action that widens nothing, without asking the rules', 
   const input = buildMockPolicyInput({ actor: { id: 'owner', label: 'you' } });
 
   expect(
-    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: () => null }),
+    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: ctx.refuseAsk }),
   ).toStrictEqual({ kind: 'allow', reason: { text: 'you acted', credits: [] } });
 });
 
@@ -49,7 +52,7 @@ test.each([
   });
 
   const ruling = ctx.pick(
-    { input, isTapped, isAnswerTapped: false, ruleRuling: () => null },
+    { input, isTapped, isAnswerTapped: false, ruleRuling: ctx.refuseAsk },
     { presence },
   );
 
@@ -65,7 +68,7 @@ test('it refuses your own untapped widening, naming presence in the detail', () 
   });
 
   expect(
-    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: () => null }),
+    ctx.pick({ input, isTapped: false, isAnswerTapped: false, ruleRuling: ctx.refuseAsk }),
   ).toStrictEqual({
     kind: 'deny',
     reason: {
@@ -119,23 +122,6 @@ test('it leaves a widening of the assistant to the rules when the config says so
   expect(ruling.kind).toBe('allow');
 });
 
-test('it asks about every action of the assistant until the rules read the installed effects', () => {
-  const ctx = setupTest();
-
-  expect(
-    ctx.pick({
-      input: buildMockPolicyInput(),
-      isTapped: false,
-      isAnswerTapped: false,
-      ruleRuling: () => null,
-    }),
-  ).toStrictEqual({
-    kind: 'ask',
-    reason: { text: 'the rules have not read the installed effects yet', credits: [] },
-    expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
-  });
-});
-
 test.each(['allow', 'ask', 'deny'] as const)(
   'it gives the %s of the rules to an action of the assistant, crediting each rule version',
   (kind) => {
@@ -170,7 +156,7 @@ test.each([
     impact: { changesData: true, undoable: false, destinations: [], widensAccess: true },
   });
 
-  const ruling = ctx.pick({ input, isTapped: false, isAnswerTapped, ruleRuling: () => null });
+  const ruling = ctx.pick({ input, isTapped: false, isAnswerTapped, ruleRuling: ctx.refuseAsk });
 
   expect(ruling.kind).toBe(kind);
 });

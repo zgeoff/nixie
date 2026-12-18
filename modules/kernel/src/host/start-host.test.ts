@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { buildSubjectsService } from '../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { Policy, PolicyInput } from '../types.ts';
 
@@ -78,7 +79,7 @@ async function setupTest(policy: Policy = allowAll) {
   const testHost = await startTestHost({
     features: [garden],
     policy,
-    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
+    services: [buildSubjectsService('agent', ['thread'])],
   });
 
   return {
@@ -269,7 +270,7 @@ test('#act gives prepare the actor and the cause of the action', async () => {
   expect(ctx.preparedFor).toStrictEqual([{ actor: { id: 'owner', label: 'Owner' }, cause }]);
 });
 
-test('#capability acts for a cause whose type a core package declares, such as a thread of the agent', async () => {
+test('#capability acts for a cause whose type a service declares, such as a thread of the agent', async () => {
   const ctx = await setupTest();
 
   const capability = ctx.capability(undefined, {
@@ -283,8 +284,8 @@ test('#capability acts for a cause whose type a core package declares, such as a
 
 test.each([
   { cause: 'chores.task', why: 'a feature the plan leaves out' },
-  { cause: 'agnt.thread', why: 'a misspelt core namespace' },
-  { cause: 'agent.thred', why: 'a misspelt core subject' },
+  { cause: 'agnt.thread', why: 'a misspelt service' },
+  { cause: 'agent.thred', why: 'a misspelt subject of a service' },
 ])('#capability refuses a cause of type $cause, from $why', async (row) => {
   const ctx = await setupTest();
 

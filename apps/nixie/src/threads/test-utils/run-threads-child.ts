@@ -3,8 +3,8 @@
 // kept once nothing is left to do.
 import { appendFileSync, existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
@@ -82,40 +82,28 @@ const clock: Clock = {
   sleep: (durationMs, signal) => systemClock.sleep(durationMs / speed, signal),
 };
 
-const actor: { id: string } = { id: '' };
-
 const service = threads({
-  get actorID() {
-    return actor.id;
-  },
+  actorID: 'assistant',
   userID: 'user',
   operationsFor: (kind) =>
     kind === 'crew' ? ['crew.spawn', 'crew.note', 'crew.end'] : ['yard.dig', 'yard.fetch'],
   exchange: { limit: 20, tells: 'home' },
 });
 
-const started = await startHostPlan(
-  {
-    store,
-    keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 11)),
-    clock,
-    ids: {
-      uuid: () => crypto.randomUUID(),
-      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-    },
-    features: [desk.feature, crew.feature, yard],
-    services: [service],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors: [{ role: 'assistant', label: 'Assistant' }],
-    outbox: { get: () => service.outbox },
-    coreSubjects: [],
-    bind: (host) => {
-      actor.id = host.actors.get('assistant')?.id ?? '';
-    },
+const started = await startInstalledHost(store, {
+  keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 11)),
+  clock,
+  ids: {
+    uuid: () => crypto.randomUUID(),
+    bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
   },
-  { mode: isInstall ? 'install' : 'start' },
-);
+  roles: { assistant: 'Assistant' },
+  importedActors: [{ role: 'assistant', id: 'assistant', label: 'Assistant' }],
+  mode: isInstall ? 'install' : 'start',
+  features: [desk.feature, crew.feature, yard],
+  services: [service],
+  outbox: service.outbox,
+});
 
 invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

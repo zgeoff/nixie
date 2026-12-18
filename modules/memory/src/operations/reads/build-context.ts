@@ -1,7 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
   DEFAULT_TRIGGER_SETTINGS,
   MEMORY_ITEM_TYPE,
@@ -13,22 +13,11 @@ import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput } from '../../inputs/context-input.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
-import {
-  recalledItemOutput,
-  searchFallbackOutput,
-  searchModeOutput,
-} from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
+import { contextOutput } from './context-output.ts';
 import { readHitItems } from './read-hit-items.ts';
 import { readRecalledItem } from './read-recalled-item.ts';
 import { readVisibleItems } from './read-visible-items.ts';
-
-const contextOutput = z.object({
-  pinned: z.array(recalledItemOutput),
-  triggered: z.array(recalledItemOutput),
-  searchMode: searchModeOutput,
-  fallback: searchFallbackOutput.optional(),
-});
 
 type ContextOutput = z.infer<typeof contextOutput>;
 

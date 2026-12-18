@@ -1,19 +1,17 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { toThreadRef } from '@heynixie/agent';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { defineFeature, done, startHostPlan } from '@heynixie/kernel';
+import { defineFeature, done, startHost } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildNixieHostPlan } from '../../start/build-nixie-host-plan.ts';
+import { buildNixieSetUp } from '../../start/build-nixie-set-up.ts';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { makeCapabilityFor } from '../../start/make-capability-for.ts';
+import { openNixieInstallation } from '../../start/open-nixie-installation.ts';
 import { openNixieKeyRing } from '../../start/open-nixie-key-ring.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 
 export interface CallHostPlan {
@@ -80,7 +78,16 @@ export async function startCallHost(plan: CallHostPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const nixie = buildNixieHostPlan(opened.store, key.keyRing, config, {
+  const installation = await openNixieInstallation(
+    opened.store,
+    key.keyRing,
+    { mode: 'start' },
+    DEPS,
+  );
+
+  invariant(installation.kind === 'opened', 'the installation did not open');
+
+  const nixie = buildNixieSetUp(installation, config, {
     ...DEPS,
     model: {
       bootstrap: {
@@ -98,68 +105,31 @@ export async function startCallHost(plan: CallHostPlan) {
     },
   });
 
-  const running = nixie.built.assistant.threading;
-
-  invariant(running !== null, 'the distribution runs its threads on the service');
-
   // The distribution's own threads, whose conversation may also call the probe.
   const threading = threads({
-    get actorID() {
-      return nixie.built.assistant.readActorIDs().assistant;
-    },
-    get userID() {
-      return nixie.built.assistant.readActorIDs().owner;
-    },
+    actorID: nixie.actors.assistant.id,
+    userID: nixie.actors.owner.id,
     operationsFor: (kind) =>
       kind === 'conversation'
-        ? [...running.operationsFor(kind), 'probe.wait']
-        : running.operationsFor(kind),
+        ? [...nixie.capabilities.forKind(kind), 'probe.wait']
+        : nixie.capabilities.forKind(kind),
     exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
+    isRecordSearchable: true,
   });
 
-  const started = await startHostPlan(
-    {
-      ...nixie.plan,
-      services: (nixie.plan.services ?? []).map((service) =>
-        service.key === threading.key ? threading : service,
-      ),
-      outbox: { get: () => threading.outbox },
-      features: [...nixie.plan.features, buildProbeFeature(plan)],
-      bind: (host) => {
-        nixie.plan.bind(host);
+  const [, ...otherServices] = nixie.setUp.services;
 
-        const actors = pickNixieActors(host.actors);
-
-        const installed = new Set(
-          nixie.plan.features.flatMap((feature) => Object.keys(feature.operations)),
-        );
-
-        nixie.built.assistant.bind({
-          capability: host.capability(
-            actors.assistant,
-            [...nixie.built.assistant.reach, 'probe.wait'],
-            {
-              cause: [toThreadRef(CONVERSATION_THREAD_ID)],
-            },
-          ),
-          shortIDs: host.shortIDs,
-          runRead: host.readPorts,
-          readMemoryContext: (input, cause) =>
-            host
-              .capability(actors.assistant, ['memory.context'], { cause })
-              .act('memory.context', input),
-          assistantActorID: actors.assistant.id,
-          ownerActorID: actors.owner.id,
-          capabilityFor: makeCapabilityFor(host, actors.assistant, installed),
-        });
-      },
-    },
-    { mode: 'start' },
-  );
+  const started = await startHost(installation, {
+    ...nixie.setUp,
+    features: [...nixie.setUp.features, buildProbeFeature(plan)],
+    services: [threading, ...otherServices],
+    capabilities: { rows: [...nixie.capabilities.rows, 'probe.wait'] },
+    outbox: threading.outbox,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-  const owner = started.host.capability(pickNixieActors(started.host.actors).owner, [
+  const owner = started.host.capability(nixie.actors.owner, [
     'conversation.post',
     'conversation.read',
     'agent.transcript',

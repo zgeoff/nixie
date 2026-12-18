@@ -20,13 +20,16 @@ const DESCRIPTION = [
   'To list the open questions, use kernel.questions.',
 ].join(' ');
 
+// The free text in an answer, which no rule may read.
+export const ANSWER_CONTENT = ['edits', 'note'] as const;
+
 // Answering opens its own transactions, to resume the held action outside apply's, so it runs as
 // the operation's outside work: the policy judges the answer first, then the answered action twice.
 export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: Operation<KernelScope, Answer, AnswerResult> = {
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.answer,
-    content: ['edits', 'note'],
+    content: ANSWER_CONTENT,
     output: KERNEL_OP_SCHEMAS.answerResult,
     impact: () => ANSWER_ONLY_IMPACT,
     describe: (answer, tx) => describeAnswer(answer, tx),

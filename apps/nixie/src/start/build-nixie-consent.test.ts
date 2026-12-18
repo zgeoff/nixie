@@ -1,13 +1,11 @@
 import { expect, test } from 'bun:test';
-import { SendRefusedError, defineFeature } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature, listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixieConsent } from './build-nixie-consent.ts';
-import { pickNixieActors } from './pick-nixie-actors.ts';
-import type { NixieActors } from './pick-nixie-actors.ts';
 
 async function setupTest() {
   const ruling = rules();
@@ -48,17 +46,19 @@ async function setupTest() {
     },
   });
 
-  let bound: NixieActors | null = null;
+  const actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+  };
+
   const features = [ruling.feature, post] as const;
+  const operations = listOperations(features);
+  const consent = buildNixieConsent({ actors, operations, readZone: () => 'UTC' });
 
   const testHost = await startTestHost({
     features,
-    policy: ruling.policy(
-      buildNixieConsent(
-        () => bound,
-        () => 'UTC',
-      ),
-    ),
+    policy: ruling.policy(consent),
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
@@ -67,12 +67,6 @@ async function setupTest() {
     ],
     startMs: 1_800_000_000_000,
   });
-
-  const actors = pickNixieActors(testHost.host.actors);
-
-  bound = actors;
-
-  ruling.bind(testHost.host, features);
 
   const you = testHost.host.capability(actors.owner, [
     'rules.change',

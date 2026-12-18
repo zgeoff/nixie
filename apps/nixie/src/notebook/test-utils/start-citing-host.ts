@@ -1,12 +1,11 @@
 import { conversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { notebook } from '@heynixie/notebook';
 import { rules } from '@heynixie/rules';
 import { buildNixieReminders } from '../../reminders/build-nixie-reminders.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
-import type { NixieActors } from '../../start/pick-nixie-actors.ts';
-import { buildNixieNotebook } from '../build-nixie-notebook.ts';
 
 export interface CitingHostOptions {
   readonly startMs: number;
@@ -30,19 +29,20 @@ export async function startCitingHost(options: CitingHostOptions) {
     ruling.feature,
     ...wired.features,
     inbox.feature,
-    buildNixieNotebook({ readAssistantActorID: () => 'assistant' }),
+    notebook({ assistantActorID: 'assistant' }),
   ];
 
-  let bound: NixieActors | null = null;
+  const actors = {
+    owner: { id: 'owner', label: 'you' },
+    host: { id: 'host', label: 'the host' },
+  };
+
+  const operations = listOperations(features);
+  const consent = buildNixieConsent({ actors, operations, readZone: () => 'UTC' });
 
   const testHost = await startTestHost({
     features,
-    policy: ruling.policy(
-      buildNixieConsent(
-        () => bound,
-        () => 'UTC',
-      ),
-    ),
+    policy: ruling.policy(consent),
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
@@ -51,10 +51,6 @@ export async function startCitingHost(options: CitingHostOptions) {
     ],
     startMs: options.startMs,
   });
-
-  bound = pickNixieActors(testHost.host.actors);
-
-  ruling.bind(testHost.host, features);
 
   return {
     clock: testHost.clock,

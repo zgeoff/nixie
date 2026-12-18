@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { MemoryProjection } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
-import type { GrantCapability } from '../host/types.ts';
+import type { GrantCapability, ShortIDs } from '../host/types.ts';
 import type { Worker } from '../host/workers/types.ts';
 import type {
   ActionOrigin,
@@ -74,6 +74,9 @@ export interface ServiceContext {
   readonly read: <T>(work: (tx: ReadTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly write: <T>(work: (tx: WriteTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
+
+  // The short ID a model reads for a subject, and back.
+  readonly shortIDs: ShortIDs;
 
   // A capability for an installed actor, made when work starts, never in the service's start.
   readonly capability: GrantCapability;

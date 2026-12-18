@@ -7,6 +7,7 @@ import {
 } from '@heynixie/contract';
 import type { ContractClient } from '@heynixie/contract';
 import { devices, pickSessionID } from '@heynixie/devices';
+import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
 import { createORPCClient } from '@orpc/client';
@@ -15,8 +16,6 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildNixieStarterRules } from '../../rules/build-nixie-starter-rules.ts';
 import { serveNixie } from '../../serve/serve-nixie.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
-import type { NixieActors } from '../../start/pick-nixie-actors.ts';
 import { createHTTPTransport } from '../create-http-transport.ts';
 import { buildSessionPort } from '../sessions/build-session-port.ts';
 import { createScreensFeature } from '../test-utils/create-screens-feature.ts';
@@ -27,12 +26,19 @@ async function setupTest() {
   const device = devices({ sessionKinds: ['app', 'screen'], onSessionEnd: [screens.sessionEnded] });
   const ruling = rules();
   const features = [ruling.feature, device.feature, screens.feature] as const;
-  let bound: NixieActors | null = null;
 
-  const config = buildNixieConsent(
-    () => bound,
-    () => 'UTC',
-  );
+  const actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+    signIn: { id: 'sign-in', label: 'sign-in' },
+  };
+
+  const config = buildNixieConsent({
+    actors,
+    operations: listOperations(features),
+    readZone: () => 'UTC',
+  });
 
   const consent = ruling.policy(config);
 
@@ -49,12 +55,6 @@ async function setupTest() {
   });
 
   const host = testHost.host;
-  const actors = pickNixieActors(host.actors);
-
-  bound = actors;
-
-  ruling.bind(host, features);
-
   const owner = actors.owner;
   const signInActor = actors.signIn;
 

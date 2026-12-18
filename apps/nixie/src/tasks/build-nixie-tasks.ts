@@ -1,17 +1,8 @@
 import type { Deliver } from '@heynixie/agent';
-import { createDeferred } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
 import type { ModelRole, PricedAnswer } from '@heynixie/models';
 import { tasks } from '@heynixie/tasks';
-import type {
-  CarriedJob,
-  MakeCapability,
-  RenderTaskSystem,
-  TaskIDs,
-  TaskTool,
-  Timers,
-  TranscriptEraser,
-} from '@heynixie/tasks';
+import type { CarriedJob, RenderTaskSystem, TaskIDs, TaskTool, Timers } from '@heynixie/tasks';
 
 // The models feature's prices, read for a role inside the caller's transaction.
 export interface NixieTaskPrices {
@@ -34,9 +25,6 @@ export interface NixieTasksOptions {
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
   readonly prices: NixieTaskPrices;
 
-  // Runs each task on the threads and agent services.
-  readonly isOnThreads?: true;
-
   // The ID source the host draws from.
   readonly ids: TaskIDs;
 
@@ -44,33 +32,16 @@ export interface NixieTasksOptions {
   readonly readCarriedJob?: () => CarriedJob | null;
 }
 
-// The tasks feature as the standard distribution wires it: priced by the task role's profile, and
-// with the capability and the loop's runtime that arrive once the host binds and the loop is built.
+// The tasks feature as the standard distribution wires it: each task is a thread of the threads
+// service, priced by the task role's profile.
 export function buildNixieTasks(options: NixieTasksOptions) {
-  const makeCapability = createDeferred<MakeCapability>();
-  const runtime = createDeferred<TranscriptEraser>();
+  const { prices, ...rest } = options;
 
-  const tasked = tasks({
-    ...(options.isOnThreads === undefined ? {} : { isOnThreads: options.isOnThreads }),
-    makeCapability,
-    runtime,
-    deliver: options.deliver,
-    taskTools: options.taskTools,
-    grantableTools: options.grantableTools,
-    system: options.system,
-    timers: options.timers,
-    readZone: options.readZone,
-    readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
-    ids: options.ids,
-    ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
+  return tasks({
+    ...rest,
+    isOnThreads: true,
     priceAnswer: (wired, usage, source, startedAtMs) =>
-      options.prices.priceAnswer(wired, 'task', { usage, source, startedAtMs }),
-    hasPrices: (wired) => options.prices.hasPrices(wired, 'task'),
+      prices.priceAnswer(wired, 'task', { usage, source, startedAtMs }),
+    hasPrices: (wired) => prices.hasPrices(wired, 'task'),
   });
-
-  return {
-    ...tasked,
-    bindCapability: makeCapability.resolve,
-    bindRuntime: runtime.resolve,
-  };
 }

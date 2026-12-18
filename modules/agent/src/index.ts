@@ -1,4 +1,4 @@
-export { AGENT_SUBJECTS, AGENT_THREAD_TYPE } from './constants.ts';
+export { AGENT_THREAD_TYPE } from './constants.ts';
 export { askModel, type ModelAsk } from './ask-model.ts';
 export { collectCauseThreads } from './collect-cause-threads.ts';
 export { findThreadInbox } from './find-thread-inbox.ts';
@@ -25,6 +25,7 @@ export type {
   AgentService,
   AgentSurface,
   ChosenModel,
+  MessageReader,
 } from './loop/service/agent.ts';
 
 export { modelThreads } from './loop/service/model-threads.ts';

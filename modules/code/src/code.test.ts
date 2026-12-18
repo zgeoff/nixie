@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { DeliveryItem } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
 import {
@@ -8,7 +7,7 @@ import {
   seedLostAttachment,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { code } from './code.ts';
@@ -40,7 +39,7 @@ async function setupTest() {
   });
 
   const testHost = await startTestHost({
-    coreSubjects: [AGENT_SUBJECTS],
+    services: [buildSubjectsService('threads', ['thread'])],
     features: [feature],
     actors: [
       { id: 'owner', label: 'Owner' },

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure, SearchResult } from '@heynixie/search';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
@@ -49,26 +49,19 @@ export async function startSearchHost(plan: SearchHostPlan) {
   const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
   const clock = buildQuickClock(stopTimeoutMs);
 
-  const started = await startHostPlan(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock,
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [notebook.feature],
-      services: [searching],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock,
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode, stopTimeoutMs },
-  );
+    features: [notebook.feature],
+    services: [searching],
+    roles: { owner: 'Owner' },
+    mode,
+    stopTimeoutMs,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

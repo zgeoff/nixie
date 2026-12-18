@@ -7,7 +7,6 @@ import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/tes
 import { conversation } from '@heynixie/conversation';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { startHostPlan } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
@@ -133,10 +132,7 @@ function setupTest() {
     // Starts the imported store and forgets one conversation message as its owner.
     forgetMessage: async (messageID: string) => {
       const store = await openImported();
-
-      const started = await startHostPlan(
-        kernel.buildHostPlan({ ...store, close: () => Promise.resolve() }, keyRing),
-      );
+      const started = await kernel.startImported(store, keyRing);
 
       invariant(
         started.kind === 'started',

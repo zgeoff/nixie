@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { readInstallation, startHostPlan } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ConversionSession } from '../extension/types.ts';
@@ -34,7 +34,6 @@ async function setupTest() {
   const garden = createAskingFeature();
   const kernel = createKernelTestTarget({ features: [garden.feature], policy: garden.policy });
   const target = kernel.target;
-  const buildHostPlan = kernel.buildHostPlan;
 
   const options = {
     sourceDir: files.sourceDir,
@@ -60,13 +59,9 @@ async function setupTest() {
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
 
   // Starts the imported store as nixie start does, and stops it at the test's end.
-  const startImported = async (actors?: Parameters<typeof startHostPlan>[1]) => {
+  const startImported = async () => {
     const store = await openImported();
-
-    const started = await startHostPlan(
-      { ...buildHostPlan(store, keyRing), store: { ...store, close: () => Promise.resolve() } },
-      actors,
-    );
+    const started = await kernel.startImported(store, keyRing);
 
     invariant(started.kind === 'started', `the imported store starts: ${JSON.stringify(started)}`);
 
@@ -77,18 +72,14 @@ async function setupTest() {
     return { store, host: started.host };
   };
 
-  return { options, target, buildHostPlan, openImported, startImported, keyRing };
+  return { options, target, startOn: kernel.startImported, openImported, startImported, keyRing };
 }
 
 test('it imports through the kernel, and a start afterwards keeps the imported and generated actor IDs the manifest lists', async () => {
   const ctx = await setupTest();
   const outcome = await runImport(ctx.options, [], ctx.target);
   const store = await ctx.openImported();
-
-  const started = await startHostPlan({
-    ...ctx.buildHostPlan(store, ctx.keyRing),
-    store: { ...store, close: () => Promise.resolve() },
-  });
+  const started = await ctx.startOn(store, ctx.keyRing);
 
   invariant(
     started.kind === 'started' && outcome.kind === 'imported',
@@ -144,13 +135,7 @@ test('it keeps the imported actor IDs across a restart', async () => {
   await runImport(ctx.options, [], ctx.target);
 
   const store = await ctx.openImported();
-
-  const plan = {
-    ...ctx.buildHostPlan(store, ctx.keyRing),
-    store: { ...store, close: () => Promise.resolve() },
-  };
-
-  const first = await startHostPlan(plan);
+  const first = await ctx.startOn(store, ctx.keyRing);
 
   invariant(first.kind === 'started', `the first start refused: ${JSON.stringify(first)}`);
 
@@ -158,7 +143,7 @@ test('it keeps the imported actor IDs across a restart', async () => {
 
   await first.host.stop();
 
-  const second = await startHostPlan(plan);
+  const second = await ctx.startOn(store, ctx.keyRing);
 
   invariant(second.kind === 'started', `the second start refused: ${JSON.stringify(second)}`);
 
@@ -176,13 +161,9 @@ test('it refuses a start that brings an owner ID other than the one the import k
 
   const store = await ctx.openImported();
 
-  const started = await startHostPlan(
-    {
-      ...ctx.buildHostPlan(store, ctx.keyRing),
-      store: { ...store, close: () => Promise.resolve() },
-    },
-    { importedActors: [{ role: 'owner', id: crypto.randomUUID(), label: 'Owner' }] },
-  );
+  const started = await ctx.startOn(store, ctx.keyRing, {
+    importedActors: [{ role: 'owner', id: crypto.randomUUID(), label: 'Owner' }],
+  });
 
   expect(started).toMatchObject({ kind: 'refused', reason: 'actors' });
 });

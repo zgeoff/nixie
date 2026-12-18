@@ -9,14 +9,8 @@ import type { EraseTarget } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import {
-  activateImport,
-  allowAll,
-  readInstallation,
-  stageImport,
-  startHostPlan,
-} from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { activateImport, openInstallation, readInstallation, stageImport } from '@heynixie/kernel';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
@@ -26,7 +20,6 @@ import type { Bed, BedChange, BedRead, GardenTables } from './build-garden.ts';
 
 type RawTables = Record<string, Record<string, unknown>>;
 
-const OWNER_ROLE = { role: 'owner', label: 'Owner' };
 const OWNER_ID = 'owner';
 
 const GARDEN_TABLES = [
@@ -67,17 +60,29 @@ export async function stageGarden() {
   });
 
   const garden = buildGarden();
-  const plan = { store, keyRing, clock, ids, features: [garden.feature], actors: [OWNER_ROLE] };
+  const hostStore = { ...store, close: () => Promise.resolve() };
+  const platform = { keyRing, clock, ids, roles: { owner: 'Owner' } };
 
-  const staged = await stageImport(plan, [{ role: 'owner', id: OWNER_ID, label: 'Owner' }]);
+  const installation = await openInstallation(hostStore, {
+    ...platform,
+    mode: 'stage',
+    importedActors: [{ role: 'owner', id: OWNER_ID, label: 'Owner' }],
+  });
+
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const staged = await stageImport(installation, { features: [garden.feature] });
 
   invariant(staged.kind === 'staged', () => `the store did not stage: ${JSON.stringify(staged)}`);
 
   const startGardenHost = async () => {
-    const installation = await readInstallation(store);
+    const stored = await readInstallation(store);
 
-    if (installation?.state === 'staged') {
-      const activated = await activateImport(plan, { sourceFingerprint: 'garden', manifest: {} });
+    if (stored?.state === 'staged') {
+      const activated = await activateImport(installation, {
+        sourceFingerprint: 'garden',
+        manifest: {},
+      });
 
       invariant(
         activated.kind === 'activated',
@@ -85,19 +90,10 @@ export async function stageGarden() {
       );
     }
 
-    const started = await startHostPlan(
-      {
-        ...plan,
-        store: { ...store, close: () => Promise.resolve() },
-        features: [buildGarden().feature],
-        policy: allowAll,
-        policyTimeoutMs: 5000,
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
-      },
-      { mode: 'start' },
-    );
+    const started = await startInstalledHost(hostStore, {
+      ...platform,
+      features: [buildGarden().feature],
+    });
 
     invariant(
       started.kind === 'started',

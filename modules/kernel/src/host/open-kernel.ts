@@ -20,7 +20,7 @@ import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
-import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import type { Clock, IDSource, Outbox, Policy } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
@@ -37,7 +37,7 @@ export interface KernelOpening {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly scrubText: (text: string) => string;
-  readonly outbox: Deferred<Outbox>;
+  readonly outbox: Outbox;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];
   readonly owners: ActionsEnv['owners'];

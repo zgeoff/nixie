@@ -8,11 +8,10 @@ import type { QuestionID } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
+import { buildIdleNixie } from '../start/build-idle-nixie.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
-import { ASSISTANT_REACH } from './build-nixie-assistant.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface HeldCall {
@@ -866,7 +865,7 @@ test("it lets you read a file that the conversation's code wrote", async () => {
 });
 
 test('it names the operation each task tool runs, under its tool name', () => {
-  const tools = buildNixieFeatures().assistant.taskTools;
+  const tools = buildIdleNixie().taskTools;
 
   expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
     { name: 'reminders_set', operation: 'reminders.set' },
@@ -877,34 +876,12 @@ test('it names the operation each task tool runs, under its tool name', () => {
 });
 
 test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
-  const names = buildNixieFeatures().assistant.taskToolNames;
+  const names = buildIdleNixie().taskToolNames;
 
   expect(names.filter((name) => name.startsWith('code_')).toSorted()).toStrictEqual([
     'code_run',
     'code_send_file',
   ]);
-});
-
-test('it lets the conversation reach every assistant operation in order, the code ones included, when a code runner is set', () => {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
-
-  const features = buildNixieFeatures({
-    zone: () => 'UTC',
-    ids: systemIDs,
-    ownerName: null,
-    model: null,
-    wakeAfterMs: null,
-    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
-    clock: systemClock,
-  });
-
-  expect(features.assistant.reach).toStrictEqual(ASSISTANT_REACH);
-});
-
-test('it keeps the code operations from the conversation, and reaches every other assistant operation in order, with no code runner', () => {
-  expect(buildNixieFeatures().assistant.reach).toStrictEqual(
-    ASSISTANT_REACH.filter((operation) => !operation.startsWith('code.')),
-  );
 });
 
 test('it brings a pinned memory into a conversation turn', async () => {

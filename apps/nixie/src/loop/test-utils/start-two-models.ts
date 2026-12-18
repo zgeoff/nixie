@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CopyLimits, SendOut } from '@heynixie/agent';
 import { createStoreStorage, files } from '@heynixie/files';
-import { defineFeature, startHostPlan } from '@heynixie/kernel';
+import { defineFeature, startHost } from '@heynixie/kernel';
 import { CREDENTIAL_STAND_IN, chatGPTPlan, inProcessHarness } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
@@ -15,9 +15,9 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { buildNixieHostPlan } from '../../start/build-nixie-host-plan.ts';
+import { buildNixieSetUp } from '../../start/build-nixie-set-up.ts';
+import { openNixieInstallation } from '../../start/open-nixie-installation.ts';
 import { openNixieKeyRing } from '../../start/open-nixie-key-ring.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
@@ -108,10 +108,19 @@ export async function startTwoModels(options: TwoModelsOptions) {
   const vault = secrets({ send: network.fetch });
   const web = withKeys(network, vault.keys);
   const holder = buildHolder();
+  const deps = { clock: systemClock, ids: systemIDs };
 
-  const nixie = buildNixieHostPlan(opened.store, key.keyRing, config, {
-    clock: systemClock,
-    ids: systemIDs,
+  const installation = await openNixieInstallation(
+    opened.store,
+    key.keyRing,
+    { mode: 'start' },
+    deps,
+  );
+
+  invariant(installation.kind === 'opened', 'the installation did not open');
+
+  const nixie = buildNixieSetUp(installation, config, {
+    ...deps,
     ...(options.copies === undefined ? {} : { copies: options.copies }),
     model: {
       bootstrap: { profile: CLAUDE, contextWindow: 200_000 },
@@ -138,24 +147,20 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
   const keeping = files({
     storage: createStoreStorage(opened.store),
-    get userID() {
-      return nixie.built.assistant.readActorIDs().owner;
-    },
+    userID: nixie.actors.owner.id,
     threadType: 'threads.thread',
     uploads: [],
   });
 
-  const started = await startHostPlan(
-    {
-      ...nixie.plan,
-      services: [...(nixie.plan.services ?? []), vault, keeping],
-      features: [...nixie.plan.features, holder.feature],
-      bind: (host) => {
-        nixie.plan.bind(host);
-      },
+  const started = await startHost(installation, {
+    ...nixie.setUp,
+    services: [...nixie.setUp.services, vault, keeping],
+    features: [...nixie.setUp.features, holder.feature],
+    capabilities: {
+      rows: [...nixie.capabilities.rows, ...Object.keys(keeping.owner.operations)],
     },
-    { mode: 'start' },
-  );
+    scrubText: vault.scrubText,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
@@ -167,7 +172,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
     await holder.claude.put({ wired }, { value: 'claude-key-leek', label: 'Claude' });
   });
 
-  const you = started.host.capability(pickNixieActors(started.host.actors).owner, [
+  const you = started.host.capability(nixie.actors.owner, [
     'conversation.post',
     'conversation.read',
     'conversation.forget',

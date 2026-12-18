@@ -1,4 +1,4 @@
-export { rules, type InstalledEffects } from './rules.ts';
+export { rules } from './rules.ts';
 export { STARTER_RULES } from './starter-rules.ts';
 export { ruleBodySchema } from './schema/rule-body-schema.ts';
 export { changeInputSchema } from './schema/constants.ts';

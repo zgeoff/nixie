@@ -1,4 +1,10 @@
-import type { Destination, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+import type {
+  Destination,
+  InstalledOperationFacts,
+  PolicyInput,
+  Presence,
+  WiredRead,
+} from '@heynixie/kernel';
 
 export type ReadIsListed = (
   wired: WiredRead,
@@ -16,6 +22,9 @@ interface WidenByRule {
 export interface RulesPolicyConfig {
   // your actor ID: your own actions never meet the rules
   readonly you: string;
+
+  // every installed operation, as listOperations gives them
+  readonly operations: readonly InstalledOperationFacts[];
 
   // the zone a condition's local time reads
   readonly readZone: () => string;

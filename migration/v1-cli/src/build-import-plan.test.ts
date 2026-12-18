@@ -1173,6 +1173,16 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.sign-out',
     'instructions.change',
     'instructions.read',
+    'kernel.activity',
+    'kernel.actors',
+    'kernel.answer',
+    'kernel.forget',
+    'kernel.pause',
+    'kernel.questions',
+    'kernel.result',
+    'kernel.resume',
+    'kernel.status',
+    'kernel.withdraw',
     'memory.context',
     'memory.forget',
     'memory.notices',
@@ -1194,6 +1204,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.limits',
     'tasks.raise-limits',
     'tasks.set-limits',
+    'threads.read',
   ]);
 });
 

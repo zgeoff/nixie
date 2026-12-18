@@ -2,15 +2,16 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { seedLostKeyCheck } from '@heynixie/events/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import { allowAll } from '../authoring/allow-all.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startHostPlan } from '../host/start-host.ts';
-import type { StartOptions } from '../host/start-host.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { ActorRole, AnyFeature, HostPlan } from '../types.ts';
+import { startInstalledHost } from '../test-utils/start-installed-host.ts';
+import type { ActorRole, AnyFeature } from '../types.ts';
+import type { InstallationOptions } from './open-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
+
+type StartOptions = Pick<InstallationOptions<string>, 'mode' | 'importedActors'>;
 
 async function setupTest() {
   const calls = { attempts: 0, probes: 0 };
@@ -23,36 +24,29 @@ async function setupTest() {
   const ids = createTestIDs();
   const closes: string[] = [];
 
-  const buildPlan = (
-    actors: readonly ActorRole[],
-    features: readonly AnyFeature[],
-  ): HostPlan<readonly AnyFeature[]> => ({
-    store: {
-      ...store,
-      close: () => {
-        closes.push('closed');
-
-        return Promise.resolve();
-      },
-    },
-    keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
-    clock,
-    ids,
-    features,
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-    coreSubjects: [],
-    bind: () => {},
-  });
-
   const start = async (
     actors: readonly ActorRole[],
     options: StartOptions,
     features: readonly AnyFeature[] = [orchard],
   ) => {
-    const started = await startHostPlan(buildPlan(actors, features), options);
+    const started = await startInstalledHost(
+      {
+        ...store,
+        close: () => {
+          closes.push('closed');
+
+          return Promise.resolve();
+        },
+      },
+      {
+        keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
+        clock,
+        ids,
+        roles: Object.fromEntries(actors.map((actor) => [actor.role, actor.label])),
+        ...options,
+        features,
+      },
+    );
 
     if (started.kind === 'started') {
       onTestFinished(() => started.host.stop());
@@ -220,39 +214,21 @@ test('#install refuses a store that holds actors but no installation', async () 
   });
 });
 
-test('#install names the cause when a projection cannot rebuild, and leaves no installation', async () => {
+test('#install names the cause when a projection cannot rebuild, and a start that can goes on', async () => {
   const ctx = await setupTest();
 
   const roles = [{ role: 'owner', label: 'Owner' }];
 
   const installed = await ctx.start(roles, { mode: 'install' }, [ctx.brokenOrchard]);
-  const started = await ctx.start(roles, {});
+  const started = await ctx.startOrThrow(roles, {});
 
-  expect({ installed, started }).toStrictEqual({
+  expect({ installed, actors: ctx.readActors(started.actors) }).toStrictEqual({
     installed: {
       kind: 'refused',
       reason: 'projection',
       detail: expect.stringContaining('the trees projection could not reset'),
     },
-    started: {
-      kind: 'refused',
-      reason: 'not-installed',
-      detail: 'the store holds no installation; install it first',
-    },
-  });
-});
-
-test('#install succeeds on a store where an earlier install failed after migrating', async () => {
-  const ctx = await setupTest();
-
-  const roles = [{ role: 'owner', label: 'Owner' }];
-
-  await ctx.start(roles, { mode: 'install' }, [ctx.brokenOrchard]);
-
-  const installed = await ctx.startOrThrow(roles, { mode: 'install' });
-
-  expect(ctx.readActors(installed.actors)).toStrictEqual({
-    owner: { id: expect.any(String), label: 'Owner' },
+    actors: { owner: { id: expect.any(String), label: 'Owner' } },
   });
 });
 

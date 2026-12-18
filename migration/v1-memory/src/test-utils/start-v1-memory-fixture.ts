@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import { startHostPlan } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
@@ -122,16 +121,11 @@ export function startV1MemoryFixture() {
 
       const store = opened.store;
 
-      const plan = {
-        ...kernel.buildHostPlan(
-          { ...store, close: () => Promise.resolve() },
-          openLocalKeyRing(new Uint8Array(32).fill(5)),
-        ),
-        features: buildFeatures(owner),
-        services: [buildSearch()],
-      };
-
-      const started = await startHostPlan(plan);
+      const started = await kernel.startImported(
+        store,
+        openLocalKeyRing(new Uint8Array(32).fill(5)),
+        { features: buildFeatures(owner), services: [buildSearch()] },
+      );
 
       invariant(
         started.kind === 'started',

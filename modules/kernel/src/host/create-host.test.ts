@@ -31,8 +31,8 @@ interface StartOptions {
   // The store's close fails with this reason.
   readonly closeFailure?: string;
 
-  // The plan's bind throws with this reason.
-  readonly bindFailure?: string;
+  // A service's start throws with this reason.
+  readonly serviceFailure?: string;
 }
 
 function setupTest() {
@@ -171,7 +171,7 @@ function setupTest() {
   // Write transactions that have settled, by the mode of the host that ran them.
   const settledWrites = { install: 0, start: 0 };
 
-  // When the plan is bound, beside what a test's own worker records.
+  // When the service starts, beside what a test's own worker records.
   const order: string[] = [];
 
   const start = async (doWork: Work, options: StartOptions = {}) => {
@@ -238,18 +238,24 @@ function setupTest() {
         clock,
         ids,
         features,
+        services: [
+          {
+            key: 'locks',
+            start: () => {
+              order.push('service started');
+
+              if (options.serviceFailure !== undefined) {
+                throw new Error(options.serviceFailure);
+              }
+
+              return {};
+            },
+          },
+        ],
         policy: options.policy ?? allowAll,
         policyTimeoutMs: 5000,
         actors: [{ role: 'owner', label: 'Owner' }],
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {
-          order.push('bound');
-
-          if (options.bindFailure !== undefined) {
-            throw new Error(options.bindFailure);
-          }
-        },
+        outbox: () => Promise.resolve({ kind: 'delivered' }),
       };
 
       const planned = options.policy === null ? Object.assign(plan, { policy: null }) : plan;
@@ -875,7 +881,7 @@ test('#stop returns within twice the stop timeout while an impact holds the stor
   });
 });
 
-test('#start binds the plan before the first worker does its work', async () => {
+test('#start starts each service before the first worker does its work', async () => {
   const ctx = setupTest();
 
   await ctx.start(() => {
@@ -886,13 +892,13 @@ test('#start binds the plan before the first worker does its work', async () => 
 
   await waitFor(() => ctx.order.includes('work'));
 
-  expect(ctx.order).toStrictEqual(['bound', 'work']);
+  expect(ctx.order).toStrictEqual(['service started', 'work']);
 });
 
-test('#start closes the store and releases each feature when the plan cannot bind, so a later start works', async () => {
+test('#start closes the store and releases each feature when a service cannot start, so a later start works', async () => {
   const ctx = setupTest();
 
-  await Promise.allSettled([ctx.start(async () => {}, { bindFailure: 'the gate is locked' })]);
+  await Promise.allSettled([ctx.start(async () => {}, { serviceFailure: 'the gate is locked' })]);
 
   const again = await ctx.start(async () => {});
   const count = await again.readWeedingCount();

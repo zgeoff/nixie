@@ -129,7 +129,7 @@ async function setupTest() {
       policyTimeoutMs: 1000,
       inputChecks: [],
       operations,
-      outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
+      outbox: () => Promise.reject(new Error('these tests deliver no notice')),
       signal: stopping.signal,
       grants: createCauseGrants(),
       allHeld: { isHeld: false },

@@ -171,7 +171,7 @@ export interface Step<S extends Scope = AnyScope> {
 
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing.
-  readonly capability: Pick<UntypedCapability, 'list' | 'onlyUses' | 'cause'>;
+  readonly capability: Pick<UntypedCapability, 'actor' | 'list' | 'onlyUses' | 'cause'>;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;

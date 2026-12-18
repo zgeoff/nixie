@@ -1,7 +1,7 @@
 import { openEventLog } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import type { Actor, HostPlan, ImportedActor, StartMode, StartResult } from '../types.ts';
+import type { Actor, HostPlan, ImportedActor, StartResult } from '../types.ts';
 import { installationKey } from './installation-key.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { resolveInstallation } from './resolve-installation.ts';
@@ -13,7 +13,11 @@ export interface InstallationOptions<Role extends string> extends Pick<
   // Each actor the distribution acts as, with its label. A start keeps the ID of each one the store
   // has, and gives a new one an ID.
   readonly roles: Readonly<Record<Role, string>>;
-  readonly mode?: StartMode;
+
+  // start by default, which refuses a store with no installation. install makes one on an empty store.
+  // stage makes one that only an import may write to, until activateImport. A host started on it
+  // runs no worker, no send and no operation that declares one.
+  readonly mode?: 'start' | 'install' | 'stage';
 
   // Actors to keep with these IDs, such as an import's.
   readonly importedActors?: readonly ImportedActor[];
@@ -33,7 +37,7 @@ export interface OpenedInstallation<Role extends string> {
 export type InstallationRefused = Extract<StartResult<never>, { kind: 'refused' }>;
 
 // The installation and its actors, before any feature is built, so a feature can take an actor's ID
-// as a plain value. Then pass it to startHost. A refusal leaves the store open.
+// as a plain value. Then pass it to startHost, or to stageImport for an import. A refusal leaves the store open.
 export async function openInstallation<const Role extends string>(
   store: HostPlan<readonly []>['store'],
   options: InstallationOptions<Role>,
@@ -119,7 +123,7 @@ export async function openInstallation<const Role extends string>(
       roles,
 
       // After an install the installation is there, so the host starts on it.
-      mode: options.mode === 'conversion' ? 'conversion' : 'start',
+      mode: options.mode === 'stage' ? 'conversion' : 'start',
       beforeUpgrade,
     },
   };

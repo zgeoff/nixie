@@ -1,9 +1,12 @@
 import { listOwnerSchemas } from '@heynixie/kernel';
 import type { OwnerSchema } from '@heynixie/storage';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
+import { buildIdleNixie } from '../start/build-idle-nixie.ts';
 
 export function listNixieOwners(): readonly OwnerSchema[] {
-  const built = buildNixieFeatures();
+  const built = buildIdleNixie();
 
-  return listOwnerSchemas([...built.owners, ...built.features]);
+  return listOwnerSchemas([
+    ...built.services.flatMap((service) => service.owner ?? []),
+    ...built.features,
+  ]);
 }

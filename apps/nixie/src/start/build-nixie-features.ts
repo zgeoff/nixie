@@ -1,16 +1,17 @@
 import type { Harness, SendOut } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
-import type { WiredRead } from '@heynixie/kernel';
+import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { PlanLogin } from '@heynixie/models';
 import { rules } from '@heynixie/rules';
+import { search } from '@heynixie/search';
+import type { Encoder } from '@heynixie/search';
+import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
-import { systemClock } from '@zgeoff/std';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
-import { systemIDs } from './system-ids.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
 // chooses another, and how a profile becomes a provider.
@@ -32,23 +33,18 @@ export interface NixieFeatureOptions extends Omit<
 > {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
+
+  // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
+  // install and import need.
+  readonly encoder?: Encoder;
 }
 
-// With no model, no turn runs, and every feature's tables and operations are still there.
-const NO_MODEL: NixieFeatureOptions = {
-  zone: () => 'UTC',
-  ids: systemIDs,
-  ownerName: null,
-  model: null,
-  wakeAfterMs: null,
-  codeRunner: null,
-  clock: systemClock,
-};
+export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
-// The features the standard distribution installs, built fresh for each host. Start and the
-// migration snapshot both read this list, so revisions.txt names every migration a start applies.
-export function buildNixieFeatures(given?: NixieFeatureOptions) {
-  const options = given ?? NO_MODEL;
+export type NixieOperations = OperationsOf<NixieFeatures['features'], NixieFeatures['services']>;
+
+// The features and core services the standard distribution installs, built fresh for each host.
+export function buildNixieFeatures(options: NixieFeatureOptions) {
   const ruling = rules();
   const signIn = devices();
 
@@ -71,35 +67,30 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
     prices: { priceAnswer: modelChoice.priceAnswer, hasPrices: modelChoice.hasPrices },
   });
 
-  const running = assistant.threading;
+  const threading = threads({
+    actorID: options.actors.assistant.id,
+    userID: options.actors.owner.id,
+    operationsFor: options.operationsFor,
+    exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
+    isRecordSearchable: true,
+  });
 
-  // The actors arrive at bind, so the services read them when they first need one.
-  const threading =
-    running === null
-      ? null
-      : threads({
-          get actorID() {
-            return assistant.readActorIDs().assistant;
-          },
-          get userID() {
-            return assistant.readActorIDs().owner;
-          },
-          operationsFor: running.operationsFor,
-          exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
-        });
-
-  const services = running === null || threading === null ? [] : [threading, running.agent];
+  const searching = search({
+    openKeywordIndex,
+    encoder: options.encoder ?? null,
+    report: (failure) => {
+      console.warn('search', failure);
+    },
+  });
 
   return {
-    threading,
-    services,
-
-    // What the services keep in the store, beside what the features do.
-    owners: services.flatMap((service) => (service.owner === undefined ? [] : [service.owner])),
     ruling,
     signIn,
-    assistant,
     modelChoice,
+    outbox: threading.outbox,
+    taskTools: assistant.taskTools,
+    taskToolNames: assistant.taskToolNames,
+    services: [threading, assistant.agent, searching] as const,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };
 }

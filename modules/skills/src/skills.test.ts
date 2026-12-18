@@ -7,7 +7,7 @@ import { skills } from './skills.ts';
 
 async function setupTest() {
   const options = {
-    readAssistantActorID: () => 'assistant',
+    assistantActorID: 'assistant',
     conversationThreadID: 'conversation',
     renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };

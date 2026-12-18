@@ -2,13 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { activateImport, stageImport } from '@heynixie/kernel';
+import { activateImport } from '@heynixie/kernel';
 import type { ImportSummary } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
-import { NIXIE_ACTOR_ROLES } from '../start/constants.ts';
+import { openNixieInstallation } from '../start/open-nixie-installation.ts';
 import { openNixieKeyRing } from '../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
@@ -40,20 +39,18 @@ async function setupTest() {
 
     invariant(opened.kind === 'opened', 'the store did not open');
 
-    const plan = {
-      store: opened.store,
-      keyRing: key.keyRing,
-      clock: systemClock,
-      ids: systemIDs,
-      features: buildNixieFeatures().features,
-      actors: NIXIE_ACTOR_ROLES,
-    };
+    const deps = { clock: systemClock, ids: systemIDs };
 
-    const staged = await stageImport(plan, []);
+    const installation = await openNixieInstallation(
+      opened.store,
+      key.keyRing,
+      { mode: 'stage' },
+      deps,
+    );
 
-    invariant(staged.kind === 'staged', `the import did not stage: ${JSON.stringify(staged)}`);
+    invariant(installation.kind === 'opened', 'the installation did not open');
 
-    const activated = summary === null ? null : await activateImport(plan, summary);
+    const activated = summary === null ? null : await activateImport(installation, summary);
 
     await opened.store.close();
 

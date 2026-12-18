@@ -10,15 +10,6 @@ export interface NixieRemindersOptions extends Omit<ReminderOptions, 'timers'> {
   readonly handlers: Readonly<Record<string, DueHandler>>;
 }
 
-// The reminder operations the assistant's tools reach, as v1's reminder tools did. Forgetting a
-// reminder stays with the owner.
-export const REMINDERS_REACH = [
-  'reminders.set',
-  'reminders.list',
-  'reminders.reschedule',
-  'reminders.cancel',
-] as const;
-
 // Scheduling and reminders as the standard distribution wires them: one scheduler, whose timers
 // the reminders feature and every other topic's feature share, with reminders handling its own
 // topic.

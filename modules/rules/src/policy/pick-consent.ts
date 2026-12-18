@@ -23,8 +23,8 @@ export interface ConsentFacts {
   readonly isTapped: boolean;
   readonly isAnswerTapped: boolean;
 
-  // the rules' ruling on this action; null when the installed effects are not read yet
-  readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling | null;
+  // the rules' ruling on this action
+  readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling;
 }
 
 // What the standard consent decides before and around the rules: your own action runs, needing a
@@ -76,7 +76,7 @@ function buildAllow(text: string): Ruling {
 function pickAfterAnswer(facts: ConsentFacts, deniedAfterMs: number | null): Ruling {
   const ruled = facts.ruleRuling(deniedAfterMs);
 
-  if (ruled === null || ruled.kind !== 'deny') {
+  if (ruled.kind !== 'deny') {
     return buildAllow('you approved it, and no rule written since refuses it');
   }
 
@@ -89,7 +89,7 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
   const input = facts.input;
   const ruled = facts.ruleRuling(null);
 
-  if (ruled?.kind === 'deny') {
+  if (ruled.kind === 'deny') {
     const denyCredits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
     return { kind: 'deny', reason: { text: ruled.text, credits: denyCredits } };
@@ -109,10 +109,6 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
 
   if (asking !== undefined) {
     return buildAsk(config, input.atMs, `it does ${asking}, which always asks`, []);
-  }
-
-  if (ruled === null) {
-    return buildAsk(config, input.atMs, 'the rules have not read the installed effects yet', []);
   }
 
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));

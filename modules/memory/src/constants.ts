@@ -49,17 +49,6 @@ export const LAPSE_EVERY_MS = 60_000;
 export const DEFAULT_MIN_SIMILARITY = 0.3;
 export const DEFAULT_TRIGGER_SETTINGS = { items: 3, minScore: 6.4, minSimilarity: 0.57 } as const;
 
-// The operations the assistant may reach. Forgetting, the notices and their undo stay with the
-// owner; the context reader reaches memory.context through its own capability.
-export const MEMORY_ASSISTANT_REACH = [
-  'memory.remember',
-  'memory.edit',
-  'memory.recall',
-  'memory.retire',
-  'memory.restore',
-  'memory.pin',
-] as const;
-
 export const CHANGES_MEMORY = {
   changesData: true,
   undoable: true,

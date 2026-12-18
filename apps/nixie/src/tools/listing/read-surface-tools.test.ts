@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { AnswerBlock, ModelProvider, ToolSpec } from '@heynixie/agent';
+import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
@@ -119,6 +120,7 @@ async function setupTest() {
     ],
     policy: ruling.policy({
       you: 'owner',
+      operations: listOperations(features, [service]),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',
@@ -132,8 +134,6 @@ async function setupTest() {
     workers: 'running',
     startMs: Date.UTC(2031, 2, 3),
   });
-
-  ruling.bind(testHost.host, features);
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'bench.start',

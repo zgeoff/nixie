@@ -6,7 +6,7 @@ import type { ModelThreadsOptions } from './types.ts';
 
 export interface StepThreadParts {
   readonly system: string;
-  readonly wordMessage: (message: Message, threadID: string) => Promise<ThreadMessage>;
+  readonly wordMessage: (message: Message) => Promise<ThreadMessage>;
 }
 
 // One thread of the threads service, as the loop reads and answers it.
@@ -21,7 +21,7 @@ export function buildStepThread<S extends Scope>(
   const held = new Map<string, Message>();
 
   const word = (messages: readonly Message[]) =>
-    Promise.all(messages.map((message) => parts.wordMessage(message, threadID)));
+    Promise.all(messages.map((message) => parts.wordMessage(message)));
 
   const idleWake = options.idleWake;
   const turnEnded = options.turnEnded;

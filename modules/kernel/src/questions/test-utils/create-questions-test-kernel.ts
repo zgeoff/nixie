@@ -238,7 +238,7 @@ function startKernel(
     policyTimeoutMs: 1000,
     inputChecks: [],
     operations: new Map(),
-    outbox: { get: () => outbox },
+    outbox,
     signal: new AbortController().signal,
     grants: createCauseGrants(),
     allHeld: { isHeld: false },

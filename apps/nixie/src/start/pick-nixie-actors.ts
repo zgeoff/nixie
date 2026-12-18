@@ -1,5 +1,7 @@
 import type { Actor } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
+import type { NIXIE_ROLES } from './constants.ts';
+
+export type NixieRole = keyof typeof NIXIE_ROLES;
 
 export interface NixieActors {
   readonly owner: Actor;
@@ -12,17 +14,12 @@ export interface NixieActors {
   readonly signIn: Actor;
 }
 
-// The installation's actors by the roles the distribution declares.
-export function pickNixieActors(stored: ReadonlyMap<string, Actor>): NixieActors {
-  const owner = stored.get('owner');
-  const assistant = stored.get('assistant');
-  const host = stored.get('host');
-  const signIn = stored.get('sign-in');
-
-  invariant(
-    owner !== undefined && assistant !== undefined && host !== undefined && signIn !== undefined,
-    'the host started without one of the roles the distribution declares',
-  );
-
-  return { owner, assistant, host, signIn };
+// The installation's actors by the names the distribution's code uses.
+export function pickNixieActors(stored: Readonly<Record<NixieRole, Actor>>): NixieActors {
+  return {
+    owner: stored.owner,
+    assistant: stored.assistant,
+    host: stored.host,
+    signIn: stored['sign-in'],
+  };
 }

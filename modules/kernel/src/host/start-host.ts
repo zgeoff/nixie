@@ -29,7 +29,7 @@ import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
-import { pickCoreSubjectsIssue } from './collect-cause-types.ts';
+import { buildShortIDs } from './build-short-ids.ts';
 import { collectFeatures } from './collect-features.ts';
 import { collectServices } from './collect-services.ts';
 import { createHost } from './create-host.ts';
@@ -43,23 +43,6 @@ import { createScrubber } from './scrub/create-scrubber.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
-export interface StartOptions {
-  // How long stop waits on the plan's clock for a running worker's work before it abandons it.
-  readonly stopTimeoutMs?: number;
-
-  // start by default. install creates the installation on an empty store, and conversion starts a
-  // staged import with no worker, no send and no operation that declares one.
-  readonly mode?: StartMode;
-
-  // Runs before an upgrade changes a store that holds anything, such as to copy it, because nothing
-  // undoes a migration. A throw refuses the start and leaves the store as it was.
-  readonly beforeUpgrade?: () => Promise<void>;
-
-  // Actors to keep with these IDs: written for a role with no row yet, refused for a role whose
-  // stored ID differs.
-  readonly importedActors?: readonly ImportedActor[];
-}
-
 const DEFAULT_STOP_TIMEOUT_MS = 5000;
 const DEFAULT_POLICY_TIMEOUT_MS = 5000;
 
@@ -68,7 +51,7 @@ type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 // Checks every feature, migrates, opens the event log, rebuilds what is stale, then binds each
 // feature's ports and starts its workers. A refusal closes the store and changes nothing past the step
 // that refused.
-export function startHost<
+export async function startHost<
   const Features extends readonly AnyFeature[],
   const Services extends readonly Service[] = readonly [],
 >(
@@ -76,31 +59,17 @@ export function startHost<
   setUp: HostSetUp<Features, Services>,
 ): Promise<StartResult<OperationsOf<Features, Services>>> {
   const { roles, mode, beforeUpgrade, ...platform } = installation[installationKey];
-  const { outbox, stopTimeoutMs, ...parts } = setUp;
+  const { stopTimeoutMs, ...parts } = setUp;
 
-  return startHostPlan<Features, Services>(
+  const started = await startKernelHost<Features, Services>(
+    { ...platform, ...parts, actors: roles },
     {
-      ...platform,
-      ...parts,
-      actors: roles,
-      outbox: { get: () => outbox },
-      coreSubjects: [],
-      bind: () => {},
+      mode,
+      beforeUpgrade,
+      workers: 'running',
+      ...(stopTimeoutMs === undefined ? {} : { stopTimeoutMs }),
     },
-    { mode, beforeUpgrade, ...(stopTimeoutMs === undefined ? {} : { stopTimeoutMs }) },
   );
-}
-
-// The same from a plan that opens the installation itself, and is bound to the host before any worker
-// runs.
-export async function startHostPlan<
-  const Features extends readonly AnyFeature[],
-  const Services extends readonly Service[] = readonly [],
->(
-  plan: HostPlan<Features, Services>,
-  options: StartOptions = {},
-): Promise<StartResult<OperationsOf<Features, Services>>> {
-  const started = await startKernelHost(plan, { ...options, workers: 'running' });
 
   return started.result;
 }
@@ -116,7 +85,22 @@ export interface KernelHostStart<
   readonly services: readonly NamedService[];
 }
 
-export interface KernelStartOptions extends StartOptions {
+export interface KernelStartOptions {
+  // How long stop waits on the plan's clock for a running worker's work before it abandons it.
+  readonly stopTimeoutMs?: number;
+
+  // start by default. install creates the installation on an empty store, and conversion starts a
+  // staged import with no worker, no send and no operation that declares one.
+  readonly mode?: StartMode;
+
+  // Runs before an upgrade changes a store that holds anything, such as to copy it, because nothing
+  // undoes a migration. A throw refuses the start and leaves the store as it was.
+  readonly beforeUpgrade?: () => Promise<void>;
+
+  // Actors to keep with these IDs: written for a role with no row yet, refused for a role whose
+  // stored ID differs.
+  readonly importedActors?: readonly ImportedActor[];
+
   // Gets each worker's work that failed; the worker keeps running.
   readonly onWorkerFailure?: (failure: WorkerFailure) => void;
 
@@ -149,7 +133,6 @@ export async function startKernelHost<
   const installed: HostPlan<readonly AnyFeature[]> = {
     ...plan,
     features: addUseProjections(plan.services ?? [], services),
-    bind: () => {},
   };
 
   const points =
@@ -172,10 +155,9 @@ export async function startKernelHost<
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
 
   try {
-    return await runStart(installed, options, refusal, {
+    return await runStart<Features, Services>(installed, options, refusal, {
       cleanup,
       uses: services.uses,
-      bind: plan.bind,
     });
   } catch (error) {
     await cleanup.stop().catch(() => {});
@@ -204,17 +186,13 @@ interface StartCleanup {
   stop: () => Promise<unknown>;
 }
 
-// Opens the kernel, binds each kit and the plan, runs the start sweeps, then starts the workers, so
-// no feature hook runs before bind.
-interface StartServices<
-  Features extends readonly AnyFeature[],
-  Services extends readonly Service[],
-> {
-  readonly bind: HostPlan<Features, Services>['bind'];
+interface StartServices {
   readonly cleanup: StartCleanup;
   readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
 }
 
+// Opens the kernel, binds each kit, starts each service, runs the start sweeps, then starts the
+// workers.
 async function runStart<
   const Features extends readonly AnyFeature[],
   const Services extends readonly Service[],
@@ -222,7 +200,7 @@ async function runStart<
   plan: HostPlan<readonly AnyFeature[]>,
   options: KernelStartOptions,
   refusal: OpenedStore,
-  services: StartServices<Features, Services>,
+  services: StartServices,
 ): Promise<KernelHostStart<Features, Services>> {
   const cleanup = services.cleanup;
   const uses = services.uses;
@@ -291,6 +269,7 @@ async function runStart<
           work(buildFeatureWriteTx(tx, buildPortScope(service.key, bindingDeps))),
         ),
       clock: plan.clock,
+      shortIDs: buildShortIDs(opened),
       capability: (actorID, reach, cause, onlyUses) => {
         invariant(host.created !== null, 'a service made a capability before the host started');
 
@@ -316,8 +295,6 @@ async function runStart<
 
   host.created = created;
   cleanup.stop = created.host.stop;
-
-  services.bind(created.host);
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
   if (refusal.copy !== null) {
@@ -372,12 +349,6 @@ async function openStore(
     return { kind: 'refused', reason: 'installation', detail: collected.issue };
   }
 
-  const coreIssue = pickCoreSubjectsIssue(plan.features, plan.coreSubjects);
-
-  if (coreIssue !== null) {
-    return { kind: 'refused', reason: 'core-subjects', detail: coreIssue };
-  }
-
   const rowsIssue = findRowsIssue(plan.capabilities?.rows, [
     ...collected.operations.keys(),
     ...KERNEL_OPERATION_NAMES,
@@ -413,9 +384,6 @@ export interface LoggedStore {
 export interface OpenPoints {
   // Runs on a store with migrations to run, before any of them.
   readonly beforeUpgrade?: () => Promise<void>;
-
-  // Test-only: runs after the migrations commit and before the installation's transaction.
-  readonly afterMigrations?: () => Promise<void>;
 }
 
 // Migrates, opens the log, then checks and writes the installation, binds the key on a new store,
@@ -453,8 +421,6 @@ export async function openLoggedStore(
     ],
     inMemory: plan.features.flatMap((feature) => feature.inMemory),
   });
-
-  await points.afterMigrations?.();
 
   const copy = request.step === 'start' ? await plan.store.readCopyMark() : null;
 

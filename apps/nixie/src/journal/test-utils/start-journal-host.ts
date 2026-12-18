@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { defineFeature, done, listOwnerSchemas, startHostPlan } from '@heynixie/kernel';
+import { defineFeature, done, listOwnerSchemas } from '@heynixie/kernel';
 import type {
   ActionResult,
   Clock,
@@ -11,6 +11,7 @@ import type {
   RetryRule,
   Ruling,
 } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -83,31 +84,23 @@ export async function startJournalHost(plan: JournalHostPlan): Promise<StartedJo
 
   const feature = buildPostFeature(plan);
 
-  const started = await startHostPlan(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [feature],
-      policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: {
-        get: () => (_tx, notice) => {
-          plan.onNotice(notice);
-
-          return Promise.resolve({ kind: 'delivered' });
-        },
-      },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode },
-  );
+    features: [feature],
+    policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
+    roles: { owner: 'Owner' },
+    outbox: (_tx, notice) => {
+      plan.onNotice(notice);
+
+      return Promise.resolve({ kind: 'delivered' });
+    },
+    mode,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

@@ -2,8 +2,8 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { createStoreStorage, files } from '@heynixie/files';
 import type { FileStorage, FilesOperations } from '@heynixie/files';
 import { buildShed } from '@heynixie/files/test-utils';
-import { defineCapabilities, openInstallation } from '@heynixie/kernel';
-import type { Clock, HostSetUp, KeyRing, OperationsOf, StartMode } from '@heynixie/kernel';
+import { defineCapabilities, listOperations, openInstallation } from '@heynixie/kernel';
+import type { Clock, HostSetUp, KeyRing, OperationsOf } from '@heynixie/kernel';
 import { rules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
@@ -42,7 +42,7 @@ export interface MarketOutside {
 export interface MarketStart {
   readonly store: Store;
   readonly clock: Clock;
-  readonly mode: StartMode;
+  readonly mode: 'install' | 'start';
 
   // Copies the store before an upgrade changes it.
   readonly beforeUpgrade?: () => Promise<void>;
@@ -171,18 +171,13 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
   ] as const;
 
-  // No feature here declares effects of its own, so each operation is its one effect.
-  ruling.bind(
-    { effects: () => new Map(capabilities.rows.map((name) => [name, [name]] as const)) },
-    features,
-  );
-
   const setUp: HostSetUp<typeof features, typeof services> = {
     features,
     services,
     capabilities,
     policy: ruling.policy({
       you: you.id,
+      operations: listOperations(features, services),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',

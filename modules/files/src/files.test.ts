@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import type { Actor, Ruling, SubjectRef, WiredTx } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { files } from './files.ts';
@@ -41,11 +41,12 @@ async function setupTest() {
     }),
   });
 
+  const threadOwner = buildSubjectsService('threads', ['thread']);
   const current = { parts: build() };
 
   const first = await startTestHost({
     features: [current.parts.shed.feature],
-    services: [current.parts.service],
+    services: [current.parts.service, threadOwner],
     actors: [user, assistant],
     policy: (_wired, input) => {
       const ruling: Ruling =
@@ -55,7 +56,6 @@ async function setupTest() {
 
       return Promise.resolve(ruling);
     },
-    coreSubjects: [{ namespace: 'threads', subjects: ['thread'] }],
   });
 
   const running = { host: first };
@@ -131,7 +131,7 @@ async function setupTest() {
 
       const restarting = running.host.restart(
         [current.parts.shed.feature],
-        [current.parts.service],
+        [current.parts.service, threadOwner],
       );
 
       // The old host can write nothing now, so what was cut can end without changing anything.

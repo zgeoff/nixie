@@ -127,9 +127,7 @@ function setupTest() {
         policy: options.policy ?? allowAll,
         policyTimeoutMs: 5000,
         actors: [{ role: 'owner', label: 'Owner' }],
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
+        outbox: () => Promise.resolve({ kind: 'delivered' }),
       };
 
       const opened = await startKernelHost(plan, {

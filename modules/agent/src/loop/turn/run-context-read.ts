@@ -24,7 +24,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
     opened: pickOpened(run.records, opening ?? null),
     contextWindow: run.runtime.settings.contextWindow,
     ...collectGivenSources(run.records),
-    cause: run.thread.capability.cause,
+    act: run.runtime.contextActFor(run.thread),
   };
 
   const blocks: ContextBlock[] = [];

@@ -1,15 +1,8 @@
-import type { ActorRole } from '@heynixie/kernel';
-
-// The roles every installation stores an actor for. The kernel mints each one's ID at install.
-export const NIXIE_ACTOR_ROLES: readonly ActorRole[] = [
-  { role: 'owner', label: 'you' },
-  { role: 'assistant', label: 'the assistant' },
-  { role: 'host', label: 'the host' },
-  { role: 'sign-in', label: 'sign-in' },
-];
-
-// The operations a host command reaches: the codes that sign a device in while nobody can.
-export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
-
-// Reached only through the sign-in capability, never by a signed-in client.
-export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
+// The roles every installation stores an actor for, each with its label. The kernel mints each one's
+// ID at install.
+export const NIXIE_ROLES = {
+  owner: 'you',
+  assistant: 'the assistant',
+  host: 'the host',
+  'sign-in': 'sign-in',
+} as const;

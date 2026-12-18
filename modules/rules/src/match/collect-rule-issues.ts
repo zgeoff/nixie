@@ -4,11 +4,10 @@ import type { RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 
 // What the client shows about a rule: each effect name no installed feature has, which matches no
-// action until one is installed, and a condition that fails its check. known is null before the
-// rules read the installed effects.
+// action until one is installed, and a condition that fails its check.
 export function collectRuleIssues(
   body: RuleBody,
-  known: ReadonlySet<string> | null,
+  known: ReadonlySet<string>,
   placeLists: ReadonlySet<string> = new Set(),
 ): readonly string[] {
   const patterns = [
@@ -16,12 +15,9 @@ export function collectRuleIssues(
     ...(body.except ?? []).flatMap((block) => block.effects ?? []),
   ];
 
-  const unknownEffects =
-    known === null
-      ? []
-      : [...new Set(patterns)].filter(
-          (pattern) => ![...known].some((effect) => isPatternMatch(pattern, effect)),
-        );
+  const unknownEffects = [...new Set(patterns)].filter(
+    (pattern) => ![...known].some((effect) => isPatternMatch(pattern, effect)),
+  );
 
   const issues = unknownEffects.map(
     (pattern) =>

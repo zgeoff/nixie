@@ -6,10 +6,8 @@ import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { instructions } from '@heynixie/instructions';
-import { startHostPlan } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { skills } from '@heynixie/skills';
-import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportTarget } from '@heynixie/v1-import';
@@ -90,7 +88,7 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   );
 
   const skilling = skills({
-    readAssistantActorID: () => 'assistant',
+    assistantActorID: 'assistant',
     conversationThreadID: 'conversation',
     renderOutsideText: (text) => text,
   });
@@ -135,7 +133,7 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   };
 
   const listImportedSkills = async (
-    buildHostPlan: ReturnType<typeof createKernelTestTarget>['buildHostPlan'],
+    startImported: ReturnType<typeof createKernelTestTarget>['startImported'],
   ) => {
     const importedOpened = await openTargetStore(join(folder, 'v2', 'nixie.db'));
 
@@ -143,9 +141,8 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
     onTestFinished(() => importedOpened.store.close());
 
     const keyRing: KeyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
-    const importedStore: Store = { ...importedOpened.store, close: () => Promise.resolve() };
 
-    const started = await startHostPlan({ ...buildHostPlan(importedStore, keyRing) });
+    const started = await startImported(importedOpened.store, keyRing);
 
     invariant(started.kind === 'started', 'the imported store starts');
     onTestFinished(() => started.host.stop());
@@ -180,29 +177,19 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
     // Runs the whole import on the real kernel with the skills and instructions features, then
     // starts the imported store and lists the skills each role sees.
     importOnKernel: async (importer: FeatureImporter) => {
-      let assistantID = '';
-
       const kernel = createKernelTestTarget({
-        features: [
+        features: [instructions().feature],
+        buildFeatures: (kept) => [
           skills({
-            readAssistantActorID: () => assistantID,
+            assistantActorID: kept['assistant']?.id ?? '',
             conversationThreadID: 'conversation',
             renderOutsideText: (text) => text,
           }).feature,
-          instructions().feature,
         ],
       });
 
-      const outcome = await runWholeImport(importer, {
-        ...kernel.target,
-        stage: (targetStore, keyRing, imported) => {
-          assistantID = imported.find((actor) => actor.role === 'assistant')?.id ?? '';
-
-          return kernel.target.stage(targetStore, keyRing, imported);
-        },
-      });
-
-      const listed = await listImportedSkills(kernel.buildHostPlan);
+      const outcome = await runWholeImport(importer, kernel.target);
+      const listed = await listImportedSkills(kernel.startImported);
 
       return { outcome, listed };
     },

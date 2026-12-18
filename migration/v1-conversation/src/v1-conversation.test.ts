@@ -7,14 +7,8 @@ import type { JsonObject, Reference } from '@heynixie/events';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import {
-  activateImport,
-  allowAll,
-  listOwnerSchemas,
-  stageImport,
-  startHostPlan,
-} from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { activateImport, listOwnerSchemas, openInstallation, stageImport } from '@heynixie/kernel';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
@@ -63,25 +57,26 @@ async function setupTest() {
     label: 'Assistant',
   };
 
-  const plan = {
-    store: { ...store, close: () => Promise.resolve() },
+  const hostStore = { ...store, close: () => Promise.resolve() };
+  const features = [conversation().feature] as const;
+
+  const platform = {
     keyRing,
     clock,
     ids,
-    features: [conversation().feature],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors: [
-      { role: 'owner', label: 'Owner' },
-      { role: 'assistant', label: 'Assistant' },
-    ],
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
-    coreSubjects: [],
-    bind: () => {},
+    roles: { owner: 'Owner', assistant: 'Assistant' },
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.
-  const staged = await stageImport(plan, [owner, assistant]);
+  const installation = await openInstallation(hostStore, {
+    ...platform,
+    mode: 'stage',
+    importedActors: [owner, assistant],
+  });
+
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const staged = await stageImport(installation, { features });
 
   invariant(staged.kind === 'staged', `the store stages: ${JSON.stringify(staged)}`);
 
@@ -163,12 +158,10 @@ async function setupTest() {
 
       const imported = opened.store;
 
-      const importedPlan = kernel.buildHostPlan(
-        { ...imported, close: () => Promise.resolve() },
+      const started = await kernel.startImported(
+        imported,
         openLocalKeyRing(new Uint8Array(32).fill(3)),
       );
-
-      const started = await startHostPlan(importedPlan);
 
       invariant(
         started.kind === 'started',
@@ -233,16 +226,13 @@ async function setupTest() {
       const report = await importer.run(source, target);
       const mismatches = await importer.verify(source, target);
 
-      await activateImport(
-        { store, clock, actors: plan.actors },
-        { sourceFingerprint: 'synthetic', manifest: {} },
-      );
+      await activateImport(installation, { sourceFingerprint: 'synthetic', manifest: {} });
 
       return { report, mismatches };
     },
     staleProjections: () => seedStaleProjections(store),
     startHost: async () => {
-      const started = await startHostPlan(plan);
+      const started = await startInstalledHost(hostStore, { ...platform, features });
 
       invariant(
         started.kind === 'started',

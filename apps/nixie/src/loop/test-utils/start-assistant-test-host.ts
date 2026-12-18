@@ -38,9 +38,6 @@ export interface AssistantTestHostOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
-  // Polls each thread from the loop, as before the threads service, to compare the two.
-  readonly isPolled?: true;
-
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
 }
@@ -120,7 +117,6 @@ export async function startAssistantTestHost(
     {
       ...deps,
       model,
-      ...(options.isPolled === undefined ? {} : { isPolled: options.isPolled }),
       ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
     },
   );

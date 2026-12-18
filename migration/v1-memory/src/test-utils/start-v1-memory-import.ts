@@ -4,15 +4,9 @@ import type { JsonObject } from '@heynixie/events';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import {
-  activateImport,
-  allowAll,
-  listOwnerSchemas,
-  stageImport,
-  startHostPlan,
-} from '@heynixie/kernel';
+import { activateImport, listOwnerSchemas, openInstallation, stageImport } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { memory } from '@heynixie/memory';
 import { search } from '@heynixie/search';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -100,25 +94,26 @@ export async function startV1MemoryImport() {
     return known;
   };
 
-  const buildPlan = () => ({
-    store: { ...store, close: () => Promise.resolve() },
+  const hostStore = { ...store, close: () => Promise.resolve() };
+
+  const platform = {
     keyRing,
     clock,
     ids,
-    features: buildFeatures().features,
-    services: [buildSearch()],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors: [
-      { role: 'owner', label: 'Owner' },
-      { role: 'assistant', label: 'Assistant' },
-    ],
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
-    coreSubjects: [],
-    bind: () => {},
+    roles: { [OWNER.role]: OWNER.label, [ASSISTANT.role]: ASSISTANT.label },
+  };
+
+  const buildParts = () => ({ features: buildFeatures().features, services: [buildSearch()] });
+
+  const installation = await openInstallation(hostStore, {
+    ...platform,
+    mode: 'stage',
+    importedActors: [OWNER, ASSISTANT],
   });
 
-  const staged = await stageImport(buildPlan(), [OWNER, ASSISTANT]);
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const staged = await stageImport(installation, buildParts());
 
   invariant(staged.kind === 'staged', `the store stages: ${JSON.stringify(staged)}`);
 
@@ -208,10 +203,7 @@ export async function startV1MemoryImport() {
         ...(await importer.verify(source, target)),
       ];
 
-      await activateImport(
-        { store, clock, actors: buildPlan().actors },
-        { sourceFingerprint: 'synthetic', manifest: {} },
-      );
+      await activateImport(installation, { sourceFingerprint: 'synthetic', manifest: {} });
 
       return { refusals, report, mismatches };
     },
@@ -232,7 +224,7 @@ export async function startV1MemoryImport() {
 
     // Starts the imported store with fresh feature objects, so only what the store holds survives.
     startHost: async () => {
-      const started = await startHostPlan(buildPlan());
+      const started = await startInstalledHost(hostStore, { ...platform, ...buildParts() });
 
       invariant(
         started.kind === 'started',

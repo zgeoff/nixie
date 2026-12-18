@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { activateImport, allowAll, stageImport, startHostPlan } from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { activateImport, openInstallation, stageImport } from '@heynixie/kernel';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { notebook } from '@heynixie/notebook';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
@@ -42,26 +42,26 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
 
   const owner = { role: 'owner', id: crypto.randomUUID(), label: 'Owner' };
   const assistant = { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' };
+  const hostStore = { ...store, close: () => Promise.resolve() };
+  const features = [notebook({ assistantActorID: assistant.id })] as const;
 
-  const plan = {
-    store: { ...store, close: () => Promise.resolve() },
+  const platform = {
     keyRing,
     clock: manualClock(Date.parse('2030-03-01T09:00:00.000Z')),
     ids: createTestIDs(),
-    features: [notebook({ assistantActorID: () => assistant.id })],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors: [
-      { role: 'owner', label: 'Owner' },
-      { role: 'assistant', label: 'Assistant' },
-    ],
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
-    coreSubjects: [],
-    bind: () => {},
+    roles: { owner: 'Owner', assistant: 'Assistant' },
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.
-  const staged = await stageImport(plan, [owner, assistant]);
+  const installation = await openInstallation(hostStore, {
+    ...platform,
+    mode: 'stage',
+    importedActors: [owner, assistant],
+  });
+
+  invariant(installation.kind === 'opened', 'the installation opens');
+
+  const staged = await stageImport(installation, { features });
 
   invariant(staged.kind === 'staged', () => `the store stages: ${JSON.stringify(staged)}`);
 
@@ -137,14 +137,14 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
 
     // Activates the staged import and starts the notebook on it, with the imported actors.
     startImported: async () => {
-      const activated = await activateImport(
-        { store: plan.store, clock: plan.clock, actors: plan.actors },
-        { sourceFingerprint: 'synthetic', manifest: {} },
-      );
+      const activated = await activateImport(installation, {
+        sourceFingerprint: 'synthetic',
+        manifest: {},
+      });
 
       invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-      const started = await startHostPlan(plan);
+      const started = await startInstalledHost(hostStore, { ...platform, features });
 
       invariant(
         started.kind === 'started',

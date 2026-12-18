@@ -14,11 +14,12 @@ async function setupTest(bootstrap: { profile: ProviderProfile; contextWindow: n
     clock: testHost.clock,
     owner: testHost.capability(),
     readModel: () =>
-      readRoleModel({
-        readRole: (wired) => built.readRole(wired, 'conversation'),
-        runRead: (work) => testHost.host.writePorts(work),
-        sendFor: () => Promise.resolve(fetch),
-      }),
+      testHost.host.readPorts((wired) =>
+        readRoleModel(wired, {
+          readRole: (at) => built.readRole(at, 'conversation'),
+          sendFor: () => Promise.resolve(fetch),
+        }),
+      ),
     readIsCurrent: (check: (wired: Parameters<typeof built.readRole>[0]) => Promise<boolean>) =>
       testHost.host.writePorts(check),
   };

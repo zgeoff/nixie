@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -23,15 +24,17 @@ async function setupTest() {
   });
 
   const ruling = rules();
+  const features = [ruling.feature, vault.feature, wallet] as const;
 
   const testHost = await startTestHost({
-    features: [ruling.feature, vault.feature, wallet],
+    features,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
     ],
     policy: ruling.policy({
       you: 'owner',
+      operations: listOperations(features),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',
@@ -44,8 +47,6 @@ async function setupTest() {
     workers: 'running',
     startMs: Date.UTC(2031, 2, 3),
   });
-
-  ruling.bind(testHost.host, [ruling.feature, vault.feature, wallet]);
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.answer',

@@ -1,18 +1,15 @@
-import { buildNixieFeatures } from './build-nixie-features.ts';
+import { listOperations } from '@heynixie/kernel';
+import { buildIdleNixie } from './build-idle-nixie.ts';
 
-// The effects each operation of the distribution's features declares, by operation name, read
-// from the features without starting a host. The one-time import checks v1 rules against them
-// before it stages anything.
+// What each operation of the distribution may do, by its name, read without starting a host. The
+// one-time import checks v1 rules against them before it stages anything.
 export function collectNixieOperationEffects(): ReadonlyMap<string, readonly string[]> {
-  const built = buildNixieFeatures();
-  const features = [...built.owners, ...built.features];
+  const built = buildIdleNixie();
 
   return new Map(
-    features.flatMap((feature) => {
-      const operations: Readonly<Record<string, { readonly effects?: readonly string[] }>> =
-        feature.operations;
-
-      return Object.entries(operations).map(([name, operation]) => [name, operation.effects ?? []]);
-    }),
+    listOperations(built.features, built.services).map((operation) => [
+      operation.name,
+      operation.effects,
+    ]),
   );
 }

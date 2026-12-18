@@ -1,4 +1,4 @@
-import type { AgentSurface, ThreadMessage } from '@heynixie/agent';
+import type { AgentSurface, MessageReader, ThreadMessage } from '@heynixie/agent';
 import {
   exchangeLimit,
   lateResult,
@@ -20,12 +20,12 @@ import type { LateTextOptions } from './resolve-late-text.ts';
 // Words a thread's message for a model: the user's as they wrote it, a feature's as it worded it, and
 // a late result as the tools would have worded it at once.
 export function makeMessageWording(options: LateTextOptions): AgentSurface['wordMessage'] {
-  return async (message, threadID): Promise<ThreadMessage> => {
+  return async (message, reader): Promise<ThreadMessage> => {
     const source = { type: 'threads.message', id: message.id };
     const base = { messageID: message.id, atMs: message.atMs, source };
     const from = message.from;
 
-    if (from.kind === 'thread' && from.threadID === threadID) {
+    if (from.kind === 'thread' && from.threadID === reader.threadID) {
       const said = text.is(message) ? (message.value?.text ?? null) : null;
 
       return { ...base, from: 'assistant', text: said };
@@ -46,7 +46,7 @@ export function makeMessageWording(options: LateTextOptions): AgentSurface['word
       };
     }
 
-    const worded = await resolveWords(options, message);
+    const worded = await resolveWords(options, message, reader);
 
     return worded.shownAs === 'owner'
       ? { ...base, from: 'owner', text: worded.text }
@@ -70,7 +70,11 @@ interface Worded {
 // The element a late result reads in.
 const OUTCOME = 'outcome';
 
-async function resolveWords(options: LateTextOptions, message: Message): Promise<Worded> {
+async function resolveWords(
+  options: LateTextOptions,
+  message: Message,
+  reader: MessageReader,
+): Promise<Worded> {
   if (lateResult.is(message)) {
     const late = message.value;
 
@@ -78,12 +82,18 @@ async function resolveWords(options: LateTextOptions, message: Message): Promise
       return { text: null, shownAs: OUTCOME };
     }
 
-    const worded = await resolveLateText(options, {
-      operation: late.operation,
-      result: late.result,
-      ...(late.edits === undefined ? {} : { edits: late.edits }),
-      ...(late.later === undefined ? {} : { later: late.later }),
-    });
+    const operation = reader.findOperation(late.operation);
+
+    const worded = await resolveLateText(
+      options,
+      {
+        operation: late.operation,
+        result: late.result,
+        ...(late.edits === undefined ? {} : { edits: late.edits }),
+        ...(late.later === undefined ? {} : { later: late.later }),
+      },
+      operation,
+    );
 
     return { text: worded.kind === 'text' ? worded.text : worded.reason, shownAs: OUTCOME };
   }

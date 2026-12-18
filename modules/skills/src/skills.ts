@@ -47,7 +47,7 @@ const CHANGE_IMPACT = {
 // the assistant's waits for the owner. The gate and the catalog read the committed state.
 export function skills(options: SkillsOptions) {
   const versions = createSkillVersions();
-  const held = createHeldSkills(options.readAssistantActorID);
+  const held = createHeldSkills(options.assistantActorID);
 
   const kit = defineFeature<SkillsTables>()({
     name: 'skills',
@@ -69,7 +69,7 @@ export function skills(options: SkillsOptions) {
   });
 
   const readLayer = (actorID: string): SkillLayer =>
-    actorID === options.readAssistantActorID() ? 'assistant' : 'owner';
+    actorID === options.assistantActorID ? 'assistant' : 'owner';
 
   const operations = {
     'skills.read': kit.operation({

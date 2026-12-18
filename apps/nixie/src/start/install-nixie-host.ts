@@ -1,11 +1,12 @@
 import { closeSync, openSync } from 'node:fs';
-import { activateImport, stageImport } from '@heynixie/kernel';
+import { activateImport } from '@heynixie/kernel';
 import type { KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
-import { buildNixieHostPlan } from './build-nixie-host-plan.ts';
-import { openNixieHost } from './open-nixie-host.ts';
+import { startOnInstallation } from './open-nixie-host.ts';
+import type { NixieHost } from './open-nixie-host.ts';
+import { openNixieInstallation } from './open-nixie-installation.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import type { NixieStartConfig, NixieStartDeps } from './start-nixie-host.ts';
 
@@ -59,41 +60,56 @@ export async function installNixieHostAt(
     };
   }
 
-  const store = opened.store;
+  // The host that writes the rules closes its store as it stops, and activation still needs it.
+  const store = { ...opened.store, close: () => Promise.resolve() };
 
-  const staging = buildNixieHostPlan(store, key.keyRing, config, {
-    clock: deps.clock,
-    ids: deps.ids,
-  });
+  const installed = await installOnStore({ store, keyRing: key.keyRing }, config, deps, points);
 
-  const staged = await stageImport(staging.plan, []);
+  await opened.store.close();
 
-  if (staged.kind === 'refused') {
-    await store.close();
+  return installed;
+}
 
-    return staged;
-  }
+interface NewStore {
+  readonly store: Store;
+  readonly keyRing: KeyRing;
+}
 
-  // The seeding host closes its store when it stops, and activation still runs on that store.
-  const seeded = await writeStarterRules(
-    { store: { ...store, close: () => Promise.resolve() }, keyRing: key.keyRing },
-    config,
-    deps,
-    points,
+async function installOnStore(
+  opened: NewStore,
+  config: NixieStartConfig,
+  deps: NixieStartDeps,
+  points: InstallPoints,
+): Promise<Installed> {
+  // An install runs no model, no code and no encoder.
+  const idle = { clock: deps.clock, ids: deps.ids };
+
+  const installation = await openNixieInstallation(
+    opened.store,
+    opened.keyRing,
+    { mode: 'stage' },
+    idle,
   );
 
-  if (seeded.kind === 'refused') {
-    await store.close();
+  if (installation.kind === 'refused') {
+    return installation;
+  }
 
+  const started = await startOnInstallation(installation, config, idle);
+
+  if (started.kind === 'refused') {
+    return started;
+  }
+
+  const seeded = await writeStarterRules(started.nixie, points);
+
+  await started.nixie.stop();
+
+  if (seeded.kind === 'refused') {
     return seeded;
   }
 
-  const activated = await activateImport(
-    { store, clock: deps.clock, actors: staging.plan.actors },
-    null,
-  );
-
-  await store.close();
+  const activated = await activateImport(installation, null);
 
   return activated.kind === 'activated'
     ? { kind: 'installed' }
@@ -115,41 +131,18 @@ function createDataFile(dataPath: string): boolean {
   return true;
 }
 
-interface StagedStore {
-  readonly store: Store;
-  readonly keyRing: KeyRing;
-}
-
 type Seeded =
   | { readonly kind: 'written' }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Writes each starter rule as yours on a host over the staged store, then stops that host.
-async function writeStarterRules(
-  opened: StagedStore,
-  config: NixieStartConfig,
-  deps: NixieStartDeps,
-  points: InstallPoints,
-): Promise<Seeded> {
-  const started = await openNixieHost(
-    opened.store,
-    opened.keyRing,
-    { ...config, mode: 'conversion' },
-    deps,
-  );
+// Writes each starter rule as yours.
+async function writeStarterRules(nixie: NixieHost, points: InstallPoints): Promise<Seeded> {
+  const you = nixie.host.capability(nixie.actors.owner, ['rules.change']);
 
-  if (started.kind === 'refused') {
-    return started;
-  }
-
-  const you = started.nixie.host.capability(started.nixie.actors.owner, ['rules.change']);
-
-  for (const body of buildNixieStarterRules(started.nixie.actors)) {
+  for (const body of buildNixieStarterRules(nixie.actors)) {
     const written = await you.act('rules.change', { kind: 'write', body });
 
     if (written.kind !== 'done') {
-      await started.nixie.stop();
-
       return {
         kind: 'refused',
         reason: 'starter-rules',
@@ -159,8 +152,6 @@ async function writeStarterRules(
 
     await points.afterStarterRule?.();
   }
-
-  await started.nixie.stop();
 
   return { kind: 'written' };
 }

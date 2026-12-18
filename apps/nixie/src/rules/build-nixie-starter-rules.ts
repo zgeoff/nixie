@@ -1,12 +1,11 @@
 import type { RuleBody } from '@heynixie/rules';
-import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
 import type { NixieActors } from '../start/pick-nixie-actors.ts';
 
 // The generic rules install writes once, naming no person: an undoable change inside nixie runs,
 // one that can't be undone asks, and sign-in and the host's codes run unasked for a fresh install.
 export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
-  const signIn = { actors: [actors.signIn.id], effects: [...SIGN_IN_OPERATIONS] };
-  const hostCodes = { actors: [actors.host.id], effects: [...HOST_CODE_OPERATIONS] };
+  const signIn = { actors: [actors.signIn.id], effects: ['devices.enrol', 'devices.check'] };
+  const hostCodes = { actors: [actors.host.id], effects: ['devices.issue-operator-code'] };
 
   return [
     {

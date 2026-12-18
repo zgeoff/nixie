@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { changeInputSchema, rules } from '@heynixie/rules';
 import { z } from 'zod';
@@ -28,15 +28,17 @@ async function setupTest() {
 
   const mail = kit.feature({ operations: { 'mail.send': send, 'mail.read': send } });
   const ruling = rules();
+  const features = [ruling.feature, mail] as const;
 
   const testHost = await startTestHost({
-    features: [ruling.feature, mail],
+    features,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
     ],
     policy: ruling.policy({
       you: 'owner',
+      operations: listOperations(features),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',
@@ -48,8 +50,6 @@ async function setupTest() {
     }),
     startMs: Date.UTC(2026, 11, 10),
   });
-
-  ruling.bind(testHost.host, [ruling.feature, mail]);
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'rules.change',

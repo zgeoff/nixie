@@ -2,11 +2,10 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { JsonObject, JsonValue } from '@heynixie/events';
 import { createDeferred } from '@heynixie/kernel';
 import type { UntypedCapability } from '@heynixie/kernel';
-import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
 import { tasks } from '@heynixie/tasks';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
 import { buildBenchFeature } from '@heynixie/tasks/test-utils';
@@ -76,7 +75,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const testHost = await startTestHost({
     features: [delegating.feature, bench.feature],
-    coreSubjects: [AGENT_SUBJECTS],
+    services: [buildSubjectsService('threads', ['thread'])],
     policy: () => Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } }),
     startMs: nowMs,
   });

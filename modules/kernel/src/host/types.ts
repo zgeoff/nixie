@@ -422,7 +422,7 @@ export interface HostSetUp<
   readonly stopTimeoutMs?: number;
 }
 
-// The same with the installation's parts by hand, for a distribution that must bind the running host.
+// The same with the installation's parts, as the kernel starts it.
 export interface HostPlan<
   Features extends readonly AnyFeature[],
   Services extends readonly Service[] = readonly Service[],
@@ -454,19 +454,7 @@ export interface HostPlan<
 
   // The roles this distribution acts as. The installation keeps one stable actor ID for each.
   readonly actors: readonly ActorRole[];
-  readonly outbox: Deferred<Outbox>;
-
-  // The subject types of core-tier packages, such as the agent's thread, each declared by its own
-  // package. A feature's types come from the feature, so they never appear here.
-  readonly coreSubjects: readonly CoreSubjects[];
-  readonly bind: (host: Host<OperationsOf<Features, Services>>) => void;
-}
-
-// A core-tier package's subject types, such as namespace agent with subjects ['thread'] for
-// threads.thread. The package exports it, and the distribution passes it on unchanged.
-export interface CoreSubjects {
-  readonly namespace: string;
-  readonly subjects: readonly string[];
+  readonly outbox: Outbox;
 }
 
 export interface ActorRole {
@@ -513,7 +501,6 @@ export interface Host<Ops extends OperationMap> {
   // The seq of the newest event in the log, or 0 when the log is empty, so a live stream can open
   // at the head.
   readonly readHeadSeq: () => Promise<number>;
-  readonly effects: () => ReadonlyMap<string, readonly Effect[]>;
   readonly capability: <Name extends keyof Ops & string>(
     actor: Actor,
     reach: readonly Name[],
@@ -555,7 +542,6 @@ export type StartResult<Ops extends OperationMap> =
         | 'migrate'
         | 'projection'
         | 'prefix-clash'
-        | 'core-subjects'
         | 'capabilities'
         | 'duplicate-feature'
         | 'not-installed'
