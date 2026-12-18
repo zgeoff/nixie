@@ -53,6 +53,15 @@ const destinationSchema = z.strictObject({
     ),
 });
 
+const priceSchema = z
+  .strictObject({ atMost: z.number().optional(), over: z.number().optional() })
+  .refine((price) => price.atMost !== undefined || price.over !== undefined, {
+    message: 'a price needs atMost, over or both',
+  })
+  .describe(
+    "What the action costs, in the user's one currency. An action that costs nothing doesn't match.",
+  );
+
 const impactSchema = z
   .strictObject({
     changesData: z.boolean().optional(),
@@ -64,6 +73,7 @@ const impactSchema = z
       .describe(
         'none matches an action that reaches no place outside nixie. A list matches the places an action reaches: an allow rule covers an action only when every place fits the list.',
       ),
+    price: priceSchema.optional(),
   })
   .refine((impact) => Object.values(impact).some((value) => value !== undefined), {
     message: 'an impact needs at least one field',

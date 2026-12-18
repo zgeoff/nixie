@@ -38,7 +38,7 @@ export interface NewAction {
     | {
         readonly kind: 'ruled';
         readonly ruling: Ruling;
-        readonly uses: Impact['uses'];
+        readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
         readonly prepared: Prepared | null;
       }
     | Exclude<Checked, { kind: 'invalid' }>;
@@ -175,7 +175,7 @@ async function writeAfterStart(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
-      uses: before.uses,
+      impact: before.impact,
     });
   }
 
@@ -263,7 +263,7 @@ async function writeAtCommit(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, judged.ruling),
-      uses: judged.impact.uses,
+      impact: judged.impact,
     });
   }
 

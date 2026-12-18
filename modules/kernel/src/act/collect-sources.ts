@@ -6,12 +6,14 @@ export interface Touched {
   readonly writes: readonly SubjectRef[];
 }
 
-// A source must be a subject the action read or appended to, so a forget can follow it back.
+// A source must be a subject the action read or appended to, so a forget can follow it back. A kernel
+// read whose result the log doesn't keep names what its rows came from, for whoever copies them.
 export function collectSources(
-  operation: InstalledOperation['operation'],
+  installed: Pick<InstalledOperation, 'operation' | 'storesResult'>,
   output: unknown,
   touched: Touched,
 ): readonly SubjectRef[] {
+  const operation = installed.operation;
   const all = collectTouched(touched);
 
   const seen = new Set(all.map((subject) => `${subject.type}/${subject.id}`));
@@ -23,7 +25,7 @@ export function collectSources(
   const named = operation.sources(output, all);
   const stray = named.find((subject) => !seen.has(`${subject.type}/${subject.id}`));
 
-  if (stray !== undefined) {
+  if (stray !== undefined && installed.storesResult) {
     throw new Error(`a source the action neither read nor wrote: ${stray.type} ${stray.id}`);
   }
 

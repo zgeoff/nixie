@@ -1,7 +1,12 @@
 import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import { readSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
+import {
+  readIsWithdrawn,
+  readSecretLabel,
+  readSecretValue,
+  readSecretVersion,
+} from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -125,6 +130,25 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         read: () => read((tx) => readSecretValue(tx, names, ref)),
       }),
       withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
+      listWithdrawn: async (tx) => {
+        const rows = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['ref', 'event_id'])
+          .orderBy('seq')
+          .execute();
+
+        const withdrawn: SecretRef[] = [];
+
+        for (const row of rows) {
+          const isWithdrawn = await readIsWithdrawn(tx, names, row.event_id);
+
+          if (isWithdrawn) {
+            withdrawn.push(parseSecretRef(row.ref));
+          }
+        }
+
+        return withdrawn;
+      },
       erase: async (tx, ref) => {
         const row = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)

@@ -12,8 +12,8 @@ export interface Capabilities<Table extends Rows> {
     caller: Caller,
   ) => readonly OperationsFor<Table, Caller>[];
 
-  // The same for a kind of thread, which a feature names while nixie runs. A kind that no row names
-  // is a mistake in the table, so it throws.
+  // The same for a kind of thread, which its feature names. No row may name it, and threads then
+  // refuses to start.
   readonly forKind: (kind: string) => readonly string[];
 }
 
@@ -31,15 +31,7 @@ export function defineCapabilities<Operations extends object>() {
     return {
       for: <Caller extends CallerOf<Table>>(caller: Caller) =>
         listFor(caller).filter((name): name is OperationsFor<Table, Caller> => name in table),
-      forKind: (kind) => {
-        const names = listFor(kind);
-
-        if (names.length === 0) {
-          throw new Error(`no row of the capabilities table names ${kind}`);
-        }
-
-        return names;
-      },
+      forKind: listFor,
     };
   };
 }

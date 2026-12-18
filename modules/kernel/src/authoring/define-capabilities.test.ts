@@ -28,12 +28,10 @@ test('it lists what each caller may ask for, in the order of the rows', () => {
   ]);
 });
 
-test('it throws for a kind of thread that no row names', () => {
+test('it has nothing for a kind of thread that no row names', () => {
   const capabilities = setupTest();
 
-  expect(() => capabilities.forKind('taks')).toThrow(
-    new Error('no row of the capabilities table names taks'),
-  );
+  expect(capabilities.forKind('taks')).toStrictEqual([]);
 });
 
 test('it types a row for every installed operation, and no row for any other', () => {

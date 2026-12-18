@@ -95,8 +95,20 @@ function isImpactMatch(
     (impact.changesData === undefined || impact.changesData === held.changesData) &&
     (impact.undoable === undefined || impact.undoable === held.undoable) &&
     (impact.widensAccess === undefined || impact.widensAccess === held.widensAccess) &&
+    (impact.price === undefined || isPriceMatch(impact.price, held.price)) &&
     (impact.destinations === undefined ||
       isDestinationsMatch(impact.destinations, held.destinations, isCovering))
+  );
+}
+
+function isPriceMatch(
+  limit: NonNullable<NonNullable<MatchFields['impact']>['price']>,
+  held: RuledAction['impact']['price'],
+): boolean {
+  return (
+    typeof held === 'number' &&
+    (limit.atMost === undefined || held <= limit.atMost) &&
+    (limit.over === undefined || held > limit.over)
   );
 }
 

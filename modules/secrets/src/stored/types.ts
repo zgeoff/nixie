@@ -156,6 +156,11 @@ export interface StoredSecrets<
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
   ) => Promise<SecretReplace>;
+
+  // Each withdrawn secret that nobody has erased yet, oldest first.
+  readonly listWithdrawn: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly SecretRef[]>;
   readonly erase: (
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,

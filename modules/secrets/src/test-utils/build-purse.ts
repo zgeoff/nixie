@@ -90,15 +90,9 @@ export function buildPurse() {
         impact: () => inside,
         describe: () => ({ sentence: 'Forget a card', fields: [] }),
         apply: async (tx, input) => {
-          const withdrawn = await cards.withdraw(tx.wired, input.card);
+          const isEnded = await cards.end(tx.wired, input.card);
 
-          if (withdrawn.kind !== 'applied') {
-            return refuse({ kind: 'no-card' as const });
-          }
-
-          await cards.erase(tx.wired, input.card);
-
-          return done(null);
+          return isEnded ? done(null) : refuse({ kind: 'no-card' as const });
         },
       }),
     },

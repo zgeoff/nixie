@@ -28,6 +28,13 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
     output: KERNEL_OP_SCHEMAS.activityPage,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List what nixie did and why.', fields: [] }),
+
+    // Each record repeats words from what its action touched, so a forget of any of it follows them.
+    sources: (page) =>
+      page.records.flatMap((record) => [
+        ...record.reads,
+        ...(record.sources === 'untraced' ? [] : record.sources),
+      ]),
     apply: async (tx, request) => ({
       kind: 'done',
       value: await readActivityPage(kit.context, kit.enter(tx), request, tx.action.actor.id),

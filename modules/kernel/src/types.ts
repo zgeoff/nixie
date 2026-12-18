@@ -71,6 +71,14 @@ export interface Impact {
 
   // The things this action uses, such as one connected account, which a rule can name.
   readonly uses?: readonly SubjectRef[];
+
+  // What it costs, in the one currency the distribution set, or null when no rate is known, so the
+  // rules ask. Left out, it costs nothing.
+  readonly price?: number | null;
+
+  // A newer proposal for the same thing: an open question that uses any of uses closes when this
+  // action raises its own.
+  readonly replacesOlder?: true;
 }
 
 export type Effect = `${string}.${string}`;

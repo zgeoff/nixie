@@ -191,7 +191,7 @@ function buildAnsweredResult(
         kind: 'done',
         actionID,
         value: done.value,
-        sources: collectSources(operation, done.value, touched),
+        sources: collectSources(answer.installed, done.value, touched),
         ...(isPrivate ? { isPrivate: true as const } : {}),
       };
     })

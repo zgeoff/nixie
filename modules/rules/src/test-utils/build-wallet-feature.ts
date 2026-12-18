@@ -12,11 +12,23 @@ interface UsableCard {
 
 interface WalletPorts {
   readonly listCards: (tx: WiredRead) => Promise<readonly UsableCard[]>;
+
+  // The day's rate from a shop's currency to the user's, or null when nobody has one. A worker keeps it.
+  readonly findRate: (from: string, to: string) => number | null;
+
+  // The user's currency, which every price in a rule is in.
+  readonly currency: string;
   readonly submit: (page: string) => Promise<{ readonly status: 'paid' }>;
 }
 
 interface WalletTables {
-  readonly wallet_pages: { page_id: string; host: string; total: string; at_ms: number };
+  readonly wallet_pages: {
+    page_id: string;
+    host: string;
+    total: string;
+    currency: string;
+    at_ms: number;
+  };
 }
 
 interface WalletScope {
@@ -55,6 +67,7 @@ export function buildWalletFeature(ports: WalletPorts) {
             .addColumn('page_id', 'text', (column) => column.primaryKey())
             .addColumn('host', 'text', (column) => column.notNull())
             .addColumn('total', 'text', (column) => column.notNull())
+            .addColumn('currency', 'text', (column) => column.notNull())
             .addColumn('at_ms', 'integer', (column) => column.notNull())
             .execute(),
       },
@@ -75,6 +88,7 @@ export function buildWalletFeature(ports: WalletPorts) {
           page_id: event.subject.id,
           host: String(event.clear['host']),
           total: String(event.clear['total']),
+          currency: String(event.clear['currency']),
           at_ms: event.atMs,
         })
         .execute();
@@ -83,6 +97,13 @@ export function buildWalletFeature(ports: WalletPorts) {
       await db.deleteFrom('wallet_pages').where('page_id', '=', event.subject.id).execute();
     },
   });
+
+  const toPrice = (page: WalletTables['wallet_pages']): number | null => {
+    const rate =
+      page.currency === ports.currency ? 1 : ports.findRate(page.currency, ports.currency);
+
+    return rate === null ? null : Number(page.total) * rate;
+  };
 
   const readUsableCard = async (tx: ReadTx<WalletScope>, id: string | undefined) => {
     const cards = await ports.listCards(tx.wired);
@@ -96,7 +117,7 @@ export function buildWalletFeature(ports: WalletPorts) {
 
   const savePage = kit.operation({
     description: 'Saves what a checkout shows.',
-    input: z.object({ host: z.string(), total: z.string() }),
+    input: z.object({ host: z.string(), total: z.string(), currency: z.string() }),
     output: z.object({ page: field.id('wallet.page') }),
     impact: () => INSIDE,
     describe: () => ({ sentence: 'Save a checkout', fields: [] }),
@@ -145,6 +166,7 @@ export function buildWalletFeature(ports: WalletPorts) {
         widensAccess: false,
         effects: ['wallet.pay', ...(held.card?.effects ?? [])],
         uses: held.card?.uses ?? [],
+        price: toPrice(page),
       };
     },
     describe: (input) => ({ sentence: `Pay ${input.total}`, fields: [] }),

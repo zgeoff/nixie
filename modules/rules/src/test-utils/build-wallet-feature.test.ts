@@ -13,6 +13,8 @@ async function setupTest() {
 
   const wallet = buildWalletFeature({
     listCards: vault.listCards,
+    currency: 'USD',
+    findRate: (from) => (from === 'JPY' ? 0.01 : null),
     submit: (page) => {
       submitted.push(page);
 
@@ -75,8 +77,8 @@ async function setupTest() {
 
       return added.value.card;
     },
-    addPage: async () => {
-      const saved = await owner.act('wallet.save-page', { host: 'seeds.example', total: '12.00' });
+    addPage: async (total = '12.00', currency = 'USD') => {
+      const saved = await owner.act('wallet.save-page', { host: 'seeds.example', total, currency });
 
       invariant(saved.kind === 'done', 'the page was not saved');
 
@@ -245,5 +247,43 @@ test('it offers a rule for what this payment did and used, and not for a locked 
 
   expect(asked.reason?.detail).toMatchObject({
     always: { effects: ['wallet.pay'], uses: expect.any(Array) },
+  });
+});
+
+test.each([
+  ['a price in dollars under the limit', '12.00', 'USD', 'done'],
+  ['a price in dollars over it', '31.00', 'USD', 'asked'],
+  ['a large number that is a small price', '1200', 'JPY', 'done'],
+  ['a price that comes to more than the limit', '4000', 'JPY', 'asked'],
+] as const)('it holds %s to a limit of 30 dollars', async (_name, total, currency, kind) => {
+  const ctx = await setupTest();
+
+  await ctx.addRule({
+    name: 'small payments',
+    ruling: 'allow',
+    effects: ['wallet.pay', 'vault.*'],
+    impact: { price: { atMost: 30 } },
+  });
+
+  await ctx.addCard('everyday', false);
+
+  const page = await ctx.addPage(total, currency);
+  const result = await ctx.assistant.act('wallet.pay', { page, total });
+
+  expect(result.kind).toBe(kind);
+});
+
+test('it asks when nobody has the rate, though a rule allows any payment', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addRule({ name: 'pay', ruling: 'allow', effects: ['wallet.pay', 'vault.*'] });
+  await ctx.addCard('everyday', false);
+
+  const page = await ctx.addPage('5.00', 'XTS');
+  const result = await ctx.assistant.act('wallet.pay', { page, total: '5.00' });
+
+  expect(result).toMatchObject({
+    kind: 'asked',
+    reason: { text: 'nixie has no exchange rate today, so it does not know what it costs' },
   });
 });

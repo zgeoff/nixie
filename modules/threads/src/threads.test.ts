@@ -976,3 +976,20 @@ test('it leads from a message back to the session it was sent from', async () =>
     { type: 'desk.session', id: 'phone' },
   ]);
 });
+
+test('it refuses to start when no row names a kind of thread that a feature runs', async () => {
+  const desk = buildDesk({ model: buildScript({}) });
+
+  const threading = threads({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    exchange: { limit: 3, tells: 'home' },
+  });
+
+  const starting = startTestHost({ features: [desk.feature], services: [threading] });
+
+  await expect(starting).rejects.toThrow(
+    'desk runs threads of the kind desk, which no row of the capabilities table names',
+  );
+});

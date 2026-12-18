@@ -47,6 +47,7 @@ export interface RuledAction {
     readonly widensAccess: boolean;
     readonly destinations: readonly RuledPlace[];
     readonly uses?: readonly SubjectRef[] | undefined;
+    readonly price?: number | null | undefined;
   };
   readonly input: unknown;
   readonly contentArgs: ReadonlySet<string> | 'all';

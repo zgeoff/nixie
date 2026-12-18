@@ -5,6 +5,7 @@ import { allowAll } from '../authoring/allow-all.ts';
 import { startHost } from '../host/start-host.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import type { ActorRole } from '../types.ts';
 import { openInstallation } from './open-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 
@@ -22,18 +23,23 @@ async function setupTest() {
     platform,
 
     // An orchard built after its installation, as a distribution builds its features.
-    startOrchard: async () => {
-      const started = await startHost({
-        ...platform,
-        store: { ...store, close: () => Promise.resolve() },
-        features: [buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false })],
-        policy: allowAll,
-        policyTimeoutMs: 5000,
-        actors: Object.entries(roles).map(([role, label]) => ({ role, label })),
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
-      });
+    startOrchard: async (actors: readonly ActorRole[], beforeUpgrade?: () => Promise<void>) => {
+      const options = beforeUpgrade === undefined ? {} : { beforeUpgrade };
+
+      const started = await startHost(
+        {
+          ...platform,
+          store: { ...store, close: () => Promise.resolve() },
+          features: [buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false })],
+          policy: allowAll,
+          policyTimeoutMs: 5000,
+          actors,
+          outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+          coreSubjects: [],
+          bind: () => {},
+        },
+        options,
+      );
 
       if (started.kind === 'started') {
         onTestFinished(() => started.host.stop());
@@ -53,10 +59,14 @@ test('it installs, then reads the same actors on each start, as the host does', 
     mode: 'install',
   });
 
-  const started = await ctx.startOrchard();
+  if (installed.kind !== 'opened') {
+    throw new Error(installed.detail);
+  }
+
+  const started = await ctx.startOrchard(installed.roles);
   const opened = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
-  expect(installed).toStrictEqual({
+  expect(installed).toMatchObject({
     kind: 'opened',
     id: expect.any(String),
     actors: {
@@ -65,10 +75,10 @@ test('it installs, then reads the same actors on each start, as the host does', 
     },
   });
 
-  expect(opened).toStrictEqual(installed);
+  expect(opened).toMatchObject({ id: installed.id, actors: installed.actors });
 
   expect(started.kind === 'started' && Object.fromEntries(started.host.actors)).toStrictEqual(
-    installed.kind === 'opened' && installed.actors,
+    installed.actors,
   );
 });
 
@@ -107,4 +117,73 @@ test('it refuses a store with no installation, and one that another key made', a
     { kind: 'refused', reason: 'not-installed' },
     { kind: 'refused', reason: 'key' },
   ]);
+});
+
+test('it copies the store once before an upgrade, whether the kernel or a feature changes it', async () => {
+  const ctx = await setupTest();
+
+  const copies: string[] = [];
+
+  const open = (pending: number) =>
+    openInstallation(
+      { ...ctx.store, readPendingMigrations: () => Promise.resolve(pending) },
+      {
+        ...ctx.platform,
+        roles: ctx.roles,
+        beforeUpgrade: () => {
+          copies.push('copied');
+
+          return Promise.resolve();
+        },
+      },
+    );
+
+  await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles, mode: 'install' });
+
+  const changed = await open(1);
+
+  const whileKernelChanged = copies.length;
+
+  if (changed.kind !== 'opened') {
+    throw new Error(changed.detail);
+  }
+
+  // The orchard's tables are new to this store, so the start upgrades it too.
+  await ctx.startOrchard(changed.roles, changed.beforeUpgrade);
+
+  expect({ whileKernelChanged, afterStart: copies.length }).toStrictEqual({
+    whileKernelChanged: 1,
+    afterStart: 1,
+  });
+});
+
+test('it leaves the copy to the start when only a feature changes the store', async () => {
+  const ctx = await setupTest();
+
+  const copies: string[] = [];
+
+  await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles, mode: 'install' });
+
+  const opened = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    beforeUpgrade: () => {
+      copies.push('copied');
+
+      return Promise.resolve();
+    },
+  });
+
+  if (opened.kind !== 'opened') {
+    throw new Error(opened.detail);
+  }
+
+  const beforeStart = copies.length;
+
+  await ctx.startOrchard(opened.roles, opened.beforeUpgrade);
+
+  expect({ beforeStart, afterStart: copies.length }).toStrictEqual({
+    beforeStart: 0,
+    afterStart: 1,
+  });
 });

@@ -154,6 +154,7 @@ function buildRuledAsk(
     contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
     destinations: input.impact.destinations,
     uses: input.impact.uses,
+    price: input.impact.price,
   });
 
   return always.kind === 'none'

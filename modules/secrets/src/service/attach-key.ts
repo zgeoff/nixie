@@ -55,9 +55,11 @@ export interface SecretsPorts {
   readonly fetch: (ref: string, url: string, init?: RequestInit) => Promise<Response>;
   readonly connect: (ref: string, url: string, signal: AbortSignal) => Promise<SecretSocket>;
   readonly fillPage: (fill: Fill) => Promise<string>;
-  readonly withdraw: (wired: WiredTx, ref: string) => Promise<SecretReplace>;
-  readonly revoke: (ref: string, signal: AbortSignal) => Promise<'ended' | 'refused' | 'unknown'>;
-  readonly erase: (wired: WiredTx, ref: string) => Promise<void>;
+
+  // Ends a secret for good. From this commit nobody can use it. The service then tells the provider, when
+  // the secret has one, and erases it, and a crash in between only delays them. Returns false for a
+  // secret that is gone already.
+  readonly end: (wired: WiredTx, ref: string) => Promise<boolean>;
 }
 
 export interface Attachable {

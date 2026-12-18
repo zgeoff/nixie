@@ -4,8 +4,7 @@ import type { Attachable, SecretOptions, SecretsPorts } from './attach-key.ts';
 
 export type { SecretOptions } from './attach-key.ts';
 
-// A feature's secrets of one type. No method gives a value back. From the commit of withdraw nobody
-// can use a secret, revoke is its last use, and erase ends it.
+// A feature's secrets of one type. No method gives a value back.
 export type HeldSecret = SecretsPorts;
 
 interface SecretUse extends Attachable {
@@ -33,9 +32,7 @@ export function secret(options: SecretOptions): HeldSecret & SecretUse {
     fetch: (ref, url, init) => getPorts().fetch(ref, url, init),
     connect: (ref, url, signal) => getPorts().connect(ref, url, signal),
     fillPage: (fill) => getPorts().fillPage(fill),
-    withdraw: (wired, ref) => getPorts().withdraw(wired, ref),
-    revoke: (ref, signal) => getPorts().revoke(ref, signal),
-    erase: (wired, ref) => getPorts().erase(wired, ref),
+    end: (wired, ref) => getPorts().end(wired, ref),
     [useKey]: { bind: () => () => {} },
     [attachKey]: {
       options,

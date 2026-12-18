@@ -180,7 +180,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
     key: THREADS_SERVICE,
     owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, deliveryRules, notice)),
-    check: checkUses,
+    check: (uses) => findUsesIssue(uses, options.operationsFor),
     start: (uses, context) => {
       const attached = uses.map((installed) => ({
         feature: installed.feature,
@@ -268,10 +268,25 @@ export function threads(options: ThreadsOptions): ThreadsService {
   };
 }
 
-function checkUses(uses: readonly InstalledUse[]): string | null {
-  const runners = uses
-    .filter((installed) => isRunnable(installed.use))
-    .map((installed) => installed.feature);
+function findUsesIssue(
+  uses: readonly InstalledUse[],
+  operationsFor: ThreadsOptions['operationsFor'],
+): string | null {
+  const runners: string[] = [];
+
+  for (const installed of uses) {
+    const use: object = installed.use;
+
+    if (isRunnable(use)) {
+      const kind = use[runnerKey].options.kind;
+
+      if (operationsFor(kind).length === 0) {
+        return `${installed.feature} runs threads of the kind ${kind}, which no row of the capabilities table names`;
+      }
+
+      runners.push(installed.feature);
+    }
+  }
 
   const repeated = runners.find((feature, index) => runners.indexOf(feature) !== index);
 

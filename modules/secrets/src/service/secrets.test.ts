@@ -18,6 +18,9 @@ async function setupTest() {
 
   const sent: string[] = [];
 
+  // Answers the provider's end of an account. Set it to a promise that never ends to cut nixie there.
+  const provider = { told: 0, answer: () => Promise.resolve(new Response('')) };
+
   const build = () => {
     const purse = buildPurse();
 
@@ -26,6 +29,23 @@ async function setupTest() {
       subjects: {},
       migrations: [],
       uses: {
+        signIn: secret({
+          type: 'sign-in',
+          binding: {
+            origins: ['https://mail.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+          grant: {
+            tokenURL: 'https://accounts.test/token',
+            revokeURL: 'https://accounts.test/revoke',
+            origins: ['https://accounts.test'],
+            clientID: 'nixie-garden',
+            clientSecret: {
+              read: () => Promise.resolve({ kind: 'present', value: 'client-secret-marrow' }),
+            },
+          },
+        }),
         account: secret({
           type: 'account',
           binding: {
@@ -39,7 +59,13 @@ async function setupTest() {
 
     const service = secrets({
       network: {
-        fetch: (_url, init) => {
+        fetch: (url, init) => {
+          if (url === 'https://accounts.test/revoke') {
+            provider.told += 1;
+
+            return provider.answer();
+          }
+
           const auth = new Headers(init.headers).get('authorization') ?? '';
 
           sent.push(auth);
@@ -54,6 +80,7 @@ async function setupTest() {
     return {
       purse,
       account: kit.uses.account,
+      signIn: kit.uses.signIn,
       service,
       features: [purse.feature, kit.feature({ operations: {} })],
     };
@@ -63,7 +90,7 @@ async function setupTest() {
 
   const host = await startTestHost({ features: first.features, services: [first.service] });
 
-  return { ...first, host, build, browser, sent };
+  return { ...first, host, build, browser, sent, provider };
 }
 
 test('it sends a secret the feature never sees, and cuts it from the answer', async () => {
@@ -172,4 +199,101 @@ test('it cuts every kept value after a restart, and opens a locked one with a ta
   });
 
   expect(cut).toBe('[secret removed]');
+});
+
+test('it cuts an ended sign-in at once, then tells the provider and erases it', async () => {
+  const ctx = await setupTest();
+
+  const head = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.add(wired, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const isEnded = await ctx.host.host.writePorts((wired) => ctx.signIn.end(wired, head.ref));
+
+  const used = ctx.signIn.fetch(head.ref, 'https://mail.test/inbox');
+
+  await expect(used).rejects.toThrow(SecretRefusedError);
+
+  const toldBefore = ctx.provider.told;
+
+  await ctx.host.runWorker('secrets.end-secrets');
+  await ctx.host.runWorker('secrets.end-secrets');
+
+  const again = await ctx.host.host.writePorts((wired) => ctx.signIn.end(wired, head.ref));
+
+  expect({ isEnded, toldBefore, told: ctx.provider.told, again }).toStrictEqual({
+    isEnded: true,
+    toldBefore: 0,
+    told: 1,
+    again: false,
+  });
+});
+
+test('it goes on ending a sign-in after nixie died while the provider was told', async () => {
+  const ctx = await setupTest();
+
+  const head = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.add(wired, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.end(wired, head.ref));
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  void ctx.host.runWorker('secrets.end-secrets');
+
+  await reached.promise;
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  const used = next.signIn.fetch(head.ref, 'https://mail.test/inbox');
+
+  await expect(used).rejects.toThrow(SecretRefusedError);
+
+  ctx.provider.answer = () => Promise.resolve(new Response(''));
+
+  await restarted.runWorker('secrets.end-secrets');
+  await restarted.runWorker('secrets.end-secrets');
+
+  expect(ctx.provider.told).toBe(2);
+});
+
+test('it erases an ended sign-in when the provider never answers', async () => {
+  const ctx = await setupTest();
+
+  const head = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.add(wired, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.end(wired, head.ref));
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const ending = ctx.host.runWorker('secrets.end-secrets');
+
+  await reached.promise;
+
+  ctx.host.clock.advance(30_000);
+
+  await ending;
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.signIn.list(wired));
+
+  await ctx.host.runWorker('secrets.end-secrets');
+
+  expect({ listed, told: ctx.provider.told }).toStrictEqual({ listed: [], told: 1 });
 });

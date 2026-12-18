@@ -14,6 +14,7 @@ export interface AlwaysAllowFacts {
 
   // the things this action used, which the rule then names
   readonly uses?: readonly SubjectRef[] | undefined;
+  readonly price?: number | null | undefined;
 }
 
 export type AlwaysAllowProposal =
@@ -59,6 +60,13 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return { kind: 'none', reason: `the place ${unpinnable.id} can't be named exactly` };
   }
 
+  if (facts.price === null) {
+    return {
+      kind: 'none',
+      reason: 'nobody knows what it costs, so a rule has no price to hold to',
+    };
+  }
+
   const uses = facts.uses ?? [];
   const kinds = [...new Set(facts.destinations.map((place) => place.kind))];
 
@@ -72,6 +80,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
       ...(checks.length === 0 ? {} : { checks }),
       ...(uses.length === 0 ? {} : { uses: uses.map((ref) => ({ type: ref.type, in: [ref.id] })) }),
       impact: {
+        ...(facts.price === undefined ? {} : { price: { atMost: facts.price } }),
         destinations:
           kinds.length === 0
             ? 'none'

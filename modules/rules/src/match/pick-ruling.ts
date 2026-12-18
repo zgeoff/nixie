@@ -10,7 +10,7 @@ export interface RulesRuling {
 }
 
 // The fixed order, whatever the rules' names or read order: a matching deny refuses; then a rule
-// that might match and can't be checked, or a matching ask, asks; then a matching allow allows;
+// that might match and can't be checked, a matching ask, or a price nobody knows, asks; then a matching allow allows;
 // else ask. Every rule of the deciding kind is credited. An unreadable rule might match anything.
 export function pickRuling(
   rules: readonly StoredRule[],
@@ -36,6 +36,14 @@ export function pickRuling(
 
   if (asked.length > 0) {
     return buildRuling('ask', asked, action.operation);
+  }
+
+  if (action.impact.price === null) {
+    return {
+      kind: 'ask',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
+      credits: [],
+    };
   }
 
   const allowed = matched.filter(

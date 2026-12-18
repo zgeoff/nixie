@@ -1,7 +1,14 @@
 import { openEventLog } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import type { Actor, HostPlan, ImportedActor, StartMode, StartResult } from '../types.ts';
+import type {
+  Actor,
+  ActorRole,
+  HostPlan,
+  ImportedActor,
+  StartMode,
+  StartResult,
+} from '../types.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 
 export interface InstallationOptions<Role extends string> extends Pick<
@@ -16,7 +23,8 @@ export interface InstallationOptions<Role extends string> extends Pick<
   // Actors to keep with these IDs, as startHost takes.
   readonly importedActors?: readonly ImportedActor[];
 
-  // As startHost takes. It runs here only when the kernel's own tables change.
+  // Runs before an upgrade changes a store that holds anything, such as to copy it. A throw leaves the
+  // store as it was. Pass the opened installation's own to startHost, so one copy covers both.
   readonly beforeUpgrade?: () => Promise<void>;
 }
 
@@ -24,6 +32,12 @@ export interface OpenedInstallation<Role extends string> {
   readonly kind: 'opened';
   readonly id: string;
   readonly actors: Readonly<Record<Role, Actor>>;
+
+  // For the plan's actors.
+  readonly roles: readonly ActorRole[];
+
+  // For startHost. It does nothing when the copy was already made here.
+  readonly beforeUpgrade: () => Promise<void>;
 }
 
 export type InstallationRefused = Extract<StartResult<never>, { kind: 'refused' }>;
@@ -36,9 +50,21 @@ export async function openInstallation<const Role extends string>(
   options: InstallationOptions<Role>,
 ): Promise<OpenedInstallation<Role> | InstallationRefused> {
   const schemas = listOwnerSchemas([]);
+  const roles = listRoles(options.roles);
+  const copying: { isDone: boolean } = { isDone: false };
 
-  if (options.beforeUpgrade !== undefined && (await store.readPendingMigrations(schemas)) > 0) {
-    await options.beforeUpgrade();
+  const beforeUpgrade = async (): Promise<void> => {
+    if (!copying.isDone) {
+      await options.beforeUpgrade?.();
+
+      copying.isDone = true;
+    }
+  };
+
+  const pending = await store.readPendingMigrations(schemas);
+
+  if (pending > 0) {
+    await beforeUpgrade();
   }
 
   const migrated = await store.runMigrations(schemas, options.clock.now());
@@ -75,7 +101,7 @@ export async function openInstallation<const Role extends string>(
       log,
       {
         step: options.mode ?? 'start',
-        declared: listRoles(options.roles),
+        declared: roles,
         imported: options.importedActors ?? [],
         nowMs: options.clock.now(),
         ids: options.ids,
@@ -92,7 +118,7 @@ export async function openInstallation<const Role extends string>(
 
   invariant(hasEveryRole(actors, options.roles), 'every declared role keeps an actor');
 
-  return { kind: 'opened', id: resolved.installationID, actors };
+  return { kind: 'opened', id: resolved.installationID, actors, roles, beforeUpgrade };
 }
 
 function listRoles(roles: Readonly<Record<string, string>>) {

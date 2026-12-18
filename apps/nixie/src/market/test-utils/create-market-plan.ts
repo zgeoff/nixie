@@ -43,9 +43,10 @@ export interface MarketStart {
   readonly store: Store;
   readonly clock: Clock;
   readonly mode: StartMode;
-}
 
-const ROLES = { you: 'you', assistant: 'the assistant' };
+  // Copies the store before an upgrade changes it.
+  readonly beforeUpgrade?: () => Promise<void>;
+}
 
 // A small distribution of stand-in features on the core services: what a distribution writes, in one
 // file.
@@ -64,8 +65,9 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
 
   const installation = await openInstallation(store, {
     ...platform,
-    roles: ROLES,
+    roles: { you: 'you', assistant: 'the assistant' },
     mode: start.mode,
+    ...(start.beforeUpgrade === undefined ? {} : { beforeUpgrade: start.beforeUpgrade }),
   });
 
   if (installation.kind === 'refused') {
@@ -125,7 +127,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     'rules.change': ['you'],
     'rules.test': ['you'],
     'rules.propose-job': ['you'],
-    'kernel.activity': ['you'],
+    'kernel.activity': ['you', 'desk'],
     'kernel.actors': ['you'],
     'kernel.answer': ['you'],
     'kernel.forget': ['you'],
@@ -194,7 +196,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     scrubText: vault.scrubText,
 
     // What the kernel still takes by hand, until the build drops them.
-    actors: Object.entries(ROLES).map(([role, label]) => ({ role, label })),
+    actors: installation.roles,
     outbox: { get: () => threading.outbox },
     coreSubjects: [],
     bind: (host) => {
@@ -204,6 +206,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
 
   return {
     plan,
+    beforeUpgrade: installation.beforeUpgrade,
     you,
     reach: capabilities.for('you'),
     vault,

@@ -339,7 +339,7 @@ async function writeApproved(
       installed: approved.installed,
       value: approved.value,
       ruling: judged.ruling,
-      uses: judged.impact.uses,
+      impact: judged.impact,
     });
   }
 

@@ -13,8 +13,7 @@ export interface RulingOutcome {
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
 
-  // The subjects the action's impact says it uses.
-  readonly uses: Impact['uses'];
+  readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
@@ -68,6 +67,14 @@ async function writeQuestion(
   outcome: RulingOutcome,
   ruling: Extract<Ruling, { kind: 'ask' }>,
 ): Promise<SettledResult> {
+  const uses = outcome.impact.uses ?? [];
+
+  if (outcome.impact.replacesOlder === true) {
+    for (const subject of uses) {
+      await deps.parts().questions.withdrawUsing(ktx, subject);
+    }
+  }
+
   const drawn = await drawDescription(deps, ktx.tx, outcome.installed, outcome.value);
 
   const question = await deps.parts().questions.raise(ktx, {
@@ -76,7 +83,7 @@ async function writeQuestion(
     choices: pickAskChoices(drawn.description),
     description: drawn.description,
     expiry: { operationAtMs: drawn.expiresAtMs, policyAtMs: ruling.expiresAtMs ?? null },
-    ...(outcome.uses === undefined ? {} : { uses: outcome.uses }),
+    ...(uses.length === 0 ? {} : { uses }),
   });
 
   // What the card shows came from what its drawing read, so those subjects are its sources.

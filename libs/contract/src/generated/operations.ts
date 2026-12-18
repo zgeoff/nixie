@@ -2711,6 +2711,10 @@ export interface Operations {
                     readonly kind: string;
                     readonly in?: readonly string[];
                   }[];
+              readonly price?: {
+                readonly atMost?: number;
+                readonly over?: number;
+              };
             };
             readonly cause?: readonly string[];
             readonly subjects?: readonly {
@@ -2761,6 +2765,10 @@ export interface Operations {
                       readonly kind: string;
                       readonly in?: readonly string[];
                     }[];
+                readonly price?: {
+                  readonly atMost?: number;
+                  readonly over?: number;
+                };
               };
               readonly cause?: readonly string[];
               readonly subjects?: readonly {
@@ -2823,6 +2831,10 @@ export interface Operations {
                     readonly kind: string;
                     readonly in?: readonly string[];
                   }[];
+              readonly price?: {
+                readonly atMost?: number;
+                readonly over?: number;
+              };
             };
             readonly cause?: readonly string[];
             readonly subjects?: readonly {
@@ -2873,6 +2885,10 @@ export interface Operations {
                       readonly kind: string;
                       readonly in?: readonly string[];
                     }[];
+                readonly price?: {
+                  readonly atMost?: number;
+                  readonly over?: number;
+                };
               };
               readonly cause?: readonly string[];
               readonly subjects?: readonly {
@@ -2972,6 +2988,10 @@ export interface Operations {
                 readonly kind: string;
                 readonly in?: readonly string[];
               }[];
+          readonly price?: {
+            readonly atMost?: number;
+            readonly over?: number;
+          };
         };
         readonly cause?: readonly string[];
         readonly subjects?: readonly {
@@ -3022,6 +3042,10 @@ export interface Operations {
                   readonly kind: string;
                   readonly in?: readonly string[];
                 }[];
+            readonly price?: {
+              readonly atMost?: number;
+              readonly over?: number;
+            };
           };
           readonly cause?: readonly string[];
           readonly subjects?: readonly {
@@ -3097,6 +3121,10 @@ export interface Operations {
                 readonly kind: string;
                 readonly in?: readonly string[];
               }[];
+          readonly price?: {
+            readonly atMost?: number;
+            readonly over?: number;
+          };
         };
         readonly cause?: readonly string[];
         readonly subjects?: readonly {
@@ -3147,6 +3175,10 @@ export interface Operations {
                   readonly kind: string;
                   readonly in?: readonly string[];
                 }[];
+            readonly price?: {
+              readonly atMost?: number;
+              readonly over?: number;
+            };
           };
           readonly cause?: readonly string[];
           readonly subjects?: readonly {
@@ -3225,6 +3257,10 @@ export interface Operations {
                       readonly kind: string;
                       readonly in?: readonly string[];
                     }[];
+                readonly price?: {
+                  readonly atMost?: number;
+                  readonly over?: number;
+                };
               };
               readonly cause?: readonly string[];
               readonly subjects?: readonly {
@@ -3275,6 +3311,10 @@ export interface Operations {
                         readonly kind: string;
                         readonly in?: readonly string[];
                       }[];
+                  readonly price?: {
+                    readonly atMost?: number;
+                    readonly over?: number;
+                  };
                 };
                 readonly cause?: readonly string[];
                 readonly subjects?: readonly {
@@ -3337,6 +3377,10 @@ export interface Operations {
                       readonly kind: string;
                       readonly in?: readonly string[];
                     }[];
+                readonly price?: {
+                  readonly atMost?: number;
+                  readonly over?: number;
+                };
               };
               readonly cause?: readonly string[];
               readonly subjects?: readonly {
@@ -3387,6 +3431,10 @@ export interface Operations {
                         readonly kind: string;
                         readonly in?: readonly string[];
                       }[];
+                  readonly price?: {
+                    readonly atMost?: number;
+                    readonly over?: number;
+                  };
                 };
                 readonly cause?: readonly string[];
                 readonly subjects?: readonly {
@@ -3468,6 +3516,10 @@ export interface Operations {
                   readonly kind: string;
                   readonly in?: readonly string[];
                 }[];
+            readonly price?: {
+              readonly atMost?: number;
+              readonly over?: number;
+            };
           };
           readonly cause?: readonly string[];
           readonly subjects?: readonly {
@@ -3518,6 +3570,10 @@ export interface Operations {
                     readonly kind: string;
                     readonly in?: readonly string[];
                   }[];
+              readonly price?: {
+                readonly atMost?: number;
+                readonly over?: number;
+              };
             };
             readonly cause?: readonly string[];
             readonly subjects?: readonly {
@@ -3583,6 +3639,7 @@ export interface Operations {
             readonly type: string;
             readonly id: string;
           }[];
+          readonly price?: number | null;
         };
       };
     };

@@ -16,7 +16,7 @@ rule changes:
 
 Each exception and each allow rule matches the job's own subject in the cause, as well as the
 `tasks.run` type, so it covers that job's runs and no other job. The yes never touches a deny rule,
-or a rule whose match depends on arguments, destinations, sources or a condition. Those rules keep
+or a rule whose match depends on arguments, destinations, a price or a condition. Those rules keep
 deciding each action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens

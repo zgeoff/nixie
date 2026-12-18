@@ -791,3 +791,32 @@ test("it writes an approved skill into the assistant's own layer, where the owne
     sources: [],
   });
 });
+
+test("it closes an older proposal for a skill when a newer one asks, and leaves another skill's", async () => {
+  const ctx = await setupTest();
+
+  const propose = (name: string, text: string) =>
+    ctx.assistant.act('skills.write', {
+      name,
+      files: [
+        { path: 'SKILL.md', text: `---\nname: ${name}\ndescription: Plans.\n---\n${text}\n` },
+      ],
+    });
+
+  await propose('held-garden', 'Water.');
+  await propose('held-orchard', 'Prune.');
+  await propose('held-garden', 'Water at dawn.');
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'the questions read');
+
+  const shown = open.value.map((question) =>
+    question.description.kind === 'drawn' ? question.description.value.fields[0] : null,
+  );
+
+  expect(shown).toStrictEqual([
+    { label: 'SKILL.md', value: expect.stringContaining('Prune.') },
+    { label: 'SKILL.md', value: expect.stringContaining('Water at dawn.') },
+  ]);
+});

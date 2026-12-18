@@ -31,7 +31,10 @@ export async function startMarket(options: MarketOptions) {
   );
 
   // Always a start: the installation is there by now.
-  const started = await startHost(market.plan, { stopTimeoutMs: 1000 });
+  const started = await startHost(market.plan, {
+    stopTimeoutMs: 1000,
+    beforeUpgrade: market.beforeUpgrade,
+  });
 
   invariant(started.kind === 'started', `the market did not start: ${JSON.stringify(started)}`);
 

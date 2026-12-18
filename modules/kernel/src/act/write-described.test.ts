@@ -249,3 +249,14 @@ test('it lists what was done for one thing, and the action that made it', async 
 
   expect(accounts).toStrictEqual(['Plant the beans', 'Plant a stake']);
 });
+
+test('it names what each record came from, so a forget can follow a copy of the words', async () => {
+  const ctx = await setupTest();
+  const plantID = await ctx.plant('the beans');
+  const page = await ctx.act.act('kernel.activity', {});
+
+  expect(page.kind === 'done' && page.sources).toContainEqual({
+    type: 'garden.plant',
+    id: plantID,
+  });
+});

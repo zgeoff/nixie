@@ -77,6 +77,7 @@ const testedImpactSchema = z.object({
   destinations: z.array(placeSchema),
   effects: z.array(z.string()).optional(),
   uses: z.array(subjectSchema).optional(),
+  price: z.number().nullable().optional(),
 });
 
 const causeSchema = z.array(subjectSchema);

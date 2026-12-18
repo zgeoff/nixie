@@ -50,6 +50,19 @@ async function setupTest() {
       });
     }
 
+    if (heard === 'heard: what did you do?') {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'look-back',
+            operation: 'kernel.activity',
+            input: { about: { type: 'threads.thread', id: 'task' } },
+          },
+        ],
+      });
+    }
+
     if (heard === 'the user: what leaf is this?') {
       return Promise.resolve({
         text: '',
@@ -477,4 +490,26 @@ test('it keeps a picture past a restart, passes it on when a bell rings, and for
     seen: 'read',
     after: ['missing', 'missing'],
   });
+});
+
+test('it lets the assistant look up what nixie did in another thread, and why', async () => {
+  const ctx = await setupTest();
+
+  ctx.hearText();
+
+  await ctx.waitForCard(ctx, 'purse.pay');
+  await ctx.tell('home', 'what did you do?');
+
+  const answer = await waitFor(async () => {
+    const home = await ctx.readTranscript('home');
+
+    const line = home.find((entry) => entry.startsWith('kernel.activity:'));
+
+    invariant(line !== undefined, 'the assistant has not looked yet');
+
+    return line;
+  });
+
+  expect(answer).toContain('"sentence":"Fetch beans"');
+  expect(answer).toContain('{"type":"desk.session","id":"beans"}');
 });
