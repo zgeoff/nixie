@@ -28,19 +28,16 @@ export async function readPayloads(
   records: readonly LoopRecord[],
   kinds: ReadonlySet<LoopRecord['kind']>,
 ): Promise<ReadonlyMap<string, Opened>> {
-  const opened = new Map<string, Opened>();
+  const worded = records.filter((record) => kinds.has(record.kind));
 
-  for (const record of records) {
-    if (!kinds.has(record.kind)) {
-      continue;
-    }
+  const opened = await tx.readPayloads(
+    worded.filter((record) => !record.erased).map((record) => record.eventID),
+  );
 
-    const payload: Opened = record.erased
-      ? { kind: 'erased' }
-      : await tx.readPayload(record.eventID);
+  const erased = worded.filter((record) => record.erased);
 
-    opened.set(record.eventID, payload);
-  }
-
-  return opened;
+  return new Map<string, Opened>([
+    ...opened,
+    ...erased.map((record) => [record.eventID, { kind: 'erased' }] as const),
+  ]);
 }

@@ -66,10 +66,11 @@ async function writeWakeTurn(run: StepRun): Promise<Moved> {
   const turnID = await run.ctx.write(async (tx) => {
     const id = tx.newID();
 
-    for (const wake of wakes) {
-      const opened = await tx.readPayload(wake.eventID);
+    const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
 
-      const text = opened.kind === 'present' ? opened.payload['text'] : undefined;
+    for (const wake of wakes) {
+      const payload = opened.get(wake.eventID);
+      const text = payload?.kind === 'present' ? payload.payload['text'] : undefined;
 
       await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
         clear: { turnID: id, wake: true, key: wake.key, ...pickTurnScope(run.thread) },

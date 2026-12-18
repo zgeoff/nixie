@@ -79,7 +79,7 @@ export function buildModelRequest(
       before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
       payloads,
       plan,
-    ),
+    ).messages,
     ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs, plan),
   );
 
@@ -329,13 +329,20 @@ function pickTurnID(record: LoopRecord): string | null {
   return 'turnID' in record ? record.turnID : null;
 }
 
+interface RecentExchanges {
+  readonly messages: readonly ModelMessage[];
+
+  // Whether a message would have passed the budget, so no older record can show.
+  readonly isCut: boolean;
+}
+
 // Newest first, whole exchanges only, until the next one would pass the budget. A token is about 4
 // characters of text.
-function collectRecent(
+export function collectRecent(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,
   plan: RequestPlan,
-): ModelMessage[] {
+): RecentExchanges {
   const recent: ModelMessage[] = [];
   const budgetTokens = plan.settings.recentTokens;
   let usedTokens = 0;
@@ -350,7 +357,7 @@ function collectRecent(
     const tokens = Math.ceil(pickMessageText(message).length / 4);
 
     if (usedTokens + tokens > budgetTokens) {
-      break;
+      return { messages: recent, isCut: true };
     }
 
     usedTokens += tokens;
@@ -358,7 +365,7 @@ function collectRecent(
     recent.unshift(message);
   }
 
-  return recent;
+  return { messages: recent, isCut: false };
 }
 
 function buildRecentMessage(
