@@ -6,10 +6,10 @@ import { AGENT_SUBJECTS } from '@heynixie/agent';
 import { createDeferred } from '@heynixie/kernel';
 import type { UntypedCapability } from '@heynixie/kernel';
 import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
-import { buildTimerBench } from '@heynixie/scheduling/test-utils';
 import { tasks } from '@heynixie/tasks';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
 import { buildBenchFeature } from '@heynixie/tasks/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type {
   ConversionReport,
   ConversionResult,

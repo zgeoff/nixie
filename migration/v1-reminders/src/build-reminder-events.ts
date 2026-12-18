@@ -11,7 +11,7 @@ import {
   buildReminderTimer,
   parseReminderEvent,
 } from '@heynixie/reminders';
-import { buildTimerSetDraft } from '@heynixie/scheduling';
+import { buildTimerSetDraft } from '@heynixie/timers';
 import { match } from 'ts-pattern';
 import type { ImportedReminder } from './types.ts';
 

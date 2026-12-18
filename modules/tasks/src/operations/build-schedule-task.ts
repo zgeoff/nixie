@@ -1,8 +1,8 @@
 import { collectCauseThreads } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx, SubjectID, WriteTx } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_TASKS, JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';

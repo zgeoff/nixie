@@ -1,8 +1,8 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import type { Scope, WriteTx } from '@heynixie/kernel';
-import { timer } from '@heynixie/scheduling';
-import type { DueTime } from '@heynixie/scheduling';
 import { messages } from '@heynixie/threads';
+import { timer } from '@heynixie/timers';
+import type { DueTime } from '@heynixie/timers';
 import { z } from 'zod';
 
 const BELL = z.object({ threadID: z.string(), words: z.string() });

@@ -14,9 +14,9 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/scheduling": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

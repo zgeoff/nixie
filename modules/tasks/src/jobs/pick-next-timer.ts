@@ -1,5 +1,5 @@
-import { pickNextFire } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { pickNextFire } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 
 export interface NextTimer {
   readonly jobID: string;

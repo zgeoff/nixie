@@ -15,7 +15,7 @@ export { parseTaskEvent } from './state/parse-task-event.ts';
 export type { TaskEvent } from './state/parse-task-event.ts';
 export { tasks } from './tasks.ts';
 export { toThreadID } from './to-thread-id.ts';
-export { isTimeZone } from '@heynixie/scheduling';
+export { isTimeZone } from '@heynixie/timers';
 
 export type {
   AnswerSource,
@@ -36,4 +36,4 @@ export type {
   TranscriptEraser,
 } from './types.ts';
 
-export type { Trigger } from '@heynixie/scheduling';
+export type { Trigger } from '@heynixie/timers';

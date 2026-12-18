@@ -1,5 +1,5 @@
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 
 // The projection writes the column from a trigger the event parser accepted.

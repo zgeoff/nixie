@@ -9,8 +9,8 @@ import type {
 } from '@heynixie/agent';
 import { createDeferred, defineFeature } from '@heynixie/kernel';
 import type { Deferred, FeatureKit, WriteTx } from '@heynixie/kernel';
-import { timer } from '@heynixie/scheduling';
-import type { DueResult, DueTime } from '@heynixie/scheduling';
+import { timer } from '@heynixie/timers';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
 import {

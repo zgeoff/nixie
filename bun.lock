@@ -123,7 +123,6 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/sandbox-imp": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
-        "@heynixie/scheduling": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
@@ -132,6 +131,7 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/contract": "catalog:",
         "@orpc/server": "catalog:",
@@ -355,8 +355,8 @@
       "dependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/reminders": "workspace:*",
-        "@heynixie/scheduling": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "ts-pattern": "catalog:",
       },
@@ -393,7 +393,7 @@
       "devDependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "tiny-invariant": "catalog:",
       },
     },
@@ -562,7 +562,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -601,23 +601,6 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
-      },
-    },
-    "modules/scheduling": {
-      "name": "@heynixie/scheduling",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/kernel": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "kysely": "catalog:",
-        "rrule-temporal": "catalog:",
-        "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/events": "workspace:*",
-        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/search": {
@@ -693,9 +676,9 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/scheduling": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -727,6 +710,23 @@
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
         "zod": "catalog:",
+      },
+    },
+    "modules/timers": {
+      "name": "@heynixie/timers",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "rrule-temporal": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/versions": {
@@ -976,8 +976,6 @@
 
     "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
 
-    "@heynixie/scheduling": ["@heynixie/scheduling@workspace:modules/scheduling"],
-
     "@heynixie/search": ["@heynixie/search@workspace:modules/search"],
 
     "@heynixie/secrets": ["@heynixie/secrets@workspace:modules/secrets"],
@@ -995,6 +993,8 @@
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
+
+    "@heynixie/timers": ["@heynixie/timers@workspace:modules/timers"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 

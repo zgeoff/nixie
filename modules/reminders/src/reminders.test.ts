@@ -3,7 +3,7 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { buildTimerBench } from '@heynixie/scheduling/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { reminderIDInput } from './inputs/reminder-id-input.ts';
 import { reminders } from './reminders.ts';
@@ -84,7 +84,7 @@ async function setupTest() {
         return { kind: 'done' };
       }
 
-      const deferred = await testHost.readKindPayloads('scheduling.deferred');
+      const deferred = await testHost.readKindPayloads('timers.deferred');
 
       const last = deferred.at(-1);
 
@@ -870,7 +870,7 @@ test('it names the set reminder and the timer it set as the sources of the set r
 
   expect(result.sources).toStrictEqual([
     { type: 'reminders.reminder', id: result.value.reminderID },
-    { type: 'scheduling.timer', id: `reminders/${result.value.occurrenceID}` },
+    { type: 'timers.timer', id: `reminders/${result.value.occurrenceID}` },
   ]);
 });
 

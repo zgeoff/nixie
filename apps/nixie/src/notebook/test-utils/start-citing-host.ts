@@ -2,7 +2,7 @@ import { conversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
-import { timers } from '@heynixie/scheduling';
+import { timers } from '@heynixie/timers';
 import { buildNixieReminders } from '../../reminders/build-nixie-reminders.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
@@ -60,7 +60,7 @@ export async function startCitingHost(options: CitingHostOptions) {
   return {
     clock: testHost.clock,
     you: testHost.capability(),
-    runScheduler: () => testHost.runWorker('scheduling.due-timers'),
+    runScheduler: () => testHost.runWorker('timers.due-timers'),
 
     // The ID of each event of one kind, oldest first.
     readEventIDs: async (kind: string) => {

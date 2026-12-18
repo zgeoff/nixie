@@ -1,6 +1,6 @@
 import type { Deliver } from '@heynixie/agent';
 import type { Actor } from '@heynixie/kernel';
-import type { FeatureTimers } from '@heynixie/scheduling';
+import type { FeatureTimers } from '@heynixie/timers';
 
 // Ports. Reminders declares the shapes it needs; the distribution passes the
 // conversation's receiver, which matches it structurally.
@@ -24,7 +24,7 @@ export interface ReminderOptions {
 // State.
 
 // scheduled: waiting for its time. waiting: the receiver asked to wait. failing: the receiver
-// threw; scheduling keeps retrying until it is delivered, rescheduled or cancelled.
+// threw; the timer keeps retrying until it is delivered, rescheduled or cancelled.
 export type ReminderState = 'scheduled' | 'waiting' | 'failing' | 'delivered' | 'cancelled';
 
 interface ReminderItemsTable {

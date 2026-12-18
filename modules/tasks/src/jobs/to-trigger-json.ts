@@ -1,5 +1,5 @@
 import type { JsonObject } from '@heynixie/kernel';
-import type { Schedule, Trigger } from '@heynixie/scheduling';
+import type { Schedule, Trigger } from '@heynixie/timers';
 
 // The trigger as plain JSON for an event's open fields, which the event parser reads back.
 export function toTriggerJson(trigger: Trigger): JsonObject {

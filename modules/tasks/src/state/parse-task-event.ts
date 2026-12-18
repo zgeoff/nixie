@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import { z } from 'zod';
 import type { Parsed } from '../types.ts';
 

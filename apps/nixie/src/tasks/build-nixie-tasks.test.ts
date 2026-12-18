@@ -1332,8 +1332,8 @@ test('it runs a quiet-time job only once your conversation has been quiet for it
 
   expect(events).toStrictEqual([
     ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/scheduling'],
-    ['tasks.fired', 'system/scheduling'],
+    ['tasks.waited', 'system/timers'],
+    ['tasks.fired', 'system/timers'],
   ]);
 });
 
@@ -1363,7 +1363,7 @@ test('it runs a quiet-time job at its slot when nobody has spoken', async () => 
 
   expect(events).toStrictEqual([
     ['tasks.scheduled', 'owner'],
-    ['tasks.fired', 'system/scheduling'],
+    ['tasks.fired', 'system/timers'],
   ]);
 });
 
@@ -1414,8 +1414,8 @@ test('it keeps a quiet-time job waiting across a restart while your conversation
 
   expect(events).toStrictEqual([
     ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/scheduling'],
-    ['tasks.fired', 'system/scheduling'],
+    ['tasks.waited', 'system/timers'],
+    ['tasks.fired', 'system/timers'],
   ]);
 });
 
@@ -1472,8 +1472,8 @@ test("it skips a quiet-time job's slot when its hours end before your conversati
 
   expect(events).toStrictEqual([
     ['tasks.scheduled', 'owner'],
-    ['tasks.waited', 'system/scheduling'],
-    ['tasks.skipped', 'system/scheduling'],
-    ['tasks.fired', 'system/scheduling'],
+    ['tasks.waited', 'system/timers'],
+    ['tasks.skipped', 'system/timers'],
+    ['tasks.fired', 'system/timers'],
   ]);
 });

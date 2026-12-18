@@ -1,5 +1,5 @@
-import { checkSchedule } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { checkSchedule } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import { MIN_GAP_MINUTES } from '../constants.ts';
 
 type TriggerRefusal =

@@ -1,7 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
-import { timer } from '@heynixie/scheduling';
-import type { DueResult, DueTime } from '@heynixie/scheduling';
+import { timer } from '@heynixie/timers';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { runReceiver } from './delivery/run-receiver.ts';
 import { writeDueReminder } from './delivery/write-due-reminder.ts';
 import { buildCancelReminder } from './operations/build-cancel-reminder.ts';

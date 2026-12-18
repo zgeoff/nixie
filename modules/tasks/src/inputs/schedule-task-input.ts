@@ -1,4 +1,4 @@
-import { parseTrigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
 import { z } from 'zod';
 import { briefField } from './brief-field.ts';
 import { limitsField } from './limits-field.ts';

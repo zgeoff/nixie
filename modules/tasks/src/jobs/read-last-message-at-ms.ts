@@ -1,5 +1,5 @@
 import type { WiredReadPort, WriteTx } from '@heynixie/kernel';
-import type { Trigger } from '@heynixie/scheduling';
+import type { Trigger } from '@heynixie/timers';
 import type { TasksScope } from '../types.ts';
 
 export interface QuietPorts {

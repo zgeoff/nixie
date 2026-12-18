@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { conversation } from '@heynixie/conversation';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { timer, timers } from '@heynixie/scheduling';
-import type { DueTime } from '@heynixie/scheduling';
+import { timer, timers } from '@heynixie/timers';
+import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { buildNixieReminders } from './build-nixie-reminders.ts';
 
@@ -54,7 +54,7 @@ async function setupTest() {
   return {
     jobs,
     clock: testHost.clock,
-    runScheduler: () => testHost.runWorker('scheduling.due-timers'),
+    runScheduler: () => testHost.runWorker('timers.due-timers'),
     setReminder: (input: ReminderInput) => owner.act('reminders.set', input),
     setJobTimer: (dueAtMs: number) =>
       testHost.write(other, (tx) => kit.uses.due.at(tx.wired, { key: 'a', dueAtMs, payload: {} })),
@@ -125,6 +125,6 @@ test('it refuses to start the reminders when the plan turns no timers service on
   const started = startTestHost({ features: [...wired.features, inbox.feature] });
 
   await expect(started).rejects.toThrow(
-    /reminders uses the service scheduling, which the plan does not turn on/u,
+    /reminders uses the service timers, which the plan does not turn on/u,
   );
 });

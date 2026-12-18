@@ -1,7 +1,7 @@
 import type { Deliver } from '@heynixie/agent';
 import type { JsonObject, WriteTx } from '@heynixie/kernel';
-import { pickDueFire, pickNextFire } from '@heynixie/scheduling';
-import type { DueFire, DueResult, DueSlots, DueTime, SkipReason } from '@heynixie/scheduling';
+import { pickDueFire, pickNextFire } from '@heynixie/timers';
+import type { DueFire, DueResult, DueSlots, DueTime, SkipReason } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';

@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { buildTimerSetDraft } from '@heynixie/scheduling';
+import { buildTimerSetDraft } from '@heynixie/timers';
 import { createStagedStore } from './create-staged-store.ts';
 
 async function setupTest() {
   return { staged: await createStagedStore() };
 }
 
-test('it folds an imported timer event into a scheduling row', async () => {
+test('it folds an imported timer event into a timer row', async () => {
   const ctx = await setupTest();
 
   const draft = buildTimerSetDraft({

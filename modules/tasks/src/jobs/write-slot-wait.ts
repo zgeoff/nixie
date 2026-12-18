@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
-import type { NextFire } from '@heynixie/scheduling';
+import type { NextFire } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import type { ArmedTimer, JobRow, JobTimers, TasksScope } from '../types.ts';

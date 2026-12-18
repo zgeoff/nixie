@@ -6,8 +6,8 @@ import type {
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
-import type { FeatureTimers } from '@heynixie/scheduling';
 import type { SettingsTables } from '@heynixie/settings';
+import type { FeatureTimers } from '@heynixie/timers';
 
 export type Parsed<T> =
   | { readonly kind: 'valid'; readonly input: T }

@@ -28,12 +28,12 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                | `./import`, `./test-utils`     |
 | `modules/files`             | core         | files that features keep, upload and hand to threads, sealed wherever their bytes are stored                         | `./test-utils`                 |
 | `modules/kernel`            | core         | runs operations under the owner's policy: actions, questions, sends, keyed actions and the feature kit               | `./test-utils`                 |
-| `modules/scheduling`        | core         | timers that call a feature back when they come due                                                                   |                                |
 | `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                         | `./test-utils`                 |
 | `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set             | `./test-utils`                 |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change |                                |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations   | `./test-utils`                 |
 | `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                       | `./test-utils`                 |
+| `modules/timers`            | core         | timers that call a feature back when they come due                                                                   | `./test-utils`                 |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history               | `./import`                     |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                 | `./import`, `./test-utils`     |
 | `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                    |                                |

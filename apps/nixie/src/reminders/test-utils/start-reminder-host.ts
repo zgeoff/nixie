@@ -181,7 +181,7 @@ function armFaultPoint(store: Store, readArmed: () => boolean, fault: Fault): St
 }
 
 interface TimerTables {
-  readonly scheduling_timers: {
+  readonly timers_timers: {
     readonly key: string;
     readonly state: string;
     readonly attempts: number;
@@ -190,11 +190,11 @@ interface TimerTables {
 
 // Reads the scheduler's own rows, so a test sees each timer's state and attempts apart from its
 // receiver.
-const TIMERS_VIEW = buildOwner<TimerTables>('scheduling', []);
+const TIMERS_VIEW = buildOwner<TimerTables>('timers', []);
 
 async function readTimerRows(tx: ReadTransaction): Promise<TimerLine[]> {
   const rows = await TIMERS_VIEW.toTables(tx)
-    .selectFrom('scheduling_timers')
+    .selectFrom('timers_timers')
     .select(['key', 'state', 'attempts'])
     .orderBy('key')
     .execute();

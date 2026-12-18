@@ -7,7 +7,6 @@ import type { Clock, HostSetUp, KeyRing, OperationsOf, StartMode } from '@heynix
 import { rules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
-import { timers } from '@heynixie/scheduling';
 import { search } from '@heynixie/search';
 import { secrets, withKeys } from '@heynixie/secrets';
 import type { Network } from '@heynixie/secrets';
@@ -19,6 +18,7 @@ import { threads } from '@heynixie/threads';
 import type { ThreadsOperations } from '@heynixie/threads';
 import { buildDesk, buildYard, createTextsFeature } from '@heynixie/threads/test-utils';
 import type { DeskModel, HeardText } from '@heynixie/threads/test-utils';
+import { timers } from '@heynixie/timers';
 import { buildBellsFeature } from './build-bells-feature.ts';
 import { buildErrandsFeature } from './build-errands-feature.ts';
 

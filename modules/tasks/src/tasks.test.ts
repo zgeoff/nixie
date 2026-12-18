@@ -11,8 +11,8 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
-import { buildTimerBench } from '@heynixie/scheduling/test-utils';
-import type { TimerLine } from '@heynixie/scheduling/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
+import type { TimerLine } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { tasks } from './tasks.ts';
 import { buildBenchFeature } from './test-utils/build-bench-feature.ts';
@@ -306,7 +306,7 @@ async function setupTest() {
         return { kind: 'done' };
       }
 
-      const reason = await live.testHost.readKindPayloads('scheduling.deferred');
+      const reason = await live.testHost.readKindPayloads('timers.deferred');
 
       const last = reason.at(-1);
 

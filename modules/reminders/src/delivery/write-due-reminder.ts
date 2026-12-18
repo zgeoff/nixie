@@ -1,6 +1,6 @@
 import type { Deliver, DeliveryItem } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
-import type { DueResult, DueTime } from '@heynixie/scheduling';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import type { RemindersScope } from '../types.ts';

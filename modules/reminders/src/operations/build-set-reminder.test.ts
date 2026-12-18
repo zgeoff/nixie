@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { buildTimerBench } from '@heynixie/scheduling/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { reminders } from '../reminders.ts';
 import { buildBenchFeature } from '../test-utils/build-bench-feature.ts';
