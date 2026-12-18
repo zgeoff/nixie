@@ -3,6 +3,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecResult, SandboxSpec } from '@heynixie/sandbox';
 import type { StubSandboxSteps } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
+import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { code } from '../code.ts';
@@ -25,12 +26,19 @@ async function setupTest() {
     homeThreadID: 'conversation',
   };
 
-  const feature = code({
-    ...plan,
-    deliver: () => Promise.reject(new Error('the test sends no file')),
-  });
+  const feature = code(plan);
 
-  const store = await startTestHost({ features: [feature] });
+  const store = await startTestHost({
+    features: [feature],
+    services: [
+      threads({
+        actorID: 'owner',
+        userID: 'owner',
+        operationsFor: () => [],
+        exchange: { limit: 4, tells: 'conversation' },
+      }),
+    ],
+  });
 
   return {
     clock,

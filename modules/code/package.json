@@ -16,6 +16,7 @@
     "@heynixie/agent": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { reminders } from '../reminders.ts';
-import { buildBenchFeature } from '../test-utils/build-bench-feature.ts';
+import { HOME, buildBenchFeature } from '../test-utils/build-bench-feature.ts';
 import { buildSetReminder } from './build-set-reminder.ts';
 
 async function setupTest() {
@@ -10,7 +10,7 @@ async function setupTest() {
 
   const remind = reminders({
     timers: bench.timers,
-    deliver: (wired, item) => bench.receive(wired, bench.reply, item),
+    homeThreadID: HOME,
     seesAll: () => true,
   });
 
@@ -18,6 +18,7 @@ async function setupTest() {
   // moves past it; the answer and the answered action go through.
   const testHost = await startTestHost({
     features: [remind.feature, bench.feature],
+    services: [bench.service],
     policy: (_wired, input) => {
       const ruling =
         input.operation.startsWith('reminders.') && input.check.kind === 'new'

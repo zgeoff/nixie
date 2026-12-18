@@ -5,7 +5,8 @@
   "description": "the local conversation and its delivered messages",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
@@ -14,7 +15,8 @@
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/threads": "workspace:*",
-    "kysely": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

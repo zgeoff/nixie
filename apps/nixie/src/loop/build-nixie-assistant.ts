@@ -16,13 +16,12 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { notebook } from '@heynixie/notebook';
 import { skills } from '@heynixie/skills';
-import { TASKS_TIMER_TOPIC, TASK_SENDER } from '@heynixie/tasks';
+import { TASKS_TIMER_TOPIC } from '@heynixie/tasks';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
 import invariant from 'tiny-invariant';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
-import { MESSAGE_TYPES, OWNER_ONLY_SENDERS } from '../conversation/constants.ts';
 import { buildNixieReminders } from '../reminders/build-nixie-reminders.ts';
 import type { NixieActors } from '../start/pick-nixie-actors.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -114,18 +113,14 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   const inbox = conversation({
     readSessionLabel: options.readSessionLabel,
-    running: {
-      system: () => Promise.resolve(renderConversation()),
-      ...(idleWake === undefined ? {} : { idleWake }),
-      messageTypes: MESSAGE_TYPES,
-      ownerOnlySenders: OWNER_ONLY_SENDERS,
-    },
+    system: () => Promise.resolve(renderConversation()),
+    ...(idleWake === undefined ? {} : { idleWake }),
   });
 
   let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
 
   const reminding = buildNixieReminders({
-    deliver: inbox.deliverFrom('reminders'),
+    homeThreadID: CONVERSATION_THREAD_ID,
     seesAll: (actor) => actor.id === actors.owner.id,
     handlers: {
       [TASKS_TIMER_TOPIC]: (tx, due) => {
@@ -154,7 +149,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   const coding = buildCodeFeature({
     runner: options.codeRunner ?? undefined,
-    deliver: inbox.deliverFrom('code'),
     clock: options.clock,
     homeThreadID: CONVERSATION_THREAD_ID,
   });
@@ -173,13 +167,13 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   const usableTools = pickTaskTools(options.operationsFor('tasks'), regularOperations);
 
   const tasked = buildNixieTasks({
-    deliver: inbox.deliverFrom(TASK_SENDER),
+    homeThreadID: CONVERSATION_THREAD_ID,
     taskTools: usableTools,
     grantableTools,
     system: (task) => instructing.renderTask({ owner: { name: ownerName }, task }),
     timers: reminding.timers,
     readZone: options.zone,
-    readLastOwnerMessageAtMs: (wired) => inbox.readLastMessageAtMs(wired, actors.owner.id),
+    readLastOwnerMessageAtMs: inbox.readLastUserMessageAtMs,
     prices: options.prices,
     ids: options.ids,
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),

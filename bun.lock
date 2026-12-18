@@ -236,8 +236,8 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "migration/v1-conversation": {
@@ -248,6 +248,7 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
       },
       "devDependencies": {
@@ -296,6 +297,7 @@
         "@heynixie/conversation": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
       },
       "devDependencies": {
@@ -409,6 +411,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "modules/code": {
       "name": "@heynixie/code",
@@ -417,6 +422,7 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -434,7 +440,8 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/threads": "workspace:*",
-        "kysely": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -559,8 +566,8 @@
       "name": "@heynixie/reminders",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -716,6 +723,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },

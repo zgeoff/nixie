@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import type { DeliveryItem } from '@heynixie/agent';
 import { code } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
 import type { CodeImportPlan } from '@heynixie/code/import';
@@ -14,13 +13,9 @@ import {
   openInstallation,
   stageImport,
 } from '@heynixie/kernel';
-import {
-  buildSubjectsService,
-  createTestIDs,
-  manualClock,
-  startInstalledHost,
-} from '@heynixie/kernel/test-utils';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { threads } from '@heynixie/threads';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
@@ -99,17 +94,11 @@ async function setupTest(contents: V1Contents) {
   });
 
   const sandboxes = buildFakeCodeSandboxes(runFakeLines);
-  const delivered: DeliveryItem[] = [];
 
   const feature = code({
     sandboxes: sandboxes.sandboxes,
     image: 'code-test',
     clock: manualClock(0),
-    deliver: (_wired, item) => {
-      delivered.push(item);
-
-      return Promise.resolve({ kind: 'accepted', receipt: item.key });
-    },
     homeThreadID: 'conversation',
   });
 
@@ -122,6 +111,15 @@ async function setupTest(contents: V1Contents) {
   const assistant = { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' };
   const hostStore = { ...store, close: () => Promise.resolve() };
   const features = [feature] as const;
+
+  const buildServices = () => [
+    threads({
+      actorID: assistant.id,
+      userID: owner.id,
+      operationsFor: () => [],
+      exchange: { limit: 4, tells: 'conversation' },
+    }),
+  ];
 
   const platform = {
     keyRing,
@@ -139,7 +137,7 @@ async function setupTest(contents: V1Contents) {
 
   invariant(installation.kind === 'opened', 'the installation opens');
 
-  const staged = await stageImport(installation, { features });
+  const staged = await stageImport(installation, { features, services: buildServices() });
 
   invariant(staged.kind === 'staged', () => `the store stages: ${JSON.stringify(staged)}`);
 
@@ -231,7 +229,7 @@ async function setupTest(contents: V1Contents) {
     const started = await startInstalledHost(hostStore, {
       ...platform,
       features,
-      services: [buildSubjectsService('threads', ['thread'])],
+      services: buildServices(),
     });
 
     invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
@@ -260,7 +258,6 @@ async function setupTest(contents: V1Contents) {
   };
 
   return {
-    delivered,
     created: sandboxes.created,
     check: () => importer.check(v1.source),
     runImport: () => importer.run(v1.source, target),
@@ -443,9 +440,9 @@ test("it marks a task's file v1 sent, so the conversation reads it, and delivers
 
   const read = await nixie.owner.act('code.read-file', { file: fileID });
 
-  expect({ read, delivered: ctx.delivered }).toMatchObject({
-    read: { kind: 'done', value: { kind: 'file', name: 'kale.txt', content: btoa('kale') } },
-    delivered: [],
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { kind: 'file', name: 'kale.txt', content: btoa('kale') },
   });
 });
 

@@ -9,7 +9,6 @@ export interface NixieCodeRunner {
 
 export interface CodeWiring {
   readonly runner: NixieCodeRunner | undefined;
-  readonly deliver: CodeOptions['deliver'];
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];
@@ -25,7 +24,6 @@ export function buildCodeFeature(wiring: CodeWiring) {
     sandboxes: wiring.runner?.sandboxes ?? null,
     image: wiring.runner?.image ?? '',
     clock: wiring.clock,
-    deliver: wiring.deliver,
     homeThreadID: wiring.homeThreadID,
   });
 }

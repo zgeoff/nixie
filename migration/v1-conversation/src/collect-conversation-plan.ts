@@ -170,9 +170,15 @@ function pickContent(turn: HistoryEvent): PlannedMessage['content'] | null {
   const fields = pickObject(turn.content.payload?.['fields']);
   const text = fields?.[field];
   const label = fields?.['sessionLabel'];
+  const zone = pickObject(turn.content.payload?.['payload'])?.['timeZone'];
 
   return typeof text === 'string'
-    ? { kind: 'present', text, ...(typeof label === 'string' ? { sessionLabel: label } : {}) }
+    ? {
+        kind: 'present',
+        text,
+        ...(typeof label === 'string' ? { sessionLabel: label } : {}),
+        ...(typeof zone === 'string' ? { zone } : {}),
+      }
     : null;
 }
 

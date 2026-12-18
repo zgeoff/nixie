@@ -3,11 +3,11 @@ import {
   CONTEXT_ROLE,
   COPIED_FROM_ROLE,
   EVENT_TARGET_TYPE,
-  MESSAGE_SUBJECT_TYPE,
 } from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
 import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
 import { buildConversationEvents } from './build-conversation-events.ts';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
@@ -16,7 +16,7 @@ import { OPENED_V1_KINDS, collectConversationPlan } from './collect-conversation
 import { createMessageShortIDs } from './create-message-short-ids.ts';
 import type { HistoryEvent, KeyGone, PlannedMessage } from './types.ts';
 
-// Imports the turns of the v1 conversation as conversation messages, so the owner can read and
+// Imports the turns of the v1 conversation as messages of its thread, so the owner can read and
 // forget them. It reads only the imported history, claims no v1 table, and writes only events.
 export function v1Conversation(): FeatureImporter {
   return {
@@ -44,6 +44,7 @@ async function runConversationImport(target: StagedStore) {
 
   const records = buildConversationEvents(plan, {
     systemID: target.actors.systemID,
+    assistantID: target.actors.assistantID,
     newID: () => crypto.randomUUID(),
     newShortID: createMessageShortIDs(),
   });
@@ -227,16 +228,23 @@ async function readStagedMessage(
 ): Promise<StagedMessage> {
   const read = await log.readPayload(tx, envelope.eventID);
 
-  const text = read.kind === 'present' ? read.payload['text'] : null;
-  const sender = envelope.clear['sender'];
+  const value = read.kind === 'present' ? read.payload['value'] : null;
+  const text = isJsonObject(value) ? value['text'] : null;
+  const type = envelope.clear['type'];
   const context = envelope.references.find((reference) => reference.role === CONTEXT_ROLE);
 
   return {
     forgotten: envelope.payload.kind === 'erased',
     text: typeof text === 'string' ? text : null,
-    sender: typeof sender === 'string' ? sender : null,
+
+    // A feature's own message names the feature. The user's words and the assistant's are plain text.
+    sender: typeof type === 'string' && type !== 'threads.text' ? pickFeature(type) : null,
     hasShortID: envelope.shortID !== null,
     copiedFrom: collectCopiedFrom(envelope),
     contextID: context?.target.id ?? null,
   };
+}
+
+function pickFeature(type: string): string {
+  return type.slice(0, type.indexOf('.'));
 }

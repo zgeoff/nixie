@@ -1,10 +1,10 @@
 import { onTestFinished } from 'bun:test';
-import { conversation } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import type { JsonObject } from '@heynixie/events';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { activateImport, listOwnerSchemas, openInstallation, stageImport } from '@heynixie/kernel';
+import { activateImport, openInstallation, stageImport } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { memory } from '@heynixie/memory';
@@ -70,7 +70,7 @@ const SYSTEM_ID = 'system/history';
 export async function startV1MemoryImport() {
   const keys = createV1KeyStore();
 
-  const store = await createTestStore(listOwnerSchemas(buildFeatures().features));
+  const store = await createTestStore([EVENTS_OWNER]);
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 11));
 
@@ -102,8 +102,6 @@ export async function startV1MemoryImport() {
     ids,
     roles: { [OWNER.role]: OWNER.label, [ASSISTANT.role]: ASSISTANT.label },
   };
-
-  const buildParts = () => ({ features: buildFeatures().features, services: [buildSearch()] });
 
   const installation = await openInstallation(hostStore, {
     ...platform,
@@ -272,13 +270,17 @@ export async function startV1MemoryImport() {
   };
 }
 
-function buildFeatures() {
-  const memoryFeature = memory({
-    isOwner: (actor) => actor.id === OWNER.id,
-  });
+function buildParts() {
+  const idle = buildIdleConversation({ owner: OWNER.id, assistant: ASSISTANT.id });
 
   return {
-    features: [conversation().feature, memoryFeature] as const,
+    features: [
+      idle.talk.feature,
+      memory({
+        isOwner: (actor) => actor.id === OWNER.id,
+      }),
+    ] as const,
+    services: [...idle.services, buildSearch()],
   };
 }
 

@@ -2,8 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { conversation } from '@heynixie/conversation';
-import type { ReceivedItem } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -21,13 +20,18 @@ export async function startConversationFile() {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const inbox = conversation();
+  const idle = buildIdleConversation();
 
   const started = await startInstalledHost(opened.store, {
     keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
     clock: manualClock(1_800_000_000_000),
     ids: createTestIDs(),
-    features: [inbox.feature],
+    features: [idle.talk.feature],
+    services: idle.services,
+    importedActors: [
+      { role: 'owner', id: 'owner', label: 'Owner' },
+      { role: 'assistant', id: 'assistant', label: 'Assistant' },
+    ],
     roles: { owner: 'Owner', assistant: 'Assistant' },
     mode: 'install',
   });
@@ -49,13 +53,6 @@ export async function startConversationFile() {
       'conversation.forget',
     ]),
     stop: () => host.stop(),
-    deliver: (sender: string, item: Omit<ReceivedItem, 'source'>) =>
-      host.writePorts((wired) =>
-        inbox.deliverFrom(sender)(wired, {
-          ...item,
-          source: { type: 'conversation.message', id: item.key },
-        }),
-      ),
     readDataFiles: () =>
       readdirSync(folder).map((name) => ({
         name,

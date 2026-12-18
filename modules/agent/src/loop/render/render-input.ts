@@ -38,7 +38,7 @@ export function renderInput(
   }
 
   const session = opened.payload['sessionLabel'];
-  const sent = formatMessageTime(record.sentAtMs, frame.zone, record.atMs);
+  const sent = formatMessageTime(record.sentAtMs, frame.zone, record.atMs, opened.payload['zone']);
 
   if (opened.payload['from'] === 'owner') {
     return frameOwnerMessage({

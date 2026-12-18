@@ -35,7 +35,7 @@ test('it collects every wake on a thread that has read nothing', () => {
 
 test('it collects only the wakes after the last turn opened or cursor moved', () => {
   const ctx = setupTest();
-  const source = { type: 'conversation.message', id: 'm-1' };
+  const source = { type: 'threads.message', id: 'm-1' };
 
   const opened = ctx.build(
     { kind: 'wake', key: 'clock-1' },

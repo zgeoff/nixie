@@ -2,7 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { conversation } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { SubjectID } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
@@ -57,8 +57,7 @@ export function startV1MemoryFixture() {
   // One target for the import and every start, because a fresh test ID sequence would draw the key
   // IDs the import already used. Each start still gets fresh features.
   const kernel = createKernelTestTarget({
-    features: buildFeatures(owner),
-    services: [buildSearch()],
+    ...buildParts(owner),
   });
 
   mkdirSync(join(folder, 'v2'));
@@ -124,7 +123,7 @@ export function startV1MemoryFixture() {
       const started = await kernel.startImported(
         store,
         openLocalKeyRing(new Uint8Array(32).fill(5)),
-        { features: buildFeatures(owner), services: [buildSearch()] },
+        buildParts(owner),
       );
 
       invariant(
@@ -186,13 +185,19 @@ export function startV1MemoryFixture() {
   };
 }
 
-function buildFeatures(owner: OwnerRef) {
-  return [
-    conversation().feature,
-    memory({
-      isOwner: (actor) => actor.id === owner.id,
-    }),
-  ] as const;
+// Fresh ones for each host, so only what the store holds survives.
+function buildParts(owner: OwnerRef) {
+  const idle = buildIdleConversation();
+
+  return {
+    features: [
+      idle.talk.feature,
+      memory({
+        isOwner: (actor) => actor.id === owner.id,
+      }),
+    ] as const,
+    services: [...idle.services, buildSearch()],
+  };
 }
 
 function buildSearch() {

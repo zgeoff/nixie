@@ -1,9 +1,10 @@
-import type { ReadTx } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { MESSAGE_SUBJECT_TYPE } from '../constants.ts';
-import { parseMessagePayload } from '../messages/parse-message-payload.ts';
-import type { ConversationKit, ConversationScope } from '../types.ts';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import type { HomeUses } from '../home/build-home-uses.ts';
+import { toConversationMessage } from '../messages/to-conversation-message.ts';
+import type { ConversationScope } from '../types.ts';
 
 const MESSAGE_ID_ISSUE = 'set messageID to an ID that conversation.post or conversation.read gave';
 
@@ -24,16 +25,18 @@ const forgetOutput = z.discriminatedUnion('kind', [
 
 export type Forgotten = z.infer<typeof forgetOutput>;
 
-// Erases every event about the message, and what the kernel's forget follows from it; the message
-// keeps its place, author and time. A delivered copy leaves its source and names it.
-export function buildForgetMessage(kit: ConversationKit) {
-  return kit.operation({
+// Erases what the message says, and what the kernel's forget follows from it. The message keeps its
+// place, author and time. A delivered copy leaves its source and names it.
+export function buildForgetMessage(
+  uses: HomeUses,
+): Operation<ConversationScope, z.infer<typeof forgetInput>, Forgotten> {
+  return {
     description: 'Forgets a message: erases its words and the records that copied them.',
     input: forgetInput,
     output: forgetOutput,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: async (input, tx) => {
-      const shown = await readShownText(tx, input.messageID);
+      const shown = await readShownText(tx, uses, input.messageID);
 
       return {
         sentence: 'Forget a message and the records it copied',
@@ -43,67 +46,45 @@ export function buildForgetMessage(kit: ConversationKit) {
       };
     },
     apply: async (tx, input) => {
-      const row = await readMessageRow(tx, input.messageID);
+      const forgotten = await uses.home.forgetMessage(
+        tx.wired,
+        CONVERSATION_THREAD_ID,
+        input.messageID,
+      );
 
-      if (row === undefined) {
-        return done({ kind: 'not-found' as const });
+      if (forgotten.kind !== 'forgotten') {
+        return done(forgotten);
       }
 
-      if (row.forgotten === 1) {
-        return done({ kind: 'already-forgotten' as const });
-      }
+      const sources = forgotten.copies.map((copied) => ({
+        sender: forgotten.sender,
+        type: copied.type,
+        id: copied.id,
+      }));
 
-      const sources =
-        row.author_kind === 'sender' ? await readSources(tx, input.messageID, row.author) : [];
-
-      await tx.forget({ type: MESSAGE_SUBJECT_TYPE, id: input.messageID });
-
-      return done({ kind: 'forgotten' as const, sources });
+      return done({ kind: 'forgotten', sources });
     },
-  });
+  };
 }
 
 // The words the forget would remove. A message already gone leaves the forget nothing to do.
 async function readShownText(
   tx: ReadTx<ConversationScope>,
+  uses: HomeUses,
   messageID: string,
 ): Promise<{ readonly text: string; readonly isSpent: boolean }> {
-  const row = await readMessageRow(tx, messageID);
+  const [found] = await uses.home.readRecord(tx.wired, CONVERSATION_THREAD_ID, {
+    messageID,
+    limit: 1,
+  });
 
-  if (row === undefined || row.forgotten === 1) {
+  const message = found === undefined ? null : toConversationMessage(found);
+
+  if (message === null || message.state === 'forgotten') {
     return { text: 'gone, or already forgotten', isSpent: true };
   }
 
-  const opened = await tx.readPayload(row.event_id);
-
-  const parsed =
-    opened.kind === 'present' ? parseMessagePayload(opened.payload, row.event_id) : opened;
-
-  if (parsed.kind === 'erased') {
-    return { text: 'gone, or already forgotten', isSpent: true };
-  }
-
-  return parsed.kind === 'present'
-    ? { text: parsed.text, isSpent: false }
+  return message.state === 'present'
+    ? { text: message.text, isSpent: false }
     : { text: 'could not be opened', isSpent: false };
-}
-
-function readMessageRow(tx: ReadTx<ConversationScope>, messageID: string) {
-  return tx.db
-    .selectFrom('conversation_messages')
-    .selectAll()
-    .where('message_id', '=', messageID)
-    .executeTakeFirst();
-}
-
-async function readSources(tx: ReadTx<ConversationScope>, messageID: string, sender: string) {
-  const rows = await tx.db
-    .selectFrom('conversation_sources')
-    .select(['source_type', 'source_id'])
-    .where('message_id', '=', messageID)
-    .orderBy('source_type')
-    .orderBy('source_id')
-    .execute();
-
-  return rows.map((source) => ({ sender, type: source.source_type, id: source.source_id }));
 }

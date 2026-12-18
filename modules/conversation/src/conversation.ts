@@ -1,90 +1,65 @@
-import { CONVERSATION_THREAD_ID } from './constants.ts';
-import { defineConversationKit } from './define-conversation-kit.ts';
-import { buildConversationThread } from './inbox/build-conversation-thread.ts';
-import { buildConversationUses, buildHomeThread } from './inbox/build-conversation-uses.ts';
-import { pickNoticeThread } from './inbox/pick-notice-thread.ts';
-import { readLastMessageAtMs } from './inbox/read-last-message-at-ms.ts';
-import { receiveMessage } from './inbox/receive-message.ts';
-import { buildMessagesProjection } from './messages/build-messages-projection.ts';
-import type { PageQuery } from './messages/read-message-page.ts';
-import { readMessagePage } from './messages/read-message-page.ts';
+import { defineFeature } from '@heynixie/kernel';
+import { CONTEXT_IMPORTED_KIND, CONVERSATION_THREAD_ID } from './constants.ts';
+import { buildHomeUses, openHome } from './home/build-home-uses.ts';
 import { buildForgetMessage } from './operations/build-forget-message.ts';
 import { buildPostMessage } from './operations/build-post-message.ts';
 import { buildReadMessages } from './operations/build-read-messages.ts';
-import type { Conversation, ConversationKit, ConversationOptions, ReceivedItem } from './types.ts';
+import type { Conversation, ConversationOptions } from './types.ts';
 
 const HOME_CHECK_MS = 24 * 60 * 60 * 1000;
 
-export function conversation(config: ConversationOptions = {}): Conversation {
-  const running = config.running;
-  const uses = running === undefined ? null : buildConversationUses(running);
-  const kit: ConversationKit = defineConversationKit(uses ?? {});
-  const home = uses === null || running === undefined ? null : buildHomeThread(uses, running);
-
-  const receive = kit.port(async (tx, sender: string, item: ReceivedItem) => {
-    const received = await receiveMessage(tx, sender, item);
-
-    await home?.hear(tx, sender, item, received);
-
-    return received;
+// The conversation: one thread that a model runs, and what the user posts, reads and forgets on it.
+// Each call builds its own kit, so every host installs a fresh one.
+export function conversation(options: ConversationOptions): Conversation {
+  const kit = defineFeature<object>()({
+    name: 'conversation',
+    subjects: { context: { shortIDPrefix: 'x' } },
+    migrations: [],
+    uses: buildHomeUses(options),
   });
 
-  const readPage = kit.readPort((tx, query: PageQuery, leftOutSenders: readonly string[]) =>
-    readMessagePage(tx, query, leftOutSenders),
-  );
+  const uses = kit.uses;
 
   const feature = kit.feature({
     operations: {
-      'conversation.post': buildPostMessage(
-        kit,
-        config.readSessionLabel ?? null,
-        home?.told ?? null,
-      ),
-      'conversation.read': buildReadMessages(kit, config.threadOnlySenders ?? []),
-      'conversation.forget': buildForgetMessage(kit),
+      'conversation.post': kit.operation(buildPostMessage(uses, options.readSessionLabel ?? null)),
+      'conversation.read': kit.operation(buildReadMessages(uses)),
+      'conversation.forget': kit.operation(buildForgetMessage(uses)),
     },
-    projections: [buildMessagesProjection(kit)],
+
+    // Only an import writes a context, and no read needs a row for one.
+    projections: [
+      kit.projection({
+        name: 'contexts',
+        version: '1',
+        kinds: [CONTEXT_IMPORTED_KIND],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
 
     // The thread is there from the first start, so a late result or a notice always finds it.
-    workers:
-      home === null
-        ? []
-        : [
-            kit.worker({
-              name: 'home',
-              everyMs: HOME_CHECK_MS,
-              runsWhileHeld: true,
-              work: (context) => context.write((tx) => home.open(tx)),
-            }),
-          ],
+    workers: [
+      kit.worker({
+        name: 'home',
+        everyMs: HOME_CHECK_MS,
+        runsWhileHeld: true,
+        work: (context) => context.write((tx) => openHome(tx, uses)),
+      }),
+    ],
   });
 
   return {
     feature,
-    deliverFrom(sender) {
-      refuseBlankSender(sender);
+    readLastUserMessageAtMs: kit.readPort(async (tx) => {
+      const [newest] = await uses.home.readRecord(tx.wired, CONVERSATION_THREAD_ID, {
+        isNewest: true,
+        isFromUser: true,
+        limit: 1,
+      });
 
-      return (wired, item) => receive(wired, sender, item);
-    },
-    threadInbox(sender) {
-      refuseBlankSender(sender);
-
-      return {
-        owns: (threadID) => threadID === CONVERSATION_THREAD_ID,
-        deliver: (wired, _threadID, item) => receive(wired, sender, item),
-      };
-    },
-    resolveNoticeThread: kit.readPort((_tx, notice) =>
-      Promise.resolve(pickNoticeThread(notice.cause)),
-    ),
-    readLastMessageAtMs: kit.readPort((tx, actorID: string) => readLastMessageAtMs(tx, actorID)),
-    thread: (capability, options = {}) =>
-      buildConversationThread(capability, { receive, readPage }, options),
+      return newest?.atMs ?? null;
+    }),
   };
-}
-
-function refuseBlankSender(sender: string): void {
-  if (sender.trim() === '') {
-    throw new Error('a delivery port needs the name of the sender it posts as');
-  }
 }

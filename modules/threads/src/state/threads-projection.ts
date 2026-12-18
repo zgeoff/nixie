@@ -17,12 +17,22 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
     await db.deleteFrom('threads_threads').execute();
   },
   apply: (db, event) => writeThreadEvent(db, event),
+
+  // A rebuild feeds an erased event here alone, so this writes the row that apply would have.
   forget: async (db, event) => {
-    await db
-      .updateTable('threads_messages')
-      .set({ wakes: 0 })
-      .where('event_id', '=', event.eventID)
-      .execute();
+    if (event.kind === THREAD_KINDS.delivered || event.kind === THREAD_KINDS.said) {
+      await writeThreadEvent(db, event);
+
+      await db
+        .updateTable('threads_messages')
+        .set({ wakes: 0, is_forgotten: 1 })
+        .where('event_id', '=', event.eventID)
+        .execute();
+    }
+
+    if (event.kind === THREAD_KINDS.dropped) {
+      await writeThreadEvent(db, event);
+    }
   },
 };
 
@@ -216,9 +226,10 @@ async function writeReleased(db: Transaction<ThreadsTables>, threadID: string): 
 }
 
 async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelope): Promise<void> {
-  const { isHeld, ...clear } = THREAD_SCHEMAS.delivered.parse(event.clear);
+  const { isHeld, isForUser, ...clear } = THREAD_SCHEMAS.delivered.parse(event.clear);
+  const unread = isHeld ? 'held' : 'unread';
 
-  await writeMessageRow(db, event, { ...clear, state: isHeld ? 'held' : 'unread' });
+  await writeMessageRow(db, event, { ...clear, state: isForUser ? 'shown' : unread });
 
   if (clear.answers !== null) {
     await db
@@ -229,7 +240,10 @@ async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelo
   }
 }
 
-type MessageFacts = Omit<z.infer<typeof THREAD_SCHEMAS.delivered>, 'from' | 'isHeld'> & {
+type MessageFacts = Omit<
+  z.infer<typeof THREAD_SCHEMAS.delivered>,
+  'from' | 'isHeld' | 'isForUser'
+> & {
   readonly from: {
     readonly kind: ThreadsTables['threads_messages']['from_kind'];
     readonly id: string;
@@ -265,6 +279,15 @@ async function writeMessageRow(
       state: facts.state,
       action_id: facts.actionID,
       at_ms: event.atMs,
+      copies: JSON.stringify(
+        event.references
+          .filter((reference) => reference.role === 'copies')
+          .map((reference) => ({ type: reference.target.type, id: reference.target.id })),
+      ),
+      is_forgotten: 0,
     })
+
+    // A live forget finds the row there.
+    .onConflict((conflict) => conflict.column('message_id').doNothing())
     .execute();
 }

@@ -3,6 +3,9 @@ export const THREADS_SERVICE = 'threads';
 // The subject of a thread, which is in the cause of each action the thread makes.
 export const THREAD_SUBJECT_TYPE = 'threads.thread';
 export const MESSAGE_SUBJECT_TYPE = 'threads.message';
+
+// The first letter of each message's short ID, which an import gives the messages it writes.
+export const MESSAGE_SHORT_ID_PREFIX = 'm';
 export const RULE_SUBJECT_TYPE = 'threads.rule';
 
 export const THREAD_KINDS = {

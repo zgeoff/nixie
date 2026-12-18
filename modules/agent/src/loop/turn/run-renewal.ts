@@ -92,6 +92,7 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     text: message.text ?? '',
     ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
+    ...(message.zone === undefined ? {} : { zone: message.zone }),
     ...(message.pasted === undefined
       ? {}
       : { pasted: toPlainSpans(message.pasted), spanID: toBlockID(newID()) }),

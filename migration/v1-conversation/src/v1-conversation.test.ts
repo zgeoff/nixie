@@ -2,12 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONTEXT_IMPORTED_KIND, conversation } from '@heynixie/conversation';
+import { CONTEXT_IMPORTED_KIND } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import type { JsonObject, Reference } from '@heynixie/events';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { activateImport, listOwnerSchemas, openInstallation, stageImport } from '@heynixie/kernel';
+import { activateImport, openInstallation, stageImport } from '@heynixie/kernel';
 import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { runImport } from '@heynixie/v1-import';
@@ -36,7 +37,7 @@ interface HistoryRecord {
 }
 
 async function setupTest() {
-  const store = await createTestStore(listOwnerSchemas([conversation().feature]));
+  const store = await createTestStore([EVENTS_OWNER]);
 
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
 
@@ -58,7 +59,9 @@ async function setupTest() {
   };
 
   const hostStore = { ...store, close: () => Promise.resolve() };
-  const features = [conversation().feature] as const;
+  const idle = buildIdleConversation({ owner: 'owner-1', assistant: 'assistant-1' });
+  const features = [idle.talk.feature] as const;
+  const services = idle.services;
 
   const platform = {
     keyRing,
@@ -76,7 +79,7 @@ async function setupTest() {
 
   invariant(installation.kind === 'opened', 'the installation opens');
 
-  const staged = await stageImport(installation, { features });
+  const staged = await stageImport(installation, { features, services });
 
   invariant(staged.kind === 'staged', `the store stages: ${JSON.stringify(staged)}`);
 
@@ -143,7 +146,13 @@ async function setupTest() {
       mkdirSync(join(folder, 'v2'));
       writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
-      const kernel = createKernelTestTarget({ features: [conversation().feature] });
+      const importing = buildIdleConversation();
+
+      const kernel = createKernelTestTarget({
+        features: [importing.talk.feature],
+        services: importing.services,
+      });
+
       const targetPath = join(folder, 'v2', 'nixie.db');
 
       const outcome = await runImport(
@@ -232,7 +241,7 @@ async function setupTest() {
     },
     staleProjections: () => seedStaleProjections(store),
     startHost: async () => {
-      const started = await startInstalledHost(hostStore, { ...platform, features });
+      const started = await startInstalledHost(hostStore, { ...platform, features, services });
 
       invariant(
         started.kind === 'started',
@@ -246,7 +255,7 @@ async function setupTest() {
       return {
         stop: () => host.stop(),
         readShortID: (messageID: string) =>
-          host.shortIDs.readShortID({ type: 'conversation.message', id: messageID }),
+          host.shortIDs.readShortID({ type: 'threads.message', id: messageID }),
         owner: host.capability(owner, ['conversation.read', 'conversation.forget']),
         readPayloadStates: () =>
           store.withReadTransaction(async (tx) => {
@@ -321,7 +330,7 @@ test('it imports the turns of the v1 conversation in order, with their authors, 
   );
 
   expect(shortIDs).toSatisfyAll(
-    (shortID) => typeof shortID === 'string' && /^g[0-9a-z]{4}$/u.test(shortID),
+    (shortID) => typeof shortID === 'string' && /^m[0-9a-z]{4}$/u.test(shortID),
   );
 
   expect(read).toStrictEqual({
@@ -339,7 +348,7 @@ test('it imports the turns of the v1 conversation in order, with their authors, 
       {
         messageID: '0b4f2c1e-8a6d-4e3b-9f21-1c7d5e9a0b02',
         atMs: 1_700_000_100_000,
-        author: { kind: 'actor', actorID: 'assistant-1' },
+        author: { kind: 'sender', sender: 'assistant' },
         state: 'present',
         text: 'Yes, since noon.',
       },
@@ -654,7 +663,7 @@ test("it forgets another feature's imported copy that names the turn, and keeps 
       references: [
         {
           role: 'copies',
-          target: { type: 'conversation.message', id: '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f01' },
+          target: { type: 'threads.message', id: '4f8d6a5c-2e0b-4c7f-9d65-5ab19c3e4f01' },
         },
       ],
       content: { kind: 'present', payload: { quote: 'sister lives in Leeds' } },
@@ -874,7 +883,7 @@ test('it lets the owner read every imported turn after the first start, the forg
       },
       {
         messageID: '5a7c1e93-2b4d-4f68-9e0a-3c8d1b6f2e47',
-        author: { kind: 'actor', actorID: after.assistantID },
+        author: { kind: 'sender', sender: 'assistant' },
         state: 'present',
         text: 'SYNTH-reply',
       },

@@ -26,6 +26,9 @@ export interface MessageWords<V = unknown> {
   // The kind of element that holds it, such as reminder, or owner for words that stand for the
   // user's, such as a task's brief. Left out, it is message.
   readonly shownAs?: (value: V) => string;
+
+  // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
+  readonly isForUser?: true;
 }
 
 // A value as a model reads it: an ID and a time are text by then.
@@ -78,6 +81,44 @@ export interface SendingAction extends ActionOrigin {
   readonly id: string;
 }
 
+// A message as the user's own view shows it, whether or not a step has read it.
+export interface RecordedMessage extends Message {
+  // What the thread itself said is from this thread.
+  readonly threadID: string;
+
+  // The feature that delivered it, or that runs the thread.
+  readonly sender: string;
+
+  // damaged: it won't open, and nothing the user did made it so.
+  readonly state: 'present' | 'forgotten' | 'damaged';
+}
+
+// One page of a thread's record, oldest first. At most one of after, before, isNewest and messageID.
+export interface RecordQuery {
+  readonly after?: string | undefined;
+  readonly before?: string | undefined;
+  readonly isNewest?: true | undefined;
+  readonly messageID?: string | undefined;
+
+  // Only the forgotten ones.
+  readonly isForgotten?: true | undefined;
+
+  // Only what the user wrote.
+  readonly isFromUser?: true | undefined;
+  readonly limit: number;
+}
+
+export type ForgottenMessage =
+  | {
+      readonly kind: 'forgotten';
+      readonly sender: string;
+
+      // What the message copied, which a forget of it leaves in place.
+      readonly copies: readonly SubjectRef[];
+    }
+  | { readonly kind: 'already-forgotten' }
+  | { readonly kind: 'not-found' };
+
 export interface Delivery<V> {
   // The sender's own key: the same key again delivers nothing new.
   readonly key: string;
@@ -102,7 +143,14 @@ export interface Delivery<V> {
 }
 
 export type Delivered =
-  | { readonly kind: 'accepted'; readonly messageID: string; readonly wakes: boolean }
+  | {
+      readonly kind: 'accepted';
+      readonly messageID: string;
+      readonly wakes: boolean;
+
+      // Set when the key was used before, so this is the first message and nothing new came.
+      readonly isRepeat?: true;
+    }
   | { readonly kind: 'ended' }
   | { readonly kind: 'unknown' }
 
@@ -278,6 +326,21 @@ export interface OwnThreads {
 
   // What any thread may do now, such as the one that asks to start another. null when it is unknown.
   readonly readReach: (wired: WiredRead, threadID: string) => Promise<ThreadReach | null>;
+
+  // The words and the features' messages of one thread, as the user's own view shows them. What the
+  // service itself tells a thread, such as a late result, is left out.
+  readonly readRecord: (
+    wired: WiredRead,
+    threadID: string,
+    query: RecordQuery,
+  ) => Promise<readonly RecordedMessage[]>;
+
+  // Erases what one message says, with every copy of it. It keeps its place, its sender and its time.
+  readonly forgetMessage: (
+    wired: WiredTx,
+    threadID: string,
+    messageID: string,
+  ) => Promise<ForgottenMessage>;
 }
 
 export type MakeCapability = (
@@ -423,11 +486,16 @@ export interface ThreadsTables {
 
     // held: a late result whose step never kept that it waits. The step runs again and learns the
     // result by repeating the call, so the thread isn't told a second time.
-    state: 'held' | 'unread' | 'taken' | 'dropped';
+    // shown: only for the user's view, so no step reads it.
+    state: 'held' | 'unread' | 'taken' | 'dropped' | 'shown';
 
     // The action a late result tells of, so a step that hears it another way drops the message.
     action_id: string | null;
     at_ms: number;
+
+    // JSON: the subjects it copies.
+    copies: string;
+    is_forgotten: 0 | 1;
   };
 
   // The actions whose step kept that the answer is still to come.

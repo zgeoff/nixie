@@ -1,4 +1,3 @@
-import type { Deliver, DeliveryItem } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
@@ -7,13 +6,27 @@ import { pickDeliveryEvent } from './pick-delivery-event.ts';
 import type { DeliveryOutcome, DeliveryStep } from './pick-delivery-event.ts';
 import { pickDueStep } from './pick-due-step.ts';
 
-// Runs in scheduling's transaction for the timer. The receiver is a port with its own savepoint: a
-// wait or a throw rolls back only the receiver's writes, so a message never posts while the
-// reminder waits, and this transaction still records the outcome.
+interface ReminderSubject {
+  readonly type: typeof REMINDER_SUBJECT_TYPE;
+  readonly id: string;
+}
+
+export interface DueReminder {
+  readonly key: string;
+  readonly text: string;
+  readonly source: ReminderSubject;
+}
+
+export type DeliverReminder = (
+  item: DueReminder,
+) => Promise<Exclude<DeliveryOutcome, { kind: 'threw' }>>;
+
+// Runs in scheduling's transaction for the timer. The thread's port has its own savepoint, so a throw
+// rolls back only what it wrote, and this transaction still records the outcome.
 export async function writeDueReminder(
   tx: WriteTx<RemindersScope>,
   due: Due,
-  deliver: Deliver,
+  deliver: DeliverReminder,
 ): Promise<DueResult> {
   const reminderID = due.payload['reminderID'];
 
@@ -43,26 +56,17 @@ export async function writeDueReminder(
   const outcome: DeliveryOutcome =
     text.kind === 'damaged'
       ? { kind: 'threw', error: `the reminder text could not be read: ${text.detail}` }
-      : await runDelivery(tx, deliver, { key: due.key, text: text.text, source });
+      : await runDelivery(deliver, { key: due.key, text: text.text, source });
 
   return writeDelivery(tx, source, pickDeliveryEvent(step.row.occurrence_id, outcome, due.attempt));
 }
 
-async function runDelivery(
-  tx: WriteTx<RemindersScope>,
-  deliver: Deliver,
-  item: DeliveryItem,
-): Promise<DeliveryOutcome> {
+async function runDelivery(deliver: DeliverReminder, item: DueReminder): Promise<DeliveryOutcome> {
   try {
-    return await deliver(tx.wired, item);
+    return await deliver(item);
   } catch (error) {
     return { kind: 'threw', error: String(error) };
   }
-}
-
-interface ReminderSubject {
-  readonly type: typeof REMINDER_SUBJECT_TYPE;
-  readonly id: string;
 }
 
 async function writeDelivery(

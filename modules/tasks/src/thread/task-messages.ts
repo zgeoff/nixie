@@ -19,4 +19,12 @@ export const told = messageType({
 
 // A note from tasks itself, such as that the user raised a limit.
 export const noted = messageType({ value: words, words: (shown) => shown.text });
-export const TASK_MESSAGES = { brief, told, noted } as const;
+
+// What a task tells the home thread: its report, its message, or that it reached a limit.
+const reported = messageType({
+  value: words,
+  words: (shown) => shown.text,
+  shownAs: () => 'task-messages',
+});
+
+export const TASK_MESSAGES = { brief, told, noted, reported } as const;

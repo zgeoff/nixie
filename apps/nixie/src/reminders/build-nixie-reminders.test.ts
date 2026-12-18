@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { conversation } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Due } from '@heynixie/scheduling';
@@ -12,11 +13,11 @@ interface ReminderInput {
 }
 
 async function setupTest() {
-  const inbox = conversation();
+  const idle = buildIdleConversation();
   const jobs: Due[] = [];
 
   const wired = buildNixieReminders({
-    deliver: inbox.deliverFrom('reminders'),
+    homeThreadID: CONVERSATION_THREAD_ID,
     seesAll: (actor) => actor.id === 'owner',
     handlers: {
       jobs: (_tx, due) => {
@@ -33,11 +34,18 @@ async function setupTest() {
   });
 
   const testHost = await startTestHost({
-    features: [...wired.features, inbox.feature, other],
+    features: [...wired.features, idle.talk.feature, other],
+    services: idle.services,
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
     startMs: Date.parse('2026-12-16T09:00:00.000Z'),
   });
 
   const owner = testHost.capability();
+
+  await testHost.runWorker('conversation.home');
 
   return {
     jobs,
@@ -106,11 +114,9 @@ test("it runs another topic's timer through the same scheduler", async () => {
 });
 
 test('it refuses a handler for the reminders topic, which the reminders feature handles', () => {
-  const inbox = conversation();
-
   expect(() =>
     buildNixieReminders({
-      deliver: inbox.deliverFrom('reminders'),
+      homeThreadID: CONVERSATION_THREAD_ID,
       seesAll: () => true,
       handlers: { reminders: () => Promise.resolve({ kind: 'done' }) },
     }),

@@ -189,6 +189,7 @@ export interface Operations {
         readonly source: 'pasted' | 'dropped';
       }[];
       readonly key?: string;
+      readonly zone?: string;
     };
     readonly output: {
       readonly messageID: string;

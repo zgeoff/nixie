@@ -1,7 +1,8 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-const messageFileSchema = z.object({
+// A file that the sending feature stores and serves, such as a code run's output.
+export const messageFileSchema = z.object({
   file: z.string(),
   name: z.string(),
   bytes: z.number(),

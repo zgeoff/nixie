@@ -2,9 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { modelLoop } from '@heynixie/agent';
-import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/test-utils';
-import { conversation } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { Store } from '@heynixie/storage';
@@ -30,18 +28,13 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const talk = conversation();
+  const idle = buildIdleConversation();
 
-  const loop = modelLoop({
-    provider: buildScriptedProvider().provider,
-    threads: [],
-    tools: buildScriptedSurface([]).tools,
-    system: 'Answer briefly.',
-    zone: 'UTC',
-    ownerName: 'Robin',
+  const kernel = createKernelTestTarget({
+    features: [idle.talk.feature],
+    services: idle.services,
   });
 
-  const kernel = createKernelTestTarget({ features: [talk.feature, loop.feature] });
   const targetPath = join(folder, 'v2', 'nixie.db');
   const targetKeyFile = join(folder, 'root.key');
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));

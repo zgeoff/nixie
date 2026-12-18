@@ -1,9 +1,8 @@
-import type { Deliver } from '@heynixie/agent';
 import type { Actor, JsonObject, WiredPort } from '@heynixie/kernel';
 import type { REMINDER_SUBJECT_TYPE } from './constants.ts';
 
-// Ports. Reminders declares the shapes it needs; the distribution passes scheduling's timers and
-// the conversation's receiver, which match them structurally.
+// Ports. Reminders declares the shapes it needs; the distribution passes scheduling's timers,
+// which match them structurally.
 
 export interface ReminderOccurrence {
   readonly reminderID: string;
@@ -45,7 +44,9 @@ export type DueHandler = WiredPort<[due: Due], DueResult>;
 
 export interface ReminderOptions {
   readonly timers: Timers;
-  readonly deliver: Deliver;
+
+  // The thread that hears each reminder, whoever set it.
+  readonly homeThreadID: string;
 
   // Whether an actor sees every reminder, as the owner does, or only the ones it set.
   readonly seesAll: (actor: Actor) => boolean;

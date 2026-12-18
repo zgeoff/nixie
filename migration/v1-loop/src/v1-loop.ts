@@ -1,8 +1,9 @@
 import { LOOP_THREAD_TYPE } from '@heynixie/agent/import';
-import { CONVERSATION_THREAD_ID, POSTED_KIND, RECEIVED_KIND } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
 import type {
   FeatureImporter,
   Mismatch,
@@ -84,8 +85,7 @@ async function readStagedEvents(tx: ReadTransaction, log: EventLog): Promise<Sta
       continue;
     }
 
-    // The owner's messages and replies import as posted, and v1's task messages as received.
-    if (envelope.kind === POSTED_KIND || envelope.kind === RECEIVED_KIND) {
+    if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
       read.messages.push({ messageID: envelope.subject.id, atMs: envelope.atMs });
     } else if (
       envelope.kind.startsWith(HISTORY_PREFIX) &&

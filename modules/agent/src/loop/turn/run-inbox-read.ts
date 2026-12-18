@@ -138,6 +138,7 @@ async function writeInputs(
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
+        ...(message.zone === undefined ? {} : { zone: message.zone }),
         ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
       },
       references: [{ role: 'copies', target: message.source }],

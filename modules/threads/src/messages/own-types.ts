@@ -16,6 +16,9 @@ export const text = messageType({
 
     // The name of the device the user wrote from, as it was then.
     session: z.string().exactOptional(),
+
+    // The zone their device was in, such as Asia/Tokyo, which the time they sent it shows in.
+    zone: z.string().exactOptional(),
   }),
 });
 

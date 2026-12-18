@@ -26,9 +26,8 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
   invariant(written.kind === 'done', `the note write ended ${written.kind}`);
 
   const cited = [
-    ...(await ctx.readEventIDs('conversation.posted')),
+    ...(await ctx.readEventIDs('threads.delivered')),
     ...(await ctx.readEventIDs('reminders.set')),
-    ...(await ctx.readEventIDs('conversation.received')),
   ];
 
   invariant(cited.length === 3, `expected 3 cited events, found ${cited.length}`);

@@ -45,6 +45,8 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         state TEXT NOT NULL,
         action_id TEXT,
         at_ms INTEGER NOT NULL,
+        copies TEXT NOT NULL,
+        is_forgotten INTEGER NOT NULL,
         UNIQUE (thread_id, sender, sender_key)
       ) STRICT`.execute(db);
 

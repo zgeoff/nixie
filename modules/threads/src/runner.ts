@@ -50,6 +50,10 @@ export function runner<S extends Scope>(
     readWaiting: (wired, threadID) => attachment.readPorts().readWaiting(wired, threadID),
     readAsking: (wired, threadID) => attachment.readPorts().readAsking(wired, threadID),
     readReach: (wired, threadID) => attachment.readPorts().readReach(wired, threadID),
+    readRecord: (wired, threadID, query) =>
+      attachment.readPorts().readRecord(wired, threadID, query),
+    forgetMessage: (wired, threadID, messageID) =>
+      attachment.readPorts().forgetMessage(wired, threadID, messageID),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [runnerKey]: { options, readBinding: attachment.readBinding },

@@ -17,7 +17,7 @@ test('it describes an active item nixie wrote about the owner from one message',
     untilMs: null,
     createdAtMs: 1,
     editedAtMs: 2,
-    sources: [{ source: { type: 'conversation.message', id: 'event-1' }, isForgotten: false }],
+    sources: [{ source: { type: 'threads.message', id: 'event-1' }, isForgotten: false }],
   };
 
   expect(formatMemoryMeta(item)).toBe(
@@ -42,8 +42,8 @@ test('it marks a retired pinned self-note the owner wrote, with its forgotten so
     createdAtMs: 1,
     editedAtMs: 2,
     sources: [
-      { source: { type: 'conversation.message', id: 'event-1' }, isForgotten: true },
-      { source: { type: 'conversation.message', id: 'event-2' }, isForgotten: false },
+      { source: { type: 'threads.message', id: 'event-1' }, isForgotten: true },
+      { source: { type: 'threads.message', id: 'event-2' }, isForgotten: false },
     ],
   };
 

@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
-import { runReceiver } from './delivery/run-receiver.ts';
+import { messages } from '@heynixie/threads';
+import { REMINDER_MESSAGES } from './delivery/reminder-messages.ts';
 import { writeDueReminder } from './delivery/write-due-reminder.ts';
 import { buildCancelReminder } from './operations/build-cancel-reminder.ts';
 import { buildForgetReminder } from './operations/build-forget-reminder.ts';
@@ -10,14 +11,15 @@ import { REMINDER_MIGRATIONS } from './schema/reminder-migrations.ts';
 import { reminderProjection } from './state/reminder-projection.ts';
 import type { DueHandler, ReminderOptions, RemindersTables } from './types.ts';
 
-// One-time reminders. timers arms and cancels each occurrence's timer; deliver hands a due
-// occurrence to the receiver, in the timer's transaction. Each call builds its own kit, so every
-// host installs a fresh reminders feature.
+// One-time reminders. timers arms and cancels each occurrence's timer, and a due occurrence
+// reaches the home thread in the timer's transaction. Each call builds its own kit, so every host
+// installs a fresh reminders feature.
 export function reminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
     subjects: { reminder: { shortIDPrefix: 'r' } },
     migrations: REMINDER_MIGRATIONS,
+    uses: { threads: messages(REMINDER_MESSAGES) },
   });
 
   const feature = kit.feature({
@@ -34,10 +36,19 @@ export function reminders(options: ReminderOptions) {
   });
 
   // The distribution passes it to scheduling as the handler for topic 'reminders'.
-  const receive = kit.port(runReceiver);
-
   const onDue: DueHandler = kit.port((tx, due) =>
-    writeDueReminder(tx, due, (wired, item) => receive(wired, options.deliver, item)),
+    writeDueReminder(tx, due, async (item) => {
+      const delivered = await kit.uses.threads.deliver(tx.wired, options.homeThreadID, 'due', {
+        key: item.key,
+        value: { text: item.text },
+        copies: [item.source],
+        wake: true,
+      });
+
+      return delivered.kind === 'accepted'
+        ? { kind: 'accepted', receipt: delivered.messageID }
+        : { kind: 'wait', reason: `the thread ${options.homeThreadID} is not open` };
+    }),
   );
 
   return { feature, onDue };

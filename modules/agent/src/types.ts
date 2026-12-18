@@ -36,6 +36,10 @@ export interface ThreadMessage {
   // The name of the device the owner's message came from, as it was when they sent it.
   readonly sessionLabel?: string;
 
+  // The zone the owner's device was in, which the message's time shows in. Left out, or a zone the
+  // runtime doesn't know, the time shows in the owner's own.
+  readonly zone?: string;
+
   // The parts of the owner's text that they pasted or dropped in. The rest they typed.
   readonly pasted?: readonly PastedSpan[];
 

@@ -23,7 +23,7 @@ export async function createStagedStore() {
 
   const reminding = reminders({
     timers: timing.timers,
-    deliver: () => Promise.resolve({ kind: 'accepted', receipt: 'unused' }),
+    homeThreadID: 'conversation',
     seesAll: () => true,
   });
 

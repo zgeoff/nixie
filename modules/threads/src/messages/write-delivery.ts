@@ -43,6 +43,9 @@ export interface DeliveryRules {
 
   readonly collectFileIDs: CollectFileIDs;
 
+  // Whether only the user's own view shows messages of a type.
+  readonly isForUser: (type: string) => boolean;
+
   // null when the distribution has no files, and then no message may name one.
   readonly giveFiles: GiveFiles | null;
 }
@@ -71,7 +74,12 @@ export async function writeDelivery(
     .executeTakeFirst();
 
   if (repeat !== undefined) {
-    return { kind: 'accepted', messageID: repeat.message_id, wakes: repeat.wakes === 1 };
+    return {
+      kind: 'accepted',
+      messageID: repeat.message_id,
+      wakes: repeat.wakes === 1,
+      isRepeat: true,
+    };
   }
 
   if (thread.state === 'ended') {
@@ -82,7 +90,8 @@ export async function writeDelivery(
     request.exchange === undefined ? await readNextExchange(tx, delivery) : request.exchange;
 
   const isPastLimit = exchange > deliveryRules.limit;
-  const wakes = delivery.wake !== false && !isPastLimit;
+  const isForUser = deliveryRules.isForUser(request.type);
+  const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const from = toFrom(request, deliveryRules.userID);
 
@@ -109,6 +118,7 @@ export async function writeDelivery(
       exchange,
       actionID: request.actionID ?? null,
       isHeld: request.isHeld === true,
+      isForUser,
     },
     payload: { value: delivery.value },
   });

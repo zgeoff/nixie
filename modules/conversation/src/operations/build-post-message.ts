@@ -1,9 +1,13 @@
-import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
+import type { Operation, WriteTx } from '@heynixie/kernel';
+import { text as textType } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { MESSAGE_SUBJECT_TYPE, POSTED_KIND } from '../constants.ts';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { openHome } from '../home/build-home-uses.ts';
+import type { HomeUses } from '../home/build-home-uses.ts';
 import { pastedSpans } from '../messages/pasted-spans.ts';
-import type { ConversationKit, ConversationOptions, ConversationScope } from '../types.ts';
+import type { ConversationOptions, ConversationScope } from '../types.ts';
 
 const TEXT_ISSUE = 'set text to the words of the message';
 const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
@@ -19,6 +23,10 @@ const postInput = z.object(
 
     // Names this one message for its author, such as a client's message ID, so a retry posts once.
     key: z.string({ error: KEY_ISSUE }).min(1, { error: KEY_ISSUE }).optional(),
+
+    // The IANA zone of the author's device, which the model reads the message's time in. A zone that
+    // the runtime doesn't know shows as the owner's own, and never refuses the message.
+    zone: z.string().max(64).optional(),
   },
   { error: TEXT_ISSUE },
 );
@@ -32,28 +40,13 @@ const postOutput = z.object({
 
 type PostOutput = z.infer<typeof postOutput>;
 
-export type PostTx = ApplyTx<ConversationScope, NoIntent>;
-
-interface PostedWords {
-  readonly text: string;
-  readonly sessionLabel?: string;
-  readonly pasted?: z.infer<typeof pastedSpans>;
-}
-
-export interface PostedMessage extends PostedWords {
-  readonly messageID: string;
-}
-
 // With a key, a repeat from the same actor posts nothing and answers the first message, even after
 // a restart or a forget. The key is kept only as a keyed fingerprint.
 export function buildPostMessage(
-  kit: ConversationKit,
+  uses: HomeUses,
   readSessionLabel: ConversationOptions['readSessionLabel'] | null,
-
-  // Tells the thread, in the same transaction. null while the loop polls the messages itself.
-  told: ((tx: PostTx, posted: PostedMessage) => Promise<void>) | null = null,
-) {
-  return kit.operation({
+): Operation<ConversationScope, z.infer<typeof postInput>, PostOutput> {
+  return {
     description: 'Posts a message in the conversation.',
     input: postInput,
     output: postOutput,
@@ -66,81 +59,53 @@ export function buildPostMessage(
     apply: async (tx, input) => {
       const label = await readSessionLabel?.(tx.wired, tx.action.cause);
 
-      const words = {
-        text: input.text,
-        ...(label === undefined || label === null ? {} : { sessionLabel: label }),
-        ...(input.pasted === undefined ? {} : { pasted: input.pasted }),
-      };
+      const session = pickLine(label ?? '');
+      const key = input.key === undefined ? tx.action.id : tx.fingerprint(input.key);
 
-      if (input.key === undefined) {
-        const messageID = await appendPosted(tx, words, null);
+      await openHome(tx, uses);
 
-        await told?.(tx, { ...words, messageID });
-
-        return done<PostOutput>({ messageID });
-      }
-
-      const keyDigest = tx.fingerprint(input.key);
-
-      const first = await readKeyedPost(tx, keyDigest);
-
-      if (first === undefined) {
-        const messageID = await appendPosted(tx, words, keyDigest);
-
-        await told?.(tx, { ...words, messageID });
-
-        return done<PostOutput>({ messageID });
-      }
-
-      return done<PostOutput>({
-        messageID: first.message_id,
-        repeat: await readRepeat(tx, first.event_id, input.text),
+      const delivered = await uses.threads.deliver(tx.wired, CONVERSATION_THREAD_ID, 'text', {
+        key: `${tx.action.actor.id}/${key}`,
+        value: {
+          text: input.text,
+          files: [],
+          ...(input.pasted === undefined ? {} : { pasted: input.pasted }),
+          ...(input.zone === undefined ? {} : { zone: input.zone }),
+          ...(session === '' ? {} : { session }),
+        },
+        copies: [],
+        wake: true,
+        from: { action: tx.action },
       });
+
+      invariant(delivered.kind === 'accepted', 'the conversation never ends and is open');
+
+      const messageID = delivered.messageID;
+
+      return delivered.isRepeat === true
+        ? done({ messageID, repeat: await readRepeat(tx, uses, messageID, input.text) })
+        : done({ messageID });
     },
-  });
+  };
 }
 
-async function appendPosted(
-  tx: PostTx,
-  words: PostedWords,
-  keyDigest: string | null,
-): Promise<string> {
-  const subject = tx.newSubject(MESSAGE_SUBJECT_TYPE);
-
-  await tx.append({
-    kind: POSTED_KIND,
-    subject,
-    payload: {
-      ...words,
-      ...(words.pasted === undefined ? {} : { pasted: words.pasted.map((span) => ({ ...span })) }),
-    },
-    ...(keyDigest === null ? {} : { clear: { keyDigest } }),
-  });
-
-  return subject.id;
-}
-
-function readKeyedPost(tx: PostTx, keyDigest: string) {
-  return tx.db
-    .selectFrom('conversation_posts')
-    .innerJoin(
-      'conversation_messages',
-      'conversation_messages.message_id',
-      'conversation_posts.message_id',
-    )
-    .select(['conversation_posts.message_id', 'conversation_messages.event_id'])
-    .where('conversation_posts.actor_id', '=', tx.action.actor.id)
-    .where('conversation_posts.key_digest', '=', keyDigest)
-    .executeTakeFirst();
+function pickLine(label: string): string {
+  return label.replaceAll(/\s+/gu, ' ').trim();
 }
 
 // A forgotten first message can't be compared, so its repeat counts as the same text.
 async function readRepeat(
-  tx: PostTx,
-  eventID: string,
-  text: string,
+  tx: WriteTx<ConversationScope>,
+  uses: HomeUses,
+  messageID: string,
+  posted: string,
 ): Promise<'same-text' | 'other-text'> {
-  const opened = await tx.readPayload(eventID);
+  const [first] = await uses.home.readRecord(tx.wired, CONVERSATION_THREAD_ID, {
+    messageID,
+    limit: 1,
+  });
 
-  return opened.kind === 'present' && opened.payload['text'] !== text ? 'other-text' : 'same-text';
+  const value = first?.state === 'present' && textType.is(first) ? first.value : null;
+
+  return value !== null && value.text !== posted ? 'other-text' : 'same-text';
 }

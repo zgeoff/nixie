@@ -64,6 +64,9 @@ export function useOutbox(onSignedOut: () => void): Outbox {
       const sent = await runAct(nixie, 'conversation.post', {
         text: entry.text,
         key: entry.clientMessageID,
+
+        // The model reads when you wrote in the zone you are in, such as on a trip.
+        zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
 
       update(entry.clientMessageID, { status: 'sent', messageID: sent.messageID });

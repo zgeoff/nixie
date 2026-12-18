@@ -41,6 +41,7 @@ export function makeMessageWording(options: LateTextOptions): AgentSurface['word
         from: 'owner',
         ...(shortID === null ? {} : { shortID }),
         ...(typed?.session === undefined ? {} : { sessionLabel: typed.session }),
+        ...(typed?.zone === undefined ? {} : { zone: typed.zone }),
         ...(typed?.pasted === undefined ? {} : { pasted: typed.pasted }),
         text: typed === null ? null : typed.text,
       };

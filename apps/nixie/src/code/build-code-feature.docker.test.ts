@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -32,14 +33,19 @@ async function setupTest(image = TEST_IMAGE) {
       sandboxes: { create: (spec) => docker.create({ ...spec, owner }) },
       image,
     },
-    deliver: () => Promise.reject(new Error('the test sends no file')),
     clock,
     homeThreadID: 'conversation',
   });
 
+  const idle = buildIdleConversation();
+
   const testHost = await startTestHost({
-    features: [feature],
-    actors: [{ id: 'assistant', label: 'Assistant' }],
+    features: [feature, idle.talk.feature],
+    services: idle.services,
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
   });
 
   return {

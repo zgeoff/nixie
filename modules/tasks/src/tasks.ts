@@ -1,4 +1,5 @@
 import type {
+  Deliver,
   DeliveryItem,
   ReplyItem,
   RequestEnded,
@@ -115,13 +116,34 @@ export function tasks(options: TasksOptions) {
     uses: uses ?? {},
   });
 
+  const deliver: Deliver = async (wired, item) => {
+    if (uses === null) {
+      invariant(options.deliver !== undefined, 'tasks that the loop polls need deliver');
+
+      return options.deliver(wired, item);
+    }
+
+    invariant(options.homeThreadID !== undefined, 'tasks on threads need homeThreadID');
+
+    const delivered = await uses.threads.deliver(wired, options.homeThreadID, 'reported', {
+      key: item.key,
+      value: { text: item.text },
+      copies: [item.source],
+      wake: true,
+    });
+
+    return delivered.kind === 'accepted'
+      ? { kind: 'accepted', receipt: delivered.messageID }
+      : { kind: 'wait', reason: `the thread ${options.homeThreadID} is not open` };
+  };
+
   const readMarks = new Map<string, ReadMark>();
 
   const hopLimit = options.hopLimit ?? DEFAULT_HOP_LIMIT;
 
   const messagePorts = {
     runs,
-    deliver: options.deliver,
+    deliver,
     hopLimit,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
   };
@@ -130,7 +152,7 @@ export function tasks(options: TasksOptions) {
     runs,
     readZone: options.readZone,
     hasPrices: options.hasPrices,
-    deliver: options.deliver,
+    deliver,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
     timers: options.timers,
   };

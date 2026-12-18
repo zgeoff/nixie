@@ -220,7 +220,7 @@ async function readIdentity(
   };
 }
 
-const MESSAGE_SUBJECT_TYPE = 'conversation.message';
+const MESSAGE_SUBJECT_TYPE = 'threads.message';
 const HISTORY_RECORD_TYPE = 'history.record';
 
 async function readCite(tx: ReadTransaction, log: EventLog, eventID: string) {

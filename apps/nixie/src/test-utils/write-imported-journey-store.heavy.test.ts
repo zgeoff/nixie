@@ -806,7 +806,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
       [
         'You wrote the garden plan for 2027.',
         [
-          { source: { type: 'conversation.message', id: posted.messageID }, isForgotten: false },
+          { source: { type: 'threads.message', id: posted.messageID }, isForgotten: false },
           { source: { type: 'notebook.note', id: plan.noteID }, isForgotten: false },
         ],
       ],

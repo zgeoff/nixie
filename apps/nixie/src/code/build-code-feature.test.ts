@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildCodeFeature } from './build-code-feature.ts';
@@ -6,14 +7,19 @@ import { buildCodeFeature } from './build-code-feature.ts';
 async function setupTest() {
   const feature = buildCodeFeature({
     runner: undefined,
-    deliver: () => Promise.reject(new Error('the test sends no file')),
     clock: createFakeClock(),
     homeThreadID: 'conversation',
   });
 
+  const idle = buildIdleConversation();
+
   const testHost = await startTestHost({
-    features: [feature],
-    actors: [{ id: 'assistant', label: 'Assistant' }],
+    features: [feature, idle.talk.feature],
+    services: idle.services,
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
   });
 
   return {

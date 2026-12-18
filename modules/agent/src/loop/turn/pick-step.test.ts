@@ -28,7 +28,7 @@ function setupTest(hasContext = false) {
     nowMs: 1_000_000,
   };
 
-  const source = { type: 'conversation.message', id: 'm-1' };
+  const source = { type: 'threads.message', id: 'm-1' };
 
   return {
     facts,

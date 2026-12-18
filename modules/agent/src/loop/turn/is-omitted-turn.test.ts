@@ -10,7 +10,7 @@ type RecordSpec = LoopRecord extends infer Item
   : never;
 
 function setupTest() {
-  const source = { type: 'conversation.message', id: 'm-1' };
+  const source = { type: 'threads.message', id: 'm-1' };
 
   return {
     // A thread's records in seq order, from short specs.
@@ -69,7 +69,7 @@ test.each([
     specs: (ctx: ReturnType<typeof setupTest>) => [
       ctx.wake(),
       ctx.answer('r-1', ['turn_end_silently'], {
-        type: 'conversation.message',
+        type: 'threads.message',
         id: 'm-2',
       }),
     ],
@@ -93,7 +93,7 @@ test.each([
     title: 'a woken turn the model answered',
     specs: (ctx: ReturnType<typeof setupTest>) => [
       ctx.wake(),
-      ctx.answer('r-1', [], { type: 'conversation.message', id: 'm-2' }),
+      ctx.answer('r-1', [], { type: 'threads.message', id: 'm-2' }),
     ],
   },
 ])('it keeps $title', (row) => {

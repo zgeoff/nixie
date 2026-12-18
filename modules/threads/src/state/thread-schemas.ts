@@ -39,6 +39,7 @@ export const THREAD_SCHEMAS = {
     exchange: z.int(),
     actionID: z.string().nullable(),
     isHeld: z.boolean(),
+    isForUser: z.boolean(),
   }),
   awaited: z.object({ actionIDs: z.array(z.string()) }),
   taken: z.object({ messageIDs: z.array(z.string()), exchange: z.int() }),

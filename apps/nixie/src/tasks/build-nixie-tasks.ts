@@ -1,4 +1,3 @@
-import type { Deliver } from '@heynixie/agent';
 import type { WiredReadPort } from '@heynixie/kernel';
 import type { ModelRole, PricedAnswer } from '@heynixie/models';
 import { tasks } from '@heynixie/tasks';
@@ -11,8 +10,8 @@ export interface NixieTaskPrices {
 }
 
 export interface NixieTasksOptions {
-  // Delivers a task's report and messages into the conversation.
-  readonly deliver: Deliver;
+  // The thread that hears a task's report and messages.
+  readonly homeThreadID: string;
 
   // The regular tools a task can use now, which leave out every tasks operation.
   readonly taskTools: readonly TaskTool[];

@@ -1,4 +1,5 @@
-import { conversation } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { buildIdleConversation } from '@heynixie/conversation/test-utils';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -15,10 +16,10 @@ export interface CitingHostOptions {
 // rules policy and actor roles, on the kernel's test host, so a test can read the IDs of the events
 // a note cites from the log. No client operation returns the event ID of a message or a reminder.
 export async function startCitingHost(options: CitingHostOptions) {
-  const inbox = conversation();
+  const idle = buildIdleConversation();
 
   const wired = buildNixieReminders({
-    deliver: inbox.deliverFrom('reminders'),
+    homeThreadID: CONVERSATION_THREAD_ID,
     seesAll: (actor) => actor.id === 'owner',
     handlers: {},
   });
@@ -28,7 +29,7 @@ export async function startCitingHost(options: CitingHostOptions) {
   const features = [
     ruling.feature,
     ...wired.features,
-    inbox.feature,
+    idle.talk.feature,
     notebook({ assistantActorID: 'assistant' }),
   ];
 
@@ -37,11 +38,12 @@ export async function startCitingHost(options: CitingHostOptions) {
     host: { id: 'host', label: 'the host' },
   };
 
-  const operations = listOperations(features);
+  const operations = listOperations(features, idle.services);
   const consent = buildNixieConsent({ actors, operations, readZone: () => 'UTC' });
 
   const testHost = await startTestHost({
     features,
+    services: idle.services,
     policy: ruling.policy(consent),
     actors: [
       { id: 'owner', label: 'you' },

@@ -1,4 +1,3 @@
-import type { Deliver } from '@heynixie/agent';
 import type { Clock } from '@heynixie/kernel';
 
 // The sandbox port. Code declares only what it calls; the distribution passes a sandbox adapter,
@@ -78,9 +77,6 @@ export interface CodeOptions {
   // the code image's name in the sandbox runtime
   readonly image: string;
   readonly clock: Clock;
-
-  // the receiver of a sent file: the thread that homeThreadID names
-  readonly deliver: Deliver;
 
   // the thread a sent file reaches, and the files of a caller whose cause names no thread
   readonly homeThreadID: string;

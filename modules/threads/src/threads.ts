@@ -4,6 +4,7 @@ import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
 import {
+  MESSAGE_SHORT_ID_PREFIX,
   RULE_KINDS,
   RULE_SUBJECT_TYPE,
   THREADS_SERVICE,
@@ -16,7 +17,9 @@ import { writeDelivery } from './messages/write-delivery.ts';
 import type { DeliveryRules } from './messages/write-delivery.ts';
 import { writeLateResult } from './messages/write-late-result.ts';
 import { buildReadRecord } from './operations/build-read-record.ts';
+import { readRecordMessages } from './record/read-record-messages.ts';
 import { THREADS_SEARCHABLE } from './record/threads-searchable.ts';
+import { writeMessageForgotten } from './record/write-message-forgotten.ts';
 import { writeSaid } from './record/write-said.ts';
 import { isRunnable, runnerKey } from './runner-key.ts';
 import { pickReach } from './runs/pick-reach.ts';
@@ -83,7 +86,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
     name: THREADS_SERVICE,
     subjects: {
       thread: { shortIDPrefix: 'h' },
-      message: { shortIDPrefix: 'm' },
+      message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
       rule: { shortIDPrefix: 'z' },
     },
     migrations: THREADS_MIGRATIONS,
@@ -95,13 +98,13 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const fileFields = makeCollectFileIDs();
 
+  // Every type installed, known once the service starts.
+  const known: { types: ReadonlyMap<string, AnyMessageType> } = { types: new Map() };
+
   const deliveryRules: DeliveryRules = {
     ...options.exchange,
-
-    // Read at each delivery, since a plan may learn its actors only once the host starts.
-    get userID() {
-      return options.userID;
-    },
+    userID: options.userID,
+    isForUser: (type) => known.types.get(type)?.isForUser === true,
     collectFileIDs: fileFields.collect,
     giveFiles: options.giveFiles ?? null,
   };
@@ -201,6 +204,10 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
       return questions.map((question) => question.message_id);
     }),
+    readRecord: kit.readPort((tx, threadID, query) =>
+      readRecordMessages(tx, threadID, query, known.types),
+    ),
+    forgetMessage: kit.port(writeMessageForgotten),
     interrupt: kit.port(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -250,6 +257,8 @@ export function threads(options: ThreadsOptions): ThreadsService {
       const types = collectTypes(attached);
 
       fileFields.setTypes(types);
+
+      known.types = types;
 
       const workers = uses.flatMap((installed): Worker<ThreadsScope>[] => {
         const use: object = installed.use;

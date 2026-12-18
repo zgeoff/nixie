@@ -36,7 +36,7 @@ export function buildNixieReminders(options: NixieRemindersOptions) {
 
   const remind = reminders({
     timers: timing.timers,
-    deliver: options.deliver,
+    homeThreadID: options.homeThreadID,
     seesAll: options.seesAll,
   });
 

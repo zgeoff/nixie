@@ -132,7 +132,12 @@ export interface TasksOptions {
   readonly isOnThreads?: true;
   readonly makeCapability?: Deferred<MakeCapability>;
   readonly runtime?: Deferred<TranscriptEraser>;
-  readonly deliver: Deliver;
+
+  // The thread that hears what each task reports, such as the conversation. Needed on threads.
+  readonly homeThreadID?: string;
+
+  // Takes each report while the loop polls the tasks. Left out on threads.
+  readonly deliver?: Deliver;
   readonly ids: TaskIDs;
 
   // The tools a task may be given and can use now, each with the operation it names. A start names

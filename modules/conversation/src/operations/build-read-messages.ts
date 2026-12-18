@@ -1,8 +1,12 @@
 import { done, invalid } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import type { HomeUses } from '../home/build-home-uses.ts';
 import { messageSchema } from '../messages/message-schema.ts';
-import { readMessagePage } from '../messages/read-message-page.ts';
-import type { ConversationKit } from '../types.ts';
+import type { ConversationMessage } from '../messages/message-schema.ts';
+import { toConversationMessage } from '../messages/to-conversation-message.ts';
+import type { ConversationScope } from '../types.ts';
 
 const MAX_LIMIT = 500;
 const LIMIT_ISSUE = `set limit to a whole number from 1 to ${MAX_LIMIT}`;
@@ -35,8 +39,14 @@ const readInput = z.object(
   { error: 'send an object, empty or with afterMessageID and limit' },
 );
 
-export function buildReadMessages(kit: ConversationKit, threadOnlySenders: readonly string[]) {
-  return kit.operation({
+export type ReadInput = z.infer<typeof readInput>;
+
+const DEFAULT_LIMIT = 100;
+
+export function buildReadMessages(
+  uses: HomeUses,
+): Operation<ConversationScope, ReadInput, ConversationMessage[]> {
+  return {
     description:
       'Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.',
     input: readInput,
@@ -56,11 +66,16 @@ export function buildReadMessages(kit: ConversationKit, threadOnlySenders: reado
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Read the conversation', fields: [] }),
     apply: async (tx, input) => {
-      const page = await readMessagePage(tx, input, threadOnlySenders);
+      const page = await uses.home.readRecord(tx.wired, CONVERSATION_THREAD_ID, {
+        after: input.afterMessageID,
+        before: input.beforeMessageID,
+        isNewest: input.newest,
+        messageID: input.messageID,
+        isForgotten: input.forgotten,
+        limit: input.limit ?? DEFAULT_LIMIT,
+      });
 
-      return done(page.map((entry) => entry.message));
+      return done(page.map((message) => toConversationMessage(message)));
     },
-  });
+  };
 }
-
-export type ReadInput = z.infer<typeof readInput>;

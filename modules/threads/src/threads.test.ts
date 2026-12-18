@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { Actor, Ruling, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { text } from './messages/own-types.ts';
 import { buildScript } from './test-utils/build-script.ts';
 import { buildCrew, buildDesk, buildYard } from './test-utils/index.ts';
 import type { DeskModel, DeskOptions, DeskScope, YardOutside } from './test-utils/index.ts';
 import { waitForAbort } from './test-utils/wait-for-abort.ts';
 import { threads } from './threads.ts';
-import type { ThreadsTables } from './types.ts';
+import type { RecordQuery, ThreadsTables } from './types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -263,6 +265,13 @@ async function setupTest() {
         laterUntilMs,
       });
     },
+    readRecord: (query: RecordQuery) =>
+      running.host.read(current.parts.desk.feature, (tx) =>
+        current.parts.desk.work.readRecord(tx.wired, 'home', query),
+      ),
+    forget: (messageID: string) =>
+      inDesk((tx) => current.parts.desk.work.forgetMessage(tx.wired, 'home', messageID)),
+    staleProjections: () => seedStaleProjections(running.host.store),
     readClock: () => running.host.clock,
     restart: async () => {
       current.parts = buildAll();
@@ -353,7 +362,8 @@ test('it delivers one key once', async () => {
   const first = await ctx.tell('home', 'hello');
   const repeat = await ctx.tell('home', 'hello');
 
-  expect(repeat).toStrictEqual(first);
+  expect(first).toMatchObject({ kind: 'accepted', wakes: true });
+  expect(repeat).toMatchObject({ ...first, isRepeat: true });
 });
 
 test('it answers unknown for no thread, and ended for one that is over', async () => {
@@ -1035,4 +1045,74 @@ test('it refuses to start when no row names a kind of thread that a feature runs
   await expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
   );
+});
+
+test('it pages through the record both ways, with what the service told the thread left out', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.dig');
+
+  ctx.script.model = buildScript({
+    'heard: dig please': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.dig', input: { bed: 'north' } }],
+    },
+  });
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'dig please');
+  await ctx.runDesk();
+  await ctx.approve();
+  await ctx.runDue();
+  await ctx.tell('home', 'thanks');
+
+  const first = await ctx.readRecord({ limit: 2 });
+  const rest = await ctx.readRecord({ after: first[1]?.id, limit: 10 });
+  const before = await ctx.readRecord({ before: rest[0]?.id, limit: 1 });
+  const newest = await ctx.readRecord({ isNewest: true, limit: 1 });
+
+  const toWords = (page: typeof first) =>
+    page.map((message) => [message.sender, text.is(message) ? message.value?.text : 'other']);
+
+  expect([first, rest, before, newest].map((page) => toWords(page))).toStrictEqual([
+    [
+      ['desk', 'dig please'],
+      ['desk', 'ok'],
+    ],
+    [['desk', 'thanks']],
+    [['desk', 'ok']],
+    [['desk', 'thanks']],
+  ]);
+});
+
+test('it keeps the place of a forgotten message, after a rebuild of the tables too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'the gate code');
+  await ctx.tell('home', 'hello');
+
+  const [secret] = await ctx.readRecord({ limit: 10 });
+  const forgotten = await ctx.forget(secret?.id ?? '');
+  const again = await ctx.forget(secret?.id ?? '');
+  const before = await ctx.readRecord({ limit: 10 });
+
+  await ctx.staleProjections();
+  await ctx.restart();
+
+  const after = await ctx.readRecord({ limit: 10 });
+  const found = await ctx.readRecord({ isForgotten: true, limit: 10 });
+
+  expect([forgotten, again]).toStrictEqual([
+    { kind: 'forgotten', sender: 'desk', copies: [] },
+    { kind: 'already-forgotten' },
+  ]);
+
+  expect(before.map((message) => message.state)).toStrictEqual(['forgotten', 'present']);
+
+  expect(after.map((message) => [message.id, message.state])).toStrictEqual(
+    before.map((message) => [message.id, message.state]),
+  );
+
+  expect(found.map((message) => message.id)).toStrictEqual([secret?.id ?? '']);
 });

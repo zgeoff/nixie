@@ -20,7 +20,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/agent": "workspace:*",
-    "@heynixie/kernel": "workspace:*"
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*"
   }
 }

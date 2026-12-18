@@ -61,7 +61,7 @@ function renderHistoryLine(
     return null;
   }
 
-  const sent = formatMessageTime(atMs, frame.zone, record.atMs);
+  const sent = formatMessageTime(atMs, frame.zone, record.atMs, message['zone']);
   const shortID = message['shortID'];
   const session = message['sessionLabel'];
   const messageType = message['messageType'];

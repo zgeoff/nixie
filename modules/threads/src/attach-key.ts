@@ -7,6 +7,7 @@ import type {
   NewThread,
   NewWakeRule,
   News,
+  OwnThreads,
   SetWakeRule,
   ThreadReach,
   ThreadState,
@@ -52,6 +53,8 @@ export interface ThreadsPorts {
   readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
   readonly readReach: (wired: WiredRead, threadID: string) => Promise<ThreadReach | null>;
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
+  readonly readRecord: OwnThreads['readRecord'];
+  readonly forgetMessage: OwnThreads['forgetMessage'];
 }
 
 export interface EndRequest {

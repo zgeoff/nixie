@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import type { DeliveryItem } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
 import {
   seedDamagedAttachment,
@@ -7,16 +6,25 @@ import {
   seedLostAttachment,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { defineFeature } from '@heynixie/kernel';
+import type { Scope } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { runner, threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { code } from './code.ts';
 import { buildFakeCodeSandboxes } from './test-utils/build-fake-code-sandboxes.ts';
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
 
+interface HostScope extends Scope {
+  readonly name: 'host';
+  readonly tables: object;
+  readonly subjects: never;
+}
+
 async function setupTest() {
+  const reach = ['code.run', 'code.send-file'] as const;
   const fake = buildFakeCodeSandboxes(runFakeLines);
-  const delivered: DeliveryItem[] = [];
 
   const feature = code({
     sandboxes: fake.sandboxes,
@@ -30,17 +38,29 @@ async function setupTest() {
           });
         }),
     },
-    deliver: (_wired, item) => {
-      delivered.push(item);
-
-      return Promise.resolve({ kind: 'accepted', receipt: `receipt-${item.key}` });
-    },
     homeThreadID: 'conversation',
   });
 
+  const service = threads({
+    actorID: 'assistant',
+    userID: 'owner',
+    operationsFor: () => [...reach],
+    exchange: { limit: 4, tells: 'conversation' },
+  });
+
+  // Owns the thread that a sent file reaches, and runs no step.
+  const hosting = defineFeature<object>()({
+    name: 'host',
+    subjects: {},
+    migrations: [],
+    uses: { home: runner<HostScope>({ slots: 0, step: () => Promise.resolve() }) },
+  });
+
+  const host = hosting.feature({ operations: {} });
+
   const testHost = await startTestHost({
-    services: [buildSubjectsService('threads', ['thread'])],
-    features: [feature],
+    services: [service],
+    features: [feature, host],
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -48,7 +68,10 @@ async function setupTest() {
   });
 
   const assistant = { id: 'assistant', label: 'Assistant' };
-  const reach = ['code.run', 'code.send-file'] as const;
+
+  await testHost.write(host, (tx) =>
+    hosting.uses.home.open(tx.wired, { id: 'conversation', name: 'Home', cause: [] }),
+  );
 
   const inThread = (threadID: string) =>
     testHost.host.capability(assistant, [...reach], {
@@ -57,7 +80,12 @@ async function setupTest() {
 
   return {
     fake,
-    delivered,
+    readDelivered: () =>
+      testHost.read(host, async (tx) => {
+        const heard = await hosting.uses.home.readRecord(tx.wired, 'conversation', { limit: 10 });
+
+        return heard.map((message) => ({ type: message.type, value: message.value }));
+      }),
     owner: testHost.host.capability({ id: 'owner', label: 'Owner' }, [
       'code.read-file',
       'code.forget',
@@ -248,8 +276,9 @@ test("it shows the conversation a task's file only once the task sends it", asyn
   await ctx.task('weekly-harvest').act('code.send-file', { file, caption: 'The beet count' });
 
   const after = await ctx.owner.act('code.read-file', { file });
+  const delivered = await ctx.readDelivered();
 
-  expect({ before, after, delivered: ctx.delivered }).toStrictEqual({
+  expect({ before, after, delivered }).toStrictEqual({
     before: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -266,10 +295,11 @@ test("it shows the conversation a task's file only once the task sends it", asyn
     },
     delivered: [
       {
-        key: expect.stringMatching(/^code-file-sent\//u),
-        text: 'The beet count',
-        source: { type: 'code.run', id: expect.any(String) },
-        file: { file, name: 'beet.txt', bytes: 4, mediaType: 'text/plain' },
+        type: 'code.sent',
+        value: {
+          text: 'The beet count',
+          file: { file, name: 'beet.txt', bytes: 4, mediaType: 'text/plain' },
+        },
       },
     ],
   });
@@ -451,7 +481,7 @@ test('it forgets a run with its files and the sends of them, and counts what it 
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { kind: 'forgotten', files: 1, sends: 1, erasedEvents: 3, erasedResults: 2 },
+    value: { kind: 'forgotten', files: 1, sends: 1, erasedEvents: 4, erasedResults: 2 },
   });
 });
 

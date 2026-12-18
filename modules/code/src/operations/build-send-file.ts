@@ -1,6 +1,6 @@
-import type { Deliver } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import type { Threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { CODE_KINDS, FILE_SUBJECT_TYPE, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
@@ -8,6 +8,7 @@ import { pickScope } from '../state/pick-scope.ts';
 import { readStoredFile } from '../state/read-stored-file.ts';
 import { toSubjectID } from '../state/to-subject-id.ts';
 import type { CodeScope } from '../types.ts';
+import type { CODE_MESSAGES } from './code-messages.ts';
 import { damaged, fileID, notFound, runID } from './code-refused.ts';
 
 const sendFileOutput = z.object({
@@ -22,7 +23,7 @@ const sendFileOutput = z.object({
 const unsent = z.union([notFound, damaged]);
 
 export interface SendFilePlan {
-  readonly deliver: Deliver;
+  readonly threads: Threads<typeof CODE_MESSAGES>;
   readonly homeThreadID: string;
 }
 
@@ -84,15 +85,15 @@ export function buildSendFile(
         mediaType: stored.mediaType,
       };
 
-      const received = await plan.deliver(tx.wired, {
-        key: `code-file-sent/${sent.eventID}`,
-        text: input.caption ?? '',
-        source: run,
-        file,
+      const delivered = await plan.threads.deliver(tx.wired, plan.homeThreadID, 'sent', {
+        key: sent.eventID,
+        value: { text: input.caption ?? '', file },
+        copies: [run],
+        wake: false,
       });
 
-      if (received.kind === 'wait') {
-        throw new Error(`the conversation did not take the file: ${received.reason}`);
+      if (delivered.kind !== 'accepted') {
+        throw new Error(`the thread ${plan.homeThreadID} did not take the file: ${delivered.kind}`);
       }
 
       return done({

@@ -14,7 +14,7 @@ test('it writes each version with its clear facts and cites, then the pin and th
         subject: 'owner',
         provenance: 'owner',
         untilMs: null,
-        sources: [{ type: 'conversation.message', id: 'm-1' }],
+        sources: [{ type: 'threads.message', id: 'm-1' }],
         content: {
           kind: 'present',
           text: 'Walks the dog at seven',
@@ -47,7 +47,7 @@ test('it writes each version with its clear facts and cites, then the pin and th
         actorID: 'owner-1',
         kind: 'memory.item-written',
         subject: { type: 'memory.item', id: 'item-1' },
-        references: [{ role: 'cites', target: { type: 'conversation.message', id: 'm-1' } }],
+        references: [{ role: 'cites', target: { type: 'threads.message', id: 'm-1' } }],
         clear: {
           versions: expect.objectContaining({ version: 2 }),
           memory: { subject: 'owner', provenance: 'owner', untilMs: null },
@@ -63,7 +63,7 @@ test('it writes each version with its clear facts and cites, then the pin and th
               triggers: ['dog'],
               subject: 'owner',
               untilMs: null,
-              sources: [{ type: 'conversation.message', id: 'm-1' }],
+              sources: [{ type: 'threads.message', id: 'm-1' }],
             },
           },
         },

@@ -43,6 +43,9 @@ export interface PlannedMessage {
 
         // the device v1 named on the message
         readonly sessionLabel?: string;
+
+        // the zone v1 kept the device was in
+        readonly zone?: string;
       }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null; readonly keyGone: KeyGone };
   readonly copiedFrom: readonly string[];
