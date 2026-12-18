@@ -38,6 +38,7 @@ function setupTest(answer: () => Promise<Response>) {
               value: 'refresh-onion-1',
               version: 1,
               isUnsure: false,
+              isEnded: false,
             }),
           write: () => Promise.resolve('saved'),
           mark: () => Promise.resolve(true),

@@ -13,6 +13,9 @@ export interface SecretRow {
 
   // 1 while a renewal was sent and nixie doesn't know what the provider made of it
   readonly is_unsure: number;
+
+  // 1 once the provider said that it accepts this version no more
+  readonly is_ended: number;
 }
 
 export interface SecretAuditRow {
@@ -95,6 +98,9 @@ export interface SecretHead {
   readonly ref: SecretRef;
   readonly label: string | null;
   readonly version: number;
+
+  // The provider accepts it no more, so nothing sends it until a new value replaces it.
+  readonly isEnded: boolean;
 }
 
 export interface SecretAuditLine {

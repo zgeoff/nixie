@@ -98,9 +98,13 @@ export async function runThreadWork(
           })
         : first;
 
-    // A thread with no model may get one with no commit, even while its turn waits to retry.
+    // A thread with no model may get one with no commit, even while its turn waits to retry. It looks
+    // less often the longer it has waited, because each look is kept in the log.
     if (model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind))) {
-      return endForRecheck(ctx, runtime);
+      const waitedMs = read.nowMs - (read.records.at(-1)?.atMs ?? read.nowMs);
+      const delayMs = clamp(waitedMs, runtime.settings.backOffMs, runtime.settings.everyMs);
+
+      return endForRecheck(ctx, delayMs);
     }
 
     const moved = await runStep(
@@ -109,7 +113,7 @@ export async function runThreadWork(
     );
 
     if (moved === 'recheck') {
-      const ended = await endForRecheck(ctx, runtime);
+      const ended = await endForRecheck(ctx, runtime.settings.backOffMs);
 
       // A task's thread is unavailable right after the turn that ended the task.
       return { ...ended, hasMoved: step.kind === 'idle' && count > 0 };
@@ -186,8 +190,12 @@ async function readNewestMessageID(
   }
 }
 
-async function endForRecheck(ctx: WorkContext, runtime: LoopRuntime): Promise<ThreadRoundEnd> {
-  const nextAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
+function clamp(value: number, least: number, most: number): number {
+  return Math.min(Math.max(value, least), most);
+}
+
+async function endForRecheck(ctx: WorkContext, delayMs: number): Promise<ThreadRoundEnd> {
+  const nextAtMs = await readRecheckAtMs(ctx, delayMs);
 
   return { nextAtMs, hasMoved: false };
 }

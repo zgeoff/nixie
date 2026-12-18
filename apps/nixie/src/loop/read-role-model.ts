@@ -11,19 +11,30 @@ export interface RoleModelOptions {
   // Runs a read outside any transaction the loop holds.
   readonly runRead: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
 
-  // Sends with the profile's credential on the request.
-  readonly sendFor: (profile: ProviderProfile) => SendOut;
+  // Sends with the profile's credential on the request, or null while it can't, such as once the
+  // provider ended the sign-in.
+  readonly sendFor: (wired: WiredRead, profile: ProviderProfile) => Promise<SendOut | null>;
 }
 
 // The model a role's next request goes to: its effective profile now, or null while the role has
-// none, which leaves the turn waiting. The request goes out only while that profile is still the
+// none or its credential can't be used, which leaves the turn waiting. The request goes out only while that profile is still the
 // role's in the transaction that records its start, so it runs and is priced on one profile.
 export async function readRoleModel(
   options: RoleModelOptions,
 ): Promise<ChosenModel<ProviderProfile> | null> {
-  const picked = await options.runRead(options.readRole);
+  const read = await options.runRead(async (wired) => {
+    const role = await options.readRole(wired);
 
-  if (picked.kind !== 'set') {
+    return {
+      picked: role,
+      send: role.kind === 'set' ? await options.sendFor(wired, role.profile) : null,
+    };
+  });
+
+  const picked = read.picked;
+  const send = read.send;
+
+  if (picked.kind !== 'set' || send === null) {
     return null;
   }
 
@@ -35,7 +46,7 @@ export async function readRoleModel(
 
   return {
     profile: picked.profile,
-    send: options.sendFor(picked.profile),
+    send,
     contextWindow: picked.contextWindow,
     isCurrent: readIsCurrent,
   };

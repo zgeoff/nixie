@@ -83,6 +83,16 @@ interface SlotVersion {
 
   // an earlier renewal was sent and nixie never learned what became of it
   readonly isUnsure: boolean;
+
+  // the provider accepts this version no more, so nothing sends it
+  readonly isEnded: boolean;
+}
+
+// What nixie knows of a version that it sent to be renewed.
+export interface GrantMark {
+  // the provider may have replaced it with one nixie never saw
+  readonly isUnsure: boolean;
+  readonly isEnded: boolean;
 }
 
 // One stored secret that nixie renews. A write applies only to the version that was read.
@@ -90,9 +100,8 @@ export interface SecretSlot {
   readonly read: () => Promise<SlotVersion | { readonly kind: 'missing' }>;
   readonly write: (value: string, base: number) => Promise<'saved' | 'stale' | 'missing'>;
 
-  // Keeps in the store whether the provider may have replaced this version with one nixie never
-  // saw. It answers false when the version is no longer the stored one.
-  readonly mark: (base: number, isUnsure: boolean) => Promise<boolean>;
+  // Answers false when the version is no longer the stored one.
+  readonly mark: (base: number, mark: GrantMark) => Promise<boolean>;
 }
 
 type LastRead =

@@ -101,7 +101,7 @@ test('it reads the sealed value and label after a restart', async () => {
 
   expect({ read, list }).toStrictEqual({
     read: { kind: 'present', value: 'trowel-token-1' },
-    list: [{ ref: head.ref, label: 'seed shop', version: 1 }],
+    list: [{ ref: head.ref, label: 'seed shop', version: 1, isEnded: false }],
   });
 });
 
@@ -136,7 +136,7 @@ test('it lists a secret whose payload is damaged with no label', async () => {
 
   const list = await ctx.list();
 
-  expect(list).toStrictEqual([{ ref: head.ref, label: null, version: 1 }]);
+  expect(list).toStrictEqual([{ ref: head.ref, label: null, version: 1, isEnded: false }]);
 });
 
 test('it keeps the subject of each version, the same live and after a rebuild', async () => {
@@ -195,7 +195,7 @@ test('it replaces a secret whose current payload is damaged, with no label', asy
   expect({ replaced, read, list }).toStrictEqual({
     replaced: { kind: 'applied', version: 2 },
     read: { kind: 'present', value: 'trowel-token-2' },
-    list: [{ ref: head.ref, label: null, version: 2 }],
+    list: [{ ref: head.ref, label: null, version: 2, isEnded: false }],
   });
 });
 
@@ -231,7 +231,7 @@ test('it reads the current value after a replace, a restart and a rebuild', asyn
 
   expect({ read, list }).toStrictEqual({
     read: { kind: 'present', value: 'trowel-token-2' },
-    list: [{ ref: head.ref, label: 'seed shop', version: 2 }],
+    list: [{ ref: head.ref, label: 'seed shop', version: 2, isEnded: false }],
   });
 });
 

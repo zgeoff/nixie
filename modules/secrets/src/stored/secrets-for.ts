@@ -77,14 +77,14 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           },
         );
 
-        return { ref, label: meta.label, version: 1 };
+        return { ref, label: meta.label, version: 1, isEnded: false };
       },
       replace: (tx, ref, value, options) =>
         writeSecretReplace(tx, context, { ref, value, base: options.base }),
       list: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select(['ref', 'version', 'event_id'])
+          .select(['ref', 'version', 'event_id', 'is_ended'])
           .orderBy('seq')
           .execute();
 
@@ -92,7 +92,12 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           rows.map(async (row) => {
             const label = await readSecretLabel(tx, row.event_id);
 
-            return { ref: parseSecretRef(row.ref), label, version: row.version };
+            return {
+              ref: parseSecretRef(row.ref),
+              label,
+              version: row.version,
+              isEnded: row.is_ended === 1,
+            };
           }),
         );
       },
@@ -179,6 +184,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
                 value: found.value,
                 version: found.version,
                 isUnsure: found.isUnsure,
+                isEnded: found.isEnded,
               }
             : { kind: 'missing' };
         },
@@ -189,8 +195,8 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
           return replaced.kind === 'applied' ? 'saved' : replaced.kind;
         },
-        mark: (base, isUnsure) =>
-          access.write((tx) => writeRenewalMark(tx, context, { ref, base, isUnsure })),
+        mark: (base, mark) =>
+          access.write((tx) => writeRenewalMark(tx, context, { ref, base, ...mark })),
       }),
     };
   };

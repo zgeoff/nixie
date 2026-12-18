@@ -290,6 +290,7 @@ export function secrets(options: SecretsOptions): SecretsService {
               ref: head.ref,
               label: head.label,
               sites: await readSitesOf(tx.wired, head.ref),
+              isEnded: head.isEnded,
             })),
           ),
           removed: [

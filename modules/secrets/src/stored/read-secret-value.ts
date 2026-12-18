@@ -39,6 +39,7 @@ export type SecretVersionRead =
       readonly version: number;
       readonly isWithdrawn: boolean;
       readonly isUnsure: boolean;
+      readonly isEnded: boolean;
     }
   | { readonly kind: 'missing' };
 
@@ -54,7 +55,7 @@ export async function readSecretVersion<
 ): Promise<SecretVersionRead> {
   const row = await toTableReader<SecretRow>(tx.db)
     .selectFrom(names.current)
-    .select(['event_id', 'version', 'is_unsure'])
+    .select(['event_id', 'version', 'is_unsure', 'is_ended'])
     .where('ref', '=', ref)
     .executeTakeFirst();
 
@@ -70,6 +71,7 @@ export async function readSecretVersion<
     version: row.version,
     isWithdrawn: await readIsWithdrawn(tx, names, row.event_id),
     isUnsure: row.is_unsure === 1,
+    isEnded: row.is_ended === 1,
   };
 }
 

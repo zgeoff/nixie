@@ -14,6 +14,7 @@ export function buildSecretsMigration(type: string, names: SecretTableNames): Mi
         .addColumn('event_id', 'text', (column) => column.notNull())
         .addColumn('seq', 'integer', (column) => column.notNull())
         .addColumn('is_unsure', 'integer', (column) => column.notNull())
+        .addColumn('is_ended', 'integer', (column) => column.notNull())
         .execute();
 
       await db.schema

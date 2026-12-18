@@ -10,7 +10,7 @@ import { CREDENTIAL_STAND_IN, inProcessHarness } from '@heynixie/model-provider'
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
-import { SecretRefusedError, secret, secrets, withKeys } from '@heynixie/secrets';
+import { secret, secrets, withKeys } from '@heynixie/secrets';
 import type { Network } from '@heynixie/secrets';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
@@ -27,7 +27,7 @@ export interface TwoModelsOptions {
   readonly chatgpt: readonly ScriptedAnswer[];
 
   // What the plan's sign-in service answers a renewal.
-  readonly renewal: { readonly status: number; readonly body: object };
+  readonly renewal: () => { readonly status: number; readonly body: object };
   readonly copies?: CopyLimits;
 }
 
@@ -79,7 +79,9 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
       renewals.push({ type: request.headers.get('content-type'), body });
 
-      return Response.json(options.renewal.body, { status: options.renewal.status });
+      const answer = options.renewal();
+
+      return Response.json(answer.body, { status: answer.status });
     }
 
     return origin === 'https://claude.test' ? claude.send(url, init) : chatgpt.send(url, init);
@@ -105,13 +107,17 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
       // models.set-profile keeps every profile on one provider today, so the name stands for each.
       makeProvider: (profile, send) => inProcessHarness(pickProfile(profile), send),
-      sendFor: (profile) => {
+      sendFor: async (wired, profile) => {
         const picked = pickProfile(profile);
         const held = picked === CLAUDE ? holder.claude : holder.chatgpt;
+        const ref = refs.get(picked.model) ?? '';
 
-        return makeAnsweredSend((url, init) =>
-          web.fetch(url, { ...init, key: held.key(refs.get(picked.model) ?? '') }),
-        );
+        const listed = await held.list({ wired });
+
+        // A sign-in that its provider ended sends nothing until the user signs in again.
+        return listed.kept.some((entry) => entry.ref === ref && !entry.isEnded)
+          ? (url, init) => web.fetch(url, { ...init, key: held.key(ref) })
+          : null;
       },
     },
   });
@@ -175,10 +181,38 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
   return {
     you,
+
+    // Asks on the role's own thread, and returns its ID.
+    ask: async (role: string, text: string) => {
+      if (role === 'conversation') {
+        await you.act('conversation.post', { text });
+
+        return 'conversation';
+      }
+
+      const task = await you.act('tasks.start', { name: 'Beans', brief: text });
+
+      invariant(task.kind === 'done', 'the task started');
+
+      return `tasks/${task.value.taskID}`;
+    },
+    readTranscript: async (threadID: string) => {
+      const transcript = await you.act('loop.transcript', { threadID });
+
+      invariant(transcript.kind === 'done', 'the transcript read');
+
+      return transcript.value;
+    },
     claude: claude.requests,
     chatgpt: chatgpt.requests,
     renewals,
     readFile: keeping.web.readOpened,
+
+    // What signing in again comes to: a new refresh token in the place of the old one.
+    signInAgain: (value: string) =>
+      started.host.writePorts((wired) =>
+        holder.chatgpt.put({ wired }, { ref: refs.get(CHATGPT.model) ?? '', value }),
+      ),
   };
 }
 
@@ -232,22 +266,4 @@ function buildHolder() {
 
 function pickProfile(profile: ProviderProfile): ProviderProfile {
   return profile.model === CHATGPT.model ? CHATGPT : CLAUDE;
-}
-
-// A refusal that only the user can end reads as a 401, which every harness reports as a sign-in
-// that failed, so the loop asks the user and stops trying. Anything else may pass later.
-function makeAnsweredSend(send: SendOut): SendOut {
-  return async (url, init) => {
-    try {
-      return await send(url, init);
-    } catch (error) {
-      if (!(error instanceof SecretRefusedError)) {
-        throw error;
-      }
-
-      const body = { error: { type: 'authentication_error', message: error.message } };
-
-      return Response.json(body, { status: error.canClear ? 503 : 401 });
-    }
-  };
 }

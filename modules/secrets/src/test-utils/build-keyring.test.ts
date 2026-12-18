@@ -221,6 +221,41 @@ test('it signs in to a server that gave nixie no client secret, also after a res
   ]);
 });
 
+test('it sends an ended sign-in no more, also after a restart, until a new one takes its place', async () => {
+  const ctx = await setupTest();
+  const shed = await ctx.addServer('shed');
+
+  ctx.replies.set('https://shed.test/token', () =>
+    Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 })),
+  );
+
+  await expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
+
+  await ctx.restart();
+
+  await expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
+
+  const before = await ctx.host.host.readPorts((wired) => ctx.keyring.servers.list({ wired }));
+
+  ctx.replies.delete('https://shed.test/token');
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.keyring.servers.put({ wired }, { ref: shed, value: 'refresh-shed-2' }),
+  );
+
+  await ctx.callServer('shed', shed);
+
+  const after = await ctx.host.host.readPorts((wired) => ctx.keyring.servers.list({ wired }));
+
+  expect({
+    isEnded: [before.kept[0]?.isEnded, after.kept[0]?.isEnded],
+    sent: ctx.sent.map((request) => request.url),
+  }).toStrictEqual({
+    isEnded: [true, false],
+    sent: ['https://shed.test/token', 'https://shed.test/token', 'https://shed.test/mcp/call'],
+  });
+});
+
 test("it sends one server's sign-in nowhere but to that server", async () => {
   const ctx = await setupTest();
   const shed = await ctx.addServer('shed');

@@ -1,6 +1,7 @@
 import type { Harness, SendOut } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
+import type { WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { rules } from '@heynixie/rules';
 import { threads } from '@heynixie/threads';
@@ -16,8 +17,9 @@ export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
   readonly makeProvider: Harness<ProviderProfile>;
 
-  // Sends with a profile's credential on the request. Left out, the harness has a way of its own.
-  readonly sendFor?: (profile: ProviderProfile) => SendOut;
+  // Sends with a profile's credential on the request, or null while it can't. Left out, the harness
+  // has a way of its own.
+  readonly sendFor?: (wired: WiredRead, profile: ProviderProfile) => Promise<SendOut | null>;
 }
 
 export interface NixieFeatureOptions extends Omit<
@@ -94,6 +96,10 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
   };
 }
 
-function refuseSends(): SendOut {
-  return () => Promise.reject(new Error('this model has no credential of its own to send with'));
+function refuseSends(): Promise<SendOut> {
+  return Promise.resolve(refuseSend);
+}
+
+function refuseSend(): Promise<Response> {
+  return Promise.reject(new Error('this model has no credential of its own to send with'));
 }

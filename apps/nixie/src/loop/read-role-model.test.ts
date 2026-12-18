@@ -17,7 +17,7 @@ async function setupTest(bootstrap: { profile: ProviderProfile; contextWindow: n
       readRoleModel({
         readRole: (wired) => built.readRole(wired, 'conversation'),
         runRead: (work) => testHost.host.writePorts(work),
-        sendFor: () => () => Promise.resolve(new Response('')),
+        sendFor: () => Promise.resolve(fetch),
       }),
     readIsCurrent: (check: (wired: Parameters<typeof built.readRole>[0]) => Promise<boolean>) =>
       testHost.host.writePorts(check),

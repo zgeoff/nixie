@@ -56,8 +56,8 @@ interface NixieModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
   readonly makeProvider: Harness<ProviderProfile>;
 
-  // Sends with the profile's credential on the request.
-  readonly sendFor: (profile: ProviderProfile) => SendOut;
+  // Sends with the profile's credential on the request, or null while it can't.
+  readonly sendFor: (wired: WiredRead, profile: ProviderProfile) => Promise<SendOut | null>;
 }
 
 export interface NixieAssistantOptions {

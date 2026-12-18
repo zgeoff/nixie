@@ -117,10 +117,14 @@ export async function runModelRequest(
       return { kind: 'answer', requestID, startedAtMs: started.startedAtMs, event: ended.event };
     }
 
+    // The model went away as the request left, such as a sign-in that its provider ended. Nothing can
+    // answer until it is back, so this counts as no failure, and the turn waits with no more tries.
+    const isGone = (await run.runtime.modelFor(run.thread)) === null;
+
     await writeRequestEnd(run, {
       ...key,
-      outcome: 'failed',
-      error: ended.event.error,
+      outcome: isGone ? 'interrupted' : 'failed',
+      error: isGone ? null : ended.event.error,
       detail: ended.event.detail,
       usage: ended.usage,
     });

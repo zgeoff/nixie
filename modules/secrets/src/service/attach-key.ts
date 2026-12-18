@@ -47,6 +47,9 @@ export interface KeptSecret {
 
   // null when nixie can no longer read them, and then it goes nowhere
   readonly sites: Sites | null;
+
+  // The provider ended this sign-in. Nothing sends it, and a put of a new value brings it back.
+  readonly isEnded: boolean;
 }
 
 export interface RemovedSecret {

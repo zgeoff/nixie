@@ -4,6 +4,7 @@ const renewalFieldsSchema = z.object({
   ref: z.string().min(1),
   version: z.number().int().positive(),
   isUnsure: z.boolean(),
+  isEnded: z.boolean(),
 });
 
 const renewalClearSchema = z.object({ renewal: renewalFieldsSchema });

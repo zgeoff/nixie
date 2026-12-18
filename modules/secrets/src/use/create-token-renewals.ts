@@ -34,6 +34,7 @@ const RENEW_BEFORE_MS = 60_000;
 
 // A refused token younger than this is no stale one, so renewing it would change nothing.
 const STALE_AFTER_MS = 5 * 60_000;
+const ENDED_TEXT = 'the account must be signed in again';
 
 const tokenReplySchema = z.object({
   access_token: z.string().min(1),
@@ -58,6 +59,11 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
         return null;
       }
 
+      // Only a new sign-in helps, so the provider isn't asked again.
+      if (stored.isEnded) {
+        throw new SecretRefusedError(ENDED_TEXT);
+      }
+
       plan.scrub.add(stored.value);
 
       const reply = await sendGrant(plan, grant, {
@@ -71,15 +77,11 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       const body: unknown = await reply.json().catch(() => null);
 
-      const isEnded = isGrantEnded(reply.status, body);
-
       // A clear no replaced nothing. After an earlier lost answer it may mean the opposite.
-      if (isEnded && !stored.isUnsure) {
-        await grant.slot.mark(stored.version, false);
-      }
+      if (isGrantEnded(reply.status, body)) {
+        await grant.slot.mark(stored.version, { isUnsure: stored.isUnsure, isEnded: true });
 
-      if (isEnded) {
-        throw new SecretRefusedError('the account must be signed in again');
+        throw new SecretRefusedError(ENDED_TEXT);
       }
 
       const answer = reply.ok ? body : null;
@@ -96,7 +98,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       const next = tokens.data.refresh_token;
 
       if (next === undefined || next === stored.value) {
-        await grant.slot.mark(stored.version, false);
+        await grant.slot.mark(stored.version, { isUnsure: false, isEnded: false });
       } else {
         plan.scrub.add(next);
 
@@ -176,7 +178,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 }
 
 async function writeSent(grant: OAuthGrant, version: number): Promise<void> {
-  const isMarked = await grant.slot.mark(version, true);
+  const isMarked = await grant.slot.mark(version, { isUnsure: true, isEnded: false });
 
   if (!isMarked) {
     throw new SecretRefusedError('the account changed as nixie was about to renew it');

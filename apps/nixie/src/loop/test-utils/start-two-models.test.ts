@@ -15,7 +15,10 @@ test("it sends each thread's request to its own provider, with that provider's c
         status: 'completed',
       }),
     ],
-    renewal: { status: 200, body: { access_token: 'access-turnip-1', refresh_token: 'refresh-2' } },
+    renewal: () => ({
+      status: 200,
+      body: { access_token: 'access-turnip-1', refresh_token: 'refresh-2' },
+    }),
   });
 
   await ctx.you.act('tasks.start', { name: 'Beans', brief: 'Count the beans' });
@@ -55,36 +58,74 @@ test("it sends each thread's request to its own provider, with that provider's c
   });
 });
 
-test('it fails the turn once, and tries no more, when the plan must be signed in again', async () => {
-  const ctx = await startTwoModels({
-    claude: [],
-    chatgpt: [],
-    renewal: { status: 401, body: { error: { code: 'refresh_token_reused' } } },
-  });
+test.each([
+  { thread: 'the conversation', role: 'conversation' },
+  { thread: 'a task', role: 'task' },
+])(
+  'it waits on $thread for a new sign-in, sends nothing meanwhile, and then goes on',
+  async (row) => {
+    const login = { isEnded: true };
 
-  await ctx.you.act('models.set-roles', { conversation: 'plan' });
-  await ctx.you.act('conversation.post', { text: 'How many beans?' });
+    const ctx = await startTwoModels({
+      claude: [],
+      chatgpt: [
+        buildResponsesStream({
+          items: [{ type: 'message', id: 'msg_1', text: 'Forty beans.' }],
+          status: 'completed',
+        }),
+      ],
+      renewal: () =>
+        login.isEnded
+          ? { status: 401, body: { error: { code: 'refresh_token_reused' } } }
+          : { status: 200, body: { access_token: 'access-turnip-2' } },
+    });
 
-  const readEnds = async () => {
-    const transcript = await ctx.you.act('loop.transcript', { threadID: 'conversation' });
+    await ctx.you.act('models.set-roles', { [row.role]: 'plan' });
 
-    invariant(transcript.kind === 'done', 'the transcript read');
+    const threadID = await ctx.ask(row.role, 'How many beans?');
 
-    return transcript.value.filter((entry) => entry.kind.endsWith('-ended'));
-  };
+    const ended = await waitFor(async () => {
+      const entries = await ctx.readTranscript(threadID);
 
-  const ends = await waitFor(async () => {
-    const read = await readEnds();
+      const last = entries.at(-1);
 
-    expect(read.map((entry) => entry.kind)).toStrictEqual(['request-ended', 'turn-ended']);
+      invariant(last?.kind === 'request-ended', 'the request ended');
 
-    return read;
-  });
+      return last;
+    });
 
-  expect(ends[0]?.detail['error']).toBe('auth');
-  expect(ends[0]?.text).toContain('signed in again');
-  expect([ctx.chatgpt.length, ctx.renewals.length]).toStrictEqual([0, 1]);
-});
+    expect(ended.detail['outcome']).toBe('interrupted');
+    expect(ended.text).toContain('signed in again');
+
+    // A new message wakes the conversation, and still nothing goes to the provider.
+    await ctx.you.act('conversation.post', { text: 'Anything yet?' });
+
+    await waitFor(async () => {
+      const read = await ctx.readTranscript('conversation');
+
+      expect(read.map((entry) => entry.kind)).toContain('input');
+    });
+
+    const waiting = await ctx.readTranscript(threadID);
+
+    expect([
+      ctx.renewals.length,
+      waiting.some((entry) => entry.kind === 'turn-ended'),
+    ]).toStrictEqual([1, false]);
+
+    login.isEnded = false;
+
+    await ctx.signInAgain('refresh-marrow-2');
+
+    await waitFor(async () => {
+      const entries = await ctx.readTranscript(threadID);
+
+      expect(entries.at(-1)?.kind).toBe('turn-ended');
+    });
+
+    expect(ctx.chatgpt[0]?.headers['authorization']).toBe('Bearer access-turnip-2');
+  },
+);
 
 test('it keeps a copy of each request as it left, and a forget erases the copies that quote the message', async () => {
   const answer = buildMessagesStream({
@@ -95,7 +136,7 @@ test('it keeps a copy of each request as it left, and a forget erases the copies
   const ctx = await startTwoModels({
     claude: [answer],
     chatgpt: [],
-    renewal: { status: 200, body: {} },
+    renewal: () => ({ status: 200, body: {} }),
     copies: { days: 7, bytes: 2_147_483_648 },
   });
 
