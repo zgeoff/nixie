@@ -2,9 +2,9 @@
 name: project-ci-design
 description:
   "nixie's test budget and required checks, what its breaking-change job compares, why the boundary
-  proofs run on every pull request, why pr.yml has a job of its own, where the images job's image
-  check lives, and where that job may push. Load it beside ci-design before you add or change a
-  workflow, a job or a step in nixie."
+  proofs run on every pull request, which test lanes run after each merge, why pr.yml has a job of
+  its own, where the images job's image check lives, and where that job may push. Load it beside
+  ci-design before you add or change a workflow, a job or a step in nixie."
 metadata:
   kind: rule-set
 ---
@@ -37,6 +37,13 @@ metadata:
   proof checks that a boundary rule refuses a real violation, and a pull request that loosens a rule
   must fail. Leave the rest of the heavy lane to the `test-heavy` job in
   [`main.yml`](../../../.github/workflows/main.yml).
+- Keep `test-heavy`, `test-docker` and `test-browser` at `always` under `slow-tests` in `ci.yml`,
+  because no pull request runs the docker or browser lane, or the rest of the heavy one. Find each
+  lane's files, command and limit in the `project-testing` skill.
+- Keep the step in `test-docker` that pulls the tests' image before the tests start, because a cold
+  pull would count against the first test's limit.
+- When a test needs an image that nixie builds, run it in the `images` job, on the digest that job
+  built, and skip the test when no image is set. `test-docker` builds no image.
 - Keep `v2/standard` in the push trigger of `main.yml`, because the v2 pull requests merge there.
   Under the `ci-design` skill you'd name only `main`. Keep the branch in the push concurrency group,
   though under `ci-design` you'd give every push the same one. GitHub keeps one waiting run per

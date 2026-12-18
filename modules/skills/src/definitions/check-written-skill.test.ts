@@ -12,6 +12,40 @@ test('#checkWrittenSkill accepts a skill within the limits', () => {
   });
 });
 
+test('#checkWrittenSkill keeps a file with CRLF line ends with LF line ends', () => {
+  expect(
+    checkWrittenSkill('compost', {
+      'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+      'heap.md': 'Turn it.\r\nWater it.\r\n',
+    }),
+  ).toStrictEqual({
+    kind: 'checked',
+    skill: expect.objectContaining({
+      files: new Map([
+        ['SKILL.md', '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n'],
+        ['heap.md', 'Turn it.\nWater it.\n'],
+      ]),
+    }),
+  });
+});
+
+test('#checkWrittenSkill keeps a lone surrogate as the replacement character', () => {
+  expect(
+    checkWrittenSkill('compost', {
+      'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+      'heap.md': 'Turn it \uD83C weekly.\n',
+    }),
+  ).toStrictEqual({
+    kind: 'checked',
+    skill: expect.objectContaining({
+      files: new Map([
+        ['SKILL.md', '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n'],
+        ['heap.md', 'Turn it \uFFFD weekly.\n'],
+      ]),
+    }),
+  });
+});
+
 test('#checkWrittenSkill refuses a skill whose files pass 10 MiB in all', () => {
   const filler = 'x'.repeat(960_000);
 

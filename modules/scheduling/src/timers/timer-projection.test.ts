@@ -1,11 +1,19 @@
 import { expect, test } from 'bun:test';
+import { createProjectionStore } from '@heynixie/kernel/test-utils';
+import { buildOwner } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { pickTimerCompletion } from '../delivery/pick-timer-completion.ts';
-import { createProjectionStore } from '../test-utils/create-projection-store.ts';
+import { SCHEDULING_MIGRATIONS } from '../schema/scheduling-migrations.ts';
+import type { SchedulingTables } from '../types.ts';
 import { buildTimerSetDraft } from './build-timer-set-draft.ts';
+import { timerProjection } from './timer-projection.ts';
 
 async function setupTest() {
-  const projection = await createProjectionStore();
+  const projection = await createProjectionStore({
+    owner: buildOwner<SchedulingTables>('scheduling', SCHEDULING_MIGRATIONS),
+    projection: timerProjection,
+    readRows: (db) => db.selectFrom('scheduling_timers').selectAll().execute(),
+  });
 
   const arm = async (dueAtMs: number) => {
     const set = await projection.append(
@@ -47,17 +55,7 @@ async function setupTest() {
     return cancelled.eventID;
   };
 
-  const readLiveAndRebuilt = async () => {
-    const live = await projection.readRows();
-
-    await projection.rebuild();
-
-    const rebuilt = await projection.readRows();
-
-    return { live, rebuilt };
-  };
-
-  return { ...projection, arm, end, cancel, readLiveAndRebuilt };
+  return { ...projection, arm, end, cancel };
 }
 
 test('it builds the same pending timer live and after a rebuild', async () => {

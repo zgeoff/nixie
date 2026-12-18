@@ -1,5 +1,4 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { $ } from 'bun';
 import { pickLintCodes } from './pick-lint-codes.ts';
@@ -55,7 +54,8 @@ const configFiles = [
 // two features, the distribution, and the v1 import with its narrow zones. Each proof
 // adds one violation and runs the repo's checks on it.
 export async function startBoundaryWorkspace(): Promise<BoundaryWorkspace> {
-  const root = await mkdtemp(join(tmpdir(), 'nixie-boundaries-'));
+  // Its install takes about 350 MB, which the test run's temp folder would hold in memory.
+  const root = await mkdtemp('/var/tmp/nixie-boundaries-');
 
   await Promise.all(configFiles.map((file) => cp(join(repoRoot, file), join(root, file))));
 
