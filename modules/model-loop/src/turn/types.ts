@@ -1,4 +1,10 @@
-import type { ContextSource, Thread, ToolSurface, ToolSurfaceFor } from '@heynixie/agent';
+import type {
+  ContextSource,
+  InstructionGate,
+  Thread,
+  ToolSurface,
+  ToolSurfaceFor,
+} from '@heynixie/agent';
 import type { JsonObject, WorkerContext } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
@@ -17,6 +23,13 @@ export interface LoopRuntime {
   readonly context: readonly ContextSource[];
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
+
+  // The gates that features added through the service.
+  readonly gates?: readonly InstructionGate[];
+
+  // The tools for one use, on a thread that acts under a key, so a use that a crash cut is found
+  // again and never runs twice. Left out, a use a crash cut ends as unknown.
+  readonly toolsFor?: (useKey: string) => ToolSurface;
   readonly timeZone: string;
   readonly ownerName: string;
 

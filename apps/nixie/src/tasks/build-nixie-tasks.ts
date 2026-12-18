@@ -34,6 +34,9 @@ export interface NixieTasksOptions {
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
   readonly prices: NixieTaskPrices;
 
+  // Runs each task on the threads and agent services.
+  readonly isOnThreads?: true;
+
   // The ID source the host draws from.
   readonly ids: TaskIDs;
 
@@ -48,6 +51,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
   const runtime = createDeferred<TranscriptEraser>();
 
   const tasked = tasks({
+    ...(options.isOnThreads === undefined ? {} : { isOnThreads: options.isOnThreads }),
     makeCapability,
     runtime,
     deliver: options.deliver,

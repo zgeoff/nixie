@@ -16,13 +16,36 @@ import type { typeKey } from './messages/message-type.ts';
 // ---------------------------------------------------------------------------------------------
 // Messages.
 
+// How a model reads a message of one type. A runner with no model never asks.
+export interface MessageWords<V = unknown> {
+  // The sentence, from the value as a model reads it: short IDs, readable times and outside words
+  // fenced. Left out, the model reads the value itself.
+  readonly words?: (shown: Shown<V>) => string;
+
+  // The kind of element that holds it, such as reminder, or owner for words that stand for the
+  // user's, such as a task's brief. Left out, it is message.
+  readonly shownAs?: (value: V) => string;
+}
+
+// A value as a model reads it: an ID and a time are text by then.
+export type Shown<V> = V extends number
+  ? number | string
+  : V extends readonly (infer Entry)[]
+    ? readonly Shown<Entry>[]
+    : V extends object
+      ? { readonly [Key in keyof V]: Shown<V[Key]> }
+      : V;
+
 // What a kind of message says, as a value with a schema, like an operation's output.
-export interface MessageType<V = unknown> {
+export interface MessageType<V = unknown> extends MessageWords<V> {
   readonly value: z.ZodType<V>;
 
   // Whether a message is of this type, which also types its value.
   readonly is: (message: Message) => message is Message<V>;
 }
+
+// oxlint-disable-next-line typescript/no-explicit-any -- each type has a value of its own
+export type AnyMessageType = MessageType<any>;
 
 // A message as whoever runs the thread reads it.
 export interface Message<V = unknown> {
@@ -38,7 +61,7 @@ export interface Message<V = unknown> {
   readonly answers: string | null;
 
   // The type that declared it, or null when its feature is no longer installed.
-  readonly [typeKey]: MessageType | null;
+  readonly [typeKey]: AnyMessageType | null;
 }
 
 // user is only ever the actor the distribution names as the user. A screen or any other actor has a
@@ -97,8 +120,12 @@ export interface Text {
   readonly files: readonly string[];
 }
 
-// oxlint-disable-next-line typescript/no-explicit-any -- each type has a value of its own
-export type MessageTypes = Readonly<Record<string, MessageType<any>>>;
+// What a thread said, and the sender's own copies of it: forgetting one erases both.
+export interface Said extends Text {
+  readonly copies?: readonly SubjectRef[];
+}
+
+export type MessageTypes = Readonly<Record<string, AnyMessageType>>;
 
 export type ValueOf<T> = T extends MessageType<infer V> ? V : never;
 
@@ -143,10 +170,14 @@ export interface Step<S extends Scope = AnyScope> {
 
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing.
-  readonly capability: Pick<UntypedCapability, 'list' | 'onlyUses'>;
+  readonly capability: Pick<UntypedCapability, 'list' | 'onlyUses' | 'cause'>;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;
+
+  // What the thread heard and said before, oldest first, from after a message. Its own words are
+  // from the thread itself.
+  readonly readPast: (afterMessageID: string | null, limit: number) => Promise<readonly Message[]>;
 
   // Acts as the thread. One key acts once with one operation, however often the step runs: after a
   // crash it returns what the first action became.
@@ -158,6 +189,10 @@ export interface Step<S extends Scope = AnyScope> {
   // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
   // thread's run has ended or changed.
   readonly commit: <T>(work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
+
+  // The commit's own transaction again, from inside a port that the commit's work called. A runner
+  // that keeps records of its own, such as a model's transcript, comes back to the feature this way.
+  readonly within: <T>(wired: WiredTx, work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
 
   // stopped: the run or the host stopped, so nothing this step does will be kept.
   // interrupted: the user wants this turn over, and the run goes on.
@@ -171,7 +206,8 @@ export type StepTx<S extends Scope> = WriteTx<S> & {
 
   // Keeps what the thread says in its record, beside the messages it was sent. The record outlives
   // whatever else the runner keeps of its work.
-  readonly say: (said: Text) => Promise<void>;
+  // Returns the message's ID.
+  readonly say: (said: Said) => Promise<string>;
 };
 
 export interface RunnerOptions<S extends Scope> {
@@ -235,6 +271,9 @@ export interface OwnThreads {
 
   // Ends the turn now running, and keeps the run.
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // How many messages that wake the thread no step has taken yet. Work that would end asks first.
+  readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
 
   // The thread's questions to other threads that nobody has answered.
   readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;

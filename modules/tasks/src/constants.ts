@@ -32,6 +32,9 @@ export const JOB_SUBJECT_TYPE = 'tasks.job';
 // cause, and a stop revokes it alone, so a job's next run acts with a fresh capability.
 export const RUN_SUBJECT_TYPE = 'tasks.run';
 
+// Why a run that reached its limit is held.
+export const LIMIT_HOLD = 'limit';
+
 // The scheduling topic of a job's timers, and the start of each timer key.
 export const TASKS_TIMER_TOPIC = 'tasks';
 

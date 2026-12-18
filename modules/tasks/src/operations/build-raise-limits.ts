@@ -1,11 +1,18 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_TASKS, RUN_SUBJECT_TYPE, TASK_SENDER, TASK_SUBJECT_TYPE } from '../constants.ts';
+import {
+  CHANGES_TASKS,
+  LIMIT_HOLD,
+  RUN_SUBJECT_TYPE,
+  TASK_SENDER,
+  TASK_SUBJECT_TYPE,
+} from '../constants.ts';
 import { raiseLimitsInput } from '../inputs/raise-limits-input.ts';
 import { pickLimitRaise } from '../limits/pick-limit-raise.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
+import type { TaskRuns } from '../thread/create-task-runs.ts';
 import type { TasksScope } from '../types.ts';
 import { readTaskFields } from './read-task-fields.ts';
 
@@ -26,7 +33,9 @@ const RAISED_TEXT = 'The owner raised your limits. Go on with the work.';
 // Raises the limits of a run held at one, and the run goes on with what it already used. The
 // distribution gives it to the owner's own client and to no model surface, so a limit never
 // becomes a question.
-export function buildRaiseLimits(): Operation<
+export function buildRaiseLimits(
+  runs: TaskRuns | null = null,
+): Operation<
   TasksScope,
   z.infer<typeof raiseLimitsInput>,
   z.infer<typeof raised>,
@@ -87,6 +96,11 @@ export function buildRaiseLimits(): Operation<
         },
         payload: { text: RAISED_TEXT },
       });
+
+      if (runs !== null) {
+        await tx.release(run, LIMIT_HOLD);
+        await runs.note(tx, row.task_id, `raise:${raisedEvent.eventID}`, RAISED_TEXT);
+      }
 
       return done({ kind: 'raised', limits: plan.limits } as const);
     },

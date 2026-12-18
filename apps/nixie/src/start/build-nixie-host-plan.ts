@@ -35,6 +35,9 @@ export interface NixieHostDeps {
   // install and import need.
   readonly encoder?: Encoder;
 
+  // Polls each thread from the loop, as before the threads service. Only a comparison sets it.
+  readonly isPolled?: true;
+
   // Gets each step of every thread's running turn, such as the previews the served live stream
   // carries. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
@@ -81,12 +84,15 @@ export function buildNixieHostPlan(
     ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
     codeRunner: deps.code ?? null,
     clock: deps.clock,
+    ...(deps.isPolled === undefined ? {} : { isPolled: deps.isPolled }),
     ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });
 
   let bound: NixieActors | null = null;
 
-  const operations = new Set(built.features.flatMap((feature) => Object.keys(feature.operations)));
+  const operations = new Set(
+    [...built.owners, ...built.features].flatMap((feature) => Object.keys(feature.operations)),
+  );
 
   return {
     built,
@@ -98,6 +104,7 @@ export function buildNixieHostPlan(
       ids: deps.ids,
       features: built.features,
       services: [
+        ...built.services,
         search({
           openKeywordIndex,
           encoder: deps.encoder ?? null,
@@ -117,8 +124,8 @@ export function buildNixieHostPlan(
       policyTimeoutMs: POLICY_TIMEOUT_MS,
       resultsKeptMs: RESULTS_KEPT_MS,
       actors: NIXIE_ACTOR_ROLES,
-      outbox: { get: () => built.assistant.outbox },
-      coreSubjects: [AGENT_SUBJECTS],
+      outbox: { get: () => built.threading?.outbox ?? built.assistant.outbox },
+      coreSubjects: built.threading === null ? [AGENT_SUBJECTS] : [],
       bind: (host) => {
         const actors = pickNixieActors(host.actors);
 
@@ -139,7 +146,7 @@ export function buildNixieHostPlan(
           capabilityFor: makeCapabilityFor(host, actors.assistant, operations),
         });
 
-        built.ruling.bind(host, built.features);
+        built.ruling.bind(host, [...built.owners, ...built.features]);
       },
     },
   };

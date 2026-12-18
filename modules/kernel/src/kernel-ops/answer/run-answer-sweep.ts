@@ -8,7 +8,7 @@ const STRANDED_ANSWER_REASON =
 export const BEGUN_APPROVAL_REASON =
   'nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.';
 
-const BEGUN_CALL_REASON =
+export const BEGUN_CALL_REASON =
   'nixie stopped after this began, so part of it may have happened. Check what it did before you make the call again.';
 
 // Settles as failed, before any new action runs, each answer a stop left preparing and each held

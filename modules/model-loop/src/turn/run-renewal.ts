@@ -1,4 +1,4 @@
-import type { ThreadMessage } from '@heynixie/agent';
+import type { ThreadMessage, ThreadRead } from '@heynixie/agent';
 import type { JsonObject } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
 import { toPlainSpans } from '../render/render-typed-text.ts';
@@ -56,7 +56,13 @@ async function readThreadMessages(
   while (!isDone) {
     const pageAfter = after;
 
-    const page = await run.ctx.write((tx) => run.thread.read(tx.wired, pageAfter, PAGE_LIMIT));
+    const page: ThreadRead =
+      run.thread.inbox === undefined
+        ? await run.ctx.write((tx) => run.thread.read(tx.wired, pageAfter, PAGE_LIMIT))
+        : {
+            kind: 'messages',
+            messages: await run.thread.inbox.readPast(pageAfter, PAGE_LIMIT),
+          };
 
     if (page.kind === 'unavailable') {
       return null;

@@ -1,5 +1,6 @@
 import type { ToolOutcome } from '@heynixie/agent';
 import { FILE_SUBJECT_TYPE, collectFileFields } from '@heynixie/files';
+import { BEGUN_CALL_REASON } from '@heynixie/kernel';
 import type { ActionResult, Listing, ShortIDs } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { OUTSIDE_TEXT_MEANING } from './constants.ts';
@@ -68,6 +69,7 @@ export async function resolveToolOutcome(
     ...(marks.length === 0 ? {} : { marks }),
     ...(pictures.length === 0 ? {} : { pictures }),
     ...(result.kind === 'stopped' ? { hasBegun: result.hasBegun } : {}),
+    ...(result.kind === 'failed' && result.reason === BEGUN_CALL_REASON ? { isCut: true } : {}),
   };
 }
 

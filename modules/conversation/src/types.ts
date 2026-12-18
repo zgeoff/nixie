@@ -13,6 +13,7 @@ import type {
   UntypedCapability,
   WiredReadPort,
 } from '@heynixie/kernel';
+import type { ThreadSetUp } from '@heynixie/model-loop';
 import type { buildForgetMessage } from './operations/build-forget-message.ts';
 import type { buildPostMessage } from './operations/build-post-message.ts';
 import type { buildReadMessages } from './operations/build-read-messages.ts';
@@ -94,7 +95,22 @@ export interface Conversation {
   readonly thread: (capability: UntypedCapability, options?: ThreadOptions) => Thread;
 }
 
+// The conversation as a model runs it on the threads service.
+export interface ConversationRunning {
+  // What the model runs with now, as for any model thread.
+  readonly setUp: () => Promise<ThreadSetUp>;
+
+  // The element each sender's words reach the model in. A sender missing here shows as a message.
+  readonly messageTypes?: Readonly<Record<string, string>>;
+
+  // Senders whose messages only the user's own view shows.
+  readonly ownerOnlySenders?: readonly string[];
+}
+
 export interface ConversationOptions {
+  // Runs the conversation on the threads and agent services. Left out, the loop polls thread().
+  readonly running?: ConversationRunning;
+
   // Senders whose messages only the loop's thread reads, such as notices worded for the model. The
   // owner's conversation.read leaves them out before it pages, so every page stays full.
   readonly threadOnlySenders?: readonly string[];

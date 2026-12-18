@@ -15,6 +15,7 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

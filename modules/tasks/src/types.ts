@@ -127,8 +127,11 @@ export interface CarriedJob {
 }
 
 export interface TasksOptions {
-  readonly makeCapability: Deferred<MakeCapability>;
-  readonly runtime: Deferred<TranscriptEraser>;
+  // Runs each task as a thread of the threads service. Left out, the loop lists them through pool, and
+  // the two parts after it are needed.
+  readonly isOnThreads?: true;
+  readonly makeCapability?: Deferred<MakeCapability>;
+  readonly runtime?: Deferred<TranscriptEraser>;
   readonly deliver: Deliver;
   readonly ids: TaskIDs;
 

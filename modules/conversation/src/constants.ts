@@ -1,7 +1,7 @@
 export const MESSAGE_SUBJECT_TYPE = 'conversation.message';
 
 // The first letter of each message's short ID, which an import gives the messages it writes.
-export const MESSAGE_SHORT_ID_PREFIX = 'm';
+export const MESSAGE_SHORT_ID_PREFIX = 'g';
 export const POSTED_KIND = 'conversation.posted';
 export const RECEIVED_KIND = 'conversation.received';
 

@@ -1,7 +1,9 @@
 import type { ModelProvider } from '@heynixie/agent';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { rules } from '@heynixie/rules';
+import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
@@ -52,7 +54,31 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
     prices: { priceAnswer: modelChoice.priceAnswer, hasPrices: modelChoice.hasPrices },
   });
 
+  const running = assistant.threading;
+
+  // The actors arrive at bind, so the services read them when they first need one.
+  const threading =
+    running === null
+      ? null
+      : threads({
+          get actorID() {
+            return assistant.readActorIDs().assistant;
+          },
+          get userID() {
+            return assistant.readActorIDs().owner;
+          },
+          operationsFor: running.operationsFor,
+          exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
+        });
+
+  const services = running === null || threading === null ? [] : [threading, running.agent];
+
   return {
+    threading,
+    services,
+
+    // What the services keep in the store, beside what the features do.
+    owners: services.flatMap((service) => (service.owner === undefined ? [] : [service.owner])),
     ruling,
     signIn,
     assistant,

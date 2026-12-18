@@ -1,5 +1,5 @@
-import type { ThreadMessage } from '@heynixie/agent';
-import type { WriteTx } from '@heynixie/kernel';
+import type { Thread, ThreadMessage } from '@heynixie/agent';
+import type { WiredTx, WriteTx } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
 import { toPlainSpans } from '../render/render-typed-text.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
@@ -18,6 +18,12 @@ const PAGE_LIMIT = 100;
 // beside a message is dropped. The assistant's own replies stay behind the cursor, so the next read
 // pages past them again. A held action's outcome reaches the thread as a delivered message.
 export async function runInboxRead(run: StepRun): Promise<Moved> {
+  const inbox = run.thread.inbox;
+
+  if (inbox !== undefined) {
+    return runUnreadTurn(run, inbox);
+  }
+
   const messages: ThreadMessage[] = [];
   let after = findCursor(run.records);
 
@@ -56,6 +62,104 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
   return 'continue';
 }
 
+type Inbox = NonNullable<Thread['inbox']>;
+
+// Takes what no turn has read and opens a turn with it, in one transaction, so a crash keeps both or
+// neither. Messages with nothing left to read, such as forgotten ones, are taken and open none.
+async function runUnreadTurn(run: StepRun, inbox: Inbox): Promise<Moved> {
+  const unread = await inbox.read();
+
+  const opened = await run.ctx.write(async (tx) => {
+    await takeAll(inbox, tx.wired, unread);
+
+    const inputs = unread.filter((message) => message.text !== null);
+
+    return inputs.length === 0 ? null : writeMessageTurn(tx, run, inputs, inputs.at(-1));
+  });
+
+  if (opened === null) {
+    return writeWakeTurn(run);
+  }
+
+  sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID: opened });
+
+  return 'continue';
+}
+
+async function takeAll(
+  inbox: Inbox,
+  wired: WiredTx,
+  unread: readonly ThreadMessage[],
+): Promise<void> {
+  if (unread.length > 0) {
+    await inbox.take(
+      wired,
+      unread.map((message) => message.messageID),
+    );
+  }
+}
+
+async function writeMessageTurn(
+  tx: WriteTx<LoopScope>,
+  run: StepRun,
+  inputs: readonly ThreadMessage[],
+  last: ThreadMessage | undefined,
+): Promise<string> {
+  const turnID = tx.newID();
+
+  await writeInputs(tx, run, turnID, inputs);
+
+  if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
+    await writeCursor(tx, run, last.messageID);
+  }
+
+  return turnID;
+}
+
+async function writeInputs(
+  tx: WriteTx<LoopScope>,
+  run: Pick<StepRun, 'thread'>,
+  turnID: string,
+  inputs: readonly ThreadMessage[],
+): Promise<void> {
+  for (const message of inputs) {
+    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
+      clear: {
+        turnID,
+        messageID: message.messageID,
+        source: { type: message.source.type, id: message.source.id },
+        sentAtMs: message.atMs,
+        ...pickMessageTags(message),
+        ...pickMessageMarks(message),
+        ...pickTurnScope(run.thread),
+      },
+      payload: {
+        text: message.text ?? '',
+        from: message.from,
+        ...(message.sender === undefined ? {} : { sender: message.sender }),
+        ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
+        ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
+      },
+      references: [{ role: 'copies', target: message.source }],
+    });
+  }
+}
+
+// A malformed mark is dropped, never stored: the loop stores marks in the clear, and a gate treats a
+// missing mark as unseen.
+function pickMessageMarks(message: ThreadMessage): { marks?: string[] } {
+  const marks = (message.marks ?? []).filter((mark) => pickMarkIssue([mark]) === null);
+
+  return marks.length === 0 ? {} : { marks };
+}
+
+async function writeCursor(tx: WriteTx<LoopScope>, run: StepRun, messageID: string): Promise<void> {
+  await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.cursor, {
+    clear: { messageID },
+    payload: {},
+  });
+}
+
 // No message to answer: a queued wake opens the turn.
 async function writeWakeTurn(run: StepRun): Promise<Moved> {
   const wakes = collectPendingWakes(run.records);
@@ -87,54 +191,30 @@ async function writeWakeTurn(run: StepRun): Promise<Moved> {
   return 'continue';
 }
 
-async function writeMessageTurn(
-  tx: WriteTx<LoopScope>,
-  run: StepRun,
-  inputs: readonly ThreadMessage[],
-  last: ThreadMessage | undefined,
-): Promise<string> {
-  const turnID = tx.newID();
+// Adds what came during an open turn to it. Returns whether anything did.
+export async function runJoin(
+  run: Pick<StepRun, 'ctx' | 'thread'>,
+  turnID: string,
+): Promise<boolean> {
+  const inbox = run.thread.inbox;
 
-  for (const message of inputs) {
-    await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
-      clear: {
-        turnID,
-        messageID: message.messageID,
-        source: { type: message.source.type, id: message.source.id },
-        sentAtMs: message.atMs,
-        ...pickMessageTags(message),
-        ...pickMessageMarks(message),
-        ...pickTurnScope(run.thread),
-      },
-      payload: {
-        text: message.text ?? '',
-        from: message.from,
-        ...(message.sender === undefined ? {} : { sender: message.sender }),
-        ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
-        ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
-      },
-      references: [{ role: 'copies', target: message.source }],
-    });
+  if (inbox === undefined) {
+    return false;
   }
 
-  if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
-    await writeCursor(tx, run, last.messageID);
+  const unread = await inbox.read();
+
+  if (unread.length === 0) {
+    return false;
   }
 
-  return turnID;
-}
+  return run.ctx.write(async (tx) => {
+    await takeAll(inbox, tx.wired, unread);
 
-// A malformed mark is dropped, never stored: the loop stores marks in the clear, and a gate treats a
-// missing mark as unseen.
-function pickMessageMarks(message: ThreadMessage): { marks?: string[] } {
-  const marks = (message.marks ?? []).filter((mark) => pickMarkIssue([mark]) === null);
+    const inputs = unread.filter((message) => message.text !== null);
 
-  return marks.length === 0 ? {} : { marks };
-}
+    await writeInputs(tx, run, turnID, inputs);
 
-async function writeCursor(tx: WriteTx<LoopScope>, run: StepRun, messageID: string): Promise<void> {
-  await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.cursor, {
-    clear: { messageID },
-    payload: {},
+    return inputs.length > 0;
   });
 }

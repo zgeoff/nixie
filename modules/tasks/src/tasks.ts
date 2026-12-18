@@ -7,12 +7,17 @@ import type {
   ThreadPool,
   TurnEnded,
 } from '@heynixie/agent';
-import { defineFeature } from '@heynixie/kernel';
+import { createDeferred, defineFeature } from '@heynixie/kernel';
+import type { Deferred, FeatureKit } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
 import {
   DEFAULT_CLEANUP_EVERY_MS,
   DEFAULT_HOP_LIMIT,
   DEFAULT_SLOTS,
+  LIMIT_HOLD,
+  RUN_SUBJECT_TYPE,
+  TASK_MESSAGE_OPERATION,
   ZONE_CHECK_EVERY_MS,
 } from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
@@ -32,10 +37,13 @@ import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
 import { TASKS_MIGRATIONS } from './schema/tasks-migrations.ts';
 import { tasksSettings } from './settings/tasks-settings.ts';
+import { readTaskRow } from './state/read-task-row.ts';
 import { tasksProjection } from './state/tasks-projection.ts';
 import { buildLiveTurns } from './thread/build-live-turns.ts';
 import { buildTaskThread } from './thread/build-task-thread.ts';
 import type { ReadMark } from './thread/build-task-thread.ts';
+import { buildTaskUses, readTurnRun } from './thread/build-task-uses.ts';
+import { createTaskRuns } from './thread/create-task-runs.ts';
 import { readNoticeThread } from './thread/read-notice-thread.ts';
 import { readRunInbox } from './thread/read-run-inbox.ts';
 import { readRunnableTasks } from './thread/read-runnable-tasks.ts';
@@ -44,7 +52,14 @@ import { writeDeliveredItem } from './thread/write-delivered-item.ts';
 import { writeReply } from './thread/write-reply.ts';
 import { writeRequestMeter } from './thread/write-request-meter.ts';
 import { writeTaskEnd } from './thread/write-task-end.ts';
-import type { DueHandler, TasksOptions, TasksTables } from './types.ts';
+import type {
+  DueHandler,
+  MakeCapability,
+  TasksOptions,
+  TasksScope,
+  TasksTables,
+  TranscriptEraser,
+} from './types.ts';
 
 // Background tasks, each a model loop thread whose capability reaches only the tools its start
 // names. A started task reports its final reply and ends; a job's task reports each run and rests.
@@ -71,7 +86,24 @@ export function tasks(options: TasksOptions) {
     );
   }
 
-  const kit = defineFeature<TasksTables>()({
+  const turns = buildLiveTurns(options.ids);
+
+  const availableOperations = new Set(options.taskTools.map((tool) => tool.operation));
+
+  const running = options.isOnThreads === true ? buildTaskUses(options, turns) : null;
+  const uses = running?.uses ?? null;
+
+  const runs =
+    uses === null
+      ? null
+      : createTaskRuns(uses.work, uses.threads, availableOperations, [TASK_MESSAGE_OPERATION]);
+
+  const runtime: Deferred<TranscriptEraser> =
+    uses === null
+      ? (options.runtime ?? createDeferred<TranscriptEraser>())
+      : { get: () => uses.work };
+
+  const kit: FeatureKit<TasksScope> = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
       task: { shortIDPrefix: 't' },
@@ -80,21 +112,22 @@ export function tasks(options: TasksOptions) {
       settings: {},
     },
     migrations: TASKS_MIGRATIONS,
+    uses: uses ?? {},
   });
-
-  const turns = buildLiveTurns(options.ids);
 
   const readMarks = new Map<string, ReadMark>();
 
   const hopLimit = options.hopLimit ?? DEFAULT_HOP_LIMIT;
 
   const messagePorts = {
+    runs,
     deliver: options.deliver,
     hopLimit,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
   };
 
   const slotPorts = {
+    runs,
     readZone: options.readZone,
     hasPrices: options.hasPrices,
     deliver: options.deliver,
@@ -103,13 +136,14 @@ export function tasks(options: TasksOptions) {
   };
 
   const startPorts = {
+    runs,
     hopLimit,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
     taskTools: options.taskTools,
     hasPrices: options.hasPrices,
   };
 
-  const forgetPorts = { runtime: options.runtime, turns };
+  const forgetPorts = { runtime, turns };
 
   const feature = kit.feature({
     operations: {
@@ -131,7 +165,7 @@ export function tasks(options: TasksOptions) {
       'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: options.timers })),
       'tasks.message': kit.operation(buildMessageTask(messagePorts)),
       'tasks.send': kit.operation(buildSendTaskMessage(messagePorts)),
-      'tasks.raise-limits': kit.operation(buildRaiseLimits()),
+      'tasks.raise-limits': kit.operation(buildRaiseLimits(runs)),
       'tasks.limits': kit.operation(buildReadLimits()),
       'tasks.set-limits': kit.operation(buildSetLimits()),
     },
@@ -170,7 +204,42 @@ export function tasks(options: TasksOptions) {
       readRunInbox(tx, taskID, afterMessageID, limit),
   );
 
-  const availableOperations = new Set(options.taskTools.map((tool) => tool.operation));
+  if (running !== null) {
+    running.connect({
+      replied: async (tx, said) => {
+        const run = await readTurnRun(tx, said.threadID, said.run);
+
+        await writeReply(tx, run, {
+          key: said.key,
+          text: said.text,
+          final: said.isFinal,
+        });
+
+        return [];
+      },
+      turnEnded: async (tx, end) => {
+        const run = await readTurnRun(tx, end.threadID, end.run);
+
+        await writeTaskEnd(tx, slotPorts, run, { turnID: end.turnID, outcome: end.outcome });
+
+        tx.afterCommit(() => {
+          turns.remove(run.taskID);
+        });
+      },
+      requestEnded: async (tx, end) => {
+        const run = await readTurnRun(tx, end.threadID, end.run);
+        const verdict = await writeRequestMeter(tx, options.priceAnswer, run, end);
+        const row = await readTaskRow(tx, run.taskID);
+
+        // The run's questions and sends wait with it, until the user raises the limit.
+        if (row?.state === 'limited') {
+          await tx.hold({ type: RUN_SUBJECT_TYPE, id: run.runID }, LIMIT_HOLD);
+        }
+
+        return verdict;
+      },
+    });
+  }
 
   const pool: ThreadPool = {
     name: 'tasks',
@@ -183,7 +252,7 @@ export function tasks(options: TasksOptions) {
       const threadPorts = {
         system: options.system,
         availableOperations,
-        makeCapability: options.makeCapability.get(),
+        makeCapability: readMakeCapability(options),
         readInbox,
         reply,
         endTurn,
@@ -232,4 +301,10 @@ export function tasks(options: TasksOptions) {
 // A running system carries no job over.
 function readNoCarriedJob(): null {
   return null;
+}
+
+function readMakeCapability(options: TasksOptions): MakeCapability {
+  invariant(options.makeCapability !== undefined, 'a pool of tasks needs makeCapability');
+
+  return options.makeCapability.get();
 }

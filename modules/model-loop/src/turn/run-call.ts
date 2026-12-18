@@ -1,6 +1,6 @@
 import type { ToolOutcome } from '@heynixie/agent';
 import type { JsonObject, ReadTx } from '@heynixie/kernel';
-import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
+import { LOOP_KINDS, SILENT_END_TOOL, UNKNOWN_RESULT_TEXT } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { collectSeenResults } from './collect-seen-results.ts';
@@ -38,12 +38,16 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
-  const outcome = await run.surface.use({
+  const surface = run.runtime.toolsFor?.(`${turnID}/${call.id}`) ?? run.surface;
+  const gates = run.runtime.gates ?? [];
+
+  const outcome = await surface.use({
     threadID,
     toolUseID: call.id,
     name: call.name,
     input,
     ...collectSeenResults(run.records),
+    ...(gates.length === 0 ? {} : { gates }),
     signal: run.ctx.signal,
   });
 
@@ -66,6 +70,10 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     return 'recheck';
   }
 
+  if (outcome.isCut === true) {
+    return runCutCall(run, turnID, call);
+  }
+
   await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
 
   sendUpdate(run.runtime, {
@@ -74,6 +82,24 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     turnID,
     name: call.name,
     outcome: outcome.kind,
+  });
+
+  return 'continue';
+}
+
+// A use that a stop cut after it began never runs again, and the model is told to check.
+export async function runCutCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, {
+    clear: { turnID, callID: call.id, outcome: 'unknown' },
+    payload: { text: UNKNOWN_RESULT_TEXT, isError: true },
+  });
+
+  sendUpdate(run.runtime, {
+    kind: 'call-ended',
+    threadID: run.thread.threadID,
+    turnID,
+    name: call.name,
+    outcome: 'unknown',
   });
 
   return 'continue';

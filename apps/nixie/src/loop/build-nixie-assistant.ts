@@ -1,4 +1,4 @@
-import type { ModelProvider, Thread } from '@heynixie/agent';
+import type { ContextSource, ModelProvider, Thread } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
@@ -13,8 +13,8 @@ import type {
 } from '@heynixie/kernel';
 import { MEMORY_ASSISTANT_REACH, makeMemoryContext, memory } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
-import { formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { WriteUpdate } from '@heynixie/model-loop';
+import { agent, formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
+import type { ThreadSetUp, WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { skills } from '@heynixie/skills';
@@ -24,7 +24,11 @@ import { time } from '@heynixie/time';
 import invariant from 'tiny-invariant';
 import { CODE_REACH, buildCodeFeature } from '../code/build-code-feature.ts';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
-import { buildNixieConversation } from '../conversation/build-nixie-conversation.ts';
+import {
+  MESSAGE_TYPES,
+  OWNER_ONLY_SENDERS,
+  buildNixieConversation,
+} from '../conversation/build-nixie-conversation.ts';
 import { NOTEBOOK_REACH, buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import { REMINDERS_REACH, buildNixieReminders } from '../reminders/build-nixie-reminders.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -34,6 +38,7 @@ import { makeToolSurface } from '../tools/make-tool-surface.ts';
 import { renderOutsideText } from '../tools/render/render-outside-text.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
 import { makeBoundCapability } from './make-bound-capability.ts';
+import { makeMessageWording } from './make-message-wording.ts';
 import { makeNoticeOutbox } from './make-notice-outbox.ts';
 import { pickWiredPlaces } from './pick-wired-places.ts';
 import { readRoleModel } from './read-role-model.ts';
@@ -76,6 +81,9 @@ export interface NixieAssistantOptions {
 
   // The clock the code feature stamps its records with.
   readonly clock: Clock;
+
+  // Polls each thread from the loop, as before the threads service. Only a comparison sets it.
+  readonly isPolled?: true;
 
   // Gets each step of every thread's running turn as the loop takes it, such as the conversation's
   // previews for the served live stream. Left out, nobody watches.
@@ -160,13 +168,25 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     () => binding?.capabilityFor(TASK_ONLY_OPERATIONS, []) ?? null,
   );
 
+  const isPolled = options.isPolled === true;
+
   const inbox = conversation({
     threadOnlySenders: [NOTICE_SENDER],
     readSessionLabel: options.readSessionLabel,
+    ...(isPolled
+      ? {}
+      : {
+          running: {
+            setUp: () => Promise.resolve(buildConversationSetUp(options, renderSystem)),
+            messageTypes: MESSAGE_TYPES,
+            ownerOnlySenders: OWNER_ONLY_SENDERS,
+          },
+        }),
   });
 
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const instructing = instructions();
+  const renderSystem = () => instructing.renderSession({ owner: { name: ownerName }, places });
   let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
 
   const reminding = buildNixieReminders({
@@ -243,6 +263,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     grantableTools,
     system: (task) => instructing.renderTask({ owner: { name: ownerName }, task }),
     timers: reminding.timers,
+    ...(isPolled ? {} : { isOnThreads: true }),
     readZone: options.zone,
     readLastOwnerMessageAtMs: (wired) =>
       inbox.readLastMessageAtMs(wired, readBinding(binding).ownerActorID),
@@ -253,45 +274,80 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   onTaskDue = tasked.onDue;
 
-  const thread = buildAssistantThread(inbox, capability, options, () =>
-    instructing.renderSession({ owner: { name: ownerName }, places }),
-  );
-
   const source = options.model;
 
-  const loop =
+  const readModel = (role: ModelRole) =>
+    source === null
+      ? Promise.resolve(null)
+      : readRoleModel({
+          readRole: (wired) => source.readRole(wired, role),
+          runRead: (work) => readBinding(binding).runRead(work),
+          makeProvider: source.makeProvider,
+        });
+
+  const context: ContextSource[] = [
+    skilling.catalog,
+
+    (query, signal) =>
+      makeMemoryContext({
+        act: (input) => readBinding(binding).readMemoryContext(input, query.cause),
+        includesThread: () => true,
+      })(query, signal),
+  ];
+
+  const reading = {
+    context,
+    timeZone: options.zone(),
+    ownerName,
+    ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
+  };
+
+  // Both services, and the operations each kind of thread may do at most.
+  const buildThreading = () => ({
+    agent: agent({
+      ...reading,
+      models: (asked) => {
+        const role = asked.feature === 'tasks' ? 'task' : 'conversation';
+
+        return readModel(role);
+      },
+      surface: {
+        tools: makeToolSurface(surfaceOptions),
+        wordMessage: makeMessageWording({
+          capabilities: [capability, taskOnly],
+          surface: surfaceOptions,
+          ownerName: options.ownerName,
+        }),
+      },
+    }),
+    operationsFor: (kind: string): readonly string[] =>
+      kind === 'tasks'
+        ? [...usableTools.map((tool) => tool.operation), ...TASK_ONLY_OPERATIONS]
+        : reach,
+  });
+
+  const buildPolledLoop = () =>
     source === null
       ? inactiveModelLoop()
       : modelLoop({
+          ...reading,
           modelFor: (asking) => {
-            const role: ModelRole =
-              asking.threadID === CONVERSATION_THREAD_ID ? 'conversation' : 'task';
+            const role = asking.threadID === CONVERSATION_THREAD_ID ? 'conversation' : 'task';
 
-            return readRoleModel({
-              readRole: (wired) => source.readRole(wired, role),
-              runRead: (work) => readBinding(binding).runRead(work),
-              makeProvider: source.makeProvider,
-            });
+            return readModel(role);
           },
-          threads: [thread],
+          threads: [buildAssistantThread(inbox, capability, options, renderSystem)],
           pools: [tasked.pool],
           tools: makeToolSurface(surfaceOptions),
           system: '',
-          context: [
-            skilling.catalog,
-
-            (query, signal) =>
-              makeMemoryContext({
-                act: (input) => readBinding(binding).readMemoryContext(input, query.cause),
-                includesThread: () => true,
-              })(query, signal),
-          ],
-          timeZone: options.zone(),
-          ownerName,
-          ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
         });
 
-  tasked.bindRuntime(loop.runtime);
+  const threading = isPolled ? null : buildThreading();
+  const loop = isPolled ? buildPolledLoop() : null;
+
+  if (loop !== null) {
+    tasked.bindRuntime(loop.runtime);
+  }
 
   const outbox = makeNoticeOutbox({
     inboxes: [inbox.threadInbox(NOTICE_SENDER), tasked.threadInbox(NOTICE_SENDER)],
@@ -307,7 +363,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   return {
     features: [
       inbox.feature,
-      loop.feature,
+      ...(loop === null ? [] : [loop.feature]),
       skilling.feature,
       keeping,
       remembering,
@@ -318,7 +374,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       tasked.feature,
     ] as const,
     outbox,
-    runtime: loop.runtime,
+    threading,
 
     // The operations the conversation's tools reach.
     reach,
@@ -328,6 +384,11 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
     // The same tools with the operation each runs, so an import can map a renamed v1 tool.
     taskTools: grantableTools.map((tool) => ({ name: tool.name, operation: tool.operation })),
+    readActorIDs: () => {
+      const bound = readBinding(binding);
+
+      return { owner: bound.ownerActorID, assistant: bound.assistantActorID };
+    },
     bind: (bound: AssistantBinding) => {
       binding = bound;
 
@@ -336,15 +397,36 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   };
 }
 
+// v1's words under the conversation's prompt while the idle clock is on, so the model knows why a
+// bare time reaches it.
+const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
+
+// What the conversation runs with: v1's patience, its own prompt and the idle clock.
+function buildConversationSetUp(
+  options: Pick<NixieAssistantOptions, 'wakeAfterMs' | 'zone'>,
+  renderSystem: () => string,
+): ThreadSetUp {
+  const wakeAfterMs = options.wakeAfterMs;
+  const patience = { hasHeadsUp: true, keepsRetrying: true, requestLimit: null } as const;
+
+  return wakeAfterMs === null
+    ? { ...patience, system: renderSystem() }
+    : {
+        ...patience,
+        system: `${renderSystem()}\n\n${IDLE_WAKE_SENTENCE}`,
+        canEndSilently: true,
+        idleWake: {
+          afterMs: wakeAfterMs,
+          renderText: (nowMs) => formatClockText(nowMs, options.zone()),
+        },
+      };
+}
+
 function readBinding(binding: AssistantBinding | null): AssistantBinding {
   invariant(binding !== null, 'the assistant was used before the host bound it');
 
   return binding;
 }
-
-// v1's words under the conversation's prompt while the idle clock is on, so the model knows why a
-// bare time reaches it.
-const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
 
 function buildAssistantThread(
   inbox: ReturnType<typeof conversation>,

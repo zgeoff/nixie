@@ -26,7 +26,7 @@ import { readNextThread } from './steps/read-next-thread.ts';
 import { runStep } from './steps/run-step.ts';
 import type { RunningStep } from './steps/run-step.ts';
 import { writeTaken } from './steps/write-taken.ts';
-import type { GiveFiles, MessageType, ThreadsScope, ThreadsTables } from './types.ts';
+import type { AnyMessageType, GiveFiles, ThreadsScope, ThreadsTables } from './types.ts';
 
 export interface ThreadsOptions {
   // The actor every thread acts as.
@@ -72,7 +72,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
-    subjects: { thread: { shortIDPrefix: 'h' }, message: { shortIDPrefix: 'g' } },
+    subjects: { thread: { shortIDPrefix: 'h' }, message: { shortIDPrefix: 'm' } },
     migrations: THREADS_MIGRATIONS,
     uses: record === null ? {} : { record },
   });
@@ -84,7 +84,11 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const deliveryRules: DeliveryRules = {
     ...options.exchange,
-    userID: options.userID,
+
+    // Read at each delivery, since a plan may learn its actors only once the host starts.
+    get userID() {
+      return options.userID;
+    },
     collectFileIDs: fileFields.collect,
     giveFiles: options.giveFiles ?? null,
   };
@@ -140,6 +144,17 @@ export function threads(options: ThreadsOptions): ThreadsService {
       tx.afterCommit(() => {
         step?.over.abort();
       });
+    }),
+    readWaiting: kit.readPort(async (tx, threadID) => {
+      const waiting = await tx.db
+        .selectFrom('threads_messages')
+        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .where('thread_id', '=', threadID)
+        .where('state', '=', 'unread')
+        .where('wakes', '=', 1)
+        .executeTakeFirstOrThrow();
+
+      return waiting.count;
     }),
     readAsking: kit.readPort(async (tx, threadID) => {
       const questions = await tx.db
@@ -299,7 +314,7 @@ interface AttachedUse {
 }
 
 // Each message type under the name it is stored by, so a step can tell what a message says.
-function collectTypes(attached: readonly AttachedUse[]): ReadonlyMap<string, MessageType> {
+function collectTypes(attached: readonly AttachedUse[]): ReadonlyMap<string, AnyMessageType> {
   const own = Object.entries(OWN_TYPES).map(([name, type]) => [`threads.${name}`, type] as const);
 
   const declared = attached.flatMap((entry) =>
@@ -308,5 +323,5 @@ function collectTypes(attached: readonly AttachedUse[]): ReadonlyMap<string, Mes
     ),
   );
 
-  return new Map<string, MessageType>([...own, ...declared]);
+  return new Map<string, AnyMessageType>([...own, ...declared]);
 }

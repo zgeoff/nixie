@@ -32,11 +32,26 @@ const postOutput = z.object({
 
 type PostOutput = z.infer<typeof postOutput>;
 
+export type PostTx = ApplyTx<ConversationScope, NoIntent>;
+
+interface PostedWords {
+  readonly text: string;
+  readonly sessionLabel?: string;
+  readonly pasted?: z.infer<typeof pastedSpans>;
+}
+
+export interface PostedMessage extends PostedWords {
+  readonly messageID: string;
+}
+
 // With a key, a repeat from the same actor posts nothing and answers the first message, even after
 // a restart or a forget. The key is kept only as a keyed fingerprint.
 export function buildPostMessage(
   kit: ConversationKit,
   readSessionLabel: ConversationOptions['readSessionLabel'] | null,
+
+  // Tells the thread, in the same transaction. null while the loop polls the messages itself.
+  told: ((tx: PostTx, posted: PostedMessage) => Promise<void>) | null = null,
 ) {
   return kit.operation({
     description: 'Posts a message in the conversation.',
@@ -58,7 +73,11 @@ export function buildPostMessage(
       };
 
       if (input.key === undefined) {
-        return done<PostOutput>({ messageID: await appendPosted(tx, words, null) });
+        const messageID = await appendPosted(tx, words, null);
+
+        await told?.(tx, { ...words, messageID });
+
+        return done<PostOutput>({ messageID });
       }
 
       const keyDigest = tx.fingerprint(input.key);
@@ -66,7 +85,11 @@ export function buildPostMessage(
       const first = await readKeyedPost(tx, keyDigest);
 
       if (first === undefined) {
-        return done<PostOutput>({ messageID: await appendPosted(tx, words, keyDigest) });
+        const messageID = await appendPosted(tx, words, keyDigest);
+
+        await told?.(tx, { ...words, messageID });
+
+        return done<PostOutput>({ messageID });
       }
 
       return done<PostOutput>({
@@ -75,14 +98,6 @@ export function buildPostMessage(
       });
     },
   });
-}
-
-type PostTx = ApplyTx<ConversationScope, NoIntent>;
-
-interface PostedWords {
-  readonly text: string;
-  readonly sessionLabel?: string;
-  readonly pasted?: z.infer<typeof pastedSpans>;
 }
 
 async function appendPosted(

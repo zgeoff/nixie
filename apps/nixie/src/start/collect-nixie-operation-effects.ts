@@ -4,7 +4,8 @@ import { buildNixieFeatures } from './build-nixie-features.ts';
 // from the features without starting a host. The one-time import checks v1 rules against them
 // before it stages anything.
 export function collectNixieOperationEffects(): ReadonlyMap<string, readonly string[]> {
-  const features = buildNixieFeatures().features;
+  const built = buildNixieFeatures();
+  const features = [...built.owners, ...built.features];
 
   return new Map(
     features.flatMap((feature) => {

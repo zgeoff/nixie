@@ -18,6 +18,10 @@ export interface UseBinding<S extends Scope = AnyScope> {
 export interface ServiceUse<Key extends string = string, S extends Scope = AnyScope> {
   readonly service: Key;
 
+  // Another service's use that this one runs on, such as a runner of threads under the model loop.
+  // The host installs both, so a feature lists one.
+  readonly runsOn?: ServiceUse<string, S>;
+
   // Returns the release, which the host calls when it stops.
   readonly [useKey]: { readonly bind: (binding: UseBinding<S>) => () => void };
 }

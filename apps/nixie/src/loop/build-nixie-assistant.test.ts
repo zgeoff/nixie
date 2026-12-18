@@ -983,7 +983,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
     { text: 'Saved a note.' },
   ]);
 
-  const messageID = await ctx.post('Plant the garlic in March.');
+  await ctx.post('Plant the garlic in March.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -1022,7 +1022,7 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
       text: 'Plants garlic in March',
       version: 1,
       sources: [
-        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'threads.message', id: expect.any(String) }, isForgotten: false },
         { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
       ],
     },
@@ -1174,7 +1174,7 @@ test('it edits a memory to come from your message and a note together, citing bo
     { text: 'Saved a note.' },
   ]);
 
-  const messageID = await ctx.post('Plant the garlic in March.');
+  await ctx.post('Plant the garlic in March.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -1229,7 +1229,7 @@ test('it edits a memory to come from your message and a note together, citing bo
       text: 'Plants garlic in March',
       version: 2,
       sources: [
-        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'threads.message', id: expect.any(String) }, isForgotten: false },
         { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
       ],
     },

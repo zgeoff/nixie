@@ -7,6 +7,7 @@ import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
+import type { TaskRuns } from '../thread/create-task-runs.ts';
 import type { ArmedTimer, Due, DueResult, JobRow, TasksScope, Timers } from '../types.ts';
 import { readJobRunLimits } from './read-job-run-limits.ts';
 import type { RunLimitPorts } from './read-job-run-limits.ts';
@@ -21,6 +22,7 @@ import { writeSpentEnd } from './write-spent-end.ts';
 import { writeUnpricedNotice } from './write-unpriced-notice.ts';
 
 export interface JobDuePorts extends RunLimitPorts, QuietPorts {
+  readonly runs: TaskRuns | null;
   readonly timers: Timers;
   readonly readZone: () => string;
   readonly deliver: Deliver;
@@ -259,7 +261,7 @@ async function writeFire(
     clear: { ...slot, taskID: task.task_id, limits: { ...limits.limits } },
   });
 
-  await writeRunOpen(tx, { taskID: task.task_id, jobID: step.row.job_id });
+  await writeRunOpen(tx, { taskID: task.task_id, jobID: step.row.job_id }, ports.runs);
 
   return DONE;
 }

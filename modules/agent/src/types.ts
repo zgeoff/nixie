@@ -7,6 +7,7 @@ import type {
   UseLimit,
   WiredPort,
   WiredReadPort,
+  WiredTx,
 } from '@heynixie/kernel';
 
 // Threads. Conversation supplies one; tasks supplies a pool. The loop reads, replies and ends turns.
@@ -115,11 +116,24 @@ export interface Thread {
   readonly threadID: string;
 
   // The thread acts through this capability; its cause holds the thread's reference.
-  readonly capability: UntypedCapability;
+  readonly capability: ToolHolder['capability'] & Pick<UntypedCapability, 'cause'>;
 
   // Messages after the one named, oldest first, at most limit of them. A read port, so polling the
   // thread writes nothing to the action log.
   readonly read: WiredReadPort<[afterMessageID: string | null, limit: number], ThreadRead>;
+
+  // Set for a thread that the threads service keeps: the messages no turn has read, and the step that
+  // reads them. Left out, the loop pages read after its own cursor.
+  readonly inbox?: {
+    readonly read: () => Promise<readonly ThreadMessage[]>;
+
+    // What the thread heard and said before, for a transcript that opens again after a forget.
+    readonly readPast: (
+      afterMessageID: string | null,
+      limit: number,
+    ) => Promise<readonly ThreadMessage[]>;
+    readonly take: (wired: WiredTx, messageIDs: readonly string[]) => Promise<void>;
+  };
 
   // The receipt names the delivered message, which the transcript copy then copies. A thread that
   // waits returns declined({ kind: 'wait', reason }) from its port, so its writes roll back.
@@ -326,6 +340,9 @@ export interface ToolUse {
   readonly seen: readonly SubjectRef[];
   readonly seenMarks: readonly string[];
 
+  // The gates that features added, asked after the surface's own.
+  readonly gates?: readonly InstructionGate[];
+
   // As the tool list the model answered had it. Left out, every tool is loaded.
   readonly listing?: ToolListing;
   readonly signal: AbortSignal;
@@ -354,6 +371,9 @@ export interface ToolOutcome {
   // On a stopped use: false only when nothing of the action ran, so the use may run again. When it
   // is true or missing, work outside the store may have run.
   readonly hasBegun?: boolean;
+
+  // true when a stop cut the use after it began, so nobody knows how much of it happened.
+  readonly isCut?: true;
 
   // The deferred tools this result loads, for as long as it stays in the transcript.
   readonly loads?: readonly string[];

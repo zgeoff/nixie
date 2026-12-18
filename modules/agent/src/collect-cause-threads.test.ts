@@ -11,17 +11,17 @@ test.each([
   {
     title: 'threads among other subjects',
     cause: [
-      { type: 'agent.thread', id: 'thread-starter' },
+      { type: 'threads.thread', id: 'thread-starter' },
       { type: 'garden.bed', id: 'bed-1' },
-      { type: 'agent.thread', id: 'thread-worker' },
+      { type: 'threads.thread', id: 'thread-worker' },
     ],
     expected: ['thread-starter', 'thread-worker'],
   },
   {
     title: 'one thread named twice',
     cause: [
-      { type: 'agent.thread', id: 'thread-starter' },
-      { type: 'agent.thread', id: 'thread-starter' },
+      { type: 'threads.thread', id: 'thread-starter' },
+      { type: 'threads.thread', id: 'thread-starter' },
     ],
     expected: ['thread-starter'],
   },

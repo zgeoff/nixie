@@ -2,6 +2,7 @@ import type { Deliver } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
+import type { TaskRuns } from '../thread/create-task-runs.ts';
 import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
 import { pickQueuedSlot } from './pick-queued-slot.ts';
 import { readJobRunLimits } from './read-job-run-limits.ts';
@@ -15,6 +16,7 @@ import { writeSpentEnd } from './write-spent-end.ts';
 import { writeUnpricedNotice } from './write-unpriced-notice.ts';
 
 export interface QueuedSlotPorts extends RunLimitPorts, QuietPorts {
+  readonly runs: TaskRuns | null;
   readonly readZone: () => string;
   readonly deliver: Deliver;
   readonly timers: Timers;
@@ -104,5 +106,5 @@ export async function writeQueuedSlot(
     },
   });
 
-  await writeRunOpen(tx, { taskID: job.task_id, jobID: job.job_id });
+  await writeRunOpen(tx, { taskID: job.task_id, jobID: job.job_id }, ports.runs);
 }

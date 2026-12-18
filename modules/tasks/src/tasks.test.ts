@@ -648,7 +648,7 @@ test("it runs a job's task when its timer is due, on a thread whose cause names 
   const threads = await ctx.listThreads();
 
   expect(threads.map((thread) => thread.capability.cause.map((ref) => ref.type))).toStrictEqual([
-    ['agent.thread', 'tasks.task', 'tasks.run', 'tasks.job'],
+    ['threads.thread', 'tasks.task', 'tasks.run', 'tasks.job'],
   ]);
 });
 
@@ -1071,7 +1071,7 @@ test("it sends a late outcome of a running task's call to the task's own thread"
   const ctx = await setupTest();
 
   const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' }, [
-    { type: 'agent.thread', id: 'main' },
+    { type: 'threads.thread', id: 'main' },
   ]);
 
   const thread = await ctx.readThread(taskID);
@@ -1098,7 +1098,7 @@ test("it sends a late outcome of an ended task's call to the thread that started
   const ctx = await setupTest();
 
   const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' }, [
-    { type: 'agent.thread', id: 'main' },
+    { type: 'threads.thread', id: 'main' },
   ]);
 
   const thread = await ctx.readThread(taskID);

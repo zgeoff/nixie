@@ -1,5 +1,5 @@
 export { exchangeLimit, lateResult, runStopped, text, unanswered } from './messages/own-types.ts';
-export { messageType } from './messages/message-type.ts';
+export { messageType, readMessageType } from './messages/message-type.ts';
 export { messages } from './messages.ts';
 export { runner } from './runner.ts';
 export { StepOverError } from './steps/step-over-error.ts';
