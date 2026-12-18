@@ -1,5 +1,4 @@
 import type { InputOf } from '@heynixie/contract';
-import { isRecord } from '@zgeoff/std';
 import type { Question } from './types.ts';
 
 export type RuleOffer = Extract<InputOf<'rules.change'>, { kind: 'write' }>['body'];
@@ -9,9 +8,14 @@ export type RuleOffer = Extract<InputOf<'rules.change'>, { kind: 'write' }>['bod
 export function findRuleOffer(reason: Question['reason']): RuleOffer | null {
   const detail = reason.kind === 'ruling' ? reason.reason.detail : undefined;
 
-  return isRecord(detail) && isRuleOffer(detail['always']) ? detail['always'] : null;
+  return isOffering(detail) ? detail.always : null;
 }
 
-function isRuleOffer(value: unknown): value is RuleOffer {
-  return isRecord(value) && typeof value['name'] === 'string' && value['ruling'] === 'allow';
+function isOffering(detail: unknown): detail is { readonly always: RuleOffer } {
+  const always: unknown =
+    typeof detail === 'object' && detail !== null && 'always' in detail ? detail.always : null;
+
+  return (
+    typeof always === 'object' && always !== null && 'ruling' in always && always.ruling === 'allow'
+  );
 }
