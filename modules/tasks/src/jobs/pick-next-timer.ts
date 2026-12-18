@@ -1,6 +1,6 @@
+import { pickNextFire } from '@heynixie/scheduling';
+import type { Trigger } from '@heynixie/scheduling';
 import { TASKS_TIMER_TOPIC } from '../constants.ts';
-import { pickNextFire } from '../schedule/pick-next-fire.ts';
-import type { Trigger } from '../schedule/types.ts';
 
 export interface NextTimer {
   readonly jobID: string;

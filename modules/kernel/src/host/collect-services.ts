@@ -40,9 +40,14 @@ export function collectServices(
     keys.add(service.key);
   }
 
+  const owners = services.flatMap((service) =>
+    service.owner === undefined ? [] : [service.owner],
+  );
+
   const uses = new Map<string, InstalledUse[]>(services.map((service) => [service.key, []]));
 
-  for (const feature of features) {
+  // A service's owner may use another service, as any feature does.
+  for (const feature of [...owners, ...features]) {
     for (const use of feature.uses) {
       const installed = uses.get(use.service);
 
@@ -64,10 +69,6 @@ export function collectServices(
       return { kind: 'refused', issue: `the service ${service.key} refuses: ${issue}` };
     }
   }
-
-  const owners = services.flatMap((service) =>
-    service.owner === undefined ? [] : [service.owner],
-  );
 
   return { kind: 'collected', owners: [...owners, ...features], uses };
 }

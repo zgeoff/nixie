@@ -1,6 +1,8 @@
 import { collectCauseThreads } from '@heynixie/agent';
 import { done, meaning, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx, SubjectID, WriteTx } from '@heynixie/kernel';
+import { parseTrigger } from '@heynixie/scheduling';
+import type { Trigger } from '@heynixie/scheduling';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_TASKS, JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -10,9 +12,7 @@ import { pickFollowedZone, resolveZone } from '../jobs/resolve-zone.ts';
 import { toTriggerJson } from '../jobs/to-trigger-json.ts';
 import { writeNextTimer } from '../jobs/write-next-timer.ts';
 import { pickStartLimits } from '../limits/pick-start-limits.ts';
-import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
 import { pickCheckedTrigger } from '../schedule/pick-checked-trigger.ts';
-import type { Trigger } from '../schedule/types.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';

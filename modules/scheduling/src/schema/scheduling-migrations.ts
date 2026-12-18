@@ -21,6 +21,18 @@ export const SCHEDULING_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX scheduling_timers_due ON scheduling_timers (state, next_try_at_ms, due_at_ms, key)`.execute(
         db,
       );
+
+      await sql`CREATE TABLE scheduling_repeats (
+        key TEXT PRIMARY KEY,
+        topic TEXT NOT NULL,
+        set_event_id TEXT NOT NULL,
+        after_ms INTEGER NOT NULL,
+        slot_ms INTEGER,
+        timer_key TEXT,
+        is_postponed INTEGER NOT NULL,
+        zone TEXT,
+        copies_type TEXT,
+        copies_id TEXT) STRICT`.execute(db);
     },
   },
 ];

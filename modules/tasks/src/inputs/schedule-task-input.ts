@@ -1,5 +1,5 @@
+import { parseTrigger } from '@heynixie/scheduling';
 import { z } from 'zod';
-import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
 import { briefField } from './brief-field.ts';
 import { limitsField } from './limits-field.ts';
 import { nameField } from './name-field.ts';

@@ -4,8 +4,8 @@ import { THREAD_KINDS } from '../constants.ts';
 import type { ThreadsTables } from '../types.ts';
 import { THREAD_SCHEMAS } from './thread-schemas.ts';
 
-// Every row comes from an event's clear fields, so a forget changes none: it erases what a message
-// says, and the thread still knows that it came.
+// Every row comes from an event's clear fields. A forget erases what a message says, and the thread
+// still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
   version: '1',
@@ -16,7 +16,13 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
     await db.deleteFrom('threads_threads').execute();
   },
   apply: (db, event) => writeThreadEvent(db, event),
-  forget: async () => {},
+  forget: async (db, event) => {
+    await db
+      .updateTable('threads_messages')
+      .set({ wakes: 0 })
+      .where('event_id', '=', event.eventID)
+      .execute();
+  },
 };
 
 async function writeThreadEvent(
@@ -183,6 +189,7 @@ async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelo
       from_id: clear.from.id,
       from_action_id: clear.from.actionID,
       wakes: clear.wakes ? 1 : 0,
+      wakes_at_ms: clear.wakesAtMs,
       asks: clear.asks ? 1 : 0,
       answers: clear.answers,
       is_answered: 0,

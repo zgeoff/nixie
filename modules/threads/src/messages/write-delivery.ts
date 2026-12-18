@@ -68,7 +68,7 @@ export async function writeDelivery(
     request.exchange === undefined ? await readNextExchange(tx, delivery) : request.exchange;
 
   const isPastLimit = exchange > rules.limit;
-  const wakes = delivery.wake && !isPastLimit;
+  const wakes = delivery.wake !== false && !isPastLimit;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const from = toFrom(request, rules.userID);
 
@@ -83,6 +83,7 @@ export async function writeDelivery(
       key: delivery.key,
       from: { ...from },
       wakes,
+      wakesAtMs: typeof delivery.wake === 'object' ? delivery.wake.atMs : 0,
       asks: delivery.asks === true,
       answers: delivery.answers ?? null,
       exchange,
@@ -92,7 +93,7 @@ export async function writeDelivery(
     payload: { value: delivery.value },
   });
 
-  if (delivery.wake && isPastLimit) {
+  if (delivery.wake !== false && isPastLimit) {
     await writeLimitNotice(tx, rules, request);
   }
 

@@ -24,6 +24,7 @@ export const THREAD_SCHEMAS = {
       actionID: z.string().nullable(),
     }),
     wakes: z.boolean(),
+    wakesAtMs: z.int(),
     asks: z.boolean(),
     answers: z.string().nullable(),
     exchange: z.int(),

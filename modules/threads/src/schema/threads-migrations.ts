@@ -33,6 +33,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         from_id TEXT NOT NULL,
         from_action_id TEXT,
         wakes INTEGER NOT NULL,
+        wakes_at_ms INTEGER NOT NULL,
         asks INTEGER NOT NULL,
         answers TEXT,
         is_answered INTEGER NOT NULL,

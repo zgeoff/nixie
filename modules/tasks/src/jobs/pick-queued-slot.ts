@@ -1,7 +1,5 @@
-import { pickDueFire } from '../schedule/pick-due-fire.ts';
-import type { DueFire } from '../schedule/pick-due-fire.ts';
-import { pickNextFire } from '../schedule/pick-next-fire.ts';
-import type { Trigger } from '../schedule/types.ts';
+import { pickDueFire, pickNextFire } from '@heynixie/scheduling';
+import type { DueFire, Trigger } from '@heynixie/scheduling';
 
 export interface QueuedSlotFacts {
   readonly jobID: string;

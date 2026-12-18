@@ -350,7 +350,7 @@ test('it answers unknown for no thread, and ended for one that is over', async (
   expect(answers).toStrictEqual([{ kind: 'unknown' }, { kind: 'ended' }]);
 });
 
-test('it reads a message whose source was forgotten as having no value', async () => {
+test('it starts no step for a message whose source was forgotten, and reads it later as having no value', async () => {
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
@@ -359,9 +359,17 @@ test('it reads a message whose source was forgotten as having no value', async (
   await ctx.act('yard.forget', { page: 'peas' });
   await ctx.runDesk();
 
+  const before = ctx.script.heard.length;
+
+  await ctx.tell('home', 'hello');
+  await ctx.runDesk();
+
   const transcript = await ctx.readTranscript('home');
 
-  expect(transcript).toStrictEqual(['forgotten', 'ok']);
+  expect({ before, transcript }).toStrictEqual({
+    before: 0,
+    transcript: ['forgotten', 'heard: hello', 'ok'],
+  });
 });
 
 test('it keeps a question open until the other thread answers it', async () => {

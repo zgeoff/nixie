@@ -1,4 +1,4 @@
-import type { Parsed } from '../../types.ts';
+import type { Parsed } from '../types.ts';
 import { toInvalid } from './to-invalid.ts';
 
 // An absent list is valid. A present one holds at least one item, and each item reads.

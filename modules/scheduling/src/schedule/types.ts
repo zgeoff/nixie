@@ -1,3 +1,7 @@
+export type Parsed<T> =
+  | { readonly kind: 'valid'; readonly input: T }
+  | { readonly kind: 'invalid'; readonly issue: string };
+
 type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export type ByDay = Weekday | { readonly day: Weekday; readonly nth?: number };

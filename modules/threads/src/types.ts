@@ -62,8 +62,9 @@ export interface Delivery<V> {
   // Forgetting any of them erases what the message says.
   readonly copies: readonly SubjectRef[];
 
-  // false: the thread reads it on its next turn, and no turn starts for it.
-  readonly wake: boolean;
+  // false: the thread reads it on its next turn, and no turn starts for it. A time starts one then,
+  // unless the thread read the message sooner.
+  readonly wake: boolean | { readonly atMs: number };
 
   // Who it is from, when it isn't the feature itself: the action that sends it, as tx.action, or
   // another thread.
@@ -246,6 +247,9 @@ export interface ThreadsTables {
     // The action that sent it, for a message from an actor.
     from_action_id: string | null;
     wakes: 0 | 1;
+
+    // The earliest time it may start a step; 0 for at once.
+    wakes_at_ms: number;
     asks: 0 | 1;
     answers: string | null;
 

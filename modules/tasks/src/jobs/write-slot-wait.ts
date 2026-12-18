@@ -1,7 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
+import type { NextFire } from '@heynixie/scheduling';
 import invariant from 'tiny-invariant';
 import { JOB_SUBJECT_TYPE, TASKS_TIMER_TOPIC } from '../constants.ts';
-import type { NextFire } from '../schedule/types.ts';
 import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
 
 export interface SlotWait {

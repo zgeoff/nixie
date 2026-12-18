@@ -14,10 +14,10 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "rrule-temporal": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

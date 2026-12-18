@@ -564,9 +564,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
+        "rrule-temporal": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
@@ -642,10 +645,10 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
-        "rrule-temporal": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
@@ -689,6 +692,20 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+      },
+    },
+    "modules/wakes": {
+      "name": "@heynixie/wakes",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
   },
@@ -961,6 +978,8 @@
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
+
+    "@heynixie/wakes": ["@heynixie/wakes@workspace:modules/wakes"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 

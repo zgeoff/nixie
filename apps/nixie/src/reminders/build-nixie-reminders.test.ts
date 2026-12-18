@@ -100,6 +100,7 @@ test("it runs another topic's timer through the same scheduler", async () => {
       dueAtMs: Date.parse('2026-12-16T09:05:00.000Z'),
       attempt: 1,
       payload: {},
+      missed: 0,
     },
   ]);
 });

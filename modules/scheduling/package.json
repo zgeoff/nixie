@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
+    "rrule-temporal": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@heynixie/events": "workspace:*",

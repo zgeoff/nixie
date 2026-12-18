@@ -1,5 +1,9 @@
 import type { JsonObject, NextWake, ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { readRepeatOfTimer } from '../repeats/read-repeat.ts';
+import type { RepeatRow } from '../repeats/read-repeat.ts';
+import { runRepeatDue } from '../repeats/run-repeat-due.ts';
+import type { ReadZone } from '../repeats/write-repeat-armed.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
   DeliverDue,
@@ -20,6 +24,7 @@ export async function runDueTimers(
   context: WorkerContext<SchedulingScope>,
   handlers: Readonly<Record<string, DueHandler>>,
   deliver: DeliverDue,
+  readZone: ReadZone,
 ): Promise<NextWake> {
   const topics = Object.keys(handlers);
 
@@ -51,7 +56,7 @@ export async function runDueTimers(
     }
 
     try {
-      await context.write((tx) => writeDelivery(tx, key, handlers, deliver));
+      await context.write((tx) => writeDelivery(tx, key, { handlers, deliver, readZone }));
     } catch (error) {
       errors.push(error);
 
@@ -68,11 +73,16 @@ export async function runDueTimers(
   return { nextAtMs };
 }
 
+interface DeliveryPorts {
+  readonly handlers: Readonly<Record<string, DueHandler>>;
+  readonly deliver: DeliverDue;
+  readonly readZone: ReadZone;
+}
+
 async function writeDelivery(
   tx: WriteTx<SchedulingScope>,
   key: string,
-  handlers: Readonly<Record<string, DueHandler>>,
-  deliver: DeliverDue,
+  ports: DeliveryPorts,
 ): Promise<void> {
   const delivered = await readTimer(tx.db, key);
 
@@ -80,7 +90,7 @@ async function writeDelivery(
     return;
   }
 
-  const handler = handlers[delivered.topic];
+  const handler = ports.handlers[delivered.topic];
 
   if (handler === undefined) {
     return;
@@ -92,9 +102,16 @@ async function writeDelivery(
     dueAtMs: delivered.dueAtMs,
     attempt: delivered.attempts + 1,
     payload: await readTimerPayload(tx, delivered),
+    missed: 0,
   };
 
-  const outcome = await runHandler(tx, deliver, handler, due);
+  const repeat = await readRepeatOfTimer(tx.db, key);
+
+  const outcome =
+    repeat === undefined
+      ? await runHandler(tx, ports.deliver, handler, due)
+      : await runRepeat(tx, ports, { repeat, handler, due });
+
   const after = await readTimer(tx.db, key);
 
   const completion = pickTimerCompletion({ delivered, after, outcome, nowMs: tx.nowMs });
@@ -147,6 +164,26 @@ async function runHandler(
   } catch (error) {
     return { kind: 'threw', error: String(error) };
   }
+}
+
+interface DueRepeat {
+  readonly repeat: RepeatRow;
+  readonly handler: DueHandler;
+  readonly due: Due;
+}
+
+// The repeat arms its next time only when this one is over, so a try that waits is tried again.
+function runRepeat(
+  tx: WriteTx<SchedulingScope>,
+  ports: DeliveryPorts,
+  dueRepeat: DueRepeat,
+): Promise<HandlerOutcome> {
+  return runRepeatDue(tx, ports.readZone, {
+    repeat: dueRepeat.repeat,
+    dueAtMs: dueRepeat.due.dueAtMs,
+    run: (fired) =>
+      runHandler(tx, ports.deliver, dueRepeat.handler, { ...dueRepeat.due, ...fired }),
+  });
 }
 
 async function writeUncommitted(

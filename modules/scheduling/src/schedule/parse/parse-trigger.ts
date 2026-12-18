@@ -1,6 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import type { Parsed } from '../../types.ts';
-import type { Schedule, Trigger } from '../types.ts';
+import type { Parsed, Schedule, Trigger } from '../types.ts';
 import { parseRepeatSchedule } from './parse-repeat-schedule.ts';
 import { toInvalid } from './to-invalid.ts';
 

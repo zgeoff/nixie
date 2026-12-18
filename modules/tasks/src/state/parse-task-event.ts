@@ -1,7 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
+import { parseTrigger } from '@heynixie/scheduling';
+import type { Trigger } from '@heynixie/scheduling';
 import { z } from 'zod';
-import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
-import type { Trigger } from '../schedule/types.ts';
 import type { Parsed } from '../types.ts';
 
 const hop = z.int().nonnegative();

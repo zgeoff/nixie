@@ -1,6 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import type { Parsed } from '../../types.ts';
-import type { Hours } from '../types.ts';
+import type { Hours, Parsed } from '../types.ts';
 import { findUnknownKey } from './find-unknown-key.ts';
 import { parseClockTime } from './parse-clock-time.ts';
 import { toInvalid } from './to-invalid.ts';

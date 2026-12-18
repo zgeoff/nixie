@@ -7,7 +7,7 @@ import type { ThreadsScope } from '../types.ts';
 export interface NextThread {
   readonly thread: ThreadRow | null;
 
-  // When a thread that asked to look again is next due, or null when none did.
+  // When a thread that asked to look again, or a message with a time, is next due, or null.
   readonly nextAtMs: number | null;
 }
 
@@ -43,7 +43,11 @@ export async function readNextThread(
       ? []
       : await tx.db
           .selectFrom('threads_messages')
-          .select((eb) => ['thread_id', eb.fn.min('seq').as('seq')])
+          .select((eb) => [
+            'thread_id',
+            eb.fn.min('seq').as('seq'),
+            eb.fn.min('wakes_at_ms').as('wakes_at_ms'),
+          ])
           .where(
             'thread_id',
             'in',
@@ -60,8 +64,13 @@ export async function readNextThread(
       thread.is_stepping === 1 || (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
   );
 
-  const nextID = cut?.thread_id ?? waking.at(0)?.thread_id ?? null;
-  const dueAtMs = free.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null);
+  const ready = waking.find((message) => message.wakes_at_ms <= tx.nowMs);
+  const nextID = cut?.thread_id ?? ready?.thread_id ?? null;
+
+  const dueAtMs = [
+    ...free.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
+    ...waking.map((message) => message.wakes_at_ms).filter((atMs) => atMs > tx.nowMs),
+  ];
 
   return {
     thread: nextID === null ? null : await readThreadRow(tx, nextID),
