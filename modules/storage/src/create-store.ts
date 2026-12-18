@@ -2,6 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ConnectionProvider, DatabaseConnection, Dialect, Kysely } from 'kysely';
 import { SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler, Transaction, sql } from 'kysely';
 import { transactionBrand } from './constants.ts';
+import { readCopyMark } from './copy/read-copy-mark.ts';
+import { removeCopyMark } from './copy/remove-copy-mark.ts';
+import { writeCopy } from './copy/write-copy.ts';
 import { parseStatementText } from './migrations/parse-statement-text.ts';
 import { pickStatementRefusal } from './migrations/pick-statement-refusal.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
@@ -203,6 +206,9 @@ export function createStore(engine: StoreEngine): Store {
       runInTurn((db) => runScoped(() => runMigrations(db, owners, atMs))),
 
     scrub: () => runInTurn((db) => runScrub(db)),
+    writeCopy: (request) => runInTurn((db) => writeCopy(db, request)),
+    readCopyMark: () => runInTurn((db) => readCopyMark(db)),
+    removeCopyMark: () => runInTurn((db) => removeCopyMark(db)),
 
     close: () => {
       if (isInTransaction()) {

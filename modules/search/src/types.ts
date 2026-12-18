@@ -106,6 +106,7 @@ export interface SearchWriteTx {
 export interface EncodeWorker {
   readonly name: string;
   readonly everyMs: number;
+  readonly runsWhileHeld: true;
   readonly work: (context: WorkContext) => Promise<void>;
 }
 

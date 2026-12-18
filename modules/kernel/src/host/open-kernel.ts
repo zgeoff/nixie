@@ -6,6 +6,8 @@ import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
 import type { EventLog, KeyRing, Store } from '../core-tier/types.ts';
+import { readHolds } from '../holds/read-holds.ts';
+import { writeHold } from '../holds/write-hold.ts';
 import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
 import type {
   InstalledOperation,
@@ -72,6 +74,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     outbox: opening.outbox,
     signal: opening.signal,
     grants: createCauseGrants(),
+    allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>
@@ -132,6 +135,28 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
           wire: opening.wired.wireWrite,
         }),
         request.cause,
+      ),
+    writeHold: async (tx, request) => {
+      tx.queueCommitHook(parts().sends.wake);
+
+      await writeHold(
+        context,
+        buildKernelWriteTx(tx, {
+          owner: KERNEL_OWNER,
+          log,
+          ids: opening.ids,
+          actorID: request.actorID,
+          nowMs: request.atMs,
+          shortIDPrefixes: opening.shortIDPrefixes,
+          wire: opening.wired.wireWrite,
+        }),
+        request.change,
+      );
+    },
+    readHolds: (tx, subjects) =>
+      readHolds(
+        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),
+        subjects,
       ),
     readOpenQuestionCount: (tx, cause) =>
       parts().questions.readOpenCount(

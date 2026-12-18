@@ -2,6 +2,7 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import { writeRestored } from '../holds/write-restored.ts';
 import type { KernelContext, KernelParts, KernelWriteTx, Sends } from '../kernel-parts.ts';
 import type { ActionID, Outcome, SendID } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
@@ -134,7 +135,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       return sendID;
     },
 
-    flush: async (ktx, actionID) => {
+    flush: async (ktx, actionID, uses = []) => {
       const queued = getDrafts(ktx);
       const draft = queued.get(actionID);
 
@@ -163,6 +164,9 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           operation: draft.operation,
           askedAtMs: approval?.raised_at_ms ?? null,
           approvedAtMs: approval?.closed_at_ms ?? null,
+          ...(uses.length === 0
+            ? {}
+            : { uses: uses.map((used) => ({ type: used.type, id: used.id })) }),
         },
         payload: { intent: draft.intent },
       });
@@ -177,6 +181,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     },
 
     waitForOutcome,
+    wake: waker.wake,
+    writeRestored: (ktx, copy) => writeRestored(ktx, deps, copy),
 
     abandonForCause: async (ktx, cause) => {
       const rows = await readQueued(ktx);

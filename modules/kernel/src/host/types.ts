@@ -9,6 +9,7 @@ import type {
   Description,
   Effect,
   ForgetResult,
+  Hold,
   IDSource,
   Impact,
   InputOf,
@@ -196,6 +197,9 @@ export type ResultOf<O> = ActionResult<OutputOf<O>, RefusalOf<O>, SentOf<O>>;
 export type AnswerResult =
   | { readonly kind: 'answered'; readonly result: ActionResult }
 
+  // The work is held, so the approval is kept, and the action runs once nothing holds it.
+  | { readonly kind: 'kept'; readonly by: readonly Hold[] }
+
   // The approval did not run, as when the host stopped. The question stays open when nothing began;
   // after a stop that began a prepare it reads approved, and the next start settles the action.
   | { readonly kind: 'not-run'; readonly result: ActionResult }
@@ -220,6 +224,9 @@ export type KernelOperations = {
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
+  readonly 'kernel.pause': Operation<KernelScope, Readonly<Record<string, never>>, null>;
+  readonly 'kernel.resume': Operation<KernelScope, { readonly only?: SubjectRef }, null>;
+  readonly 'kernel.holds': Operation<KernelScope, Readonly<Record<string, never>>, readonly Hold[]>;
   readonly 'kernel.actors': Operation<
     KernelScope,
     Readonly<Record<string, never>>,

@@ -227,6 +227,10 @@ export interface EventLog {
   // each event with a 'copies' reference to a matching subject, keeps the envelopes, and appends one
   // events.erased. Call the store's scrub after tx commits.
   erase: (tx: WriteTransaction, target: EraseTarget, by: Eraser) => Promise<EraseResult>;
+
+  // Marks as erased each event whose key is gone, as in an old copy joined with newer keys, and drops
+  // each key no event uses. Returns how many it erased.
+  eraseKeyless: (tx: WriteTransaction, by: Eraser) => Promise<number>;
   read: (tx: ReadTransaction, query: EventQuery) => Promise<readonly EventEnvelope[]>;
   readEnvelope: (tx: ReadTransaction, eventID: string) => Promise<EventEnvelope | null>;
 

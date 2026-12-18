@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { writeKeptAnswer } from '../holds/write-kept-answer.ts';
 import type {
   Answerer,
   KernelContext,
@@ -32,13 +33,14 @@ export async function answerQuestion(
   area: AnswerArea,
   answerer: Answerer,
   answer: Answer,
+  keptAtMs: number | null = null,
 ): Promise<AnswerResult> {
   const before = await area.context.read(async (ktx) => {
     const row = await readQuestionRow(ktx, answer.questionID);
 
     return row === undefined
       ? undefined
-      : { row, reading: await readAnswerFacts(ktx, area.parts, row) };
+      : { row, reading: await readAnswerFacts(ktx, area.parts, row, keptAtMs) };
   });
 
   if (before === undefined) {
@@ -57,7 +59,12 @@ export async function answerQuestion(
 
   if (step.kind !== 'approve-action') {
     return area.context.write(async (ktx) => {
-      const claimed = await claimQuestion(ktx, area.parts, { answer, answerer, input: null });
+      const claimed = await claimQuestion(ktx, area.parts, {
+        answer,
+        answerer,
+        input: null,
+        keptAtMs,
+      });
 
       return runClaim(ktx, area.parts, claimed, answerer);
     });
@@ -95,7 +102,15 @@ export async function answerQuestion(
       presence: answerer.presence,
       atMs: before.reading.facts.nowMs,
     },
+    keptAtMs,
   });
+
+  if (resumed.kind === 'held') {
+    // Given again for a kept answer, it stays as it was first given.
+    return keptAtMs === null
+      ? area.context.write((ktx) => writeKeptAnswer(ktx, answerer, answer, resumed.by))
+      : { kind: 'kept', by: resumed.by };
+  }
 
   if (resumed.kind === 'closed') {
     return resumed.result;

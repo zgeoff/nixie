@@ -1,0 +1,64 @@
+import { match } from 'ts-pattern';
+import type { Projection } from '../core-tier/types.ts';
+import type { KernelTables } from '../schema/kernel-tables.ts';
+import { EVERYTHING, HOLD_CLEAR, HOLD_KINDS, LET_THROUGH_CLEAR } from './constants.ts';
+
+export const HOLDS_PROJECTION: Projection<KernelTables> = {
+  name: 'kernel-holds',
+  version: '1',
+  kinds: Object.values(HOLD_KINDS),
+  reset: async (db) => {
+    await db.deleteFrom('kernel_holds').execute();
+    await db.deleteFrom('kernel_let_through').execute();
+  },
+  apply: async (db, event) => {
+    await match(event.kind)
+      .with(HOLD_KINDS.held, async () => {
+        const held = HOLD_CLEAR.parse(event.clear);
+
+        await db
+          .insertInto('kernel_holds')
+          .values({
+            subject_type: held.subject.type,
+            subject_id: held.subject.id,
+            reason: held.reason,
+            since_ms: event.atMs,
+          })
+          .onConflict((conflict) => conflict.doNothing())
+          .execute();
+      })
+      .with(HOLD_KINDS.released, async () => {
+        const released = HOLD_CLEAR.parse(event.clear);
+
+        await db
+          .deleteFrom('kernel_holds')
+          .where('subject_type', '=', released.subject.type)
+          .where('subject_id', '=', released.subject.id)
+          .where('reason', '=', released.reason)
+          .execute();
+
+        const left = await db
+          .selectFrom('kernel_holds')
+          .select('reason')
+          .where('subject_type', '=', EVERYTHING.type)
+          .executeTakeFirst();
+
+        if (left === undefined) {
+          await db.deleteFrom('kernel_let_through').execute();
+        }
+      })
+      .with(HOLD_KINDS.letThrough, async () => {
+        const through = LET_THROUGH_CLEAR.parse(event.clear);
+
+        await db
+          .insertInto('kernel_let_through')
+          .values({ subject_type: through.subject.type, subject_id: through.subject.id })
+          .onConflict((conflict) => conflict.doNothing())
+          .execute();
+      })
+      .otherwise(() => Promise.resolve());
+  },
+
+  // Every row comes from clear fields, so a forget never lifts a hold.
+  forget: () => Promise.resolve(),
+};

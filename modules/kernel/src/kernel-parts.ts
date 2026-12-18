@@ -14,6 +14,8 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from './core-tier/types.ts';
+import type { HoldChange } from './holds/write-hold.ts';
+import type { StoreCopy } from './holds/write-restored.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -34,6 +36,7 @@ import type {
   Destination,
   Effect,
   ForgetResult,
+  Hold,
   IDSource,
   Impact,
   Issue,
@@ -99,6 +102,11 @@ export interface FeatureTxScope {
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
+  readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
+  readonly readHolds: (
+    tx: ReadTransaction,
+    subjects: readonly SubjectRef[],
+  ) => Promise<readonly Hold[]>;
 }
 
 export interface ForgetRequest {
@@ -183,6 +191,10 @@ export interface KernelContext {
   readonly outbox: Deferred<Outbox>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
+
+  // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
+  // each round. Only one process holds the store, so memory can't fall behind it.
+  readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
@@ -224,12 +236,16 @@ export interface ResumeRequest {
   // The stored input, or the edited input once re-parsed.
   readonly input: unknown;
   readonly check: Extract<Check, { kind: 'answer' }>;
+
+  // When a kept answer was given, which an expiry since then doesn't undo; null for an answer now.
+  readonly keptAtMs: number | null;
 }
 
 // A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.
 export type ResumeResult =
   | ActionResult
   | { readonly kind: 'closed'; readonly result: AnswerResult }
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
 export type EditedCheck = Extract<
@@ -324,10 +340,12 @@ interface ClaimRequest {
 
   // The input the action runs with: the stored input, or the edited input once re-parsed.
   readonly input: unknown;
+  readonly keptAtMs?: number | null;
 }
 
 export type Claim =
   | { readonly kind: 'claimed' }
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'stale'; readonly current: Description }
   | { readonly kind: 'closed'; readonly state: Exclude<QuestionState<string>, { kind: 'open' }> };
 
@@ -353,6 +371,8 @@ export interface Questions {
 
   // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
   // write by default.
+  // Runs each approval kept while its work was held, once nothing holds it.
+  readonly runKept: (write: KernelContext['write']) => Promise<void>;
   readonly expireDue: (write?: KernelContext['write']) => Promise<void>;
 
   // The earliest expiry of an open question, or null when none expires.
@@ -393,7 +413,13 @@ interface AttemptAnswer {
 
 export interface Sends {
   readonly collect: (ktx: KernelWriteTx, draft: SendDraft) => SendID;
-  readonly flush: (ktx: KernelWriteTx, actionID: ActionID) => Promise<readonly SendID[]>;
+
+  // uses: what the action said it uses, so a hold on one of them keeps the send waiting.
+  readonly flush: (
+    ktx: KernelWriteTx,
+    actionID: ActionID,
+    uses?: readonly SubjectRef[],
+  ) => Promise<readonly SendID[]>;
 
   // Drops what an apply collected when the apply threw or declined, so its rollback sends nothing.
   readonly discard: (ktx: KernelWriteTx, actionID: ActionID) => void;
@@ -407,6 +433,12 @@ export interface Sends {
     ktx: KernelWriteTx,
     actionIDs: readonly ActionID[],
   ) => Promise<number>;
+
+  // Looks for due sends soon, such as once a hold is lifted.
+  readonly wake: () => void;
+
+  // Takes the store for the old copy it is, before any work starts.
+  readonly writeRestored: (ktx: KernelWriteTx, copy: StoreCopy) => Promise<void>;
   readonly onUnknownAnswered: (
     ktx: KernelWriteTx,
     sendID: SendID,

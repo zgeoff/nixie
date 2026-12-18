@@ -99,6 +99,19 @@ export type MigrationResult =
     }
   | Refused;
 
+export interface CopyMark {
+  readonly copyID: string;
+  readonly takenAtMs: number;
+}
+
+export interface CopyRequest extends CopyMark {
+  readonly dataPath: string;
+  readonly apartPath: string;
+
+  // The tables whose rows go in the second file alone, such as the keys of sealed content.
+  readonly apart: readonly string[];
+}
+
 export interface Store {
   // Commits when work resolves, then runs its hooks; rolls back and rethrows when it rejects, or at
   // once with OutsideWaitError when it waits outside the database. Every handle refuses work after
@@ -120,6 +133,14 @@ export interface Store {
   // Call outside a transaction, after an erasure commits. Leaves no deleted value in the database
   // file or its write-ahead log, and throws while a reader holds the log.
   readonly scrub: () => Promise<void>;
+
+  // Copies the store as it stands at one moment into two new files. Refused inside a transaction.
+  readonly writeCopy: (request: CopyRequest) => Promise<void>;
+
+  // The mark of the copy this store was opened from, until removeCopyMark; null for a store that is
+  // no copy.
+  readonly readCopyMark: () => Promise<CopyMark | null>;
+  readonly removeCopyMark: () => Promise<void>;
 
   // Waits for the transaction that holds the store. Refused inside a transaction.
   readonly close: () => Promise<void>;

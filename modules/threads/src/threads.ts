@@ -7,6 +7,7 @@ import { OWN_TYPES } from './messages/own-types.ts';
 import { writeDelivery } from './messages/write-delivery.ts';
 import type { DeliveryRules } from './messages/write-delivery.ts';
 import { writeLateResult } from './messages/write-late-result.ts';
+import { buildPauseOperations } from './operations/build-pause-operations.ts';
 import { isRunnable, runnerKey } from './runner-key.ts';
 import { readOwnThread } from './runs/read-own-thread.ts';
 import { writeRunBegan } from './runs/write-run-began.ts';
@@ -124,7 +125,11 @@ export function threads(options: ThreadsOptions): ThreadsService {
   };
 
   const take = kit.port(writeTaken);
-  const owner = kit.feature({ operations: {}, projections: [kit.projection(THREADS_PROJECTION)] });
+
+  const owner = kit.feature({
+    operations: buildPauseOperations(),
+    projections: [kit.projection(THREADS_PROJECTION)],
+  });
 
   return {
     key: THREADS_SERVICE,
@@ -155,6 +160,9 @@ export function threads(options: ThreadsOptions): ThreadsService {
             everyMs: STEP_EVERY_MS,
             backOffMs: STEP_BACK_OFF_MS,
             wakesOnCommit: true,
+
+            // It reads the holds itself, so a thread let through goes on while the rest wait.
+            runsWhileHeld: true,
             work: async (ctx) => {
               while (!ctx.signal.aborted) {
                 const next = await ctx.read((tx) =>

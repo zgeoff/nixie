@@ -172,6 +172,8 @@ function startKernel(
       throw new Error('the questions tests collect no sends');
     },
     flush: () => Promise.resolve([]),
+    wake: () => {},
+    writeRestored: () => Promise.resolve(),
     discard: () => {},
     waitForOutcome: () => Promise.resolve(null),
     abandonForCause: () => Promise.resolve(0),
@@ -237,6 +239,7 @@ function startKernel(
     outbox: { get: () => outbox },
     signal: new AbortController().signal,
     grants: createCauseGrants(),
+    allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
     write,
     read,

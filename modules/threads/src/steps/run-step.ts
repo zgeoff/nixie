@@ -8,9 +8,10 @@ import type {
 } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
-import { OPERATION_LIST, SUBJECT_LIST } from '../state/thread-schemas.ts';
+import { OPERATION_LIST } from '../state/thread-schemas.ts';
 import type { MakeCapability, MessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Taking } from './write-taken.ts';
@@ -59,12 +60,7 @@ export async function runStep(
       ? deps.operations
       : OPERATION_LIST.parse(JSON.parse(thread.operations));
 
-  const capability = deps.makeCapability(operations, [
-    { type: THREAD_SUBJECT_TYPE, id: threadID },
-    ...SUBJECT_LIST.parse(JSON.parse(thread.cause)),
-    ...(run === null ? [] : [run]),
-  ]);
-
+  const capability = deps.makeCapability(operations, collectThreadSubjects(thread));
   const stopped = AbortSignal.any([ctx.signal, capability.stopped, running.over.signal]);
 
   const commit = <T>(work: (tx: WriteTx<ThreadsScope>) => Promise<T>): Promise<T> =>
@@ -181,6 +177,13 @@ async function writeWoken(
   const thread = await readThreadRow(tx, threadID);
 
   if (thread?.state !== 'open') {
+    return null;
+  }
+
+  // Read again where the step begins, so a hold that committed since it was listed wins.
+  const holds = await tx.readHolds(collectThreadSubjects(thread));
+
+  if (holds.length > 0) {
     return null;
   }
 

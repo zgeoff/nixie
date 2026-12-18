@@ -1,4 +1,5 @@
 export { ERASED_KIND } from './constants.ts';
+export { KEY_TABLES } from './log/remove-keyless-content.ts';
 export { EVENTS_OWNER } from './log/events-owner.ts';
 export { openEventLog } from './open-event-log.ts';
 export { openLocalKeyRing } from './crypto/open-local-key-ring.ts';

@@ -208,6 +208,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     encodeWorker: {
       name: 'encode-search',
       everyMs: ENCODE_EVERY_MS,
+      runsWhileHeld: true,
       work: async (context) => {
         const running = runWork(context, AbortSignal.any([context.signal, parts.closing]));
 

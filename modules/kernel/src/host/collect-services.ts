@@ -37,13 +37,6 @@ export function collectServices(
       };
     }
 
-    if (service.owner !== undefined && Object.keys(service.owner.operations).length > 0) {
-      return {
-        kind: 'refused',
-        issue: `the service ${service.key} declares operations; only a feature declares them`,
-      };
-    }
-
     keys.add(service.key);
   }
 

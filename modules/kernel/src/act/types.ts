@@ -1,7 +1,8 @@
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import type { HoldChange } from '../holds/write-hold.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
-import type { Actor, CauseStopped, ForgetResult, JournalKey, Presence } from '../types.ts';
+import type { Actor, CauseStopped, ForgetResult, Hold, JournalKey, Presence } from '../types.ts';
 
 export interface ActRequest {
   readonly actor: Actor;
@@ -27,6 +28,17 @@ export interface ActionsEnv {
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
+  readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
+  readonly readHolds: (
+    tx: ReadTransaction,
+    subjects: readonly SubjectRef[],
+  ) => Promise<readonly Hold[]>;
+}
+
+interface HoldRequest {
+  readonly change: HoldChange;
+  readonly actorID: string;
+  readonly atMs: number;
 }
 
 interface StopRequest {

@@ -105,6 +105,13 @@ test.each<[AnswerResult, string]>([
     'It was already answered. Approved, but it failed when it ran: nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.',
   ],
   [
+    {
+      kind: 'kept',
+      by: [{ subject: { type: 'tasks.run', id: 'run-1' }, reason: 'tasks.limit', sinceMs: 1 }],
+    },
+    'Approved. nixie runs it once the pause or the limit is lifted.',
+  ],
+  [
     { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } },
     'nixie is stopping, so nothing ran yet. Try again in a moment. It still waits for your answer.',
   ],

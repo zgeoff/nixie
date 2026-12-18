@@ -1,5 +1,7 @@
 import { describeError } from '../../act/describe-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
+import { readHoldFacts } from '../../holds/read-holds.ts';
+import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { failedWorkBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
@@ -108,15 +110,29 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
   // Starts each due send not already running, and returns when the next one falls due.
   const runWork = async (): Promise<number | null> => {
-    const rows = await deps.context.read((ktx) =>
-      ktx.db
+    const rows = await deps.context.read(async (ktx) => {
+      const due = await ktx.db
         .selectFrom('kernel_sends')
         .selectAll()
         .where('state', 'in', ['queued', 'unknown'])
         .where('next_attempt_at_ms', 'is not', null)
         .orderBy('next_attempt_at_ms')
-        .execute(),
-    );
+        .execute();
+
+      const facts = await readHoldFacts(ktx);
+
+      const free: SendRow[] = [];
+
+      for (const row of due) {
+        const holds = await readSendHolds(ktx, facts, row);
+
+        if (holds.length === 0) {
+          free.push(row);
+        }
+      }
+
+      return free;
+    });
 
     const nowMs = deps.context.clock.now();
     const waitingAtMs: number[] = [];

@@ -1,4 +1,4 @@
-import type { JsonValue } from '../core-tier/types.ts';
+import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { Outcome, SendID } from '../types.ts';
 
@@ -32,6 +32,9 @@ export interface SendsTables {
     owner_retry_at_ms: number | null;
     committed_event_id: string;
     outcome_event_id: string | null;
+
+    // JSON: the subjects the action said it uses.
+    uses: string | null;
   };
 }
 
@@ -64,7 +67,9 @@ export interface SendClears {
     readonly operation: string;
     readonly askedAtMs: number | null;
     readonly approvedAtMs: number | null;
+    readonly uses?: SubjectRef[];
   };
+  readonly 'kernel.send-restored': { readonly takenAtMs: number };
   readonly 'kernel.send-held': { readonly attempt: number };
   readonly 'kernel.send-answered': { readonly choice: 'approve' | 'retry' };
   readonly 'kernel.send-attempt-started': { readonly attempt: number; readonly key: string };

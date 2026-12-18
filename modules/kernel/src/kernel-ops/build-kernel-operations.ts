@@ -1,6 +1,9 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../kernel-parts.ts';
 import { buildAnswerEntry } from './answer/build-answer-entry.ts';
 import { buildForgetEntry } from './forget/build-forget-entry.ts';
+import { buildHoldsEntry } from './holds/build-holds-entry.ts';
+import { buildPauseEntry } from './holds/build-pause-entry.ts';
+import { buildResumeEntry } from './holds/build-resume-entry.ts';
 import { buildActivityEntry } from './reads/build-activity-entry.ts';
 import { buildActorsEntry } from './reads/build-actors-entry.ts';
 import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
@@ -15,5 +18,8 @@ export function buildKernelOperations(
     ['kernel.activity', buildActivityEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],
     ['kernel.actors', buildActorsEntry()],
+    ['kernel.pause', buildPauseEntry(kit)],
+    ['kernel.resume', buildResumeEntry(kit)],
+    ['kernel.holds', buildHoldsEntry(kit)],
   ]);
 }

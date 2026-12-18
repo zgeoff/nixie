@@ -23,7 +23,7 @@ export async function claimQuestion(
     return { kind: 'unknown' };
   }
 
-  const reading = await readAnswerFacts(ktx, parts, row);
+  const reading = await readAnswerFacts(ktx, parts, row, claim.keptAtMs ?? null);
 
   const step = pickAnswerStep(buildAnswerSnapshot(row), claim.answer, reading.facts);
 
@@ -90,25 +90,27 @@ export async function readAnswerFacts(
   ktx: KernelReadTx,
   parts: KernelParts,
   row: QuestionRow,
+  keptAtMs: number | null = null,
 ): Promise<AnswerReading> {
+  const nowMs = keptAtMs ?? ktx.nowMs;
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
   const stored = await parts().actions.readInput(ktx, actionID);
 
   if (stored.kind === 'erased') {
-    return { stored, facts: { nowMs: ktx.nowMs, input: 'erased', current: null } };
+    return { stored, facts: { nowMs, input: 'erased', current: null } };
   }
 
   if (stored.kind === 'unreadable') {
     return {
       stored,
-      facts: { nowMs: ktx.nowMs, input: { unreadable: stored.detail }, current: null },
+      facts: { nowMs, input: { unreadable: stored.detail }, current: null },
     };
   }
 
   const current = await readCurrentDescription(ktx, parts, row, stored.input);
 
-  return { stored, facts: { nowMs: ktx.nowMs, input: 'present', current } };
+  return { stored, facts: { nowMs, input: 'present', current } };
 }
 
 export async function readCurrentDescription(

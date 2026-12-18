@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
@@ -19,12 +20,23 @@ export async function readNextThread(
 ): Promise<NextThread> {
   const open = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'is_stepping', 'next_at_ms'])
+    .select(['thread_id', 'cause', 'run_type', 'run_id', 'is_stepping', 'next_at_ms'])
     .where('feature', '=', feature)
     .where('state', '=', 'open')
     .execute();
 
-  const free = open.filter((thread) => !running.has(thread.thread_id));
+  const free: typeof open = [];
+
+  // A held thread keeps its messages unread. Lifting the hold commits, which looks here again.
+  for (const thread of open) {
+    if (!running.has(thread.thread_id)) {
+      const holds = await tx.readHolds(collectThreadSubjects(thread));
+
+      if (holds.length === 0) {
+        free.push(thread);
+      }
+    }
+  }
 
   const waking =
     free.length === 0

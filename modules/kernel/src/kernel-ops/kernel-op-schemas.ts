@@ -220,8 +220,12 @@ const cursor = z.int().min(0).exactOptional();
 const limit = z.int().min(1).max(200).exactOptional();
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
+const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
 
 export const KERNEL_OP_SCHEMAS = {
+  nothing: z.null(),
+  resumeRequest: z.strictObject({ only: subjectRef.exactOptional() }),
+  holds: z.array(hold),
   answer: z.strictObject({
     questionID,
     choice: z.string(),
@@ -231,6 +235,7 @@ export const KERNEL_OP_SCHEMAS = {
   answerResult: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('answered'), result: actionResult }),
     z.object({ kind: z.literal('not-run'), result: actionResult }),
+    z.object({ kind: z.literal('kept'), by: z.array(hold) }),
     z.object({ kind: z.literal('stale'), current: description }),
     z.object({ kind: z.literal('closed'), state: closedState, result: actionResult.nullable() }),
     z.object({ kind: z.literal('invalid-edit'), issues }),

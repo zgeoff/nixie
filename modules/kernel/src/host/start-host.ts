@@ -1,7 +1,9 @@
 import { buildOwnedProjections, openEventLog } from '@heynixie/events';
+import type { CopyMark } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
+import { readIsAllHeld } from '../holds/read-holds.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -249,6 +251,16 @@ async function runStart<const Features extends readonly AnyFeature[]>(
 
   services.bind(created.host);
 
+  // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
+  if (refusal.copy !== null) {
+    const copy = refusal.copy;
+
+    await opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy));
+    await plan.store.removeCopyMark();
+  }
+
+  opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
+
   // The start sweep probes sends, which a conversion never reaches out for.
   if (!conversion) {
     await opened.parts().sends.sweep();
@@ -315,6 +327,9 @@ export interface LoggedStore {
   readonly log: EventLog;
   readonly owners: ActionsEnv['owners'];
   readonly installation: ResolvedInstallation;
+
+  // Set when the store is an old copy that nothing has started on yet.
+  readonly copy: CopyMark | null;
 }
 
 export interface OpenPoints {
@@ -358,13 +373,15 @@ export async function openLoggedStore(
 
   await points.afterMigrations?.();
 
-  const ready = await readyLog(plan.store, log, request);
+  const copy = request.step === 'start' ? await plan.store.readCopyMark() : null;
+
+  const ready = await readyLog(plan.store, log, request, copy);
 
   if (ready.kind === 'refused') {
     return ready;
   }
 
-  return { kind: 'opened', log, owners, installation: ready };
+  return { kind: 'opened', log, owners, installation: ready, copy };
 }
 
 function readOwner<T>(owners: ReadonlyMap<string, T>, name: string): T {
@@ -384,6 +401,7 @@ async function readyLog(
   store: Store,
   log: EventLog,
   request: InstallationRequest,
+  copy: CopyMark | null,
 ): Promise<ResolvedInstallation | Refusal> {
   try {
     return await store.withWriteTransaction(async (tx) => {
@@ -397,6 +415,11 @@ async function readyLog(
 
       if (installation.kind === 'refused') {
         throw new StartRefusedError(installation.reason, installation.detail);
+      }
+
+      // What was forgotten after the copy was taken has no key left, so it is forgotten here too.
+      if (copy !== null) {
+        await log.eraseKeyless(tx, { actorID: 'kernel', atMs: request.nowMs });
       }
 
       const synced = await log.syncProjections(tx);

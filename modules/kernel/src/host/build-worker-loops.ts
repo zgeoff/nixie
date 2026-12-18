@@ -72,6 +72,10 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
 
       refuseFenced(fence);
 
+      await fence.hold(() => areas.questions.runKept(write));
+
+      refuseFenced(fence);
+
       return fence.hold(() =>
         write(async (ktx) => {
           await areas.notices.deliverDue(ktx, atMs);
@@ -121,8 +125,12 @@ function buildFeatureLoops(
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
       ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
-      work: (atMs, signal) =>
-        worker.work({
+      work: (atMs, signal) => {
+        if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
+          return Promise.resolve({ nextAtMs: null, isWaiting: true });
+        }
+
+        return worker.work({
           atMs,
           signal,
           write: (work) =>
@@ -139,7 +147,8 @@ function buildFeatureLoops(
                 work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
               ),
             ),
-        }),
+        });
+      },
     };
   });
 }

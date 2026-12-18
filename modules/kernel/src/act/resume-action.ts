@@ -1,4 +1,5 @@
 import type { JsonValue } from '../core-tier/types.ts';
+import { readHolds } from '../holds/read-holds.ts';
 import type {
   Claim,
   InstalledOperation,
@@ -173,12 +174,27 @@ async function writeResume(
   }
 }
 
-function writeClaim(deps: ActDeps, ktx: KernelWriteTx, request: ResumeRequest): Promise<Claim> {
+// An approval of held work claims nothing, so its question stays open and nothing of it begins.
+async function writeClaim(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: ResumeRequest,
+): Promise<Claim> {
+  if (request.answer.choice === 'approve') {
+    const view = await readActionView(deps, ktx, request.actionID);
+    const by = await readHolds(ktx, view?.cause ?? []);
+
+    if (by.length > 0) {
+      return { kind: 'held', by };
+    }
+  }
+
   return deps.parts().questions.claim(ktx, {
     questionID: request.answer.questionID,
     answerer: request.answerer,
     answer: request.answer,
     input: request.input,
+    keptAtMs: request.keptAtMs,
   });
 }
 
@@ -188,6 +204,10 @@ async function readUnclaimed(
   request: ResumeRequest,
   claim: Exclude<Claim, { kind: 'claimed' }>,
 ): Promise<ResumeResult> {
+  if (claim.kind === 'held') {
+    return claim;
+  }
+
   if (claim.kind === 'stale') {
     return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
   }

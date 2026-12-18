@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { JsonObject } from '../core-tier/types.ts';
+import { runKeptAnswers } from '../holds/run-kept-answers.ts';
 import type {
   KernelContext,
   KernelParts,
@@ -62,12 +63,16 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
+    runKept: (write) => runKeptAnswers(context, parts, write),
     expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db
         .selectFrom('kernel_questions')
         .select((eb) => eb.fn.min('expires_at_ms').as('atMs'))
         .where('state', '=', 'open')
+        .where('question_id', 'not in', (eb) =>
+          eb.selectFrom('kernel_kept_answers').select('kernel_kept_answers.question_id'),
+        )
         .executeTakeFirst();
 
       return next?.atMs ?? null;
@@ -281,6 +286,9 @@ async function expireDueQuestions(context: KernelContext, parts: KernelParts): P
       .select('question_id')
       .where('state', '=', 'open')
       .where('expires_at_ms', '<=', ktx.nowMs)
+      .where('question_id', 'not in', (eb) =>
+        eb.selectFrom('kernel_kept_answers').select('kernel_kept_answers.question_id'),
+      )
       .orderBy('expires_at_ms')
       .orderBy('question_id')
       .execute(),

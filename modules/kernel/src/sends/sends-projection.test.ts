@@ -86,6 +86,7 @@ test('it queues a send, due when its intent was committed', async () => {
     owner_retry_at_ms: null,
     committed_event_id: queued.eventID,
     outcome_event_id: null,
+    uses: null,
   });
 });
 

@@ -832,6 +832,17 @@ export interface Operations {
               };
         }
       | {
+          readonly kind: 'kept';
+          readonly by: readonly {
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+            readonly reason: string;
+            readonly sinceMs: number;
+          }[];
+        }
+      | {
           readonly kind: 'stale';
           readonly current: {
             readonly sentence: string;
@@ -1076,6 +1087,29 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Lists what is paused or held, why, and since when.
+  // effects: kernel.holds
+  readonly 'kernel.holds': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: readonly {
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+      readonly reason: string;
+      readonly sinceMs: number;
+    }[];
+    readonly refusal: never;
+  };
+
+  // Pauses nixie: no new turn starts, nothing more is sent and no timer fires until it is resumed. Messages still arrive, and what has begun ends on its own.
+  // effects: kernel.pause
+  readonly 'kernel.pause': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: null;
+    readonly refusal: never;
+  };
+
   // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause. To answer one, use kernel.answer with the description version you saw.
   // effects: kernel.questions
   readonly 'kernel.questions': {
@@ -1193,6 +1227,19 @@ export interface Operations {
             readonly atMs: number;
           };
     }[];
+    readonly refusal: never;
+  };
+
+  // Resumes nixie after a pause or a restored backup. Name one subject, such as a thread, to let only its work go on while the rest stays paused.
+  // effects: kernel.resume
+  readonly 'kernel.resume': {
+    readonly input: {
+      readonly only?: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+    readonly output: null;
     readonly refusal: never;
   };
 
