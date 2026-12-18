@@ -20,6 +20,10 @@ export const LOOP_KINDS = {
 
 export const LOOP_THREAD_TYPE = 'loop.thread';
 
+// A kept copy of one model request.
+export const LOOP_REQUEST_TYPE = 'loop.request';
+export const REQUEST_COPIED = 'loop.request-copied';
+
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_TOOL = {
   name: 'turn_end_silently',

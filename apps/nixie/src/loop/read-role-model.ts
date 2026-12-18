@@ -1,6 +1,6 @@
-import type { ModelProvider } from '@heynixie/agent';
+import type { SendOut } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
-import type { LoopModel } from '@heynixie/model-loop';
+import type { ChosenModel } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { RoleProfile } from '@heynixie/models';
 
@@ -10,13 +10,17 @@ export interface RoleModelOptions {
 
   // Runs a read outside any transaction the loop holds.
   readonly runRead: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+
+  // Sends with the profile's credential on the request.
+  readonly sendFor: (profile: ProviderProfile) => SendOut;
 }
 
 // The model a role's next request goes to: its effective profile now, or null while the role has
 // none, which leaves the turn waiting. The request goes out only while that profile is still the
 // role's in the transaction that records its start, so it runs and is priced on one profile.
-export async function readRoleModel(options: RoleModelOptions): Promise<LoopModel | null> {
+export async function readRoleModel(
+  options: RoleModelOptions,
+): Promise<ChosenModel<ProviderProfile> | null> {
   const picked = await options.runRead(options.readRole);
 
   if (picked.kind !== 'set') {
@@ -30,7 +34,8 @@ export async function readRoleModel(options: RoleModelOptions): Promise<LoopMode
   };
 
   return {
-    provider: options.makeProvider(picked.profile),
+    profile: picked.profile,
+    send: options.sendFor(picked.profile),
     contextWindow: picked.contextWindow,
     isCurrent: readIsCurrent,
   };

@@ -14,7 +14,7 @@ import type { LoopTables, RenewalReason } from './state/types.ts';
 export interface LoopScope {
   readonly name: 'loop';
   readonly tables: LoopTables;
-  readonly subjects: 'loop.thread';
+  readonly subjects: 'loop.thread' | 'loop.request';
 }
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
@@ -86,6 +86,9 @@ export interface LoopSettings {
 // The model one thread's requests go to, with the context window the loop compacts by.
 export interface LoopModel {
   readonly provider: ModelProvider;
+
+  // The same provider, which shows each body it sends first. Left out, the loop keeps no copies.
+  readonly copying?: (onBody: (body: Uint8Array) => Promise<void>) => ModelProvider;
   readonly contextWindow: number;
 
   // Asked in the transaction that records a request's start; false sends nothing and leaves the

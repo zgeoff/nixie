@@ -195,6 +195,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
     key: THREADS_SERVICE,
     owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, deliveryRules, notice)),
+    access: 'handlers',
     check: (uses) => findUsesIssue(uses, options.operationsFor),
     start: (uses, context) => {
       const attached = uses.map((installed) => ({

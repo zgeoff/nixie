@@ -53,7 +53,7 @@ async function setupTest() {
 
   const inThread = (threadID: string) =>
     testHost.host.capability(assistant, [...reach], {
-      cause: [{ type: 'agent.thread', id: threadID }],
+      cause: [{ type: 'threads.thread', id: threadID }],
     });
 
   return {
@@ -68,8 +68,8 @@ async function setupTest() {
     conversationThenTask: (taskID: string) =>
       testHost.host.capability(assistant, [...reach], {
         cause: [
-          { type: 'agent.thread', id: 'conversation' },
-          { type: 'agent.thread', id: `tasks/${taskID}` },
+          { type: 'threads.thread', id: 'conversation' },
+          { type: 'threads.thread', id: `tasks/${taskID}` },
         ],
       }),
     writeRun: async (path: string, text: string, taskID?: string) => {

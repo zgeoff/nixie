@@ -2,7 +2,16 @@ export { LOOP_KINDS, LOOP_THREAD_TYPE, SILENT_END_TOOL } from './constants.ts';
 export { inactiveModelLoop } from './inactive-model-loop.ts';
 export { modelLoop } from './model-loop.ts';
 export { agent } from './service/agent.ts';
-export type { AgentOperations, AgentOptions, AgentService, AgentSurface } from './service/agent.ts';
+export type { CopyLimits } from './copies/types.ts';
+
+export type {
+  AgentOperations,
+  AgentOptions,
+  AgentService,
+  AgentSurface,
+  ChosenModel,
+} from './service/agent.ts';
+
 export { modelThreads } from './service/model-threads.ts';
 
 export type {

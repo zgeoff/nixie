@@ -26,6 +26,10 @@ export function search(options: Omit<SearchOptions, 'owners'>): Service<typeof S
   return {
     key: SEARCH_SERVICE,
     owner: kit.feature({ operations: {} }),
+    access: {
+      read: (tx) => ({ derived: tx.derived }),
+      write: (tx) => ({ derived: tx.derived, afterCommit: tx.afterCommit }),
+    },
     inMemory: (uses) => {
       const named = uses.flatMap((installed) => readSearched(installed));
 

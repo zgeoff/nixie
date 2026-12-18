@@ -1,4 +1,4 @@
-import type { ModelProvider } from '@heynixie/agent';
+import type { Harness, SendOut } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
 import type { ProviderProfile } from '@heynixie/model-provider';
@@ -14,7 +14,10 @@ import { systemIDs } from './system-ids.ts';
 // chooses another, and how a profile becomes a provider.
 export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+  readonly makeProvider: Harness<ProviderProfile>;
+
+  // Sends with a profile's credential on the request. Left out, the harness has a way of its own.
+  readonly sendFor?: (profile: ProviderProfile) => SendOut;
 }
 
 export interface NixieFeatureOptions extends Omit<
@@ -50,7 +53,11 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
     model:
       options.model === null
         ? null
-        : { readRole: modelChoice.readRole, makeProvider: options.model.makeProvider },
+        : {
+            readRole: modelChoice.readRole,
+            makeProvider: options.model.makeProvider,
+            sendFor: options.model.sendFor ?? refuseSends,
+          },
     prices: { priceAnswer: modelChoice.priceAnswer, hasPrices: modelChoice.hasPrices },
   });
 
@@ -85,4 +92,8 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
     modelChoice,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };
+}
+
+function refuseSends(): SendOut {
+  return () => Promise.reject(new Error('this model has no credential of its own to send with'));
 }

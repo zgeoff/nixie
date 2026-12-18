@@ -1,4 +1,5 @@
 import type { ContextSource, Thread, ToolSurface, ToolSurfaceFor } from '@heynixie/agent';
+import type { Files } from '@heynixie/files';
 import type { JsonObject, WorkerContext } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
@@ -23,6 +24,9 @@ export interface LoopRuntime {
   readonly toolsFor?: (useKey: string) => ToolSurface;
   readonly timeZone: string;
   readonly ownerName: string;
+
+  // Where copies of model requests are kept, or left out when nixie keeps none.
+  readonly copies?: Files;
 
   // The abort of each thread's running request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;

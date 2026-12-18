@@ -273,6 +273,62 @@ test('it ends a read for good when the provider no longer accepts the account', 
   });
 });
 
+test('it renews the live token once the site has refused one that is no longer new', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://mail.test/inbox', () => new Response('', { status: 401 }));
+
+  await ctx.capability().act('mail.read', { account });
+
+  ctx.clock.advance(6 * 60_000);
+
+  await ctx.capability().act('mail.read', { account });
+  await ctx.capability().act('mail.read', { account });
+
+  const urls = ctx.sent.map((request) => request.url);
+
+  expect(urls.filter((url) => url === 'https://accounts.test/token')).toHaveLength(2);
+});
+
+test('it reads a busy provider as no word on the account, whatever code it answers', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({ error: 'invalid_grant' }, { status: 429 }),
+  );
+
+  const use: SecretUse = {
+    ref: account,
+    source: { read: () => Promise.resolve({ kind: 'missing' }) },
+    binding: {
+      origins: ['https://mail.test'],
+      methods: ['GET'],
+      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    },
+    grant: {
+      tokenURL: 'https://accounts.test/token',
+      origins: ['https://accounts.test'],
+      clientID: 'nixie-garden',
+      slot: {
+        read: () =>
+          Promise.resolve({ kind: 'present', value: 'refresh-1', version: 1, isUnsure: false }),
+        write: () => Promise.resolve('saved'),
+        mark: () => Promise.resolve(true),
+      },
+    },
+  };
+
+  const fetched = ctx.door
+    .forFeature({ feature: 'mail', type: 'grant' })
+    .fetch(use, 'https://mail.test/inbox');
+
+  await Promise.allSettled([fetched]);
+
+  expect(fetched).rejects.toThrow('the account service did not renew the sign-in');
+});
+
 test('it sends nothing for a request that was about to leave when the account is disconnected', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();

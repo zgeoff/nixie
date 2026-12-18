@@ -178,7 +178,7 @@ export function secrets(options: SecretsOptions): SecretsService {
     tellers.set(prefix, async (ref, signal) => {
       await known;
 
-      return use.options.grant === undefined
+      return use.options.grant?.revokeURL === undefined
         ? 'none'
         : uses.revoke(toUse(ref, use.options), stored.lastSource(ref, access.read), signal);
     });

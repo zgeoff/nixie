@@ -1,8 +1,16 @@
-import type { ContextSource, ThreadMessage, ToolHolder, ToolSurfaceFor } from '@heynixie/agent';
+import type {
+  ContextSource,
+  Harness,
+  SendOut,
+  ThreadMessage,
+  ToolHolder,
+  ToolSurfaceFor,
+} from '@heynixie/agent';
 import type { Service, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
+import type { CopyLimits } from '../copies/types.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
 import type { LoopModel, LoopOperations, WriteUpdate } from '../types.ts';
@@ -21,9 +29,24 @@ export interface AgentSurface {
   readonly wordMessage: (message: Message, threadID: string) => Promise<ThreadMessage>;
 }
 
-export interface AgentOptions {
+// What one request goes out on.
+export interface ChosenModel<Profile> {
+  readonly profile: Profile;
+  readonly contextWindow: number;
+
+  // Sends with the profile's credential on the request.
+  readonly send: SendOut;
+
+  // Asked in the transaction that records a request's start. false sends nothing yet, so no request
+  // goes to a model that was replaced since.
+  readonly isCurrent?: LoopModel['isCurrent'];
+}
+
+export interface AgentOptions<Profile> {
+  readonly harness: Harness<Profile>;
+
   // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until the user sets one up.
-  readonly models: (feature: string) => Promise<LoopModel | null>;
+  readonly models: (feature: string) => Promise<ChosenModel<Profile> | null>;
   readonly surface: AgentSurface;
 
   // Words for the start of a turn, such as the memories that match what was asked.
@@ -31,6 +54,9 @@ export interface AgentOptions {
   readonly timeZone: string;
   readonly ownerName: string;
   readonly onUpdate?: WriteUpdate;
+
+  // Keeps a copy of each model request as it leaves, this long. Left out, nixie keeps none.
+  readonly copies?: CopyLimits;
 }
 
 type AgentOwner = ReturnType<typeof buildLoopFeature>['feature'];
@@ -43,14 +69,15 @@ export type AgentOperations = LoopOperations;
 
 // The agent: the model loop as a service. It runs no worker of its own. A feature's runner, which the
 // threads service steps, calls it for each step.
-export function agent(options: AgentOptions): AgentService {
+export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
 
-  const loop = buildLoopFeature(active, () => []);
+  const loop = buildLoopFeature(active, () => [], options.copies ?? null);
 
   return {
     key: AGENT_SERVICE,
     owner: loop.feature,
+    access: 'handlers',
     start: (uses, context) => {
       const attached = uses.flatMap((installed) => {
         const use: object = installed.use;
@@ -66,6 +93,7 @@ export function agent(options: AgentOptions): AgentService {
         timeZone: options.timeZone,
         ownerName: options.ownerName,
         active,
+        ...(loop.copies === undefined ? {} : { copies: loop.copies }),
       };
 
       const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
@@ -92,7 +120,11 @@ export function agent(options: AgentOptions): AgentService {
               ...runtime,
               tools: options.surface.tools,
               toolsFor: (useKey) => options.surface.tools(holdTools(step, useKey)),
-              modelFor: () => options.models(runs.binding.feature),
+              modelFor: async () => {
+                const chosen = await options.models(runs.binding.feature);
+
+                return chosen === null ? null : toLoopModel(options.harness, chosen);
+              },
             },
             buildStepThread(step, runs.options, {
               system,
@@ -117,4 +149,26 @@ export function agent(options: AgentOptions): AgentService {
       };
     },
   };
+}
+
+function toLoopModel<Profile>(harness: Harness<Profile>, chosen: ChosenModel<Profile>): LoopModel {
+  return {
+    provider: harness(chosen.profile, chosen.send),
+    contextWindow: chosen.contextWindow,
+    ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
+    copying: (onBody) =>
+      harness(chosen.profile, async (url, init) => {
+        const body = await readBody(init);
+
+        await onBody(body);
+
+        return chosen.send(url, init);
+      }),
+  };
+}
+
+async function readBody(init: RequestInit): Promise<Uint8Array> {
+  const bytes = await new Response(init.body ?? null).arrayBuffer();
+
+  return new Uint8Array(bytes);
 }

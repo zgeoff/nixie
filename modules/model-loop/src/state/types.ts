@@ -22,6 +22,17 @@ export interface LoopTables {
     clear_json: string;
     erased: number;
   };
+
+  readonly loop_copies: {
+    copy_id: string;
+    event_id: string;
+    thread_id: string;
+    turn_id: string;
+    request_id: string;
+    file_id: string;
+    bytes: number;
+    at_ms: number;
+  };
 }
 
 interface RecordBase {

@@ -1,7 +1,13 @@
 import type { AgentRuntime } from '@heynixie/agent';
+import { fileStore } from '@heynixie/files';
+import type { Files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, WiredRead, WiredTx, Worker, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { buildCopiesProjection } from './copies/build-copies-projection.ts';
+import { createCopiesTable } from './copies/create-copies-table.ts';
+import { runCopiesCleanUp } from './copies/run-copies-clean-up.ts';
+import type { CopyLimits } from './copies/types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
@@ -14,7 +20,12 @@ import type { LoopScope, ModelLoop } from './types.ts';
 
 export type LoopWorkers = (kit: ReturnType<typeof defineLoopKit>) => readonly Worker<LoopScope>[];
 
+const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
+
 export interface BuiltLoop extends ModelLoop {
+  // Where copies of model requests are kept, when the plan turned them on.
+  readonly copies?: Files;
+
   // Runs work as the loop inside another feature's transaction, so a step keeps the transcript with
   // everything else it keeps.
   readonly runPort: <T>(wired: WiredTx, work: (tx: WriteTx<LoopScope>) => Promise<T>) => Promise<T>;
@@ -29,8 +40,10 @@ export interface BuiltLoop extends ModelLoop {
 export function buildLoopFeature(
   active: ReadonlyMap<string, AbortController>,
   workers: LoopWorkers,
+  copies: CopyLimits | null = null,
 ): BuiltLoop {
-  const kit = defineLoopKit();
+  const files = copies === null ? null : fileStore();
+  const kit = defineLoopKit(files);
 
   const runtime: AgentRuntime = {
     wake: kit.port(writeWake),
@@ -66,10 +79,23 @@ export function buildLoopFeature(
         'loop.interrupt': buildInterrupt(kit, active),
         'loop.transcript': buildReadTranscript(kit),
       },
-      projections: [buildRecordsProjection(kit)],
-      workers: workers(kit),
+      projections: [buildRecordsProjection(kit), buildCopiesProjection(kit)],
+      workers: [
+        ...workers(kit),
+        ...(copies === null
+          ? []
+          : [
+              kit.worker({
+                name: 'copies',
+                everyMs: CLEAN_UP_EVERY_MS,
+                runsWhileHeld: true,
+                work: (context) => runCopiesCleanUp(context, copies),
+              }),
+            ]),
+      ],
     }),
     runtime,
+    ...(files === null ? {} : { copies: files }),
     runPort: async (wired, work) => {
       const kept: { value: Awaited<ReturnType<typeof work>> }[] = [];
 
@@ -87,10 +113,14 @@ export function buildLoopFeature(
   };
 }
 
-function defineLoopKit() {
+function defineLoopKit(files: ReturnType<typeof fileStore> | null) {
   return defineFeature<LoopTables>()({
     name: 'loop',
-    subjects: { thread: { shortIDPrefix: 'l' } },
-    migrations: [{ name: 'create-records', up: createLoopTables }],
+    subjects: { thread: { shortIDPrefix: 'l' }, request: {} },
+    migrations: [
+      { name: 'create-records', up: createLoopTables },
+      { name: 'create-copies', up: createCopiesTable },
+    ],
+    uses: files === null ? {} : { files },
   });
 }

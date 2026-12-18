@@ -42,11 +42,19 @@ export function buildReadTranscript(kit: FeatureKit<LoopScope>) {
 
       const hidden = collectPrivateRecords(all);
 
+      const copies = await tx.db
+        .selectFrom('loop_copies')
+        .select(['request_id as requestID', 'file_id as fileID'])
+        .where('thread_id', '=', input.threadID)
+        .orderBy('at_ms')
+        .execute();
+
       return done(
         records.map((record) => {
           const opened = hidden.has(record.eventID) ? undefined : payloads.get(record.eventID);
+          const entry = toEntry(record, opened);
 
-          return toEntry(record, opened);
+          return record.kind === 'request-started' ? addCopies(entry, record, copies) : entry;
         }),
       );
     },
@@ -64,4 +72,22 @@ function toEntry(record: LoopRecord, opened: Opened | undefined): TranscriptEntr
     detail,
     text: opened?.kind === 'present' ? JSON.stringify(opened.payload) : null,
   };
+}
+
+interface CopyOfRequest {
+  readonly requestID: string;
+  readonly fileID: string;
+}
+
+// The files that hold what left for the model, when nixie keeps copies. files.open opens one.
+function addCopies(
+  entry: TranscriptEntry,
+  record: Pick<CopyOfRequest, 'requestID'>,
+  copies: readonly CopyOfRequest[],
+): TranscriptEntry {
+  const sent = copies.filter((copy) => copy.requestID === record.requestID);
+
+  return sent.length === 0
+    ? entry
+    : { ...entry, detail: { ...entry.detail, copies: sent.map((copy) => copy.fileID) } };
 }

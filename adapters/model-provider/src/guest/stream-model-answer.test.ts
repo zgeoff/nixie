@@ -272,8 +272,8 @@ test("it sends a ChatGPT plan request as plain JSON to the gateway's responses p
     signature,
     last: events.at(-1),
   }).toMatchObject({
-    url: 'https://model.test/v1/responses',
-    accountHeader: undefined,
+    url: 'https://model.test/v1/codex/responses',
+    accountHeader: 'acct-garden-1',
     encoding: undefined,
     body: { store: false },
     claims: {

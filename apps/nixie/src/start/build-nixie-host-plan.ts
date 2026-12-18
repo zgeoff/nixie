@@ -1,7 +1,7 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
-import type { WriteUpdate } from '@heynixie/model-loop';
+import type { CopyLimits, WriteUpdate } from '@heynixie/model-loop';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
@@ -34,6 +34,9 @@ export interface NixieHostDeps {
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
+
+  // How long copies of model requests stay. Left out, nixie keeps none. They need the files service.
+  readonly copies?: CopyLimits;
 
   // Polls each thread from the loop, as before the threads service. Only a comparison sets it.
   readonly isPolled?: true;
@@ -84,6 +87,7 @@ export function buildNixieHostPlan(
     ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
     codeRunner: deps.code ?? null,
     clock: deps.clock,
+    ...(deps.copies === undefined ? {} : { copies: deps.copies }),
     ...(deps.isPolled === undefined ? {} : { isPolled: deps.isPolled }),
     ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });

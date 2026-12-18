@@ -102,6 +102,10 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
           throw error;
         }
 
+        if (reply.status === 401) {
+          renewals.dropRefused(key);
+        }
+
         return endWithBody(reply, request);
       },
 
@@ -157,17 +161,18 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
 
       revoke: async (use, last, signal) => {
         const grant = use.grant;
+        const revokeURL = grant?.revokeURL;
 
         const read = await last.read(signal);
 
-        if (grant === undefined || read.kind === 'missing') {
+        if (grant === undefined || revokeURL === undefined || read.kind === 'missing') {
           return 'refused';
         }
 
         plan.scrub.add(read.value);
 
         const reply = await sendGrant(plan, grant, {
-          url: grant.revokeURL,
+          url: revokeURL,
           token: { token: read.value },
           signal,
         }).catch(() => null);

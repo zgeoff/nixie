@@ -7,7 +7,10 @@ import type {
 } from '@heynixie/agent';
 import invariant from 'tiny-invariant';
 import { LOOP_KINDS } from '../constants.ts';
+import { writeRequestCopy } from '../copies/write-request-copy.ts';
+import type { CopiedRequest } from '../copies/write-request-copy.ts';
 import type { RequestPurpose } from '../state/types.ts';
+import type { LoopModel } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { sendUpdate } from './send-update.ts';
 import type { StepRun } from './types.ts';
@@ -87,7 +90,7 @@ export async function runModelRequest(
 
   try {
     const ended = await readStream(run, {
-      provider: model.provider,
+      provider: makeProvider(run, model, { turnID, requestID }),
       turnID,
       purpose: start.purpose,
       request,
@@ -174,6 +177,23 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
       usage: null,
     };
   }
+}
+
+// A copy that can't be kept never holds up the request.
+function makeProvider(
+  run: StepRun,
+  model: LoopModel,
+  sent: Omit<CopiedRequest, 'body'>,
+): ModelProvider {
+  const files = run.runtime.copies;
+
+  return files === undefined || model.copying === undefined
+    ? model.provider
+    : model.copying(async (body) => {
+        const copied = writeRequestCopy(run, files, { ...sent, body });
+
+        await Promise.allSettled([copied]);
+      });
 }
 
 interface RequestEnd {

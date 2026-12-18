@@ -507,14 +507,9 @@ export interface ModelTakes {
   readonly canLoadTools: boolean;
 }
 
-export type HarnessCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+// Sends one request out with the profile's credential on it, and gives back the answer. It is the
+// only way out that a harness has, and the harness never sees the credential.
+export type SendOut = (url: string, init: RequestInit) => Promise<Response>;
 
-// One adapter per harness; model APIs are settings of a harness.
-export interface Harness<Profile> {
-  readonly provider: (profile: Profile) => ModelProvider;
-
-  // What the profile's model can take, so nothing offers it more.
-  readonly takes: (profile: Profile) => ModelTakes;
-  readonly check: () => Promise<HarnessCheck>;
-  readonly stop: () => Promise<void>;
-}
+// One adapter per harness. A model API is a setting of the harness, so the profile is its own.
+export type Harness<Profile> = (profile: Profile, send: SendOut) => ModelProvider;

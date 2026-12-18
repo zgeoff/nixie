@@ -1,4 +1,11 @@
-import type { ContextSource, IdleWake, ModelProvider, Thread } from '@heynixie/agent';
+import type {
+  ContextSource,
+  Harness,
+  IdleWake,
+  ModelProvider,
+  SendOut,
+  Thread,
+} from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
@@ -14,7 +21,7 @@ import type {
 import { MEMORY_ASSISTANT_REACH, makeMemoryContext, memory } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
 import { agent, formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { WriteUpdate } from '@heynixie/model-loop';
+import type { CopyLimits, WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { skills } from '@heynixie/skills';
@@ -47,7 +54,10 @@ import { readRoleModel } from './read-role-model.ts';
 // a provider built for that profile.
 interface NixieModelSource {
   readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+  readonly makeProvider: Harness<ProviderProfile>;
+
+  // Sends with the profile's credential on the request.
+  readonly sendFor: (profile: ProviderProfile) => SendOut;
 }
 
 export interface NixieAssistantOptions {
@@ -56,6 +66,9 @@ export interface NixieAssistantOptions {
 
   // The owner's configured name, or null when none is set.
   readonly ownerName: string | null;
+
+  // How long copies of model requests stay. Left out, nixie keeps none.
+  readonly copies?: CopyLimits;
 
   // null runs no turn, for install, import and a host with no model; the transcript stays readable.
   readonly model: NixieModelSource | null;
@@ -293,7 +306,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       : readRoleModel({
           readRole: (wired) => source.readRole(wired, role),
           runRead: (work) => readBinding(binding).runRead(work),
-          makeProvider: source.makeProvider,
+          sendFor: source.sendFor,
         });
 
   const context: ContextSource[] = [
@@ -316,6 +329,8 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   // Both services, and the operations each kind of thread may do at most.
   const buildThreading = () => ({
     agent: agent({
+      harness: source?.makeProvider ?? refuseModel,
+      ...(options.copies === undefined ? {} : { copies: options.copies }),
       ...reading,
       models: (feature) => {
         const role = feature === 'tasks' ? 'task' : 'conversation';
@@ -342,10 +357,18 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       ? inactiveModelLoop()
       : modelLoop({
           ...reading,
-          modelFor: (asking) => {
+          modelFor: async (asking) => {
             const role = asking.threadID === CONVERSATION_THREAD_ID ? 'conversation' : 'task';
 
-            return readModel(role);
+            const chosen = await readModel(role);
+
+            return chosen === null
+              ? null
+              : {
+                  provider: source.makeProvider(chosen.profile, chosen.send),
+                  contextWindow: chosen.contextWindow,
+                  ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
+                };
           },
           threads: [buildAssistantThread(inbox, capability, options, renderConversation)],
           pools: [tasked.pool],
@@ -423,6 +446,11 @@ function readBinding(binding: AssistantBinding | null): AssistantBinding {
   invariant(binding !== null, 'the assistant was used before the host bound it');
 
   return binding;
+}
+
+// With no model every turn waits, so nothing asks for one.
+function refuseModel(): ModelProvider {
+  throw new Error('this host runs no model');
 }
 
 function buildAssistantThread(
