@@ -13,7 +13,12 @@ export function collectFileFields(
   schema: unknown,
   value: unknown,
   path: FileField['path'] = [],
+  root: unknown = schema,
 ): readonly FileField[] {
+  if (isRecord(schema) && typeof schema['$ref'] === 'string') {
+    return collectFileFields(getTarget(root, schema['$ref']), value, path, root);
+  }
+
   if (!isRecord(schema) || value === undefined || value === null) {
     return [];
   }
@@ -29,11 +34,18 @@ export function collectFileFields(
   // A value of one branch can match the fields of another, and then names its file twice.
   const inBranches = new Map(
     branches
-      .flatMap((branch) => collectFileFields(branch, value, path))
+      .flatMap((branch) => collectFileFields(branch, value, path, root))
       .map((found) => [JSON.stringify(found.path), found]),
   );
 
-  return [...inBranches.values(), ...collectChildren(schema, value, path)];
+  return [...inBranches.values(), ...collectChildren(schema, value, path, root)];
+}
+
+// Where a schema that holds itself points: the whole of it, or one of its named parts.
+function getTarget(root: unknown, ref: string): unknown {
+  const parts = isRecord(root) && isRecord(root['$defs']) ? root['$defs'] : {};
+
+  return ref === '#' ? root : parts[ref.replace('#/$defs/', '')];
 }
 
 function toFileField(
@@ -59,10 +71,15 @@ function collectChildren(
   schema: Readonly<Record<string, unknown>>,
   value: unknown,
   path: FileField['path'],
+  root: unknown,
 ): readonly FileField[] {
   if (Array.isArray(value)) {
+    const places: readonly unknown[] = Array.isArray(schema['prefixItems'])
+      ? schema['prefixItems']
+      : [];
+
     return value.flatMap((item: unknown, index) =>
-      collectFileFields(schema['items'], item, [...path, index]),
+      collectFileFields(places[index] ?? schema['items'], item, [...path, index], root),
     );
   }
 
@@ -73,6 +90,11 @@ function collectChildren(
   const properties = isRecord(schema['properties']) ? schema['properties'] : {};
 
   return Object.entries(value).flatMap(([name, child]) =>
-    collectFileFields(properties[name] ?? schema['additionalProperties'], child, [...path, name]),
+    collectFileFields(
+      properties[name] ?? schema['additionalProperties'],
+      child,
+      [...path, name],
+      root,
+    ),
   );
 }

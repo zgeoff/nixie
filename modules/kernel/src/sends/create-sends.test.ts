@@ -127,6 +127,7 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      inputChecks: [],
       operations,
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
       signal: stopping.signal,

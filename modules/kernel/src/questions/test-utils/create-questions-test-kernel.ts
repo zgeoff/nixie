@@ -236,6 +236,7 @@ function startKernel(
         reason: { text: 'the questions tests ask no policy', credits: [] },
       }),
     policyTimeoutMs: 1000,
+    inputChecks: [],
     operations: new Map(),
     outbox: { get: () => outbox },
     signal: new AbortController().signal,

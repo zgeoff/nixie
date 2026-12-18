@@ -212,10 +212,28 @@ export function files(options: FilesOptions): FilesService {
 
       return kept === null ? { kind: 'missing' } : readContents(kept);
     },
-    readIssues: async (tx, schema, input) => {
+  };
+
+  // By each operation's input, which never changes while nixie runs.
+  const marked = new WeakMap<z.ZodType, unknown>();
+
+  const readMarkedSchema = (schema: z.ZodType): unknown => {
+    const known = marked.get(schema) ?? z.toJSONSchema(schema, { unrepresentable: 'any' });
+
+    marked.set(schema, known);
+
+    return known;
+  };
+
+  return {
+    key: FILES_SERVICE,
+
+    // Holds each field.file() of any input to its types and size, and to what the asker may open.
+    checkInput: async (input) => {
+      const tx = input.tx;
       const issues: InvalidInput[] = [];
 
-      for (const found of collectFileFields(toMarkedSchema(schema), input)) {
+      for (const found of collectFileFields(readMarkedSchema(input.schema), input.value)) {
         const held = heldFiles.get(found.fileID);
 
         const kept = await readForAsker(tx.wired, found.fileID, tx);
@@ -234,10 +252,6 @@ export function files(options: FilesOptions): FilesService {
 
       return issues;
     },
-  };
-
-  return {
-    key: FILES_SERVICE,
     owner: kit.feature({
       operations: {
         'files.upload': kit.operation(
@@ -331,8 +345,4 @@ export function files(options: FilesOptions): FilesService {
       };
     },
   };
-}
-
-function toMarkedSchema(schema: z.ZodType): unknown {
-  return z.toJSONSchema(schema, { unrepresentable: 'any' });
 }

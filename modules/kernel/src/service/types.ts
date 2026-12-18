@@ -1,8 +1,20 @@
+import type { z } from 'zod';
 import type { MemoryProjection } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
 import type { GrantCapability } from '../host/types.ts';
 import type { Worker } from '../host/workers/types.ts';
-import type { AnyFeature, AnyScope, Clock, KitBinding, ReadTx, Scope, WriteTx } from '../types.ts';
+import type {
+  ActionOrigin,
+  AnyFeature,
+  AnyScope,
+  Clock,
+  InvalidInput,
+  KitBinding,
+  ReadTx,
+  Scope,
+  WiredRead,
+  WriteTx,
+} from '../types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Services: core packages a distribution turns on, which a feature uses through a helper the
@@ -67,6 +79,13 @@ export interface ServiceContext {
   readonly capability: GrantCapability;
 }
 
+// An action's input as it stands before the operation's own check.
+export interface InputToCheck {
+  readonly schema: z.ZodType;
+  readonly value: unknown;
+  readonly tx: { readonly wired: WiredRead; readonly action: ActionOrigin };
+}
+
 // Owner types the operations a service declares of its own, so a host offers them as it does a
 // feature's.
 export interface Service<Key extends string = string, Owner extends AnyFeature = AnyFeature> {
@@ -81,6 +100,10 @@ export interface Service<Key extends string = string, Owner extends AnyFeature =
 
   // Why the service refuses these uses, or null. Runs before anything migrates.
   readonly check?: (uses: readonly InstalledUse[]) => string | null;
+
+  // What is wrong with an input of any installed operation, such as a file over its field's limit. Asked
+  // before the operation's own check, and again when an approval changes the input.
+  readonly checkInput?: (input: InputToCheck) => Promise<readonly InvalidInput[]>;
 
   // Projections over the using features' own events, which the log replays as it opens and feeds each
   // committed change, such as a search index. Runs before start and must do no work that can fail.

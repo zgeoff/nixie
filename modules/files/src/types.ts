@@ -1,13 +1,4 @@
-import type {
-  ActionOrigin,
-  CheckTx,
-  InvalidInput,
-  ReadTx,
-  Scope,
-  SubjectRef,
-  WiredTx,
-} from '@heynixie/kernel';
-import type { z } from 'zod';
+import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredTx } from '@heynixie/kernel';
 
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
 // removing what isn't there is fine, because each runs again after a crash. Nothing asks it for a list.
@@ -74,13 +65,6 @@ export interface Files {
     context: FileReader<S>,
     fileID: string,
   ) => Promise<FileRead>;
-
-  // Holds each field.file() of an input to its types and size, for an operation's check.
-  readonly readIssues: <S extends Scope>(
-    tx: CheckTx<S>,
-    schema: z.ZodType,
-    input: unknown,
-  ) => Promise<readonly InvalidInput[]>;
 }
 
 // Hands files on with a message, in the transaction that delivers it.

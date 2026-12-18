@@ -250,6 +250,7 @@ async function runStart<
     scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
+    inputChecks: (plan.services ?? []).flatMap((service) => service.checkInput ?? []),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
     wired,

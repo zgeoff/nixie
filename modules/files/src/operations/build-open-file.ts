@@ -6,7 +6,8 @@ import type { OpenRules } from '../state/probe-can-open.ts';
 import { readKeptFile } from '../state/read-kept-file.ts';
 import type { FilesScope } from '../types.ts';
 
-const openInput = z.object({ file: field.file() });
+// An ID and no file field, so a file that is gone gets this operation's own answer.
+const openInput = z.object({ file: field.id('files.file') });
 const openOutput = z.object({ name: z.string(), mediaType: z.string(), bytes: z.int() });
 const openRefusal = z.object({ kind: z.literal('no-file') });
 

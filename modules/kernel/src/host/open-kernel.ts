@@ -39,6 +39,7 @@ export interface KernelOpening {
   readonly scrubText: (text: string) => string;
   readonly outbox: Deferred<Outbox>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly inputChecks: KernelContext['inputChecks'];
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wired: WiredRegistry;
@@ -85,6 +86,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
     operations,
+    inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     signal: opening.signal,
     grants: createCauseGrants(),

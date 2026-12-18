@@ -13,6 +13,8 @@ const WRITES: Impact = {
 const paintInput = z.object({ subject: z.string() });
 const pictured = z.object({ picture: field.file({ isShown: true }) });
 const lookInput = z.object({ file: field.file({ types: ['image/*'], maxBytes: 64 }) });
+const hung = z.object({ file: field.file({ types: ['image/*'], maxBytes: 64 }) });
+const hangInput = z.object({ pictures: z.array(hung) });
 const lookOutput = z.object({ name: z.string(), starts: z.string() });
 const gone = z.object({ kind: z.literal('gone') });
 const parcel = z.object({ staged: z.string() });
@@ -104,12 +106,28 @@ export function buildShed(options: ShedOptions = {}) {
           },
         },
       }),
+
+      // Its author says nothing about checking the files.
+      'shed.hang': kit.operation({
+        description: 'Hangs pictures on the wall.',
+        input: hangInput,
+        output: z.int(),
+        impact: () => WRITES,
+        describe: (input) => ({
+          sentence: 'Hang pictures',
+          fields: input.pictures.map((picture, index) => ({
+            label: `Picture ${String(index + 1)}`,
+            value: picture.file,
+            edit: { path: ['pictures', index, 'file'], kind: 'text' as const },
+          })),
+        }),
+        apply: (_tx, input) => Promise.resolve(done(input.pictures.length)),
+      }),
       'shed.look': kit.operation({
         description: 'Looks at a picture.',
         input: lookInput,
         output: lookOutput,
         refusal: gone,
-        check: (input, tx) => files.readIssues(tx, lookInput, input),
         impact: () => ({ ...WRITES, changesData: false }),
         describe: (input) => ({
           sentence: 'Look at a picture',

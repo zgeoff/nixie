@@ -42,8 +42,8 @@ export const field = {
   outsideText: () => z.string().meta({ meaning: 'outside-text' }),
 
   // A stored file, held by its ID and never by its bytes. isShown marks a picture the model sees at
-  // once; it gets any other file's ID, name, type and size. The types and size bind an input when the
-  // operation's check asks the files service.
+  // once; it gets any other file's ID, name, type and size. The files service holds
+  // every input to the types and the size.
   file: (rule: FileRule = {}) =>
     z.string().meta({
       meaning: 'file',

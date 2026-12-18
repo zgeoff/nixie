@@ -36,8 +36,9 @@ export async function runCheck(
   request: CheckRequest,
 ): Promise<Checked | null> {
   const installed = request.installed;
+  const inputChecks = deps.context.inputChecks;
 
-  if (installed.operation.check === undefined) {
+  if (installed.operation.check === undefined && inputChecks.length === 0) {
     return null;
   }
 
@@ -57,11 +58,22 @@ export async function runCheck(
     ),
   );
 
+  const action = { actor: request.actor, cause: request.cause };
+
   try {
-    const found = await installed.operation.check(request.value, {
-      ...ftx,
-      action: { actor: request.actor, cause: request.cause },
-    });
+    for (const checkInput of inputChecks) {
+      const issues = await checkInput({
+        schema: installed.operation.input,
+        value: request.value,
+        tx: { wired: ftx.wired, action },
+      });
+
+      if (issues.length > 0) {
+        return toInvalid(issues);
+      }
+    }
+
+    const found = await installed.operation.check?.(request.value, { ...ftx, action });
 
     if (found === undefined) {
       return null;

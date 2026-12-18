@@ -57,6 +57,7 @@ import type {
   ReadTx,
   Ruling,
   SendID,
+  Service,
   UnknownSendChoice,
   WiredRead,
   WiredTx,
@@ -196,6 +197,9 @@ export interface KernelContext {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
+
+  // What the services ask of every input, before the operation's own check.
+  readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
   readonly outbox: Deferred<Outbox>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;

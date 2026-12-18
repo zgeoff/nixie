@@ -118,6 +118,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     'purse.forget': ['you'],
     'shed.paint': ['you', 'desk'],
     'shed.look': ['you', 'desk'],
+    'shed.hang': ['you'],
     'shed.order': ['you'],
     'yard.fetch': ['you', 'desk'],
     'yard.forget': ['you'],

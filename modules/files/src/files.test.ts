@@ -79,6 +79,19 @@ async function setupTest() {
     asks,
     moments,
     paint,
+    writeFile: async (mediaType: string, byteCount: number) => {
+      const staged = await current.parts.shed.files.stage({
+        name: 'a file',
+        mediaType,
+        bytes: new Uint8Array(byteCount),
+      });
+
+      const kept = await running.host.host.writePorts((wired) =>
+        current.parts.shed.files.keep(wired, staged, { copies: [] }),
+      );
+
+      return kept.id;
+    },
     stagePicture: () =>
       current.parts.shed.files.stage({ name: 'bean.png', mediaType: 'image/png', bytes: PNG }),
     keep: (wired: WiredTx, staged: StagedFile) =>
@@ -87,6 +100,20 @@ async function setupTest() {
     assistant,
     inThread,
     actAs,
+    readQuestion: async (actionID: string) => {
+      const listed = await running.host.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', 'the questions read');
+
+      const question = listed.value.find((entry) => entry.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the card was drawn');
+
+      return {
+        questionID: question.id,
+        seenDescriptionVersion: question.description.version,
+      };
+    },
     useOwnStore: () => {
       place.storage = createStoreStorage(running.host.store);
     },
@@ -174,6 +201,58 @@ test('it refuses a thread that only learned the ID, before anyone is asked', asy
   expect(looked).toStrictEqual({
     kind: 'invalid',
     issues: [{ path: ['file'], message: 'no file you can open has this ID' }],
+  });
+});
+
+test('it holds a file inside a list to its field, for an operation that checks nothing', async () => {
+  const ctx = await setupTest();
+
+  const stored = [
+    await ctx.writeFile('image/png', 64),
+    await ctx.writeFile('image/png', 65),
+    await ctx.writeFile('text/plain', 8),
+  ];
+
+  const hung = await ctx.actAs(ctx.user, [], 'shed.hang', {
+    pictures: stored.map((file) => ({ file })),
+  });
+
+  expect(hung).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      { path: ['pictures', 1, 'file'], message: 'the file is 65 bytes, over the limit of 64' },
+      { path: ['pictures', 2, 'file'], message: 'the file is text/plain; give image/*' },
+    ],
+  });
+});
+
+test('it holds a file that you put in as you approve to the same limit, and runs nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('shed.hang');
+
+  const small = await ctx.writeFile('image/png', 8);
+  const large = await ctx.writeFile('image/png', 65);
+  const asked = await ctx.actAs(ctx.user, [], 'shed.hang', { pictures: [{ file: small }] });
+
+  invariant(asked.kind === 'asked', `hanging ended ${JSON.stringify(asked)}`);
+
+  const question = await ctx.readQuestion(asked.actionID);
+
+  const answered = await ctx.actAs(ctx.user, [], 'kernel.answer', {
+    ...question,
+    choice: 'approve',
+    edits: [{ path: ['pictures', 0, 'file'], value: large }],
+  });
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'invalid-edit',
+      issues: [
+        { path: ['pictures', 0, 'file'], message: 'the file is 65 bytes, over the limit of 64' },
+      ],
+    },
   });
 });
 
