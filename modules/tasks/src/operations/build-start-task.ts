@@ -11,6 +11,7 @@ import { readConversationHop } from '../messages/read-conversation-hop.ts';
 import type { MessagePorts } from '../messages/write-task-message.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
+import type { TaskRuns } from '../thread/create-task-runs.ts';
 import { toSubjectID } from '../to-subject-id.ts';
 import type { TaskStartedClear, TaskTool, TasksOptions, TasksScope } from '../types.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
@@ -33,6 +34,7 @@ export const startRefusal = z.discriminatedUnion('kind', [
 ]);
 
 export interface StartPorts extends Pick<MessagePorts, 'hopLimit' | 'readLastOwnerMessageAtMs'> {
+  readonly runs: TaskRuns | null;
   readonly taskTools: readonly TaskTool[];
   readonly hasPrices: TasksOptions['hasPrices'];
 }
@@ -142,7 +144,7 @@ export function buildStartTask(
         payload: { name: input.name, brief: input.brief },
       });
 
-      await writeRunOpen(tx, { taskID: task.id, jobID: null });
+      await writeRunOpen(tx, { taskID: task.id, jobID: null }, ports.runs);
 
       return done({
         kind: 'started',

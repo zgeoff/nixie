@@ -26,6 +26,7 @@ export interface ThreadsPorts {
   readonly begin: (wired: WiredTx, feature: string, threadID: string, run: NewRun) => Promise<void>;
   readonly readRun: (wired: WiredRead, threadID: string) => Promise<SubjectRef | null>;
   readonly end: (wired: WiredTx, request: EndRequest) => Promise<void>;
+  readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
   readonly readReach: (wired: WiredRead, threadID: string) => Promise<ThreadReach | null>;
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;

@@ -8,10 +8,10 @@ import { openaiCodexProvider } from '@earendil-works/pi-ai/providers/openai-code
 import { match } from 'ts-pattern';
 import { CREDENTIAL_STAND_IN } from '../constants.ts';
 import type { ProviderProfile, SendRequest } from '../types.ts';
-import { buildPlanRequest } from './build-plan-request.ts';
 import { buildPlanToken } from './build-plan-token.ts';
 import type { PlanLogin } from './build-plan-token.ts';
 import { defineAnthropicModel } from './define-anthropic-model.ts';
+import { toPlanRequest } from './to-plan-request.ts';
 
 // The package reads a plan token through a login module that it imports by a path it builds at run
 // time, which no bundle holds. Registering the flows puts them in the bundle.
@@ -61,7 +61,7 @@ export function createRoute(profile: ProviderProfile, send: SendRequest): Promis
         }),
       )
       .with(['openai-responses', { kind: 'chatgpt_plan' }], ([, login]) =>
-        createChatGPTRoute(profile.baseURL, login, send),
+        createChatGPTRoute(login, send),
       )
       .otherwise(([api, credential]) =>
         Promise.reject(
@@ -76,13 +76,9 @@ function defineOpenAIModel(listed: Model<Api>, baseURL: string): Model<Api> {
 }
 
 // A credential store that holds the stand-in token, which never expires so the package never
-// refreshes it, and a send that delivers each request the way the model gateway's plan route takes
-// it. The package sets no service tier unless asked, and sends store: false.
-async function createChatGPTRoute(
-  baseURL: string,
-  login: PlanLogin,
-  send: SendRequest,
-): Promise<PackageRoute> {
+// refreshes it, and a send that undoes the package's compression, so a kept copy can be read. The
+// package sets no service tier unless asked, and sends store: false.
+async function createChatGPTRoute(login: PlanLogin, send: SendRequest): Promise<PackageRoute> {
   const credentials = new InMemoryCredentialStore();
 
   await credentials.modify('openai-codex', () =>
@@ -97,11 +93,7 @@ async function createChatGPTRoute(
   return {
     provider: openaiCodexProvider(),
     defineModel: defineOpenAIModel,
-    send: (_url, init) => {
-      const plan = buildPlanRequest(baseURL, init);
-
-      return send(plan.url, plan.init);
-    },
+    send: (url, init) => send(url, toPlanRequest(init)),
     credentials,
     transport: 'sse',
   };

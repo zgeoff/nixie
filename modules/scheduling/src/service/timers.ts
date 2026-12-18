@@ -18,6 +18,7 @@ export function timers(options: TimersOptions = {}): Service<typeof TIMERS_SERVI
   return {
     key: TIMERS_SERVICE,
     owner: parts.feature,
+    access: 'handlers',
     check: findRepeatedUse,
     start: (uses) => {
       const releases = uses.map((installed) => {

@@ -1,6 +1,6 @@
 import type { Thread } from '@heynixie/agent';
 import { match } from 'ts-pattern';
-import { LOOP_KINDS, UNKNOWN_RESULT_TEXT } from '../constants.ts';
+import { LOOP_KINDS } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
 import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -13,10 +13,10 @@ import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { Step, TurnStop } from './pick-step.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { readRecheckAtMs } from './read-recheck-at-ms.ts';
-import { runCall } from './run-call.ts';
+import { runCall, runCutCall } from './run-call.ts';
 import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
-import { runInboxRead } from './run-inbox-read.ts';
+import { runInboxRead, runJoin } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { sendUpdate } from './send-update.ts';
@@ -30,6 +30,9 @@ const MAX_STEPS_PER_ROUND = 100;
 
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
+
+// The steps before a request, where a new message may still join the turn.
+const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'context', 'heads-up', 'wait']);
 
 export interface ThreadRoundEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
@@ -63,7 +66,8 @@ export async function runThreadWork(
       hasContext: runtime.context.length > 0,
       hasHeadsUp: thread.hasHeadsUp === true,
       keepsRetrying: thread.keepsRetrying === true,
-      newMessageID: null,
+      newMessageID: thread.inbox === undefined ? null : findNewInput(read.records),
+      actsOnce: runtime.toolsFor !== undefined,
       requestLimit:
         thread.requestLimit === undefined
           ? stepRuntime.settings.maxRequestsPerTurn
@@ -74,9 +78,20 @@ export async function runThreadWork(
 
     const first = pickStep(read.records, facts);
 
+    // A message that came during the turn joins it, so the next request reads it. It waits for the
+    // round's results, because a provider takes nothing between a call and its result.
+    if (JOINED_STEPS.has(first.kind)) {
+      const turn = collectOpenTurn(read.records);
+      const hasJoined = turn === null ? false : await runJoin({ ctx, thread }, turn.turnID);
+
+      if (hasJoined) {
+        continue;
+      }
+    }
+
     // Only a wait in an open turn asks whether a message waits, so idle work reads nothing more.
     const step =
-      first.kind === 'wait' && facts.keepsRetrying && model !== null
+      first.kind === 'wait' && facts.keepsRetrying && model !== null && thread.inbox === undefined
         ? pickStep(read.records, {
             ...facts,
             newMessageID: await readNewestMessageID(ctx, thread, read.records),
@@ -120,6 +135,18 @@ function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRu
         model,
         settings: { ...runtime.settings, contextWindow: model.contextWindow },
       };
+}
+
+// The newest message that joined the turn since its last request, which cuts a wait to retry.
+function findNewInput(records: readonly LoopRecord[]): string | null {
+  const last = records.findLast(
+    (record) =>
+      record.kind === 'request-started' ||
+      record.kind === 'turn-ended' ||
+      (record.kind === 'input' && !record.wake),
+  );
+
+  return last?.kind === 'input' && !last.wake ? last.messageID : null;
 }
 
 const NEW_MESSAGE_PAGE = 100;
@@ -200,22 +227,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 
       return 'continue';
     })
-    .with({ kind: 'end-call' }, async (end) => {
-      await writeLoopEvent(run, LOOP_KINDS.callEnded, {
-        clear: { turnID: end.turnID, callID: end.call.id, outcome: 'unknown' },
-        payload: { text: UNKNOWN_RESULT_TEXT, isError: true },
-      });
-
-      sendUpdate(run.runtime, {
-        kind: 'call-ended',
-        threadID: run.thread.threadID,
-        turnID: end.turnID,
-        name: end.call.name,
-        outcome: 'unknown',
-      });
-
-      return 'continue';
-    })
+    .with({ kind: 'end-call' }, (end) => runCutCall(run, end.turnID, end.call))
     .with({ kind: 'skip-call' }, async (skip) => {
       await writeLoopEvent(run, LOOP_KINDS.callEnded, {
         clear: { turnID: skip.turnID, callID: skip.call.id, outcome: 'interrupted' },

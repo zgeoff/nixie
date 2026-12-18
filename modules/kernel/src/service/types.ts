@@ -15,8 +15,23 @@ export interface UseBinding<S extends Scope = AnyScope> {
   readonly enterRead: KitBinding<S>['enterRead'];
 }
 
+// What a service takes of each using feature's own transactions, named by picking it. The kernel
+// refuses the rest as it runs, and wired is never there to pick, because it opens any port.
+export interface PickedAccess {
+  readonly read?: (tx: Omit<ReadTx<AnyScope>, 'wired'>) => object;
+  readonly write?: (tx: Omit<WriteTx<AnyScope>, 'wired'>) => object;
+}
+
+// handlers: the service runs code that the feature wrote, such as a timer's handler, and hands it the
+// feature's whole transaction.
+export type ServiceAccess = 'handlers' | PickedAccess;
+
 export interface ServiceUse<Key extends string = string, S extends Scope = AnyScope> {
   readonly service: Key;
+
+  // Another service's use that this one runs on, such as a runner of threads under the model loop.
+  // The host installs both, so a feature lists one.
+  readonly runsOn?: ServiceUse<string, S>;
 
   // Returns the release, which the host calls when it stops.
   readonly [useKey]: { readonly bind: (binding: UseBinding<S>) => () => void };
@@ -60,6 +75,9 @@ export interface Service<Key extends string = string, Owner extends AnyFeature =
   // The service's own tables, events, projections and workers, built with defineFeature under the
   // service's key, with any operations of its own. The kernel installs it as an owner, as it does a feature.
   readonly owner?: Owner;
+
+  // What the service may do in a using feature's transactions. Left out, nothing.
+  readonly access?: ServiceAccess;
 
   // Why the service refuses these uses, or null. Runs before anything migrates.
   readonly check?: (uses: readonly InstalledUse[]) => string | null;

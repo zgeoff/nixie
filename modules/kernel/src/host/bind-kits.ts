@@ -5,6 +5,7 @@ import type { Declined } from '../feature-kit/declined.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import { useKey } from '../feature-kit/use-key.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
+import type { Service, ServiceAccess } from '../service/types.ts';
 import type {
   AnyFeature,
   AnyScope,
@@ -16,6 +17,7 @@ import type {
 } from '../types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
+import { buildNarrowTx } from './build-narrow-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
 import type { WiredFacts } from './create-wired-registry.ts';
 
@@ -61,17 +63,27 @@ function buildKitBinding(feature: string, deps: KitBindingDeps): KitBinding<AnyS
   };
 }
 
-// Binds each feature's service uses to that feature's own scope, as its ports are bound, so a
+// Binds each feature's service uses to that feature's own scope, as far as the service's access goes, as its ports are bound, so a
 // service runs the feature's handler as the feature, in a savepoint of the service's transaction.
-export function bindUses(features: readonly AnyFeature[], deps: KitBindingDeps): (() => void)[] {
+export function bindUses(
+  features: readonly AnyFeature[],
+  services: readonly Service[],
+  deps: KitBindingDeps,
+): (() => void)[] {
+  const access = new Map(services.map((service) => [service.key, service.access]));
+
   const releases: (() => void)[] = [];
 
   try {
     for (const feature of features) {
       for (const use of feature.uses) {
-        releases.push(
-          use[useKey].bind({ feature: feature.name, ...buildKitBinding(feature.name, deps) }),
+        const binding = buildServiceBinding(
+          use.service,
+          access.get(use.service) ?? {},
+          buildKitBinding(feature.name, deps),
         );
+
+        releases.push(use[useKey].bind({ feature: feature.name, ...binding }));
       }
     }
   } catch (error) {
@@ -83,6 +95,20 @@ export function bindUses(features: readonly AnyFeature[], deps: KitBindingDeps):
   }
 
   return releases;
+}
+
+function buildServiceBinding(
+  service: string,
+  access: ServiceAccess,
+  binding: KitBinding<AnyScope>,
+): KitBinding<AnyScope> {
+  return access === 'handlers'
+    ? binding
+    : {
+        runPort: (wired, work) =>
+          binding.runPort(wired, (tx) => work(buildNarrowTx(service, tx, access.write))),
+        enterRead: (wired) => buildNarrowTx(service, binding.enterRead(wired), access.read),
+      };
 }
 
 // A port acts as its caller: the caller's actor and time, and inside an action, the action's reads

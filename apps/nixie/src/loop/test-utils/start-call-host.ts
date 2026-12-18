@@ -5,6 +5,7 @@ import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done, startHost } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -97,9 +98,32 @@ export async function startCallHost(plan: CallHostPlan) {
     },
   });
 
+  const running = nixie.built.assistant.threading;
+
+  invariant(running !== null, 'the distribution runs its threads on the service');
+
+  // The distribution's own threads, whose conversation may also call the probe.
+  const threading = threads({
+    get actorID() {
+      return nixie.built.assistant.readActorIDs().assistant;
+    },
+    get userID() {
+      return nixie.built.assistant.readActorIDs().owner;
+    },
+    operationsFor: (kind) =>
+      kind === 'conversation'
+        ? [...running.operationsFor(kind), 'probe.wait']
+        : running.operationsFor(kind),
+    exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
+  });
+
   const started = await startHost(
     {
       ...nixie.plan,
+      services: (nixie.plan.services ?? []).map((service) =>
+        service.key === threading.key ? threading : service,
+      ),
+      outbox: { get: () => threading.outbox },
       features: [...nixie.plan.features, buildProbeFeature(plan)],
       bind: (host) => {
         nixie.plan.bind(host);

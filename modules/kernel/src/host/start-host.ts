@@ -244,7 +244,7 @@ async function runStart<
     await plan.store.close();
   };
 
-  releases.push(...bindUses(plan.features, bindingDeps));
+  releases.push(...bindUses(plan.features, plan.services ?? [], bindingDeps));
 
   // Each service starts once, after every use is bound and before any worker runs.
   const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };

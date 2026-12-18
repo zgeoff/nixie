@@ -65,6 +65,10 @@ export interface StepFacts {
   // cuts one retry's wait short, as a message to v1's conversation did, and never a second.
   readonly newMessageID: string | null;
 
+  // true on a thread that acts under a key: a call that a crash cut is asked for again, and the
+  // key returns what it became.
+  readonly actsOnce?: boolean;
+
   // How many requests a turn may send, or null for no limit.
   readonly requestLimit: number | null;
 
@@ -97,7 +101,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
     };
   }
 
-  const round = pickRoundStep(turnRecords, turnID);
+  const round = pickRoundStep(turnRecords, turnID, facts.actsOnce === true);
 
   // A stop closes every call the round left unanswered first: a provider refuses a transcript
   // with a call that has no result, and that would fail every later turn.
@@ -161,7 +165,11 @@ function findOpenRequest(records: readonly LoopRecord[]): {
 }
 
 // The newest answer's calls, each answered before the next request goes.
-function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | null {
+function pickRoundStep(
+  records: readonly LoopRecord[],
+  turnID: string,
+  actsOnce: boolean,
+): Step | null {
   const index = records.findLastIndex((record) => record.kind === 'message');
   const message = records[index];
 
@@ -202,7 +210,7 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
           (ended === undefined || record.seq > ended.seq),
       );
 
-    return { kind: isStarted ? 'end-call' : 'call', turnID, call };
+    return { kind: isStarted && !actsOnce ? 'end-call' : 'call', turnID, call };
   }
 
   const endsTurn = later.some((record) => record.kind === 'call-ended' && record.endsTurn);

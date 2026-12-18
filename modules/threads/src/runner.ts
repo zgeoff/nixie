@@ -8,7 +8,7 @@ import { runnerKey } from './runner-key.ts';
 import type { Runnable } from './runner-key.ts';
 import type { OwnThreads, RunnerOptions } from './types.ts';
 
-// Runs the threads of one kind, and gives the feature what it does with its own. List the result in
+// Runs the feature's threads, and gives the feature what it does with its own. List the result in
 // the feature's uses.
 export function runner<S extends Scope>(
   options: RunnerOptions<S>,
@@ -19,7 +19,7 @@ export function runner<S extends Scope>(
   return {
     service: THREADS_SERVICE,
     open: (wired, thread) =>
-      attachment.readPorts().open(wired, { feature: feature(), kind: options.kind }, thread),
+      attachment.readPorts().open(wired, { feature: feature(), kind: feature() }, thread),
     begin: (wired, threadID, run) => attachment.readPorts().begin(wired, feature(), threadID, run),
     finish: (wired, threadID, after) =>
       attachment.readPorts().end(wired, {
@@ -47,6 +47,7 @@ export function runner<S extends Scope>(
       });
     },
     interrupt: (wired, threadID) => attachment.readPorts().interrupt(wired, threadID),
+    readWaiting: (wired, threadID) => attachment.readPorts().readWaiting(wired, threadID),
     readAsking: (wired, threadID) => attachment.readPorts().readAsking(wired, threadID),
     readReach: (wired, threadID) => attachment.readPorts().readReach(wired, threadID),
     [useKey]: { bind: attachment.bind },

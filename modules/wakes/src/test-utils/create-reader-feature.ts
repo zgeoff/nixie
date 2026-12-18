@@ -25,7 +25,6 @@ export function createReaderFeature(onStep: ReaderStep) {
     migrations: [],
     uses: {
       work: runner<ReaderScope>({
-        kind: 'reader',
         slots: 1,
         step: async (step) => {
           const unread = await step.unread();

@@ -1,12 +1,12 @@
 import { collectFileFields } from '@heynixie/files';
 import { z } from 'zod';
-import type { CollectFileIDs, MessageType } from '../types.ts';
+import type { AnyMessageType, CollectFileIDs } from '../types.ts';
 
 export interface FileIDCollector {
   readonly collect: CollectFileIDs;
 
   // Every type installed, which the service knows only once it starts.
-  readonly setTypes: (types: ReadonlyMap<string, MessageType>) => void;
+  readonly setTypes: (types: ReadonlyMap<string, AnyMessageType>) => void;
 }
 
 // Finds the files a message names from the marks on its type's schema.

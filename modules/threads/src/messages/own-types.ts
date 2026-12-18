@@ -9,7 +9,14 @@ const span = z.object({ start: z.int(), end: z.int(), source: z.enum(['pasted', 
 // Words and files, from the user, a feature or another thread. pasted marks the parts of the user's
 // text that they pasted or dropped in, and so aren't their own words.
 export const text = messageType({
-  value: z.object({ text: z.string(), files, pasted: z.array(span).exactOptional() }),
+  value: z.object({
+    text: z.string(),
+    files,
+    pasted: z.array(span).exactOptional(),
+
+    // The name of the device the user wrote from, as it was then.
+    session: z.string().exactOptional(),
+  }),
 });
 
 const actionResult = z.custom<ActionResult>(

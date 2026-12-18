@@ -86,15 +86,17 @@ test('it closes the broker when it stops, even when a sandbox fails to go', asyn
   });
 
   const events = await Array.fromAsync(
-    running.model.makeProvider(ctx.profile).stream(
-      {
-        cacheKey: 'conversation',
-        system: 'You help with the garden.',
-        tools: [],
-        messages: [{ role: 'user', text: 'When should I sow the peas?' }],
-      },
-      new AbortController().signal,
-    ),
+    running.model
+      .makeProvider(ctx.profile, () => Promise.resolve(new Response('')))
+      .stream(
+        {
+          cacheKey: 'conversation',
+          system: 'You help with the garden.',
+          tools: [],
+          messages: [{ role: 'user', text: 'When should I sow the peas?' }],
+        },
+        new AbortController().signal,
+      ),
   );
 
   const before = await ctx.probeBroker();

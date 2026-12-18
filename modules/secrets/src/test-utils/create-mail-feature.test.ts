@@ -246,6 +246,24 @@ test('it ends a read for good when the provider no longer accepts the account', 
   });
 });
 
+test('it renews the live token once the site has refused one that is no longer new', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://mail.test/inbox', () => new Response('', { status: 401 }));
+
+  await ctx.capability().act('mail.read', { account });
+
+  ctx.clock.advance(6 * 60_000);
+
+  await ctx.capability().act('mail.read', { account });
+  await ctx.capability().act('mail.read', { account });
+
+  const urls = ctx.sent.map((request) => request.url);
+
+  expect(urls.filter((url) => url === 'https://accounts.test/token')).toHaveLength(2);
+});
+
 test('it sends nothing for a request that was about to leave when the account is disconnected', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();

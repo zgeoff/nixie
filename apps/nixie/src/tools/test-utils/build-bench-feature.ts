@@ -78,7 +78,6 @@ export function buildBenchFeature(options: BenchOptions) {
     uses: {
       threads: messages({}),
       work: runner<BenchScope>({
-        kind: 'bench',
         slots: 2,
         step: (step) => runBenchStep(step),
       }),

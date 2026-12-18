@@ -11,6 +11,9 @@ export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
   readonly read: (key: string, grant: OAuthGrant) => Promise<SecretRead>;
   readonly drop: (key: string) => void;
+
+  // The site refused the live token. The next read renews it, unless it was new.
+  readonly dropRefused: (key: string) => void;
 }
 
 export interface TokenRenewalPlan {
@@ -22,11 +25,15 @@ export interface TokenRenewalPlan {
 
 interface LiveToken {
   readonly value: string;
+  readonly gotAtMs: number;
   readonly endsAtMs: number;
 }
 
 // A token with less than this left is renewed before it is used.
 const RENEW_BEFORE_MS = 60_000;
+
+// A refused token younger than this is no stale one, so renewing it would change nothing.
+const STALE_AFTER_MS = 5 * 60_000;
 
 const tokenReplySchema = z.object({
   access_token: z.string().min(1),
@@ -64,7 +71,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       const body: unknown = await reply.json().catch(() => null);
 
-      const isEnded = !reply.ok && isGrantEnded(body);
+      const isEnded = isGrantEnded(reply.status, body);
 
       // A clear no replaced nothing. After an earlier lost answer it may mean the opposite.
       if (isEnded && !stored.isUnsure) {
@@ -103,9 +110,12 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       // A withdrawal that landed while the provider answered.
       use.signal.throwIfAborted();
 
+      const gotAtMs = plan.clock.now();
+
       return {
         value: tokens.data.access_token,
-        endsAtMs: plan.clock.now() + tokens.data.expires_in * 1000,
+        gotAtMs,
+        endsAtMs: gotAtMs + tokens.data.expires_in * 1000,
       };
     } finally {
       use.end();
@@ -155,6 +165,13 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     drop: (key) => {
       live.delete(key);
     },
+    dropRefused: (key) => {
+      const held = live.get(key);
+
+      if (held !== undefined && plan.clock.now() - held.gotAtMs >= STALE_AFTER_MS) {
+        live.delete(key);
+      }
+    },
   };
 }
 
@@ -188,29 +205,21 @@ export async function sendGrant(
     throw new SecretRefusedError('the account names a sign-in address that nixie may not use');
   }
 
-  const client = await grant.clientSecret.read(request.signal);
+  const client = await readClient(plan, grant, request.signal);
 
-  if (client.kind === 'missing') {
-    throw new SecretRefusedError('nixie holds no client secret for this account');
-  }
-
-  plan.scrub.add(client.value);
-
-  const forms = [client.value, ...Object.values(request.token)].flatMap((value) =>
-    buildValueForms(value),
-  );
+  const body = { ...request.token, ...client };
+  const isJSON = grant.format === 'json';
+  const forms = Object.values(body).flatMap((value) => buildValueForms(value));
 
   await request.beforeSend?.();
 
   try {
     return await plan.network.fetch(target.href, {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        ...request.token,
-        client_id: grant.clientID,
-        client_secret: client.value,
-      }).toString(),
+      headers: {
+        'content-type': isJSON ? 'application/json' : 'application/x-www-form-urlencoded',
+      },
+      body: isJSON ? JSON.stringify(body) : new URLSearchParams(body).toString(),
       redirect: 'manual',
       signal: request.signal,
     });
@@ -219,17 +228,57 @@ export async function sendGrant(
   }
 }
 
-const errorReplySchema = z.object({ error: z.string() });
+async function readClient(
+  plan: Pick<TokenRenewalPlan, 'scrub'>,
+  grant: OAuthGrant,
+  signal: AbortSignal,
+): Promise<Readonly<Record<string, string>>> {
+  if (grant.clientSecret === undefined) {
+    return { client_id: grant.clientID };
+  }
+
+  const client = await grant.clientSecret.read(signal);
+
+  if (client.kind === 'missing') {
+    throw new SecretRefusedError('nixie holds no client secret for this account');
+  }
+
+  plan.scrub.add(client.value);
+
+  return { client_id: grant.clientID, client_secret: client.value };
+}
+
+// OAuth names the error in a string. Some providers put it in an object's code.
+const errorObjectSchema = z.object({ code: z.string() });
+
+const errorReplySchema = z.object({
+  error: z.string().or(errorObjectSchema),
+});
 
 // The provider's words for a grant, or a client, that it will never accept again.
 const ENDED: ReadonlySet<string> = new Set([
   'invalid_grant',
   'invalid_client',
   'unauthorized_client',
+  'refresh_token_expired',
+  'refresh_token_reused',
+  'refresh_token_invalidated',
 ]);
 
-function isGrantEnded(body: unknown): boolean {
+// A provider that is busy or broken says nothing about the grant, whatever words it uses.
+function isGrantEnded(status: number, body: unknown): boolean {
+  if (status < 400 || status >= 500 || status === 429) {
+    return false;
+  }
+
   const parsed = errorReplySchema.safeParse(body);
 
-  return parsed.success && ENDED.has(parsed.data.error);
+  if (!parsed.success) {
+    return false;
+  }
+
+  const error = parsed.data.error;
+  const code = typeof error === 'string' ? error : error.code;
+
+  return ENDED.has(code);
 }

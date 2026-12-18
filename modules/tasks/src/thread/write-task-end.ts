@@ -55,24 +55,29 @@ export async function writeTaskEnd(
     return;
   }
 
+  // The user's interrupt ends the turn and not the work: the run waits for its next message.
+  if (ports.runs !== null && end.outcome === 'interrupted') {
+    return;
+  }
+
   const storedName = await readEventText(tx, row.started_event_id, 'name');
 
   const name = storedName ?? run.taskID;
 
   const readMessageID = await writeReadMark(tx, row, run);
 
-  const unread = end.outcome === 'finished' ? await readUnreadWake(tx, row, readMessageID) : [];
+  const unread = end.outcome === 'finished' ? await countUnread(tx, ports, row, readMessageID) : 0;
 
   // A run held at its limit with work left keeps it and waits for the owner, who hears of it once.
   // One whose final answer came on the request that reached the limit is done, and reports.
-  if (row.state === 'limited' && (end.outcome !== 'finished' || unread.length > 0)) {
+  if (row.state === 'limited' && (end.outcome !== 'finished' || unread > 0)) {
     await writeLimitNotice(tx, ports.deliver, row, { name, turnID: end.turnID });
 
     return;
   }
 
   // An unread wake keeps the run going for another turn.
-  if (unread.length > 0) {
+  if (unread > 0) {
     return;
   }
 
@@ -147,6 +152,21 @@ async function writeReadMark(
   });
 
   return run.readMessageID;
+}
+
+async function countUnread(
+  tx: WriteTx<TasksScope>,
+  ports: TaskEndPorts,
+  row: TaskRow,
+  readMessageID: string | null,
+): Promise<number> {
+  if (ports.runs !== null) {
+    return ports.runs.readWaiting(tx, row.task_id);
+  }
+
+  const waiting = await readUnreadWake(tx, row, readMessageID);
+
+  return waiting.length;
 }
 
 async function readUnreadWake(

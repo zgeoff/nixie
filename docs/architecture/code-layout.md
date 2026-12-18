@@ -28,6 +28,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                | `./import`, `./test-utils`     |
 | `modules/files`             | core         | files that features keep, upload and hand to threads, sealed wherever their bytes are stored                                         | `./test-utils`                 |
 | `modules/kernel`            | core         | runs operations under the owner's policy: actions, questions, sends, keyed actions and the feature kit                               | `./test-utils`                 |
+| `modules/model-loop`        | core         | the loop that runs the model on each thread, with its transcript, compaction and wakes                                               | `./import`, `./test-utils`     |
 | `modules/scheduling`        | core         | timers that call a feature back when they come due                                                                                   |                                |
 | `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                                         | `./test-utils`                 |
 | `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set                             | `./test-utils`                 |
@@ -41,7 +42,6 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/devices`           | feature      | enrolled devices and their sessions                                                                                                  |                                |
 | `modules/instructions`      | feature      | the owner's persona and prompt overrides, and the prompts built from them                                                            | `./import`                     |
 | `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                                       |                                |
-| `modules/model-loop`        | feature      | the loop that runs the model on each thread, with its transcript, compaction and wakes                                               | `./import`, `./test-utils`     |
 | `modules/models`            | feature      | model profiles, the profile each role runs on, and their prices                                                                      |                                |
 | `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                             | `./import`                     |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                           |                                |

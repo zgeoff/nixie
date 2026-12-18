@@ -7,14 +7,20 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
-import { readUnread } from '../messages/read-unread.ts';
+import { readPast, readUnread } from '../messages/read-unread.ts';
 import type { Saying } from '../record/write-said.ts';
 import { pickReach } from '../runs/pick-reach.ts';
 import type { OperationsFor } from '../runs/pick-reach.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
-import type { MakeCapability, MessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
+import type {
+  AnyMessageType,
+  MakeCapability,
+  RunnerOptions,
+  Step,
+  ThreadsScope,
+} from '../types.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Taking } from './write-taken.ts';
 
@@ -27,12 +33,12 @@ export interface RunningStep {
 export interface StepDeps {
   readonly binding: UseBinding;
   readonly options: RunnerOptions<AnyScope>;
-  readonly types: ReadonlyMap<string, MessageType>;
+  readonly types: ReadonlyMap<string, AnyMessageType>;
   readonly makeCapability: MakeCapability;
 
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], number | null>;
-  readonly say: WiredPort<[saying: Saying], void>;
+  readonly say: WiredPort<[saying: Saying], string>;
 
   readonly operationsFor: OperationsFor;
 }
@@ -84,10 +90,29 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
+  const enterStep: Step['within'] = (wired, work) =>
+    deps.binding.runPort(wired, (ftx) =>
+      work({
+        ...ftx,
+        take: async (messages) => {
+          exchange = await deps.take(ftx.wired, {
+            threadID,
+            messages,
+            exchange,
+            before: thread.exchange,
+          });
+        },
+        say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
+      }),
+    );
+
   const step: Step = {
+    within: enterStep,
     thread: { id: threadID, run },
     capability,
     unread: () => ctx.read((tx) => readUnread(tx, threadID, deps.types)),
+    readPast: (afterMessageID, limit) =>
+      ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),
     act: async (key, operation, input) => {
       const result = await capability.actUnchecked(operation, input, {
         once: `${threadID}/${key}`,
@@ -119,20 +144,7 @@ export async function runStep(
           });
         }
 
-        return deps.binding.runPort(tx.wired, (ftx) =>
-          work({
-            ...ftx,
-            take: async (messages) => {
-              exchange = await deps.take(ftx.wired, {
-                threadID,
-                messages,
-                exchange,
-                before: thread.exchange,
-              });
-            },
-            say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
-          }),
-        );
+        return enterStep(tx.wired, work);
       });
 
       for (const actionID of actionIDs) {

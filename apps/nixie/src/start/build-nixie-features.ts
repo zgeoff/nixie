@@ -1,7 +1,9 @@
-import type { ModelProvider } from '@heynixie/agent';
+import type { Harness, SendOut } from '@heynixie/agent';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { rules } from '@heynixie/rules';
+import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
@@ -12,7 +14,10 @@ import { systemIDs } from './system-ids.ts';
 // chooses another, and how a profile becomes a provider.
 export interface NixieModelDeps {
   readonly bootstrap: { readonly profile: ProviderProfile; readonly contextWindow: number } | null;
-  readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
+  readonly makeProvider: Harness<ProviderProfile>;
+
+  // Sends with a profile's credential on the request. Left out, the harness has a way of its own.
+  readonly sendFor?: (profile: ProviderProfile) => SendOut;
 }
 
 export interface NixieFeatureOptions extends Omit<
@@ -48,15 +53,47 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
     model:
       options.model === null
         ? null
-        : { readRole: modelChoice.readRole, makeProvider: options.model.makeProvider },
+        : {
+            readRole: modelChoice.readRole,
+            makeProvider: options.model.makeProvider,
+            sendFor: options.model.sendFor ?? refuseSends,
+          },
     prices: { priceAnswer: modelChoice.priceAnswer, hasPrices: modelChoice.hasPrices },
   });
 
+  const running = assistant.threading;
+
+  // The actors arrive at bind, so the services read them when they first need one.
+  const threading =
+    running === null
+      ? null
+      : threads({
+          get actorID() {
+            return assistant.readActorIDs().assistant;
+          },
+          get userID() {
+            return assistant.readActorIDs().owner;
+          },
+          operationsFor: running.operationsFor,
+          exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
+        });
+
+  const services = running === null || threading === null ? [] : [threading, running.agent];
+
   return {
+    threading,
+    services,
+
+    // What the services keep in the store, beside what the features do.
+    owners: services.flatMap((service) => (service.owner === undefined ? [] : [service.owner])),
     ruling,
     signIn,
     assistant,
     modelChoice,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };
+}
+
+function refuseSends(): SendOut {
+  return () => Promise.reject(new Error('this model has no credential of its own to send with'));
 }

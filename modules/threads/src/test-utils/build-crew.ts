@@ -64,7 +64,6 @@ export function buildCrew(
     uses: {
       threads: messages({ agentSaid }),
       work: runner<CrewScope>({
-        kind: 'crew',
         slots: 1,
         step: (step) => runCrewStep(step),
       }),

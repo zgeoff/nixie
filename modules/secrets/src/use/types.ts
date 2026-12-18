@@ -108,12 +108,19 @@ export interface LastSource {
 export interface OAuthGrant {
   readonly slot: SecretSlot;
   readonly tokenURL: string;
-  readonly revokeURL: string;
+
+  // Left out, the provider has no way to be told, so ending the secret only erases it.
+  readonly revokeURL?: string;
 
   // the provider's sites, as they were when the user signed in
   readonly origins: readonly string[];
   readonly clientID: string;
-  readonly clientSecret: SecretSource;
+
+  // Left out for a public client, such as an app that signs in with a device code.
+  readonly clientSecret?: SecretSource;
+
+  // How the provider reads the request. form, as OAuth asks, when left out.
+  readonly format?: 'form' | 'json';
 }
 
 export interface SecretUse {

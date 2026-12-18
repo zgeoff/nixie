@@ -1,12 +1,19 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { Message, MessageType, Sender, ThreadsScope, ThreadsTables } from '../types.ts';
+import type { Selectable } from 'kysely';
+import type { AnyMessageType, Message, Sender, ThreadsScope, ThreadsTables } from '../types.ts';
 import { typeKey } from './message-type.ts';
+
+export interface PastQuery {
+  readonly threadID: string;
+  readonly afterMessageID: string | null;
+  readonly limit: number;
+}
 
 // The messages no step has taken, oldest first, with what each says, or null once that was erased.
 export async function readUnread(
   tx: ReadTx<ThreadsScope>,
   threadID: string,
-  types: ReadonlyMap<string, MessageType>,
+  types: ReadonlyMap<string, AnyMessageType>,
 ): Promise<readonly Message[]> {
   const rows = await tx.db
     .selectFrom('threads_messages')
@@ -16,6 +23,43 @@ export async function readUnread(
     .orderBy('seq')
     .execute();
 
+  return openMessages(tx, rows, types);
+}
+
+// What the thread heard and said, oldest first, after one message. A message it has yet to take, or
+// one it got another way, is no part of it.
+export async function readPast(
+  tx: ReadTx<ThreadsScope>,
+  query: PastQuery,
+  types: ReadonlyMap<string, AnyMessageType>,
+): Promise<readonly Message[]> {
+  const after =
+    query.afterMessageID === null
+      ? undefined
+      : await tx.db
+          .selectFrom('threads_messages')
+          .select('seq')
+          .where('message_id', '=', query.afterMessageID)
+          .executeTakeFirst();
+
+  const rows = await tx.db
+    .selectFrom('threads_messages')
+    .selectAll()
+    .where('thread_id', '=', query.threadID)
+    .where('state', '=', 'taken')
+    .where('seq', '>', after?.seq ?? 0)
+    .orderBy('seq')
+    .limit(query.limit)
+    .execute();
+
+  return openMessages(tx, rows, types);
+}
+
+async function openMessages(
+  tx: ReadTx<ThreadsScope>,
+  rows: readonly Selectable<ThreadsTables['threads_messages']>[],
+  types: ReadonlyMap<string, AnyMessageType>,
+): Promise<readonly Message[]> {
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
   return rows.map((row) => {
@@ -36,6 +80,10 @@ export async function readUnread(
 function toSender(row: ThreadsTables['threads_messages']): Sender {
   if (row.from_kind === 'user' || row.from_kind === 'actor') {
     return { kind: row.from_kind, actorID: row.from_id, actionID: row.from_action_id ?? '' };
+  }
+
+  if (row.from_kind === 'self') {
+    return { kind: 'thread', threadID: row.thread_id };
   }
 
   return row.from_kind === 'thread'

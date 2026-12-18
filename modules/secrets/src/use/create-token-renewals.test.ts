@@ -70,3 +70,27 @@ test('it cuts the tokens and the client secret from a failed renewal', async () 
 
   expect(reading).rejects.toThrow('reset after [secret removed] and [secret removed]');
 });
+
+test.each([
+  { name: 'a string', status: 400, body: { error: 'invalid_grant' } },
+  { name: "an object's code", status: 401, body: { error: { code: 'refresh_token_reused' } } },
+])('it asks for a new sign-in when the provider ends it in $name', async (row) => {
+  const ctx = setupTest(() => Promise.resolve(Response.json(row.body, { status: row.status })));
+  const reading = ctx.read('https://login.test/token');
+
+  await Promise.allSettled([reading]);
+
+  expect(reading).rejects.toThrow('the account must be signed in again');
+});
+
+test('it reads a busy provider as no word on the account, whatever code it answers', async () => {
+  const ctx = setupTest(() =>
+    Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 429 })),
+  );
+
+  const reading = ctx.read('https://login.test/token');
+
+  await Promise.allSettled([reading]);
+
+  expect(reading).rejects.toThrow('the account service did not renew the sign-in');
+});

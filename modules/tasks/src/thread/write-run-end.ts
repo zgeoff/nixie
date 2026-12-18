@@ -29,6 +29,9 @@ export async function writeRunEnd(
       : { state: end.state, reportHop: end.reportHop };
 
   const job = end.jobID === null ? null : await readJobRow(tx, end.jobID);
+  const rests = job !== null && (job.state === 'scheduled' || job.queued_slot_ms !== null);
+
+  await ports.runs?.end(tx, end.taskID, { isStop: end.state === 'stopped', rests });
 
   if (job === null || (job.state !== 'scheduled' && job.queued_slot_ms === null)) {
     await tx.append({ kind: 'tasks.ended', subject, clear: { ...clear } });

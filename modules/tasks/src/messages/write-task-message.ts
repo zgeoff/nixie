@@ -4,12 +4,14 @@ import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
+import type { TaskRuns } from '../thread/create-task-runs.ts';
 import type { MessageHold, TaskMessagedClear, TasksScope } from '../types.ts';
 import { pickMessagePlan } from './pick-message-plan.ts';
 import { readConversationHop } from './read-conversation-hop.ts';
 import { readTaskHop } from './read-task-hop.ts';
 
 export interface MessagePorts {
+  readonly runs: TaskRuns | null;
   readonly deliver: Deliver;
   readonly hopLimit: number;
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
@@ -98,6 +100,16 @@ export async function writeTaskMessage(
     clear: { ...clear },
     payload: { text: request.text },
   });
+
+  if (!isToMain) {
+    await ports.runs?.tell(tx, request.to, {
+      key: `message:${messaged.eventID}`,
+      text: request.text,
+      sender: isFromMain ? CONVERSATION_ID : request.from,
+      copies: sender === null ? [] : [senderSubject],
+      wake: plan.wakes,
+    });
+  }
 
   if (isToMain && plan.state === 'sent') {
     const name = await readTaskName(tx, sender?.task_id ?? null);

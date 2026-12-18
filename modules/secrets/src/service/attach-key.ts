@@ -16,8 +16,8 @@ export type Sites = Binding;
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
 export type DefaultSignIn = Omit<OAuthGrant, 'slot'>;
 
-// A sign-in of one secret's own, such as one MCP server's. Its client secret is sealed with it.
-export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret: string };
+// A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
+export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret?: string };
 
 export interface SecretOptions {
   // What this secret is to the feature, such as card. Each type of one feature is its own.

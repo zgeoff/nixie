@@ -107,7 +107,7 @@ export function secrets(options: SecretsOptions): SecretsService {
     const sites = given.sites ?? before.sites;
     const signIn = given.signIn ?? before.signIn;
 
-    if (signIn !== undefined) {
+    if (signIn?.clientSecret !== undefined) {
       scrub.add(signIn.clientSecret);
     }
 
@@ -319,7 +319,7 @@ export function secrets(options: SecretsOptions): SecretsService {
 
     const use = await readUse({ ref, options: own });
 
-    if (use.grant === undefined) {
+    if (use.grant?.revokeURL === undefined) {
       return 'not-attempted';
     }
 
@@ -374,7 +374,7 @@ export function secrets(options: SecretsOptions): SecretsService {
     for (const row of rows) {
       const own = await readOwnSites(tx, parseSecretRef(row.ref));
 
-      if (own.kind === 'own' && own.signIn !== undefined) {
+      if (own.kind === 'own' && own.signIn?.clientSecret !== undefined) {
         scrub.add(own.signIn.clientSecret);
       }
     }
@@ -462,10 +462,14 @@ export function secrets(options: SecretsOptions): SecretsService {
 }
 
 function toDefaultSignIn(own: SignIn): DefaultSignIn {
-  return {
-    ...own,
-    clientSecret: { read: () => Promise.resolve({ kind: 'present', value: own.clientSecret }) },
-  };
+  const { clientSecret, ...signIn } = own;
+
+  return clientSecret === undefined
+    ? signIn
+    : {
+        ...signIn,
+        clientSecret: { read: () => Promise.resolve({ kind: 'present', value: clientSecret }) },
+      };
 }
 
 // How long a provider has to answer that it ended a secret.

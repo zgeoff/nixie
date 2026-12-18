@@ -185,6 +185,42 @@ test('it signs in to each server at its own address, also after a restart', asyn
   expect(ctx.service.scrubText('client-secret-shed')).toBe('[secret removed]');
 });
 
+test('it signs in to a server that gave nixie no client secret, also after a restart', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.keyring.servers.put(
+      { wired },
+      {
+        value: 'refresh-pond',
+        label: 'pond',
+        sites: {
+          origins: ['https://pond.test'],
+          methods: ['POST'],
+          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+        },
+        signIn: {
+          tokenURL: 'https://pond.test/token',
+          origins: ['https://pond.test'],
+          clientID: 'nixie-at-pond',
+        },
+      },
+    ),
+  );
+
+  await ctx.restart();
+  await ctx.callServer('pond', ref);
+
+  expect(ctx.sent).toStrictEqual([
+    {
+      url: 'https://pond.test/token',
+      auth: '',
+      body: 'grant_type=refresh_token&refresh_token=refresh-pond&client_id=nixie-at-pond',
+    },
+    { url: 'https://pond.test/mcp/call', auth: 'Bearer live-pond.test', body: '' },
+  ]);
+});
+
 test("it sends one server's sign-in nowhere but to that server", async () => {
   const ctx = await setupTest();
   const shed = await ctx.addServer('shed');

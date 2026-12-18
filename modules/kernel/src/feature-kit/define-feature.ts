@@ -4,6 +4,7 @@ import type {
   KitBinding,
   NamedUses,
   Scope,
+  ServiceUse,
   SubjectDecls,
   SubjectTypes,
 } from '../types.ts';
@@ -80,7 +81,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       projections: parts.projections ?? [],
       inMemory: parts.inMemory ?? [],
       workers: parts.workers ?? [],
-      uses: Object.values(uses),
+      uses: Object.values(uses).flatMap((use) => collectUses(use)),
     }),
     port:
       (impl) =>
@@ -92,6 +93,11 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
         impl(readBinding().enterRead(wired), ...args),
     policy: (impl) => (wired, input) => impl(input, readBinding().enterRead(wired)),
   };
+}
+
+// A use, and each use of another service that it runs on.
+function collectUses<S extends Scope>(use: ServiceUse<string, S>): ServiceUse<string, S>[] {
+  return [use, ...(use.runsOn === undefined ? [] : collectUses(use.runsOn))];
 }
 
 // A definition that names no uses has the empty type for them, which an empty object fills.

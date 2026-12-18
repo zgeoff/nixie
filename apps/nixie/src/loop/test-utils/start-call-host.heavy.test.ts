@@ -232,7 +232,7 @@ test("it answers a task's final request that a kill cut before it committed once
       {
         text: 'Report from the task "Compare kettles":\n\nThe Wren kettle is the quietest.',
         from: 'sender',
-        sender: 'tasks',
+        sender: 'conversation.received',
       },
     ],
   });
@@ -267,16 +267,20 @@ test("it rolls back a task's final reply, its turn end and its report together w
       held: [
         'tasks.replied',
         'tasks.task',
+        'threads.said',
+        'threads.message',
         'loop.message',
         'loop.thread',
         'tasks.metered',
         'tasks.run',
         'loop.turn-ended',
         'loop.thread',
-        'tasks.read',
-        'tasks.task',
         'conversation.received',
         'conversation.message',
+        'threads.delivered',
+        'threads.message',
+        'threads.run-ended',
+        'threads.thread',
         'tasks.ended',
         'tasks.task',
       ],
@@ -290,7 +294,7 @@ test("it rolls back a task's final reply, its turn end and its report together w
       {
         text: 'Report from the task "Compare kettles":\n\nThe Wren kettle is the quietest.',
         from: 'sender',
-        sender: 'tasks',
+        sender: 'conversation.received',
       },
     ],
   });

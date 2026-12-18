@@ -93,9 +93,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 }
 
 test.each([
-  { ruling: 'allow', cause: 'agent.thread', result: 'done' },
+  { ruling: 'allow', cause: 'threads.thread', result: 'done' },
   { ruling: 'allow', cause: 'tasks.run', result: 'asked' },
-  { ruling: 'deny', cause: 'agent.thread', result: 'denied' },
+  { ruling: 'deny', cause: 'threads.thread', result: 'denied' },
   { ruling: 'deny', cause: 'tasks.run', result: 'asked' },
 ] as const)(
   'it answers $result to the assistant writing a skill from the conversation under your $ruling rule for $cause, once the starter rule that asks is retired',
@@ -214,7 +214,7 @@ test('it keeps the words of the rule that held a call, and the card it drew, out
     note: 'sentinel-note-8290',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   const written = await ctx.writeNote('sentinel-title-5512');
@@ -247,7 +247,7 @@ test('it keeps the words of the rule that held a call, and the card it drew, out
     note: 'sentinel-note-6121',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('sentinel-title-6122');
@@ -277,7 +277,7 @@ test('it shows the owner the rule that held a call and the card it drew', async 
     note: 'only in spring',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('Prune the hedges');
@@ -324,7 +324,7 @@ test.each([
       note: 'sentinel-note-7302',
       ruling: row.ruling,
       effects: ['notebook.write'],
-      cause: ['agent.thread'],
+      cause: ['threads.thread'],
     });
 
     const written = await ctx.writeNote('sentinel-title-7303');
@@ -353,7 +353,7 @@ test('it keeps the words of your ask rule and its card out of the data files onc
     note: 'sentinel-note-7402',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('sentinel-title-7403');
@@ -383,7 +383,7 @@ test('it shows you the rule and the card of a call you approved, with the answer
     note: 'only in spring',
     ruling: 'ask',
     effects: ['notebook.write'],
-    cause: ['agent.thread'],
+    cause: ['threads.thread'],
   });
 
   await ctx.writeNote('Prune the hedges');

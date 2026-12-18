@@ -1,1 +1,1 @@
-{ "$schema": "../../node_modules/turbo/schema.json", "extends": ["//"], "tags": ["feature"] }
+{ "$schema": "../../node_modules/turbo/schema.json", "extends": ["//"], "tags": ["core"] }

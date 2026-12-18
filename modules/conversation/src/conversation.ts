@@ -1,6 +1,7 @@
 import { CONVERSATION_THREAD_ID } from './constants.ts';
 import { defineConversationKit } from './define-conversation-kit.ts';
 import { buildConversationThread } from './inbox/build-conversation-thread.ts';
+import { buildConversationUses, buildHomeThread } from './inbox/build-conversation-uses.ts';
 import { pickNoticeThread } from './inbox/pick-notice-thread.ts';
 import { readLastMessageAtMs } from './inbox/read-last-message-at-ms.ts';
 import { receiveMessage } from './inbox/receive-message.ts';
@@ -10,14 +11,23 @@ import { readMessagePage } from './messages/read-message-page.ts';
 import { buildForgetMessage } from './operations/build-forget-message.ts';
 import { buildPostMessage } from './operations/build-post-message.ts';
 import { buildReadMessages } from './operations/build-read-messages.ts';
-import type { Conversation, ConversationOptions, ReceivedItem } from './types.ts';
+import type { Conversation, ConversationKit, ConversationOptions, ReceivedItem } from './types.ts';
+
+const HOME_CHECK_MS = 24 * 60 * 60 * 1000;
 
 export function conversation(config: ConversationOptions = {}): Conversation {
-  const kit = defineConversationKit();
+  const running = config.running;
+  const uses = running === undefined ? null : buildConversationUses(running);
+  const kit: ConversationKit = defineConversationKit(uses ?? {});
+  const home = uses === null || running === undefined ? null : buildHomeThread(uses, running);
 
-  const receive = kit.port((tx, sender: string, item: ReceivedItem) =>
-    receiveMessage(tx, sender, item),
-  );
+  const receive = kit.port(async (tx, sender: string, item: ReceivedItem) => {
+    const received = await receiveMessage(tx, sender, item);
+
+    await home?.hear(tx, sender, item, received);
+
+    return received;
+  });
 
   const readPage = kit.readPort((tx, query: PageQuery, leftOutSenders: readonly string[]) =>
     readMessagePage(tx, query, leftOutSenders),
@@ -25,11 +35,28 @@ export function conversation(config: ConversationOptions = {}): Conversation {
 
   const feature = kit.feature({
     operations: {
-      'conversation.post': buildPostMessage(kit, config.readSessionLabel ?? null),
+      'conversation.post': buildPostMessage(
+        kit,
+        config.readSessionLabel ?? null,
+        home?.told ?? null,
+      ),
       'conversation.read': buildReadMessages(kit, config.threadOnlySenders ?? []),
       'conversation.forget': buildForgetMessage(kit),
     },
     projections: [buildMessagesProjection(kit)],
+
+    // The thread is there from the first start, so a late result or a notice always finds it.
+    workers:
+      home === null
+        ? []
+        : [
+            kit.worker({
+              name: 'home',
+              everyMs: HOME_CHECK_MS,
+              runsWhileHeld: true,
+              work: (context) => context.write((tx) => home.open(tx)),
+            }),
+          ],
   });
 
   return {

@@ -1,3 +1,4 @@
+import type { SendOut } from '@heynixie/agent';
 import { streamModelAnswer } from '../guest/stream-model-answer.ts';
 import type {
   ModelEvent,
@@ -17,6 +18,11 @@ export interface ModelProviderPlan {
 
 // For the offline test stage only: it runs the guest half in this process, so it doesn't meet the
 // decision to parse provider streams in a sandbox. Never wire it as a distribution's provider.
+export function inProcessHarness(profile: ProviderProfile, send: SendOut): ModelProvider {
+  return { stream: (request, signal) => streamFrames(profile, request, send, signal) };
+}
+
+// The same, with the broker that reads a key file.
 export function inProcessModelProvider(plan: ModelProviderPlan): ModelProvider {
   const send = makeBrokerSend({
     profile: plan.profile,

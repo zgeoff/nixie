@@ -23,9 +23,7 @@ export type SitesRead =
 const sealed = z.object({
   sites: z.unknown().optional(),
   signIn: z
-    .custom<SignIn>(
-      (value) => typeof value === 'object' && value !== null && 'clientSecret' in value,
-    )
+    .custom<SignIn>((value) => typeof value === 'object' && value !== null && 'tokenURL' in value)
     .optional(),
 });
 

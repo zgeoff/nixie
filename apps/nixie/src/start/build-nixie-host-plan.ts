@@ -1,7 +1,7 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
-import type { WriteUpdate } from '@heynixie/model-loop';
+import type { CopyLimits, WriteUpdate } from '@heynixie/model-loop';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
@@ -34,6 +34,12 @@ export interface NixieHostDeps {
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
+
+  // How long copies of model requests stay. Left out, nixie keeps none. They need the files service.
+  readonly copies?: CopyLimits;
+
+  // Polls each thread from the loop, as before the threads service. Only a comparison sets it.
+  readonly isPolled?: true;
 
   // Gets each step of every thread's running turn, such as the previews the served live stream
   // carries. Left out, nobody watches.
@@ -81,12 +87,16 @@ export function buildNixieHostPlan(
     ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
     codeRunner: deps.code ?? null,
     clock: deps.clock,
+    ...(deps.copies === undefined ? {} : { copies: deps.copies }),
+    ...(deps.isPolled === undefined ? {} : { isPolled: deps.isPolled }),
     ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });
 
   let bound: NixieActors | null = null;
 
-  const operations = new Set(built.features.flatMap((feature) => Object.keys(feature.operations)));
+  const operations = new Set(
+    [...built.owners, ...built.features].flatMap((feature) => Object.keys(feature.operations)),
+  );
 
   return {
     built,
@@ -98,6 +108,7 @@ export function buildNixieHostPlan(
       ids: deps.ids,
       features: built.features,
       services: [
+        ...built.services,
         search({
           openKeywordIndex,
           encoder: deps.encoder ?? null,
@@ -117,8 +128,8 @@ export function buildNixieHostPlan(
       policyTimeoutMs: POLICY_TIMEOUT_MS,
       resultsKeptMs: RESULTS_KEPT_MS,
       actors: NIXIE_ACTOR_ROLES,
-      outbox: { get: () => built.assistant.outbox },
-      coreSubjects: [AGENT_SUBJECTS],
+      outbox: { get: () => built.threading?.outbox ?? built.assistant.outbox },
+      coreSubjects: built.threading === null ? [AGENT_SUBJECTS] : [],
       bind: (host) => {
         const actors = pickNixieActors(host.actors);
 
@@ -139,7 +150,7 @@ export function buildNixieHostPlan(
           capabilityFor: makeCapabilityFor(host, actors.assistant, operations),
         });
 
-        built.ruling.bind(host, built.features);
+        built.ruling.bind(host, [...built.owners, ...built.features]);
       },
     },
   };
