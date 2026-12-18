@@ -51,7 +51,7 @@ async function setupTest() {
       name: 'guest',
       image: 'guest:1',
       limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
-      route: () => ({ path: '/run/broker.sock' }),
+      answer: () => Promise.resolve(new Response()),
     });
 
     const service = sandboxes({

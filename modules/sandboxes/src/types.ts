@@ -1,11 +1,5 @@
 import type { WiredTx } from '@heynixie/kernel';
-import type {
-  Guest,
-  NetworkAccess,
-  RuntimeSpec,
-  SandboxLimits,
-  ToolTarget,
-} from '@heynixie/sandbox';
+import type { Guest, NetworkAccess, RuntimeSpec, SandboxLimits } from '@heynixie/sandbox';
 
 // A sandbox a feature has open. A guest that a one-off kind made goes when it closes; a kept one
 // sleeps once nobody has it open.
@@ -26,9 +20,9 @@ export interface SandboxKind {
   // Left out, the guest reaches nothing.
   readonly network?: NetworkAccess;
 
-  // Where a port on the guest's loopback lands on the host, such as a broker that adds a credential
-  // the guest never holds. A kind with public network has none.
-  readonly route?: (key: string | null) => ToolTarget;
+  // Answers what the guest sends to one port on its own loopback, such as to add a credential that the
+  // guest never holds. A kind with public network has none.
+  readonly answer?: (key: string | null, request: Request) => Promise<Response>;
 }
 
 export interface OneOffKind extends SandboxKind {

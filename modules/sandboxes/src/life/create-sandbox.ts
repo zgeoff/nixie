@@ -1,4 +1,4 @@
-import type { Guest, ToolTarget } from '@heynixie/sandbox';
+import type { AnswerGuest, Guest } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { NewSandbox } from '../state/write-notes.ts';
 import { removeSandbox } from './remove-sandbox.ts';
@@ -15,14 +15,14 @@ export interface CreatedSandbox {
 export async function createSandbox(
   life: SandboxLife,
   sandbox: NewSandbox,
-  route: ToolTarget | null,
+  answer: AnswerGuest | null,
   signal?: AbortSignal,
 ): Promise<CreatedSandbox> {
   const id = await life.notes.began(sandbox);
 
   life.live.add(id);
 
-  const creating = life.runtime.create(id, sandbox.spec, route);
+  const creating = life.runtime.create(id, sandbox.spec, answer);
 
   try {
     const guest = await waitWithin(creating, {

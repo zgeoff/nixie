@@ -36,6 +36,7 @@ export type {
   SpawnSpec,
   StreamExit,
   ToolRoute,
+  AnswerGuest,
   ToolTarget,
   ToolTargetResolver,
 } from './types.ts';

@@ -1,4 +1,4 @@
-import type { RuntimeSpec } from '@heynixie/sandbox';
+import type { AnswerGuest, RuntimeSpec } from '@heynixie/sandbox';
 import type { OneOffKind, OneOffSandboxes, OpenSandbox } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import { createSlots } from './create-slots.ts';
@@ -24,7 +24,7 @@ export function makeOneOffSandboxes(
         const created = await createSandbox(
           life,
           { kind: name, key: null, spec, matters: false },
-          kind.route?.(null) ?? null,
+          toAnswer(kind),
           signal,
         );
 
@@ -59,4 +59,10 @@ export function makeOneOffSandboxes(
       }
     },
   };
+}
+
+function toAnswer(kind: OneOffKind): AnswerGuest | null {
+  const answer = kind.answer;
+
+  return answer === undefined ? null : (request) => answer(null, request);
 }

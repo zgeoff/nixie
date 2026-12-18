@@ -7,13 +7,13 @@ import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
 
 // Docker containers as a sandbox runtime, for tests on a host with no impd. A paused container keeps
-// its memory and its files. It enforces no network but none, and has no route to the host.
+// its memory and its files. It enforces no network but none, and answers no guest yet.
 export function startDockerRuntime(dockerPath: string): SandboxRuntime {
   return {
     networks: ['none'],
-    create: async (id, spec, route) => {
-      if (route !== null) {
-        throw new Error('the Docker sandbox runtime has no route to the host');
+    create: async (id, spec, answer) => {
+      if (answer !== null) {
+        throw new Error('the Docker sandbox runtime answers no guest yet');
       }
 
       const full = toSandboxSpec(spec);

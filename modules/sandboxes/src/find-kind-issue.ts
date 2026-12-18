@@ -13,9 +13,9 @@ export function findKindIssue(
     return `${name} allows a list of hosts and names none; list them, or leave network out`;
   }
 
-  // A page could have the guest use whatever the route reaches, such as a credential's broker.
-  if (network === 'public' && kind.route !== undefined) {
-    return `${name} has public network and a route to the host; give it one of the two`;
+  // A page could have the guest use whatever answers it, such as a credential's broker.
+  if (network === 'public' && kind.answer !== undefined) {
+    return `${name} has public network and an answer from the host; give it one of the two`;
   }
 
   const needed = typeof network === 'object' ? 'hosts' : network;

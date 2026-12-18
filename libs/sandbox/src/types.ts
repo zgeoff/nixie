@@ -149,16 +149,24 @@ export type Guest = Pick<
   'exec' | 'spawn' | 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'
 >;
 
+// Answers what a guest sends to the one port on its own loopback that the runtime gives it. The runtime
+// listens for it, for as long as the sandbox is awake.
+export type AnswerGuest = (request: Request) => Promise<Response>;
+
 export interface SandboxRuntime {
   // The kinds of network access it can enforce. The service refuses at start a kind that needs more.
   readonly networks: readonly ('none' | 'public' | 'hosts')[];
 
   // Makes an awake sandbox under the ID, which the service has already noted. A failure may leave
   // one behind, which the service then destroys by the same ID.
-  readonly create: (id: string, spec: RuntimeSpec, route: ToolTarget | null) => Promise<Guest>;
+  readonly create: (id: string, spec: RuntimeSpec, answer: AnswerGuest | null) => Promise<Guest>;
 
   // Wakes the sandbox if it sleeps, or null once the runtime has it no more.
-  readonly open: (id: string, spec: RuntimeSpec, route: ToolTarget | null) => Promise<Guest | null>;
+  readonly open: (
+    id: string,
+    spec: RuntimeSpec,
+    answer: AnswerGuest | null,
+  ) => Promise<Guest | null>;
 
   // Keeps the memory and the disk, and ends nothing. One that is gone or asleep is no error.
   readonly sleep: (id: string) => Promise<void>;

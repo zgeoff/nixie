@@ -1,4 +1,4 @@
-import type { Guest, RuntimeSpec } from '@heynixie/sandbox';
+import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import type { KeptKind, OpenOptions, OpenSandbox } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import { removeSandbox } from './remove-sandbox.ts';
@@ -72,13 +72,17 @@ export function makeKeptSandboxes(
           return state.opened;
         }
 
-        const route = kind.route?.(key) ?? null;
+        const reply = kind.answer;
+
+        const answer: AnswerGuest | null =
+          reply === undefined ? null : (request) => reply(key, request);
+
         const fresh = { kind: name, key, spec, matters: kind.carryOver !== undefined };
 
         const ready = await readySandbox(life, {
           kind,
           current,
-          route,
+          answer,
           fresh,
           ...(options.signal === undefined ? {} : { signal: options.signal }),
         });
@@ -135,7 +139,7 @@ async function inTurn<T>(state: KeyState, work: () => Promise<T>): Promise<T> {
 interface ReadyRequest {
   readonly kind: KeptKind;
   readonly current: { readonly id: string; readonly spec: RuntimeSpec } | null;
-  readonly route: Parameters<typeof createSandbox>[2];
+  readonly answer: AnswerGuest | null;
   readonly fresh: Parameters<typeof createSandbox>[1];
   readonly signal?: AbortSignal;
 }
@@ -147,13 +151,13 @@ async function readySandbox(
   const current = request.current;
 
   const old =
-    current === null ? null : await life.runtime.open(current.id, current.spec, request.route);
+    current === null ? null : await life.runtime.open(current.id, current.spec, request.answer);
 
   if (current !== null && old !== null && Bun.deepEquals(current.spec, request.fresh.spec)) {
     return { id: current.id, guest: old, isNew: false };
   }
 
-  const created = await createSandbox(life, request.fresh, request.route, request.signal);
+  const created = await createSandbox(life, request.fresh, request.answer, request.signal);
 
   const carryOver = request.kind.carryOver;
   const hasCarried = old !== null && carryOver !== undefined;

@@ -14,6 +14,7 @@ export { makeUsagePricer } from './host/make-usage-pricer.ts';
 export type { UsagePricer } from './host/make-usage-pricer.ts';
 export { parseProviderProfile } from './host/parse-provider-profile.ts';
 export { buildModelGuestArgv } from './host/build-model-guest-argv.ts';
+export { sandboxHarness, type SandboxHarness } from './host/sandbox-harness.ts';
 export { sandboxModelProvider } from './host/sandbox-model-provider.ts';
 export type { GuestChannel, SandboxProviderPlan } from './host/sandbox-model-provider.ts';
 export { GUEST_FRAME_LIMIT_BYTES, HOST_FRAME_LIMIT_BYTES } from './protocol/constants.ts';

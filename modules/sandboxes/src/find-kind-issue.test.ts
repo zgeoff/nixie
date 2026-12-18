@@ -4,7 +4,7 @@ import type { SandboxKind } from './types.ts';
 
 test.each<{ name: string; kind: Partial<SandboxKind> }>([
   { name: 'no network', kind: {} },
-  { name: 'no network and a route', kind: { route: () => ({ path: '/run/tools.sock' }) } },
+  { name: 'no network and an answer', kind: { answer: () => Promise.resolve(new Response()) } },
   { name: 'public network', kind: { network: 'public' } },
 ])('it takes a kind with $name', (row) => {
   const kind = {
@@ -19,8 +19,8 @@ test.each<{ name: string; kind: Partial<SandboxKind> }>([
 
 test.each<{ name: string; kind: Partial<SandboxKind>; issue: RegExp }>([
   {
-    name: 'public network and a route',
-    kind: { network: 'public', route: () => ({ path: '/run/tools.sock' }) },
+    name: 'public network and an answer',
+    kind: { network: 'public', answer: () => Promise.resolve(new Response()) },
     issue: /one of the two/u,
   },
   { name: 'an empty list of hosts', kind: { network: { hosts: [] } }, issue: /names none/u },
