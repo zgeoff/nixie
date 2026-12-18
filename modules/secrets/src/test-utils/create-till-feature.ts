@@ -69,7 +69,6 @@ export function createTillFeature(options: TillOptions) {
 
   return {
     cards,
-    addCard: kit.port((tx, value: string) => cards.create(tx, value, { label: 'the card' })),
     feature: kit.feature({
       operations: { 'till.pay': pay },
       projections: [kit.projection(cards.projection)],

@@ -16,7 +16,7 @@ interface GiveRules extends OpenRules {
 export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
-  rules: GiveRules,
+  giveRules: GiveRules,
   request: GiveRequest,
 ): Promise<GiveRefusal | null> {
   const fileIDs = [...new Set(request.fileIDs)];
@@ -40,14 +40,14 @@ export async function writeGiven(
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
-    if (row?.state !== 'kept' || !(await probeCanOpen(tx, rules, fileID, from))) {
+    if (row?.state !== 'kept' || !(await probeCanOpen(tx, giveRules, fileID, from))) {
       return { kind: 'no-file', fileID };
     }
 
     types.set(fileID, row.media_type ?? '');
   }
 
-  const extra = from.kind === 'action' ? findExtra(rules.uploads, types) : null;
+  const extra = from.kind === 'action' ? findExtra(giveRules.uploads, types) : null;
 
   if (extra !== null) {
     return { kind: 'too-many-files', fileID: extra };
@@ -72,7 +72,9 @@ export async function writeGiven(
       continue;
     }
 
-    if (!(await probeCanOpen(tx, rules, fileID, { kind: 'thread', threadID: request.threadID }))) {
+    if (
+      !(await probeCanOpen(tx, giveRules, fileID, { kind: 'thread', threadID: request.threadID }))
+    ) {
       await tx.append({
         kind: FILE_KINDS.opened,
         subject: { type: BYTES_SUBJECT_TYPE, id: fileID },

@@ -181,8 +181,9 @@ test('it forgets one picture of a message, with its name, and keeps the rest', a
 
   await studio.tell('home', phone, 'two beans', [kept, forgotten]);
 
-  const forgot = await studio.you().act('files.forget', { file: forgotten });
-  const again = await studio.you().act('files.forget', { file: forgotten });
+  const forgot = await studio
+    .you()
+    .act('kernel.forget', { subject: { type: 'files.file', id: forgotten } });
 
   await waitFor(() => {
     ctx.clock.advance(60_000);
@@ -196,13 +197,11 @@ test('it forgets one picture of a message, with its name, and keeps the rest', a
 
   expect({
     forgot: forgot.kind,
-    again: again.kind,
     kept: keptPage.status,
     forgotten: forgottenPage.status,
     dayNamesIt: JSON.stringify(day).includes('bean.png'),
   }).toStrictEqual({
     forgot: 'done',
-    again: 'refused',
     kept: 200,
     forgotten: 404,
     dayNamesIt: false,

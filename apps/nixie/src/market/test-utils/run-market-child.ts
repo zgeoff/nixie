@@ -1,16 +1,18 @@
 // The heavy test runs this as nixie's process. It opens the market, approves the payment with a tap
 // when one asks, stops at a named moment for a kill, and prints what was kept.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
 import type { Browser, PageChecks } from '@heynixie/secrets';
 import { createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { systemClock } from '@zgeoff/std';
+import { createFolderStorage } from '../../files/test-utils/create-folder-storage.ts';
 import { startMarket } from './start-market.ts';
 
 const [folder = '', holdAt = ''] = process.argv.slice(2);
 const cardPath = join(folder, 'card.json');
 const effectsPath = join(folder, 'effects.txt');
+const bytesPath = join(folder, 'bytes');
 const isNew = !existsSync(cardPath);
 
 // Prints the moment and waits there for the kill.
@@ -24,9 +26,16 @@ function at(moment: string): Promise<void> {
   return new Promise(() => {});
 }
 
-// Time runs fast, so a wait of many seconds passes in the test's limit.
+// Time runs fast, so a wait of many seconds passes in the test's limit. Both processes count from the
+// first one's start, so a kill never sets the clock back.
 const speed = 20;
-const startMs = systemClock.now();
+const clockPath = join(folder, 'clock.txt');
+
+if (!existsSync(clockPath)) {
+  writeFileSync(clockPath, String(systemClock.now()));
+}
+
+const startMs = Number(readFileSync(clockPath, 'utf8'));
 
 const clock: Clock = {
   now: () => Math.round(startMs + (systemClock.now() - startMs) * speed),
@@ -76,6 +85,7 @@ const market = await startMarket({
   clock,
   outside: {
     at,
+    storage: createFolderStorage(bytesPath),
     browser: { ...browser, openBrowser },
     readTexts: () => [],
     post: () => Promise.resolve('posted'),
@@ -94,10 +104,38 @@ const market = await startMarket({
         });
       }
 
+      if (heard === 'heard: ring') {
+        return Promise.resolve({
+          text: '',
+          calls: [
+            {
+              id: 'bell',
+              operation: 'bells.set',
+              input: { threadID: 'home', words: 'now', inSeconds: 20 },
+            },
+          ],
+        });
+      }
+
+      if (heard === 'heard: now') {
+        return Promise.resolve({
+          text: '',
+          calls: [{ id: 'paint', operation: 'shed.paint', input: { subject: 'leaf' } }],
+        });
+      }
+
+      // A kill cut the painting, and nixie never repeats by itself what may have reached outside.
+      if (heard.includes('nixie stopped after this began')) {
+        return Promise.resolve({
+          text: '',
+          calls: [{ id: 'again', operation: 'shed.paint', input: { subject: 'leaf' } }],
+        });
+      }
+
       if (heard.startsWith('yard.fetch')) {
         return Promise.resolve({
           text: '',
-          calls: [{ id: 'pay', operation: 'till.pay', input: { card: card.ref, tab: 't1' } }],
+          calls: [{ id: 'pay', operation: 'purse.pay', input: { card: card.ref, tab: 't1' } }],
         });
       }
 
@@ -121,32 +159,42 @@ if (isNew) {
   writeFileSync(cardPath, card.ref);
 
   await market.tell('task', 'go');
+  await market.tell('home', 'ring');
 }
 
 interface Kept {
   readonly transcript: readonly string[];
+
+  // The other thread set a bell, and painted a picture when it rang.
+  readonly bells: number;
+  readonly pictures: number;
+  readonly storedFiles: number;
   readonly cards: readonly string[];
 }
 
 // Ends once nothing new has been kept for a while, with every payment card answered by a tap.
 let before = '';
 let quiet = 0;
-let kept: Kept = { transcript: [], cards: [] };
+let kept: Kept = { transcript: [], cards: [], bells: 0, pictures: 0, storedFiles: 0 };
 
-while (quiet < 10) {
+while (quiet < 10 || kept.pictures === 0) {
   const questions = await market.readQuestions();
 
   for (const question of questions) {
-    if (question.operation === 'till.pay' && question.reason.kind === 'ruling') {
+    if (question.operation === 'purse.pay' && question.reason.kind === 'ruling') {
       await market.approveWithTap(question, card.ref, key);
     }
   }
 
   const transcript = await market.readTranscript('task');
+  const home = await market.readTranscript('home');
 
   kept = {
     // A step may take one late answer or two, so how often the desk says ok varies.
     transcript: transcript.filter((line) => line !== 'ok' && line !== ''),
+    bells: home.filter((line) => line === 'heard: now').length,
+    pictures: home.filter((line) => line.startsWith('shed.paint: {"kind":"done"')).length,
+    storedFiles: existsSync(bytesPath) ? readdirSync(bytesPath).length : 0,
     cards: questions.map((question) => `${question.operation} ${question.reason.kind}`),
   };
 

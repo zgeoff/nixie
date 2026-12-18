@@ -55,8 +55,8 @@ function setupTest() {
   };
 }
 
-test.each(['after-act', 'after-commit'])(
-  'it reads once and pays once when nixie is killed %s',
+test.each(['after-act', 'after-commit', 'ringing', 'staged'])(
+  'it reads, pays, rings and paints once when nixie is killed at %s',
   async (moment) => {
     const ctx = setupTest();
 
@@ -69,10 +69,13 @@ test.each(['after-act', 'after-commit'])(
         transcript: [
           'heard: go',
           'yard.fetch: {"kind":"done","value":"The page beans"}',
-          'till.pay: {"kind":"asked"}',
+          'purse.pay: {"kind":"asked"}',
           'late pay: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
         ],
         cards: [],
+        bells: 1,
+        pictures: 1,
+        storedFiles: 1,
       },
       effects: ['read', 'paid'],
     });
@@ -87,7 +90,7 @@ test('it asks what became of a payment that a kill cut, and never pays again', a
   const kept = await ctx.runToEnd();
 
   expect({ kept, effects: ctx.readEffects() }).toMatchObject({
-    kept: { cards: ['till.pay unknown-send'] },
+    kept: { cards: ['purse.pay unknown-send'], bells: 1, pictures: 1, storedFiles: 1 },
     effects: ['read', 'paid'],
   });
 });

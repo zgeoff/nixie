@@ -4,16 +4,14 @@ import type { Answer, Clock, Question } from '@heynixie/kernel';
 import { lockValue } from '@heynixie/secrets';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
-import { buildMarketPlan } from './build-market-plan.ts';
-import type { MarketOutside } from './build-market-plan.ts';
+import { createMarketPlan } from './create-market-plan.ts';
+import type { MarketOutside } from './create-market-plan.ts';
 
 export interface MarketOptions {
   readonly path: string;
   readonly clock: Clock;
   readonly outside: MarketOutside;
 }
-
-const YOU = { id: 'owner', label: 'you' };
 
 // The market on a store file, with its workers running, and what the user does there.
 export async function startMarket(options: MarketOptions) {
@@ -27,25 +25,19 @@ export async function startMarket(options: MarketOptions) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const market = buildMarketPlan(opened.store, options.clock, options.outside);
+  const market = await createMarketPlan(
+    { store: opened.store, clock: options.clock, mode: isNew ? 'install' : 'start' },
+    options.outside,
+  );
 
-  const started = await startHost(market.plan, {
-    mode: isNew ? 'install' : 'start',
-    stopTimeoutMs: 1000,
-    ...(isNew
-      ? {
-          importedActors: [
-            { role: 'owner', ...YOU },
-            { role: 'assistant', id: 'assistant', label: 'the assistant' },
-          ],
-        }
-      : {}),
-  });
+  // Always a start: the installation is there by now.
+  const started = await startHost(market.plan, { stopTimeoutMs: 1000 });
 
   invariant(started.kind === 'started', `the market did not start: ${JSON.stringify(started)}`);
 
   const host = started.host;
-  const you = host.capabilityAllExcept(YOU, []);
+  const phone = [{ type: 'shed.sitting', id: 'phone' }];
+  const you = host.capability(market.you, market.reach, { cause: phone });
 
   const readQuestions = async (): Promise<readonly Question[]> => {
     const read = await you.act('kernel.questions', { state: 'open' });
@@ -122,25 +114,54 @@ export async function startMarket(options: MarketOptions) {
           wake: true,
         }),
       ),
+
+    // The user sends a picture with their words, as the web surface does.
+    tellWithPicture: async (threadID: string, words: string, bytes: Uint8Array) => {
+      const upload = await you.act('files.upload', {
+        name: 'leaf.png',
+        mediaType: 'image/png',
+        bytes: bytes.byteLength,
+      });
+
+      invariant(upload.kind === 'done', `the upload ended ${JSON.stringify(upload)}`);
+
+      const file = upload.value.file;
+
+      await market.files.web.writeUpload(file, bytes);
+
+      const delivered = await host.writePorts((wired) =>
+        market.desk.threads.deliver(wired, threadID, 'text', {
+          key: words,
+          value: { text: words, files: [file] },
+          copies: [],
+          wake: true,
+          from: { action: { id: `post-${words}`, actor: market.you, cause: phone } },
+        }),
+      );
+
+      invariant(delivered.kind === 'accepted', `the message was ${delivered.kind}`);
+
+      return file;
+    },
+    readPicture: market.files.ofThread.readBytes,
     finishRun: () =>
       host.writePorts((wired) => market.desk.work.finish(wired, 'task', { leave: 'ended' })),
     addLockedCard: async (value: string, key: CryptoKey) => {
       const locked = await lockValue(value, key);
-      const head = await host.writePorts((wired) => market.till.addCard(wired, locked));
+      const added = await you.act('purse.add', { value: locked, label: 'the card' });
 
-      return head.ref;
+      invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+      return added.value.card;
     },
 
     // The user taps their passkey, and the answer goes with it.
     approveWithTap: (question: Question, ref: string, key: CryptoKey) =>
-      market.door.answerWithTap(
-        { actionID: question.actionID, owner: { feature: 'till', type: 'card' }, ref, key },
-        async () => {
-          const answered = await answer(question, { choice: 'approve' });
+      market.vault.answerWithTap({ actionID: question.actionID, ref, key }, async () => {
+        const answered = await answer(question, { choice: 'approve' });
 
-          return answered.kind === 'answered';
-        },
-      ),
+        return answered.kind === 'answered';
+      }),
     readTranscript: (threadID: string) =>
       host.readPorts((wired) => market.desk.readRecord(wired, threadID)),
   };

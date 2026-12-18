@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
+import { PNG } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLockKey, createStandInBrowser } from '@heynixie/secrets/test-utils';
@@ -31,8 +32,9 @@ async function setupTest() {
 
   browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
 
-  const outside: { texts: HeardText[]; card: string; posted: unknown[] } = {
+  const outside: { texts: HeardText[]; card: string; leaf: string; posted: unknown[] } = {
     texts: [],
+    leaf: '',
     card: '',
     posted: [],
   };
@@ -45,6 +47,42 @@ async function setupTest() {
       return Promise.resolve({
         text: '',
         calls: [{ id: 'read', operation: 'yard.fetch', input: { page: 'beans' } }],
+      });
+    }
+
+    if (heard === 'the user: what leaf is this?') {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'bell',
+            operation: 'bells.set',
+            input: { threadID: 'home', words: 'the leaf has dried', inSeconds: 1800 },
+          },
+        ],
+      });
+    }
+
+    if (heard === 'heard: the leaf has dried') {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'pass',
+            operation: 'errands.tell',
+            input: { to: 'task', words: 'look at this leaf', files: [outside.leaf] },
+          },
+        ],
+      });
+    }
+
+    if (heard === 'heard: look at this leaf') {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          { id: 'look', operation: 'shed.look', input: { file: outside.leaf } },
+          { id: 'paint', operation: 'shed.paint', input: { subject: 'leaf' } },
+        ],
       });
     }
 
@@ -77,7 +115,7 @@ async function setupTest() {
     if (heard === 'heard: runner beans') {
       return Promise.resolve({
         text: '',
-        calls: [{ id: 'pay', operation: 'till.pay', input: { card: outside.card, tab: 't1' } }],
+        calls: [{ id: 'pay', operation: 'purse.pay', input: { card: outside.card, tab: 't1' } }],
       });
     }
 
@@ -184,7 +222,7 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
 
   ctx.hearText();
 
-  const payment = await ctx.waitForCard(ctx, 'till.pay');
+  const payment = await ctx.waitForCard(ctx, 'purse.pay');
 
   // The run is over before the user answers, so the thread that started it hears.
   await ctx.finishRun();
@@ -227,7 +265,7 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
       'ok',
       'heard: runner beans',
       '',
-      'till.pay: {"kind":"asked"}',
+      'purse.pay: {"kind":"asked"}',
     ],
     posted: [{ to: 'ana@garden.test', text: 'Runner beans are due' }],
     typed: [{ control: 'E4', value: '4000001234567899' }],
@@ -239,7 +277,7 @@ test('it waits out a pause of the task, keeps an approval given meanwhile, and p
 
   ctx.hearText();
 
-  const payment = await ctx.waitForCard(ctx, 'till.pay');
+  const payment = await ctx.waitForCard(ctx, 'purse.pay');
 
   await ctx.you.act('threads.pause', { threadID: 'task' });
 
@@ -251,7 +289,7 @@ test('it waits out a pause of the task, keeps an approval given meanwhile, and p
 
   // The kept approval came with no tap, so the payment asks for one, and then goes out.
   const again = await waitFor(async () => {
-    const card = await ctx.waitForCard(ctx, 'till.pay');
+    const card = await ctx.waitForCard(ctx, 'purse.pay');
 
     expect(card.id).not.toBe(payment.id);
 
@@ -278,7 +316,7 @@ test('it tells what happened and why, finds the words, and forgets the page', as
 
   ctx.hearText();
 
-  await ctx.waitForCard(ctx, 'till.pay');
+  await ctx.waitForCard(ctx, 'purse.pay');
 
   const readDay = async () => {
     const day = await ctx.you.act('kernel.activity', {
@@ -332,7 +370,7 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
 
   ctx.hearText();
 
-  await ctx.waitForCard(ctx, 'till.pay');
+  await ctx.waitForCard(ctx, 'purse.pay');
   await ctx.you.act('kernel.pause', {});
   await ctx.you.act('errands.post', { to: 'ana@garden.test', text: 'Hello' });
   await ctx.copy(ctx, 'old');
@@ -363,7 +401,7 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
     posted: ctx.outside.posted,
   }).toStrictEqual({
     holds: ['kernel.paused', 'kernel.restored'],
-    cards: ['errands.post unknown-send', 'till.pay ruling'],
+    cards: ['errands.post unknown-send', 'purse.pay ruling'],
 
     // The page was forgotten after the old copy, whose data still held it.
     fetched: [null],
@@ -381,4 +419,62 @@ test('it opens a sandbox beside the other services, and destroys it when it clos
   await box.close();
 
   expect({ whileOpen, after: ctx.readSandboxes() }).toStrictEqual({ whileOpen: 1, after: [] });
+});
+
+test('it keeps a picture past a restart, passes it on when a bell rings, and forgets it alone', async () => {
+  const ctx = await setupTest();
+
+  // The bell is set, and nixie stops before it rings.
+  ctx.outside.leaf = await ctx.tellWithPicture('home', 'what leaf is this?', PNG);
+
+  await waitFor(async () => {
+    const home = await ctx.readTranscript('home');
+
+    expect(home.at(-1)).toBe('ok');
+  });
+
+  await ctx.host.stop();
+
+  ctx.clock.advance(30 * 60_000);
+
+  const again = await ctx.start();
+
+  const task = await waitFor(async () => {
+    const lines = await again.readTranscript('task');
+
+    expect(lines.at(-1)).toBe('ok');
+
+    return lines;
+  });
+
+  const seen = await again.readPicture('task', ctx.outside.leaf);
+
+  await again.you.act('kernel.forget', {
+    subject: { type: 'files.file', id: ctx.outside.leaf },
+  });
+
+  const after = await Promise.all(
+    ['home', 'task'].map((threadID) => again.readPicture(threadID, ctx.outside.leaf)),
+  );
+
+  const home = await again.readTranscript('home');
+
+  expect({
+    home: home.filter((line) => line !== 'ok' && line !== ''),
+    looked: task.find((line) => line.startsWith('shed.look')),
+    painted: task.filter((line) => line.startsWith('shed.paint: {"kind":"done"')).length,
+    seen: seen.kind,
+    after: after.map((read) => read.kind),
+  }).toStrictEqual({
+    home: [
+      'the user: what leaf is this?',
+      expect.stringContaining('bells.set: {"kind":"done"'),
+      'heard: the leaf has dried',
+      'errands.tell: {"kind":"done","value":"accepted"}',
+    ],
+    looked: 'shed.look: {"kind":"done","value":{"name":"leaf.png","starts":"504e47"}}',
+    painted: 1,
+    seen: 'read',
+    after: ['missing', 'missing'],
+  });
 });

@@ -3,5 +3,5 @@ export { messageType } from './messages/message-type.ts';
 export { messages } from './messages.ts';
 export { runner } from './runner.ts';
 export { StepOverError } from './steps/step-over-error.ts';
-export { threads, type ThreadsService } from './threads.ts';
+export { threads, type ThreadsOperations, type ThreadsService } from './threads.ts';
 export type * from './types.ts';

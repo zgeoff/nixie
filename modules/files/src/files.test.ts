@@ -427,6 +427,22 @@ test('it will not open bytes that were swapped with another file', async () => {
   expect(read).toMatchObject({ kind: 'damaged' });
 });
 
+test('it keeps one picture when an action is repeated under its key', async () => {
+  const ctx = await setupTest();
+
+  const home = ctx.host.host.capabilityAllExcept(ctx.assistant, [], {
+    cause: [{ type: 'threads.thread', id: 'home' }],
+  });
+
+  const first = await home.actUnchecked('shed.paint', { subject: 'beans' }, { once: 'turn-4' });
+  const repeat = await home.actUnchecked('shed.paint', { subject: 'beans' }, { once: 'turn-4' });
+  const found = await home.findAction('shed.paint', 'turn-4');
+
+  expect(first.kind).toBe('done');
+  expect([repeat, found]).toStrictEqual([first, first]);
+  expect(ctx.outside.held.size).toBe(1);
+});
+
 test('it keeps a staged file once', async () => {
   const ctx = await setupTest();
   const staged = await ctx.stagePicture();

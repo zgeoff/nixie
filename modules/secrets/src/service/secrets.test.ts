@@ -3,7 +3,8 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { buildStallFeature } from '../test-utils/build-stall-feature.ts';
+import { SecretRefusedError } from '../secret-refused-error.ts';
+import { buildPurse } from '../test-utils/build-purse.ts';
 import { createLockKey } from '../test-utils/create-lock-key.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { lockValue } from '../use/lock-value.ts';
@@ -18,8 +19,7 @@ async function setupTest() {
   const sent: string[] = [];
 
   const build = () => {
-    const stall = buildStallFeature();
-    const kiosk = buildStallFeature('kiosk');
+    const purse = buildPurse();
 
     const kit = defineFeature<object>()({
       name: 'post',
@@ -52,11 +52,10 @@ async function setupTest() {
     });
 
     return {
-      stall,
-      kiosk,
+      purse,
       account: kit.uses.account,
       service,
-      features: [stall.feature, kiosk.feature, kit.feature({ operations: {} })],
+      features: [purse.feature, kit.feature({ operations: {} })],
     };
   };
 
@@ -87,17 +86,54 @@ test("it refuses a feature another one's secret, and lists only its own", async 
   const ctx = await setupTest();
 
   const head = await ctx.host.host.writePorts((wired) =>
-    ctx.stall.cards.add(wired, { value: '4000001234567899', label: 'the card' }),
+    ctx.account.add(wired, { value: 'token-turnip-1', label: 'post' }),
   );
 
   const paid = await ctx.host
     .capability()
-    .actUnchecked('kiosk.pay', { card: head.ref, tab: 't1' }, { waitForOutcomeMs: 1000 });
+    .actUnchecked('purse.pay', { card: head.ref, tab: 't1' }, {});
 
-  const listed = await ctx.host.host.readPorts((wired) => ctx.kiosk.cards.list(wired));
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list(wired));
 
-  expect({ listed, typed: ctx.browser.typed }).toStrictEqual({ listed: [], typed: [] });
-  expect(paid).toMatchObject({ outcome: { kind: 'failed', reason: 'kiosk has no such card' } });
+  const filling = ctx.purse.cards.fillPage({
+    tab: 't1',
+    fields: [{ control: 'E4', ref: head.ref }],
+    submit: 'E9',
+    actionID: 'a1',
+    signal: new AbortController().signal,
+  });
+
+  await expect(filling).rejects.toThrow(new SecretRefusedError('purse has no such card'));
+
+  expect({ listed, paid: paid.kind, typed: ctx.browser.typed }).toStrictEqual({
+    listed: [],
+    paid: 'refused',
+    typed: [],
+  });
+});
+
+test('it keeps a card from an action whose record never holds it, then forgets the card', async () => {
+  const ctx = await setupTest();
+
+  const you = ctx.host.capability();
+
+  const added = await you.actUnchecked(
+    'purse.add',
+    { value: '4000001234567899', label: 'the card' },
+    {},
+  );
+
+  invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+  const forgot = await you.actUnchecked('purse.forget', added.value, {});
+  const again = await you.actUnchecked('purse.forget', added.value, {});
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list(wired));
+
+  expect({ forgot: forgot.kind, again: again.kind, listed }).toStrictEqual({
+    forgot: 'done',
+    again: 'refused',
+    listed: [],
+  });
 });
 
 test('it cuts every kept value after a restart, and opens a locked one with a tap', async () => {
@@ -108,7 +144,7 @@ test('it cuts every kept value after a restart, and opens a locked one with a ta
   const head = await ctx.host.host.writePorts(async (wired) => {
     await ctx.account.add(wired, { value: 'token-turnip-1', label: 'post' });
 
-    return ctx.stall.cards.add(wired, { value: locked, label: 'the card' });
+    return ctx.purse.cards.add(wired, { value: locked, label: 'the card' });
   });
 
   const next = ctx.build();
@@ -125,7 +161,7 @@ test('it cuts every kept value after a restart, and opens a locked one with a ta
 
   const held = await restarted
     .capability()
-    .actUnchecked('stall.pay', { card: head.ref, tab: 't1' });
+    .actUnchecked('purse.pay', { card: head.ref, tab: 't1' });
 
   const actionID = 'actionID' in held ? (held.actionID ?? '') : '';
 

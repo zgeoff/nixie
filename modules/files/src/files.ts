@@ -16,7 +16,6 @@ import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
 import { writeKept } from './life/write-kept.ts';
-import { buildForgetFile } from './operations/build-forget-file.ts';
 import { buildOpenFile } from './operations/build-open-file.ts';
 import { buildUploadFile } from './operations/build-upload-file.ts';
 import { collectThreads } from './state/collect-threads.ts';
@@ -50,7 +49,6 @@ export interface FilesOptions extends OpenRules {
 export type FilesOperations = {
   readonly 'files.upload': ReturnType<typeof buildUploadFile>;
   readonly 'files.open': ReturnType<typeof buildOpenFile>;
-  readonly 'files.forget': ReturnType<typeof buildForgetFile>;
 };
 
 type FilesOwner = Feature<FilesScope, FilesOperations>;
@@ -279,7 +277,6 @@ export function files(options: FilesOptions): FilesService {
           buildUploadFile({ uploads: options.uploads, expect: expectFile }),
         ),
         'files.open': kit.operation(buildOpenFile(options)),
-        'files.forget': kit.operation(buildForgetFile(options)),
       },
       projections: [kit.projection(FILES_PROJECTION)],
     }),

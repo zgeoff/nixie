@@ -1,9 +1,14 @@
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { messages } from '@heynixie/threads';
 import { z } from 'zod';
 
-const TELL = z.object({ to: z.string(), words: z.string() });
+const TELL = z.object({
+  to: z.string(),
+  words: z.string(),
+  files: z.array(field.file()).optional(),
+});
+
 const LETTER = z.object({ to: z.string(), text: z.string().min(1), html: z.string().optional() });
 const inside = { changesData: true, undoable: true, destinations: [], widensAccess: false };
 
@@ -28,7 +33,7 @@ export function buildErrandsFeature(post: (letter: unknown) => Promise<string>) 
         apply: async (tx, input) => {
           const told = await kit.uses.threads.deliver(tx.wired, input.to, 'text', {
             key: tx.action.id,
-            value: { text: input.words, files: [] },
+            value: { text: input.words, files: [...(input.files ?? [])] },
             copies: [],
             wake: true,
             from: { thread: getThreadID(tx.action.cause) },
