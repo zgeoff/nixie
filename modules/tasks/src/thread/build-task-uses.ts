@@ -1,6 +1,6 @@
+import { modelThreads } from '@heynixie/agent';
+import type { ModelThreadsOptions } from '@heynixie/agent';
 import type { ReadTx, SubjectRef } from '@heynixie/kernel';
-import { modelThreads } from '@heynixie/model-loop';
-import type { ModelThreadsOptions } from '@heynixie/model-loop';
 import { messages } from '@heynixie/threads';
 import { DEFAULT_SLOTS } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';

@@ -145,7 +145,7 @@ test('it keeps a copy of each request as it left, and a forget erases the copies
   invariant(posted.kind === 'done', 'the message posted');
 
   const readCopies = async () => {
-    const transcript = await ctx.you.act('loop.transcript', { threadID: 'conversation' });
+    const transcript = await ctx.you.act('agent.transcript', { threadID: 'conversation' });
 
     invariant(transcript.kind === 'done', 'the transcript read');
 

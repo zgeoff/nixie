@@ -14,7 +14,6 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@heynixie/threads": "workspace:*",

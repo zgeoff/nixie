@@ -1,5 +1,5 @@
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
 
@@ -59,7 +59,7 @@ export async function startScriptedAssistant(replies: readonly ScriptedReply[]) 
       return holds.kind === 'done' ? holds.value.map((hold) => hold.reason) : [];
     },
     readTranscript: async (threadID: string) => {
-      const entries = await you.act('loop.transcript', { threadID });
+      const entries = await you.act('agent.transcript', { threadID });
 
       return entries.kind === 'done' ? entries.value.map((entry) => entry.kind) : [];
     },

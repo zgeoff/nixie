@@ -1,5 +1,5 @@
+import type { ModelThreads } from '@heynixie/agent';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
-import type { ModelThreads } from '@heynixie/model-loop';
 import type { Threads } from '@heynixie/threads';
 import { JOB_SUBJECT_TYPE, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';

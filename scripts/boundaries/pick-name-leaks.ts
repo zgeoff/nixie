@@ -36,6 +36,11 @@ const exceptions = [
     reason: 'a time is one kind of answer a question can ask for',
   },
   {
+    where: 'modules/agent/src/loop/time/split-date-parts.ts',
+    names: ['time'],
+    reason: 'Intl names its option timeZone',
+  },
+  {
     where: 'modules/scheduling/src/zone/build-zone-parts.ts',
     names: ['time'],
     reason: 'Intl names its option timeZone',

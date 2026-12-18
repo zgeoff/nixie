@@ -1,6 +1,6 @@
 import type { Received } from '@heynixie/agent';
+import { modelThreads } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
-import { modelThreads } from '@heynixie/model-loop';
 import { messages } from '@heynixie/threads';
 import { ASSISTANT_SENDER, CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE } from '../constants.ts';
 import type { PostTx, PostedMessage } from '../operations/build-post-message.ts';

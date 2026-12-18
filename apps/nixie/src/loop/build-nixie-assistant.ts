@@ -1,11 +1,14 @@
 import type {
   ContextSource,
+  CopyLimits,
   Harness,
   IdleWake,
   ModelProvider,
   SendOut,
   Thread,
+  WriteUpdate,
 } from '@heynixie/agent';
+import { agent, formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
@@ -20,8 +23,6 @@ import type {
 } from '@heynixie/kernel';
 import { MEMORY_ASSISTANT_REACH, makeMemoryContext, memory } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
-import { agent, formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { CopyLimits, WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { skills } from '@heynixie/skills';
@@ -321,7 +322,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   const reading = {
     context,
-    timeZone: options.zone(),
+    zone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
   };
@@ -332,7 +333,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       harness: source?.makeProvider ?? refuseModel,
       ...(options.copies === undefined ? {} : { copies: options.copies }),
       ...reading,
-      models: (feature) => {
+      readModel: (feature) => {
         const role = feature === 'tasks' ? 'task' : 'conversation';
 
         return readModel(role);

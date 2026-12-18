@@ -30,8 +30,8 @@
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

@@ -5,7 +5,7 @@ import { collectLoopMismatches } from './collect-loop-mismatches.ts';
 import type { FoundLoopEvent } from './collect-loop-mismatches.ts';
 
 function setupTest() {
-  const subject = { type: 'loop.thread', id: 'conversation' };
+  const subject = { type: 'agent.thread', id: 'conversation' };
 
   return {
     expected: (kind: string, clear: JsonObject, payload: Record<string, string>): ImportRecord => ({
@@ -39,12 +39,12 @@ test('it finds no mismatch when every event holds what v1 gives', () => {
   expect(
     collectLoopMismatches(
       [
-        ctx.expected('loop.cursor', { messageID: 'm-3' }, {}),
-        ctx.expected('loop.cleared', { reason: 'import' }, {}),
+        ctx.expected('agent.cursor', { messageID: 'm-3' }, {}),
+        ctx.expected('agent.cleared', { reason: 'import' }, {}),
       ],
       [
-        ctx.found('loop.cursor', { messageID: 'm-3' }, {}),
-        ctx.found('loop.cleared', { reason: 'import' }, {}),
+        ctx.found('agent.cursor', { messageID: 'm-3' }, {}),
+        ctx.found('agent.cleared', { reason: 'import' }, {}),
       ],
     ),
   ).toStrictEqual([]);
@@ -53,27 +53,31 @@ test('it finds no mismatch when every event holds what v1 gives', () => {
 test.each([
   {
     title: 'a cursor on the wrong message',
-    found: [{ kind: 'loop.cursor', clear: { messageID: 'm-2' }, payload: {} }],
-    detail: "loop.cursor has another clear than v1's records give",
+    found: [{ kind: 'agent.cursor', clear: { messageID: 'm-2' }, payload: {} }],
+    detail: "agent.cursor has another clear than v1's records give",
   },
   {
     title: 'the wrong summary text',
     found: [
-      { kind: 'loop.cursor', clear: { messageID: 'm-3' }, payload: { summary: 'Something else.' } },
+      {
+        kind: 'agent.cursor',
+        clear: { messageID: 'm-3' },
+        payload: { summary: 'Something else.' },
+      },
     ],
-    detail: "loop.cursor has another payload than v1's records give",
+    detail: "agent.cursor has another payload than v1's records give",
   },
   {
     title: 'a missing event',
     found: [],
-    detail: 'expected loop.cursor, found none',
+    detail: 'expected agent.cursor, found none',
   },
 ])('it reports $title', (row) => {
   const ctx = setupTest();
   const found = row.found.map((event) => ctx.found(event.kind, event.clear, event.payload));
 
   expect(
-    collectLoopMismatches([ctx.expected('loop.cursor', { messageID: 'm-3' }, {})], found),
+    collectLoopMismatches([ctx.expected('agent.cursor', { messageID: 'm-3' }, {})], found),
   ).toStrictEqual([{ what: 'loop event 1 of 1', detail: row.detail }]);
 });
 
@@ -81,6 +85,8 @@ test('it reports an event the import should not hold', () => {
   const ctx = setupTest();
 
   expect(
-    collectLoopMismatches([], [ctx.found('loop.cleared', { reason: 'import' }, {})]),
-  ).toStrictEqual([{ what: 'loop event 1 of 0', detail: 'expected no event, found loop.cleared' }]);
+    collectLoopMismatches([], [ctx.found('agent.cleared', { reason: 'import' }, {})]),
+  ).toStrictEqual([
+    { what: 'loop event 1 of 0', detail: 'expected no event, found agent.cleared' },
+  ]);
 });

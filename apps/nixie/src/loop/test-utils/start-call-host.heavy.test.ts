@@ -109,7 +109,7 @@ function setupTest() {
     postThenKillBeforeResult: async () => {
       service.isHeld = false;
 
-      const child = spawnChild('act', 'loop.call-ended');
+      const child = spawnChild('act', 'agent.call-ended');
 
       await child.exited;
 
@@ -143,7 +143,7 @@ function setupTest() {
     // process dies inside the commit of the task's final reply and turn end. Returns the event kinds
     // that commit held, as the preload wrote them.
     startTaskThenKillInCommit: async () => {
-      const child = spawnChild('task-commit-act', 'loop.turn-ended');
+      const child = spawnChild('task-commit-act', 'agent.turn-ended');
 
       await child.exited;
 
@@ -318,12 +318,12 @@ test("it rolls back a task's final reply, its turn end and its report together w
         'tasks.task',
         'threads.said',
         'threads.message',
-        'loop.message',
-        'loop.thread',
+        'agent.message',
+        'agent.thread',
         'tasks.metered',
         'tasks.run',
-        'loop.turn-ended',
-        'loop.thread',
+        'agent.turn-ended',
+        'agent.thread',
         'conversation.received',
         'conversation.message',
         'threads.delivered',

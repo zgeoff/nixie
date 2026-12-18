@@ -1,7 +1,7 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
+import type { CopyLimits, WriteUpdate } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
-import type { CopyLimits, WriteUpdate } from '@heynixie/model-loop';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';

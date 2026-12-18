@@ -1,0 +1,136 @@
+import type { FeatureKit, Worker } from '@heynixie/kernel';
+import type { Thread, ThreadPool } from '../types.ts';
+import { buildLoopFeature } from './build-loop-feature.ts';
+import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
+import { readRecheckAtMs } from './turn/read-recheck-at-ms.ts';
+import { runThreadWork } from './turn/run-thread-work.ts';
+import type { LoopRuntime } from './turn/types.ts';
+import type { LoopScope, ModelFor, ModelLoop, ModelLoopOptions } from './types.ts';
+
+// The transcript lives in the event log, so a restart picks up a turn where the last round left it.
+// Each fixed thread has a worker of its own, so a long turn on one never holds up another.
+export function modelLoop(options: ModelLoopOptions): ModelLoop {
+  const fixedIDs = new Set(options.threads.map((thread) => thread.threadID));
+
+  if (fixedIDs.size !== options.threads.length) {
+    throw new Error('modelLoop needs a distinct threadID for each thread');
+  }
+
+  const settings = { ...DEFAULT_LOOP_SETTINGS, ...options.settings };
+
+  const runtime: LoopRuntime = {
+    modelFor: pickModelFor(options, settings.contextWindow),
+    tools: options.tools,
+    system: options.system,
+    context: options.context ?? [],
+    onUpdate: options.onUpdate ?? ignoreUpdate,
+    settings,
+    zone: options.zone,
+    ownerName: options.ownerName,
+    active: new Map(),
+  };
+
+  const claimed = new Set<string>(fixedIDs);
+
+  return buildLoopFeature(runtime.active, (kit) => [
+    ...options.threads.map((thread) => buildThreadWorker(kit, runtime, thread)),
+    ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(kit, runtime, pool, claimed)),
+  ]);
+}
+
+function pickModelFor(options: ModelLoopOptions, contextWindow: number): ModelFor {
+  if (options.modelFor !== undefined) {
+    return options.modelFor;
+  }
+
+  const model = { provider: options.provider, contextWindow };
+
+  return () => Promise.resolve(model);
+}
+
+// With no subscriber wired, the event log alone records each turn.
+function ignoreUpdate(): void {
+  // nothing listens
+}
+
+function buildThreadWorker(
+  kit: FeatureKit<LoopScope>,
+  runtime: LoopRuntime,
+  thread: Thread,
+): Worker<LoopScope> {
+  return kit.worker({
+    name: `thread-${thread.threadID}`,
+    ...pickWakeSettings(runtime),
+    work: (ctx) => runThreadWork(ctx, runtime, thread),
+  });
+}
+
+function pickWakeSettings(runtime: LoopRuntime) {
+  return {
+    everyMs: runtime.settings.everyMs,
+    backOffMs: runtime.settings.backOffMs,
+    wakesOnCommit: true,
+  };
+}
+
+function buildPoolWorkers(
+  kit: FeatureKit<LoopScope>,
+  runtime: LoopRuntime,
+  pool: ThreadPool,
+  claimed: Set<string>,
+): Worker<LoopScope>[] {
+  return Array.from({ length: pool.slots }, (_, slot) =>
+    kit.worker({
+      name: `pool-${pool.name}-${String(slot + 1)}`,
+      ...pickWakeSettings(runtime),
+      work: async (ctx) => {
+        const errors: unknown[] = [];
+        const dueAtMs: (number | null)[] = [];
+
+        const threads = await ctx.write((tx) => pool.list(tx.wired));
+
+        for (const thread of threads) {
+          if (ctx.signal.aborted) {
+            break;
+          }
+
+          // The slot that runs the thread may let it go between commits, and so wake nobody.
+          if (claimed.has(thread.threadID)) {
+            const recheckAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
+
+            dueAtMs.push(recheckAtMs);
+            continue;
+          }
+
+          claimed.add(thread.threadID);
+
+          try {
+            const ended = await runThreadWork(ctx, runtime, thread);
+
+            // A commit of this slot's own wakes every loop but its own, so the slot looks again at
+            // once for a thread that the commit lets go on.
+            const threadAtMs = ended.hasMoved ? ctx.atMs : ended.nextAtMs;
+
+            dueAtMs.push(threadAtMs);
+          } catch (error) {
+            errors.push(error);
+          } finally {
+            claimed.delete(thread.threadID);
+          }
+        }
+
+        // One thread's failure leaves the threads after it to run, and still reaches the host's log.
+        if (errors.length > 0) {
+          throw new AggregateError(
+            errors,
+            `${String(errors.length)} threads of the ${pool.name} pool failed`,
+          );
+        }
+
+        const known = dueAtMs.filter((atMs) => atMs !== null);
+
+        return { nextAtMs: known.length === 0 ? null : Math.min(...known) };
+      },
+    }),
+  );
+}

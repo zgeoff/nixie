@@ -1,0 +1,149 @@
+import type { JsonObject } from '@heynixie/kernel';
+import type {
+  AnswerBlock,
+  FailureKind,
+  ModelEvent,
+  ModelProvider,
+  ModelRequest,
+  ModelUsage,
+  Stop,
+} from '../../types.ts';
+
+export interface ScriptedCall {
+  readonly name: string;
+  readonly input: JsonObject;
+}
+
+// One answer of the script. A gate holds the stream after its first delta until the test opens it,
+// so a test can interrupt or stop a request mid-stream.
+export interface ScriptedReply {
+  readonly text?: string;
+  readonly calls?: readonly ScriptedCall[];
+  readonly stop?: Stop;
+  readonly usage?: ModelUsage;
+  readonly fail?: { readonly error: FailureKind; readonly detail: string };
+  readonly gate?: Promise<void>;
+
+  // Answers only a request this accepts, so threads that run at once each get their own reply.
+  readonly when?: (request: ModelRequest) => boolean;
+}
+
+export interface ScriptedProvider {
+  readonly provider: ModelProvider;
+
+  // Every request the loop sent, in order.
+  readonly requests: ModelRequest[];
+  readonly push: (...replies: readonly ScriptedReply[]) => void;
+}
+
+interface Script {
+  readonly queue: ScriptedReply[];
+  readonly requests: ModelRequest[];
+  callCount: number;
+}
+
+// A model that answers from a script, for tests only. It streams each answer's text word by word,
+// and answers a request past the end of the script as a failure, so a test that sends one request
+// too many sees it.
+export function buildScriptedProvider(replies: readonly ScriptedReply[] = []): ScriptedProvider {
+  const script: Script = { queue: [...replies], requests: [], callCount: 0 };
+
+  return {
+    provider: { stream: (request, signal) => streamScriptedReply(script, request, signal) },
+    requests: script.requests,
+    push: (...more) => {
+      script.queue.push(...more);
+    },
+  };
+}
+
+async function* streamScriptedReply(
+  script: Script,
+  request: ModelRequest,
+  signal: AbortSignal,
+): AsyncGenerator<ModelEvent> {
+  script.requests.push(request);
+
+  const replyIndex = script.queue.findIndex((candidate) => candidate.when?.(request) ?? true);
+  const [reply] = replyIndex === -1 ? [] : script.queue.splice(replyIndex, 1);
+
+  if (reply === undefined) {
+    yield { kind: 'failed', error: 'unknown', detail: 'the script has no reply left' };
+
+    return;
+  }
+
+  const words = (reply.text ?? '').split(/(?<= )/u).filter((word) => word !== '');
+
+  for (const [index, word] of words.entries()) {
+    signal.throwIfAborted();
+    yield { kind: 'text-delta', text: word };
+
+    if (index === 0 && reply.gate !== undefined) {
+      await waitOrAbort(reply.gate, signal);
+    }
+  }
+
+  if (words.length === 0 && reply.gate !== undefined) {
+    await waitOrAbort(reply.gate, signal);
+  }
+
+  signal.throwIfAborted();
+
+  if (reply.fail !== undefined) {
+    yield {
+      kind: 'failed',
+      error: reply.fail.error,
+      detail: reply.fail.detail,
+      ...(reply.usage === undefined ? {} : { usage: reply.usage }),
+    };
+
+    return;
+  }
+
+  const content: AnswerBlock[] = [];
+
+  if (reply.text !== undefined) {
+    content.push({ type: 'text', text: reply.text });
+  }
+
+  for (const call of reply.calls ?? []) {
+    script.callCount += 1;
+
+    content.push({
+      type: 'call',
+      id: `call-${script.callCount}`,
+      name: call.name,
+      input: { ...call.input },
+    });
+  }
+
+  yield {
+    kind: 'answer',
+    message: {
+      role: 'assistant',
+      content,
+      source: { provider: 'scripted', api: 'scripted', model: 'scripted' },
+    },
+    stop: reply.stop ?? ((reply.calls ?? []).length > 0 ? 'calls' : 'end'),
+    ...(reply.usage === undefined ? {} : { usage: reply.usage }),
+  };
+}
+
+async function waitOrAbort(gate: Promise<void>, signal: AbortSignal): Promise<void> {
+  const aborted = Promise.withResolvers<void>();
+
+  const onAbort = (): void => {
+    aborted.resolve();
+  };
+
+  signal.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    await Promise.race([gate, aborted.promise]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+
+  signal.throwIfAborted();
+}

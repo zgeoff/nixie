@@ -13,7 +13,6 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
     "zod": "catalog:"

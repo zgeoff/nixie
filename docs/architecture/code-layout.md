@@ -22,57 +22,56 @@ Find what each tag may depend on under [Tags](#tags).
 
 <!-- generated:packages -->
 
-| Package                     | Tag          | Holds                                                                                                                                | Subpaths beside `.`            |
-| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `modules/agent`             | core         | the agent layer: the thread, context, delivery, model tool and harness contracts that features implement and the model loop consumes |                                |
-| `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                | `./import`, `./test-utils`     |
-| `modules/files`             | core         | files that features keep, upload and hand to threads, sealed wherever their bytes are stored                                         | `./test-utils`                 |
-| `modules/kernel`            | core         | runs operations under the owner's policy: actions, questions, sends, keyed actions and the feature kit                               | `./test-utils`                 |
-| `modules/model-loop`        | core         | the loop that runs the model on each thread, with its transcript, compaction and wakes                                               | `./import`, `./test-utils`     |
-| `modules/scheduling`        | core         | timers that call a feature back when they come due                                                                                   |                                |
-| `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                                         | `./test-utils`                 |
-| `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set                             | `./test-utils`                 |
-| `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change                 |                                |
-| `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                   | `./test-utils`                 |
-| `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                                       | `./test-utils`                 |
-| `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                               | `./import`                     |
-| `modules/wakes`             | core         | the user's wake rules, which say whether news from outside wakes a thread, and when                                                  | `./test-utils`                 |
-| `modules/code`              | feature      | the code the model runs in a sandbox                                                                                                 | `./import`, `./test-utils`     |
-| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                                    |                                |
-| `modules/devices`           | feature      | enrolled devices and their sessions                                                                                                  |                                |
-| `modules/instructions`      | feature      | the owner's persona and prompt overrides, and the prompts built from them                                                            | `./import`                     |
-| `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                                       |                                |
-| `modules/models`            | feature      | model profiles, the profile each role runs on, and their prices                                                                      |                                |
-| `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                             | `./import`                     |
-| `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                           |                                |
-| `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                             |                                |
-| `modules/sandboxes`         | feature      | sandboxes that features open, kept or used once, and the clean-up of what nobody holds                                               | `./test-utils`                 |
-| `modules/skills`            | feature      | the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers                             | `./import`                     |
-| `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                                       | `./test-utils`                 |
-| `modules/time`              | feature      | the time tool                                                                                                                        |                                |
-| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                            |                                |
-| `libs/sandbox`              | lib          | what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out                                   | `./test-utils`                 |
-| `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                             |                                |
-| `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                 |                                |
-| `adapters/model-provider`   | adapter      | the model APIs, called from a guest through the host's broker                                                                        | `./test-utils`, `./guest-main` |
-| `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                                         |                                |
-| `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                     | `./test-utils`                 |
-| `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                    | `./test-utils`                 |
-| `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                                              | `./test-utils`                 |
-| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                                      |                                |
-| `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                            |                                |
-| `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                            |                                |
-| `migration/v1-code`         | migration    | the import extension for v1's code files and their sends                                                                             | `./test-utils`                 |
-| `migration/v1-conversation` | migration    | the import extension for v1's conversation                                                                                           |                                |
-| `migration/v1-definitions`  | migration    | the import extension for v1's definitions: written skills, and the owner's persona, prompt overrides and skills                      |                                |
-| `migration/v1-import`       | migration    | the offline reader of a stopped v1 store, and the import into a new store                                                            | `./extension`, `./test-utils`  |
-| `migration/v1-loop`         | migration    | the import extension for v1's model loop                                                                                             |                                |
-| `migration/v1-memory`       | migration    | the import extension for v1's memory                                                                                                 | `./test-utils`                 |
-| `migration/v1-models`       | migration    | the import extension for v1's model profiles, roles and prices                                                                       |                                |
-| `migration/v1-notebook`     | migration    | the import extension for v1's notebook                                                                                               |                                |
-| `migration/v1-reminders`    | migration    | the import extension for v1's reminders                                                                                              | `./test-utils`                 |
-| `migration/v1-rules`        | migration    | the import extension for v1's rules                                                                                                  | `./test-utils`                 |
-| `migration/v1-tasks`        | migration    | the import extension for v1's tasks                                                                                                  | `./test-utils`                 |
+| Package                     | Tag          | Holds                                                                                                                | Subpaths beside `.`            |
+| --------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `modules/agent`             | core         | the agent: the model loop that runs threads, and the contracts its tools and models meet                             | `./import`, `./test-utils`     |
+| `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                | `./import`, `./test-utils`     |
+| `modules/files`             | core         | files that features keep, upload and hand to threads, sealed wherever their bytes are stored                         | `./test-utils`                 |
+| `modules/kernel`            | core         | runs operations under the owner's policy: actions, questions, sends, keyed actions and the feature kit               | `./test-utils`                 |
+| `modules/scheduling`        | core         | timers that call a feature back when they come due                                                                   |                                |
+| `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                         | `./test-utils`                 |
+| `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set             | `./test-utils`                 |
+| `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change |                                |
+| `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations   | `./test-utils`                 |
+| `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                       | `./test-utils`                 |
+| `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history               | `./import`                     |
+| `modules/wakes`             | core         | the user's wake rules, which say whether news from outside wakes a thread, and when                                  | `./test-utils`                 |
+| `modules/code`              | feature      | the code the model runs in a sandbox                                                                                 | `./import`, `./test-utils`     |
+| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                    |                                |
+| `modules/devices`           | feature      | enrolled devices and their sessions                                                                                  |                                |
+| `modules/instructions`      | feature      | the owner's persona and prompt overrides, and the prompts built from them                                            | `./import`                     |
+| `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                       |                                |
+| `modules/models`            | feature      | model profiles, the profile each role runs on, and their prices                                                      |                                |
+| `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                             | `./import`                     |
+| `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                           |                                |
+| `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                             |                                |
+| `modules/sandboxes`         | feature      | sandboxes that features open, kept or used once, and the clean-up of what nobody holds                               | `./test-utils`                 |
+| `modules/skills`            | feature      | the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers             | `./import`                     |
+| `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                       | `./test-utils`                 |
+| `modules/time`              | feature      | the time tool                                                                                                        |                                |
+| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                            |                                |
+| `libs/sandbox`              | lib          | what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out                   | `./test-utils`                 |
+| `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                             |                                |
+| `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                 |                                |
+| `adapters/model-provider`   | adapter      | the model APIs, called from a guest through the host's broker                                                        | `./test-utils`, `./guest-main` |
+| `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                         |                                |
+| `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                     | `./test-utils`                 |
+| `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                    | `./test-utils`                 |
+| `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                              | `./test-utils`                 |
+| `apps/web`                  | client       | the web client, which speaks to nixie only through the contract                                                      |                                |
+| `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                            |                                |
+| `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                            |                                |
+| `migration/v1-code`         | migration    | the import extension for v1's code files and their sends                                                             | `./test-utils`                 |
+| `migration/v1-conversation` | migration    | the import extension for v1's conversation                                                                           |                                |
+| `migration/v1-definitions`  | migration    | the import extension for v1's definitions: written skills, and the owner's persona, prompt overrides and skills      |                                |
+| `migration/v1-import`       | migration    | the offline reader of a stopped v1 store, and the import into a new store                                            | `./extension`, `./test-utils`  |
+| `migration/v1-loop`         | migration    | the import extension for v1's model loop                                                                             |                                |
+| `migration/v1-memory`       | migration    | the import extension for v1's memory                                                                                 | `./test-utils`                 |
+| `migration/v1-models`       | migration    | the import extension for v1's model profiles, roles and prices                                                       |                                |
+| `migration/v1-notebook`     | migration    | the import extension for v1's notebook                                                                               |                                |
+| `migration/v1-reminders`    | migration    | the import extension for v1's reminders                                                                              | `./test-utils`                 |
+| `migration/v1-rules`        | migration    | the import extension for v1's rules                                                                                  | `./test-utils`                 |
+| `migration/v1-tasks`        | migration    | the import extension for v1's tasks                                                                                  | `./test-utils`                 |
 
 <!-- end generated:packages -->
 

@@ -2,8 +2,8 @@
 // test kills it mid-request or mid-tool; each resume mode starts on the same file, waits for the
 // turns to end, and prints what it read.
 import type { ModelRequest } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { PROBE_TOOL_NAME, startCallHost } from './start-call-host.ts';
 import type { TaskState } from './start-call-host.ts';
 

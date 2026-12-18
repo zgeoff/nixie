@@ -11,9 +11,9 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/agent": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/events": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/v1-import": "workspace:*"
   },

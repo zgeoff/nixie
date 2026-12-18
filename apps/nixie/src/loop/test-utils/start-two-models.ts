@@ -2,10 +2,9 @@ import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SendOut } from '@heynixie/agent';
+import type { CopyLimits, SendOut } from '@heynixie/agent';
 import { createStoreStorage, files } from '@heynixie/files';
 import { defineFeature, startHost } from '@heynixie/kernel';
-import type { CopyLimits } from '@heynixie/model-loop';
 import { CREDENTIAL_STAND_IN, inProcessHarness } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
@@ -163,7 +162,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
     'conversation.post',
     'conversation.read',
     'conversation.forget',
-    'loop.transcript',
+    'agent.transcript',
     'models.set-profile',
     'models.set-roles',
     'tasks.start',
@@ -197,7 +196,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
       return `tasks/${task.value.taskID}`;
     },
     readTranscript: async (threadID: string) => {
-      const transcript = await you.act('loop.transcript', { threadID });
+      const transcript = await you.act('agent.transcript', { threadID });
 
       invariant(transcript.kind === 'done', 'the transcript read');
 

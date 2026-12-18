@@ -162,13 +162,13 @@ export async function startCallHost(plan: CallHostPlan) {
   const owner = started.host.capability(pickNixieActors(started.host.actors).owner, [
     'conversation.post',
     'conversation.read',
-    'loop.transcript',
+    'agent.transcript',
     'tasks.start',
     'tasks.list',
   ]);
 
   const readEntries = async (threadID: string) => {
-    const transcript = await owner.act('loop.transcript', { threadID });
+    const transcript = await owner.act('agent.transcript', { threadID });
 
     invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
@@ -217,7 +217,7 @@ export async function startCallHost(plan: CallHostPlan) {
     },
     readState: async (): Promise<CallState> => {
       // The transcript first, so a turn it shows as ended has its reply in the conversation read.
-      const transcript = await owner.act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const transcript = await owner.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
       const read = await owner.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);

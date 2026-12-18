@@ -25,7 +25,6 @@
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/memory": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",
     "@heynixie/notebook": "workspace:*",

@@ -1,6 +1,5 @@
-import type { SendOut } from '@heynixie/agent';
+import type { ChosenModel, SendOut } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
-import type { ChosenModel } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { RoleProfile } from '@heynixie/models';
 

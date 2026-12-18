@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import { collectNixieOperationEffects, startNixieHost, systemIDs } from '@heynixie/nixie';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
@@ -1157,6 +1157,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
   expect(
     [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
+    'agent.interrupt',
+    'agent.transcript',
     'code.forget',
     'code.read-file',
     'conversation.forget',
@@ -1171,8 +1173,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.sign-out',
     'instructions.change',
     'instructions.read',
-    'loop.interrupt',
-    'loop.transcript',
     'memory.context',
     'memory.forget',
     'memory.notices',

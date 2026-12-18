@@ -1,5 +1,4 @@
-import type { ThreadMessage } from '@heynixie/agent';
-import type { AgentSurface } from '@heynixie/model-loop';
+import type { AgentSurface, ThreadMessage } from '@heynixie/agent';
 import {
   exchangeLimit,
   lateResult,

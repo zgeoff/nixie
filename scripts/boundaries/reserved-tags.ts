@@ -9,7 +9,6 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'modules/kernel': 'core',
   'modules/search': 'core',
   'modules/scheduling': 'core',
-  'modules/model-loop': 'core',
   'modules/secrets': 'core',
   'modules/settings': 'core',
   'modules/storage': 'core',

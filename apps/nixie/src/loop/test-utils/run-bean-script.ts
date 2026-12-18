@@ -1,6 +1,6 @@
 import { expect } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';

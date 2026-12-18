@@ -1,6 +1,40 @@
 // Generated from the operations your capability reaches. Do not edit: run
 // bun run contract:operations and review the diff.
 export interface Operations {
+  // Stops the thread's running turn, and any model request it is waiting on.
+  // effects: agent.interrupt
+  readonly 'agent.interrupt': {
+    readonly input: {
+      readonly threadID: string;
+    };
+    readonly output:
+      | {
+          readonly kind: 'interrupted';
+        }
+      | {
+          readonly kind: 'idle';
+        };
+    readonly refusal: never;
+  };
+
+  // Reads the newest records of a thread's transcript, oldest first.
+  // effects: agent.transcript
+  readonly 'agent.transcript': {
+    readonly input: {
+      readonly threadID: string;
+      readonly limit?: number;
+    };
+    readonly output: readonly {
+      readonly eventID: string;
+      readonly atMs: number;
+      readonly kind: string;
+      readonly turnID: string | null;
+      readonly detail: Readonly<Record<string, unknown>>;
+      readonly text: string | null;
+    }[];
+    readonly refusal: never;
+  };
+
   // Forgets a code run: erases what it printed, every file it wrote and each send of them. Nothing can bring it back.
   // effects: code.forget
   readonly 'code.forget': {
@@ -1552,40 +1586,6 @@ export interface Operations {
     readonly refusal: {
       readonly code: 'not-yours';
     };
-  };
-
-  // Stops the thread's running turn, and any model request it is waiting on.
-  // effects: loop.interrupt
-  readonly 'loop.interrupt': {
-    readonly input: {
-      readonly threadID: string;
-    };
-    readonly output:
-      | {
-          readonly kind: 'interrupted';
-        }
-      | {
-          readonly kind: 'idle';
-        };
-    readonly refusal: never;
-  };
-
-  // Reads the newest records of a thread's transcript, oldest first.
-  // effects: loop.transcript
-  readonly 'loop.transcript': {
-    readonly input: {
-      readonly threadID: string;
-      readonly limit?: number;
-    };
-    readonly output: readonly {
-      readonly eventID: string;
-      readonly atMs: number;
-      readonly kind: string;
-      readonly turnID: string | null;
-      readonly detail: Readonly<Record<string, unknown>>;
-      readonly text: string | null;
-    }[];
-    readonly refusal: never;
   };
 
   // Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
@@ -4156,6 +4156,30 @@ export interface Operations {
         };
     readonly refusal: {
       readonly kind: 'not-found';
+    };
+  };
+
+  // Pauses one thread after the turn it is in. It keeps its messages, questions and sends.
+  // effects: threads.pause
+  readonly 'threads.pause': {
+    readonly input: {
+      readonly threadID: string;
+    };
+    readonly output: null;
+    readonly refusal: {
+      readonly kind: 'unknown-thread';
+    };
+  };
+
+  // Resumes a paused thread. A limit or a pause of all of nixie still stands.
+  // effects: threads.resume
+  readonly 'threads.resume': {
+    readonly input: {
+      readonly threadID: string;
+    };
+    readonly output: null;
+    readonly refusal: {
+      readonly kind: 'unknown-thread';
     };
   };
 

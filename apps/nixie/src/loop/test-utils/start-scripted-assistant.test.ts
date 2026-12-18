@@ -49,7 +49,7 @@ test('it keeps a task you interrupt waiting, and goes on with its next message',
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const interrupted = await ctx.you.act('loop.interrupt', { threadID: `tasks/${taskID}` });
+  const interrupted = await ctx.you.act('agent.interrupt', { threadID: `tasks/${taskID}` });
 
   expect(interrupted).toMatchObject({ kind: 'done', value: { kind: 'interrupted' } });
 
