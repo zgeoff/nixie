@@ -64,6 +64,9 @@ export type LoopRecord = RecordBase &
 
         // The marks of what the message showed the model, left out when it showed none.
         readonly marks?: readonly string[];
+
+        // The files it names, by ID, left out when it names none.
+        readonly fileIDs?: readonly string[];
       }
     | {
         readonly kind: 'input';
@@ -129,6 +132,9 @@ export type LoopRecord = RecordBase &
 
         // A stopped call that the host stopped before any of it ran, so it may run again.
         readonly isUnstarted: boolean;
+
+        // The pictures it shows, by file ID, left out when it shows none.
+        readonly fileIDs?: readonly string[];
       }
     | {
         readonly kind: 'request-ended';

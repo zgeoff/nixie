@@ -14,16 +14,23 @@ export interface LateTextOptions {
 export type LateWords = Pick<LateNotice, 'operation' | 'result' | 'edits' | 'later'>;
 
 export type LateText =
-  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'text'; readonly text: string; readonly pictures: readonly string[] }
   | { readonly kind: 'wait'; readonly reason: string };
+
+export interface LateReader {
+  // The operation that ran, or null once nothing installed has it.
+  readonly operation: Listing | null;
+
+  // The thread that reads the result, which its files are opened for.
+  readonly threadID: string;
+}
 
 // What a thread reads when an action it made settles after the thread moved on.
 export async function resolveLateText(
   options: LateTextOptions,
   notice: LateWords,
 
-  // The operation that ran, or null once nothing installed has it.
-  operation: Listing | null,
+  heard: LateReader,
 ): Promise<LateText> {
   const picked = pickLateNoticeText(notice, {
     ownerName: options.ownerName,
@@ -35,9 +42,18 @@ export async function resolveLateText(
   }
 
   const settled =
-    picked.kind === 'text' ? picked.text : await resolveLateResult(options, notice, operation);
+    picked.kind === 'text'
+      ? { text: picked.text, pictures: [] }
+      : await resolveLateResult(options, notice, heard);
 
-  return { kind: 'text', text: `${settled}${formatEdits(notice.edits)}` };
+  return { kind: 'text', ...settled, text: `${settled.text}${formatEdits(notice.edits)}` };
+}
+
+interface SettledText {
+  readonly text: string;
+
+  // The pictures the result shows, by file ID.
+  readonly pictures: readonly string[];
 }
 
 // A send that ends after its call returned reads as the regular tools word its result, named by its
@@ -45,19 +61,28 @@ export async function resolveLateText(
 async function resolveLateResult(
   options: LateTextOptions,
   notice: LateWords,
-  operation: Listing | null,
-): Promise<string> {
+  heard: LateReader,
+): Promise<SettledText> {
+  const operation = heard.operation;
   const call = `Your call to ${notice.operation} settled`;
 
   if (operation === null) {
-    return `${call}. This nixie no longer has that operation, so its result can't be shown.`;
+    return {
+      text: `${call}. This nixie no longer has that operation, so its result can't be shown.`,
+      pictures: [],
+    };
   }
 
-  const outcome = await resolveToolOutcome(operation, notice.result, options.surface);
+  const outcome = await resolveToolOutcome(
+    operation,
+    notice.result,
+    options.surface,
+    heard.threadID,
+  );
 
   return outcome.isPrivate
-    ? `${call}. Its result is private, so this message leaves it out.`
-    : `${call}:\n${outcome.text}`;
+    ? { text: `${call}. Its result is private, so this message leaves it out.`, pictures: [] }
+    : { text: `${call}:\n${outcome.text}`, pictures: outcome.pictures ?? [] };
 }
 
 // The words that ran in place of the assistant's own, as v1 gave them back beside a sent mail.

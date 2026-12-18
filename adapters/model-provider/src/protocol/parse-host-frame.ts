@@ -1,6 +1,7 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
 import type {
   ModelMessage,
+  ModelPicture,
   ModelRequest,
   ProviderCredential,
   ProviderProfile,
@@ -142,24 +143,58 @@ function parseMessage(value: unknown): ModelMessage | null {
     return null;
   }
 
-  if (value['role'] === 'user') {
-    return typeof value['text'] === 'string' ? { role: 'user', text: value['text'] } : null;
-  }
-
   if (value['role'] === 'assistant') {
     return parseAnswerMessage(value);
+  }
+
+  const text = value['text'];
+  const shown = parsePictures(value['pictures'] ?? []);
+
+  if (typeof text !== 'string' || shown === null) {
+    return null;
+  }
+
+  const pictures = shown.length === 0 ? {} : { pictures: shown };
+
+  if (value['role'] === 'user') {
+    return { role: 'user', text, ...pictures };
   }
 
   const callID = value['callID'];
   const name = value['name'];
   const isError = value['isError'];
-  const text = value['text'];
 
   return value['role'] === 'result' &&
     typeof callID === 'string' &&
     typeof name === 'string' &&
-    typeof isError === 'boolean' &&
-    typeof text === 'string'
-    ? { role: 'result', callID, name, isError, text }
+    typeof isError === 'boolean'
+    ? { role: 'result', callID, name, isError, text, ...pictures }
+    : null;
+}
+
+function parsePictures(value: unknown): readonly ModelPicture[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const items: readonly unknown[] = value;
+  const pictures = items.map((item) => parsePicture(item));
+
+  return pictures.every((picture) => picture !== null) ? pictures : null;
+}
+
+function parsePicture(value: unknown): ModelPicture | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const marker = value['marker'];
+  const mediaType = value['mediaType'];
+  const data = value['data'];
+
+  return typeof mediaType === 'string' &&
+    typeof data === 'string' &&
+    (marker === undefined || typeof marker === 'string')
+    ? { ...(marker === undefined ? {} : { marker }), mediaType, data }
     : null;
 }

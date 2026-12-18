@@ -1,6 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type { ThreadMessage, ThreadRead } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readFileMarkers } from '../pictures/read-file-markers.ts';
 import { toPlainSpans } from '../render/render-typed-text.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
@@ -27,8 +28,18 @@ export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<M
   const recent = pickRecentMessages(messages, end, run.runtime.settings.recentTokens);
   const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
 
+  const marked = new Map<string, readonly string[]>();
+
+  for (const message of recent) {
+    const markers = await readFileMarkers(run.runtime.files, run.thread.threadID, message);
+
+    marked.set(message.messageID, markers);
+  }
+
   await run.ctx.write(async (tx) => {
-    const items = recent.map((message) => toHistoryItem(message, () => tx.newID()));
+    const items = recent.map((message) =>
+      toHistoryItem(message, marked.get(message.messageID) ?? [], () => tx.newID()),
+    );
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
       clear: { reason, afterMessageID: anchor, sources },
@@ -85,11 +96,16 @@ async function readThreadMessages(
 
 // A delivered message gets its block ID now, from the host's ID source, so every request that
 // carries the renewal sends the same bytes.
-function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject {
+function toHistoryItem(
+  message: ThreadMessage,
+  markers: readonly string[],
+  newID: () => string,
+): JsonObject {
   return {
     from: message.from,
     atMs: message.atMs,
     text: message.text ?? '',
+    ...(markers.length === 0 ? {} : { markers: [...markers] }),
     ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
     ...(message.zone === undefined ? {} : { zone: message.zone }),

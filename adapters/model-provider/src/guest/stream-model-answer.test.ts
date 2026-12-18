@@ -27,6 +27,21 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     messages: [{ role: 'user', text: 'What should I plant in March?' }],
   };
 
+  const pictured: ModelRequest = {
+    cacheKey: 'thread-garden',
+    system: 'You help with the garden.',
+    tools: [],
+    messages: [
+      {
+        role: 'user',
+        text: 'What is this?',
+        pictures: [
+          { marker: '<dropped-image id="k3f9-1" n="1"/>', mediaType: 'image/png', data: 'iVBO' },
+        ],
+      },
+    ],
+  };
+
   const baseURL = 'https://model.test';
 
   const messagesProfile = (credential: ProviderCredential): ProviderProfile => ({
@@ -75,7 +90,15 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     return events;
   };
 
-  return { scripted, abort, messagesProfile, responsesProfile, readEvents, readRequestEvents };
+  return {
+    pictured,
+    scripted,
+    abort,
+    messagesProfile,
+    responsesProfile,
+    readEvents,
+    readRequestEvents,
+  };
 }
 
 test('it streams a Messages answer as text deltas, then the answer with the reported usage', async () => {
@@ -1402,4 +1425,38 @@ test('it sends an OpenAI key request with the bearer stand-in, store false, the 
     body: { store: false, prompt_cache_key: 'thread-garden' },
     hasServiceTier: false,
   });
+});
+
+test("it sends a message's pictures behind their markers to the Messages API", async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'A leaf.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), ctx.pictured);
+
+  const [request] = ctx.scripted.requests;
+
+  expect(JSON.parse(request?.body ?? '').messages[0]).toMatchObject({
+    role: 'user',
+    content: [
+      { type: 'text', text: 'What is this?' },
+      { type: 'text', text: '<dropped-image id="k3f9-1" n="1"/>' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBO' } },
+    ],
+  });
+});
+
+test("it sends a message's pictures behind their markers to the Responses API", async () => {
+  const ctx = setupTest([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'A leaf.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.readRequestEvents(ctx.responsesProfile({ kind: 'api_key' }), ctx.pictured);
+
+  const [request] = ctx.scripted.requests;
+
+  expect(request?.body).toContain('data:image/png;base64,iVBO');
 });

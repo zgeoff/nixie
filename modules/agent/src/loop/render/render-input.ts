@@ -1,3 +1,5 @@
+import { renderFileMarkers } from '../../pictures/render-file-markers.ts';
+import { pickStoredFiles } from '../pictures/pick-stored-files.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { Opened } from '../turn/types.ts';
@@ -37,6 +39,7 @@ export function renderInput(
     return text;
   }
 
+  const files = renderOtherFiles(record, opened);
   const session = opened.payload['sessionLabel'];
   const sent = formatMessageTime(record.sentAtMs, frame.zone, record.atMs, opened.payload['zone']);
 
@@ -46,7 +49,10 @@ export function renderInput(
       from: frame.ownerName,
       sent,
       ...(typeof session === 'string' ? { session } : {}),
-      text: renderTypedText(text, opened.payload['pasted'], toBlockID(record.eventID)),
+      text: [
+        renderTypedText(text, opened.payload['pasted'], toBlockID(record.eventID)),
+        ...files,
+      ].join('\n'),
     });
   }
 
@@ -54,6 +60,15 @@ export function renderInput(
     type: record.messageType ?? 'message',
     blockID: toBlockID(record.eventID),
     at: sent,
-    body: text,
+    body: [text, ...files].join('\n'),
   });
+}
+
+// A recording or another file reads as its marker, inside the message as v1 had it. The model gets
+// none of its bytes. A picture's marker goes with the picture.
+function renderOtherFiles(record: InputRecord, opened: Opened): readonly string[] {
+  const files = pickStoredFiles(opened, 'files');
+  const markers = renderFileMarkers(files, toBlockID(record.eventID));
+
+  return markers.filter((_marker, index) => files[index]?.mediaType.startsWith('image/') !== true);
 }

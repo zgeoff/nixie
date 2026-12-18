@@ -1,4 +1,5 @@
 import type { Feature, Operation, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { PictureLimit } from '../pictures/pick-picture-cut.ts';
 import type {
   AgentRuntime,
   ContextSource,
@@ -90,6 +91,9 @@ export interface LoopModel {
   // The same provider, which shows each body it sends first. Left out, the loop keeps no copies.
   readonly copying?: (onBody: (body: Uint8Array) => Promise<void>) => ModelProvider;
   readonly contextWindow: number;
+
+  // The most pictures one request carries. Left out, v1's limit.
+  readonly images?: PictureLimit;
 
   // Asked in the transaction that records a request's start; false sends nothing and leaves the
   // step to a later round, so a request never goes to a model replaced since modelFor read it.

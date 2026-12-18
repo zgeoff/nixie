@@ -6,6 +6,7 @@ export type {
   FailureKind,
   ModelEvent,
   ModelMessage,
+  ModelPicture,
   ModelProvider,
   ModelRequest,
   ModelUsage,

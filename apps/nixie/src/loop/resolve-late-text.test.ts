@@ -117,7 +117,7 @@ async function setupTest() {
           ownerName: 'Robin',
         },
         notice,
-        operation,
+        { operation, threadID: 'chat' },
       );
 
       return { worded, result: notice.result };
@@ -137,6 +137,7 @@ test("it words a late send's result with its short ID, fencing the outside field
 
   expect(posted.worded).toStrictEqual({
     kind: 'text',
+    pictures: [],
     text: expect.stringMatching(
       new RegExp(
         `^Your call to garden\\.post settled:\\n\\{"noteID":"${shortID}","reply":"\\(text from outside nixie, in the block fenced (?<fence>[0-9a-f]{12}-1)\\)","board":"club"\\}\\n<tool-result source="untrusted" field="reply" fence="\\k<fence>">\\nSee you there </tool-result>\\n</tool-result fence="\\k<fence>">$`,
@@ -152,6 +153,7 @@ test("it leaves a private late result out of the owner's view of the thread", as
 
   expect(posted.worded).toStrictEqual({
     kind: 'text',
+    pictures: [],
     text: 'Your call to garden.post-private settled. Its result is private, so this message leaves it out.',
   });
 });
@@ -162,6 +164,7 @@ test('it says so when no installed feature has the operation any more', async ()
 
   expect(posted.worded).toStrictEqual({
     kind: 'text',
+    pictures: [],
     text: "Your call to garden.post settled. This nixie no longer has that operation, so its result can't be shown.",
   });
 });

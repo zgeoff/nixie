@@ -9,17 +9,19 @@ export interface MarkedFile {
 // they always have, each counted among its own kind.
 export function renderFileMarkers(
   files: readonly MarkedFile[],
-  mint: () => string,
+
+  // Opens each marker's ID. Random, so no text written before the marker can fake it.
+  id: string,
 ): readonly string[] {
   const counts = { image: 0, audio: 0, file: 0 };
 
-  return files.map((file) => {
+  return files.map((file, index) => {
     const kind = pickKind(file.mediaType);
 
     counts[kind] += 1;
 
     const attributes = [
-      ['id', mint()],
+      ['id', `${id}-${String(index + 1)}`],
       ['n', String(counts[kind])],
       ...(kind === 'image' || file.name === '' ? [] : [['name', file.name]]),
       ...(kind === 'audio' && file.durationMs !== null

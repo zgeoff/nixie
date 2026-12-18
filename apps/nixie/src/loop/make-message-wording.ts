@@ -1,4 +1,5 @@
 import type { AgentSurface, MessageReader, ThreadMessage } from '@heynixie/agent';
+import { collectFileFields } from '@heynixie/files';
 import {
   exchangeLimit,
   lateResult,
@@ -43,6 +44,7 @@ export function makeMessageWording(options: LateTextOptions): AgentSurface['word
         ...(typed?.session === undefined ? {} : { sessionLabel: typed.session }),
         ...(typed?.zone === undefined ? {} : { zone: typed.zone }),
         ...(typed?.pasted === undefined ? {} : { pasted: typed.pasted }),
+        ...(typed === null || typed.files.length === 0 ? {} : { files: typed.files }),
         text: typed === null ? null : typed.text,
       };
     }
@@ -56,6 +58,8 @@ export function makeMessageWording(options: LateTextOptions): AgentSurface['word
           from: 'sender',
           sender: message.type,
           ...(worded.shownAs === null ? {} : { messageType: worded.shownAs }),
+          ...(worded.files === undefined ? {} : { files: worded.files }),
+          ...(worded.pictures === undefined ? {} : { pictures: worded.pictures }),
           text: worded.text,
         };
   };
@@ -66,6 +70,10 @@ interface Worded {
 
   // null for a plain message.
   readonly shownAs: string | null;
+
+  // The files a thread sent with its words, and the pictures an author chose to show, by file ID.
+  readonly files?: readonly string[];
+  readonly pictures?: readonly string[];
 }
 
 // The element a late result reads in.
@@ -93,10 +101,12 @@ async function resolveWords(
         ...(late.edits === undefined ? {} : { edits: late.edits }),
         ...(late.later === undefined ? {} : { later: late.later }),
       },
-      operation,
+      { operation, threadID: reader.threadID },
     );
 
-    return { text: worded.kind === 'text' ? worded.text : worded.reason, shownAs: OUTCOME };
+    return worded.kind === 'text'
+      ? { text: worded.text, shownAs: OUTCOME, pictures: worded.pictures }
+      : { text: worded.reason, shownAs: OUTCOME };
   }
 
   if (runStopped.is(message)) {
@@ -143,7 +153,12 @@ async function resolveWords(
     ),
   );
 
+  const fields = collectFileFields(schema, value);
+  const pictures = fields.filter((found) => found.isShown).map((found) => found.fileID);
+
   return {
+    pictures,
+    ...(text.is(message) ? { files: message.value?.files ?? [] } : {}),
     text: type.words?.(shown) ?? JSON.stringify(shown),
     shownAs: type.shownAs?.(value) ?? null,
   };

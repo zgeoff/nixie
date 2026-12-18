@@ -1,6 +1,8 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { JsonObject, ReadTx } from '@heynixie/kernel';
 import type { ToolOutcome } from '../../types.ts';
 import { LOOP_KINDS, SILENT_END_TOOL, UNKNOWN_RESULT_TEXT } from '../constants.ts';
+import { readNamedFiles } from '../pictures/read-named-files.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { collectSeenResults } from './collect-seen-results.ts';
@@ -72,7 +74,9 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     return runCutCall(run, turnID, call);
   }
 
-  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome));
+  const pictures = await readNamedFiles(run.runtime.files, threadID, outcome.pictures);
+
+  await writeLoopEvent(run, LOOP_KINDS.callEnded, buildCallEnd(turnID, call.id, outcome, pictures));
 
   sendUpdate(run.runtime, {
     kind: 'call-ended',
@@ -160,9 +164,15 @@ async function readCallInput(
 
 // The result copies its sources, so forgetting one erases it and the next request renews. Its
 // marks sit in the clear, so a mark that could hold words fails the work, and the call ends unknown.
-function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
+function buildCallEnd(
+  turnID: string,
+  callID: string,
+  outcome: ToolOutcome,
+  pictures: readonly JsonObject[],
+) {
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const marks = outcome.marks ?? [];
+  const fileIDs = pictures.map((picture) => String(picture['id']));
   const issue = pickMarkIssue(marks);
 
   if (issue !== null) {
@@ -178,8 +188,15 @@ function buildCallEnd(turnID: string, callID: string, outcome: ToolOutcome) {
       ...(marks.length > 0 ? { marks: [...marks] } : {}),
       ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
+      ...(fileIDs.length === 0 ? {} : { fileIDs }),
     },
-    payload: { text: outcome.text, isError: outcome.isError },
-    references: sources.map((target) => ({ role: 'copies', target })),
+    payload: {
+      text: outcome.text,
+      isError: outcome.isError,
+      ...(pictures.length === 0 ? {} : { pictures: [...pictures] }),
+    },
+    references: [...sources, ...fileIDs.map((id) => ({ type: FILE_SUBJECT_TYPE, id }))].map(
+      (target) => ({ role: 'copies', target }),
+    ),
   };
 }

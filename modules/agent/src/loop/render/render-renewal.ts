@@ -66,6 +66,7 @@ function renderHistoryLine(
   const session = message['sessionLabel'];
   const messageType = message['messageType'];
   const blockID = message['blockID'];
+  const markers = pickMarkers(message['markers']);
 
   if (message['from'] === 'owner') {
     return frameOwnerMessage({
@@ -73,7 +74,9 @@ function renderHistoryLine(
       from: frame.ownerName,
       sent,
       ...(typeof session === 'string' ? { session } : {}),
-      text: renderTypedText(text, message['pasted'], String(message['spanID'])),
+      text: [renderTypedText(text, message['pasted'], String(message['spanID'])), ...markers].join(
+        '\n',
+      ),
     });
   }
 
@@ -85,6 +88,11 @@ function renderHistoryLine(
     type: typeof messageType === 'string' ? messageType : 'message',
     blockID: typeof blockID === 'string' ? blockID : toBlockID(record.eventID),
     at: sent,
-    body: text,
+    body: [text, ...markers].join('\n'),
   });
+}
+
+// What stands for each file the message brought. A renewal shows the model no picture, as v1's did.
+function pickMarkers(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((marker) => typeof marker === 'string') : [];
 }

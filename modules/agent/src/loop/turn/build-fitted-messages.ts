@@ -59,9 +59,14 @@ function clipText(text: string, maxChars: number): string {
   return `${text.slice(0, maxChars)}\n(Cut here: ${text.length - maxChars} more characters were too long to send.)`;
 }
 
+// What a picture of v1's largest size, 1568 pixels on its long side, costs at most.
+const PICTURE_TOKENS = 1600;
+
 function countChars(message: ModelMessage): number {
   if (message.role !== 'assistant') {
-    return message.text.length;
+    const pictures = message.pictures ?? [];
+
+    return message.text.length + pictures.length * PICTURE_TOKENS * CHARS_PER_TOKEN;
   }
 
   return message.content.reduce(

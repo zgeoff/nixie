@@ -1,6 +1,8 @@
-import type { WiredTx, WriteTx } from '@heynixie/kernel';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
+import type { JsonObject, WiredTx, WriteTx } from '@heynixie/kernel';
 import type { Thread, ThreadMessage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { readNamedFiles } from '../pictures/read-named-files.ts';
 import { toPlainSpans } from '../render/render-typed-text.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import type { LoopScope } from '../types.ts';
@@ -55,7 +57,8 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
     return writeWakeTurn(run);
   }
 
-  const turnID = await run.ctx.write((tx) => writeMessageTurn(tx, run, inputs, messages.at(-1)));
+  const named = await readMessageFiles(run, inputs);
+  const turnID = await run.ctx.write((tx) => writeMessageTurn(tx, run, named, messages.at(-1)));
 
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
 
@@ -69,12 +72,14 @@ type Inbox = NonNullable<Thread['inbox']>;
 async function runUnreadTurn(run: StepRun, inbox: Inbox): Promise<Moved> {
   const unread = await inbox.read();
 
+  const readable = unread.filter((message) => message.text !== null);
+
+  const inputs = await readMessageFiles(run, readable);
+
   const opened = await run.ctx.write(async (tx) => {
     await takeAll(inbox, tx.wired, unread);
 
-    const inputs = unread.filter((message) => message.text !== null);
-
-    return inputs.length === 0 ? null : writeMessageTurn(tx, run, inputs, inputs.at(-1));
+    return inputs.length === 0 ? null : writeMessageTurn(tx, run, inputs, readable.at(-1));
   });
 
   if (opened === null) {
@@ -84,6 +89,37 @@ async function runUnreadTurn(run: StepRun, inbox: Inbox): Promise<Moved> {
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID: opened });
 
   return 'continue';
+}
+
+// A message with what its record keeps of each file it names.
+interface FiledMessage {
+  readonly message: ThreadMessage;
+  readonly files: readonly JsonObject[];
+  readonly pictures: readonly JsonObject[];
+}
+
+interface FileReading extends Pick<StepRun, 'thread'> {
+  readonly runtime: Pick<StepRun['runtime'], 'files'>;
+}
+
+// Read before the transaction that takes the messages, since the files service reads for itself.
+async function readMessageFiles(
+  run: FileReading,
+  messages: readonly ThreadMessage[],
+): Promise<readonly FiledMessage[]> {
+  const files = run.runtime.files;
+  const threadID = run.thread.threadID;
+  const filed: FiledMessage[] = [];
+
+  for (const message of messages) {
+    filed.push({
+      message,
+      files: await readNamedFiles(files, threadID, message.files),
+      pictures: await readNamedFiles(files, threadID, message.pictures),
+    });
+  }
+
+  return filed;
 }
 
 async function takeAll(
@@ -102,14 +138,14 @@ async function takeAll(
 async function writeMessageTurn(
   tx: WriteTx<LoopScope>,
   run: StepRun,
-  inputs: readonly ThreadMessage[],
+  inputs: readonly FiledMessage[],
   last: ThreadMessage | undefined,
 ): Promise<string> {
   const turnID = tx.newID();
 
   await writeInputs(tx, run, turnID, inputs);
 
-  if (last !== undefined && inputs.at(-1)?.messageID !== last.messageID) {
+  if (last !== undefined && inputs.at(-1)?.message.messageID !== last.messageID) {
     await writeCursor(tx, run, last.messageID);
   }
 
@@ -120,9 +156,14 @@ async function writeInputs(
   tx: WriteTx<LoopScope>,
   run: Pick<StepRun, 'thread'>,
   turnID: string,
-  inputs: readonly ThreadMessage[],
+  inputs: readonly FiledMessage[],
 ): Promise<void> {
-  for (const message of inputs) {
+  for (const input of inputs) {
+    const message = input.message;
+    const files = input.files;
+    const pictures = input.pictures;
+    const fileIDs = [...files, ...pictures].map((file) => String(file['id']));
+
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
       clear: {
         turnID,
@@ -131,17 +172,22 @@ async function writeInputs(
         sentAtMs: message.atMs,
         ...pickMessageTags(message),
         ...pickMessageMarks(message),
+        ...(fileIDs.length === 0 ? {} : { fileIDs }),
         ...pickTurnScope(run.thread),
       },
       payload: {
         text: message.text ?? '',
+        ...(files.length === 0 ? {} : { files: [...files] }),
+        ...(pictures.length === 0 ? {} : { pictures: [...pictures] }),
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
         ...(message.zone === undefined ? {} : { zone: message.zone }),
         ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
       },
-      references: [{ role: 'copies', target: message.source }],
+      references: [message.source, ...fileIDs.map((id) => ({ type: FILE_SUBJECT_TYPE, id }))].map(
+        (target) => ({ role: 'copies', target }),
+      ),
     });
   }
 }
@@ -194,7 +240,7 @@ async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
 // Adds what came during an open turn to it. Returns whether anything did.
 export async function runJoin(
-  run: Pick<StepRun, 'ctx' | 'thread'>,
+  run: FileReading & Pick<StepRun, 'ctx'>,
   turnID: string,
 ): Promise<boolean> {
   const inbox = run.thread.inbox;
@@ -209,11 +255,13 @@ export async function runJoin(
     return false;
   }
 
+  const inputs = await readMessageFiles(
+    run,
+    unread.filter((message) => message.text !== null),
+  );
+
   return run.ctx.write(async (tx) => {
     await takeAll(inbox, tx.wired, unread);
-
-    const inputs = unread.filter((message) => message.text !== null);
-
     await writeInputs(tx, run, turnID, inputs);
 
     return inputs.length > 0;

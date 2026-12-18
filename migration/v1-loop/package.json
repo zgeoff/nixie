@@ -19,7 +19,6 @@
     "@heynixie/v1-import": "workspace:*"
   },
   "devDependencies": {
-    "@heynixie/kernel": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
     "tiny-invariant": "catalog:"
   }

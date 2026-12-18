@@ -38,6 +38,10 @@ export const SILENT_END_TOOL = {
 export const UNKNOWN_RESULT_TEXT =
   'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';
 
+// v1's limit for a model that states none: 100 pictures, and 24 MiB of them in base64, which leaves
+// room for the transcript's words in one frame to the guest.
+export const DEFAULT_PICTURE_LIMIT = { count: 100, bytes: 25_165_824 } as const;
+
 export const DEFAULT_LOOP_SETTINGS = {
   everyMs: 60_000,
   backOffMs: 500,

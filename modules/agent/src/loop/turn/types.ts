@@ -1,4 +1,4 @@
-import type { Files } from '@heynixie/files';
+import type { Files, ThreadFiles } from '@heynixie/files';
 import type { JsonObject, WorkerContext } from '@heynixie/kernel';
 import type {
   ContextAct,
@@ -33,6 +33,9 @@ export interface LoopRuntime {
   readonly toolsFor?: (useKey: string) => ToolSurface;
   readonly zone: string;
   readonly ownerName: string;
+
+  // The files a thread may open. Left out, no message or result shows the model any.
+  readonly files?: ThreadFiles;
 
   // Where copies of model requests are kept, or left out when nixie keeps none.
   readonly copies?: Files;

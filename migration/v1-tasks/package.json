@@ -19,7 +19,6 @@
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "tiny-invariant": "catalog:"
   }

@@ -82,7 +82,9 @@ export async function runThreadWork(
     // round's results, because a provider takes nothing between a call and its result.
     if (JOINED_STEPS.has(first.kind)) {
       const turn = collectOpenTurn(read.records);
-      const hasJoined = turn === null ? false : await runJoin({ ctx, thread }, turn.turnID);
+
+      const hasJoined =
+        turn === null ? false : await runJoin({ ctx, runtime, thread }, turn.turnID);
 
       if (hasJoined) {
         continue;

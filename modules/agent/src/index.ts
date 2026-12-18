@@ -1,15 +1,6 @@
 export { AGENT_THREAD_TYPE } from './constants.ts';
 export { askModel, type ModelAsk } from './ask-model.ts';
 export { collectCauseThreads } from './collect-cause-threads.ts';
-
-export {
-  pickPictureCut,
-  type PictureEntry,
-  type PictureLimit,
-} from './pictures/pick-picture-cut.ts';
-
-export { renderFileMarkers, type MarkedFile } from './pictures/render-file-markers.ts';
-export { renderPicturesLeftOut } from './pictures/render-pictures-left-out.ts';
 export { toThreadRef } from './to-thread-ref.ts';
 export type * from './types.ts';
 export { LOOP_KINDS, LOOP_THREAD_TYPE, SILENT_END_TOOL } from './loop/constants.ts';

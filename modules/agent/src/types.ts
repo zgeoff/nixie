@@ -50,6 +50,12 @@ export interface ThreadMessage {
   // null when the message was forgotten or would not open.
   readonly text: string | null;
 
+  // The files the message brought, by ID. Each reads as a marker, and a picture goes to the model too.
+  readonly files?: readonly string[];
+
+  // The pictures that whoever sent the message chose to show the model, by file ID.
+  readonly pictures?: readonly string[];
+
   // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
@@ -437,8 +443,22 @@ export interface AnswerMessage {
   readonly source: { readonly provider: string; readonly api: string; readonly model: string };
 }
 
+// A picture that goes to the model after the message's words.
+export interface ModelPicture {
+  // The line that names it, right before it. A tool's own result has none.
+  readonly marker?: string;
+  readonly mediaType: string;
+
+  // The bytes in base64.
+  readonly data: string;
+}
+
 export type ModelMessage =
-  | { readonly role: 'user'; readonly text: string }
+  | {
+      readonly role: 'user';
+      readonly text: string;
+      readonly pictures?: readonly ModelPicture[];
+    }
   | AnswerMessage
   | {
       readonly role: 'result';
@@ -446,6 +466,7 @@ export type ModelMessage =
       readonly name: string;
       readonly isError: boolean;
       readonly text: string;
+      readonly pictures?: readonly ModelPicture[];
       readonly loads?: readonly string[];
     };
 

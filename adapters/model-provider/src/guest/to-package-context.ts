@@ -1,6 +1,18 @@
-import type { AssistantMessage, Context, Message } from '@earendil-works/pi-ai';
+import type {
+  AssistantMessage,
+  Context,
+  ImageContent,
+  Message,
+  TextContent,
+} from '@earendil-works/pi-ai';
 import { match } from 'ts-pattern';
-import type { AnswerBlock, AnswerMessage, ModelMessage, ModelRequest } from '../types.ts';
+import type {
+  AnswerBlock,
+  AnswerMessage,
+  ModelMessage,
+  ModelPicture,
+  ModelRequest,
+} from '../types.ts';
 
 // Every timestamp is 0, so the same request gives the same body.
 export function toPackageContext(request: ModelRequest): Context {
@@ -21,14 +33,14 @@ function toPackageMessage(message: ModelMessage): Message {
     .with({ role: 'assistant' }, (answer) => toAssistantMessage(answer))
     .with({ role: 'user' }, (user) => ({
       role: 'user',
-      content: [{ type: 'text', text: user.text }],
+      content: toContent(user),
       timestamp: 0,
     }))
     .with({ role: 'result' }, (result) => ({
       role: 'toolResult',
       toolCallId: result.callID,
       toolName: result.name,
-      content: [{ type: 'text', text: result.text }],
+      content: toContent(result),
       isError: result.isError,
       timestamp: 0,
     }))
@@ -81,4 +93,24 @@ function toAssistantBlock(block: AnswerBlock): AssistantMessage['content'][numbe
       ...(call.signature === undefined ? {} : { thoughtSignature: call.signature }),
     }))
     .exhaustive();
+}
+
+interface Pictured {
+  readonly text: string;
+  readonly pictures?: readonly ModelPicture[];
+}
+
+// The words, then each picture, behind its marker when it has one.
+function toContent(message: Pictured): (TextContent | ImageContent)[] {
+  const content: (TextContent | ImageContent)[] = [{ type: 'text', text: message.text }];
+
+  for (const picture of message.pictures ?? []) {
+    if (picture.marker !== undefined) {
+      content.push({ type: 'text', text: picture.marker });
+    }
+
+    content.push({ type: 'image', data: picture.data, mimeType: picture.mediaType });
+  }
+
+  return content;
 }

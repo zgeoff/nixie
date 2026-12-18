@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
 import type { SubjectRef } from '@heynixie/kernel';
 import { LOOP_REQUEST_TYPE, LOOP_THREAD_TYPE, REQUEST_COPIED } from '../constants.ts';
@@ -55,6 +56,7 @@ function collectQuoted(records: readonly LoopRecord[]): readonly SubjectRef[] {
     const sources = [
       ...('source' in record ? [record.source] : []),
       ...('sources' in record ? record.sources : []),
+      ...pickFileIDs(record).map((id) => ({ type: FILE_SUBJECT_TYPE, id })),
       ...('reply' in record && record.reply !== null ? [record.reply] : []),
     ];
 
@@ -64,4 +66,8 @@ function collectQuoted(records: readonly LoopRecord[]): readonly SubjectRef[] {
   }
 
   return [...found.values()];
+}
+
+function pickFileIDs(record: LoopRecord): readonly string[] {
+  return 'fileIDs' in record ? (record.fileIDs ?? []) : [];
 }

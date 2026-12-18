@@ -1,3 +1,4 @@
+import type { ThreadFiles } from '@heynixie/files';
 import type { Listing, Service, ShortIDs, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type {
@@ -45,6 +46,9 @@ export interface ChosenModel<Profile> {
   readonly profile: Profile;
   readonly contextWindow: number;
 
+  // The most pictures one request carries, and the most bytes of them in base64. Left out, v1's limit.
+  readonly images?: LoopModel['images'];
+
   // Sends with the profile's credential on the request.
   readonly send: SendOut;
 
@@ -66,6 +70,9 @@ export interface AgentOptions<Profile> {
 
   // The operations a context source may run. None when left out.
   readonly contextOperations?: readonly string[];
+
+  // What a thread may open: files().ofThread. Left out, the model sees no file and no picture.
+  readonly files?: ThreadFiles;
   readonly zone: string;
   readonly ownerName: string;
   readonly onUpdate?: WriteUpdate;
@@ -120,6 +127,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
         ownerName: options.ownerName,
         active,
         ...(loop.copies === undefined ? {} : { copies: loop.copies }),
+        ...(options.files === undefined ? {} : { files: options.files }),
       };
 
       const read = <T>(work: (wired: WiredRead) => Promise<T>) =>
@@ -207,6 +215,7 @@ function toLoopModel<Profile>(harness: Harness<Profile>, chosen: ChosenModel<Pro
   return {
     provider: harness(chosen.profile, chosen.send),
     contextWindow: chosen.contextWindow,
+    ...(chosen.images === undefined ? {} : { images: chosen.images }),
     ...(chosen.isCurrent === undefined ? {} : { isCurrent: chosen.isCurrent }),
     copying: (onBody) =>
       harness(chosen.profile, async (url, init) => {

@@ -108,6 +108,7 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       ...(typeof open['messageType'] === 'string' ? { messageType: open['messageType'] } : {}),
       ...(typeof open['scopeID'] === 'string' ? { scopeID: open['scopeID'] } : {}),
       ...(open['marks'] === undefined ? {} : { marks: parseMarks(open['marks'], eventID) }),
+      ...pickFileIDs(open['fileIDs'], eventID),
     };
   }
 
@@ -186,6 +187,7 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
       isUntraced: open['untraced'] === true,
       endsTurn: open['endsTurn'] === true,
       isUnstarted: open['unstarted'] === true,
+      ...pickFileIDs(open['fileIDs'], eventID),
     };
   }
 
@@ -272,11 +274,19 @@ function parseRefs(value: unknown, eventID: string): SubjectRef[] {
 }
 
 function parseMarks(value: unknown, eventID: string): string[] {
-  if (!Array.isArray(value) || !value.every((mark: unknown) => typeof mark === 'string')) {
-    throw new TypeError(`loop record ${eventID} has malformed marks`);
+  return parseStrings(value, 'marks', eventID);
+}
+
+function parseStrings(value: unknown, what: string, eventID: string): string[] {
+  if (!Array.isArray(value) || !value.every((entry: unknown) => typeof entry === 'string')) {
+    throw new TypeError(`loop record ${eventID} has malformed ${what}`);
   }
 
   return value;
+}
+
+function pickFileIDs(value: unknown, eventID: string): { fileIDs?: readonly string[] } {
+  return value === undefined ? {} : { fileIDs: parseStrings(value, 'file IDs', eventID) };
 }
 
 function pickLiteral<T extends string>(value: string, allowed: readonly T[], eventID: string): T {

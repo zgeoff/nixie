@@ -1,6 +1,10 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { renderPicturesLeftOut } from '../../pictures/render-pictures-left-out.ts';
 import type { AnswerMessage, ModelMessage, ModelRequest, ToolSpec } from '../../types.ts';
+import { addPictures } from '../pictures/add-pictures.ts';
+import type { RequestPictures } from '../pictures/add-pictures.ts';
+import { collectPictures } from '../pictures/collect-pictures.ts';
 import { frameSystemMessage } from '../render/frame-system-message.ts';
 import type { InputFrame } from '../render/render-input.ts';
 import { renderInput } from '../render/render-input.ts';
@@ -19,6 +23,7 @@ export interface RequestPlan extends InputFrame {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
   readonly settings: Pick<LoopSettings, 'recentTokens'>;
+  readonly pictures: RequestPictures;
 }
 
 // After a compaction the transcript opens with the summary, then the recent exchanges before it,
@@ -200,7 +205,7 @@ function collectMessages(
     const opened = payloads.get(record.eventID);
 
     if (record.kind === 'input') {
-      messages.push({ role: 'user', text: renderInput(record, opened, plan) });
+      messages.push(buildInput(record, opened, plan));
     }
 
     if (record.kind === 'heads-up') {
@@ -227,26 +232,63 @@ function collectMessages(
 
       if (message === null) {
         messages.push(buildTextAnswer('(You no longer have this answer: it was forgotten.)'));
-        continue;
-      }
+      } else {
+        for (const call of record.calls) {
+          callNames.set(call.id, call.name);
+        }
 
-      for (const call of record.calls) {
-        callNames.set(call.id, call.name);
+        messages.push(restoreCallInputs(message, inputs));
       }
-
-      messages.push(restoreCallInputs(message, inputs));
     }
 
     if (record.kind === 'call-ended' && record.outcome !== 'stopped') {
       const name = callNames.get(record.callID);
 
       if (name !== undefined) {
-        messages.push(buildResult(record.callID, name, opened));
+        const result = buildResult(record.callID, name, opened);
+        const pictures = collectPictures(record, opened);
+
+        messages.push(addPictures(result, record.eventID, pictures, plan.pictures));
       }
+    }
+
+    const notice = plan.pictures.notices.get(record.eventID);
+
+    if (notice !== undefined) {
+      messages.push({ role: 'user', text: frameRecord(record, 'images', notice, plan.zone) });
     }
   }
 
   return messages;
+}
+
+type UserMessage = Extract<ModelMessage, { role: 'user' }>;
+
+// A message whose own pictures are more than a request carries says so, beside their markers.
+function buildInput(
+  record: Extract<LoopRecord, { kind: 'input' }>,
+  opened: Opened | undefined,
+  plan: RequestPlan,
+): UserMessage {
+  const pictures = collectPictures(record, opened);
+
+  const message = addPictures<UserMessage>(
+    { role: 'user', text: renderInput(record, opened, plan) },
+    record.eventID,
+    pictures,
+    plan.pictures,
+  );
+
+  if (!plan.pictures.oversized.has(record.eventID)) {
+    return message;
+  }
+
+  const notice = renderPicturesLeftOut(pictures.length);
+
+  return {
+    ...message,
+    text: `${message.text}\n${frameRecord(record, 'images', notice, plan.zone)}`,
+  };
 }
 
 function renderContext(opened: Opened | undefined): string | null {
@@ -308,7 +350,11 @@ function restoreCallInputs(
   };
 }
 
-function buildResult(callID: string, name: string, opened: Opened | undefined): ModelMessage {
+function buildResult(
+  callID: string,
+  name: string,
+  opened: Opened | undefined,
+): Extract<ModelMessage, { role: 'result' }> {
   if (opened?.kind !== 'present') {
     return { role: 'result', callID, name, isError: false, text: '(This result was forgotten.)' };
   }
@@ -371,10 +417,10 @@ export function collectRecent(
 function buildRecentMessage(
   record: LoopRecord,
   opened: Opened | undefined,
-  frame: InputFrame,
+  plan: RequestPlan,
 ): ModelMessage | null {
   if (record.kind === 'input' && opened?.kind === 'present') {
-    return { role: 'user', text: renderInput(record, opened, frame) };
+    return buildInput(record, opened, plan);
   }
 
   if (record.kind === 'message' && record.stop !== 'calls') {

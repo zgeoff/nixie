@@ -4,6 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { CompiledQuery } from 'kysely';
 import { LOOP_KINDS, LOOP_THREAD_TYPE } from '../constants.ts';
 import { modelLoop } from '../model-loop.ts';
+import { NO_PICTURES } from '../pictures/add-pictures.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { buildScriptedProvider } from '../test-utils/build-scripted-provider.ts';
 import { buildScriptedSurface } from '../test-utils/build-scripted-surface.ts';
@@ -207,6 +208,7 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
           settings: { recentTokens },
           zone: 'UTC',
           ownerName: 'Robin',
+          pictures: NO_PICTURES,
         };
 
         const picked = await readRequestPayloads(tx, records, plan);
