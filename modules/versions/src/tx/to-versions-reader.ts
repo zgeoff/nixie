@@ -8,5 +8,8 @@ export function toVersionsReader<
   Type extends string,
   Tables extends TableShape<Tables>,
 >(tx: ReadTx<VersionsScope<Owner, Type, Tables>>): VersionsReader {
-  return { db: tx.db, readPayload: (eventID) => tx.readPayload(toEventID(eventID)) };
+  return {
+    db: tx.db,
+    readPayloads: (eventIDs) => tx.readPayloads(eventIDs.map((eventID) => toEventID(eventID))),
+  };
 }

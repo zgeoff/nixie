@@ -12,6 +12,7 @@ import {
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
 import {
   recalledItemOutput,
@@ -100,11 +101,14 @@ async function readNamedItems(
 ): Promise<RecallOutput> {
   const items: RecalledItem[] = [];
   const missing: string[] = [];
+  const names = [...new Set(read.names)];
 
-  for (const name of new Set(read.names)) {
-    const lookup = await readMemoryItem(tx, parts.items, name);
+  const lookups = await readMemoryItems(tx, parts.items, names);
 
-    if (lookup.kind !== 'found') {
+  for (const [index, name] of names.entries()) {
+    const lookup = lookups[index];
+
+    if (lookup?.kind !== 'found') {
       missing.push(name);
     } else if (items.length < read.limit) {
       const item = await readRecalledItem(tx, parts.items, lookup, {
@@ -170,6 +174,7 @@ async function readListedItems(
 
   const items: RecalledItem[] = [];
 
+  // One at a time, because the read stops at the limit and opens no item past it.
   for (const head of heads) {
     if (items.length >= limit) {
       break;

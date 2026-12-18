@@ -1,9 +1,9 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened } from '@heynixie/kernel';
 import { done, meaning } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
-import type { DeviceKit, DeviceScope } from '../types.ts';
+import type { DeviceKit } from '../types.ts';
 
 const sessionView = z.object({
   sessionID: z.string(),
@@ -33,26 +33,22 @@ export function buildListSessions(kit: DeviceKit) {
         .orderBy('session_id')
         .execute();
 
-      const views = [];
+      const payloads = await tx.readPayloads(rows.map((row) => row.enrolled_event_id));
 
-      for (const row of rows) {
-        views.push({
+      return done(
+        rows.map((row) => ({
           sessionID: row.session_id,
-          deviceName: await readDeviceName(tx, row.enrolled_event_id),
+          deviceName: findDeviceName(payloads.get(row.enrolled_event_id)),
           createdAtMs: row.created_at_ms,
           lastUsedAtMs: row.last_used_at_ms,
-        });
-      }
-
-      return done(views);
+        })),
+      );
     },
   });
 }
 
-async function readDeviceName(tx: ReadTx<DeviceScope>, eventID: string): Promise<string | null> {
-  const opened = await tx.readPayload(eventID);
-
-  const deviceName = opened.kind === 'present' ? opened.payload['deviceName'] : null;
+function findDeviceName(opened: PayloadOpened | undefined): string | null {
+  const deviceName = opened?.kind === 'present' ? opened.payload['deviceName'] : null;
 
   return typeof deviceName === 'string' ? deviceName : null;
 }

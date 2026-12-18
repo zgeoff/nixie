@@ -84,6 +84,31 @@ async function setupTest() {
 
       await seedDamagedPayload(testHost.store, set.event_id);
     },
+    damageEvent: async (reminderID: string, kind: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', kind)
+          .where('subject_id', '=', reminderID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(testHost.store, row.event_id);
+    },
+
+    // Lists every reminder, with how many reads the store ran for the call.
+    listCounted: async () => {
+      const statements = testHost.store.recordStatements();
+
+      const result = await owner.act('reminders.list', { include: 'all' });
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      invariant(result.kind === 'done', 'the owner can list reminders');
+
+      return { listed: result.value, reads: reads.length };
+    },
     readReminders: async () => {
       const result = await owner.act('reminders.list', { include: 'all' });
 
@@ -565,6 +590,61 @@ test('it fails the list, naming the reminder, when a reminder text event is dama
     kind: 'failed',
     actionID: expect.any(String),
     reason: expect.stringContaining(set.reminderID),
+  });
+});
+
+test('it lists 3 reminders, with a reason and a receipt, in as many reads as 1', async () => {
+  const ctx = await setupTest();
+
+  const t0 = ctx.clock.now();
+
+  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
+
+  const one = await ctx.listCounted();
+  const waiting = await ctx.setReminder({ text: 'Tune the cello', dueAtMs: t0 + 120_000 });
+  const delivered = await ctx.setReminder({ text: 'Repot the lemon', dueAtMs: t0 + 180_000 });
+
+  ctx.reply({ kind: 'wait', reason: 'the inbox is shut' });
+
+  await ctx.fire(waiting, 1);
+
+  ctx.reply({ kind: 'accept' });
+
+  await ctx.fire(delivered, 1);
+
+  const three = await ctx.listCounted();
+
+  expect({
+    listed: three.listed.map((view) => [view.text, view.state, view.lastReason, view.receipt]),
+    reads: three.reads,
+  }).toStrictEqual({
+    listed: [
+      ['Water the ferns', 'scheduled', null, null],
+      ['Tune the cello', 'waiting', 'the inbox is shut', null],
+      ['Repot the lemon', 'delivered', null, `message reminders/${delivered.occurrenceID}`],
+    ],
+    reads: one.reads,
+  });
+});
+
+test('it fails the list on the first reminder it cannot read, whichever of its events is damaged', async () => {
+  const ctx = await setupTest();
+
+  const t0 = ctx.clock.now();
+
+  const first = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
+  const second = await ctx.setReminder({ text: 'Tune the cello', dueAtMs: t0 + 120_000 });
+
+  await ctx.fire(first, 1);
+  await ctx.damageEvent(second.reminderID, 'reminders.set');
+  await ctx.damageEvent(first.reminderID, 'reminders.delivered');
+
+  const result = await ctx.owner.act('reminders.list', { include: 'all' });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: expect.stringContaining(`reminder ${first.reminderID} has an unreadable receipt`),
   });
 });
 

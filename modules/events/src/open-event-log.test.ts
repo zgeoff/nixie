@@ -1979,6 +1979,90 @@ test.each([
   },
 );
 
+test('it reads what it erases in the same number of statements for 2 events as for 6', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const [subjectID, count] of [
+      ['n-few', 2],
+      ['n-many', 6],
+    ] as const) {
+      for (let index = 0; index < count; index += 1) {
+        await ctx.log.append(tx, {
+          eventID: `${subjectID}-${index}`,
+          atMs: 1,
+          actorID: 'actor-a',
+          kind: 'notes.written',
+          subject: { type: 'notes.note', id: subjectID },
+          payload: { text: 'sweep the porch' },
+        });
+      }
+    }
+  });
+
+  const countReadsBeforeChange = async (subjectID: string) => {
+    const statements = ctx.store.recordStatements();
+
+    const erased = await ctx.write((tx) =>
+      ctx.log.erase(
+        tx,
+        { subject: { type: 'notes.note', id: subjectID } },
+        { actorID: 'actor-a', atMs: 2 },
+      ),
+    );
+
+    return {
+      erased: erased.erasedEventIDs.length,
+      reads: statements.findIndex((statement) => statement.sql.startsWith('delete')),
+    };
+  };
+
+  const few = await countReadsBeforeChange('n-few');
+  const many = await countReadsBeforeChange('n-many');
+
+  expect({ few: few.erased, many }).toStrictEqual({
+    few: 2,
+    many: { erased: 6, reads: few.reads },
+  });
+});
+
+test('it refuses to erase a subject whose last event is damaged, and erases none of its events', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: 'sweep the porch' },
+      });
+    }
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-2');
+
+  const erase = ctx.write((tx) =>
+    ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'n-1' } },
+      { actorID: 'actor-a', atMs: 2 },
+    ),
+  );
+
+  await erase.catch(() => {});
+
+  expect(erase).rejects.toThrow(
+    expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-2' }),
+  );
+
+  const kept = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
+
+  expect(kept).toStrictEqual({ kind: 'present', payload: { text: 'sweep the porch' } });
+});
+
 test('#readCopies lists the events not yet erased that record a copy of the subject', async () => {
   const ctx = await setupTest();
 

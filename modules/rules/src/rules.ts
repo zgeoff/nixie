@@ -1,6 +1,7 @@
 import type { AnyFeature, Issue, ReadTx, WriteTx } from '@heynixie/kernel';
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { isWidening } from './change/is-widening.ts';
@@ -107,8 +108,17 @@ export function rules() {
     const known = readKnown();
     const stored: ListedRule[] = [];
 
-    for (const head of await items.list(tx, { state })) {
-      const read = await items.read(tx, head.item);
+    const heads = await items.list(tx, { state });
+
+    const reads = await items.readMany(
+      tx,
+      heads.map((head) => head.item),
+    );
+
+    for (const [index, head] of heads.entries()) {
+      const read = reads[index];
+
+      invariant(read !== undefined, 'a batch holds a read for each rule it was given');
 
       const base = {
         item: head.item,

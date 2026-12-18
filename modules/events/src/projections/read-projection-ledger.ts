@@ -1,14 +1,29 @@
 import type { ReadTransaction } from '@heynixie/storage';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { findTransactionMemory } from '../log/find-transaction-memory.ts';
+import type { LedgerEntry } from './types.ts';
 
-export interface LedgerEntry {
-  readonly owner: string;
-  readonly name: string;
-  readonly kinds: readonly string[];
+// Every projection the log has ever rebuilt, with the kinds it read at its last rebuild. A write
+// transaction reads it once, until it changes the ledger.
+export async function readProjectionLedger(tx: ReadTransaction): Promise<readonly LedgerEntry[]> {
+  const known = findTransactionMemory(tx)?.ledger ?? null;
+
+  if (known !== null) {
+    return known;
+  }
+
+  const ledger = await readLedgerRows(tx);
+
+  const memory = findTransactionMemory(tx);
+
+  if (memory !== undefined) {
+    memory.ledger = ledger;
+  }
+
+  return ledger;
 }
 
-// Every projection the log has ever rebuilt, with the kinds it read at its last rebuild.
-export async function readProjectionLedger(tx: ReadTransaction): Promise<LedgerEntry[]> {
+async function readLedgerRows(tx: ReadTransaction): Promise<LedgerEntry[]> {
   const rows = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_projections')
     .select(['owner', 'name', 'kinds'])

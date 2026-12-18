@@ -1,12 +1,12 @@
 import { done, meaning } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, PayloadOpened } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS } from '../constants.ts';
 import { listJobsInput } from '../inputs/list-jobs-input.ts';
 import { toTriggerJson } from '../jobs/to-trigger-json.ts';
+import { findEventText } from '../state/find-event-text.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
-import { readEventText } from '../state/read-event-text.ts';
 import { toSubjectID } from '../to-subject-id.ts';
 import type { JobRow, TasksScope } from '../types.ts';
 
@@ -54,15 +54,19 @@ export function buildListJobs(): Operation<
         input.include === 'all' ? query : query.where('state', '=', 'scheduled')
       ).execute();
 
-      return done({ jobs: await Promise.all(rows.map((row) => readJobView(tx, row))) });
+      const payloads = await tx.readPayloads(rows.map((row) => row.scheduled_event_id));
+
+      return done({
+        jobs: rows.map((row) => buildJobView(row, payloads.get(row.scheduled_event_id))),
+      });
     },
   };
 }
 
-async function readJobView(tx: ReadTx<TasksScope>, row: JobRow): Promise<z.infer<typeof jobView>> {
+function buildJobView(row: JobRow, scheduled: PayloadOpened | undefined): z.infer<typeof jobView> {
   return {
     jobID: toSubjectID(row.job_id, 'tasks.job'),
-    name: await readEventText(tx, row.scheduled_event_id, 'name'),
+    name: findEventText(scheduled, 'name'),
     trigger: toTriggerJson(parseTriggerColumn(row.trigger)),
     tools: [...parseToolsColumn(row.tools)],
     state: row.state,

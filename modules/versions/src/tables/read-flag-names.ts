@@ -1,3 +1,4 @@
+import { readByChunk } from '@heynixie/events';
 import type { FlagRow, TableNames } from '../types.ts';
 import { toTableReader } from './to-table-reader.ts';
 
@@ -7,17 +8,15 @@ export async function readFlagNames(
   names: TableNames,
   itemIDs: readonly string[],
 ): Promise<ReadonlyMap<string, readonly string[]>> {
-  if (itemIDs.length === 0) {
-    return new Map();
-  }
-
-  const rows = await toTableReader<FlagRow>(db)
-    .selectFrom(names.flags)
-    .selectAll()
-    .where('item_id', 'in', itemIDs)
-    .orderBy('item_id')
-    .orderBy('flag')
-    .execute();
+  const rows = await readByChunk(itemIDs, (chunk) =>
+    toTableReader<FlagRow>(db)
+      .selectFrom(names.flags)
+      .selectAll()
+      .where('item_id', 'in', chunk)
+      .orderBy('item_id')
+      .orderBy('flag')
+      .execute(),
+  );
 
   const flags = new Map<string, string[]>();
 

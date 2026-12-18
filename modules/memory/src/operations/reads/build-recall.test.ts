@@ -78,6 +78,76 @@ test('it reads named items in the order named, and lists a name it cannot find a
   }).toStrictEqual({ texts: ['Likes snow', 'Likes rain'], missing: [unknown] });
 });
 
+test('it recalls the best match first, with each match under its own score', async () => {
+  const ctx = await setupTest();
+
+  const remember = (text: string) => ctx.owner.act('memory.remember', { text, subject: 'owner' });
+
+  await remember('The library sells old maps');
+  await remember('The Elm Street library closes at six');
+
+  const recalled = await ctx.owner.act('memory.recall', { query: 'Elm Street library' });
+
+  const [best, weak] = readDone(recalled).items;
+
+  expect([best?.text, weak?.text]).toStrictEqual([
+    'The Elm Street library closes at six',
+    'The library sells old maps',
+  ]);
+
+  expect(best?.search?.score).toBeGreaterThan(weak?.search?.score ?? Number.POSITIVE_INFINITY);
+});
+
+test("it gives an edited item its current version's provenance", async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await ctx.assistant.act('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Likes heavy rain',
+  });
+
+  const recalled = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+
+  expect(readDone(recalled).items).toMatchObject([
+    { version: 2, text: 'Likes heavy rain', provenance: 'untrusted' },
+  ]);
+});
+
+test('it reads 3 named items in as many reads as 1', async () => {
+  const ctx = await setupTest();
+
+  const remember = (text: string) =>
+    readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner' }));
+
+  const rain = await remember('Likes rain');
+  const snow = await remember('Likes snow');
+  const fog = await remember('Likes fog');
+
+  // Recalls the items, with how many reads the store ran for it.
+  const recallCounted = async (items: readonly (typeof rain.itemID)[]) => {
+    const statements = ctx.store.recordStatements();
+
+    const recalled = await ctx.owner.act('memory.recall', { items: [...items] });
+
+    const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+    return { texts: readDone(recalled).items.map((item) => item.text), reads: reads.length };
+  };
+
+  const one = await recallCounted([rain.itemID]);
+  const three = await recallCounted([fog.itemID, rain.itemID, snow.itemID]);
+
+  expect(three).toStrictEqual({
+    texts: ['Likes fog', 'Likes rain', 'Likes snow'],
+    reads: one.reads,
+  });
+});
+
 test('it lists only the subjects a recall asks for', async () => {
   const ctx = await setupTest();
 

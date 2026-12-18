@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { SubjectID } from '@heynixie/kernel';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
@@ -22,6 +23,49 @@ test('it refuses a pin that would take the pinned items past their budget', asyn
   });
 
   expect(pinned).toMatchObject({ kind: 'refused', refusal: { code: 'PINNED_CORE_FULL' } });
+});
+
+test('it weighs a pin against 3 pinned items in as many reads as 1, and an edit of one against the other 2', async () => {
+  const ctx = await startMemoryHost({ pinnedCoreTokens: 12 });
+
+  const remember = (text: string, isPinned: boolean) =>
+    readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned }));
+
+  // Pins an item past the budget, with how many reads the store ran for the refusal.
+  const pinCounted = async (itemID: SubjectID<'memory.item'>) => {
+    const statements = ctx.store.recordStatements();
+
+    const result = await ctx.owner.act('memory.pin', { item: itemID, version: 1, isPinned: true });
+
+    const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+    return { result, reads: reads.length };
+  };
+
+  const walk = await remember('Walks the long way home along the river', false);
+
+  await remember('Likes tea at four', true);
+
+  const one = await pinCounted(walk.itemID);
+
+  await remember('Has a cat', true);
+
+  const last = await remember('Is tall', true);
+  const three = await pinCounted(walk.itemID);
+
+  const edited = await ctx.owner.act('memory.edit', {
+    item: last.itemID,
+    version: 1,
+    text: 'Is tall for his age',
+  });
+
+  expect([one.result, three.result, edited]).toMatchObject([
+    { kind: 'refused', refusal: { message: expect.stringContaining('needs 15 tokens') } },
+    { kind: 'refused', refusal: { message: expect.stringContaining('needs 20 tokens') } },
+    { kind: 'refused', refusal: { message: expect.stringContaining('needs 13 tokens') } },
+  ]);
+
+  expect(three.reads).toBe(one.reads);
 });
 
 test('it pins and unpins an item without changing its version', async () => {

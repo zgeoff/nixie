@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { TasksScope } from '../types.ts';
+import { findEventText } from './find-event-text.ts';
 
 // The named text field of one sealed event, or null once erased or damaged.
 export async function readEventText(
@@ -9,7 +10,5 @@ export async function readEventText(
 ): Promise<string | null> {
   const opened = await tx.readPayload(eventID);
 
-  const text = opened.kind === 'present' ? opened.payload[field] : undefined;
-
-  return typeof text === 'string' ? text : null;
+  return findEventText(opened, field);
 }

@@ -47,17 +47,18 @@ export function instructions() {
   const current = createCurrentBodies('instructions.prompt', promptBodySchema);
 
   const readStored = async (tx: ReadTx<InstructionsScope>): Promise<readonly StoredPrompt[]> => {
-    const stored: StoredPrompt[] = [];
+    const heads = await prompts.list(tx, { state: 'any' });
 
-    for (const head of await prompts.list(tx, { state: 'any' })) {
-      const read = await prompts.read(tx, head.item);
+    const reads = await prompts.readMany(
+      tx,
+      heads.map((head) => head.item),
+    );
 
-      if (read.kind === 'found') {
-        stored.push({ item: head.item, version: read.item.version, body: read.item.body });
-      }
-    }
-
-    return stored;
+    return reads.flatMap((read) =>
+      read.kind === 'found'
+        ? [{ item: read.item.item, version: read.item.version, body: read.item.body }]
+        : [],
+    );
   };
 
   const operations = {

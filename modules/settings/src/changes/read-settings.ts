@@ -1,11 +1,13 @@
-import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type {
   AuditRow,
   SettingsRead,
+  SettingsReadTx,
   SettingsScope,
   TableNames,
   TableShape,
@@ -34,7 +36,7 @@ export async function readSettings<
   Tables extends TableShape<Tables>,
   Schema extends z.ZodObject,
 >(
-  tx: Pick<ReadTx<SettingsScope<Owner, Type, Tables>>, 'db' | 'readPayload'>,
+  tx: SettingsReadTx<SettingsScope<Owner, Type, Tables>>,
   context: SettingsContext<Owner, Type, Schema>,
 ): Promise<SettingsRead<z.output<Schema>>> {
   const rows = await toTableReader<ValueRow>(tx.db)
@@ -43,15 +45,15 @@ export async function readSettings<
     .orderBy('key')
     .execute();
 
-  const stored: StoredValue[] = [];
+  const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-  for (const row of rows) {
-    const opened = await tx.readPayload(row.event_id);
+  const stored = rows.map((row) => {
+    const opened = payloads.get(row.event_id);
 
-    const value = toStoredValue(row.key, opened);
+    invariant(opened !== undefined, 'a batch holds an entry for each ID it was given');
 
-    stored.push(value);
-  }
+    return toStoredValue(row.key, opened);
+  });
 
   const collected = collectSettingsValues(context.schema, context.defaults, stored);
 

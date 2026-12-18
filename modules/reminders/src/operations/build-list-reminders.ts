@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { OPEN_STATES, READS_REMINDERS } from '../constants.ts';
 import { listRemindersInput } from '../inputs/list-reminders-input.ts';
-import { readReminderView } from '../state/read-reminder-view.ts';
+import { readReminderViews } from '../state/read-reminder-views.ts';
 import type { ReminderOptions, RemindersScope } from '../types.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
@@ -61,15 +61,15 @@ export function buildListReminders(
         .orderBy('reminder_id')
         .execute();
 
-      const views = [];
+      const views = await readReminderViews(tx, rows);
 
-      for (const row of rows) {
-        const view = await readReminderView(tx, row);
+      const listed: z.infer<typeof listRemindersOutput> = [];
 
-        views.push({ ...view, reminderID: toReminderID(view.reminderID) });
+      for (const view of views) {
+        listed.push({ ...view, reminderID: toReminderID(view.reminderID) });
       }
 
-      return done(views);
+      return done(listed);
     },
   };
 }

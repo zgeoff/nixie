@@ -9,7 +9,7 @@ import type { UndoInput } from '../../inputs/notices-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
-import type { FoundItem } from '../../items/read-memory-item.ts';
+import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';

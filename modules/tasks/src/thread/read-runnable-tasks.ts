@@ -1,6 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { findEventText } from '../state/find-event-text.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
-import { readEventText } from '../state/read-event-text.ts';
 import type { TasksScope } from '../types.ts';
 
 export interface RunnableTask {
@@ -25,20 +25,19 @@ export async function readRunnableTasks(tx: ReadTx<TasksScope>): Promise<Runnabl
     .orderBy('task_id')
     .execute();
 
-  return Promise.all(
-    rows.map(async (row) => {
-      const name = await readEventText(tx, row.started_event_id, 'name');
-      const brief = await readEventText(tx, row.started_event_id, 'brief');
+  const payloads = await tx.readPayloads(rows.map((row) => row.started_event_id));
 
-      return {
-        taskID: row.task_id,
-        name: name ?? row.task_id,
-        brief: brief ?? '',
-        reach: [...parseToolsColumn(row.reach)],
-        runEventID: row.run_event_id,
-        runID: row.run_id ?? '',
-        jobID: row.job_id,
-      };
-    }),
-  );
+  return rows.map((row) => {
+    const started = payloads.get(row.started_event_id);
+
+    return {
+      taskID: row.task_id,
+      name: findEventText(started, 'name') ?? row.task_id,
+      brief: findEventText(started, 'brief') ?? '',
+      reach: [...parseToolsColumn(row.reach)],
+      runEventID: row.run_event_id,
+      runID: row.run_id ?? '',
+      jobID: row.job_id,
+    };
+  });
 }

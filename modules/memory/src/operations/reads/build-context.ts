@@ -11,7 +11,7 @@ import {
 import { toContextMark } from '../../context/to-context-mark.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput } from '../../inputs/context-input.ts';
-import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
 import {
   recalledItemOutput,
@@ -103,9 +103,13 @@ async function readPinnedItems(
 
   const items: RecalledItem[] = [];
 
-  for (const head of heads) {
-    const lookup = await readMemoryItem(tx, parts.items, head.item.id);
+  const lookups = await readMemoryItems(
+    tx,
+    parts.items,
+    heads.map((head) => head.item.id),
+  );
 
+  for (const lookup of lookups) {
     if (
       lookup.kind === 'found' &&
       (lookup.item.body.untilMs === null || lookup.item.body.untilMs > tx.nowMs)

@@ -1,14 +1,27 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { ReminderRow, ReminderView, RemindersScope } from '../types.ts';
-import { readEventText } from './read-event-text.ts';
+import { parseEventText } from './parse-event-text.ts';
 
-// Opens the text, the last reason and the receipt for a row the caller already filtered on indexed columns. A
+// Opens the text, the last reason and the receipt for rows the caller already filtered on indexed columns. A
 // damaged event fails the read, so a reminder is never shown without its text or silently dropped.
-export async function readReminderView(
+export async function readReminderViews(
   tx: ReadTx<RemindersScope>,
-  row: ReminderRow,
-): Promise<ReminderView> {
-  const text = await readEventText(tx, row.set_event_id, 'text');
+  rows: readonly ReminderRow[],
+): Promise<ReminderView[]> {
+  const eventIDs = rows.flatMap((row) =>
+    [row.set_event_id, row.last_reason_event_id, row.receipt_event_id].filter((id) => id !== null),
+  );
+
+  const payloads = await tx.readPayloads(eventIDs);
+
+  return rows.map((row) => buildReminderView(row, payloads));
+}
+
+type Payloads = ReadonlyMap<string, PayloadOpened>;
+
+function buildReminderView(row: ReminderRow, payloads: Payloads): ReminderView {
+  const text = parseEventText(getOpened(payloads, row.set_event_id), row.set_event_id, 'text');
 
   if (text.kind !== 'present') {
     throw new Error(
@@ -24,11 +37,19 @@ export async function readReminderView(
     dueAtMs: row.due_at_ms,
     state: row.state,
     attempts: row.attempts,
-    lastReason: await readLastReason(tx, row),
-    receipt: await readReceipt(tx, row),
+    lastReason: findLastReason(row, payloads),
+    receipt: findReceipt(row, payloads),
     createdAtMs: row.created_at_ms,
     settledAtMs: row.settled_at_ms,
   };
+}
+
+function getOpened(payloads: Payloads, eventID: string): PayloadOpened {
+  const opened = payloads.get(eventID);
+
+  invariant(opened !== undefined, 'a batch holds an entry for each ID it was given');
+
+  return opened;
 }
 
 function describeUnreadable(
@@ -37,15 +58,14 @@ function describeUnreadable(
   return text.kind === 'erased' ? 'its set event is erased but the row remains' : text.detail;
 }
 
-async function readLastReason(
-  tx: ReadTx<RemindersScope>,
-  row: ReminderRow,
-): Promise<string | null> {
-  if (row.last_reason_event_id === null) {
+function findLastReason(row: ReminderRow, payloads: Payloads): string | null {
+  const eventID = row.last_reason_event_id;
+
+  if (eventID === null) {
     return null;
   }
 
-  const reason = await readEventText(tx, row.last_reason_event_id, 'reason');
+  const reason = parseEventText(getOpened(payloads, eventID), eventID, 'reason');
 
   if (reason.kind === 'damaged') {
     throw new Error(`reminder ${row.reminder_id} has an unreadable reason: ${reason.detail}`);
@@ -55,12 +75,12 @@ async function readLastReason(
 }
 
 // An occurrence imported as already delivered has a delivered event with no receipt.
-async function readReceipt(tx: ReadTx<RemindersScope>, row: ReminderRow): Promise<string | null> {
+function findReceipt(row: ReminderRow, payloads: Payloads): string | null {
   if (row.receipt_event_id === null) {
     return null;
   }
 
-  const opened = await tx.readPayload(row.receipt_event_id);
+  const opened = getOpened(payloads, row.receipt_event_id);
 
   if (opened.kind === 'erased') {
     return null;

@@ -55,6 +55,10 @@ async function openPayloads(
   scope: FeatureTxScope,
   eventIDs: readonly string[],
 ): Promise<ReadonlyMap<string, PayloadOpened>> {
+  if (eventIDs.length === 0) {
+    return new Map();
+  }
+
   await readOwnEnvelopes(tx, scope, eventIDs);
 
   const reads = await scope.log.readPayloads(tx, eventIDs);

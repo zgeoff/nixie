@@ -1,11 +1,12 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { isNoteVisible } from '../../decide/is-note-visible.ts';
 import type { NotebookOwnTables, NotebookScope } from '../../types.ts';
 import type { LinkView } from '../../views/note-view-schema.ts';
 import { toNoteID } from '../../views/to-note-id.ts';
-import { readNoteRow } from '../read-note-row.ts';
-import { probePrivateVersionEvent } from './probe-private-version-event.ts';
-import { readLinkReason } from './read-link-reason.ts';
+import { selectNoteRows, toNoteRow } from '../read-note-row.ts';
+import type { JoinedNoteRow } from '../read-note-row.ts';
+import { parseLinkReason } from './parse-link-reason.ts';
 
 export interface VisibleLinks {
   readonly links: readonly LinkView[];
@@ -20,7 +21,24 @@ export async function readVisibleLinks(
   noteID: string,
   isAssistant: boolean,
 ): Promise<VisibleLinks> {
-  const outgoing = await tx.db
+  const outgoing = await readOutgoingLinks(tx, noteID, isAssistant);
+  const incoming = await readIncomingLinks(tx, noteID, isAssistant);
+  const payloads = await tx.readPayloads([...outgoing, ...incoming].map((link) => link.link_id));
+
+  return {
+    links: outgoing.map((link) => toLinkView(link, payloads)),
+    linkedFrom: incoming.map((link) => toLinkView(link, payloads)),
+  };
+}
+
+type LinkRow = NotebookOwnTables['notebook_links'];
+
+async function readOutgoingLinks(
+  tx: ReadTx<NotebookScope>,
+  noteID: string,
+  isAssistant: boolean,
+): Promise<LinkRow[]> {
+  const links = await tx.db
     .selectFrom('notebook_links')
     .selectAll()
     .where('from_note_id', '=', noteID)
@@ -28,19 +46,65 @@ export async function readVisibleLinks(
     .orderBy('link_id')
     .execute();
 
-  const links: LinkView[] = [];
-
-  for (const link of outgoing) {
-    const isShown = await probeOutgoingLink(tx, link, isAssistant);
-
-    if (isShown) {
-      const reason = await readLinkReason(tx, link.link_id);
-
-      links.push(toLinkView(link, reason));
-    }
+  if (links.length === 0) {
+    return [];
   }
 
-  const incoming = await tx.db
+  const targets = await selectNoteRows(tx)
+    .where('notes.note_id', 'in', (eb) =>
+      eb.selectFrom('notebook_links').select('target_note_id').where('from_note_id', '=', noteID),
+    )
+    .execute();
+
+  const shownIDs = collectShownNoteIDs(targets, isAssistant);
+  const privateIDs = isAssistant ? new Set<string>() : await readPrivateVersionEventIDs(tx, noteID);
+
+  return links.filter(
+    (link) =>
+      (link.target_note_id === null || shownIDs.has(link.target_note_id)) &&
+      (link.target_kind === 'note' || !privateIDs.has(link.target_id)),
+  );
+}
+
+function collectShownNoteIDs(
+  rows: readonly JoinedNoteRow[],
+  isAssistant: boolean,
+): ReadonlySet<string> {
+  const shown = rows
+    .map((row) => toNoteRow(row))
+    .filter((note) => note.state !== 'forgotten' && isNoteVisible(isAssistant, note));
+
+  return new Set(shown.map((note) => note.noteID));
+}
+
+// The events the note cites that are a version, or the history record a version was copied from,
+// written while its note was private.
+async function readPrivateVersionEventIDs(
+  tx: ReadTx<NotebookScope>,
+  noteID: string,
+): Promise<ReadonlySet<string>> {
+  const cited = tx.db
+    .selectFrom('notebook_links')
+    .select('target_id')
+    .where('from_note_id', '=', noteID)
+    .where('target_kind', '=', 'event');
+
+  const rows = await tx.db
+    .selectFrom('notebook_version_privacy')
+    .select(['event_id', 'copied_from'])
+    .where('is_private', '=', 1)
+    .where((where) => where.or([where('event_id', 'in', cited), where('copied_from', 'in', cited)]))
+    .execute();
+
+  return new Set(rows.flatMap((row) => [row.event_id, row.copied_from ?? row.event_id]));
+}
+
+async function readIncomingLinks(
+  tx: ReadTx<NotebookScope>,
+  noteID: string,
+  isAssistant: boolean,
+): Promise<LinkRow[]> {
+  const links = await tx.db
     .selectFrom('notebook_links')
     .selectAll()
     .where('target_kind', '=', 'note')
@@ -49,56 +113,30 @@ export async function readVisibleLinks(
     .orderBy('link_id')
     .execute();
 
-  const linkedFrom: LinkView[] = [];
-
-  for (const link of incoming) {
-    const isShown = await probeOtherNote(tx, link.from_note_id, isAssistant);
-
-    if (isShown) {
-      const reason = await readLinkReason(tx, link.link_id);
-
-      linkedFrom.push(toLinkView(link, reason));
-    }
+  if (links.length === 0) {
+    return [];
   }
 
-  return { links, linkedFrom };
+  const sources = await selectNoteRows(tx)
+    .where('notes.note_id', 'in', (eb) =>
+      eb
+        .selectFrom('notebook_links')
+        .select('from_note_id')
+        .where('target_kind', '=', 'note')
+        .where('target_id', '=', noteID),
+    )
+    .execute();
+
+  const shownIDs = collectShownNoteIDs(sources, isAssistant);
+
+  return links.filter((link) => shownIDs.has(link.from_note_id));
 }
 
-type LinkRow = NotebookOwnTables['notebook_links'];
+function toLinkView(row: LinkRow, payloads: ReadonlyMap<string, PayloadOpened>): LinkView {
+  const opened = payloads.get(row.link_id);
 
-async function probeOutgoingLink(
-  tx: ReadTx<NotebookScope>,
-  link: LinkRow,
-  isAssistant: boolean,
-): Promise<boolean> {
-  if (link.target_note_id !== null) {
-    const isNoteShown = await probeOtherNote(tx, link.target_note_id, isAssistant);
+  invariant(opened !== undefined, 'a batch holds an entry for each ID it was given');
 
-    if (!isNoteShown) {
-      return false;
-    }
-  }
-
-  if (link.target_kind === 'note' || isAssistant) {
-    return true;
-  }
-
-  const isPrivateVersion = await probePrivateVersionEvent(tx, link.target_id);
-
-  return !isPrivateVersion;
-}
-
-async function probeOtherNote(
-  tx: ReadTx<NotebookScope>,
-  noteID: string,
-  isAssistant: boolean,
-): Promise<boolean> {
-  const row = await readNoteRow(tx, noteID);
-
-  return row !== undefined && row.state !== 'forgotten' && isNoteVisible(isAssistant, row);
-}
-
-function toLinkView(row: LinkRow, reason: string | null): LinkView {
   return {
     linkID: row.link_id,
     fromNoteID: toNoteID(row.from_note_id),
@@ -108,7 +146,7 @@ function toLinkView(row: LinkRow, reason: string | null): LinkView {
         : { kind: 'event', eventID: row.target_id },
     toNoteID: row.target_note_id === null ? null : toNoteID(row.target_note_id),
     type: row.type,
-    reason,
+    reason: parseLinkReason(opened, row.link_id),
     atMs: row.at_ms,
   };
 }

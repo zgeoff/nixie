@@ -1,26 +1,19 @@
 import type { ReadTransaction } from '@heynixie/storage';
 import { sealBytes, unsealBytes } from '../crypto/seal-bytes.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
-import { findKeyRingIssue } from '../log/find-key-ring-issue.ts';
 import { openDataKey } from '../log/read-envelope.ts';
-import type { EventLog, KeyRing, KeyRingCheck } from '../types.ts';
+import type { EventLog, KeyRing } from '../types.ts';
 import { buildDerivedSealContext } from './build-derived-seal-context.ts';
 
 // Bytes such as search vectors, sealed under their source event's own key, outside the payload's
 // sealed attachment list, and erased with the event. Not an event: no seq, no projection, no import.
 export function createDerivedAttachments(
   keyRing: KeyRing,
-  checkKeyRing: (tx: ReadTransaction) => Promise<KeyRingCheck>,
+  refuseUnboundKeyRing: (tx: ReadTransaction, action: string) => Promise<void>,
 ): EventLog['derived'] {
   return {
     put: async (tx, draft) => {
-      const keyRingCheck = await checkKeyRing(tx);
-
-      const keyRingIssue = findKeyRingIssue(keyRingCheck);
-
-      if (keyRingIssue !== null) {
-        throw new Error(`cannot store derived ${draft.name}: ${keyRingIssue}`);
-      }
+      await refuseUnboundKeyRing(tx, `store derived ${draft.name}`);
 
       const db = EVENTS_OWNER.toTables(tx);
 

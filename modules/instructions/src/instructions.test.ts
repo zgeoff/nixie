@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { instructions } from './instructions.ts';
 
 async function setupTest() {
@@ -11,6 +12,28 @@ async function setupTest() {
     instructing,
     testHost,
     owner: testHost.capability(['instructions.read', 'instructions.change']),
+
+    // Gives a prompt at version 1 a second version whose body no prompt schema accepts.
+    damagePrompt: (promptID: string) =>
+      testHost.write(instructing.feature, (tx) =>
+        tx.append({
+          kind: 'instructions.prompt-edited',
+          subject: { type: 'instructions.prompt', id: promptID },
+          clear: { versions: { change: 'edit', version: 2 } },
+          payload: { body: { kind: 7 } },
+        }),
+      ),
+
+    // Runs a call, with how many reads the store ran for it.
+    countReads: async <T>(run: () => Promise<T>) => {
+      const statements = testHost.store.recordStatements();
+
+      const result = await run();
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      return { result, reads: reads.length };
+    },
   };
 }
 
@@ -88,6 +111,62 @@ test('it reads the persona and each override with the version a change names', a
     sources: expect.any(Array),
     value: { persona: { text: 'Be kind.', version: 2 }, session: null, task: null },
   });
+});
+
+test('it reads 3 prompts, one of them damaged, in as many reads as 1', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
+
+  const one = await ctx.countReads(() => ctx.owner.act('instructions.read', {}));
+
+  for (const prompt of ['session', 'task'] as const) {
+    ctx.testHost.clock.advance(1000);
+
+    await ctx.owner.act('instructions.change', {
+      kind: 'override',
+      prompt,
+      parts: {},
+      template: `The ${prompt} template.`,
+      base: null,
+    });
+  }
+
+  const whole = await ctx.countReads(() => ctx.owner.act('instructions.read', {}));
+
+  invariant(whole.result.kind === 'done', 'the owner can read the prompts');
+
+  const sources = whole.result.sources ?? [];
+
+  // The prompt changed last comes first, so this is the task override.
+  await ctx.damagePrompt(sources[0]?.id ?? '');
+
+  const damaged = await ctx.countReads(() => ctx.owner.act('instructions.read', {}));
+
+  expect([whole.result, damaged.result]).toStrictEqual([
+    {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [expect.anything(), expect.anything(), expect.anything()],
+      value: {
+        persona: { text: 'Be brief.', version: 1 },
+        session: { parts: {}, template: 'The session template.', version: 1 },
+        task: { parts: {}, template: 'The task template.', version: 1 },
+      },
+    },
+    {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources,
+      value: {
+        persona: { text: 'Be brief.', version: 1 },
+        session: { parts: {}, template: 'The session template.', version: 1 },
+        task: null,
+      },
+    },
+  ]);
+
+  expect([whole.reads, damaged.reads]).toStrictEqual([one.reads, one.reads]);
 });
 
 test('it stores the persona without its byte order mark, with LF line endings and no trailing break', async () => {

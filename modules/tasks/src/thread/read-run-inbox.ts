@@ -1,7 +1,8 @@
 import type { ThreadMessage } from '@heynixie/agent';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ReadTx, SubjectRef } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { findEventText } from '../state/find-event-text.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import type { TaskMessagesTable, TaskRow, TasksScope } from '../types.ts';
@@ -43,29 +44,88 @@ async function readRunMessages(tx: ReadTx<TasksScope>, row: TaskRow): Promise<Th
     .orderBy(sql`rowid`)
     .execute();
 
-  return Promise.all(found.map((message) => readInboxMessage(tx, row, message)));
+  const texts = await tx.readPayloads(found.map((message) => message.message_id));
+  const names = await readSenderNames(tx, found);
+
+  return found.map((message) =>
+    buildInboxMessage(row, message, {
+      text: findEventText(texts.get(message.message_id), 'text'),
+      senderName: names.get(message.from_task) ?? message.from_task,
+    }),
+  );
+}
+
+// The name of each task that sent one of the messages. A forgotten task, or one whose start is
+// damaged, has none.
+async function readSenderNames(
+  tx: ReadTx<TasksScope>,
+  messages: readonly TaskMessagesTable[],
+): Promise<ReadonlyMap<string, string>> {
+  const senderIDs = messages
+    .filter((message) => findCopiedItem(message) === null && message.from_task !== CONVERSATION_ID)
+    .map((message) => message.from_task);
+
+  if (senderIDs.length === 0) {
+    return new Map();
+  }
+
+  const rows = await tx.db
+    .selectFrom('tasks_items')
+    .select(['task_id', 'started_event_id'])
+    .where('task_id', 'in', senderIDs)
+    .execute();
+
+  const payloads = await tx.readPayloads(rows.map((row) => row.started_event_id));
+
+  return new Map(
+    rows.flatMap((row) => {
+      const name = findEventText(payloads.get(row.started_event_id), 'name');
+
+      return name === null ? [] : [[row.task_id, name] as const];
+    }),
+  );
+}
+
+interface CopiedItem {
+  readonly sender: string;
+  readonly source: SubjectRef;
+}
+
+// An item another feature delivered copies the subject it names.
+function findCopiedItem(message: TaskMessagesTable): CopiedItem | null {
+  return message.sender === null || message.source_type === null || message.source_id === null
+    ? null
+    : {
+        sender: message.sender,
+        source: { type: message.source_type, id: message.source_id },
+      };
 }
 
 // A message whose sender was forgotten still opens a turn, so the task never waits on a message it
 // can't read.
 const FORGOTTEN_TEXT = '(This message was forgotten.)';
 
-async function readInboxMessage(
-  tx: ReadTx<TasksScope>,
+interface InboxWords {
+  readonly text: string | null;
+  readonly senderName: string;
+}
+
+function buildInboxMessage(
   row: TaskRow,
   message: TaskMessagesTable,
-): Promise<ThreadMessage> {
-  const text = await readEventText(tx, message.message_id, 'text');
+  words: InboxWords,
+): ThreadMessage {
+  const text = words.text ?? FORGOTTEN_TEXT;
+  const copied = findCopiedItem(message);
 
-  // An item another feature delivered copies the subject it names.
-  if (message.sender !== null && message.source_type !== null && message.source_id !== null) {
+  if (copied !== null) {
     return {
       messageID: message.message_id,
       atMs: message.sent_at_ms,
       from: 'sender',
-      sender: message.sender,
-      text: text ?? FORGOTTEN_TEXT,
-      source: { type: message.source_type, id: message.source_id },
+      sender: copied.sender,
+      text,
+      source: copied.source,
     };
   }
 
@@ -73,27 +133,17 @@ async function readInboxMessage(
 
   // A forgotten message holds none of its sender's words, so its copy names the receiver. Naming
   // the forgotten sender would make every copy stale the moment the loop wrote it.
-  const copies = isMain || text === null ? row.task_id : message.from_task;
+  const copies = isMain || words.text === null ? row.task_id : message.from_task;
 
   return {
     messageID: message.message_id,
     atMs: message.sent_at_ms,
     from: 'sender',
     messageType: 'task-messages',
-    sender: isMain
-      ? 'the main thread'
-      : `the task "${await readSenderName(tx, message.from_task)}"`,
-    text: text ?? FORGOTTEN_TEXT,
+    sender: isMain ? 'the main thread' : `the task "${words.senderName}"`,
+    text,
     source: { type: TASK_SUBJECT_TYPE, id: copies },
   };
-}
-
-async function readSenderName(tx: ReadTx<TasksScope>, taskID: string): Promise<string> {
-  const sender = await readTaskRow(tx, taskID);
-
-  return (
-    (sender === null ? null : await readEventText(tx, sender.started_event_id, 'name')) ?? taskID
-  );
 }
 
 async function readRunMessage(tx: ReadTx<TasksScope>, row: TaskRow): Promise<ThreadMessage> {

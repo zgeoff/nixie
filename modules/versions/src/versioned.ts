@@ -1,4 +1,5 @@
 import { readItemHeads } from './changes/read-item-heads.ts';
+import { readManyVersioned } from './changes/read-many-versioned.ts';
 import { readVersioned } from './changes/read-versioned.ts';
 import { writeEdit } from './changes/write-edit.ts';
 import { writeItem } from './changes/write-item.ts';
@@ -113,6 +114,12 @@ function buildVersionedType<
       }),
     read: (tx, item, version) =>
       readVersioned(toVersionsReader(tx), context, item.id, version ?? null),
+    readMany: (tx, items) =>
+      readManyVersioned(
+        toVersionsReader(tx),
+        context,
+        items.map((item) => ({ itemID: item.id, version: null })),
+      ),
     list: (tx, filter = {}) => readItemHeads(toVersionsReader(tx), context, filter),
     history: async (tx, item) => {
       const rows = await readVersionRows(tx.db, names, item.id);

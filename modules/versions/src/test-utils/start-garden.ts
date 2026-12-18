@@ -40,6 +40,7 @@ export async function startGarden() {
       return result.value;
     },
     damage: (eventID: string) => seedDamagedPayload(testHost.store, eventID),
+    recordStatements: () => testHost.store.recordStatements(),
     readEventClear: (eventID: string) =>
       testHost.store.withReadTransaction(async (tx) => {
         const db = EVENTS_OWNER.toTables(tx);

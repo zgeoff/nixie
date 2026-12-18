@@ -10,6 +10,7 @@ import { eraseEventRecord } from './log/erase-event-record.ts';
 import { EVENTS_OWNER } from './log/events-owner.ts';
 import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
+import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
   openPayload,
@@ -17,7 +18,6 @@ import {
   readEnvelope,
   readEnvelopes,
   readEnvelopesByID,
-  readPayloadOf,
   readSealedRecords,
 } from './log/read-envelope.ts';
 import type { SealedRecord } from './log/read-envelope.ts';
@@ -63,6 +63,10 @@ export function openEventLog(options: EventLogOptions): EventLog {
   ]);
 
   const refuseUnboundKeyRing = async (tx: ReadTransaction, action: string): Promise<void> => {
+    if (findTransactionMemory(tx)?.matchedKeyRings.has(keyRing) === true) {
+      return;
+    }
+
     const check = await log.checkKeyRing(tx);
 
     const issue = findKeyRingIssue(check);
@@ -70,6 +74,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
     if (issue !== null) {
       throw new Error(`cannot ${action}: ${issue}`);
     }
+
+    findTransactionMemory(tx)?.matchedKeyRings.add(keyRing);
   };
 
   const log: EventLog = {
@@ -88,6 +94,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     bindKeyRing: async (tx) => {
+      stopTransactionMemory(tx);
+
       const db = EVENTS_OWNER.toTables(tx);
 
       const check = await db.selectFrom('events_key_check').select('id').executeTakeFirst();
@@ -174,19 +182,15 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
         // Opening each payload first refuses a damaged record before anything changes, so erasure
         // never deletes content it could not authenticate.
-        for (const eventID of matched) {
-          await readPayloadOf(inner, keyRing, eventID);
-        }
-
-        const erasedKinds: string[] = [];
+        const records = await readSealedRecords(inner, matched);
 
         for (const eventID of matched) {
-          const envelope = await readEnvelope(inner, eventID);
-
-          if (envelope !== null) {
-            erasedKinds.push(envelope.kind);
-          }
+          openPayload(keyRing, records.get(eventID));
         }
+
+        const envelopes = await readEnvelopesByID(inner, matched);
+
+        const erasedKinds = [...envelopes.values()].map((envelope) => envelope.kind);
 
         const ledger = await readProjectionLedger(inner);
 
@@ -317,7 +321,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return memory.replay(tx);
     },
 
-    derived: createDerivedAttachments(keyRing, (tx) => log.checkKeyRing(tx)),
+    derived: createDerivedAttachments(keyRing, refuseUnboundKeyRing),
   };
 
   registerLogInternals(log, { keyRing, ids, projections, memory });

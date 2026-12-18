@@ -1,10 +1,10 @@
 import { done, meaning } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, PayloadOpened } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS } from '../constants.ts';
 import { listTasksInput } from '../inputs/list-tasks-input.ts';
+import { findEventText } from '../state/find-event-text.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
-import { readEventText } from '../state/read-event-text.ts';
 import { toSubjectID } from '../to-subject-id.ts';
 import type { TaskRow, TasksScope } from '../types.ts';
 
@@ -49,24 +49,27 @@ export function buildListTasks(): Operation<
         input.include === 'all' ? query : query.where('state', 'in', ['running', 'limited'])
       ).execute();
 
-      const tasks = await Promise.all(rows.map((row) => readTaskView(tx, row)));
+      const payloads = await tx.readPayloads([
+        ...rows.map((row) => row.started_event_id),
+        ...rows.flatMap((row) => (row.reply_event_id === null ? [] : [row.reply_event_id])),
+      ]);
 
-      return done({ tasks });
+      return done({ tasks: rows.map((row) => buildTaskView(row, payloads)) });
     },
   };
 }
 
-async function readTaskView(
-  tx: ReadTx<TasksScope>,
+function buildTaskView(
   row: TaskRow,
-): Promise<z.infer<typeof taskView>> {
+  payloads: ReadonlyMap<string, PayloadOpened>,
+): z.infer<typeof taskView> {
   return {
     taskID: toSubjectID(row.task_id, 'tasks.task'),
-    name: await readEventText(tx, row.started_event_id, 'name'),
+    name: findEventText(payloads.get(row.started_event_id), 'name'),
     state: row.state,
     tools: [...parseToolsColumn(row.tools)],
     report:
-      row.reply_event_id === null ? null : await readEventText(tx, row.reply_event_id, 'text'),
+      row.reply_event_id === null ? null : findEventText(payloads.get(row.reply_event_id), 'text'),
     createdAtMs: row.created_at_ms,
     endedAtMs: row.ended_at_ms,
   };
