@@ -11,7 +11,7 @@ import type { ProviderProfile, SendRequest } from '../types.ts';
 import { buildPlanToken } from './build-plan-token.ts';
 import type { PlanLogin } from './build-plan-token.ts';
 import { defineAnthropicModel } from './define-anthropic-model.ts';
-import { toPlainBody } from './to-plain-body.ts';
+import { toPlanRequest } from './to-plan-request.ts';
 
 // The package reads a plan token through a login module that it imports by a path it builds at run
 // time, which no bundle holds. Registering the flows puts them in the bundle.
@@ -77,7 +77,7 @@ function defineOpenAIModel(listed: Model<Api>, baseURL: string): Model<Api> {
 
 // A credential store that holds the stand-in token, which never expires so the package never
 // refreshes it, and a send that undoes the package's compression, so a kept copy can be read. The
-// package names the account from the token, and sets no service tier unless asked, and sends store: false.
+// package sets no service tier unless asked, and sends store: false.
 async function createChatGPTRoute(login: PlanLogin, send: SendRequest): Promise<PackageRoute> {
   const credentials = new InMemoryCredentialStore();
 
@@ -93,7 +93,7 @@ async function createChatGPTRoute(login: PlanLogin, send: SendRequest): Promise<
   return {
     provider: openaiCodexProvider(),
     defineModel: defineOpenAIModel,
-    send: (url, init) => send(url, toPlainBody(init)),
+    send: (url, init) => send(url, toPlanRequest(init)),
     credentials,
     transport: 'sse',
   };

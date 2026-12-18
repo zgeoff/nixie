@@ -236,7 +236,7 @@ async function setupTest(contents: V1Contents) {
       host.capability(
         { id: actorID, label: actorID },
         ['code.run', 'code.read-file', 'code.send-file', 'code.forget'],
-        { cause: [{ type: 'agent.thread', id: threadID }] },
+        { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
     return {

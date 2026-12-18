@@ -1,11 +1,14 @@
 import { zstdDecompressSync } from 'node:zlib';
 
-// The request with its body as plain JSON. The provider package compresses what it sends to a plan.
-export function toPlainBody(init: RequestInit = {}): RequestInit {
+// The request as v1 sent it to a plan: its body as plain JSON, and no account header, because the
+// provider reads the account from the token. The provider package compresses the one and adds the other.
+export function toPlanRequest(init: RequestInit = {}): RequestInit {
   const headers = new Headers(init.headers);
 
+  headers.delete('chatgpt-account-id');
+
   if (headers.get('content-encoding') !== 'zstd') {
-    return init;
+    return { ...init, headers };
   }
 
   if (!(init.body instanceof Uint8Array)) {

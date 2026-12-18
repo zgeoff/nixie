@@ -40,7 +40,7 @@ test("it sends each thread's request to its own provider, with that provider's c
     chatgpt: [
       'https://chatgpt.test/backend-api/codex/responses',
       'Bearer access-turnip-1',
-      'acct-garden-1',
+      undefined,
     ],
     renewals: [
       {

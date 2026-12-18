@@ -427,7 +427,7 @@ export interface HostPlan<
 }
 
 // A core-tier package's subject types, such as namespace agent with subjects ['thread'] for
-// agent.thread. The package exports it, and the distribution passes it on unchanged.
+// threads.thread. The package exports it, and the distribution passes it on unchanged.
 export interface CoreSubjects {
   readonly namespace: string;
   readonly subjects: readonly string[];

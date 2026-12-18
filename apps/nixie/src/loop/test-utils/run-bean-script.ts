@@ -26,6 +26,7 @@ const SCRIPT: readonly ScriptedReply[] = [
   { text: 'The skill is in.', when: isHome },
   { text: 'Forty beans.', when: isTask },
   { text: 'The count came back.', when: isHome },
+  { text: 'Forty beans.', when: isHome },
 ];
 
 // Runs one script through the assistant, and returns what each request held, with IDs and times masked.
@@ -35,7 +36,9 @@ export async function runBeanScript(options: AssistantTestHostOptions) {
   const you = ctx.nixie.you;
   const requests = ctx.scripted.requests;
 
-  await you.act('conversation.post', { text: 'Remember to plant the beans in March.' });
+  const posted = await you.act('conversation.post', {
+    text: 'Remember to plant the beans in March.',
+  });
 
   await waitFor(() => {
     expect(requests).toHaveLength(3);
@@ -84,6 +87,24 @@ export async function runBeanScript(options: AssistantTestHostOptions) {
 
   await waitFor(() => {
     expect(requests).toHaveLength(6);
+  });
+
+  await waitFor(async () => {
+    const read = await you.act('conversation.read', {});
+
+    const length = read.kind === 'done' ? read.value.length : 0;
+
+    expect(length).toBeGreaterThanOrEqual(6);
+  });
+
+  // The forget renews the transcript, whose opening holds the task's delivered report.
+  invariant(posted.kind === 'done', 'the first message posted');
+
+  await you.act('conversation.forget', { messageID: posted.value.messageID });
+  await you.act('conversation.post', { text: 'What came back?' });
+
+  await waitFor(() => {
+    expect(requests).toHaveLength(7);
   });
 
   return requests.map((request) => ({

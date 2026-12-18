@@ -96,7 +96,7 @@ async function setupTest() {
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.owner, ['reminders.set'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
     setPrices: async () => {
@@ -133,14 +133,14 @@ async function setupTest() {
 
       return nixie.host
         .capability(nixie.actors[as], ['code.read-file'], {
-          cause: [{ type: 'agent.thread', id: threadID }],
+          cause: [{ type: 'threads.thread', id: threadID }],
         })
         .actUnchecked('code.read-file', { file: subject.id });
     },
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.read', {}),
     listReminders: () =>
@@ -151,7 +151,7 @@ async function setupTest() {
     post: (text: string) =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.post'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
     listJobs: () =>
@@ -197,25 +197,25 @@ async function setupTest() {
     rememberAsAssistant: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('memory.remember', { text, subject: 'owner' }),
     rememberTopicAsAssistant: (text: string, topic: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('memory.remember', { text, subject: 'owner', topic }),
     setReminderAsAssistant: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
     readTimeAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['time.now'], {
-          cause: [{ type: 'agent.thread', id: 'conversation' }],
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('time.now', {}),
     revokeAsAssistant: (sessionID: string) =>
@@ -1193,6 +1193,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.limits',
     'tasks.raise-limits',
     'tasks.set-limits',
+    'threads.pause',
+    'threads.resume',
   ]);
 });
 
