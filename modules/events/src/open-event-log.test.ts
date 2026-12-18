@@ -725,6 +725,230 @@ test('it reads a payload with a flipped bit as damaged, never as erased or missi
   });
 });
 
+test('#readPayloads gives each event of a mixed batch its own outcome, once for a repeated ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const note of ['present', 'erased', 'flipped', 'stripped']) {
+      await ctx.log.append(tx, {
+        eventID: note,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: note },
+        payload: { text: note },
+        attachments: [
+          { attachmentID: `${note}-z`, bytes: new Uint8Array([1]) },
+          { attachmentID: `${note}-a`, bytes: new Uint8Array([2]) },
+        ],
+      });
+    }
+
+    await ctx.log.erase(tx, { eventID: 'erased' }, { actorID: 'actor-a', atMs: 9 });
+  });
+
+  await seedDamagedPayload(ctx.store, 'flipped');
+  await seedLostAttachment(ctx.store, 'stripped-a');
+
+  const payloads = await ctx.read((tx) =>
+    ctx.log.readPayloads(tx, ['flipped', 'present', 'absent', 'stripped', 'erased', 'present']),
+  );
+
+  expect([...payloads]).toStrictEqual([
+    [
+      'flipped',
+      {
+        kind: 'damaged',
+        detail: expect.stringMatching(
+          /^event flipped is damaged: its payload could not be opened/u,
+        ),
+      },
+    ],
+    ['present', { kind: 'present', payload: { text: 'present' } }],
+    ['absent', { kind: 'missing' }],
+    [
+      'stripped',
+      {
+        kind: 'damaged',
+        detail: 'event stripped is damaged: it was written with 2 attachments but 1 remain',
+      },
+    ],
+    ['erased', { kind: 'erased', erasedAtMs: 9 }],
+  ]);
+});
+
+test('#readPayloads opens nothing for an empty list', async () => {
+  const ctx = await setupTest();
+  const payloads = await ctx.read((tx) => ctx.log.readPayloads(tx, []));
+
+  expect([...payloads]).toStrictEqual([]);
+});
+
+test('#readPayloads opens 1,100 events in 10 statements', async () => {
+  const ctx = await setupTest();
+
+  const eventIDs = Array.from({ length: 1100 }, (_, index) => `e-${index}`);
+
+  await ctx.write(async (tx) => {
+    for (const eventID of eventIDs) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  const read = await ctx.read(async (tx) => {
+    const recorded = ctx.store.recordStatements();
+
+    const payloads = await ctx.log.readPayloads(tx, eventIDs);
+
+    return { payloads, statements: recorded.length };
+  });
+
+  expect([...read.payloads]).toStrictEqual(
+    eventIDs.map((eventID) => [eventID, { kind: 'present', payload: { text: eventID } }]),
+  );
+
+  // the key check, then the log rows, the attachments and the keys of each of 3 chunks
+  expect(read.statements).toBe(10);
+});
+
+test('#readPayloads refuses under a key ring that is not bound, or not the bound one', async () => {
+  const ctx = await setupTest();
+
+  const other = ctx.openOtherLog([]);
+
+  const unboundStore = await createTestStore([EVENTS_OWNER]);
+
+  expect(ctx.read((tx) => other.readPayloads(tx, ['e-1']))).rejects.toThrow(
+    'cannot read a payload: the key ring is not the one this log was bound to',
+  );
+
+  expect(
+    unboundStore.withReadTransaction((tx) => ctx.log.readPayloads(tx, ['e-1'])),
+  ).rejects.toThrow('cannot read a payload: bind the key ring before the first write');
+});
+
+test('#readPayloads throws a store error, and never reads it as damage', async () => {
+  const ctx = await setupTest();
+  const ended = await ctx.read((tx) => Promise.resolve(tx));
+
+  expect(ctx.log.readPayloads(ended, ['e-1'])).rejects.toThrow();
+});
+
+test('#readEnvelopes gives each event the envelope that reading it alone gives, and leaves out an ID the log does not hold', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      references: [
+        { role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } },
+        { role: 'copies', target: { type: 'notes.note', id: 'n-0' } },
+      ],
+      clear: { label: 'seeds' },
+      payload: { text: 'sow the beans' },
+      attachments: [
+        { attachmentID: 'z-first', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-second', bytes: new Uint8Array([2, 3]) },
+      ],
+    });
+
+    await ctx.log.append(tx, {
+      eventID: 'e-2',
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      payload: { text: 'sow the dill' },
+    });
+
+    await ctx.log.erase(tx, { eventID: 'e-2' }, { actorID: 'actor-a', atMs: 3 });
+  });
+
+  const reads = await ctx.read(async (tx) => ({
+    batch: await ctx.log.readEnvelopes(tx, ['e-2', 'absent', 'e-1']),
+    first: await ctx.log.readEnvelope(tx, 'e-1'),
+    second: await ctx.log.readEnvelope(tx, 'e-2'),
+  }));
+
+  expect(Object.fromEntries(reads.batch)).toStrictEqual({
+    'e-1': {
+      eventID: 'e-1',
+      seq: 1,
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'n1abc',
+      references: [
+        { role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } },
+        { role: 'copies', target: { type: 'notes.note', id: 'n-0' } },
+      ],
+      clear: { label: 'seeds' },
+      origin: 'native',
+      payload: { kind: 'present' },
+      attachments: [
+        { attachmentID: 'z-first', sizeBytes: 1 },
+        { attachmentID: 'a-second', sizeBytes: 2 },
+      ],
+    },
+    'e-2': {
+      eventID: 'e-2',
+      seq: 2,
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      shortID: null,
+      references: [],
+      clear: {},
+      origin: 'native',
+      payload: { kind: 'erased', erasedAtMs: 3 },
+      attachments: [],
+    },
+  });
+
+  expect([reads.first, reads.second]).toStrictEqual([
+    reads.batch.get('e-1') ?? null,
+    reads.batch.get('e-2') ?? null,
+  ]);
+});
+
+test('#readEnvelopes throws when one record of the batch is damaged', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    for (const eventID of ['e-1', 'e-2']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: eventID },
+        payload: { text: 'x' },
+        attachments: [{ attachmentID: `photo-of-${eventID}`, bytes: new Uint8Array([1]) }],
+      });
+    }
+  });
+
+  await seedLostAttachment(ctx.store, 'photo-of-e-2');
+
+  expect(ctx.read((tx) => ctx.log.readEnvelopes(tx, ['e-1', 'e-2']))).rejects.toThrow(
+    'event e-2 is damaged',
+  );
+});
+
 test('it names the event and the cause when a rebuild cannot open a payload', async () => {
   const ctx = await setupTest();
 

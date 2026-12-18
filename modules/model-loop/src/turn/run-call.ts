@@ -103,19 +103,15 @@ async function readHasOwnerInput(
   records: readonly LoopRecord[],
   turnID: string,
 ): Promise<boolean> {
-  for (const record of records) {
-    if (record.kind !== 'input' || record.turnID !== turnID || record.wake) {
-      continue;
-    }
+  const inputs = records.filter(
+    (record) => record.kind === 'input' && record.turnID === turnID && !record.wake,
+  );
 
-    const opened = await tx.readPayload(record.eventID);
+  const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
-    if (opened.kind === 'present' && opened.payload['from'] === 'owner') {
-      return true;
-    }
-  }
-
-  return false;
+  return [...opened.values()].some(
+    (payload) => payload.kind === 'present' && payload.payload['from'] === 'owner',
+  );
 }
 
 async function readCallInput(

@@ -4,6 +4,7 @@ import { freezeDeep } from '../act/freeze-deep.ts';
 import type {
   DerivedRead,
   EventEnvelope,
+  PayloadRead,
   ReadTransaction,
   Reference,
   SubjectRef,
@@ -18,6 +19,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     db: scope.owner.toTables(tx),
     nowMs: scope.nowMs,
     readPayload: (eventID) => openPayload(tx, scope, eventID),
+    readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
     readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
@@ -39,10 +41,66 @@ async function openPayload(
   scope: FeatureTxScope,
   eventID: string,
 ): Promise<PayloadOpened> {
-  await readOwnEnvelope(tx, scope, eventID);
+  const opened = await openPayloads(tx, scope, [eventID]);
 
-  const read = await scope.log.readPayload(tx, eventID);
+  const payload = opened.get(eventID);
 
+  invariant(payload !== undefined, 'a batch holds an entry for each ID it was given');
+
+  return payload;
+}
+
+async function openPayloads(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventIDs: readonly string[],
+): Promise<ReadonlyMap<string, PayloadOpened>> {
+  await readOwnEnvelopes(tx, scope, eventIDs);
+
+  const reads = await scope.log.readPayloads(tx, eventIDs);
+
+  return new Map([...reads].map(([eventID, read]) => [eventID, toPayloadOpened(eventID, read)]));
+}
+
+// One envelope for each ID given, in that order. Throws, and counts no source as read, unless the
+// feature owns them all.
+async function readOwnEnvelopes(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  eventIDs: readonly string[],
+): Promise<EventEnvelope[]> {
+  const envelopes = await scope.log.readEnvelopes(tx, eventIDs);
+
+  const owned = eventIDs.map((eventID) => getOwnEnvelope(scope, envelopes, eventID));
+
+  for (const envelope of owned) {
+    scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
+  }
+
+  return owned;
+}
+
+function getOwnEnvelope(
+  scope: FeatureTxScope,
+  envelopes: ReadonlyMap<string, EventEnvelope>,
+  eventID: string,
+): EventEnvelope {
+  const envelope = envelopes.get(eventID);
+
+  if (envelope === undefined) {
+    throw new Error(`${scope.feature} read the event ${eventID}, which the log does not hold`);
+  }
+
+  if (envelope.kind !== ERASED_KIND && !envelope.kind.startsWith(`${scope.feature}.`)) {
+    throw new Error(
+      `${scope.feature} may not read the event ${eventID}, which another owner holds`,
+    );
+  }
+
+  return envelope;
+}
+
+function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   if (read.kind === 'present') {
     return { kind: 'present', payload: freezeDeep(read.payload) };
   }
@@ -55,28 +113,6 @@ async function openPayload(
     kind: 'damaged',
     detail: read.kind === 'missing' ? `the payload of ${eventID} is missing` : read.detail,
   };
-}
-
-async function readOwnEnvelope(
-  tx: ReadTransaction,
-  scope: FeatureTxScope,
-  eventID: string,
-): Promise<EventEnvelope> {
-  const envelope = await scope.log.readEnvelope(tx, eventID);
-
-  if (envelope === null) {
-    throw new Error(`${scope.feature} read the event ${eventID}, which the log does not hold`);
-  }
-
-  if (envelope.kind !== ERASED_KIND && !envelope.kind.startsWith(`${scope.feature}.`)) {
-    throw new Error(
-      `${scope.feature} may not read the event ${eventID}, which another owner holds`,
-    );
-  }
-
-  scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
-
-  return envelope;
 }
 
 // An event that copies a subject carries its words, so reading or writing the event counts the
@@ -93,7 +129,9 @@ async function openAttachment(
   eventID: string,
   attachmentID: string,
 ): Promise<AttachmentOpened> {
-  const envelope = await readOwnEnvelope(tx, scope, eventID);
+  const [envelope] = await readOwnEnvelopes(tx, scope, [eventID]);
+
+  invariant(envelope !== undefined, 'a batch holds an envelope for each ID it was given');
 
   if (envelope.payload.kind === 'erased') {
     return { kind: 'erased' };

@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { onTestFinished } from 'bun:test';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely } from 'kysely';
+import type { CompiledQuery } from 'kysely';
 import { createStore } from '../create-store.ts';
 import { readDeclaredRevision } from '../migrations/read-declared-revision.ts';
 import type { OwnerSchema, Store } from '../types.ts';
@@ -11,6 +12,10 @@ export interface TestStore extends Store {
   // The database file as it would sit on disk, for checks that a value left no trace. Call scrub
   // first, as production does after an erasure.
   readonly readBytes: () => Uint8Array;
+
+  // Starts a new recording of the statements the store runs, and returns the list it fills. The
+  // recording before it ends.
+  readonly recordStatements: () => readonly CompiledQuery[];
 }
 
 export interface TestStoreOptions {
@@ -43,6 +48,7 @@ export async function createTestStore(
   database.run('pragma secure_delete = on');
 
   const hookErrors: unknown[] = [];
+  const recording: { statements: CompiledQuery[] | null } = { statements: null };
 
   const store = openStore(
     database,
@@ -50,6 +56,9 @@ export async function createTestStore(
       ((error) => {
         hookErrors.push(error);
       }),
+    (statement) => {
+      recording.statements?.push(statement);
+    },
   );
 
   onTestFinished(async () => {
@@ -63,7 +72,17 @@ export async function createTestStore(
     }
   });
 
-  return { ...store, readBytes: () => database.serialize() };
+  return {
+    ...store,
+    readBytes: () => database.serialize(),
+    recordStatements: () => {
+      const statements: CompiledQuery[] = [];
+
+      recording.statements = statements;
+
+      return statements;
+    },
+  };
 }
 
 async function readTemplateKey(owners: readonly OwnerSchema[]): Promise<string> {
@@ -94,7 +113,7 @@ function buildTemplate(key: string, owners: readonly OwnerSchema[]): Promise<Uin
 async function migrateTemplate(owners: readonly OwnerSchema[]): Promise<Uint8Array> {
   const database = new Database(':memory:', { strict: true });
 
-  const store = openStore(database, rethrowError);
+  const store = openStore(database, rethrowError, () => {});
 
   try {
     const result = await store.runMigrations(owners, 0);
@@ -112,9 +131,18 @@ async function migrateTemplate(owners: readonly OwnerSchema[]): Promise<Uint8Arr
 }
 
 // The store owns the database: closing the store closes it.
-function openStore(database: Database, onCommitHookError: (error: unknown) => void): Store {
+function openStore(
+  database: Database,
+  onCommitHookError: (error: unknown) => void,
+  onStatement: (statement: CompiledQuery) => void,
+): Store {
   const store = createStore({
-    db: new Kysely<unknown>({ dialect: buildSQLiteDialect(database) }),
+    db: new Kysely<unknown>({
+      dialect: buildSQLiteDialect(database),
+      log: (event) => {
+        onStatement(event.query);
+      },
+    }),
     onCommitHookError,
   });
 

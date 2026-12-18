@@ -12,11 +12,15 @@ import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
+  openPayload,
   readAttachmentOf,
   readEnvelope,
   readEnvelopes,
+  readEnvelopesByID,
   readPayloadOf,
+  readSealedRecords,
 } from './log/read-envelope.ts';
+import type { SealedRecord } from './log/read-envelope.ts';
 import { readIsErased } from './log/read-is-erased.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
@@ -34,6 +38,7 @@ import type {
   KeyRing,
   MemoryProjection,
   OwnedProjections,
+  PayloadRead,
 } from './types.ts';
 
 export interface EventLogOptions {
@@ -233,10 +238,21 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     readEnvelope: (tx, eventID) => readEnvelope(tx, eventID),
+    readEnvelopes: (tx, eventIDs) => readEnvelopesByID(tx, eventIDs),
     readPayload: async (tx, eventID) => {
+      const payloads = await log.readPayloads(tx, [eventID]);
+
+      return payloads.get(eventID) ?? { kind: 'missing' };
+    },
+
+    readPayloads: async (tx, eventIDs) => {
       await refuseUnboundKeyRing(tx, 'read a payload');
 
-      return readDamageAsValue(() => readPayloadOf(tx, keyRing, eventID));
+      const records = await readSealedRecords(tx, eventIDs);
+
+      return new Map(
+        eventIDs.map((eventID) => [eventID, openPayloadOrDamage(keyRing, records.get(eventID))]),
+      );
     },
 
     readAttachment: async (tx, attachmentID) => {
@@ -397,17 +413,33 @@ async function writeErasedEvent(
 }
 
 // A reader that finds a damaged record returns it as a value, so damage never reads as erased or
-// missing. Any other failure, such as a store error, still throws.
-async function readDamageAsValue<T>(
-  read: () => Promise<T>,
-): Promise<T | { readonly kind: 'damaged'; readonly detail: string }> {
+// missing, and one damaged record never fails the others of its batch.
+function openPayloadOrDamage(keyRing: KeyRing, record: SealedRecord | undefined): PayloadRead {
+  try {
+    return openPayload(keyRing, record);
+  } catch (error) {
+    return toDamage(error);
+  }
+}
+
+interface Damage {
+  readonly kind: 'damaged';
+  readonly detail: string;
+}
+
+// Any failure but damage, such as a store error, still throws.
+function toDamage(error: unknown): Damage {
+  if (isDamagedRecord(error)) {
+    return { kind: 'damaged', detail: error.message };
+  }
+
+  throw error;
+}
+
+async function readDamageAsValue<T>(read: () => Promise<T>): Promise<T | Damage> {
   try {
     return await read();
   } catch (error) {
-    if (isDamagedRecord(error)) {
-      return { kind: 'damaged', detail: error.message };
-    }
-
-    throw error;
+    return toDamage(error);
   }
 }

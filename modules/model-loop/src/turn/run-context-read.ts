@@ -54,20 +54,18 @@ async function readTurnText(
   records: readonly LoopRecord[],
   turnID: string,
 ): Promise<string> {
-  const texts: string[] = [];
+  const inputs = records.filter(
+    (record) => record.kind === 'input' && record.turnID === turnID && !record.erased,
+  );
 
-  for (const record of records) {
-    if (record.kind !== 'input' || record.turnID !== turnID || record.erased) {
-      continue;
-    }
+  const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
 
-    const opened = await tx.readPayload(record.eventID);
+  const texts = inputs.map((record) => {
+    const payload = opened.get(record.eventID);
+    const text = payload?.kind === 'present' ? payload.payload['text'] : undefined;
 
-    const text = opened.kind === 'present' ? opened.payload['text'] : undefined;
-    const readable = typeof text === 'string' ? text : '';
-
-    texts.push(readable);
-  }
+    return typeof text === 'string' ? text : '';
+  });
 
   return texts.join('\n\n');
 }

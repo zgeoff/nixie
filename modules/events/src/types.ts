@@ -229,7 +229,20 @@ export interface EventLog {
   erase: (tx: WriteTransaction, target: EraseTarget, by: Eraser) => Promise<EraseResult>;
   read: (tx: ReadTransaction, query: EventQuery) => Promise<readonly EventEnvelope[]>;
   readEnvelope: (tx: ReadTransaction, eventID: string) => Promise<EventEnvelope | null>;
+
+  // Each event's envelope, under its event ID, with no entry for an ID the log doesn't hold. Throws
+  // when any of the records is damaged.
+  readEnvelopes: (
+    tx: ReadTransaction,
+    eventIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, EventEnvelope>>;
   readPayload: (tx: ReadTransaction, eventID: string) => Promise<PayloadRead>;
+
+  // What readPayload gives for each ID, under that ID, in a few statements for the whole batch.
+  readPayloads: (
+    tx: ReadTransaction,
+    eventIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, PayloadRead>>;
   readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
   // True when the subject has events and every one of them is erased. Opens no payload.
