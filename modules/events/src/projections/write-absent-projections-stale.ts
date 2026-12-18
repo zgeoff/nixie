@@ -1,5 +1,6 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
 import type { BoundProjection } from '../types.ts';
 import { readProjectionLedger } from './read-projection-ledger.ts';
 
@@ -17,6 +18,8 @@ export async function writeAbsentProjectionsStale(
     );
 
     if (!isInstalled && entry.kinds.includes(kind)) {
+      stopTransactionMemory(tx);
+
       await EVENTS_OWNER.toTables(tx)
         .updateTable('events_projections')
         .set({ stale: 1 })

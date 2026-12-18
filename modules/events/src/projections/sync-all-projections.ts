@@ -1,6 +1,7 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { DamagedRecordError } from '../log/damaged-record-error.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
+import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
 import { readEnvelopes, readPayloadOf } from '../log/read-envelope.ts';
 import type {
   BoundProjection,
@@ -23,6 +24,8 @@ export async function syncAllProjections(
   if (duplicate !== undefined) {
     return { kind: 'duplicate-projection', owner: duplicate.owner, name: duplicate.name };
   }
+
+  stopTransactionMemory(tx);
 
   const rebuilt: { owner: string; name: string; throughSeq: number }[] = [];
 

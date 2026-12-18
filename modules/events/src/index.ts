@@ -1,5 +1,6 @@
 export { ERASED_KIND } from './constants.ts';
 export { EVENTS_OWNER } from './log/events-owner.ts';
+export { readByChunk } from './log/read-by-chunk.ts';
 export { openEventLog } from './open-event-log.ts';
 export { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
 export { buildOwnedProjections } from './projections/build-owned-projections.ts';

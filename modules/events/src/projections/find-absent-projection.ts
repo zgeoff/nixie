@@ -1,5 +1,5 @@
 import type { BoundProjection } from '../types.ts';
-import type { LedgerEntry } from './read-projection-ledger.ts';
+import type { LedgerEntry } from './types.ts';
 
 export interface AbsentProjection {
   readonly owner: string;

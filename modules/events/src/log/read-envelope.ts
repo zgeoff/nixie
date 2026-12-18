@@ -73,7 +73,7 @@ interface EnvelopeParts {
 }
 
 // The one path that turns a row into an envelope. Throws a DamagedRecordError for a damaged record.
-function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
+export function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
   assertRecordIntact(row, parts.attachments.length);
 
   return {
