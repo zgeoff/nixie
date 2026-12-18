@@ -229,6 +229,11 @@ export type ResumeResult =
   | { readonly kind: 'closed'; readonly result: AnswerResult }
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
+export type EditedCheck = Extract<
+  ActionResult,
+  { kind: 'invalid' } | { kind: 'refused' } | { kind: 'failed' }
+>;
+
 type ParsedInput =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly issues: readonly Issue[] };
@@ -266,6 +271,13 @@ export interface Actions {
     input: unknown,
   ) => Promise<Question['description']>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
+
+  // Runs the operation's check on an input the user edited; null when the call can go on.
+  readonly checkEdited: (
+    ktx: KernelReadTx,
+    actionID: ActionID,
+    input: unknown,
+  ) => Promise<EditedCheck | null>;
   readonly readResult: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,

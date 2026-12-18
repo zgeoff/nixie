@@ -118,7 +118,7 @@ export function buildWalletFeature(ports: WalletPorts) {
     describeRefusal: (refused) =>
       refused.kind === 'total-differs' ? `The page asks ${refused.pageTotal}.` : 'It can not pay.',
     effects: ['wallet.pay'],
-    precheck: async (input, tx) => {
+    check: async (input, tx) => {
       const page = await readPage(tx, input.page);
       const held = await readUsableCard(tx, input.card);
 

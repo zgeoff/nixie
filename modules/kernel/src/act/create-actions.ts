@@ -12,6 +12,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
+import { runCheck } from './run-check.ts';
 import type { ActDeps, ActRequest } from './types.ts';
 import { writeForget } from './write-forget.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -79,6 +80,29 @@ export function createActions(deps: ActDeps): KernelActions {
             : { ok: false, issues: parsed.issues };
         },
       };
+    },
+    checkEdited: async (ktx, actionID, input) => {
+      const view = await readActionView(deps, ktx, actionID);
+
+      const installed = view === null ? undefined : deps.context.operations.get(view.operation);
+
+      if (view === null || installed === undefined) {
+        return null;
+      }
+
+      const parsed = parseActInput(installed.operation, input);
+
+      if (parsed.kind === 'invalid') {
+        return parsed;
+      }
+
+      const checked = await runCheck(deps, ktx.tx, {
+        installed,
+        actor: view.actor,
+        value: parsed.value,
+      });
+
+      return checked === null || checked.kind === 'invalid' ? checked : { ...checked, actionID };
     },
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),

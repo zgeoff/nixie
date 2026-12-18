@@ -108,6 +108,13 @@ export interface Issue {
   readonly code?: string;
 }
 
+// One issue a check found, as invalid() builds it.
+export interface InvalidInput {
+  readonly kind: 'invalid';
+  readonly path: Issue['path'];
+  readonly message: string;
+}
+
 export type Applied<Output, Refusal> =
   | { readonly kind: 'done'; readonly value: Output }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
@@ -341,14 +348,19 @@ interface OperationFields<
 
   // The sentence a client shows the user for a refusal. The model never reads it.
   readonly describeRefusal?: DescribeRefusal<Refusal>;
-  readonly check?: (input: Input) => readonly Issue[];
 
-  // Runs once, before the policy is asked. A refusal ends the action there, so nobody is asked to
-  // approve a call that can't work. Apply still refuses for what changed while a question waited.
-  readonly precheck?: (
+  // Says whether this call can work, from its input and the store, before the policy is asked, so
+  // nobody is asked to approve a call that can't. It runs once when the call is made, and again only
+  // on an input the user edited. Apply still refuses for what changed while a question waited.
+  readonly check?: (
     input: Input,
     tx: ReadTx<S>,
-  ) => Awaitable<{ readonly kind: 'refused'; readonly refusal: Refusal } | undefined>;
+  ) => Awaitable<
+    | InvalidInput
+    | readonly InvalidInput[]
+    | { readonly kind: 'refused'; readonly refusal: Refusal }
+    | undefined
+  >;
   readonly impact: (input: Input, tx: ReadTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;

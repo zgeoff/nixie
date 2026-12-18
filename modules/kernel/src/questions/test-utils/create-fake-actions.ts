@@ -171,6 +171,7 @@ export function createFakeActions(store: Store): FakeActions {
           return result;
         });
       },
+      checkEdited: () => Promise.resolve(null),
       redraw: async (ktx, actionID, input) => {
         const row = await readActionRow(ktx.tx, actionID);
 

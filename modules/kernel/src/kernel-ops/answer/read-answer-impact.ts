@@ -73,6 +73,11 @@ async function readTargetImpact(
     return ANSWER_ONLY_IMPACT;
   }
 
+  // An edit that the check turns down runs nothing, and impact may rely on what the check held.
+  if (edits.length > 0 && (await actions.checkEdited(ktx, actionID, input)) !== null) {
+    return ANSWER_ONLY_IMPACT;
+  }
+
   return installed.operation.impact(parsed.value, kit.featureRead(ktx, installed.feature));
 }
 

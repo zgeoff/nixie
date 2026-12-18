@@ -1,25 +1,27 @@
+import invariant from 'tiny-invariant';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { Actor } from '../types.ts';
+import type { Actor, InvalidInput, Issue } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
 import { describeError } from './describe-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import type { ActDeps } from './types.ts';
 
-export type Prechecked =
+export type Checked =
+  | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
   | {
       readonly kind: 'refused';
       readonly refusal: unknown;
       readonly sentence?: string;
 
-      // what the precheck read, which a forget of any of them follows to the stored refusal
+      // what the check read, which a forget of any of them follows to the stored refusal
       readonly reads: readonly SubjectRef[];
     }
   | { readonly kind: 'failed'; readonly reason: string };
 
-interface PrecheckRequest {
+interface CheckRequest {
   readonly installed: InstalledOperation;
   readonly actor: Actor;
   readonly value: unknown;
@@ -27,14 +29,14 @@ interface PrecheckRequest {
 
 // Asks the operation whether the call can work at all, from the store as it stands. Null lets the
 // call go on to the policy.
-export async function runPrecheck(
+export async function runCheck(
   deps: ActDeps,
   tx: ReadTransaction,
-  request: PrecheckRequest,
-): Promise<Prechecked | null> {
+  request: CheckRequest,
+): Promise<Checked | null> {
   const installed = request.installed;
 
-  if (installed.operation.precheck === undefined) {
+  if (installed.operation.check === undefined) {
     return null;
   }
 
@@ -55,26 +57,41 @@ export async function runPrecheck(
   );
 
   try {
-    const refused = await installed.operation.precheck(request.value, ftx);
+    const found = await installed.operation.check(request.value, ftx);
 
-    if (refused === undefined) {
+    if (found === undefined) {
       return null;
     }
 
-    const checked = checkApplied(installed, refused);
+    if (!('kind' in found)) {
+      return found.length === 0 ? null : toInvalid(found);
+    }
 
-    return checked.kind === 'refused'
-      ? {
-          kind: 'refused',
-          refusal: checked.refusal,
-          ...pickRefusalSentence(installed, checked.refusal),
-          reads,
-        }
-      : { kind: 'failed', reason: `the precheck of ${installed.name} returned a result` };
+    if (found.kind === 'invalid') {
+      return toInvalid([found]);
+    }
+
+    const refused = checkApplied(installed, found);
+
+    invariant(refused.kind === 'refused', 'a check returns no result');
+
+    return {
+      kind: 'refused',
+      refusal: refused.refusal,
+      ...pickRefusalSentence(installed, refused.refusal),
+      reads,
+    };
   } catch (error) {
     return {
       kind: 'failed',
-      reason: `the precheck of ${installed.name} failed: ${describeError(error)}`,
+      reason: `the check of ${installed.name} failed: ${describeError(error)}`,
     };
   }
+}
+
+function toInvalid(found: readonly InvalidInput[]): Checked {
+  return {
+    kind: 'invalid',
+    issues: found.map((entry) => ({ path: entry.path, message: entry.message })),
+  };
 }

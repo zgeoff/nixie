@@ -8,14 +8,14 @@ import { pickJournalRefusal } from './pick-journal-refusal.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readJournalReplay } from './read-journal-replay.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
+import { runCheck } from './run-check.ts';
 import { runOutside } from './run-outside.ts';
-import { runPrecheck } from './run-precheck.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { ActDeps, ActRequest } from './types.ts';
 import { ActionStoppedError, writeNewAction } from './write-new-action.ts';
 import type { NewAction, RunOutside } from './write-new-action.ts';
 
-// One action, start to end: parse, a journal replay, the operation's own precheck, impact and policy before prepare, prepare
+// One action, start to end: parse, a journal replay, the operation's own check, impact and policy before prepare, prepare
 // outside any transaction, then the commit. A deny or ask never prepares.
 export async function runAct(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
   const installed = deps.context.operations.get(request.operation);
@@ -76,12 +76,16 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     signal,
   };
 
-  const prechecked = await deps.context.read((ktx) =>
-    runPrecheck(deps, ktx.tx, { installed, actor: request.actor, value: input.value }),
+  const checked = await deps.context.read((ktx) =>
+    runCheck(deps, ktx.tx, { installed, actor: request.actor, value: input.value }),
   );
 
-  if (prechecked !== null) {
-    return writeActionOrStop(deps, { ...common, routine: false, before: prechecked });
+  if (checked?.kind === 'invalid') {
+    return checked;
+  }
+
+  if (checked !== null) {
+    return writeActionOrStop(deps, { ...common, routine: false, before: checked });
   }
 
   const judged = await deps.context.read((ktx) =>

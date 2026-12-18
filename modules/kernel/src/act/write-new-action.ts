@@ -7,7 +7,7 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED } from './constants.ts';
 import { judgeAction } from './judge-action.ts';
 import { readJournalReplay } from './read-journal-replay.ts';
-import type { Prechecked } from './run-precheck.ts';
+import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
@@ -26,7 +26,7 @@ export interface NewAction {
   readonly routine: boolean;
   readonly before:
     | { readonly kind: 'ruled'; readonly ruling: Ruling; readonly prepared: Prepared | null }
-    | Prechecked;
+    | Exclude<Checked, { kind: 'invalid' }>;
 }
 
 // An allowed kernel operation whose work runs after this transaction commits.

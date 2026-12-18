@@ -1,5 +1,5 @@
-import type { AnyFeature, Issue, ReadTx, WriteTx } from '@heynixie/kernel';
-import { defineFeature, done, refuse } from '@heynixie/kernel';
+import type { AnyFeature, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
+import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -506,7 +506,7 @@ export function rules() {
   };
 }
 
-function collectConditionIssues(input: ChangeInput): readonly Issue[] {
+function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   if (input.kind !== 'write' && input.kind !== 'edit') {
     return [];
   }
@@ -519,9 +519,7 @@ function collectConditionIssues(input: ChangeInput): readonly Issue[] {
 
   const checked = checkCondition({ cel: condition, note: input.body.note });
 
-  return checked.ok
-    ? []
-    : [{ path: ['body', 'condition'], message: `${checked.fault}: ${checked.detail}` }];
+  return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
 }
 
 // change: the rule as it stands and as the change leaves it; null when the rule can't be read

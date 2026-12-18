@@ -2359,6 +2359,10 @@ export interface Operations {
               readonly type: string;
               readonly id: string;
             }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
+            }[];
             readonly actors?: readonly string[];
             readonly checks?: readonly (
               | {
@@ -2404,6 +2408,10 @@ export interface Operations {
               readonly subjects?: readonly {
                 readonly type: string;
                 readonly id: string;
+              }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
               }[];
               readonly actors?: readonly string[];
               readonly checks?: readonly (
@@ -2463,6 +2471,10 @@ export interface Operations {
               readonly type: string;
               readonly id: string;
             }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
+            }[];
             readonly actors?: readonly string[];
             readonly checks?: readonly (
               | {
@@ -2508,6 +2520,10 @@ export interface Operations {
               readonly subjects?: readonly {
                 readonly type: string;
                 readonly id: string;
+              }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
               }[];
               readonly actors?: readonly string[];
               readonly checks?: readonly (
@@ -2604,6 +2620,10 @@ export interface Operations {
           readonly type: string;
           readonly id: string;
         }[];
+        readonly uses?: readonly {
+          readonly type: string;
+          readonly in?: readonly string[];
+        }[];
         readonly actors?: readonly string[];
         readonly checks?: readonly (
           | {
@@ -2649,6 +2669,10 @@ export interface Operations {
           readonly subjects?: readonly {
             readonly type: string;
             readonly id: string;
+          }[];
+          readonly uses?: readonly {
+            readonly type: string;
+            readonly in?: readonly string[];
           }[];
           readonly actors?: readonly string[];
           readonly checks?: readonly (
@@ -2721,6 +2745,10 @@ export interface Operations {
           readonly type: string;
           readonly id: string;
         }[];
+        readonly uses?: readonly {
+          readonly type: string;
+          readonly in?: readonly string[];
+        }[];
         readonly actors?: readonly string[];
         readonly checks?: readonly (
           | {
@@ -2766,6 +2794,10 @@ export interface Operations {
           readonly subjects?: readonly {
             readonly type: string;
             readonly id: string;
+          }[];
+          readonly uses?: readonly {
+            readonly type: string;
+            readonly in?: readonly string[];
           }[];
           readonly actors?: readonly string[];
           readonly checks?: readonly (
@@ -2816,6 +2848,11 @@ export interface Operations {
         readonly kind: string;
         readonly id: string;
       }[];
+      readonly effects?: readonly string[];
+      readonly uses?: readonly {
+        readonly type: string;
+        readonly id: string;
+      }[];
     };
     readonly output:
       | {
@@ -2839,6 +2876,10 @@ export interface Operations {
             readonly subjects?: readonly {
               readonly type: string;
               readonly id: string;
+            }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
             }[];
             readonly actors?: readonly string[];
             readonly checks?: readonly (
@@ -2885,6 +2926,10 @@ export interface Operations {
               readonly subjects?: readonly {
                 readonly type: string;
                 readonly id: string;
+              }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
               }[];
               readonly actors?: readonly string[];
               readonly checks?: readonly (
@@ -2963,6 +3008,10 @@ export interface Operations {
                 readonly type: string;
                 readonly id: string;
               }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
+              }[];
               readonly actors?: readonly string[];
               readonly checks?: readonly (
                 | {
@@ -3008,6 +3057,10 @@ export interface Operations {
                 readonly subjects?: readonly {
                   readonly type: string;
                   readonly id: string;
+                }[];
+                readonly uses?: readonly {
+                  readonly type: string;
+                  readonly in?: readonly string[];
                 }[];
                 readonly actors?: readonly string[];
                 readonly checks?: readonly (
@@ -3067,6 +3120,10 @@ export interface Operations {
                 readonly type: string;
                 readonly id: string;
               }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
+              }[];
               readonly actors?: readonly string[];
               readonly checks?: readonly (
                 | {
@@ -3112,6 +3169,10 @@ export interface Operations {
                 readonly subjects?: readonly {
                   readonly type: string;
                   readonly id: string;
+                }[];
+                readonly uses?: readonly {
+                  readonly type: string;
+                  readonly in?: readonly string[];
                 }[];
                 readonly actors?: readonly string[];
                 readonly checks?: readonly (
@@ -3190,6 +3251,10 @@ export interface Operations {
             readonly type: string;
             readonly id: string;
           }[];
+          readonly uses?: readonly {
+            readonly type: string;
+            readonly in?: readonly string[];
+          }[];
           readonly actors?: readonly string[];
           readonly checks?: readonly (
             | {
@@ -3235,6 +3300,10 @@ export interface Operations {
             readonly subjects?: readonly {
               readonly type: string;
               readonly id: string;
+            }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
             }[];
             readonly actors?: readonly string[];
             readonly checks?: readonly (
@@ -3284,6 +3353,11 @@ export interface Operations {
           readonly widensAccess: boolean;
           readonly destinations: readonly {
             readonly kind: string;
+            readonly id: string;
+          }[];
+          readonly effects?: readonly string[];
+          readonly uses?: readonly {
+            readonly type: string;
             readonly id: string;
           }[];
         };

@@ -12,8 +12,6 @@ function setupTest() {
     description: 'Waters one bed.',
     input: waterInput,
     output: z.null(),
-    check: (value: z.infer<typeof waterInput>) =>
-      value.litres === 13 ? [{ path: ['litres'], message: 'pick another amount' }] : [],
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Water a bed.', fields: [] }),
     apply: () => done(null),
@@ -52,11 +50,6 @@ test.each([
     'a value the schema refuses',
     { bed: 'north', litres: 30 },
     { path: ['litres'], message: expect.any(String), code: 'too_big' },
-  ],
-  [
-    'a value the check refuses',
-    { bed: 'north', litres: 13 },
-    { path: ['litres'], message: expect.any(String) },
   ],
 ])('it returns invalid for %s', (_name, input, issue) => {
   const ctx = setupTest();
