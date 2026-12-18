@@ -20,16 +20,14 @@ export async function readPinnedCoreRefusal(
 ): Promise<MemoryRefusal | null> {
   const pinned = await items.list(tx, { flag: PINNED_FLAG });
 
+  const others = pinned.map((head) => head.item).filter((item) => item.id !== check.itemID);
+
+  const reads = await items.readMany(tx, others);
+
   let usedTokens = 0;
 
-  for (const head of pinned) {
-    if (head.item.id !== check.itemID) {
-      const read = await items.read(tx, head.item);
-
-      const text = read.kind === 'found' ? read.item.body.text : '';
-
-      usedTokens += countTokens(text);
-    }
+  for (const read of reads) {
+    usedTokens += read.kind === 'found' ? countTokens(read.item.body.text) : 0;
   }
 
   const neededTokens = usedTokens + countTokens(check.text);
