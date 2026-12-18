@@ -212,7 +212,7 @@ export type KernelParts = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// act/ (kernel lead): the action path, the record, the journal, policy calls.
+// act/ (kernel lead): the action path, the record, keyed actions, policy calls.
 export interface ActionView {
   readonly id: ActionID;
   readonly shortID: string;

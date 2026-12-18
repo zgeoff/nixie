@@ -5,20 +5,18 @@ import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
 import { runJournalSteps } from './run-journal-steps.ts';
 
-const journalKeySchema = z.object({ toolUseID: z.string(), operation: z.string(), count: z.int() });
-
 const stepSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('act'),
     operation: z.string(),
     input: z.unknown(),
-    journal: journalKeySchema.optional(),
+    once: z.string().optional(),
   }),
   z.object({
     kind: z.literal('answer'),
     questionID: z.string(),
     choice: z.string(),
-    journal: journalKeySchema.optional(),
+    once: z.string().optional(),
     background: z.boolean().optional(),
   }),
   z.object({ kind: z.literal('settle') }),

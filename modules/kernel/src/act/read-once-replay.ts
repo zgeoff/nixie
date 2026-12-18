@@ -1,8 +1,13 @@
 import { toTagged } from '@zgeoff/std';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, JournalKey } from '../types.ts';
+import type { ActionID, ActionResult } from '../types.ts';
 import { readActionResult } from './read-action-result.ts';
 import type { ActDeps } from './types.ts';
+
+export interface OnceKey {
+  readonly operation: string;
+  readonly once: string;
+}
 
 // What the one action under the key became, or null when none began. One still under way, or cut off
 // in its prepare, has begun and has no result. Other input under the key is diverged; a caller that
@@ -10,15 +15,14 @@ import type { ActDeps } from './types.ts';
 export async function readOnceReplay(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
-  key: JournalKey,
+  key: OnceKey,
   inputDigest: string | null,
 ): Promise<ActionResult | null> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['action_id', 'operation', 'input_digest', 'settled_event_id'])
-    .where('tool_use_id', '=', key.toolUseID)
-    .where('journal_operation', '=', key.operation)
-    .where('journal_count', '=', key.count)
+    .select(['action_id', 'input_digest', 'settled_event_id'])
+    .where('once_key', '=', key.once)
+    .where('operation', '=', key.operation)
     .executeTakeFirst();
 
   if (row === undefined) {
@@ -26,7 +30,7 @@ export async function readOnceReplay(
   }
 
   if (inputDigest !== null && row.input_digest !== inputDigest) {
-    return { kind: 'diverged', key };
+    return { kind: 'diverged', ...key };
   }
 
   if (row.settled_event_id === null) {
@@ -37,7 +41,7 @@ export async function readOnceReplay(
 
   const result = await readActionResult(deps, ktx, actionID);
 
-  const secrets = deps.context.operations.get(row.operation)?.operation.secret?.output ?? [];
+  const secrets = deps.context.operations.get(key.operation)?.operation.secret?.output ?? [];
 
   // The log holds only digests of a secret output, which would read as the real value.
   return result.kind === 'done' && secrets.length > 0

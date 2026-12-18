@@ -26,7 +26,7 @@ A package depends only on the layers its tag allows. Find what each tag allows i
 
 | Layer        | Tag          | Holds                                                                                                                            |
 | ------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, the journal, short IDs and the feature kit    |
+| Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, short IDs and the feature kit                 |
 | Core tier    | core         | storage, the event log, search, versions, settings and secrets, each a mechanism that names no feature                           |
 | Agent layer  | core         | the contracts between a thread, the model loop and the model's tools, with no behaviour of its own                               |
 | Feature      | feature      | one domain's operations, tables, projections and workers                                                                         |

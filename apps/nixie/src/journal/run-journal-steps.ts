@@ -1,4 +1,3 @@
-import type { JournalKey } from '@heynixie/kernel';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { readJournalRows, startJournalHost } from './start-journal-host.ts';
@@ -13,7 +12,7 @@ interface AnswerStep {
   readonly kind: 'answer';
   readonly questionID: string;
   readonly choice: string;
-  readonly journal?: JournalKey | undefined;
+  readonly once?: string | undefined;
   readonly background?: boolean | undefined;
 }
 
@@ -22,7 +21,7 @@ export type JournalStep =
       readonly kind: 'act';
       readonly operation: string;
       readonly input: unknown;
-      readonly journal?: JournalKey | undefined;
+      readonly once?: string | undefined;
     }
   | AnswerStep
   | { readonly kind: 'settle' }
@@ -70,7 +69,7 @@ export async function runJournalSteps(run: JournalRun): Promise<void> {
   for (const step of run.steps) {
     await match(step)
       .with({ kind: 'act' }, async (act) => {
-        const result = await started.act(act.operation, act.input, act.journal);
+        const result = await started.act(act.operation, act.input, act.once);
 
         run.printLine({ kind: 'result', result });
       })
@@ -113,7 +112,7 @@ async function runAnswer(
       choice: answer.choice,
       seenDescriptionVersion: question?.description_version ?? null,
     },
-    answer.journal,
+    answer.once,
   );
 
   printLine({ kind: 'result', result });

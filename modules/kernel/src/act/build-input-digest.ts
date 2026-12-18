@@ -1,6 +1,6 @@
 import type { JsonValue } from '../core-tier/types.ts';
 
-// The same input digests the same whatever its key order, so a policy rule and the journal can
+// The same input digests the same whatever its key order, so a policy rule and a keyed repeat can
 // match it. The key ring keys the digest, so a stored digest can't be matched against guesses.
 export function buildInputDigest(
   operation: string,

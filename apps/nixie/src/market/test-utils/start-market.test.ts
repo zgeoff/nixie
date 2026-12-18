@@ -214,10 +214,8 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
     told: [
       'heard: Which beans?',
       'errands.tell: {"kind":"done","value":"accepted"}',
-      'late of another thread: {"kind":"sending"}',
       'late of another thread: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
       'errands.post: {"kind":"asked"}',
-      'late letter: {"kind":"sending"}',
       'late letter: {"kind":"done","value":"posted"}',
     ],
     task: [

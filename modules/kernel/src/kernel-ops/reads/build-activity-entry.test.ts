@@ -136,7 +136,6 @@ test('it lists an action with its rulings, reads and result kind', async () => {
     sources: [{ type: 'shelf.book', id: lent.value.bookID }],
     result: 'done',
     sends: [],
-    journal: null,
   });
 });
 

@@ -19,7 +19,7 @@ export const ACTION_STARTED_CLEAR = z.object({
   onlyUses: useLimits.optional(),
   inputDigest: z.string(),
   askedAtMs: z.int(),
-  journal: z.object({ toolUseID: z.string(), operation: z.string(), count: z.int() }).nullable(),
+  once: z.string().optional(),
   routine: z.literal(true).optional(),
 });
 

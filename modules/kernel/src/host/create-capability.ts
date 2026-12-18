@@ -7,7 +7,7 @@ import type { ActionsEnv } from '../act/types.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, Actor, JournalKey, Listing, UntypedCapability } from '../types.ts';
+import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
 
@@ -81,9 +81,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       input,
       inspection: grant.inspection,
       presence,
-      journal:
-        options.once === undefined ? (options.journal ?? null) : toOnceKey(name, options.once),
-      isOnce: options.once !== undefined,
+      once: options.once ?? null,
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
@@ -117,7 +115,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       };
     },
     findAction: (name, once) =>
-      reach.has(name) ? deps.actions.findAction(toOnceKey(name, once)) : Promise.resolve(null),
+      reach.has(name) ? deps.actions.findAction({ operation: name, once }) : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
     list: () => installed.map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause, onlyUses = []) => {
@@ -136,11 +134,6 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         transport: grant.transport,
       });
     },
-    journal: {
-      script: () => Promise.reject(new Error('the script journal is not built in this kernel yet')),
-      clock: () => Promise.reject(new Error('the clock journal is not built in this kernel yet')),
-      random: () => Promise.reject(new Error('the random journal is not built in this kernel yet')),
-    },
     follow: (afterSeq, signal) =>
       followLog(deps, buildFollowScope(grant, installed), afterSeq, signal),
   };
@@ -154,10 +147,6 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   }
 
   return entry;
-}
-
-function toOnceKey(operation: string, once: string): JournalKey {
-  return { toolUseID: once, operation, count: 0 };
 }
 
 function buildListing(entry: InstalledOperation): Listing {

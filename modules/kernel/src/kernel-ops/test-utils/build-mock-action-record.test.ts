@@ -17,6 +17,5 @@ test('it builds a done record and takes overrides', () => {
     sources: [],
     result: 'done',
     sends: [],
-    journal: null,
   });
 });

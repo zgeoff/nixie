@@ -34,24 +34,18 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('input_digest', 'text', (column) => column.notNull())
     .addColumn('asked_at_ms', 'integer', (column) => column.notNull())
     .addColumn('state', 'text', (column) => column.notNull())
-    .addColumn('tool_use_id', 'text')
-    .addColumn('journal_operation', 'text')
-    .addColumn('journal_count', 'integer')
+    .addColumn('once_key', 'text')
     .addColumn('started_event_id', 'text', (column) => column.notNull())
     .addColumn('settled_event_id', 'text')
     .addColumn('settled_at_ms', 'integer')
-    .addCheckConstraint(
-      'kernel_actions_journal_key_whole',
-      sql`(tool_use_id is null) = (journal_operation is null) and (tool_use_id is null) = (journal_count is null)`,
-    )
     .execute();
 
   await db.schema
-    .createIndex('kernel_actions_journal_key')
+    .createIndex('kernel_actions_once_key')
     .unique()
     .on('kernel_actions')
-    .columns(['tool_use_id', 'journal_operation', 'journal_count'])
-    .where(sql.ref('tool_use_id'), 'is not', null)
+    .columns(['once_key', 'operation'])
+    .where(sql.ref('once_key'), 'is not', null)
     .execute();
 
   await db.schema
@@ -87,17 +81,6 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('stopped_at_ms', 'integer', (column) => column.notNull())
     .addColumn('event_id', 'text', (column) => column.notNull())
     .addPrimaryKeyConstraint('kernel_stopped_causes_key', ['cause_type', 'cause_id'])
-    .execute();
-
-  await db.schema
-    .createTable('kernel_journal_values')
-    .addColumn('tool_use_id', 'text', (column) => column.notNull())
-    .addColumn('kind', 'text', (column) => column.notNull())
-    .addColumn('count', 'integer', (column) => column.notNull())
-    .addColumn('digest', 'text')
-    .addColumn('value', 'text')
-    .addColumn('event_id', 'text', (column) => column.notNull())
-    .addPrimaryKeyConstraint('kernel_journal_values_key', ['tool_use_id', 'kind', 'count'])
     .execute();
 }
 

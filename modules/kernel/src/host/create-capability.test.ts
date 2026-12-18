@@ -123,10 +123,8 @@ async function setupTest() {
     applied,
     plant: () => owner.actUnchecked('garden.plant', {}),
     label: (input: unknown) => owner.actUnchecked('garden.label', input),
-    labelJournalled: (input: unknown, toolUseID: string) =>
-      owner.actUnchecked('garden.label', input, {
-        journal: { toolUseID, operation: 'garden.label', count: 1 },
-      }),
+    labelOnce: (input: unknown, once: string) =>
+      owner.actUnchecked('garden.label', input, { once }),
     readLabelListing: () => owner.list().find((listing) => listing.operation === 'garden.label'),
     hang: () => owner.actUnchecked('shed.hang', {}),
     stopBed: (bedID: string) => owner.actUnchecked('garden.stop', { bedID }),
@@ -283,13 +281,13 @@ test.each([
   });
 });
 
-test('#act replays a journalled call from what the caller sent, and never transforms it twice', async () => {
+test('#act answers a repeat under one key from what the caller sent, and never transforms it twice', async () => {
   const ctx = await setupTest();
 
   const input = { name: ' north', soil: { kind: 'loam' }, notes: { text: 'shade' }, tags: {} };
 
-  const first = await ctx.labelJournalled(input, 'tool-1');
-  const replayed = await ctx.labelJournalled(input, 'tool-1');
+  const first = await ctx.labelOnce(input, 'tool-1');
+  const replayed = await ctx.labelOnce(input, 'tool-1');
 
   expect({ first, replayed, applied: ctx.applied.length }).toMatchObject({
     first: { kind: 'done', value: { label: 'bed north' } },

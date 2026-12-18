@@ -3,7 +3,7 @@ import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
-import type { JournalKey, Ruling } from '../types.ts';
+import type { Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
@@ -12,6 +12,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readEdits } from './read-edits.ts';
 import { readOnceReplay } from './read-once-replay.ts';
+import type { OnceKey } from './read-once-replay.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -24,7 +25,7 @@ export interface KernelActions extends Actions {
   readonly act: (request: ActRequest) => ReturnType<typeof runAct>;
 
   // What the call under the key became, without acting.
-  readonly findAction: (key: JournalKey) => ReturnType<typeof readOnceReplay>;
+  readonly findAction: (key: OnceKey) => ReturnType<typeof readOnceReplay>;
 }
 
 export function createActions(deps: ActDeps): KernelActions {

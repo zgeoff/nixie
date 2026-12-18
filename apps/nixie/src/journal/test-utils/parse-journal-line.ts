@@ -4,8 +4,7 @@ const actionRowSchema = z.object({
   action_id: z.string(),
   operation: z.string(),
   state: z.string(),
-  tool_use_id: z.string().nullable(),
-  journal_count: z.number().nullable(),
+  once_key: z.string().nullable(),
 });
 
 const readRowSchema = z.object({ action_id: z.string(), subject_type: z.string() });

@@ -128,7 +128,7 @@ async function writeAction(
     scope.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
   }
 
-  invariant(result.kind !== 'diverged', 'an act with no journal key came back diverged');
+  invariant(result.kind !== 'diverged', 'an action with no key came back diverged');
 
   return result;
 }

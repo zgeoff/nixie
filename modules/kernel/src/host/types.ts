@@ -114,7 +114,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   // The host stopped the action before it committed. hasBegun is true once prepare had started,
   // so work it did outside the store may have run; false means nothing of the action ran.
   | { readonly kind: 'stopped'; readonly hasBegun: boolean }
-  | { readonly kind: 'diverged'; readonly key: JournalKey };
+  | { readonly kind: 'diverged'; readonly operation: string; readonly once: string };
 
 export type ResultOf<O> = ActionResult<OutputOf<O>, RefusalOf<O>, SentOf<O>>;
 
@@ -235,13 +235,6 @@ export interface ActionRecord {
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
     readonly sources: readonly SubjectRef[];
   }[];
-  readonly journal: JournalKey | null;
-}
-
-export interface JournalKey {
-  readonly toolUseID: string;
-  readonly operation: string;
-  readonly count: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -249,11 +242,11 @@ export interface JournalKey {
 export interface ActOptions {
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
-  readonly journal?: JournalKey;
   readonly signal?: AbortSignal;
 
-  // Names this call for good. The same key with the same operation acts once: a repeat, after a
-  // crash included, returns what the first call became. Any operation takes it.
+  // Names this action for good, such as a thread's message or the nth use of an operation in a
+  // script. The same key with the same operation acts once: a repeat, after a crash included, returns
+  // what the first became, as it stands now.
   readonly once?: string;
 }
 
@@ -299,11 +292,6 @@ export interface UntypedCapability {
     cause: readonly SubjectRef[],
     onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
-  readonly journal: {
-    readonly script: (toolUseID: string, script: string) => Promise<'new' | 'same' | 'changed'>;
-    readonly clock: (toolUseID: string, count: number) => Promise<number>;
-    readonly random: (toolUseID: string, count: number, bytes: number) => Promise<Uint8Array>;
-  };
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
 

@@ -68,19 +68,19 @@ test('it makes two actions for two explicit sends with the same text in one scri
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
+      once: 'use-1/1',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-2', operation: 'post.deliver', count: 0 },
+      once: 'use-2/0',
     },
     { kind: 'settle' },
   ]);
@@ -108,13 +108,13 @@ test('it replays two explicit sends after a restart as their own two actions, se
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
+      once: 'use-1/1',
     },
     { kind: 'settle' },
   ] as const;
@@ -133,17 +133,17 @@ test('it replays two explicit sends after a restart as their own two actions, se
   });
 });
 
-test('it answers diverged for a journal key replayed with other input, and sends nothing', async () => {
+test('it answers diverged for a key used again with other input, and sends nothing', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'use-1/0';
 
   await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once },
     { kind: 'settle' },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'south' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'south' }, once },
   ]);
 
   expect({
@@ -151,7 +151,7 @@ test('it answers diverged for a journal key replayed with other input, and sends
     actions: replayed.rows[0]?.actions.length,
     requests: ctx.requests.map((request) => request.text),
   }).toStrictEqual({
-    replayed: [{ kind: 'diverged', key: journal }],
+    replayed: [{ kind: 'diverged', operation: 'post.deliver', once }],
     actions: 1,
     requests: ['north'],
   });
@@ -159,7 +159,7 @@ test('it answers diverged for a journal key replayed with other input, and sends
 
 test('it stops the replay of a read the owner forgot since, without reading again', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
+  const once = 'use-1/0';
 
   const written = await ctx.runNixie(0, [
     { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
@@ -168,13 +168,13 @@ test('it stops the replay of a read the owner forgot since, without reading agai
   const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
 
   const read = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
     { kind: 'rows' },
     { kind: 'act', operation: 'post.forget-note', input: { noteID } },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
   ]);
 
   expect({
@@ -189,7 +189,7 @@ test('it stops the replay of a read the owner forgot since, without reading agai
       {
         kind: 'failed',
         actionID: read.results[0]?.actionID,
-        reason: 'a record this step read has since been forgotten, so the script stops here',
+        reason: 'the record of this action was forgotten',
       },
     ],
     prepared: [],
@@ -199,7 +199,7 @@ test('it stops the replay of a read the owner forgot since, without reading agai
 
 test('it replays a completed read with its first result after the note changed, without reading again', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
+  const once = 'use-1/0';
 
   const written = await ctx.runNixie(0, [
     { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
@@ -208,12 +208,12 @@ test('it replays a completed read with its first result after the note changed, 
   const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
 
   const read = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
     { kind: 'act', operation: 'post.edit-note', input: { noteID, text: 'plum' } },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
   ]);
 
   const fresh = await ctx.runNixie(0, [
@@ -242,15 +242,15 @@ test('it replays a completed read with its first result after the note changed, 
 
 test('it replays a held call whose question expired on a started host as expired, refuses a later answer, and gives the outbox one notice', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.held', count: 0 };
+  const once = 'use-1/0';
 
   const asked = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const replayed = await ctx.runNixie(60_001, [
     { kind: 'settle' },
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
@@ -300,13 +300,13 @@ test('it keeps two calls of different operations under one tool use and count as
       kind: 'act',
       operation: 'post.write-note',
       input: { text: 'pear' },
-      journal: { toolUseID: 'use-1', operation: 'post.write-note', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     { kind: 'settle' },
   ] as const;
