@@ -214,7 +214,7 @@ async function setupTest() {
           makeNoticeOutbox({
             inboxes: [inbox.threadInbox('notices')],
             resolvers: [inbox.resolveNoticeThread, allotmentThread],
-            capability,
+            capabilities: [capability],
             surface: {
               shortIDs: {
                 readShortID: (subject, wired) => readBound().shortIDs.readShortID(subject, wired),
