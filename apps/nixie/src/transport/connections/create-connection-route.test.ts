@@ -103,7 +103,7 @@ async function setupTest() {
     framePages: [screens.page],
     previewOperation: 'screens.list',
     readHeadSeq: () => host.readHeadSeq(),
-    verifyPresence: null,
+    presence: null,
     clock,
     sessionRecheckMs: 60_000,
     printFailure: () => {},

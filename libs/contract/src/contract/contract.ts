@@ -1,7 +1,7 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { open, signedIn } from './signed-in.ts';
-import { digestResult, wireActionResult } from './wire-action-result.ts';
+import { challengeResult, digestResult, wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
 
@@ -64,6 +64,12 @@ export const contract = {
     digest: signedIn
       .input(z.object({ operation: operationSchema, input: z.unknown() }))
       .output(digestResult),
+
+    // What the user's passkey signs to act with presence: good for this one action, from this
+    // session, for a few minutes. unavailable means the user has no passkey here.
+    challenge: signedIn
+      .input(z.object({ operation: operationSchema, input: z.unknown() }))
+      .output(challengeResult),
 
     // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
     // application/octet-stream with its stored name, so a client downloads it and never opens it in

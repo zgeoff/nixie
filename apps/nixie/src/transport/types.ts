@@ -106,13 +106,29 @@ export interface SessionPort {
   readonly signOut: (sessionID: string) => Promise<SignedOut>;
 }
 
-interface PresenceCheck {
+export interface PresenceAsk {
+  readonly sessionID: string;
   readonly operation: string;
   readonly inputDigest: string;
+}
+
+export interface PresenceCheck extends PresenceAsk {
   readonly evidence: unknown;
 }
 
-type VerifyPresence = (request: Request, check: PresenceCheck) => Promise<Presence | null>;
+// What the user's authenticator signs, and which site it signs for.
+export interface IssuedChallenge {
+  readonly challenge: string;
+  readonly rpID: string;
+  readonly timeoutMs: number;
+}
+
+// How a transport proves that the user is there. Each challenge is for one action of one session.
+export interface PresencePort {
+  // null while the user has nothing to tap with
+  readonly issue: (asked: PresenceAsk) => Promise<IssuedChallenge | null>;
+  readonly verify: (check: PresenceCheck) => Promise<Presence | null>;
+}
 
 export interface TransportPorts {
   readonly sessions: SessionPort;
@@ -124,7 +140,7 @@ export interface TransportPorts {
   // Only a session that reaches this operation sees the model's previews.
   readonly previewOperation: string;
   readonly readHeadSeq: () => Promise<number>;
-  readonly verifyPresence: VerifyPresence | null;
+  readonly presence: PresencePort | null;
   readonly clock: Clock;
 
   // How often an open stream checks its session again, for a revoke made anywhere else.

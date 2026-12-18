@@ -372,7 +372,7 @@ function openServer(
     liveConnections: [],
     framePages: [],
     previewOperation: 'conversation.read',
-    verifyPresence: null,
+    presence: null,
     clock: io.clock,
     sessionRecheckMs: SESSION_RECHECK_MS,
     printFailure: (line) => {

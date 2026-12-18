@@ -18,7 +18,7 @@ import type {
   TransportPorts,
 } from './types.ts';
 
-// list, act, digest and download over the capability of the session that asks. Adding an operation changes none of them.
+// list, act, digest, challenge and download over the capability of the session that asks. Adding an operation changes none of them.
 export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
   return {
     list: transportImplementer.operations.list.handler((options) => {
@@ -43,6 +43,26 @@ export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
       const caller = requireCaller(options.context.signIn, options.errors);
 
       return caller.capability.digest(options.input.operation, options.input.input);
+    }),
+
+    challenge: transportImplementer.operations.challenge.handler(async (options) => {
+      const caller = requireCaller(options.context.signIn, options.errors);
+      const request = options.input;
+      const digest = caller.capability.digest(request.operation, request.input);
+
+      if (digest.kind === 'invalid') {
+        return digest;
+      }
+
+      const issued = await ports.presence?.issue({
+        sessionID: caller.sessionID,
+        operation: request.operation,
+        inputDigest: digest.inputDigest,
+      });
+
+      return issued === undefined || issued === null
+        ? { kind: 'unavailable' as const }
+        : { kind: 'issued' as const, ...issued };
     }),
 
     download: transportImplementer.operations.download.handler(async (options) => {
@@ -153,7 +173,7 @@ type PresenceRead =
 async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceRead> {
   const ports = scope.ports;
 
-  if (act.presence === undefined || ports.verifyPresence === null) {
+  if (act.presence === undefined || ports.presence === null) {
     return { kind: 'read', value: null };
   }
 
@@ -163,7 +183,8 @@ async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceR
     return digest;
   }
 
-  const value = await ports.verifyPresence(scope.context.request, {
+  const value = await ports.presence.verify({
+    sessionID: scope.caller.sessionID,
     operation: act.operation,
     inputDigest: digest.inputDigest,
     evidence: act.presence.evidence,

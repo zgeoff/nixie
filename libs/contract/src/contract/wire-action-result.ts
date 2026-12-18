@@ -80,3 +80,14 @@ export const digestResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('parsed'), inputDigest: z.string() }),
   z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
 ]);
+
+export const challengeResult = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('issued'),
+    challenge: z.string(),
+    rpID: z.string(),
+    timeoutMs: z.int(),
+  }),
+  z.object({ kind: z.literal('unavailable') }),
+  z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
+]);
