@@ -13,6 +13,14 @@ import type {
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
 
+// A part of the user's message that they pasted or dropped in, which holds someone else's words.
+// Offsets count as a JavaScript string's do.
+export interface PastedSpan {
+  readonly start: number;
+  readonly end: number;
+  readonly source: 'pasted' | 'dropped';
+}
+
 export interface ThreadMessage {
   readonly messageID: string;
   readonly atMs: number;
@@ -26,6 +34,9 @@ export interface ThreadMessage {
 
   // The name of the device the owner's message came from, as it was when they sent it.
   readonly sessionLabel?: string;
+
+  // The parts of the owner's text that they pasted or dropped in. The rest they typed.
+  readonly pasted?: readonly PastedSpan[];
 
   // v1's system-message type for a delivered message, such as reminder or task-messages. The loop
   // shows a message without one as type message.

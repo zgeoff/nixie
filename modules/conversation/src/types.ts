@@ -1,4 +1,11 @@
-import type { Deliver, IdleWake, ResolveNoticeThread, Thread, ThreadInbox } from '@heynixie/agent';
+import type {
+  Deliver,
+  IdleWake,
+  PastedSpan,
+  ResolveNoticeThread,
+  Thread,
+  ThreadInbox,
+} from '@heynixie/agent';
 import type {
   Feature,
   FeatureKit,
@@ -122,6 +129,7 @@ export type OpenedText =
       readonly text: string;
       readonly file?: MessageFile;
       readonly sessionLabel?: string;
+      readonly pasted?: readonly PastedSpan[];
     }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };

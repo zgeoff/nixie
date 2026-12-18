@@ -5,6 +5,7 @@ import type { Opened } from '../turn/types.ts';
 import { frameOwnerMessage } from './frame-owner-message.ts';
 import { frameSystemMessage } from './frame-system-message.ts';
 import type { InputFrame } from './render-input.ts';
+import { renderTypedText } from './render-typed-text.ts';
 import { toBlockID } from './to-block-id.ts';
 
 // Why the transcript reopened, and the line that leads its recent messages when any render.
@@ -72,7 +73,7 @@ function renderHistoryLine(
       from: frame.ownerName,
       sent,
       ...(typeof session === 'string' ? { session } : {}),
-      text,
+      text: renderTypedText(text, message['pasted'], String(message['spanID'])),
     });
   }
 

@@ -149,6 +149,11 @@ export interface Operations {
   readonly 'conversation.post': {
     readonly input: {
       readonly text: string;
+      readonly pasted?: readonly {
+        readonly start: number;
+        readonly end: number;
+        readonly source: 'pasted' | 'dropped';
+      }[];
       readonly key?: string;
     };
     readonly output: {

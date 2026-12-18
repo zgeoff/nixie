@@ -3,9 +3,13 @@ import { z } from 'zod';
 import { messageType } from './message-type.ts';
 
 const files = z.array(z.string());
+const span = z.object({ start: z.int(), end: z.int(), source: z.enum(['pasted', 'dropped']) });
 
-// Words and files, from the user, a feature or another thread.
-export const text = messageType({ value: z.object({ text: z.string(), files }) });
+// Words and files, from the user, a feature or another thread. pasted marks the parts of the user's
+// text that they pasted or dropped in, and so aren't their own words.
+export const text = messageType({
+  value: z.object({ text: z.string(), files, pasted: z.array(span).exactOptional() }),
+});
 
 const actionResult = z.custom<ActionResult>(
   (value) => typeof value === 'object' && value !== null && 'kind' in value,

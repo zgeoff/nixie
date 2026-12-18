@@ -30,6 +30,7 @@ export function toThreadMessage(
           ...base,
           from: 'owner',
           ...(entry.sessionLabel === undefined ? {} : { sessionLabel: entry.sessionLabel }),
+          ...(entry.pasted === undefined ? {} : { pasted: entry.pasted }),
         };
   }
 
