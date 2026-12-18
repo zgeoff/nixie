@@ -156,6 +156,12 @@ export type KernelOperations = {
   >;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
+  readonly 'kernel.result': Operation<
+    KernelScope,
+    { readonly actionID: ActionID },
+    { readonly result: ActionResult | null },
+    { readonly code: 'unknown-action' }
+  >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
   readonly 'kernel.pause': Operation<KernelScope, Readonly<Record<string, never>>, null>;
   readonly 'kernel.resume': Operation<KernelScope, { readonly only?: SubjectRef }, null>;

@@ -295,6 +295,9 @@ export const KERNEL_OP_SCHEMAS = {
     nextBeforeSeq: z.int().min(0).nullable(),
     hasMore: z.boolean(),
   }) satisfies z.ZodType<ActivityPage>,
+  resultRequest: z.strictObject({ actionID }),
+  resultRead: z.object({ result: actionResult.nullable() }),
+  resultRefusal: z.object({ code: z.literal('unknown-action') }),
   forgetRequest: z.strictObject({ subject: subjectRef }) satisfies z.ZodType<ForgetRequest>,
   forgetResult: z.object({
     erasedEvents: z.int(),

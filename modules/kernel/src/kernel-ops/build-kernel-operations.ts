@@ -8,6 +8,7 @@ import { buildResumeEntry } from './holds/build-resume-entry.ts';
 import { buildActivityEntry } from './reads/build-activity-entry.ts';
 import { buildActorsEntry } from './reads/build-actors-entry.ts';
 import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
+import { buildResultEntry } from './reads/build-result-entry.ts';
 
 // The kernel's own operations, each named kernel.<action>. Start installs every entry it returns.
 export function buildKernelOperations(
@@ -18,6 +19,7 @@ export function buildKernelOperations(
     ['kernel.withdraw', buildWithdrawEntry(kit)],
     ['kernel.questions', buildQuestionsEntry(kit)],
     ['kernel.activity', buildActivityEntry(kit)],
+    ['kernel.result', buildResultEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],
     ['kernel.actors', buildActorsEntry()],
     ['kernel.pause', buildPauseEntry(kit)],
