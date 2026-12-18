@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/network",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the one way out: checks every address a host resolves to, and connects to the one it checked",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "devDependencies": {
+    "zod": "catalog:"
+  }
+}

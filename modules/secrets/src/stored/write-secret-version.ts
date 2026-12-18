@@ -1,6 +1,7 @@
 import type { PayloadOpened } from '@heynixie/kernel';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretScrub } from '../types.ts';
+import { readIsWithdrawn } from './read-secret-value.ts';
 import type {
   SecretReplace,
   SecretRow,
@@ -27,7 +28,7 @@ export interface SealedSecret {
 export interface SecretVersion {
   readonly ref: string;
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
 }
 
 // Each version sits under a subject of its own, so a later erase of a replaced version leaves the
@@ -84,6 +85,12 @@ export async function writeSecretReplace<
     return { kind: 'missing' };
   }
 
+  const isWithdrawn = await readIsWithdrawn(tx, context.names, row.event_id);
+
+  if (isWithdrawn) {
+    return { kind: 'missing' };
+  }
+
   if (row.version !== request.base) {
     return { kind: 'stale', current: row.version };
   }
@@ -108,6 +115,43 @@ export async function writeSecretReplace<
   if (opened.kind === 'present') {
     await tx.forget({ type: context.subjectType, id: row.subject_id });
   }
+
+  return { kind: 'applied', version };
+}
+
+// Moves the value to a version that only its last use reads, and forgets the one before it.
+export async function writeSecretWithdrawal<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+>(
+  tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+  context: SecretContext<Owner, Type>,
+  ref: string,
+): Promise<SecretReplace> {
+  const row = await toTableReader<SecretRow>(tx.db)
+    .selectFrom(context.names.current)
+    .selectAll()
+    .where('ref', '=', ref)
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    return { kind: 'missing' };
+  }
+
+  const opened = await tx.readPayload(row.event_id);
+  const isWithdrawn = await readIsWithdrawn(tx, context.names, row.event_id);
+
+  if (isWithdrawn || opened.kind !== 'present' || typeof opened.payload['value'] !== 'string') {
+    return { kind: 'missing' };
+  }
+
+  const version = row.version + 1;
+  const sealed = { value: opened.payload['value'], label: readSealedLabel(opened) };
+
+  await writeSecretVersion(tx, context, sealed, { ref, version, change: 'withdrawn' });
+
+  await tx.forget({ type: context.subjectType, id: row.subject_id });
 
   return { kind: 'applied', version };
 }

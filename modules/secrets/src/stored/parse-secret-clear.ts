@@ -3,7 +3,7 @@ import { z } from 'zod';
 const secretFieldsSchema = z.object({
   ref: z.string().min(1),
   version: z.number().int().positive(),
-  change: z.enum(['created', 'replaced']),
+  change: z.enum(['created', 'replaced', 'withdrawn']),
 });
 
 const secretClearSchema = z.object({ secret: secretFieldsSchema });

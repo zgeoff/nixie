@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { SendHeldError } from '../../authoring/send-held-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { AnyOperation, AttemptContext } from '../../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
@@ -58,6 +59,29 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     canClear: true,
     retryAfterMs: 90_000,
   });
+});
+
+test('it maps a held error to held, with the reason to ask with', async () => {
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: () => Promise.reject(new SendHeldError('it needs a fresh tap')),
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      key: 'k-1',
+      attempt: 1,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'held', reason: 'it needs a fresh tap' });
 });
 
 test('it maps any other throw to unknown, because the service may have acted', async () => {

@@ -3,6 +3,7 @@ import type { KernelWriteTx } from '../../kernel-parts.ts';
 import { pickAttemptStep } from '../decide/pick-attempt-step.ts';
 import type { AttemptResult, SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
+import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeSendUnknown } from './write-send-unknown.ts';
 
@@ -41,6 +42,14 @@ export async function writeAttemptResult(
 
       ktx.afterCommit(deps.wake);
     })
+    .with({ kind: 'ask' }, (ask) =>
+      writeSendHeld(ktx, deps, row, {
+        attempt: ended.attempt,
+        isRefusal: true,
+        reason: { text: ask.reason, credits: [] },
+        expiresAtMs: null,
+      }),
+    )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))
     .exhaustive();
 }

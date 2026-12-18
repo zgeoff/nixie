@@ -19,7 +19,7 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
-import type { OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
+import type { ActionResult, OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
 
 export type * from './host/types.ts';
 
@@ -456,6 +456,9 @@ export interface NextWake {
 }
 
 export interface WorkerContext<S extends Scope> {
+  // Acts as the feature itself, through the rules, with one of its own operations, for outside work
+  // that no thread asked for. Another feature's operation is unreachable.
+  readonly act: (operation: `${S['name']}.${string}`, input: unknown) => Promise<ActionResult>;
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
   readonly signal: AbortSignal;

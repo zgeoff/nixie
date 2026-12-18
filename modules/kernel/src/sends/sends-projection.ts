@@ -14,7 +14,7 @@ export const sendClearSchemas = {
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
   }),
-  'kernel.send-held': z.object({ attempt: z.int() }),
+  'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
   'kernel.send-answered': z.object({ choice: z.enum(['approve', 'retry']) }),
   'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),
   'kernel.send-retry-scheduled': z.object({ nextAtMs: timeMs, isRefusal: z.boolean() }),
@@ -91,9 +91,20 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         })
         .execute();
     })
-    .with('kernel.send-held', () =>
-      update({ state: 'waiting-answer', next_attempt_at_ms: null, asked_at_ms: event.atMs }),
-    )
+    .with('kernel.send-held', async (kind) => {
+      const refusedCount = sendClearSchemas[kind].parse(clear).isRefusal ? 1 : 0;
+
+      await db
+        .updateTable('kernel_sends')
+        .set((eb) => ({
+          state: 'waiting-answer',
+          next_attempt_at_ms: null,
+          asked_at_ms: event.atMs,
+          refused_count: eb('refused_count', '+', refusedCount),
+        }))
+        .where('send_id', '=', sendID)
+        .execute();
+    })
     .with('kernel.send-answered', (kind) => {
       const values: Partial<SendRow> =
         sendClearSchemas[kind].parse(clear).choice === 'approve'

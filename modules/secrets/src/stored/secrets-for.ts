@@ -1,7 +1,7 @@
 import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import { readSecretLabel, readSecretValue } from './read-secret-value.ts';
+import { readSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -11,7 +11,11 @@ import type {
   StoredSecrets,
   TableShape,
 } from './types.ts';
-import { writeSecretReplace, writeSecretVersion } from './write-secret-version.ts';
+import {
+  writeSecretReplace,
+  writeSecretVersion,
+  writeSecretWithdrawal,
+} from './write-secret-version.ts';
 
 type SecretsTablesCheck<Tables, Owner extends string, Type extends string> =
   Tables extends SecretsTables<Owner, Type>
@@ -113,6 +117,43 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       },
       source: (ref, read) => ({
         read: () => read((tx) => readSecretValue(tx, names, ref)),
+      }),
+      withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
+      erase: async (tx, ref) => {
+        const row = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select('subject_id')
+          .where('ref', '=', ref)
+          .executeTakeFirst();
+
+        if (row !== undefined) {
+          await tx.forget({ type: context.subjectType, id: row.subject_id });
+        }
+      },
+      lastSource: (ref, read) => ({
+        read: async () => {
+          const found = await read((tx) => readSecretVersion(tx, names, ref));
+
+          return found.kind === 'present' && found.isWithdrawn
+            ? { kind: 'present', value: found.value }
+            : { kind: 'missing' };
+        },
+      }),
+      slot: (ref, access) => ({
+        read: async () => {
+          const found = await access.read((tx) => readSecretVersion(tx, names, ref));
+
+          return found.kind === 'present' && !found.isWithdrawn
+            ? { kind: 'present', value: found.value, version: found.version }
+            : { kind: 'missing' };
+        },
+        write: async (value, base) => {
+          const replaced = await access.write((tx) =>
+            writeSecretReplace(tx, context, { ref, value, base }),
+          );
+
+          return replaced.kind === 'applied' ? 'saved' : replaced.kind;
+        },
       }),
     };
   };

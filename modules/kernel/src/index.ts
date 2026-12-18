@@ -31,6 +31,7 @@ export type { KernelSubjectType } from './schema/kernel-tables.ts';
 export { meaning, type SubjectID, type SubjectType } from './authoring/meaning.ts';
 export { invalid } from './authoring/invalid.ts';
 export { refuse } from './authoring/refuse.ts';
+export { SendHeldError } from './authoring/send-held-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
 export { systemActor } from './authoring/system-actor.ts';
 export type * from './types.ts';

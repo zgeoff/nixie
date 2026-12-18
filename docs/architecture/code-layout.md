@@ -51,6 +51,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                             |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                 |                                |
 | `adapters/model-provider`   | adapter      | the model APIs, called from a guest through the host's broker                                                                        | `./test-utils`, `./guest-main` |
+| `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                                         |                                |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                     | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                    | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                                              | `./test-utils`                 |

@@ -145,7 +145,7 @@ function scrubStreamErrors(
 // abort reason reaches here too.
 function toCleanError(error: unknown, forms: readonly ValueForm[]): Error {
   if (error instanceof SecretRefusedError) {
-    return new SecretRefusedError(scrubText(error.message, forms));
+    return new SecretRefusedError(scrubText(error.message, forms), { canClear: error.canClear });
   }
 
   if (!(error instanceof Error)) {

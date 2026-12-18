@@ -6,6 +6,7 @@ export type AttemptStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'retry'; readonly atMs: number }
+  | { readonly kind: 'ask'; readonly reason: string }
   | { readonly kind: 'unknown'; readonly reason: string };
 
 export interface AttemptFacts {
@@ -19,6 +20,7 @@ export function pickAttemptStep<Sent>(
 ): AttemptStep<Sent> {
   return match<AttemptResult<Sent>, AttemptStep<Sent>>(result)
     .with({ kind: 'sent' }, (sent) => ({ kind: 'done', sent: sent.sent }))
+    .with({ kind: 'held' }, (held) => ({ kind: 'ask', reason: held.reason }))
     .with({ kind: 'unknown' }, (unknown) => ({ kind: 'unknown', reason: unknown.reason }))
     .with({ kind: 'refused', canClear: false }, (refused) => ({
       kind: 'failed',

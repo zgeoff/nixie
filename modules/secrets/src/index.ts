@@ -24,3 +24,24 @@ export type {
   SecretsTables,
   StoredSecrets,
 } from './stored/types.ts';
+
+export {
+  createSecretUses,
+  type SecretUses,
+  type SecretUsesPlan,
+} from './use/create-secret-uses.ts';
+
+export { lockValue } from './use/lock-value.ts';
+
+export type {
+  BrowserPage,
+  FillPage,
+  FillRequest,
+  LeavingRequest,
+  Network,
+  OAuthGrant,
+  PageFill,
+  SecretSlot,
+  SecretSocket,
+  SecretUse,
+} from './use/types.ts';

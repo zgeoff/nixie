@@ -13,6 +13,12 @@ export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type Placement =
   | { readonly kind: 'header'; readonly header: string; readonly scheme?: 'bearer' }
   | { readonly kind: 'query'; readonly name: string }
+
+  // The secret is the password beside a user name that isn't secret.
+  | { readonly kind: 'basic'; readonly user: string }
+
+  // Typed into a page in nixie's own browser. No request of nixie's own carries it.
+  | { readonly kind: 'typed' }
   | {
       readonly kind: 'stand-in';
       readonly header: string;

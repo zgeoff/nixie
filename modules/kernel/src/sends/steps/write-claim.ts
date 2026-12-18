@@ -2,15 +2,14 @@ import { toTagged } from '@zgeoff/std';
 import type { WaitMarks } from '../../act/types.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, AnyOperation, SendID } from '../../types.ts';
-import { attemptChoices } from '../constants.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
 import { hasOnlyRefusals } from '../has-only-refusals.ts';
 import type { SendsDeps } from '../types.ts';
-import { readQuestionDescription } from './read-question-description.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
+import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeUnknownForOwner } from './write-send-unknown.ts';
 
@@ -104,20 +103,11 @@ export async function writeClaim(
   }
 
   if (step.kind === 'ask') {
-    const policyAtMs = ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null;
-
-    await deps.parts().questions.raise(ktx, {
-      actionID,
-      reason: { kind: 'ruling', reason: ruling.reason, sendID: toTagged<SendID>(sendID) },
-      choices: attemptChoices,
-      description: await readQuestionDescription(ktx, deps, actionID),
-      expiry: { operationAtMs: null, policyAtMs },
-    });
-
-    await ktx.append({
-      kind: 'kernel.send-held',
-      subject: { type: 'kernel.send', id: sendID },
-      clear: { attempt },
+    await writeSendHeld(ktx, deps, row, {
+      attempt,
+      isRefusal: false,
+      reason: ruling.reason,
+      expiresAtMs: ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null,
     });
 
     return null;
