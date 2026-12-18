@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import { buildPassContext } from './build-pass-context.ts';
+import { buildWorkContext } from './build-work-context.ts';
 
 async function setupTest() {
   const store = await createTestStore([EVENTS_OWNER]);
@@ -28,7 +28,7 @@ async function setupTest() {
     }),
   );
 
-  return { context: buildPassContext(store, log.derived) };
+  return { context: buildWorkContext(store, log.derived) };
 }
 
 test('it stores a derived attachment in a write, runs the commit hook, and reads it back', async () => {

@@ -1459,22 +1459,22 @@ test('it keeps a fired owner-zone job firing when the owner moves to an earlier 
   ).toStrictEqual([Date.parse('2026-03-03T09:00:00Z')]);
 });
 
-test('it ends a task whose wake it read in one loop pass and whose turn ended in the next', async () => {
+test('it ends a task whose wake it read in one round of loop work and whose turn ended in the next', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });
-  const firstPass = await ctx.readThread(taskID);
+  const firstRound = await ctx.readThread(taskID);
 
-  await ctx.readInbox(firstPass);
+  await ctx.readInbox(firstRound);
   await ctx.act('tasks.message', { to: taskID, text: 'Check the blue one too.', wake: true });
 
-  const opened = await ctx.readInbox(firstPass);
+  const opened = await ctx.readInbox(firstRound);
 
   invariant(opened.kind === 'messages', 'the thread reads the wake');
 
-  const secondPass = await ctx.readThread(taskID);
+  const secondRound = await ctx.readThread(taskID);
 
-  await ctx.reply(secondPass, { key: 'reply-1', text: 'The blue one boils first.', final: true });
-  await ctx.endTurn(secondPass, { turnID: 'turn-1', outcome: 'finished' });
+  await ctx.reply(secondRound, { key: 'reply-1', text: 'The blue one boils first.', final: true });
+  await ctx.endTurn(secondRound, { turnID: 'turn-1', outcome: 'finished' });
 
   const listed = await ctx.readTasks();
 

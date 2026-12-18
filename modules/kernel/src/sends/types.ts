@@ -100,7 +100,7 @@ export interface SendsDeps {
   readonly parts: KernelParts;
   readonly waiters: OutcomeWaiters;
 
-  // Runs a worker pass soon. Call it after commit.
+  // Has the worker do its work soon. Call it after commit.
   readonly wake: () => void;
 }
 

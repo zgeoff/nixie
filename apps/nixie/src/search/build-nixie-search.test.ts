@@ -53,7 +53,7 @@ async function setupTest(encoder: Encoder | null) {
       host.capability().actUnchecked('notes.write', { text, fails: true }),
     writePin: (text: string) => host.capability().actUnchecked('pins.write', { text }),
     forget: (note: SubjectRef) => host.capability().actUnchecked('notes.forget', { note }),
-    runEncodePass: () => host.runWorker('notes.encode-search'),
+    runEncodeWork: () => host.runWorker('notes.encode-search'),
     readNoteHits: async (text: string, owner: NotebookName = 'notes') => {
       const scope = parts.search.for(owner);
 
@@ -79,7 +79,7 @@ test('it answers keyword matches as soon as start returns, while the encoder sti
   const ctx = await setupTest(buildScriptedEncoder({ open: 'never' }).encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler service');
 
@@ -90,12 +90,12 @@ test('it answers keyword matches as soon as start returns, while the encoder sti
   });
 });
 
-test('it finds a note by meaning once the encode pass has stored its vectors', async () => {
+test('it finds a note by meaning once the encode work has stored its vectors', async () => {
   const ctx = await setupTest(buildScriptedEncoder().encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('heating');
 
@@ -111,8 +111,8 @@ test('it neither finds nor encodes a note whose write rolled back', async () => 
   const ctx = await setupTest(scripted.encoder);
 
   await ctx.writeFailing('The boiler service is booked for the 14th');
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler');
 
@@ -126,15 +126,15 @@ test('it reuses the stored vectors after a restart, and encodes no note again', 
   const ctx = await setupTest(buildScriptedEncoder().encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const second = buildScriptedEncoder();
 
   const restarted = await ctx.restart(second.encoder);
 
-  await restarted.runEncodePass();
-  await restarted.runEncodePass();
+  await restarted.runEncodeWork();
+  await restarted.runEncodeWork();
 
   const found = await restarted.readNoteHits('heating');
 
@@ -148,15 +148,15 @@ test('it encodes each note again after a restart on another encoder model', asyn
   const ctx = await setupTest(buildScriptedEncoder().encoder);
 
   await ctx.write('The boiler service is booked for the 14th');
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const other = buildScriptedEncoder({ id: 'scripted-2' });
 
   const restarted = await ctx.restart(other.encoder);
 
-  await restarted.runEncodePass();
-  await restarted.runEncodePass();
+  await restarted.runEncodeWork();
+  await restarted.runEncodeWork();
 
   expect(other.encodedDocuments).toStrictEqual(['The boiler service is booked for the 14th']);
 });
@@ -165,8 +165,8 @@ test('it answers keyword matches after a restart before the encoder loads', asyn
   const ctx = await setupTest(buildScriptedEncoder().encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const restarted = await ctx.restart(buildScriptedEncoder({ open: 'never' }).encoder);
   const found = await restarted.readNoteHits('boiler');
@@ -182,8 +182,8 @@ test('it finds a forgotten note by neither its words nor its meaning', async () 
   const ctx = await setupTest(buildScriptedEncoder().encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
   await ctx.forget(note);
 
   const byWords = await ctx.readNoteHits('boiler');
@@ -199,16 +199,16 @@ test('it finds a forgotten note by neither its words nor its meaning after a res
   const ctx = await setupTest(buildScriptedEncoder().encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
   await ctx.forget(note);
 
   const second = buildScriptedEncoder();
 
   const restarted = await ctx.restart(second.encoder);
 
-  await restarted.runEncodePass();
-  await restarted.runEncodePass();
+  await restarted.runEncodeWork();
+  await restarted.runEncodeWork();
 
   const byWords = await restarted.readNoteHits('boiler');
   const byMeaning = await restarted.readNoteHits('heating');
@@ -226,9 +226,9 @@ test('it finds no note forgotten while its text encoded, after a restart', async
   const ctx = await setupTest(held.encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
-  const encoding = ctx.runEncodePass();
+  const encoding = ctx.runEncodeWork();
 
   await held.waitForHeldDocument();
   await ctx.forget(note);
@@ -239,8 +239,8 @@ test('it finds no note forgotten while its text encoded, after a restart', async
 
   const restarted = await ctx.restart(buildScriptedEncoder().encoder);
 
-  await restarted.runEncodePass();
-  await restarted.runEncodePass();
+  await restarted.runEncodeWork();
+  await restarted.runEncodeWork();
 
   const found = await restarted.readNoteHits('heating');
 
@@ -253,9 +253,9 @@ test('it commits another write while a text encodes', async () => {
   const ctx = await setupTest(held.encoder);
 
   await ctx.write('The boiler service is booked for the 14th');
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
-  const encoding = ctx.runEncodePass();
+  const encoding = ctx.runEncodeWork();
 
   await held.waitForHeldDocument();
 
@@ -282,7 +282,7 @@ test('it answers keyword matches and states no limit when no encoder is set', as
   const ctx = await setupTest(null);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler');
 
@@ -296,8 +296,8 @@ test('it answers keyword matches, states the encoder failed and reports it, when
   const ctx = await setupTest(buildScriptedEncoder({ open: 'throws' }).encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler');
 
@@ -315,8 +315,8 @@ test('it answers keyword matches and states the encoder failed when a query fail
   const ctx = await setupTest(buildScriptedEncoder({ queries: 'throw' }).encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler');
 
@@ -334,8 +334,8 @@ test('it reports a note whose text fails to encode, and still finds it by its wo
   const ctx = await setupTest(buildScriptedEncoder({ documents: 'throw' }).encoder);
   const note = await ctx.write('The boiler service is booked for the 14th');
 
-  await ctx.runEncodePass();
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
+  await ctx.runEncodeWork();
 
   const found = await ctx.readNoteHits('boiler');
 

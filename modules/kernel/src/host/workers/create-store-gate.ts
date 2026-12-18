@@ -6,7 +6,7 @@ export interface StoreGate {
 }
 
 // Once closed, a write transaction that starts refuses before its work runs, so a write queued
-// behind a pass that outlived the stop timeout never commits after stop returns.
+// behind work that outlived the stop timeout never commits after stop returns.
 export function createStoreGate(store: Store): StoreGate {
   const state = { closed: false };
 

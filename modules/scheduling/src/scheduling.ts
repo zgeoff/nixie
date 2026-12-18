@@ -50,8 +50,8 @@ export function scheduling(options: SchedulingOptions) {
         everyMs,
         backOffMs: Math.min(everyMs, BACK_OFF_MS),
         wakesOnCommit: true,
-        wakesOthersAtEnd: true,
-        pass: (context) => runDueTimers(context, handlers, deliver),
+        batchesWakes: true,
+        work: (context) => runDueTimers(context, handlers, deliver),
       }),
     ],
   });

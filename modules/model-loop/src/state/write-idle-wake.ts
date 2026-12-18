@@ -7,7 +7,7 @@ import { readThreadRecords } from './read-thread-records.ts';
 import { writeNewWake } from './write-new-wake.ts';
 
 // Wakes the thread once it has sat idle for the whole wait, keyed by the idle period it ends, so a
-// pass that checks again before the wake is read adds nothing. Returns whether it queued a wake.
+// round that checks again before the wake is read adds nothing. Returns whether it queued a wake.
 export async function writeIdleWake(
   tx: WriteTx<LoopScope>,
   threadID: string,

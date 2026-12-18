@@ -140,12 +140,12 @@ export function tasks(options: TasksOptions) {
       kit.worker({
         name: 'cleanup',
         everyMs: options.cleanupEveryMs ?? DEFAULT_CLEANUP_EVERY_MS,
-        pass: (context) => runTaskCleanup(context, forgetPorts),
+        work: (context) => runTaskCleanup(context, forgetPorts),
       }),
       kit.worker({
         name: 'zone-rearm',
         everyMs: ZONE_CHECK_EVERY_MS,
-        pass: (context) =>
+        work: (context) =>
           runZoneRearm(context, { timers: options.timers, readZone: options.readZone }),
       }),
     ],

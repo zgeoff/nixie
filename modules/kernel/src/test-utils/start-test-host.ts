@@ -79,8 +79,8 @@ export interface TestHost<Ops extends OperationMap> {
     work: (tx: WriteTx<S>) => Promise<T>,
   ) => Promise<T>;
 
-  // Runs one pass of a worker, such as kernel.due or garden.water, at the clock's time, and returns
-  // the next due time the pass gave, or null when it gave none.
+  // Does one round of a worker's work, such as kernel.due or garden.water, at the clock's time, and
+  // returns the next due time the work gave, or null when it gave none.
   readonly runWorker: (name: string) => Promise<number | null>;
 
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
@@ -99,8 +99,8 @@ export interface TestHost<Ops extends OperationMap> {
 }
 
 // Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
-// unless the test asks for them, so a test runs each pass with runWorker. The test's end stops the
-// host and closes the store.
+// unless the test asks for them, so a test does each worker's work with runWorker. The test's end
+// stops the host and closes the store.
 export async function startTestHost<const Features extends readonly AnyFeature[]>(
   options: TestHostOptions<Features>,
 ): Promise<TestHost<OperationsOf<Features>>> {
@@ -197,7 +197,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
   const host = started.result.host;
   const opened = started.opened;
 
-  // A test that leaves a pass abandoned or a step failed fails here, past its own assertions.
+  // A test that leaves work abandoned or a step failed fails here, past its own assertions.
   shared.stops.push(async () => {
     const report = await host.stop();
 
@@ -269,7 +269,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
         throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
       }
 
-      const ended = await loop.pass(shared.clock.now(), new AbortController().signal);
+      const ended = await loop.work(shared.clock.now(), new AbortController().signal);
 
       return ended?.nextAtMs ?? null;
     },

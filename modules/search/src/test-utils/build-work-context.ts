@@ -1,13 +1,13 @@
 import type { EventLog } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
-import type { PassContext } from '../types.ts';
+import type { WorkContext } from '../types.ts';
 
-// The transactions a feature worker's pass gets, over the log's derived attachments, so search's
+// The transactions a feature worker gets, over the log's derived attachments, so search's
 // tests run its worker without a host.
-export function buildPassContext(
+export function buildWorkContext(
   store: Pick<Store, 'withReadTransaction' | 'withWriteTransaction'>,
   derived: EventLog['derived'],
-): Pick<PassContext, 'read' | 'write'> {
+): Pick<WorkContext, 'read' | 'write'> {
   return {
     read: (work) =>
       store.withReadTransaction((tx) =>

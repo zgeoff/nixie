@@ -261,8 +261,8 @@ test.each([
         {
           operations: {},
           workers: [
-            { name: 'weeder', everyMs: 1, pass: () => Promise.resolve() },
-            { name: 'weeder', everyMs: 1, pass: () => Promise.resolve() },
+            { name: 'weeder', everyMs: 1, work: () => Promise.resolve() },
+            { name: 'weeder', everyMs: 1, work: () => Promise.resolve() },
           ],
         },
       ),
@@ -277,7 +277,7 @@ test.each([
         {},
         {
           operations: {},
-          workers: [{ name: 'weeder', everyMs: 0, pass: () => Promise.resolve() }],
+          workers: [{ name: 'weeder', everyMs: 0, work: () => Promise.resolve() }],
         },
       ),
     ],
@@ -291,7 +291,7 @@ test.each([
         {},
         {
           operations: {},
-          workers: [{ name: 'weeder', everyMs: 1000, backOffMs: 0, pass: () => Promise.resolve() }],
+          workers: [{ name: 'weeder', everyMs: 1000, backOffMs: 0, work: () => Promise.resolve() }],
         },
       ),
     ],

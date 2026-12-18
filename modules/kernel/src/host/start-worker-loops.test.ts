@@ -65,14 +65,14 @@ function setupTest() {
     },
   });
 
-  type Pass = Parameters<typeof kit.worker>[0]['pass'];
+  type Work = Parameters<typeof kit.worker>[0]['work'];
 
   const clock = manualClock(0);
   const steps: string[] = [];
   const failures: WorkerFailure[] = [];
 
-  const start = async (pass: Pass, options: StartOptions = {}) => {
-    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, pass });
+  const start = async (doWork: Work, options: StartOptions = {}) => {
+    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, work: doWork });
 
     const garden = kit.feature({
       operations: { 'garden.count': count },
@@ -170,47 +170,47 @@ function setupTest() {
   return { clock, steps, failures, start };
 }
 
-test('#start runs each worker pass once at start', async () => {
+test('#start starts one round of each worker at start', async () => {
   const ctx = setupTest();
-  const passed = Promise.withResolvers<undefined>();
+  const ran = Promise.withResolvers<undefined>();
   const atMs: number[] = [];
 
-  await ctx.start(async (pass) => {
-    await pass.write((tx) =>
+  await ctx.start(async (context) => {
+    await context.write((tx) =>
       tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
     );
 
-    atMs.push(pass.atMs);
-    passed.resolve(undefined);
+    atMs.push(context.atMs);
+    ran.resolve(undefined);
   });
 
-  await passed.promise;
+  await ran.promise;
 
   expect(atMs).toStrictEqual([0]);
 });
 
-test('#start runs the next worker pass once the clock passes its interval', async () => {
+test("#start starts a worker's next round once the clock passes its interval", async () => {
   const ctx = setupTest();
-  const passes = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  const rounds = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
   const atMs: number[] = [];
 
-  await ctx.start((pass) => {
-    atMs.push(pass.atMs);
-    passes[atMs.length - 1]?.resolve(undefined);
+  await ctx.start((context) => {
+    atMs.push(context.atMs);
+    rounds[atMs.length - 1]?.resolve(undefined);
 
     return Promise.resolve();
   });
 
-  await passes[0]?.promise;
+  await rounds[0]?.promise;
 
   ctx.clock.advance(60_000);
 
-  await passes[1]?.promise;
+  await rounds[1]?.promise;
 
   expect(atMs).toStrictEqual([0, 60_000]);
 });
 
-test('#start reports a failing worker pass and runs the worker again at its next interval', async () => {
+test("#start reports a worker's failing round and runs the worker again at its next interval", async () => {
   const ctx = setupTest();
 
   await ctx.start(() => Promise.reject(new Error('the hoe broke')));
@@ -231,7 +231,7 @@ test('#start reports a failing worker pass and runs the worker again at its next
   ]);
 });
 
-test('#start records each failing worker pass in the log as its own subject, with the reason sealed', async () => {
+test("#start records each worker's failing round in the log as its own subject, with the reason sealed", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(() => Promise.reject(new Error('the hoe broke')));
@@ -278,17 +278,17 @@ test('#start runs the worker again after a failure report that throws', async ()
 
 test("#start writes a worker's events as the feature's system actor", async () => {
   const ctx = setupTest();
-  const passed = Promise.withResolvers<undefined>();
+  const ran = Promise.withResolvers<undefined>();
 
-  const started = await ctx.start(async (pass) => {
-    await pass.write((tx) =>
+  const started = await ctx.start(async (context) => {
+    await context.write((tx) =>
       tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
     );
 
-    passed.resolve(undefined);
+    ran.resolve(undefined);
   });
 
-  await passed.promise;
+  await ran.promise;
 
   const actors = await started.readWeedingActors();
 
