@@ -153,6 +153,7 @@ function startKernel(
         },
         wired,
         wire: () => wired,
+        scrubText: (text) => text,
       };
 
       try {

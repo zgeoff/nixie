@@ -111,6 +111,7 @@ async function setupTest() {
     },
     wired: registry.wireWrite(tx),
     wire: registry.wireWrite,
+    scrubText: (text) => text,
   });
 
   const write = <T>(work: (ktx: KernelWriteTx) => Promise<T>) =>

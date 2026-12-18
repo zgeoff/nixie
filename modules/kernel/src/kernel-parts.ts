@@ -79,6 +79,9 @@ export interface KernelWriteTx {
 
   // Wires a savepoint's handle, so a port called inside the savepoint writes through it.
   readonly wire: (tx: WriteTransaction) => WiredTx;
+
+  // Cuts every secret value this host knows out of what came back, before anyone reads or keeps it.
+  readonly scrubText: (text: string) => string;
 }
 
 export interface KernelReadTx {

@@ -48,6 +48,9 @@ export interface TestHostOptions<
   // The services the plan turns on; none by default.
   readonly services?: Services;
   readonly policy?: Policy;
+
+  // Cuts what the host must not keep from every result; nothing by default.
+  readonly scrubText?: (text: string) => string;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
 
@@ -191,6 +194,7 @@ async function startOnStore<
     services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
     outbox: {
       get: () => (wired, notice) => {

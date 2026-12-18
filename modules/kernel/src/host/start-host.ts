@@ -208,6 +208,7 @@ async function runStart<
     ids: plan.ids,
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
+    scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
     owners: refusal.owners,

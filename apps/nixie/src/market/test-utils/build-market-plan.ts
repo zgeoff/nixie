@@ -120,6 +120,7 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
       questionLimitMs: 86_400_000,
     }),
     policyTimeoutMs: 5000,
+    scrubText: scrub.scrubText,
     actors: [
       { role: YOU, label: 'you' },
       { role: ASSISTANT, label: 'the assistant' },

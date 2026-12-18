@@ -28,6 +28,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [garden],
+    scrubText: (text) => text.replaceAll('turnip-7', '[cut]'),
     policy: (_wired, input) => {
       if (input.operation === 'garden.pair' && JSON.stringify(input.input).includes('held')) {
         return Promise.resolve({
@@ -44,8 +45,6 @@ async function setupTest() {
     ...testHost,
     pair: (code: string, timer: string) =>
       testHost.capability().act('garden.pair', { code, timer }),
-    pairFromScript: (code: string, timer: string) =>
-      testHost.capability().act('garden.pair', { code, timer }, { once: 'tool-1' }),
     readDigest: (text: string) =>
       testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(text))),
     readPayloads: (result: ActionResult) => {
@@ -150,5 +149,16 @@ test('it answers a repeat of an operation that keeps no result by saying so', as
     kind: 'failed',
     actionID: expect.any(String),
     reason: 'nixie keeps no result of this action',
+  });
+});
+
+test('it cuts a known secret out of a result, for the caller and in the log', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.pair('4417', 'north by turnip-7');
+  const payloads = await ctx.readPayloads(result);
+
+  expect({ result, settled: JSON.stringify(payloads.settled) }).toMatchObject({
+    result: { kind: 'done', value: { timer: 'north by turnip-7' } },
+    settled: expect.not.stringContaining('turnip-7'),
   });
 });

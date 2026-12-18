@@ -388,6 +388,10 @@ export interface HostPlan<
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
+  // Cuts every secret value the host knows out of each result, before a caller reads it or the log
+  // keeps it. Left out, nothing is cut. An operation's declared secret output still reaches its caller.
+  readonly scrubText?: (text: string) => string;
+
   // The roles this distribution acts as. The installation keeps one stable actor ID for each.
   readonly actors: readonly ActorRole[];
   readonly outbox: Deferred<Outbox>;
