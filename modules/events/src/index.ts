@@ -2,6 +2,8 @@ export { ERASED_KIND } from './constants.ts';
 export { KEY_TABLES } from './log/remove-keyless-content.ts';
 export { EVENTS_OWNER } from './log/events-owner.ts';
 export { openEventLog } from './open-event-log.ts';
+export { createContentKey } from './crypto/create-content-key.ts';
+export { sealBytes, unsealBytes } from './crypto/seal-bytes.ts';
 export { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
 export { buildOwnedProjections } from './projections/build-owned-projections.ts';
 export type { EventLogOptions } from './open-event-log.ts';

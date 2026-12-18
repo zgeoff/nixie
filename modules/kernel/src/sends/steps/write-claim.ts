@@ -1,9 +1,10 @@
 import { toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import type { WaitMarks } from '../../act/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, AnyOperation, SendID } from '../../types.ts';
+import type { ActionID, ActionOrigin, AnyOperation, SendID } from '../../types.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
@@ -19,6 +20,7 @@ export interface ClaimedAttempt {
   readonly actionID: ActionID;
   readonly sendID: SendID;
   readonly feature: string;
+  readonly action: ActionOrigin;
   readonly send: NonNullable<AnyOperation['send']>;
   readonly intent: unknown;
   readonly key: string;
@@ -123,6 +125,10 @@ export async function writeClaim(
     return null;
   }
 
+  const action = await deps.parts().actions.readAction(ktx, actionID);
+
+  invariant(action !== null, 'a send belongs to a recorded action');
+
   await ktx.append({
     kind: 'kernel.send-attempt-started',
     subject: { type: 'kernel.send', id: sendID },
@@ -133,6 +139,7 @@ export async function writeClaim(
     actionID,
     sendID: toTagged<SendID>(sendID),
     feature: installed.feature,
+    action: { actor: action.actor, cause: action.cause },
     send,
     intent: intent.value,
     key: sendID,

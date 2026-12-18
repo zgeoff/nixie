@@ -1,6 +1,7 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
+import { createContentKey } from '../crypto/create-content-key.ts';
 import { sealBytes } from '../crypto/seal-bytes.ts';
 import type {
   AttachmentDraft,
@@ -90,8 +91,6 @@ export async function writeEventRecord(
   return envelope;
 }
 
-const DATA_KEY_BYTES = 32;
-
 async function writePresentEvent(
   tx: WriteTransaction,
   writer: RecordWriter,
@@ -100,7 +99,7 @@ async function writePresentEvent(
 ): Promise<void> {
   const db = EVENTS_OWNER.toTables(tx);
   const keyID = content.keyID ?? writer.ids.uuid();
-  const dataKey = crypto.getRandomValues(new Uint8Array(DATA_KEY_BYTES));
+  const dataKey = createContentKey();
 
   const plain = new TextEncoder().encode(JSON.stringify(content.payload));
 

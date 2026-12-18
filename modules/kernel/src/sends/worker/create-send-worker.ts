@@ -1,8 +1,9 @@
+import { toTagged } from '@zgeoff/std';
 import { describeError } from '../../act/describe-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
-import type { ProbeResult } from '../../types.ts';
+import type { ActionID, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
 import { failedWorkBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
@@ -41,6 +42,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     const result = await runWithAttemptRead(deps, claim.feature, (read) =>
       runSendAttempt(claim.send, claim.intent, {
+        action: claim.action,
         key: claim.key,
         attempt: claim.attempt,
         signal,
@@ -86,12 +88,22 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       readSendIntent(ktx.tx, deps.context.log, due, send),
     );
 
-    if (intent.kind !== 'present') {
+    const action = await deps.context.read((ktx) =>
+      deps.parts().actions.readAction(ktx, toTagged<ActionID>(due.action_id)),
+    );
+
+    if (intent.kind !== 'present' || action === null) {
       return { kind: 'unknown' };
     }
 
     return runWithAttemptRead(deps, installed.feature, (read) =>
-      runSendProbe(send, intent.value, { key: due.send_id, attempt: due.attempts, signal, read }),
+      runSendProbe(send, intent.value, {
+        action,
+        key: due.send_id,
+        attempt: due.attempts,
+        signal,
+        read,
+      }),
     );
   };
 

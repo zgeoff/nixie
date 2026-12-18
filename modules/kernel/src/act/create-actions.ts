@@ -105,6 +105,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const checked = await runCheck(deps, ktx.tx, {
         installed,
         actor: view.actor,
+        cause: view.cause,
         value: parsed.value,
       });
 

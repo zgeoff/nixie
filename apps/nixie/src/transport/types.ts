@@ -1,4 +1,5 @@
 import type { WireActionResult, WireListing, WirePreview } from '@heynixie/contract';
+import type { FilesWeb } from '@heynixie/files';
 import type { Actor, JsonValue } from '@heynixie/kernel';
 import type { Clock } from '@zgeoff/std';
 
@@ -118,6 +119,9 @@ export interface TransportPorts {
   // What the features serve that isn't one call and one answer.
   readonly liveConnections: readonly LiveConnection[];
   readonly framePages: readonly FramePage[];
+
+  // Files in and out, or null when the distribution has none.
+  readonly files: FilesWeb | null;
 
   // Only a session that reaches this operation sees the model's previews.
   readonly previewOperation: string;

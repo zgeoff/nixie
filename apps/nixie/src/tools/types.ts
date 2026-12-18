@@ -1,4 +1,5 @@
 import type { InstructionGate, OfferTools } from '@heynixie/agent';
+import type { ThreadFiles } from '@heynixie/files';
 import type { ShortIDs } from '@heynixie/kernel';
 
 export interface ToolSurfaceOptions {
@@ -14,6 +15,10 @@ export interface ToolSurfaceOptions {
   // The operations whose tools every thread gets in full. The rest go by name until a search loads
   // them. Left out, every tool is sent in full.
   readonly loaded?: readonly string[];
+
+  // The files a thread may open, for an operation that takes or returns one. Left out, the model
+  // gets their bare IDs.
+  readonly files?: Pick<ThreadFiles, 'readInfo'>;
 
   // The marks of the items a result delivers, such as a skill a read returned, from the result's
   // value with full IDs. null for a distribution with nothing to mark.

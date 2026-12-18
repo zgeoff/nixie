@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { ShortIDs } from '@heynixie/kernel';
 import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { Translated } from '../types.ts';
@@ -21,6 +22,17 @@ export async function resolveToolInput(
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject !== null && !slot.subjectTypes.includes(subject.type)) {
+      issues.push({ path: slot.path, message: 'is the ID of something else' });
+    } else if (subject !== null) {
+      replacements.push({ path: slot.path, value: subject.id });
+    }
+  }
+
+  // A value that is no short ID goes on, for the operation to find no file by it.
+  for (const slot of collectMeaningSlots(schema, input, 'file')) {
+    const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
+
+    if (subject !== null && subject.type !== FILE_SUBJECT_TYPE) {
       issues.push({ path: slot.path, message: 'is the ID of something else' });
     } else if (subject !== null) {
       replacements.push({ path: slot.path, value: subject.id });

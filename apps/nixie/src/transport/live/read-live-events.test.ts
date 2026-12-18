@@ -22,6 +22,7 @@ function setupTest() {
     sessions: createSessionStandIn(you),
     liveConnections: [],
     framePages: [],
+    files: null,
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: null,

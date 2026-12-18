@@ -1,7 +1,15 @@
-import type { JsonValue, WriteTx } from '@heynixie/kernel';
+import type { JsonValue, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
-import type { Delivered, Delivery, Sender, ThreadsScope } from '../types.ts';
+import type {
+  CollectFileIDs,
+  Delivered,
+  Delivery,
+  GiveFiles,
+  GivenFiles,
+  Sender,
+  ThreadsScope,
+} from '../types.ts';
 
 export interface DeliveryRequest {
   readonly threadID: string;
@@ -31,6 +39,11 @@ export interface DeliveryRules {
 
   // The thread told when two threads pass the limit.
   readonly tells: string;
+
+  readonly collectFileIDs: CollectFileIDs;
+
+  // null when the distribution has no files, and then no message may name one.
+  readonly giveFiles: GiveFiles | null;
 }
 
 // Writes one message on a thread, in the sender's transaction. A repeat of a key delivers nothing
@@ -71,6 +84,12 @@ export async function writeDelivery(
   const wakes = delivery.wake !== false && !isPastLimit;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const from = toFrom(request, deliveryRules.userID);
+
+  const refusedFileID = await writeGivenFiles(tx, deliveryRules, request, message);
+
+  if (refusedFileID !== null) {
+    return { kind: 'no-file', fileID: refusedFileID };
+  }
 
   await tx.append({
     kind: THREAD_KINDS.delivered,
@@ -145,6 +164,42 @@ function toFrom(request: DeliveryRequest, userID: string): StoredFrom {
   const actorID = from.action.actor.id;
 
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
+}
+
+// Opens the message's files to the thread. Returns the first the sender may not open, or null.
+function writeGivenFiles(
+  tx: WriteTx<ThreadsScope>,
+  deliveryRules: DeliveryRules,
+  request: DeliveryRequest,
+  message: SubjectRef,
+): Promise<string | null> {
+  const fileIDs = deliveryRules.collectFileIDs(request.type, request.delivery.value);
+  const [first] = fileIDs;
+
+  if (first === undefined) {
+    return Promise.resolve(null);
+  }
+
+  return deliveryRules.giveFiles === null
+    ? Promise.resolve(first)
+    : deliveryRules.giveFiles(tx.wired, {
+        fileIDs,
+        threadID: request.threadID,
+        message,
+        from: toGiver(request),
+      });
+}
+
+function toGiver(request: DeliveryRequest): GivenFiles['from'] {
+  const from = request.delivery.from;
+
+  if (from === undefined) {
+    return { kind: 'feature', name: request.sender };
+  }
+
+  return 'thread' in from
+    ? { kind: 'thread', threadID: from.thread }
+    : { kind: 'action', action: from.action };
 }
 
 // Told once for each stretch of the sender's work. The notice carries the count on, so the thread it

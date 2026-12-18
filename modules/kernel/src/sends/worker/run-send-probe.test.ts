@@ -18,6 +18,7 @@ test('it returns what the probe found', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -40,6 +41,7 @@ test('it cannot tell for a send with no probe', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -63,6 +65,7 @@ test('it cannot tell when the probe throws', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,

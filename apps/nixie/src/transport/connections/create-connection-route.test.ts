@@ -101,6 +101,7 @@ async function setupTest() {
     }),
     liveConnections: [screens.view],
     framePages: [screens.page],
+    files: null,
     previewOperation: 'screens.list',
     readHeadSeq: () => host.readHeadSeq(),
     verifyPresence: null,

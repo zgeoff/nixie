@@ -90,6 +90,7 @@ function setupTest() {
     sessions,
     liveConnections: [],
     framePages: [],
+    files: null,
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: (_request, check) => {
