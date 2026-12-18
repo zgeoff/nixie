@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { InputOf, OutputOf } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { CODE_LIFETIME_MS, SESSION_IDLE_MS, USED_INTERVAL_MS } from './constants.ts';
@@ -111,6 +111,29 @@ async function setupTest() {
     capability: () => testHost.capability(),
     readActionPayloads: (actionID: string) => testHost.readActionPayloads(actionID),
     readStoreText: (): string => new TextDecoder('latin1').decode(testHost.store.readBytes()),
+    damageEnrolment: async (sessionID: string) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'devices.enrolled')
+          .where('subject_id', '=', sessionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(testHost.store, row.event_id);
+    },
+
+    // Lists the sessions, with how many reads the store ran for the call.
+    listCounted: async () => {
+      const statements = testHost.store.recordStatements();
+
+      const sessions = await call('devices.list', {});
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      return { sessions, reads: reads.length };
+    },
     recordUse: (sessionID: string) =>
       testHost.write(device.feature, (tx) => device.recordUse(tx.wired, sessionID)),
     restart: async () => {
@@ -391,6 +414,36 @@ test("it refuses another actor's retry of a code request", async () => {
   const retried = await ctx.actAs('partner', 'devices.issue-code', { clientActionID: 'i-1' });
 
   expect(retried).toStrictEqual({ kind: 'reused' });
+});
+
+test('it lists 3 sessions in as many reads as 1, with no name for a damaged one', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.enrolFirst('Hallway tablet');
+  const one = await ctx.listCounted();
+
+  ctx.clock.advance(1000);
+
+  const second = await ctx.enrolFirst('Desk');
+
+  ctx.clock.advance(1000);
+
+  const third = await ctx.enrolFirst('Porch');
+
+  await ctx.damageEnrolment(second.sessionID);
+
+  const three = await ctx.listCounted();
+
+  expect({
+    sessions: three.sessions.map((session) => [session.sessionID, session.deviceName]),
+    reads: three.reads,
+  }).toStrictEqual({
+    sessions: [
+      [first.sessionID, 'Hallway tablet'],
+      [second.sessionID, null],
+      [third.sessionID, 'Porch'],
+    ],
+    reads: one.reads,
+  });
 });
 
 test('it refuses every later check of a revoked session, and lists it no more', async () => {

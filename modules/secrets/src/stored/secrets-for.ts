@@ -1,7 +1,7 @@
 import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import { readSecretLabel, readSecretValue } from './read-secret-value.ts';
+import { findSecretLabel, readSecretValue } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -73,13 +73,13 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           .orderBy('seq')
           .execute();
 
-        return Promise.all(
-          rows.map(async (row) => {
-            const label = await readSecretLabel(tx, row.event_id);
+        const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-            return { ref: parseSecretRef(row.ref), label, version: row.version };
-          }),
-        );
+        return rows.map((row) => ({
+          ref: parseSecretRef(row.ref),
+          label: findSecretLabel(payloads.get(row.event_id)),
+          version: row.version,
+        }));
       },
       audit: async (tx, ref) => {
         const rows = await toTableReader<SecretAuditRow>(tx.db)
@@ -103,9 +103,9 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           .orderBy('event_id')
           .execute();
 
-        for (const row of rows) {
-          const opened = await tx.readPayload(row.event_id);
+        const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
+        for (const opened of payloads.values()) {
           if (opened.kind === 'present' && typeof opened.payload['value'] === 'string') {
             spec.scrub.add(opened.payload['value']);
           }

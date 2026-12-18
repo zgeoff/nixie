@@ -41,13 +41,13 @@ export interface SettingsScope<
 
 // The parts of the kernel's read transaction settings uses, so any read transaction of the
 // feature's scope fits.
-export type SettingsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload'>;
+export type SettingsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayloads'>;
 
 // The parts of the kernel's write transaction settings uses, so any write transaction of the
 // feature's scope fits, a worker's included.
 export type SettingsWriteTx<S extends Scope> = Pick<
   WriteTx<S>,
-  'db' | 'readPayload' | 'append' | 'newSubject'
+  'db' | 'readPayloads' | 'append' | 'newSubject'
 >;
 
 export interface SettingsSpec<

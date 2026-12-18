@@ -44,11 +44,11 @@ export interface SecretsScope<
 
 // The parts of the kernel's read transaction stored secrets use, so any read transaction of the
 // feature's scope fits.
-export type SecretsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload'>;
+export type SecretsReadTx<S extends Scope> = Pick<ReadTx<S>, 'db' | 'readPayload' | 'readPayloads'>;
 
 export type SecretsWriteTx<S extends Scope> = Pick<
   WriteTx<S>,
-  'db' | 'readPayload' | 'append' | 'newSubject' | 'newID' | 'forget'
+  'db' | 'readPayload' | 'readPayloads' | 'append' | 'newSubject' | 'newID' | 'forget'
 >;
 
 // The read a prepare, a worker or a send attempt gets, which opens a read transaction.

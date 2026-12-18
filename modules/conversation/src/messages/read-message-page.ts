@@ -1,4 +1,4 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
 import type { MessageRow } from '../collect-messages.ts';
 import { collectMessages } from '../collect-messages.ts';
 import type { ConversationScope, OpenedText } from '../types.ts';
@@ -30,13 +30,13 @@ export async function readMessagePage(
 ): Promise<PageEntry[]> {
   const rows = await readRows(tx, query, leftOutSenders);
 
-  const opened = [];
+  const payloads = await tx.readPayloads(
+    rows.filter((row) => row.forgotten !== 1).map((row) => row.event_id),
+  );
 
-  for (const row of rows) {
-    opened.push({ row, opened: row.forgotten === 1 ? null : await openText(tx, row) });
-  }
-
-  const messages = collectMessages(opened);
+  const messages = collectMessages(
+    rows.map((row) => ({ row, opened: parseOpenedText(row, payloads.get(row.event_id)) })),
+  );
 
   return messages.map((message, index) => ({ message, shortID: rows[index]?.short_id ?? null }));
 }
@@ -101,8 +101,11 @@ async function readRows(
   return select.orderBy('seq').limit(limit).execute();
 }
 
-async function openText(tx: ReadTx<ConversationScope>, row: MessageRow): Promise<OpenedText> {
-  const opened = await tx.readPayload(row.event_id);
+// Only a forgotten message has no payload here, because the page never asks for it.
+function parseOpenedText(row: MessageRow, opened: PayloadOpened | undefined): OpenedText | null {
+  if (opened === undefined) {
+    return null;
+  }
 
   if (opened.kind !== 'present') {
     return opened;

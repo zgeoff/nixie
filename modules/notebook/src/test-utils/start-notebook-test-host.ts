@@ -160,6 +160,8 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
     // Every byte of the store, as text, so a test can look for words the store must not keep.
     readStoreText: () => new TextDecoder('latin1').decode(store.readBytes()),
 
+    recordStatements: () => store.recordStatements(),
+
     // Flips one bit of an event's sealed payload, as damage on disk would.
     damagePayload: (eventID: string) => seedDamagedPayload(store, eventID),
 

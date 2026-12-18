@@ -4,7 +4,7 @@ import {
   openEventLog,
   openLocalKeyRing,
 } from '@heynixie/events';
-import type { EventLog } from '@heynixie/events';
+import type { EventLog, PayloadRead } from '@heynixie/events';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { PayloadOpened, SubjectID, SubjectRef } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
@@ -61,7 +61,18 @@ export async function createSecretsScope<
 
   const toReadTx = (tx: ReadTransaction): SecretsReadTx<FeatureScope> => ({
     db: featureOwner.toTables(tx),
-    readPayload: (eventID) => readPayloadOpened(log, tx, eventID),
+    readPayload: async (eventID) => {
+      const read = await log.readPayload(tx, eventID);
+
+      return toPayloadOpened(eventID, read);
+    },
+    readPayloads: async (eventIDs) => {
+      const reads = await log.readPayloads(tx, eventIDs);
+
+      return new Map(
+        [...reads].map(([eventID, read]) => [eventID, toPayloadOpened(eventID, read)]),
+      );
+    },
   });
 
   const toWriteTx = (tx: WriteTransaction): SecretsWriteTx<FeatureScope> => ({
@@ -176,13 +187,7 @@ export async function createSecretsScope<
 }
 
 // As the kernel opens a payload for a feature: a missing payload is damage, never erasure.
-async function readPayloadOpened(
-  log: EventLog,
-  tx: ReadTransaction,
-  eventID: string,
-): Promise<PayloadOpened> {
-  const read = await log.readPayload(tx, eventID);
-
+function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
   if (read.kind === 'present' || read.kind === 'damaged') {
     return read;
   }

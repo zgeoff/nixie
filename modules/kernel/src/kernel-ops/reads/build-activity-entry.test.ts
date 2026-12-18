@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
@@ -93,10 +95,39 @@ async function setupTest() {
 
   const host = await startTestHost({ features: [shelf], policy, startMs: 2_000_000 });
 
+  const view = host.capability(undefined, { inspection: true });
+
   return {
     host,
     capability: host.capability(),
-    view: host.capability(undefined, { inspection: true }),
+    view,
+
+    // Reads the activity as inspection, with how many reads the store ran for the call.
+    viewCounted: async () => {
+      const statements = host.store.recordStatements();
+
+      const activity = await view.act('kernel.activity', {});
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      invariant(activity.kind === 'done', 'the activity reads');
+
+      return { records: activity.value.records, reads: reads.length };
+    },
+    damageRulings: async (actionID: string) => {
+      const rows = await host.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'kernel.action-ruled')
+          .where('subject_id', '=', actionID)
+          .execute(),
+      );
+
+      for (const row of rows) {
+        await seedDamagedPayload(host.store, row.event_id);
+      }
+    },
   };
 }
 
@@ -156,6 +187,51 @@ test('it lists a denied action with the reason it was denied', async () => {
       : null;
 
   expect(listed).toStrictEqual([['shelf.lend', 'denied', 1]]);
+});
+
+test('it lists 4 actions in as many reads as 1, each with its own rulings and sources', async () => {
+  const ctx = await setupTest();
+
+  const lend = async (title: string) => {
+    const lent = await ctx.capability.act('shelf.lend', { title });
+
+    invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+    return { actionID: lent.actionID, bookID: lent.value.bookID };
+  };
+
+  const first = await lend('Dune');
+  const one = await ctx.viewCounted();
+  const second = await lend('Emma');
+
+  await ctx.capability.act('shelf.lend', { title: 'deny Ulysses' });
+
+  const last = await lend('Walden');
+
+  await ctx.damageRulings(second.actionID);
+
+  const four = await ctx.viewCounted();
+
+  const allowed = ['ruled on shelf.lend', 'ruled on shelf.lend'];
+
+  expect(
+    four.records.map((record) => ({
+      reasons: record.rulings.map((entry) => entry.ruling.reason.text),
+      sources: record.sources,
+      result: record.result,
+    })),
+  ).toStrictEqual([
+    { reasons: allowed, sources: [{ type: 'shelf.book', id: first.bookID }], result: 'done' },
+    {
+      reasons: [expect.not.stringContaining('ruled on'), expect.not.stringContaining('ruled on')],
+      sources: [{ type: 'shelf.book', id: second.bookID }],
+      result: 'done',
+    },
+    { reasons: ['ruled on shelf.lend'], sources: [], result: 'denied' },
+    { reasons: allowed, sources: [{ type: 'shelf.book', id: last.bookID }], result: 'done' },
+  ]);
+
+  expect(four.reads).toBe(one.reads);
 });
 
 test('it lists an action again once its result changes, and a read made without inspection', async () => {

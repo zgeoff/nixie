@@ -1,14 +1,10 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { SubjectRef } from '../../core-tier/types.ts';
+import type { EventEnvelope, PayloadRead, SubjectRef } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
 import type { ActionID, ActivityPage, ActivityRequest, SendID } from '../../types.ts';
-import type {
-  ActionRecordFacts,
-  RulingFact,
-  StoredReason,
-} from '../decisions/build-action-record.ts';
+import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-record.ts';
 import { buildActionRecord } from '../decisions/build-action-record.ts';
 import { buildActivityPage } from '../decisions/build-activity-page.ts';
 import type { PageRequest } from '../decisions/build-activity-page.ts';
@@ -31,13 +27,16 @@ export async function readActivityPage(
 
   const rows = await readActionRows(ktx, page);
 
-  const listed = [];
-
-  for (const row of rows) {
-    const facts = await readRecordFacts(context, ktx, row);
-
-    listed.push({ settledSeq: row.settled_seq ?? 0, record: buildActionRecord(facts) });
+  if (rows.length === 0) {
+    return buildActivityPage([], page);
   }
+
+  const parts = await readPageParts(context, ktx, rows);
+
+  const listed = rows.map((row) => ({
+    settledSeq: row.settled_seq ?? 0,
+    record: buildActionRecord(toRecordFacts(row, parts)),
+  }));
 
   return buildActivityPage(listed, page);
 }
@@ -63,17 +62,90 @@ function readActionRows(ktx: KernelReadTx, page: PageRequest) {
 
 type ActionRow = Awaited<ReturnType<typeof readActionRows>>[number];
 
-const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
+type RulingRow = Awaited<ReturnType<typeof readRulingRows>>[number];
 
-async function readRecordFacts(
+type ReadRow = Awaited<ReturnType<typeof readReadRows>>[number];
+
+type SendRow = Awaited<ReturnType<typeof readSendRows>>[number];
+
+// What the page's records hold beside their own rows, each under its action ID or its event ID.
+interface PageParts {
+  readonly rulings: ReadonlyMap<string, readonly RulingRow[]>;
+  readonly reasons: ReadonlyMap<string, PayloadRead>;
+  readonly reads: ReadonlyMap<string, readonly ReadRow[]>;
+  readonly settled: ReadonlyMap<string, EventEnvelope>;
+  readonly sends: ReadonlyMap<string, readonly SendRow[]>;
+}
+
+// A page holds at most a few hundred actions, so their IDs fit in one statement.
+async function readPageParts(
   context: KernelContext,
   ktx: KernelReadTx,
-  row: ActionRow,
-): Promise<ActionRecordFacts> {
-  const actionID = toTagged<ActionID>(row.action_id);
+  rows: readonly ActionRow[],
+): Promise<PageParts> {
+  const actionIDs = rows.map((row) => row.action_id);
+  const settledIDs = rows.map((row) => row.settled_event_id).filter((id) => id !== null);
+
+  const rulings = await readRulingRows(ktx, actionIDs);
+
+  const reasons = await context.log.readPayloads(
+    ktx.tx,
+    rulings.map((ruling) => ruling.event_id),
+  );
+
+  const reads = await readReadRows(ktx, actionIDs);
+  const settled = await context.log.readEnvelopes(ktx.tx, settledIDs);
+  const sends = await readSendRows(ktx, actionIDs);
 
   return {
-    actionID,
+    rulings: Map.groupBy(rulings, (row) => row.action_id),
+    reasons,
+    reads: Map.groupBy(reads, (row) => row.action_id),
+    settled,
+    sends: Map.groupBy(sends, (row) => row.action_id),
+  };
+}
+
+function readRulingRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
+  return ktx.db
+    .selectFrom('kernel_rulings')
+    .selectAll()
+    .where('action_id', 'in', actionIDs)
+    .orderBy('action_id')
+    .orderBy('position')
+    .execute();
+}
+
+function readReadRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
+  return ktx.db
+    .selectFrom('kernel_action_reads')
+    .select(['action_id', 'subject_type', 'subject_id'])
+    .where('action_id', 'in', actionIDs)
+    .orderBy('action_id')
+    .orderBy('subject_type')
+    .orderBy('subject_id')
+    .execute();
+}
+
+function readSendRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
+  return ktx.db
+    .selectFrom('kernel_sends')
+    .select(['action_id', 'send_id', 'state'])
+    .where('action_id', 'in', actionIDs)
+    .orderBy('action_id')
+    .orderBy('send_id')
+    .execute();
+}
+
+const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
+
+function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
+  const rulings = parts.rulings.get(row.action_id) ?? [];
+  const reads = parts.reads.get(row.action_id) ?? [];
+  const sends = parts.sends.get(row.action_id) ?? [];
+
+  return {
+    actionID: toTagged<ActionID>(row.action_id),
     shortID: row.short_id,
     operation: row.operation,
     actorID: row.actor_id,
@@ -88,38 +160,20 @@ async function readRecordFacts(
             operation: row.journal_operation,
             count: row.journal_count,
           },
-    rulings: await readRulingFacts(context, ktx, actionID),
-    reads: await readActionReads(ktx, actionID),
-    sources: await readSettledSources(context, ktx, row.settled_event_id),
-    sends: await readActionSends(ktx, actionID),
+    rulings: rulings.map((ruling) => ({
+      check: ruling.check,
+      phase: ruling.phase,
+      ruling: ruling.ruling,
+      atMs: ruling.at_ms,
+      reason: parseRulingReason(parts.reasons.get(ruling.event_id)),
+    })),
+    reads: reads.map((read) => ({ type: read.subject_type, id: read.subject_id })),
+    sources:
+      row.settled_event_id === null
+        ? null
+        : parseSettledSources(parts.settled.get(row.settled_event_id)),
+    sends: sends.map((send) => ({ sendID: toTagged<SendID>(send.send_id), state: send.state })),
   };
-}
-
-async function readRulingFacts(
-  context: KernelContext,
-  ktx: KernelReadTx,
-  actionID: ActionID,
-): Promise<RulingFact[]> {
-  const rows = await ktx.db
-    .selectFrom('kernel_rulings')
-    .selectAll()
-    .where('action_id', '=', actionID)
-    .orderBy('position')
-    .execute();
-
-  const facts: RulingFact[] = [];
-
-  for (const row of rows) {
-    facts.push({
-      check: row.check,
-      phase: row.phase,
-      ruling: row.ruling,
-      atMs: row.at_ms,
-      reason: await readRulingReason(context, ktx, row.event_id),
-    });
-  }
-
-  return facts;
 }
 
 const CREDIT = z.object({
@@ -129,13 +183,7 @@ const CREDIT = z.object({
 
 const STORED_REASON = z.object({ text: z.string(), credits: z.array(CREDIT) });
 
-async function readRulingReason(
-  context: KernelContext,
-  ktx: KernelReadTx,
-  eventID: string,
-): Promise<StoredReason> {
-  const read = await context.log.readPayload(ktx.tx, eventID);
-
+function parseRulingReason(read: PayloadRead | undefined): StoredReason {
   return match(read)
     .with({ kind: 'present' }, (present) => {
       const parsed = STORED_REASON.safeParse(present.payload);
@@ -148,37 +196,8 @@ async function readRulingReason(
     .otherwise(() => ({ kind: 'unreadable' as const }));
 }
 
-async function readActionReads(ktx: KernelReadTx, actionID: ActionID): Promise<SubjectRef[]> {
-  const rows = await ktx.db
-    .selectFrom('kernel_action_reads')
-    .select(['subject_type', 'subject_id'])
-    .where('action_id', '=', actionID)
-    .orderBy('subject_type')
-    .orderBy('subject_id')
-    .execute();
-
-  return rows.map((row) => ({ type: row.subject_type, id: row.subject_id }));
-}
-
 const SETTLED_SOURCES = z.object({ sources: SUBJECTS.optional() });
 
-async function readSettledSources(
-  context: KernelContext,
-  ktx: KernelReadTx,
-  eventID: string | null,
-): Promise<SubjectRef[] | null> {
-  const envelope = eventID === null ? null : await context.log.readEnvelope(ktx.tx, eventID);
-
-  return envelope === null ? null : (SETTLED_SOURCES.parse(envelope.clear).sources ?? null);
-}
-
-async function readActionSends(ktx: KernelReadTx, actionID: ActionID) {
-  const rows = await ktx.db
-    .selectFrom('kernel_sends')
-    .select(['send_id', 'state'])
-    .where('action_id', '=', actionID)
-    .orderBy('send_id')
-    .execute();
-
-  return rows.map((row) => ({ sendID: toTagged<SendID>(row.send_id), state: row.state }));
+function parseSettledSources(envelope: EventEnvelope | undefined): SubjectRef[] | null {
+  return envelope === undefined ? null : (SETTLED_SOURCES.parse(envelope.clear).sources ?? null);
 }

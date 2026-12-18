@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { DeliveryItem, ReplyItem, RequestEnded, Thread, TurnEnded } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { createDeferred } from '@heynixie/kernel';
 import type {
   LateNotice,
@@ -191,6 +192,29 @@ async function setupTest() {
       return result.value.taskID;
     },
     listThreads,
+
+    // Polls the pool, with how many reads the store ran for it.
+    listThreadsCounted: async () => {
+      const statements = live.testHost.store.recordStatements();
+
+      const threads = await listThreads();
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      return { threads, reads: reads.length };
+    },
+    damageStart: async (taskID: string) => {
+      const row = await live.testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'tasks.started')
+          .where('subject_id', '=', taskID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(live.testHost.store, row.event_id);
+    },
     writeReminder: (key: string, text: string) =>
       live.testHost.write(live.bench.feature, (tx) =>
         live.bench.receive(tx.wired, live.bench.reply, {
@@ -1035,6 +1059,30 @@ test('it records nothing when the loop polls the pool and reads a thread with no
   expect({ after, hasStartEvents: before > 0 }).toStrictEqual({
     after: before,
     hasStartEvents: true,
+  });
+});
+
+test('it lists 3 running tasks in as many reads as 1, and one whose start is damaged by its ID', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });
+  const one = await ctx.listThreadsCounted();
+  const second = await ctx.start({ name: 'Ferns', brief: 'Find a fern for the hall.' });
+  const third = await ctx.start({ name: 'Paint', brief: 'Match the porch paint.' });
+
+  await ctx.damageStart(second);
+
+  const three = await ctx.listThreadsCounted();
+
+  const systems = new Map(three.threads.map((thread) => [thread.threadID, thread.system]));
+
+  expect({
+    systems: [first, second, third].map((taskID) => systems.get(`tasks/${taskID}`)),
+    listed: three.threads.length,
+    reads: three.reads,
+  }).toStrictEqual({
+    systems: ['Kettles: runs once', `${second}: runs once`, 'Paint: runs once'],
+    listed: 3,
+    reads: one.reads,
   });
 });
 

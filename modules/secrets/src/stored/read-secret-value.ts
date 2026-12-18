@@ -1,4 +1,4 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { PayloadOpened, ReadTx } from '@heynixie/kernel';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
 import type { SecretRow, SecretTableNames, SecretsScope, TableShape } from './types.ts';
@@ -74,14 +74,8 @@ async function readSecretPayload<
 }
 
 // The sealed label of one version, or null when its payload can't be opened.
-export async function readSecretLabel<
-  Owner extends string,
-  Type extends string,
-  Tables extends TableShape<Tables>,
->(tx: SecretReader<Owner, Type, Tables>, eventID: string): Promise<string | null> {
-  const opened = await tx.readPayload(eventID);
-
-  if (opened.kind !== 'present' || typeof opened.payload['label'] !== 'string') {
+export function findSecretLabel(opened: PayloadOpened | undefined): string | null {
+  if (opened?.kind !== 'present' || typeof opened.payload['label'] !== 'string') {
     return null;
   }
 

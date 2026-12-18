@@ -139,6 +139,45 @@ test('it lists a secret whose payload is damaged with no label', async () => {
   expect(list).toStrictEqual([{ ref: head.ref, label: null, version: 1 }]);
 });
 
+test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.create('trowel-token-1', 'seed shop');
+
+  const listOne = ctx.store.recordStatements();
+
+  await ctx.list();
+
+  const scrubOne = ctx.store.recordStatements();
+
+  await ctx.readIntoScrub();
+
+  const scrubOneCount = scrubOne.length;
+
+  const second = await ctx.create('trowel-token-2', 'bulb shop');
+  const third = await ctx.create('trowel-token-3', 'tool shop');
+  const fourth = await ctx.create('trowel-token-4', 'pot shop');
+
+  const listFour = ctx.store.recordStatements();
+
+  const list = await ctx.list();
+
+  const scrubFour = ctx.store.recordStatements();
+
+  await ctx.readIntoScrub();
+
+  expect(list).toStrictEqual([
+    { ref: first.ref, label: 'seed shop', version: 1 },
+    { ref: second.ref, label: 'bulb shop', version: 1 },
+    { ref: third.ref, label: 'tool shop', version: 1 },
+    { ref: fourth.ref, label: 'pot shop', version: 1 },
+  ]);
+
+  expect({ list: listFour.length, scrub: scrubFour.length }).toStrictEqual({
+    list: listOne.length,
+    scrub: scrubOneCount,
+  });
+});
+
 test('it keeps the subject of each version, the same live and after a rebuild', async () => {
   const ctx = await setupTest();
   const head = await ctx.create('trowel-token-1', 'seed shop');
