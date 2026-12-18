@@ -2,14 +2,14 @@ import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_IMPACT, CODE_SUBJECT_TYPE } from '../constants.ts';
-import { deviceInputs } from '../inputs/device-inputs.ts';
+import { buildIssueCodeInput } from '../inputs/build-issue-code-input.ts';
 import { createSecret } from '../secrets/create-secret.ts';
 import { digestAction } from '../secrets/digest-action.ts';
 import { digestCode } from '../secrets/digest-code.ts';
 import { writeIssuedCode } from '../secrets/write-issued-code.ts';
 import { readAction } from '../state/read-action.ts';
 import { readCode } from '../state/read-code.ts';
-import type { ActionRow, DeviceKit, DeviceScope } from '../types.ts';
+import type { ActionRow, DeviceKit, DeviceScope, DevicesOptions } from '../types.ts';
 import { issuedCodeOutput } from './issued-code-output.ts';
 
 const output = z.discriminatedUnion('kind', [
@@ -19,11 +19,11 @@ const output = z.discriminatedUnion('kind', [
 
 // A signed-in device asks for a code that enrols one more device. A retry of the same action answers
 // a new code that replaces the first and keeps its expiry, so only the code the client last saw works.
-export function buildIssueCode(kit: DeviceKit) {
+export function buildIssueCode(kit: DeviceKit, kinds: DevicesOptions['kinds']) {
   return kit.operation({
     description:
       'Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.',
-    input: deviceInputs.issueCode,
+    input: buildIssueCodeInput(kinds),
     output,
     secret: { output: ['code'] },
     impact: () => CODE_IMPACT,
@@ -37,7 +37,11 @@ export function buildIssueCode(kit: DeviceKit) {
 
       const issued =
         earlier === undefined
-          ? await writeIssuedCode(tx, { issuedBy: actorID, actionDigest })
+          ? await writeIssuedCode(tx, {
+              sessionKind: input.kind ?? kinds[0],
+              issuedBy: actorID,
+              actionDigest,
+            })
           : await writeReplacedCode(tx, earlier, actorID);
 
       return done(issued);

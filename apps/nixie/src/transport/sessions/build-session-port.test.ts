@@ -27,6 +27,7 @@ async function setupTest(policy?: Policy) {
         { transport: 'http', inspection: true },
       ),
       you: testHost.host.capability(owner, ['devices.sign-out']),
+      kinds: { app: () => testHost.host.capability(owner, ['devices.list']) },
       recordUse,
     });
 
@@ -71,7 +72,11 @@ test('it enrols a device whose token then checks as its live session', async () 
 
   expect({ enrolled, checked }).toStrictEqual({
     enrolled: { kind: 'enrolled', sessionID: expect.any(String), token: expect.any(String) },
-    checked: { kind: 'live', sessionID: enrolled.kind === 'enrolled' ? enrolled.sessionID : '' },
+    checked: {
+      kind: 'live',
+      sessionID: enrolled.kind === 'enrolled' ? enrolled.sessionID : '',
+      capability: expect.any(Object),
+    },
   });
 });
 

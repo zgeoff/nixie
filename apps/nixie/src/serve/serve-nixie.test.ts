@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
+import type { NixieServePlan } from './serve-nixie.ts';
 
 function setupTest(hasWebDir = true) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-serve-'));
@@ -14,9 +14,11 @@ function setupTest(hasWebDir = true) {
   writeFileSync(join(webDir, 'assets', 'app.js'), 'console.log("client")');
   writeFileSync(join(folder, 'secret.txt'), 'outside the web folder');
 
-  const api: Pick<HTTPTransport, 'answerRequest'> = {
+  const api: NixieServePlan['api'] = {
     answerRequest: (request) =>
       Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
+    openConnection: () => Promise.resolve(new Response('connect')),
+    websocket: { message: () => {} },
   };
 
   const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });

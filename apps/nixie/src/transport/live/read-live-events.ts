@@ -27,7 +27,11 @@ export async function* readLiveEvents(
   follow: FollowRequest,
   errors: FollowErrors,
 ): AsyncGenerator<WireLiveEvent> {
-  const subscription = hub.subscribe(follow.previews, follow.caller);
+  const hasPreviews = follow.caller.capability
+    .list()
+    .some((listing) => listing.operation === ports.previewOperation);
+
+  const subscription = hub.subscribe(follow.previews && hasPreviews, follow.caller);
 
   const stop = new AbortController();
 
@@ -44,7 +48,7 @@ export async function* readLiveEvents(
       throw errors.NOT_FOUND();
     }
 
-    const log = ports.you.follow(follow.afterSeq ?? headSeq, stop.signal);
+    const log = follow.caller.capability.follow(follow.afterSeq ?? headSeq, stop.signal);
     const events = log[Symbol.asyncIterator]();
     let next: Promise<IteratorResult<EventEnvelope>> | null = null;
     let checkedAtMs = ports.clock.now();

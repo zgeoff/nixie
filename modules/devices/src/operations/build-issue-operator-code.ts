@@ -8,7 +8,7 @@ import { issuedCodeOutput } from './issued-code-output.ts';
 // The operator's way back in, as v1's host command: a code issued whether or not a device has a live
 // session, so an owner who lost every device can enrol a new one. Give it only to a caller on the
 // host, never to one that answers the network.
-export function buildIssueOperatorCode(kit: DeviceKit) {
+export function buildIssueOperatorCode(kit: DeviceKit, sessionKind: string) {
   return kit.operation({
     description:
       'Issues an enrolment code whether or not a device has a live session, for the operator on the host.',
@@ -18,7 +18,7 @@ export function buildIssueOperatorCode(kit: DeviceKit) {
     impact: () => CODE_IMPACT,
     describe: () => ({ sentence: "Issue the operator's enrolment code", fields: [] }),
     apply: async (tx) => {
-      const issued = await writeIssuedCode(tx, { issuedBy: null, actionDigest: null });
+      const issued = await writeIssuedCode(tx, { sessionKind, issuedBy: null, actionDigest: null });
 
       return done(issued);
     },

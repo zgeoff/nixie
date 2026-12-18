@@ -13,6 +13,9 @@ export interface DeviceTables {
   devices_sessions: {
     session_id: string;
     code_id: string;
+
+    // what the session may be, in the distribution's own words, such as a phone or a wall screen
+    session_kind: string;
     enrolled_event_id: string;
     token_digest: string;
     created_at_ms: number;
@@ -22,6 +25,7 @@ export interface DeviceTables {
   devices_codes: {
     code_id: string;
     code_digest: string;
+    session_kind: string;
     issued_by: string | null;
     expires_at_ms: number;
     used_by: string | null;
@@ -63,6 +67,16 @@ export type DeviceOperations = {
   readonly 'devices.revoke': ReturnType<typeof buildRevoke>;
   readonly 'devices.sign-out': ReturnType<typeof buildSignOut>;
 };
+
+export interface DevicesOptions {
+  // The kinds of session a code can sign in, named by the distribution. A code that names none gives
+  // the first.
+  readonly kinds: readonly [string, ...string[]];
+
+  // Each runs in the transaction that ends a session, so what a feature keeps for the session ends
+  // with it.
+  readonly ended: readonly WiredPort<[sessionID: string], void>[];
+}
 
 export interface Devices {
   readonly feature: Feature<DeviceScope, DeviceOperations>;

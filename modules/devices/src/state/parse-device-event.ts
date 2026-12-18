@@ -6,12 +6,14 @@ const text = z.string().min(1);
 const codeIssued = z.object({
   codeDigest: text,
   expiresAtMs: z.int(),
+  sessionKind: text,
   issuedBy: text.nullable(),
   actionDigest: text.nullable(),
 });
 
 const enrolled = z.object({
   codeID: text,
+  sessionKind: text,
   deviceName: text,
   tokenDigest: text,
   actionDigest: text,

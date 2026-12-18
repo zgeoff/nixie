@@ -19,9 +19,10 @@ function setupTest() {
   });
 
   const ports = {
-    you,
-    actor: { id: 'actor-you', label: 'you' },
-    sessions: createSessionStandIn(),
+    sessions: createSessionStandIn(you),
+    connections: [],
+    pages: [],
+    previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: null,
     clock: createFakeClock({ startMs: 1000 }),
@@ -40,7 +41,12 @@ function setupTest() {
       ports,
       createLiveHub(),
       {
-        caller: { sessionID: 'session-1', tokenSource: 'bearer', token: 'token-1' },
+        caller: {
+          sessionID: 'session-1',
+          capability: you,
+          tokenSource: 'bearer',
+          token: 'token-1',
+        },
         afterSeq,
         previews: false,
         signal: controller.signal,

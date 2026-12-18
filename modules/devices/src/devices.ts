@@ -8,25 +8,27 @@ import { buildRevoke } from './operations/build-revoke.ts';
 import { buildSignOut } from './operations/build-sign-out.ts';
 import { buildDeviceProjection } from './state/build-device-projection.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
-import type { Devices } from './types.ts';
+import type { Devices, DevicesOptions } from './types.ts';
+
+const ONE_KIND: DevicesOptions = { kinds: ['app'], ended: [] };
 
 // The owner's signed-in devices: enrolment codes, sessions and their tokens. A transport checks each
 // request's token through devices.check, and records a live session's use through recordUse, a
 // port that leaves no action record, so signing in and checking make no noise in activity.
-export function devices(): Devices {
+export function devices(options: DevicesOptions = ONE_KIND): Devices {
   const kit = defineDevicesKit();
 
   return {
     recordUse: kit.port((tx, sessionID: string) => writeSessionUse(tx, sessionID)),
     feature: kit.feature({
       operations: {
-        'devices.issue-code': buildIssueCode(kit),
-        'devices.issue-operator-code': buildIssueOperatorCode(kit),
+        'devices.issue-code': buildIssueCode(kit, options.kinds),
+        'devices.issue-operator-code': buildIssueOperatorCode(kit, options.kinds[0]),
         'devices.enrol': buildEnrol(kit),
         'devices.check': buildCheckToken(kit),
         'devices.list': buildListSessions(kit),
-        'devices.revoke': buildRevoke(kit),
-        'devices.sign-out': buildSignOut(kit),
+        'devices.revoke': buildRevoke(kit, options.ended),
+        'devices.sign-out': buildSignOut(kit, options.ended),
       },
       projections: [buildDeviceProjection(kit)],
     }),

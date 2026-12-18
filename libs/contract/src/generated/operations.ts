@@ -250,6 +250,7 @@ export interface Operations {
   readonly 'devices.issue-code': {
     readonly input: {
       readonly clientActionID: string;
+      readonly kind?: 'app';
     };
     readonly output:
       | {

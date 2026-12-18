@@ -43,6 +43,7 @@ export function createCapabilityStandIn(
   let followedCount = 0;
 
   return {
+    actor: { id: 'actor-you', label: 'you' },
     acts,
     list: () =>
       Object.entries(operations).map(([operation, item]) => ({

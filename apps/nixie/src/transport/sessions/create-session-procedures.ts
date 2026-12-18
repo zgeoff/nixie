@@ -47,7 +47,7 @@ export function createSessionProcedures(ports: TransportPorts, hub: LiveHub) {
 
       return {
         sessionID: caller.sessionID,
-        actor: { id: ports.actor.id, label: ports.actor.label },
+        actor: { id: caller.capability.actor.id, label: caller.capability.actor.label },
       };
     }),
 

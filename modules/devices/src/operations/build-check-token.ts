@@ -8,7 +8,12 @@ import { readSession } from '../state/read-session.ts';
 import type { DeviceKit } from '../types.ts';
 
 const output = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('live'), sessionID: z.string(), isUseDue: z.boolean() }),
+  z.object({
+    kind: z.literal('live'),
+    sessionID: z.string(),
+    sessionKind: z.string(),
+    isUseDue: z.boolean(),
+  }),
   z.object({ kind: z.literal('refused') }),
 ]);
 
@@ -34,6 +39,7 @@ export function buildCheckToken(kit: DeviceKit) {
       return done({
         kind: 'live' as const,
         sessionID: session.session_id,
+        sessionKind: session.session_kind,
         isUseDue: tx.nowMs - session.last_used_at_ms >= USED_INTERVAL_MS,
       });
     },

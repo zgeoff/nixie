@@ -17,6 +17,7 @@ export async function readSignIn(request: Request, sessions: SessionPort): Promi
       kind: 'signed-in',
       caller: {
         sessionID: checked.sessionID,
+        capability: checked.capability,
         tokenSource: presented.source,
         token: presented.token,
       },
