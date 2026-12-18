@@ -24,7 +24,7 @@ export function parseMessagePayload(payload: JsonObject, eventID: string): Opene
     : { kind: 'present', ...words, file };
 }
 
-// On one line, as v1 showed it. A blank label is none.
+// On one line. A blank label is none.
 function pickSessionLabel(value: unknown): string | null {
   const label = typeof value === 'string' ? value.replaceAll(/\s+/gu, ' ').trim() : '';
 

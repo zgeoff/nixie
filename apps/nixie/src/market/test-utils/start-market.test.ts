@@ -371,3 +371,14 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
     posted: [],
   });
 });
+
+test('it opens a sandbox beside the other services, and destroys it when it closes', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.openSandbox();
+
+  const whileOpen = ctx.readSandboxes().length;
+
+  await box.close();
+
+  expect({ whileOpen, after: ctx.readSandboxes() }).toStrictEqual({ whileOpen: 1, after: [] });
+});

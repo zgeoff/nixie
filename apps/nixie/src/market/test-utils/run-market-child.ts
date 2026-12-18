@@ -142,8 +142,11 @@ while (quiet < 10) {
     }
   }
 
+  const transcript = await market.readTranscript('task');
+
   kept = {
-    transcript: await market.readTranscript('task'),
+    // A step may take one late answer or two, so how often the desk says ok varies.
+    transcript: transcript.filter((line) => line !== 'ok' && line !== ''),
     cards: questions.map((question) => `${question.operation} ${question.reason.kind}`),
   };
 

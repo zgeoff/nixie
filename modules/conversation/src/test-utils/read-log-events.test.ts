@@ -23,11 +23,13 @@ test('it reads the envelope of each event in the log, oldest first', async () =>
     'kernel.action-started',
     'kernel.action-ruled',
     'kernel.action-ruled',
+    'kernel.action-described',
     'conversation.posted',
     'kernel.action-settled',
     'kernel.action-started',
     'kernel.action-ruled',
     'kernel.action-ruled',
+    'kernel.action-described',
     'conversation.posted',
     'kernel.action-settled',
   ]);

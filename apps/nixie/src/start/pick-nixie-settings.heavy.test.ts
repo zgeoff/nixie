@@ -140,7 +140,11 @@ test('it calls the owner by the default name, and offers no silent end or wake, 
     isWakeExplained: first.system.includes('The clock occasionally wakes you'),
     canEndSilently: first.toolNames.includes('turn_end_silently'),
   }).toStrictEqual({
-    heard: [expect.stringMatching(/^<owner-message id="\w+" from="your human" sent="[^"]+">/u)],
+    heard: [
+      expect.stringMatching(
+        /^<owner-message id="\w+" from="your human" sent="[^"]+" session="Laptop">/u,
+      ),
+    ],
     isWakeExplained: false,
     canEndSilently: false,
   });

@@ -78,6 +78,8 @@ export async function startMarket(options: MarketOptions) {
     store: opened.store,
     readQuestions,
     answer,
+    openSandbox: () => market.press.runs.open(),
+    readSandboxes: () => [...market.computers.held.keys()],
 
     // Rules the user wrote, so that only what always asks still does.
     allowEverything: async () => {

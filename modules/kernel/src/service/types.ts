@@ -56,7 +56,7 @@ export interface Service<Key extends string = string> {
   readonly key: Key;
 
   // The service's own tables, events, projections and workers, built with defineFeature under the
-  // service's key and with no operations. The kernel installs it as an owner, as it does a feature.
+  // service's key, with any operations of its own. The kernel installs it as an owner, as it does a feature.
   readonly owner?: AnyFeature;
 
   // Why the service refuses these uses, or null. Runs before anything migrates.

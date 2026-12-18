@@ -1,6 +1,8 @@
 import { openLocalKeyRing } from '@heynixie/events';
 import type { Clock, HostPlan, KeyRing } from '@heynixie/kernel';
 import { rules } from '@heynixie/rules';
+import { sandboxes } from '@heynixie/sandboxes';
+import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { search } from '@heynixie/search';
 import { createSecretDoor, createSecretScrub } from '@heynixie/secrets';
 import { createTillFeature } from '@heynixie/secrets/test-utils';
@@ -35,7 +37,7 @@ const CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   desk: ['yard.fetch', 'errands.tell', 'errands.post', 'till.pay', 'threads.read'],
 };
 
-// A small distribution of stand-in features on every core service: what a distribution writes, in one
+// A small distribution of stand-in features on the core services: what a distribution writes, in one
 // file.
 export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutside) {
   const scrub = createSecretScrub({ minChars: 8 });
@@ -51,6 +53,8 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
   });
 
   const ruling = rules();
+  const press = buildPress();
+  const computers = createFakeRuntime();
   const texts = createTextsFeature(outside.readTexts);
   const errands = buildErrandsFeature(outside.post);
 
@@ -84,6 +88,7 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
     desk.feature,
     till.feature,
     yard,
+    press.feature,
   ] as const;
 
   const plan: HostPlan<typeof features> = {
@@ -95,7 +100,12 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
       bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
     features,
-    services: [search({ openKeywordIndex, encoder: null, report: () => {} }), threading, wakes()],
+    services: [
+      search({ openKeywordIndex, encoder: null, report: () => {} }),
+      threading,
+      wakes(),
+      sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
+    ],
     policy: ruling.policy({
       you: YOU,
       readZone: () => 'UTC',
@@ -119,7 +129,7 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
     },
   };
 
-  return { plan, door, desk, texts, till };
+  return { plan, door, desk, texts, till, press, computers };
 }
 
 export function buildMarketKeyRing(): KeyRing {

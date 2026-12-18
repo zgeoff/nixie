@@ -16,7 +16,7 @@ const ignoredIdentifiers = [
 
 const exceptions = [
   {
-    where: 'modules/kernel/src/authoring/meaning.ts',
+    where: 'modules/kernel/src/authoring/field.ts',
     names: ['time'],
     reason: 'a time is one meaning an operation input can declare',
   },

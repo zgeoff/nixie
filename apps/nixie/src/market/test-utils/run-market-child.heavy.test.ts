@@ -68,15 +68,10 @@ test.each(['after-act', 'after-commit'])(
       kept: {
         transcript: [
           'heard: go',
-          '',
           'yard.fetch: {"kind":"done","value":"The page beans"}',
-          '',
           'till.pay: {"kind":"asked"}',
-          'ok',
           'late pay: {"kind":"sending"}',
-          'ok',
           'late pay: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
-          'ok',
         ],
         cards: [],
       },
