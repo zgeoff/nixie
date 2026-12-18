@@ -193,23 +193,23 @@ async function setupTest() {
     },
     listThreads,
 
-    // Polls the pool, with how many reads the store ran for it.
-    listThreadsCounted: async () => {
+    // Runs a call, with how many reads the store ran for it.
+    countReads: async <T>(run: () => Promise<T>) => {
       const statements = live.testHost.store.recordStatements();
 
-      const threads = await listThreads();
+      const result = await run();
 
       const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
-      return { threads, reads: reads.length };
+      return { result, reads: reads.length };
     },
-    damageStart: async (taskID: string) => {
+    damageEvent: async (kind: `tasks.${string}`, subjectID: string) => {
       const row = await live.testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select('event_id')
-          .where('kind', '=', 'tasks.started')
-          .where('subject_id', '=', taskID)
+          .where('kind', '=', kind)
+          .where('subject_id', '=', subjectID)
           .executeTakeFirstOrThrow(),
       );
 
@@ -1065,25 +1065,184 @@ test('it records nothing when the loop polls the pool and reads a thread with no
 test('it lists 3 running tasks in as many reads as 1, and one whose start is damaged by its ID', async () => {
   const ctx = await setupTest();
   const first = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });
-  const one = await ctx.listThreadsCounted();
+  const one = await ctx.countReads(() => ctx.listThreads());
   const second = await ctx.start({ name: 'Ferns', brief: 'Find a fern for the hall.' });
   const third = await ctx.start({ name: 'Paint', brief: 'Match the porch paint.' });
 
-  await ctx.damageStart(second);
+  await ctx.damageEvent('tasks.started', second);
 
-  const three = await ctx.listThreadsCounted();
+  const three = await ctx.countReads(() => ctx.listThreads());
 
-  const systems = new Map(three.threads.map((thread) => [thread.threadID, thread.system]));
+  const systems = new Map(three.result.map((thread) => [thread.threadID, thread.system]));
 
   expect({
     systems: [first, second, third].map((taskID) => systems.get(`tasks/${taskID}`)),
-    listed: three.threads.length,
+    listed: three.result.length,
     reads: three.reads,
   }).toStrictEqual({
     systems: ['Kettles: runs once', `${second}: runs once`, 'Paint: runs once'],
     listed: 3,
     reads: one.reads,
   });
+});
+
+test('it lists 3 tasks in as many reads as 1, with a damaged name or report as null', async () => {
+  const ctx = await setupTest();
+
+  const finish = async (name: string, report: string) => {
+    const taskID = await ctx.start({ name, brief: 'Look into it.' });
+    const thread = await ctx.readThread(taskID);
+
+    await ctx.reply(thread, { key: `reply-${name}`, text: report, final: true });
+    await ctx.endTurn(thread, { turnID: `turn-${name}`, outcome: 'finished' });
+
+    ctx.advance(1000);
+
+    return taskID;
+  };
+
+  const kettles = await finish('Kettles', 'The steel kettle boils first.');
+  const one = await ctx.countReads(() => ctx.act('tasks.list', { include: 'all' }));
+  const ferns = await finish('Ferns', 'A maidenhair fern suits the hall.');
+  const paint = await finish('Paint', 'The porch is eggshell.');
+
+  await ctx.damageEvent('tasks.started', ferns);
+  await ctx.damageEvent('tasks.replied', paint);
+
+  const three = await ctx.countReads(() => ctx.act('tasks.list', { include: 'all' }));
+
+  expect(three.result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      tasks: [
+        expect.objectContaining({
+          taskID: kettles,
+          name: 'Kettles',
+          report: 'The steel kettle boils first.',
+        }),
+        expect.objectContaining({
+          taskID: ferns,
+          name: null,
+          report: 'A maidenhair fern suits the hall.',
+        }),
+        expect.objectContaining({ taskID: paint, name: 'Paint', report: null }),
+      ],
+    },
+    sources: [kettles, ferns, paint].map((taskID) => ({ type: 'tasks.task', id: taskID })),
+  });
+
+  expect(three.reads).toBe(one.reads);
+});
+
+test('it lists 3 jobs in as many reads as 1, with a damaged name as null', async () => {
+  const ctx = await setupTest();
+
+  const schedule = (name: string) =>
+    ctx.act('tasks.schedule', {
+      name,
+      brief: 'Say which bins go out tonight.',
+      at: '2026-03-02T09:00:00+11:00',
+    });
+
+  await schedule('Bins');
+
+  const one = await ctx.countReads(() => ctx.act('tasks.jobs', {}));
+
+  ctx.advance(1000);
+
+  await schedule('Papers');
+
+  ctx.advance(1000);
+
+  await schedule('Glass');
+
+  const jobs = await ctx.readJobs();
+
+  const jobIDs = jobs.map((job) => job.jobID);
+
+  await ctx.damageEvent('tasks.scheduled', jobIDs[1] ?? '');
+
+  const three = await ctx.countReads(() => ctx.act('tasks.jobs', {}));
+
+  expect(three.result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      jobs: [
+        expect.objectContaining({ jobID: jobIDs[0], name: 'Bins' }),
+        expect.objectContaining({ jobID: jobIDs[1], name: null }),
+        expect.objectContaining({ jobID: jobIDs[2], name: 'Glass' }),
+      ],
+    },
+    sources: jobIDs.map((jobID) => ({ type: 'tasks.job', id: jobID })),
+  });
+
+  expect(three.reads).toBe(one.reads);
+});
+
+test('it reads an inbox of 4 messages in as many reads as 1, naming each sender it can still read', async () => {
+  const ctx = await setupTest();
+  const receiver = await ctx.start({ name: 'Mugs', brief: 'Count the mugs.' });
+  const thread = await ctx.readThread(receiver);
+
+  const send = async (name: string, text: string) => {
+    const sender = await ctx.start({ name, brief: 'Look into it.' });
+    const from = await ctx.readThread(sender);
+
+    await from.capability.actUnchecked('tasks.send', { to: receiver, text });
+
+    return sender;
+  };
+
+  const kettles = await send('Kettles', 'Two mugs chipped.');
+  const one = await ctx.countReads(() => ctx.readInbox(thread));
+  const ferns = await send('Ferns', 'One mug holds a fern.');
+  const paint = await send('Paint', 'One mug holds a brush.');
+
+  await ctx.act('tasks.message', { to: receiver, text: 'Count the blue one too.' });
+  await ctx.act('tasks.forget', { taskID: ferns });
+  await ctx.damageEvent('tasks.started', paint);
+
+  const four = await ctx.countReads(() => ctx.readInbox(thread));
+
+  invariant(four.result.kind === 'messages', 'the receiver still runs');
+
+  expect(
+    four.result.messages.map((message) => ({
+      sender: message.from === 'sender' ? message.sender : null,
+      text: message.text,
+      source: message.source,
+    })),
+  ).toStrictEqual([
+    {
+      sender: null,
+      text: 'Count the mugs.',
+      source: { type: 'tasks.task', id: receiver },
+    },
+    {
+      sender: 'the task "Kettles"',
+      text: 'Two mugs chipped.',
+      source: { type: 'tasks.task', id: kettles },
+    },
+    {
+      sender: `the task "${ferns}"`,
+      text: '(This message was forgotten.)',
+      source: { type: 'tasks.task', id: receiver },
+    },
+    {
+      sender: `the task "${paint}"`,
+      text: 'One mug holds a brush.',
+      source: { type: 'tasks.task', id: paint },
+    },
+    {
+      sender: 'the main thread',
+      text: 'Count the blue one too.',
+      source: { type: 'tasks.task', id: receiver },
+    },
+  ]);
+
+  expect(four.reads).toBe(one.reads);
 });
 
 test('it records nothing when the loop polls an empty pool', async () => {
