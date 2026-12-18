@@ -158,13 +158,15 @@ test("it leaves a private late result out of the owner's view of the thread", as
   });
 });
 
-test('it says so when no installed feature has the operation any more', async () => {
+test('it fences all of a late result whose operation has gone, since nothing says what it holds', async () => {
   const ctx = await setupTest();
   const posted = await ctx.post('garden.post', false);
 
   expect(posted.worded).toStrictEqual({
     kind: 'text',
     pictures: [],
-    text: "Your call to garden.post settled. This nixie no longer has that operation, so its result can't be shown.",
+    text: expect.stringMatching(
+      /^Your call to garden\.post settled:\n<tool-result source="untrusted" fence="(?<fence>[0-9a-f]{12})">\n\{"noteID":[^]*See you there[^]*\}\n<\/tool-result fence="\k<fence>">$/u,
+    ),
   });
 });

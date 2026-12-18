@@ -417,6 +417,42 @@ test('it asks whether a cut call happened, by name, once its tool has gone', asy
   });
 });
 
+test('it drops an approval given in a pause when the server is gone as nixie goes on', async () => {
+  const ctx = await startMcpHost();
+
+  await ctx.list([DIG]);
+
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
+
+  await assistant.actUnchecked('garden.dig', { bed: 'north' });
+
+  const owner = ctx.getOwner();
+
+  await owner.act('kernel.pause', {});
+
+  const approved = await ctx.answer('approve');
+
+  await owner.act('mcp.disconnect', { server: 'garden' });
+  await owner.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const [question] = await ctx.readQuestions('open');
+
+    expect([question?.operation, question?.choices.map((spec) => spec.choice)]).toStrictEqual([
+      'garden.dig',
+      ['reject'],
+    ]);
+  });
+
+  const rejected = await ctx.answer('reject');
+
+  expect({
+    approved: approved.kind === 'done' ? approved.value.kind : approved,
+    rejected: rejected.kind === 'done' ? rejected.value.kind : rejected,
+    calls: ctx.calls,
+  }).toStrictEqual({ approved: 'kept', rejected: 'answered', calls: [] });
+});
+
 test('it sends nothing for a call that still waited when its server was disconnected', async () => {
   const ctx = await startMcpHost();
 
