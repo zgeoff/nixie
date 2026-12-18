@@ -103,8 +103,7 @@ export async function writeEventRecord(
     return envelope;
   }
 
-  const shortID =
-    record.shortID === null ? await readSubjectShortID(tx, record.subject) : record.shortID;
+  const shortID = await readRecordShortID(tx, record);
 
   return openEnvelope(row, { references, attachments, shortID });
 }
@@ -226,11 +225,15 @@ function isStoredAsGiven(record: EventRecord): boolean {
   );
 }
 
-async function readSubjectShortID(
+async function readRecordShortID(
   tx: WriteTransaction,
-  subject: SubjectRef,
+  record: EventRecord,
 ): Promise<string | null> {
-  const shortIDs = await readShortIDs(tx, [subject]);
+  if (record.shortID !== null) {
+    return record.shortID;
+  }
 
-  return shortIDs.get(toSubjectKey(subject)) ?? null;
+  const shortIDs = await readShortIDs(tx, [record.subject]);
+
+  return shortIDs.get(toSubjectKey(record.subject)) ?? null;
 }

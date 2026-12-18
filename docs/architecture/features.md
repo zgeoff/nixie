@@ -63,8 +63,8 @@ field is optional.
 - Read a record's content from its sealed event with `tx.readPayload`. To read several records, pass
   all their event IDs to one `tx.readPayloads`, and never call `tx.readPayload` in a loop, for the
   reason in [the event log](./event-log.md#what-the-root-key-protects). To read the current versions
-  of several items of a versioned type, pass the items to one `readMany`. Call `read` on each of
-  them in a loop only when the loop stops early, so it opens no item past the one it stops at.
+  of several items of a versioned type, pass them all to the type's `readMany`. Call the type's
+  `read` in a loop only when the loop stops early, so it opens no item past the one it stops at.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. A forget of the subject also erases the results drawn from it.
