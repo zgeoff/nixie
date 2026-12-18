@@ -51,7 +51,6 @@ test.each<[AnswerResult, string]>([
       result: {
         kind: 'sent',
         actionID: 'a-1',
-        value: {},
         outcome: { kind: 'unknown', attempts: 3 },
       },
     },
@@ -60,7 +59,7 @@ test.each<[AnswerResult, string]>([
   [
     {
       kind: 'answered',
-      result: { kind: 'sending', actionID: 'a-1', sendID: 's-1', value: {} },
+      result: { kind: 'sending', actionID: 'a-1', sendID: 's-1' },
     },
     'Approved. nixie is sending it.',
   ],
