@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { createLettersFeature } from './test-utils/create-letters-feature.ts';
 import type { HostLetter } from './test-utils/create-letters-feature.ts';
@@ -8,7 +7,7 @@ import { createReaderFeature } from './test-utils/create-reader-feature.ts';
 import type { ReaderStep } from './test-utils/create-reader-feature.ts';
 import { createTextsFeature } from './test-utils/create-texts-feature.ts';
 import type { HeardText } from './test-utils/create-texts-feature.ts';
-import { wakes } from './wakes.ts';
+import { threads } from './threads.ts';
 
 interface LetterMatch {
   readonly sender?: string;
@@ -65,7 +64,7 @@ async function setupTest() {
       texts,
       reader,
       features: [letters.feature, texts.feature, reader.feature] as const,
-      services: [threading, wakes()],
+      services: [threading],
     };
   };
 

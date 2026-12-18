@@ -1,5 +1,5 @@
 import type { JsonValue, ReadTx } from '@heynixie/kernel';
-import type { WakeRule, WakesScope } from '../types.ts';
+import type { ThreadsScope, WakeRule } from '../types.ts';
 
 export interface LiveRule extends WakeRule<JsonValue> {
   readonly lastWakeAtMs: number | null;
@@ -7,11 +7,11 @@ export interface LiveRule extends WakeRule<JsonValue> {
 
 // The rules of one source that haven't run out, oldest first, with what each matches.
 export async function readLiveRules(
-  tx: ReadTx<WakesScope>,
+  tx: ReadTx<ThreadsScope>,
   source: string,
 ): Promise<readonly LiveRule[]> {
   const rows = await tx.db
-    .selectFrom('wakes_rules')
+    .selectFrom('threads_rules')
     .selectAll()
     .where('source', '=', source)
     .where((eb) => eb.or([eb('until_ms', 'is', null), eb('until_ms', '>', tx.nowMs)]))

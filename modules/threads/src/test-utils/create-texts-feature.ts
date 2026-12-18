@@ -1,6 +1,7 @@
 import { defineFeature, field } from '@heynixie/kernel';
-import { messageType, messages } from '@heynixie/threads';
 import { z } from 'zod';
+import { messages } from '../messages.ts';
+import { messageType } from '../messages/message-type.ts';
 import { wakeRules } from '../wake-rules.ts';
 
 export interface HeardText {

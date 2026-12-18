@@ -17,11 +17,8 @@ import type { Store } from '@heynixie/storage';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
 import type { ThreadsOperations } from '@heynixie/threads';
-import { buildDesk, buildYard } from '@heynixie/threads/test-utils';
-import type { DeskModel } from '@heynixie/threads/test-utils';
-import { wakes } from '@heynixie/wakes';
-import { createTextsFeature } from '@heynixie/wakes/test-utils';
-import type { HeardText } from '@heynixie/wakes/test-utils';
+import { buildDesk, buildYard, createTextsFeature } from '@heynixie/threads/test-utils';
+import type { DeskModel, HeardText } from '@heynixie/threads/test-utils';
 import { buildBellsFeature } from './build-bells-feature.ts';
 import { buildErrandsFeature } from './build-errands-feature.ts';
 
@@ -178,7 +175,6 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     keeping,
     vault,
     threading,
-    wakes(),
     sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
   ] as const;
 

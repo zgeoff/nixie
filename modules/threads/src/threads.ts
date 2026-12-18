@@ -3,7 +3,7 @@ import type { Feature, InstalledUse, Outbox, Service, Worker } from '@heynixie/k
 import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
-import { THREADS_SERVICE } from './constants.ts';
+import { RULE_KINDS, RULE_SUBJECT_TYPE, THREADS_SERVICE } from './constants.ts';
 import { makeCollectFileIDs } from './messages/make-collect-file-ids.ts';
 import { OWN_TYPES } from './messages/own-types.ts';
 import { writeDelivery } from './messages/write-delivery.ts';
@@ -27,6 +27,10 @@ import { runStep } from './steps/run-step.ts';
 import type { RunningStep } from './steps/run-step.ts';
 import { writeTaken } from './steps/write-taken.ts';
 import type { AnyMessageType, GiveFiles, ThreadsScope, ThreadsTables } from './types.ts';
+import { readLiveRules } from './wakes/read-live-rules.ts';
+import { WAKE_RULES_PROJECTION } from './wakes/wake-rules-projection.ts';
+import { writeRuleSet } from './wakes/write-rule-set.ts';
+import { writeWakes } from './wakes/write-wakes.ts';
 
 export interface ThreadsOptions {
   // The actor every thread acts as.
@@ -72,7 +76,11 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
-    subjects: { thread: { shortIDPrefix: 'h' }, message: { shortIDPrefix: 'm' } },
+    subjects: {
+      thread: { shortIDPrefix: 'h' },
+      message: { shortIDPrefix: 'm' },
+      rule: { shortIDPrefix: 'z' },
+    },
     migrations: THREADS_MIGRATIONS,
     uses: record === null ? {} : { record },
   });
@@ -95,6 +103,25 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   // An ended run's step hears at once, once the end has committed.
   const ports: ThreadsPorts = {
+    wakeRules: {
+      set: kit.port(writeRuleSet),
+      cancel: kit.port(async (tx, source: string, ruleID: string) => {
+        const live = await readLiveRules(tx, source);
+
+        if (!live.some((rule) => rule.ruleID === ruleID)) {
+          return false;
+        }
+
+        await tx.append({
+          kind: RULE_KINDS.cancelled,
+          subject: { type: RULE_SUBJECT_TYPE, id: ruleID },
+        });
+
+        return true;
+      }),
+      readRules: kit.readPort(readLiveRules),
+      resolveWakes: kit.port(writeWakes),
+    },
     deliver: kit.port((tx, request) => writeDelivery(tx, deliveryRules, request)),
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
@@ -188,7 +215,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
       ...buildPauseOperations(),
       ...(record === null ? {} : { 'threads.read': kit.operation(buildReadRecord(record)) }),
     },
-    projections: [kit.projection(THREADS_PROJECTION)],
+    projections: [kit.projection(THREADS_PROJECTION), kit.projection(WAKE_RULES_PROJECTION)],
   });
 
   return {

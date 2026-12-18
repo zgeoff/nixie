@@ -127,7 +127,6 @@
         "@heynixie/tasks": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
-        "@heynixie/wakes": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/contract": "catalog:",
         "@orpc/server": "catalog:",
@@ -737,20 +736,6 @@
         "@heynixie/storage": "workspace:*",
       },
     },
-    "modules/wakes": {
-      "name": "@heynixie/wakes",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/kernel": "workspace:*",
-        "@heynixie/threads": "workspace:*",
-        "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
-      },
-    },
   },
   "catalog": {
     "@earendil-works/pi-ai": "1.8.0",
@@ -1027,8 +1012,6 @@
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
-
-    "@heynixie/wakes": ["@heynixie/wakes@workspace:modules/wakes"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 

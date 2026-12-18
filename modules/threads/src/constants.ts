@@ -3,6 +3,7 @@ export const THREADS_SERVICE = 'threads';
 // The subject of a thread, which is in the cause of each action the thread makes.
 export const THREAD_SUBJECT_TYPE = 'threads.thread';
 export const MESSAGE_SUBJECT_TYPE = 'threads.message';
+export const RULE_SUBJECT_TYPE = 'threads.rule';
 
 export const THREAD_KINDS = {
   opened: 'threads.opened',
@@ -14,4 +15,10 @@ export const THREAD_KINDS = {
   taken: 'threads.taken',
   dropped: 'threads.dropped',
   stepEnded: 'threads.step-ended',
+} as const;
+
+export const RULE_KINDS = {
+  set: 'threads.rule-set',
+  cancelled: 'threads.rule-cancelled',
+  woke: 'threads.rule-woke',
 } as const;

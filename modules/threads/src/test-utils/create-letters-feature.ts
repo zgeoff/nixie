@@ -1,8 +1,9 @@
 import { defineFeature, done, field } from '@heynixie/kernel';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
-import { messageType, messages } from '@heynixie/threads';
 import { sql } from 'kysely';
 import { z } from 'zod';
+import { messages } from '../messages.ts';
+import { messageType } from '../messages/message-type.ts';
 import { wakeRules } from '../wake-rules.ts';
 
 export interface HostLetter {
@@ -34,7 +35,7 @@ interface LettersScope {
   readonly subjects: 'letters.letter' | 'letters.source';
 }
 
-const ruleID = field.id('wakes.rule');
+const ruleID = field.id('threads.rule');
 
 const arrivedLetter = z.object({
   letter: field.id('letters.letter'),

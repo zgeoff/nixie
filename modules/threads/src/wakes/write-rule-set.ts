@@ -1,19 +1,16 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
-import type { ThreadView } from '@heynixie/threads';
-import { RULE_SUBJECT_TYPE, WAKE_KINDS } from '../constants.ts';
-import type { NewWakeRule, SetWakeRule, WakesScope } from '../types.ts';
+import { RULE_KINDS, RULE_SUBJECT_TYPE } from '../constants.ts';
+import { readThreadRow } from '../state/read-thread-row.ts';
+import type { NewWakeRule, SetWakeRule, ThreadsScope } from '../types.ts';
 import { readLiveRules } from './read-live-rules.ts';
-
-export type ReadThread = (tx: WriteTx<WakesScope>, threadID: string) => Promise<ThreadView | null>;
 
 // Sets a rule, or gives the same rule its new times.
 export async function writeRuleSet(
-  tx: WriteTx<WakesScope>,
-  readThread: ReadThread,
+  tx: WriteTx<ThreadsScope>,
   source: string,
   rule: NewWakeRule<JsonValue>,
 ): Promise<SetWakeRule> {
-  const thread = await readThread(tx, rule.threadID);
+  const thread = await readThreadRow(tx, rule.threadID);
 
   if (thread === null || thread.state === 'ended') {
     return { kind: 'no-thread' };
@@ -33,7 +30,7 @@ export async function writeRuleSet(
       : ({ type: RULE_SUBJECT_TYPE, id: same.ruleID } as const);
 
   await tx.append({
-    kind: WAKE_KINDS.set,
+    kind: RULE_KINDS.set,
     subject,
     clear: {
       source,

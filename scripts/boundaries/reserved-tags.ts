@@ -14,5 +14,4 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'modules/storage': 'core',
   'modules/threads': 'core',
   'modules/versions': 'core',
-  'modules/wakes': 'core',
 };

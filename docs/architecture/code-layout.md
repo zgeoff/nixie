@@ -35,7 +35,6 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations   | `./test-utils`                 |
 | `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                       | `./test-utils`                 |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history               | `./import`                     |
-| `modules/wakes`             | core         | the user's wake rules, which say whether news from outside wakes a thread, and when                                  | `./test-utils`                 |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                 | `./import`, `./test-utils`     |
 | `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                    |                                |
 | `modules/devices`           | feature      | enrolled devices and their sessions                                                                                  |                                |

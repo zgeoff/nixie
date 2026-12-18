@@ -1,11 +1,12 @@
 import { field, useKey } from '@heynixie/kernel';
 import { z } from 'zod';
 import { attachKey } from './attach-key.ts';
-import type { Attachable, WakesPorts } from './attach-key.ts';
-import { WAKES_SERVICE } from './constants.ts';
+import type { Attachable } from './attach-key.ts';
+import { THREADS_SERVICE } from './constants.ts';
+import { createAttachment } from './create-attachment.ts';
 import type { WakeRules } from './types.ts';
 
-const RULE_ID = field.id('wakes.rule');
+const RULE_ID = field.id('threads.rule');
 
 interface WakeRulesOptions<Match> {
   readonly match: z.ZodType<Match>;
@@ -16,7 +17,7 @@ interface Installed {
 }
 
 interface WakeRulesUse extends Attachable {
-  readonly service: typeof WAKES_SERVICE;
+  readonly service: typeof THREADS_SERVICE;
   readonly [useKey]: { readonly bind: (binding: Installed) => () => void };
 }
 
@@ -24,23 +25,15 @@ interface WakeRulesUse extends Attachable {
 export function wakeRules<Match>(
   options: WakeRulesOptions<Match>,
 ): WakeRules<Match> & WakeRulesUse {
-  const installed: { source: string | null; ports: WakesPorts | null } = {
-    source: null,
-    ports: null,
-  };
+  const attachment = createAttachment<Installed>();
 
-  const read = () => {
-    if (installed.source === null || installed.ports === null) {
-      throw new Error(
-        "these wake rules are not installed: list them in the feature's uses, and turn on wakes() in the plan",
-      );
-    }
-
-    return { source: installed.source, ports: installed.ports };
-  };
+  const read = () => ({
+    source: attachment.readBinding().feature,
+    ports: attachment.readPorts().wakeRules,
+  });
 
   return {
-    service: WAKES_SERVICE,
+    service: THREADS_SERVICE,
     set: (wired, rule) => {
       const use = read();
       const match = z.json().parse(options.match.parse(rule.match));
@@ -80,21 +73,7 @@ export function wakeRules<Match>(
         ruleIDs: wake.ruleIDs.map((ruleID) => RULE_ID.parse(ruleID)),
       }));
     },
-    [useKey]: {
-      bind: (binding) => {
-        installed.source = binding.feature;
-
-        return () => {
-          installed.source = null;
-        };
-      },
-    },
-    [attachKey]: (ports) => {
-      installed.ports = ports;
-
-      return () => {
-        installed.ports = null;
-      };
-    },
+    [useKey]: { bind: attachment.bind },
+    [attachKey]: { attach: attachment.attach, types: {} },
   };
 }

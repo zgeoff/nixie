@@ -3,6 +3,7 @@ import type {
   ActionResult,
   AnyScope,
   Scope,
+  SubjectID,
   SubjectRef,
   UntypedCapability,
   UseLimit,
@@ -286,9 +287,79 @@ export type MakeCapability = (
 ) => UntypedCapability;
 
 // ---------------------------------------------------------------------------------------------
+// Wake rules: whether news from outside wakes a thread, and when.
+
+// Match is what a rule of one source can ask for, such as a sender. The source declares it.
+export interface NewWakeRule<Match> {
+  readonly match: Match;
+
+  // The thread to wake, as the action's cause names it, or another the user named.
+  readonly threadID: string;
+
+  // Counts the news from this time, such as when a mail was sent whose answer the rule waits for.
+  readonly sinceMs: number;
+
+  // null: until it is cancelled or its thread ends.
+  readonly untilMs: number | null;
+
+  // At most one wake in this time. News that comes sooner waits for it, together.
+  readonly windowMs: number;
+}
+
+// replaced: a live rule of the source with the same match and thread took the new times, and keeps
+// its ID.
+export type SetWakeRule =
+  | { readonly kind: 'set' | 'replaced'; readonly ruleID: string }
+  | { readonly kind: 'no-thread' };
+
+export interface WakeRule<Match> extends NewWakeRule<Match> {
+  readonly ruleID: string;
+}
+
+export interface News<Match> {
+  readonly atMs: number;
+
+  // Whether a rule's match fits. Only the source knows what its news says.
+  readonly fits: (match: Match) => boolean;
+}
+
+// One thread that the news is for: give wake to deliver, with the rules to name in the message.
+export interface Wake {
+  readonly threadID: string;
+  readonly ruleIDs: readonly SubjectID<'threads.rule'>[];
+  readonly wake: { readonly atMs: number };
+}
+
+export interface WakeRules<Match> {
+  readonly set: (wired: WiredTx, rule: NewWakeRule<Match>) => Promise<SetWakeRule>;
+
+  // false when the source has no such live rule.
+  readonly cancel: (wired: WiredTx, ruleID: string) => Promise<boolean>;
+  readonly readRules: (wired: WiredRead) => Promise<readonly WakeRule<Match>[]>;
+
+  // The threads this news is for, in the transaction that keeps the news and delivers it.
+  readonly resolveWakes: (wired: WiredTx, news: News<Match>) => Promise<readonly Wake[]>;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Tables.
 
 export interface ThreadsTables {
+  threads_rules: {
+    rule_id: string;
+
+    // The event that holds what the rule matches.
+    event_id: string;
+    source: string;
+    thread_id: string;
+    since_ms: number;
+    until_ms: number | null;
+    window_ms: number;
+
+    // The rule's last wake, which may still be to come.
+    last_wake_at_ms: number | null;
+  };
+
   threads_threads: {
     thread_id: string;
     feature: string;
@@ -363,5 +434,5 @@ export interface ThreadsTables {
 export interface ThreadsScope {
   readonly name: 'threads';
   readonly tables: ThreadsTables;
-  readonly subjects: 'threads.thread' | 'threads.message';
+  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.rule';
 }

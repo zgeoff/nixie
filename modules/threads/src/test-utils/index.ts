@@ -9,3 +9,4 @@ export {
 } from './build-desk.ts';
 
 export { buildYard, type YardOutside } from './build-yard.ts';
+export { type HeardText, createTextsFeature } from './create-texts-feature.ts';

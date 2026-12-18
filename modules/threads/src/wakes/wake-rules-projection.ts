@@ -1,7 +1,8 @@
 import type { Projection } from '@heynixie/kernel';
 import { z } from 'zod';
-import { WAKE_KINDS } from '../constants.ts';
-import type { WakesTables } from '../types.ts';
+import { RULE_KINDS, THREAD_KINDS } from '../constants.ts';
+import { THREAD_SCHEMAS } from '../state/thread-schemas.ts';
+import type { ThreadsTables } from '../types.ts';
 
 const setSchema = z.object({
   source: z.string(),
@@ -14,25 +15,34 @@ const setSchema = z.object({
 const wokeSchema = z.object({ atMs: z.int() });
 
 // The live rules. What a rule matches stays sealed in its event, because it can hold an address.
-export const WAKES_PROJECTION: Projection<WakesTables> = {
+export const WAKE_RULES_PROJECTION: Projection<ThreadsTables> = {
   name: 'wake-rules',
   version: '1',
-  kinds: Object.values(WAKE_KINDS),
+  kinds: [...Object.values(RULE_KINDS), THREAD_KINDS.runEnded],
   reset: async (db) => {
-    await db.deleteFrom('wakes_rules').execute();
+    await db.deleteFrom('threads_rules').execute();
   },
   apply: async (db, event) => {
-    const ruleID = event.subject.id;
-
-    if (event.kind === WAKE_KINDS.ended) {
-      await db.deleteFrom('wakes_rules').where('rule_id', '=', ruleID).execute();
+    // A rule ends with its thread.
+    if (event.kind === THREAD_KINDS.runEnded) {
+      if (THREAD_SCHEMAS.runEnded.parse(event.clear).state === 'ended') {
+        await db.deleteFrom('threads_rules').where('thread_id', '=', event.subject.id).execute();
+      }
 
       return;
     }
 
-    if (event.kind === WAKE_KINDS.woke) {
+    const ruleID = event.subject.id;
+
+    if (event.kind === RULE_KINDS.cancelled) {
+      await db.deleteFrom('threads_rules').where('rule_id', '=', ruleID).execute();
+
+      return;
+    }
+
+    if (event.kind === RULE_KINDS.woke) {
       await db
-        .updateTable('wakes_rules')
+        .updateTable('threads_rules')
         .set({ last_wake_at_ms: wokeSchema.parse(event.clear).atMs })
         .where('rule_id', '=', ruleID)
         .execute();
@@ -52,12 +62,12 @@ export const WAKES_PROJECTION: Projection<WakesTables> = {
     };
 
     await db
-      .insertInto('wakes_rules')
+      .insertInto('threads_rules')
       .values({ rule_id: ruleID, ...row, last_wake_at_ms: null })
       .onConflict((conflict) => conflict.column('rule_id').doUpdateSet(row))
       .execute();
   },
   forget: async (db, event) => {
-    await db.deleteFrom('wakes_rules').where('event_id', '=', event.eventID).execute();
+    await db.deleteFrom('threads_rules').where('event_id', '=', event.eventID).execute();
   },
 };

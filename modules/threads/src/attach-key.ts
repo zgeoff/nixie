@@ -1,14 +1,19 @@
-import type { InstalledUse, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { InstalledUse, JsonValue, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { DeliveryRequest } from './messages/write-delivery.ts';
 import type {
   Delivered,
   MessageTypes,
   NewRun,
   NewThread,
+  NewWakeRule,
+  News,
+  SetWakeRule,
   ThreadReach,
   ThreadState,
   ThreadView,
 } from './types.ts';
+import type { PickedWake } from './wakes/pick-wakes.ts';
+import type { LiveRule } from './wakes/read-live-rules.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.threads.attach');
@@ -19,7 +24,24 @@ export interface ThreadOwner {
   readonly kind: string;
 }
 
+// What a source of news does with its own rules.
+export interface RulePorts {
+  readonly set: (
+    wired: WiredTx,
+    source: string,
+    rule: NewWakeRule<JsonValue>,
+  ) => Promise<SetWakeRule>;
+  readonly cancel: (wired: WiredTx, source: string, ruleID: string) => Promise<boolean>;
+  readonly readRules: (wired: WiredRead, source: string) => Promise<readonly LiveRule[]>;
+  readonly resolveWakes: (
+    wired: WiredTx,
+    source: string,
+    news: News<JsonValue>,
+  ) => Promise<readonly PickedWake[]>;
+}
+
 export interface ThreadsPorts {
+  readonly wakeRules: RulePorts;
   readonly deliver: (wired: WiredTx, request: DeliveryRequest) => Promise<Delivered>;
   readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
   readonly open: (wired: WiredTx, owner: ThreadOwner, thread: NewThread) => Promise<void>;
@@ -51,7 +73,7 @@ export function readAttachable(installed: InstalledUse): Attachable {
 
   if (!isAttachable(use)) {
     throw new TypeError(
-      `${installed.feature} lists a threads use that messages() or runner() did not build`,
+      `${installed.feature} lists a threads use that messages(), runner() or wakeRules() did not build`,
     );
   }
 

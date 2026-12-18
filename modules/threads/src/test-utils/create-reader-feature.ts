@@ -1,7 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { Scope } from '@heynixie/kernel';
-import { runner } from '@heynixie/threads';
-import type { Message, Step } from '@heynixie/threads';
+import { runner } from '../runner.ts';
+import type { Message, Step } from '../types.ts';
 import { letterArrived } from './create-letters-feature.ts';
 import { textArrived } from './create-texts-feature.ts';
 

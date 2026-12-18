@@ -42,7 +42,6 @@
     "@heynixie/tasks": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "@heynixie/time": "workspace:*",
-    "@heynixie/wakes": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/server": "catalog:",
