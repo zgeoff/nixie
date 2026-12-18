@@ -39,7 +39,6 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
   const surface = run.runtime.toolsFor?.(`${turnID}/${call.id}`) ?? run.surface;
-  const gates = run.runtime.gates ?? [];
 
   const outcome = await surface.use({
     threadID,
@@ -47,7 +46,6 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     name: call.name,
     input,
     ...collectSeenResults(run.records),
-    ...(gates.length === 0 ? {} : { gates }),
     signal: run.ctx.signal,
   });
 

@@ -13,7 +13,6 @@ import type {
   UntypedCapability,
   WiredReadPort,
 } from '@heynixie/kernel';
-import type { ThreadSetUp } from '@heynixie/model-loop';
 import type { buildForgetMessage } from './operations/build-forget-message.ts';
 import type { buildPostMessage } from './operations/build-post-message.ts';
 import type { buildReadMessages } from './operations/build-read-messages.ts';
@@ -97,8 +96,8 @@ export interface Conversation {
 
 // The conversation as a model runs it on the threads service.
 export interface ConversationRunning {
-  // What the model runs with now, as for any model thread.
-  readonly setUp: () => Promise<ThreadSetUp>;
+  readonly system: () => Promise<string>;
+  readonly idleWake?: IdleWake;
 
   // The element each sender's words reach the model in. A sender missing here shows as a message.
   readonly messageTypes?: Readonly<Record<string, string>>;

@@ -7,7 +7,7 @@ import { AGENT_SERVICE } from './constants.ts';
 import { createAttachment } from './create-attachment.ts';
 import type { ModelThreads, ModelThreadsOptions } from './types.ts';
 
-// Runs the threads of one kind on a model. The runner is the feature's own, so each step commits in
+// Runs the feature's threads on a model. The runner is the feature's own, so each step commits in
 // the feature's transaction, and the loop keeps its transcript inside that one.
 export function modelThreads<S extends Scope>(
   options: ModelThreadsOptions<S>,
@@ -15,11 +15,9 @@ export function modelThreads<S extends Scope>(
   const attachment = createAttachment<UseBinding<S>>();
 
   const running = runner<S>({
-    kind: options.kind,
     slots: options.slots,
-    ...(options.woken === undefined ? {} : { woken: options.woken }),
     step: (step) =>
-      attachment.readPorts().runTurns(step, { hooks: options, binding: attachment.readBinding() }),
+      attachment.readPorts().runTurns(step, { options, binding: attachment.readBinding() }),
   });
 
   return {
@@ -27,7 +25,6 @@ export function modelThreads<S extends Scope>(
     service: AGENT_SERVICE,
     runsOn: running,
     eraseTranscript: (wired, threadID) => attachment.readPorts().eraseTranscript(wired, threadID),
-    readIdleSinceMs: (wired, threadID) => attachment.readPorts().readIdleSinceMs(wired, threadID),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach },
   };

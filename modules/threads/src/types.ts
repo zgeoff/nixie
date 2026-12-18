@@ -211,10 +211,7 @@ export type StepTx<S extends Scope> = WriteTx<S> & {
 };
 
 export interface RunnerOptions<S extends Scope> {
-  // The thread's column in the capabilities table: the most that any thread of this kind may do.
-  readonly kind: string;
-
-  // How many threads of this kind run at once.
+  // How many of the feature's threads run at once.
   readonly slots: number;
 
   // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.

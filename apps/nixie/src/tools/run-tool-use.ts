@@ -1,12 +1,4 @@
-import type {
-  GateDecision,
-  GateQuery,
-  InstructionGate,
-  OfferedTool,
-  ToolHolder,
-  ToolOutcome,
-  ToolUse,
-} from '@heynixie/agent';
+import type { GateDecision, OfferedTool, ToolHolder, ToolOutcome, ToolUse } from '@heynixie/agent';
 import type { ActionResult } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { readSurfaceTools } from './listing/read-surface-tools.ts';
@@ -62,17 +54,19 @@ export async function runToolUse(
 
   const listing = tool.listing;
 
-  const decision = await askGates(
-    [...(options.gate === null ? [] : [options.gate]), ...(use.gates ?? [])],
-    {
-      threadID: use.threadID,
-      operation: listing.operation,
-      name: use.name,
-      seen: use.seen,
-      seenMarks: use.seenMarks,
-    },
-    use.signal,
-  );
+  const decision: GateDecision =
+    options.gate === null
+      ? { kind: 'run' }
+      : await options.gate(
+          {
+            threadID: use.threadID,
+            operation: listing.operation,
+            name: use.name,
+            seen: use.seen,
+            seenMarks: use.seenMarks,
+          },
+          use.signal,
+        );
 
   if (decision.kind === 'stop') {
     return {
@@ -104,23 +98,6 @@ export async function runToolUse(
   const shown = tool.offered === null ? listing : { ...listing, input: tool.offered.inputSchema };
 
   return resolveToolOutcome(shown, pickShownIssues(tool.offered, result), options, use.threadID);
-}
-
-// The first gate that stops the use answers for all of them.
-async function askGates(
-  gates: readonly InstructionGate[],
-  query: GateQuery,
-  signal: AbortSignal,
-): Promise<GateDecision> {
-  for (const gate of gates) {
-    const decision = await gate(query, signal);
-
-    if (decision.kind === 'stop') {
-      return decision;
-    }
-  }
-
-  return { kind: 'run' };
 }
 
 // The operation's input from the model's arguments: those the tool fixes win.

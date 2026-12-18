@@ -98,7 +98,6 @@ export function buildDesk(options: DeskOptions) {
     uses: {
       threads: messages({ note }),
       work: runner<DeskScope>({
-        kind: 'desk',
         slots: options.slots ?? 1,
         ...(options.woken === undefined ? {} : { woken: options.woken }),
         step: (step) => runDeskStep(step),

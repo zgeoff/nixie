@@ -30,9 +30,8 @@ export function buildTaskUses(options: TasksOptions, turns: LiveTurns) {
   };
 
   const work = modelThreads<TasksScope>({
-    kind: 'tasks',
     slots: options.slots ?? DEFAULT_SLOTS,
-    setUp: async (tx, threadID) => {
+    system: async (tx, threadID) => {
       const taskID = threadID.slice(THREAD_PREFIX.length);
 
       const row = await readTaskRow(tx, taskID);
@@ -42,14 +41,13 @@ export function buildTaskUses(options: TasksOptions, turns: LiveTurns) {
       const name = row === null ? null : await readEventText(tx, row.started_event_id, 'name');
       const brief = row === null ? null : await readEventText(tx, row.started_event_id, 'brief');
 
-      return {
-        system:
-          options.system?.({
-            name: name ?? taskID,
-            brief: brief ?? '',
-            restsBetweenRuns: row !== null && row.job_id !== null,
-          }) ?? '',
-      };
+      return (
+        options.system?.({
+          name: name ?? taskID,
+          brief: brief ?? '',
+          restsBetweenRuns: row !== null && row.job_id !== null,
+        }) ?? ''
+      );
     },
     replied: (tx, reply) => readHooks().replied(tx, reply),
     turnEnded: (tx, end) => readHooks().turnEnded(tx, end),

@@ -340,9 +340,6 @@ export interface ToolUse {
   readonly seen: readonly SubjectRef[];
   readonly seenMarks: readonly string[];
 
-  // The gates that features added, asked after the surface's own.
-  readonly gates?: readonly InstructionGate[];
-
   // As the tool list the model answered had it. Left out, every tool is loaded.
   readonly listing?: ToolListing;
   readonly signal: AbortSignal;

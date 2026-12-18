@@ -293,7 +293,7 @@ function findUsesIssue(
     const use: object = installed.use;
 
     if (isRunnable(use)) {
-      const kind = use[runnerKey].options.kind;
+      const kind = installed.feature;
 
       if (operationsFor(kind).length === 0) {
         return `${installed.feature} runs threads of the kind ${kind}, which no row of the capabilities table names`;

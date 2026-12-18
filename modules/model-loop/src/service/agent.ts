@@ -5,7 +5,7 @@ import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
-import type { LoopModel, LoopOperations, LoopSettings, WriteUpdate } from '../types.ts';
+import type { LoopModel, LoopOperations, WriteUpdate } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
@@ -21,24 +21,15 @@ export interface AgentSurface {
   readonly wordMessage: (message: Message, threadID: string) => Promise<ThreadMessage>;
 }
 
-export interface ModelAsked {
-  readonly threadID: string;
-
-  // The name the thread chose, or null for its own feature's default.
-  readonly model: string | null;
-  readonly feature: string;
-}
-
 export interface AgentOptions {
-  // Finds the model now. null leaves the turn waiting, such as until the user sets one up.
-  readonly models: (asked: ModelAsked) => Promise<LoopModel | null>;
+  // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until the user sets one up.
+  readonly models: (feature: string) => Promise<LoopModel | null>;
   readonly surface: AgentSurface;
 
-  // Context that no feature gives through contextSource yet.
-  readonly context?: readonly ContextSource[];
+  // Words for the start of a turn, such as the memories that match what was asked.
+  readonly context: readonly ContextSource[];
   readonly timeZone: string;
   readonly ownerName: string;
-  readonly settings?: Partial<LoopSettings>;
   readonly onUpdate?: WriteUpdate;
 }
 
@@ -67,19 +58,11 @@ export function agent(options: AgentOptions): AgentService {
         return isAttachable(use) ? [use[attachKey]] : [];
       });
 
-      const sources: readonly ContextSource[] = [
-        ...(options.context ?? []),
-        ...attached.flatMap((use) => (use.context === undefined ? [] : [use.context])),
-      ];
-
-      const gates = attached.flatMap((use) => (use.gate === undefined ? [] : [use.gate]));
-
       const runtime: Omit<LoopRuntime, 'modelFor' | 'tools'> = {
         system: '',
-        context: sources,
-        gates,
+        context: options.context,
         onUpdate: options.onUpdate ?? (() => {}),
-        settings: { ...DEFAULT_LOOP_SETTINGS, ...options.settings },
+        settings: DEFAULT_LOOP_SETTINGS,
         timeZone: options.timeZone,
         ownerName: options.ownerName,
         active,
@@ -89,12 +72,10 @@ export function agent(options: AgentOptions): AgentService {
         context.read((tx) => work(tx.wired));
 
       const ports: AgentPorts = {
-        read,
         eraseTranscript: loop.runtime.eraseTranscript,
-        readIdleSinceMs: loop.runtime.readIdleSinceMs,
         runTurns: async (step, runs) => {
-          const setUp = await read((wired) =>
-            runs.hooks.setUp(runs.binding.enterRead(wired), step.thread.id),
+          const system = await read((wired) =>
+            runs.options.system(runs.binding.enterRead(wired), step.thread.id),
           );
 
           const ended = await runThreadWork(
@@ -111,15 +92,10 @@ export function agent(options: AgentOptions): AgentService {
               ...runtime,
               tools: options.surface.tools,
               toolsFor: (useKey) => options.surface.tools(holdTools(step, useKey)),
-              modelFor: () =>
-                options.models({
-                  threadID: step.thread.id,
-                  model: setUp.model ?? null,
-                  feature: runs.binding.feature,
-                }),
+              modelFor: () => options.models(runs.binding.feature),
             },
-            buildStepThread(step, runs.hooks, {
-              setUp,
+            buildStepThread(step, runs.options, {
+              system,
               wordMessage: options.surface.wordMessage,
             }),
           );

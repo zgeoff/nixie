@@ -1,4 +1,4 @@
-import type { ContextSource, ModelProvider, Thread } from '@heynixie/agent';
+import type { ContextSource, IdleWake, ModelProvider, Thread } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
@@ -14,7 +14,7 @@ import type {
 import { MEMORY_ASSISTANT_REACH, makeMemoryContext, memory } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
 import { agent, formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { ThreadSetUp, WriteUpdate } from '@heynixie/model-loop';
+import type { WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { skills } from '@heynixie/skills';
@@ -157,6 +157,10 @@ export const TASK_ONLY_OPERATIONS = ['tasks.send'] as const;
 // The sender name a late notice carries in the conversation.
 const NOTICE_SENDER = 'notices';
 
+// v1's words under the conversation's prompt while the idle clock is on, so the model knows why a
+// bare time reaches it.
+const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
+
 // The assistant half of the standard distribution: the conversation and each task as the loop's
 // threads, their tools, one scheduler for reminders and jobs, and the outbox for late results. The
 // capabilities and the short IDs arrive at bind, once the host exists.
@@ -169,6 +173,15 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   );
 
   const isPolled = options.isPolled === true;
+  const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
+  const instructing = instructions();
+  const idleWake = buildIdleWake(options);
+
+  const renderConversation = () => {
+    const system = instructing.renderSession({ owner: { name: ownerName }, places });
+
+    return idleWake === undefined ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
+  };
 
   const inbox = conversation({
     threadOnlySenders: [NOTICE_SENDER],
@@ -177,16 +190,14 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       ? {}
       : {
           running: {
-            setUp: () => Promise.resolve(buildConversationSetUp(options, renderSystem)),
+            system: () => Promise.resolve(renderConversation()),
+            ...(idleWake === undefined ? {} : { idleWake }),
             messageTypes: MESSAGE_TYPES,
             ownerOnlySenders: OWNER_ONLY_SENDERS,
           },
         }),
   });
 
-  const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
-  const instructing = instructions();
-  const renderSystem = () => instructing.renderSession({ owner: { name: ownerName }, places });
   let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
 
   const reminding = buildNixieReminders({
@@ -306,8 +317,8 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   const buildThreading = () => ({
     agent: agent({
       ...reading,
-      models: (asked) => {
-        const role = asked.feature === 'tasks' ? 'task' : 'conversation';
+      models: (feature) => {
+        const role = feature === 'tasks' ? 'task' : 'conversation';
 
         return readModel(role);
       },
@@ -336,7 +347,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
             return readModel(role);
           },
-          threads: [buildAssistantThread(inbox, capability, options, renderSystem)],
+          threads: [buildAssistantThread(inbox, capability, options, renderConversation)],
           pools: [tasked.pool],
           tools: makeToolSurface(surfaceOptions),
           system: '',
@@ -397,29 +408,15 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   };
 }
 
-// v1's words under the conversation's prompt while the idle clock is on, so the model knows why a
-// bare time reaches it.
-const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
-
-// What the conversation runs with: v1's patience, its own prompt and the idle clock.
-function buildConversationSetUp(
+// Passes the time to the conversation once nothing else has woken it for a while.
+function buildIdleWake(
   options: Pick<NixieAssistantOptions, 'wakeAfterMs' | 'zone'>,
-  renderSystem: () => string,
-): ThreadSetUp {
+): IdleWake | undefined {
   const wakeAfterMs = options.wakeAfterMs;
-  const patience = { hasHeadsUp: true, keepsRetrying: true, requestLimit: null } as const;
 
   return wakeAfterMs === null
-    ? { ...patience, system: renderSystem() }
-    : {
-        ...patience,
-        system: `${renderSystem()}\n\n${IDLE_WAKE_SENTENCE}`,
-        canEndSilently: true,
-        idleWake: {
-          afterMs: wakeAfterMs,
-          renderText: (nowMs) => formatClockText(nowMs, options.zone()),
-        },
-      };
+    ? undefined
+    : { afterMs: wakeAfterMs, renderText: (nowMs) => formatClockText(nowMs, options.zone()) };
 }
 
 function readBinding(binding: AssistantBinding | null): AssistantBinding {
@@ -432,20 +429,13 @@ function buildAssistantThread(
   inbox: ReturnType<typeof conversation>,
   capability: UntypedCapability,
   options: NixieAssistantOptions,
-  renderSystem: () => string,
+  renderConversation: () => string,
 ): Thread {
-  const wakeAfterMs = options.wakeAfterMs;
+  const idleWake = buildIdleWake(options);
 
   const built = buildNixieConversation(inbox, capability, {
-    canEndSilently: wakeAfterMs !== null,
-    ...(wakeAfterMs === null
-      ? {}
-      : {
-          idleWake: {
-            afterMs: wakeAfterMs,
-            renderText: (nowMs: number) => formatClockText(nowMs, options.zone()),
-          },
-        }),
+    canEndSilently: idleWake !== undefined,
+    ...(idleWake === undefined ? {} : { idleWake }),
   });
 
   return {
@@ -457,7 +447,7 @@ function buildAssistantThread(
     keepsRetrying: true,
     requestLimit: null,
     get system() {
-      return wakeAfterMs === null ? renderSystem() : `${renderSystem()}\n\n${IDLE_WAKE_SENTENCE}`;
+      return renderConversation();
     },
   };
 }

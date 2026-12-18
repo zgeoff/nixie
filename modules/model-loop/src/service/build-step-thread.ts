@@ -2,20 +2,19 @@ import type { RequestVerdict, Thread, ThreadMessage } from '@heynixie/agent';
 import type { Scope } from '@heynixie/kernel';
 import type { Message, Step } from '@heynixie/threads';
 import { holdTools } from './hold-tools.ts';
-import type { ThreadHooks, ThreadSetUp } from './types.ts';
+import type { ModelThreadsOptions } from './types.ts';
 
 export interface StepThreadParts {
-  readonly setUp: ThreadSetUp;
+  readonly system: string;
   readonly wordMessage: (message: Message, threadID: string) => Promise<ThreadMessage>;
 }
 
 // One thread of the threads service, as the loop reads and answers it.
 export function buildStepThread<S extends Scope>(
   step: Step<S>,
-  hooks: ThreadHooks<S>,
+  options: ModelThreadsOptions<S>,
   parts: StepThreadParts,
 ): Thread {
-  const { model: _, ...setUp } = parts.setUp;
   const threadID = step.thread.id;
   const run = step.thread.run;
 
@@ -24,15 +23,22 @@ export function buildStepThread<S extends Scope>(
   const word = (messages: readonly Message[]) =>
     Promise.all(messages.map((message) => parts.wordMessage(message, threadID)));
 
-  const turnEnded = hooks.turnEnded;
-  const requestEnded = hooks.requestEnded;
+  const idleWake = options.idleWake;
+  const turnEnded = options.turnEnded;
+  const requestEnded = options.requestEnded;
 
   return {
-    ...setUp,
+    system: parts.system,
+
+    // Work with a run ends by itself and has a limit. A thread without one is there for good, so it
+    // keeps trying, and is told when its transcript is nearly full.
+    ...(run === null
+      ? { hasHeadsUp: true, keepsRetrying: true, requestLimit: null }
+      : { scopeID: run.id }),
+    ...(idleWake === undefined ? {} : { idleWake, canEndSilently: true }),
     threadID,
     capability: { ...holdTools(step, '').capability, cause: step.capability.cause },
     receiptType: 'threads.message',
-    ...(run === null ? {} : { scopeID: run.id }),
     inbox: {
       read: async () => {
         const unread = await step.unread();
@@ -60,7 +66,7 @@ export function buildStepThread<S extends Scope>(
       Promise.resolve({ kind: 'unavailable', reason: 'the threads service keeps this thread' }),
     deliver: async (wired, reply) => {
       const receipt = await step.within(wired, async (tx) => {
-        const copies = await hooks.replied?.(tx, {
+        const copies = await options.replied?.(tx, {
           threadID,
           run,
           key: reply.key,

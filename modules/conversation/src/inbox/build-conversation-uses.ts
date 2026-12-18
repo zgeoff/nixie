@@ -13,9 +13,9 @@ export function buildConversationUses(running: ConversationRunning) {
   return {
     threads: messages(CONVERSATION_MESSAGES),
     home: modelThreads<ConversationScope>({
-      kind: 'conversation',
       slots: 1,
-      setUp: running.setUp,
+      system: running.system,
+      ...(running.idleWake === undefined ? {} : { idleWake: running.idleWake }),
 
       // The user's own view keeps the reply, and forgetting it there erases the thread's copy.
       replied: async (tx, reply) => {
