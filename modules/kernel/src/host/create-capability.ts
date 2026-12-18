@@ -4,6 +4,7 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
+import { isRowUseAllowed } from '../authoring/is-row-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
@@ -34,10 +35,22 @@ export interface CapabilityGrant {
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
   const reach = new Set(grant.reach);
 
-  const installed = grant.reach.map((name) => readInstalled(deps, name));
+  const operations = deps.context.operations;
+
+  const rows = new Set(operations.rows());
+
+  const missing = grant.reach.find((name) => !rows.has(name));
+
+  if (missing !== undefined) {
+    throw new Error(`no feature in this host declares ${missing}`);
+  }
+
+  const fixed = grant.reach
+    .flatMap((name) => operations.get(name) ?? [])
+    .filter((entry) => entry.row === null);
 
   const issues = collectToolNameIssues(
-    installed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
+    fixed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
   );
 
   if (issues.length > 0) {
@@ -54,8 +67,45 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   deps.context.grants.add(grant.cause);
 
+  const fixedToolNames = new Set(
+    fixed.map((entry) => buildToolName(entry.name, entry.operation.toolName)),
+  );
+
+  // What it may ask for now, in the order of its rows. One that came later is left out when its tool
+  // name is taken, so nothing from outside stands in for an operation of nixie's.
+  const listOffered = (): readonly InstalledOperation[] => {
+    const taken = new Set(fixedToolNames);
+
+    return grant.reach.flatMap((row) =>
+      operations.listRow(row).flatMap((name) => {
+        const entry = operations.get(name);
+
+        if (entry === undefined || entry.row === null) {
+          return entry ?? [];
+        }
+
+        const toolName = buildToolName(name, entry.operation.toolName);
+
+        if (taken.has(toolName) || !isRowUseAllowed(grant.onlyUses, entry)) {
+          return [];
+        }
+
+        taken.add(toolName);
+
+        return entry;
+      }),
+    );
+  };
+
+  const findOffered = (name: string): InstalledOperation | undefined =>
+    reach.has(name) && operations.get(name)?.row === null
+      ? operations.get(name)
+      : listOffered().find((entry) => entry.name === name);
+
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
-    if (!reach.has(name)) {
+    const known = operations.get(name);
+
+    if (known === undefined || !reach.has(known.row ?? name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -78,6 +128,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       cause: grant.cause,
       onlyUses: grant.onlyUses,
       operation: name,
+      isOffered: findOffered(name) !== undefined,
       input,
       inspection: grant.inspection,
       presence,
@@ -94,7 +145,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     onlyUses: grant.onlyUses,
     actUnchecked,
     digest: (name, input) => {
-      const entry = reach.has(name) ? deps.context.operations.get(name) : undefined;
+      const entry = findOffered(name);
 
       if (entry === undefined) {
         return {
@@ -115,9 +166,16 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       };
     },
     findAction: (name, once) =>
-      reach.has(name) ? deps.actions.findAction({ operation: name, once }) : Promise.resolve(null),
+      reach.has(operations.get(name)?.row ?? name)
+        ? deps.actions.findAction({ operation: name, once })
+        : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
-    list: () => installed.map((entry) => buildListing(entry)),
+    readListing: (name) => {
+      const entry = operations.get(name);
+
+      return entry === undefined || !reach.has(entry.row ?? name) ? null : buildListing(entry);
+    },
+    list: () => listOffered().map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
@@ -134,19 +192,8 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         transport: grant.transport,
       });
     },
-    follow: (afterSeq, signal) =>
-      followLog(deps, buildFollowScope(grant, installed), afterSeq, signal),
+    follow: (afterSeq, signal) => followLog(deps, buildFollowScope(grant, fixed), afterSeq, signal),
   };
-}
-
-function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
-  const entry = deps.context.operations.get(name);
-
-  if (entry === undefined) {
-    throw new Error(`no feature in this host declares ${name}`);
-  }
-
-  return entry;
 }
 
 function buildListing(entry: InstalledOperation): Listing {

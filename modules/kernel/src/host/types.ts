@@ -1,3 +1,4 @@
+import type { ChangingOperations } from '../authoring/changing-operations.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
@@ -292,7 +293,7 @@ export interface Listing {
   readonly effects: readonly Effect[];
 }
 
-export type OperationMap = Readonly<Record<string, AnyOperation>>;
+export type OperationMap = Readonly<Record<string, AnyOperation | ChangingOperations>>;
 
 export interface UntypedCapability {
   readonly actor: Actor;
@@ -313,6 +314,7 @@ export interface UntypedCapability {
     | { readonly kind: 'parsed'; readonly inputDigest: string }
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
   readonly list: () => readonly Listing[];
+  readonly readListing: (name: string) => Listing | null;
 
   // What an earlier action under the key became, or null when none began. It never acts.
   readonly findAction: (name: string, once: string) => Promise<ActionResult | null>;
@@ -379,7 +381,6 @@ export type OutboxReceipt =
 
 export type Outbox = WiredPort<[notice: LateNotice], OutboxReceipt>;
 
-// ---------------------------------------------------------------------------------------------
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
   value: infer I,
 ) => void

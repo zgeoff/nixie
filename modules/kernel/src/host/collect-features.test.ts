@@ -73,6 +73,7 @@ test('it collects every operation with the feature that owns it, and each subjec
         {
           name: 'garden.sow',
           feature: 'garden',
+          row: null,
           operation: ctx.noop,
           effects: ['garden.sow'],
           outside: null,
@@ -85,6 +86,7 @@ test('it collects every operation with the feature that owns it, and each subjec
         {
           name: 'shed.lock-door',
           feature: 'shed',
+          row: null,
           operation: ctx.noop,
           effects: ['shed.lock-door'],
           outside: null,
@@ -93,6 +95,7 @@ test('it collects every operation with the feature that owns it, and each subjec
         },
       ],
     ]),
+    sources: [],
     shortIDPrefixes: new Map([
       ['kernel.action', 'a'],
       ['kernel.question', 'q'],

@@ -1,6 +1,8 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
+import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
@@ -26,6 +28,7 @@ export interface ClaimedAttempt {
   readonly key: string;
   readonly attempt: number;
   readonly times: SendTimes;
+  readonly given: JsonObject | null;
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
@@ -121,10 +124,16 @@ export async function writeClaim(
       isRefusal: false,
       reason: ruling.reason,
       expiresAtMs: ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null,
+      ask: null,
     });
 
     return null;
   }
+
+  const given =
+    row.given_event_id === null
+      ? null
+      : await deps.context.log.readPayload(ktx.tx, row.given_event_id);
 
   const action = await deps.parts().actions.readAction(ktx, actionID);
 
@@ -146,5 +155,14 @@ export async function writeClaim(
     key: sendID,
     attempt,
     times: { queuedAtMs: row.queued_at_ms, startedAtMs: ktx.nowMs },
+    given: given?.kind === 'present' ? pickGiven(given.payload) : null,
   };
+}
+
+const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });
+
+function pickGiven(payload: JsonObject): JsonObject | null {
+  const parsed = GIVEN_PAYLOAD.safeParse(payload);
+
+  return parsed.success ? parsed.data.given : null;
 }

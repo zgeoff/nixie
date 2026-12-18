@@ -19,7 +19,7 @@ export async function readAnswerImpact(
 
   const row = await ktx.db
     .selectFrom('kernel_questions')
-    .select(['state', 'action_id'])
+    .select(['state', 'action_id', 'send_id'])
     .where('question_id', '=', answer.questionID)
     .executeTakeFirst();
 
@@ -30,7 +30,10 @@ export async function readAnswerImpact(
     return plan.impact;
   }
 
-  return readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), answer.edits ?? []);
+  // What the user fills in for an attempt changes nothing of the action they approved.
+  const edits = row?.send_id === null ? (answer.edits ?? []) : [];
+
+  return readTargetImpact(kit, ktx, toTagged<ActionID>(plan.actionID), edits);
 }
 
 // An input that is gone, or edits the answer will refuse, run nothing, so they carry the answer's

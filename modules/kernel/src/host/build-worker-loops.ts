@@ -175,6 +175,7 @@ function runOwnAction(
     actor: systemActor(feature),
     cause: [],
     operation: own.operation,
+    isOffered: true,
     input: own.input,
     inspection: false,
     presence: null,

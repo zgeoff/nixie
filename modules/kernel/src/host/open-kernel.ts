@@ -26,6 +26,8 @@ import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
+import { createInstalledOperations } from './create-installed-operations.ts';
+import type { InstalledSource } from './create-installed-operations.ts';
 import type { WiredRegistry } from './create-wired-registry.ts';
 
 export interface KernelOpening {
@@ -39,6 +41,7 @@ export interface KernelOpening {
   readonly scrubText: (text: string) => string;
   readonly outbox: Deferred<Outbox>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly sources: readonly InstalledSource[];
   readonly inputChecks: KernelContext['inputChecks'];
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
@@ -58,7 +61,13 @@ export interface OpenedKernel {
 // Wires the kernel's areas to one another through a late-bound parts table, so each area takes the
 // others without an import cycle.
 export function openKernel(opening: KernelOpening): OpenedKernel {
-  const operations = new Map(opening.operations);
+  const fixed = new Map(opening.operations);
+
+  const operations = createInstalledOperations({
+    fixed,
+    sources: opening.sources,
+    namespaces: new Set(['kernel', ...opening.owners.keys()]),
+  });
 
   const wakes = createCommitWakes();
 
@@ -170,9 +179,10 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   };
 
   for (const [name, entry] of buildKernelOperations(kit)) {
-    operations.set(name, {
+    fixed.set(name, {
       name,
       feature: 'kernel',
+      row: null,
       operation: entry.operation,
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,

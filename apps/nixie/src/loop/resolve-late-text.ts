@@ -8,7 +8,7 @@ import { pickLateNoticeText } from './pick-late-notice-text.ts';
 export interface LateTextOptions {
   // The capabilities that between them reach every operation whose late result a thread can hear,
   // such as the conversation's and a task's own.
-  readonly capabilities: readonly Pick<UntypedCapability, 'list'>[];
+  readonly capabilities: readonly Pick<UntypedCapability, 'readListing'>[];
   readonly surface: ToolSurfaceOptions;
 
   // The owner's configured name, or null when none is set.
@@ -51,8 +51,8 @@ async function resolveLateResult(
   tx: WiredRead | undefined,
 ): Promise<string> {
   const listing = options.capabilities
-    .flatMap((capability) => capability.list())
-    .find((candidate) => candidate.operation === notice.operation);
+    .flatMap((capability) => capability.readListing(notice.operation) ?? [])
+    .at(0);
 
   invariant(
     listing !== undefined,

@@ -87,6 +87,7 @@ test('it queues a send, due when its intent was committed', async () => {
     owner_retry_at_ms: null,
     committed_event_id: queued.eventID,
     outcome_event_id: null,
+    given_event_id: null,
     uses: null,
   });
 });
@@ -254,6 +255,7 @@ test('it ends a send with the event that records its outcome', async () => {
     state: 'abandoned',
     next_attempt_at_ms: null,
     outcome_event_id: outcome.eventID,
+    given_event_id: null,
   });
 });
 

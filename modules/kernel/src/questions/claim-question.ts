@@ -134,11 +134,30 @@ export async function readCurrentDescription(
   row: QuestionRow,
   input: unknown,
 ): Promise<Question['description']> {
+  if (isAsk(row)) {
+    const value = await parts().actions.readRaised(ktx, row.raised_event_id);
+
+    return value === null || row.description_version === null
+      ? { kind: 'failed' }
+      : { kind: 'drawn', value, version: row.description_version };
+  }
+
   try {
     return await parts().actions.redraw(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id), input);
   } catch {
     return { kind: 'failed' };
   }
+}
+
+// An attempt asked the user for something, so what they fill in is theirs to give and no edit of the
+// action's input.
+export function isAsk(row: QuestionRow): boolean {
+  return (
+    row.send_id !== null &&
+    QUESTION_SCHEMAS.choices
+      .parse(JSON.parse(row.choices_json))
+      .some((spec) => spec.choice === 'approve' && spec.takesEdits === true)
+  );
 }
 
 export function buildAnswerSnapshot(row: QuestionRow): AnswerSnapshot {

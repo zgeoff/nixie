@@ -1,3 +1,4 @@
+import { isRowUseAllowed } from '../authoring/is-row-use-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
@@ -136,10 +137,14 @@ export async function judgeAction(
   }
 
   // The capability decides this, so no rule is asked.
+  if (!isRowUseAllowed(request.onlyUses, installed)) {
+    return { kind: 'ruled', ruling: buildDenial(installed.name), atMs, impact };
+  }
+
   const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
 
   if (refused !== undefined) {
-    return { kind: 'ruled', ruling: buildUseDenial(refused), atMs, impact };
+    return { kind: 'ruled', ruling: buildDenial(`that ${refused.type}`), atMs, impact };
   }
 
   if (marks?.waited === 'policy') {
@@ -182,9 +187,9 @@ export async function judgeAction(
   return { kind: 'ruled', ruling, atMs, impact };
 }
 
-function buildUseDenial(used: SubjectRef): Ruling {
+function buildDenial(what: string): Ruling {
   return {
     kind: 'deny',
-    reason: { text: `this work was not given that ${used.type}`, credits: [] },
+    reason: { text: `this work was not given ${what}`, credits: [] },
   };
 }

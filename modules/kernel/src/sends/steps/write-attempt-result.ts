@@ -48,6 +48,7 @@ export async function writeAttemptResult(
         isRefusal: true,
         reason: { text: ask.reason, credits: [] },
         expiresAtMs: null,
+        ask: ask.ask,
       }),
     )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))

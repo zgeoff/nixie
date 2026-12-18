@@ -220,7 +220,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
           return erased ? null : subject;
         }),
     },
-    effects: () => new Map([...context.operations].map(([name, entry]) => [name, entry.effects])),
+    effects: () => new Map(context.operations.values().map((entry) => [entry.name, entry.effects])),
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
     capabilityAllExcept: (actor, exclude, options) => {
       const excluded = new Set<string>(exclude);
@@ -228,7 +228,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       return typeCapability(
         grant(
           actor,
-          [...context.operations.keys()].filter((name) => !excluded.has(name)),
+          context.operations.rows().filter((name) => !excluded.has(name)),
           options,
         ),
       );

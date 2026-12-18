@@ -1,4 +1,4 @@
-import type { InstalledOperation } from '../kernel-parts.ts';
+import type { InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
 import type { Effect } from '../types.ts';
 
 // What is wrong with the effects one action reports, or null. Its own feature's effects must be among
@@ -7,7 +7,7 @@ import type { Effect } from '../types.ts';
 export function findEffectIssue(
   installed: InstalledOperation,
   effects: readonly Effect[],
-  operations: ReadonlyMap<string, InstalledOperation>,
+  operations: InstalledOperations,
 ): string | null {
   const undeclared = effects.find(
     (effect) => !installed.effects.includes(effect) && !isFromOther(installed, effect, operations),
@@ -21,12 +21,14 @@ export function findEffectIssue(
 function isFromOther(
   installed: InstalledOperation,
   effect: Effect,
-  operations: ReadonlyMap<string, InstalledOperation>,
+  operations: InstalledOperations,
 ): boolean {
-  return [...operations.values()].some(
-    (other) =>
-      other.feature !== installed.feature &&
-      effect.startsWith(`${other.feature}.`) &&
-      other.effects.includes(effect),
-  );
+  return operations
+    .values()
+    .some(
+      (other) =>
+        other.feature !== installed.feature &&
+        effect.startsWith(`${other.feature}.`) &&
+        other.effects.includes(effect),
+    );
 }

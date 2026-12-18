@@ -23,6 +23,7 @@ test('it returns what the service sent', async () => {
       key: 'k-1',
       attempt: 1,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),
@@ -52,6 +53,7 @@ test('it maps a refusal error to refused, with when to try again', async () => {
       key: 'k-1',
       attempt: 1,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),
@@ -83,6 +85,7 @@ test('it maps a held error to held, with the reason to ask with', async () => {
       key: 'k-1',
       attempt: 1,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),
@@ -90,7 +93,7 @@ test('it maps a held error to held, with the reason to ask with', async () => {
     },
   );
 
-  expect(result).toStrictEqual({ kind: 'held', reason: 'it needs a fresh tap' });
+  expect(result).toStrictEqual({ kind: 'held', reason: 'it needs a fresh tap', ask: null });
 });
 
 test('it maps any other throw to unknown, because the service may have acted', async () => {
@@ -109,6 +112,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
       key: 'k-1',
       attempt: 1,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),
@@ -141,6 +145,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
       key: 'k-1',
       attempt: 1,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: controller.signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),
@@ -173,6 +178,7 @@ test('it passes the key it is given to the service', async () => {
       key: 'k-1',
       attempt: 2,
       times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
       write: () => Promise.reject(new Error('the attempt wrote its tables')),

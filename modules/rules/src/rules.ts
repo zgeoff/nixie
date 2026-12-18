@@ -1,5 +1,5 @@
 import type { AnyFeature, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
-import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
+import { defineFeature, done, invalid, isChanging, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -39,7 +39,7 @@ import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { RuledAction, StoredRule } from './types.ts';
 
-// The part of a started host the rules read once: every installed operation with its effects.
+// The part of a started host the rules read: every operation there is now, with its effects.
 export interface InstalledEffects {
   readonly effects: () => ReadonlyMap<string, readonly string[]>;
 }
@@ -72,7 +72,8 @@ export function rules() {
     migrations: [...items.migrations, buildLapsesMigration()],
   });
 
-  let installed: ReadonlyMap<string, readonly string[]> | null = null;
+  // Read each time, because operations can come and go while nixie runs.
+  let readInstalled: (() => ReadonlyMap<string, readonly string[]>) | null = null;
 
   let content: ReadonlyMap<string, readonly string[] | null> = new Map();
 
@@ -82,20 +83,20 @@ export function rules() {
   let placeLists: ReadonlySet<string> = new Set();
 
   const readKnown = (): ReadonlySet<string> | null => {
-    if (installed === null) {
+    if (readInstalled === null) {
       return null;
     }
 
     // an operation that declares effects is known by them alone; a bare one is its own effect
     return new Set(
-      [...installed].flatMap(([operation, effects]) =>
+      [...readInstalled()].flatMap(([operation, effects]) =>
         effects.length === 0 ? [operation] : effects,
       ),
     );
   };
 
   const readEffects = (operation: string): readonly string[] => {
-    const effects = installed?.get(operation) ?? [];
+    const effects = readInstalled?.().get(operation) ?? [];
 
     return effects.length === 0 ? [operation] : effects;
   };
@@ -470,14 +471,14 @@ export function rules() {
 
     // features: every installed feature, for the arguments each operation marks as free text
     bind: (host: InstalledEffects, features: readonly AnyFeature[]) => {
-      installed = host.effects();
+      readInstalled = host.effects;
 
       content = new Map(
         features.flatMap((installedFeature) =>
-          Object.entries(installedFeature.operations).map(([name, operation]) => [
-            name,
-            operation.content ?? null,
-          ]),
+          Object.entries(installedFeature.operations).flatMap(
+            ([name, operation]): [string, readonly string[] | null][] =>
+              isChanging(operation) ? [] : [[name, operation.content ?? null]],
+          ),
         ),
       );
     },

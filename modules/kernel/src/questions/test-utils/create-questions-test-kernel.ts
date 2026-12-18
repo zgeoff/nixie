@@ -18,6 +18,7 @@ import type {
   WriteTransaction,
 } from '../../core-tier/types.ts';
 import { wiredKey } from '../../feature-kit/wired-key.ts';
+import { createInstalledOperations } from '../../host/create-installed-operations.ts';
 import { mintShortID } from '../../host/mint-short-id.ts';
 import type {
   KernelContext,
@@ -237,7 +238,7 @@ function startKernel(
       }),
     policyTimeoutMs: 1000,
     inputChecks: [],
-    operations: new Map(),
+    operations: createInstalledOperations({ fixed: new Map(), sources: [], namespaces: new Set() }),
     outbox: { get: () => outbox },
     signal: new AbortController().signal,
     grants: createCauseGrants(),

@@ -8,6 +8,7 @@ import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
+  JsonObject,
   NewEvent,
   Owner,
   ReadTransaction,
@@ -127,6 +128,9 @@ export interface ForgetRequest {
 export interface InstalledOperation {
   readonly name: string;
   readonly feature: string;
+
+  // The row of the capabilities table it comes and goes under, or null for one that never changes.
+  readonly row: string | null;
   readonly operation: AnyOperation;
   readonly effects: readonly Effect[];
 
@@ -139,6 +143,21 @@ export interface InstalledOperation {
 
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
+}
+
+export interface InstalledOperations {
+  // Also one that has gone, for as long as work of it may still be open.
+  readonly get: (name: string) => InstalledOperation | undefined;
+
+  // What the capabilities table has a row for: each operation that never changes, and each row that
+  // stands for operations that come and go.
+  readonly rows: () => readonly string[];
+
+  // The operations a row stands for now, which is the operation itself for one that never changes.
+  readonly listRow: (row: string) => readonly string[];
+
+  // Those that exist now.
+  readonly values: () => readonly InstalledOperation[];
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -196,7 +215,7 @@ export interface KernelContext {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
-  readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly operations: InstalledOperations;
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
@@ -305,6 +324,9 @@ export interface Actions {
     actionID: ActionID,
     input: unknown,
   ) => Promise<Question['description']>;
+
+  // The description a question was raised with, for one that nothing redraws.
+  readonly readRaised: (ktx: KernelReadTx, eventID: string) => Promise<Description | null>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
 
   // Runs the operation's check on an input the user edited; null when the call can go on.
@@ -443,6 +465,9 @@ interface UnknownSendAnswer {
 
 interface AttemptAnswer {
   readonly choice: AskChoice;
+
+  // What the user filled in, when the attempt asked for something.
+  readonly given: JsonObject | null;
   readonly atMs: number;
 }
 

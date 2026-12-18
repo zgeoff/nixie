@@ -14,7 +14,7 @@ export async function runSendAttempt(
     return { kind: 'sent', sent: await send.attempt(intent, context) };
   } catch (error) {
     if (error instanceof SendHeldError) {
-      return { kind: 'held', reason: error.message };
+      return { kind: 'held', reason: error.message, ask: error.ask };
     }
 
     if (error instanceof SendRefusedError) {

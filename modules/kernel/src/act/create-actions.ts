@@ -3,6 +3,7 @@ import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { drawDescription } from './draw-description.ts';
@@ -53,6 +54,13 @@ export function createActions(deps: ActDeps): KernelActions {
       const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
 
       return drawn.description;
+    },
+    readRaised: async (ktx, eventID) => {
+      const read = await deps.context.log.readPayload(ktx.tx, eventID);
+
+      const text = read.kind === 'present' ? read.payload['descriptionJSON'] : undefined;
+
+      return typeof text === 'string' ? QUESTION_SCHEMAS.description.parse(JSON.parse(text)) : null;
     },
     readInput: async (ktx, actionID) => {
       const view = await readActionView(deps, ktx, actionID);

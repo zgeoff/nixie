@@ -46,6 +46,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         key: claim.key,
         attempt: claim.attempt,
         times: claim.times,
+        given: claim.given,
         signal,
         ...access,
         checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),

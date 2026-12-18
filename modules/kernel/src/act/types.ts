@@ -10,6 +10,10 @@ export interface ActRequest {
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
   readonly operation: string;
+
+  // False for an operation that has gone: a repeat still gets what the first became, and nothing new
+  // begins.
+  readonly isOffered: boolean;
   readonly input: unknown;
   readonly inspection: boolean;
   readonly presence: Presence | null;

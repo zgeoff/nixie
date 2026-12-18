@@ -1,6 +1,7 @@
 // The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
+import type { ChangingOperations, OperationSource } from './authoring/changing-operations.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type {
   DerivedAttachments,
@@ -331,6 +332,10 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   readonly key: string;
   readonly attempt: number;
   readonly times: SendTimes;
+
+  // What the user filled in when the attempt before asked for it, by each edit's path. null when none
+  // asked. Check it as you would any input.
+  readonly given: JsonObject | null;
   readonly signal: AbortSignal;
 
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
@@ -350,7 +355,7 @@ export interface AttemptContext<S extends Scope = AnyScope> {
 // A probe looks only where the attempt went, and changes nothing.
 export type ProbeContext<S extends Scope = AnyScope> = Omit<
   AttemptContext<S>,
-  'checkDestination' | 'write'
+  'checkDestination' | 'given' | 'write'
 >;
 
 export interface DestinationRuling {
@@ -561,7 +566,12 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   ) => Operation<S, Input, Output, Refusal, Prepared, Intent, Sent>;
   readonly projection: (projection: Projection<ScopeTables<S>>) => Projection<ScopeTables<S>>;
   readonly worker: (worker: Worker<S>) => Worker<S>;
-  readonly feature: <const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation>>>(
+
+  // Operations that come and go while nixie runs, under one row of the capabilities table.
+  readonly changing: (source: OperationSource) => ChangingOperations;
+  readonly feature: <
+    const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation | ChangingOperations>>,
+  >(
     parts: FeatureParts<S, Ops>,
   ) => Feature<S, Ops>;
   readonly port: <Args extends readonly unknown[], R>(

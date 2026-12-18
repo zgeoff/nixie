@@ -92,6 +92,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           owner_retry_at_ms: null,
           committed_event_id: event.eventID,
           outcome_event_id: null,
+          given_event_id: null,
           uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
         })
         .execute();
@@ -130,7 +131,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-answered', (kind) => {
       const values: Partial<SendRow> =
         sendClearSchemas[kind].parse(clear).choice === 'approve'
-          ? { state: 'queued', next_attempt_at_ms: event.atMs, answered_at_ms: event.atMs }
+          ? {
+              state: 'queued',
+              next_attempt_at_ms: event.atMs,
+              answered_at_ms: event.atMs,
+              given_event_id: event.eventID,
+            }
           : {
               state: 'queued',
               next_attempt_at_ms: event.atMs,

@@ -54,6 +54,10 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     }
   }
 
+  if (!request.isOffered) {
+    return { kind: 'unreachable', operation: installed.name };
+  }
+
   const stopped = await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));
 
   if (stopped !== null) {

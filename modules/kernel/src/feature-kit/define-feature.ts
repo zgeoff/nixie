@@ -71,6 +71,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
   return {
     uses,
     operation: (operation) => operation,
+    changing: (source) => ({ kind: 'changing', ...source }),
     projection: (projection) => projection,
     worker: (worker) => worker,
     feature: (parts) => ({
