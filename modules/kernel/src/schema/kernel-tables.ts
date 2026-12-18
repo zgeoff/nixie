@@ -52,6 +52,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
 
     // 1 when only the actor who asked may read that account.
     is_account_private: 0 | 1;
+
+    // 1 while the log still holds what the action returned, so old results are found by age.
+    keeps_result: 0 | 1;
   };
   readonly kernel_action_causes: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_rulings: {

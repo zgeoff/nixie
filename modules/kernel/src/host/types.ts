@@ -408,6 +408,10 @@ export interface HostPlan<
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
+  // How long the log keeps what each action returned. After it, the action's record stays and its
+  // result reads as forgotten. Left out, results stay until the user forgets them.
+  readonly resultsKeptMs?: number;
+
   // Cuts every secret value the host knows out of each result, before a caller reads it or the log
   // keeps it. Left out, nothing is cut. An operation's declared secret output still reaches its caller.
   readonly scrubText?: (text: string) => string;

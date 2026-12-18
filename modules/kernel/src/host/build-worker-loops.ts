@@ -5,8 +5,10 @@ import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
+import { buildResultExpiryLoop } from './build-result-expiry-loop.ts';
 import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
+import { FENCE_CLOSED, refuseFenced } from './refuse-fenced.ts';
 import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
 
 const OPEN_FENCE: WorkerFence = {
@@ -34,6 +36,9 @@ export function buildWorkerLoops(
 
   return [
     buildDueLoop(opened, fence),
+    ...(plan.resultsKeptMs === undefined
+      ? []
+      : [buildResultExpiryLoop(opened.context, fence, plan.resultsKeptMs)]),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, { opened, deps, fence })),
     ...services.flatMap((service) =>
       buildFeatureLoops(
@@ -89,14 +94,6 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
       );
     },
   };
-}
-
-const FENCE_CLOSED = 'the host stopped, so work that outlived the stop timeout cannot write';
-
-function refuseFenced(fence: WorkerFence): void {
-  if (fence.isClosed()) {
-    throw new Error(FENCE_CLOSED);
-  }
 }
 
 function pickEarliestMs(firstMs: number | null, secondMs: number | null): number | null {

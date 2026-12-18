@@ -49,6 +49,9 @@ export interface TestHostOptions<
   readonly services?: Services;
   readonly policy?: Policy;
 
+  // How long each result is kept; for good by default.
+  readonly resultsKeptMs?: number;
+
   // Cuts what the host must not keep from every result; nothing by default.
   readonly scrubText?: (text: string) => string;
   readonly actors?: readonly TestActor[];
@@ -197,6 +200,7 @@ async function startOnStore<
     services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
     outbox: {

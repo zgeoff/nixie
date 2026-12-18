@@ -38,6 +38,14 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('started_event_id', 'text', (column) => column.notNull())
     .addColumn('settled_event_id', 'text')
     .addColumn('settled_at_ms', 'integer')
+    .addColumn('keeps_result', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_actions_kept_results')
+    .on('kernel_actions')
+    .column('settled_at_ms')
+    .where(sql.ref('keeps_result'), '=', 1)
     .execute();
 
   await db.schema
