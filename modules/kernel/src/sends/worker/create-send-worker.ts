@@ -1,12 +1,12 @@
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import type { ProbeResult } from '../../types.ts';
+import type { Waker } from '../../wake/create-waker.ts';
 import { failedPassBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
-import type { Waker } from './create-waker.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
 import { runWithAttemptRead } from './run-with-attempt-read.ts';

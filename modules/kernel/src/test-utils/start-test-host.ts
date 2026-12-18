@@ -52,6 +52,10 @@ export interface TestHostOptions<Features extends readonly AnyFeature[]> {
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
+
+  // running starts the worker loops on the manual clock, for a test of when a worker runs. manual,
+  // the default, starts none.
+  readonly workers?: 'running' | 'manual';
 }
 
 interface ActionPayloads {
@@ -75,8 +79,9 @@ export interface TestHost<Ops extends OperationMap> {
     work: (tx: WriteTx<S>) => Promise<T>,
   ) => Promise<T>;
 
-  // Runs one pass of a worker, such as kernel.due or garden.water, at the clock's time.
-  readonly runWorker: (name: string) => Promise<void>;
+  // Runs one pass of a worker, such as kernel.due or garden.water, at the clock's time, and returns
+  // the next due time the pass gave, or null when it gave none.
+  readonly runWorker: (name: string) => Promise<number | null>;
 
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
   // feature instances to start from nothing held in memory.
@@ -93,8 +98,9 @@ export interface TestHost<Ops extends OperationMap> {
   ) => Promise<T>;
 }
 
-// Starts the features on the real kernel over a test's own in-memory store, with no worker loop
-// running: a test runs each pass with runWorker. The test's end stops the host and closes the store.
+// Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
+// unless the test asks for them, so a test runs each pass with runWorker. The test's end stops the
+// host and closes the store.
 export async function startTestHost<const Features extends readonly AnyFeature[]>(
   options: TestHostOptions<Features>,
 ): Promise<TestHost<OperationsOf<Features>>> {
@@ -175,7 +181,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
   };
 
   const started = await startKernelHost(plan, {
-    workers: 'manual',
+    workers: options.workers ?? 'manual',
     mode,
     importedActors: actors.map((actor) => ({
       role: actor.role ?? actor.id,
@@ -263,7 +269,9 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
         throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
       }
 
-      await loop.pass(shared.clock.now(), new AbortController().signal);
+      const ended = await loop.pass(shared.clock.now(), new AbortController().signal);
+
+      return ended?.nextAtMs ?? null;
     },
     restart: async (features) => {
       handle.restarted = true;

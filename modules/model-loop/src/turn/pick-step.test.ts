@@ -333,7 +333,7 @@ test.each([
 
 test.each([
   { keepsRetrying: true, step: { kind: 'request', turnID: 't-1', cutBy: 'm-2' } },
-  { keepsRetrying: false, step: { kind: 'wait' } },
+  { keepsRetrying: false, step: { kind: 'wait', untilMs: 1003 } },
 ])(
   'it skips the retry wait for a waiting message only on a thread that keeps retrying, with keepsRetrying $keepsRetrying',
   (row) => {
@@ -585,7 +585,10 @@ test('it waits out the retry delay before it sends again', () => {
   expect([
     pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 999 }),
     pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 1000 }),
-  ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1', cutBy: null }]);
+  ]).toStrictEqual([
+    { kind: 'wait', untilMs: atMs + 1000 },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
 });
 
 test.each([
@@ -621,7 +624,10 @@ test.each([
   expect([
     pickStep(records, { ...facts, nowMs: atMs + row.waitMs - 1 }),
     pickStep(records, { ...facts, nowMs: atMs + row.waitMs }),
-  ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1', cutBy: null }]);
+  ]).toStrictEqual([
+    { kind: 'wait', untilMs: atMs + row.waitMs },
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ]);
 });
 
 test('it retries a passing failure past the unanswered limit on a thread that keeps retrying', () => {
@@ -999,7 +1005,7 @@ test.each([
 });
 
 test.each([
-  { newMessageID: 'm-2', step: { kind: 'wait' } },
+  { newMessageID: 'm-2', step: { kind: 'wait', untilMs: 1505 } },
   { newMessageID: 'm-3', step: { kind: 'request', turnID: 't-1', cutBy: 'm-3' } },
 ])(
   'it lets each new message cut a retry wait only once on a thread that keeps retrying, with $newMessageID waiting',

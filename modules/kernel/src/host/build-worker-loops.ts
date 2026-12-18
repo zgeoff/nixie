@@ -1,3 +1,4 @@
+import type { KernelContext } from '../kernel-parts.ts';
 import type { AnyFeature, HostPlan } from '../types.ts';
 import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
@@ -27,22 +28,44 @@ export function buildWorkerLoops(
   ];
 }
 
-const KERNEL_DUE_EVERY_MS = 1000;
+const KERNEL_DUE_LOOP = 'kernel.due';
 
-// Expires due questions and delivers due notices.
+// A commit or a due time wakes the loop, so its interval only catches a wake that got lost.
+const KERNEL_DUE_EVERY_MS = 60_000;
+const KERNEL_DUE_BACK_OFF_MS = 1000;
+
+// Expires due questions and delivers due notices, then returns when the next of either falls due.
 function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
+  const write: KernelContext['write'] = (work) =>
+    opened.context.write((ktx) => {
+      opened.wakes.claim(ktx.tx, KERNEL_DUE_LOOP);
+
+      return work(ktx);
+    });
+
   return {
-    name: 'kernel.due',
+    name: KERNEL_DUE_LOOP,
     everyMs: KERNEL_DUE_EVERY_MS,
+    backOffMs: KERNEL_DUE_BACK_OFF_MS,
+    wakesOnCommit: true,
     pass: async (atMs) => {
-      refuseFenced(fence);
-
-      await fence.hold(() => opened.parts().questions.expireDue());
+      const areas = opened.parts();
 
       refuseFenced(fence);
 
-      await fence.hold(() =>
-        opened.context.write((ktx) => opened.parts().notices.deliverDue(ktx, atMs)),
+      await fence.hold(() => areas.questions.expireDue(write));
+
+      refuseFenced(fence);
+
+      return fence.hold(() =>
+        write(async (ktx) => {
+          await areas.notices.deliverDue(ktx, atMs);
+
+          const expiryAtMs = await areas.questions.readNextExpiryAtMs(ktx);
+          const noticeAtMs = await areas.notices.readNextAttemptAtMs(ktx);
+
+          return { nextAtMs: pickEarliestMs(expiryAtMs, noticeAtMs) };
+        }),
       );
     },
   };
@@ -56,6 +79,14 @@ function refuseFenced(fence: WorkerFence): void {
   }
 }
 
+function pickEarliestMs(firstMs: number | null, secondMs: number | null): number | null {
+  if (firstMs === null || secondMs === null) {
+    return firstMs ?? secondMs;
+  }
+
+  return Math.min(firstMs, secondMs);
+}
+
 interface FeatureLoopParts {
   readonly opened: OpenedKernel;
   readonly deps: KitBindingDeps;
@@ -63,27 +94,38 @@ interface FeatureLoopParts {
 }
 
 function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): WorkerLoop[] {
-  return feature.workers.map((worker) => ({
-    name: `${feature.name}.${worker.name}`,
-    everyMs: worker.everyMs,
-    pass: (atMs, signal) =>
-      worker.pass({
-        atMs,
-        signal,
-        write: (work) =>
-          holdFenced(parts.fence, () =>
-            parts.opened.context.store.withWriteTransaction((tx) =>
-              work(buildFeatureWriteTx(tx, buildPortScope(feature.name, parts.deps))),
+  return feature.workers.map((worker) => {
+    const name = `${feature.name}.${worker.name}`;
+
+    return {
+      name,
+      everyMs: worker.everyMs,
+      ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
+      ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
+      ...(worker.wakesOthersAtEnd === undefined
+        ? {}
+        : { wakesOthersAtEnd: worker.wakesOthersAtEnd }),
+      pass: (atMs, signal) =>
+        worker.pass({
+          atMs,
+          signal,
+          write: (work) =>
+            holdFenced(parts.fence, () =>
+              parts.opened.context.store.withWriteTransaction((tx) => {
+                parts.opened.wakes.claim(tx, name);
+
+                return work(buildFeatureWriteTx(tx, buildPortScope(feature.name, parts.deps)));
+              }),
             ),
-          ),
-        read: (work) =>
-          holdFenced(parts.fence, () =>
-            parts.opened.context.store.withReadTransaction((tx) =>
-              work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
+          read: (work) =>
+            holdFenced(parts.fence, () =>
+              parts.opened.context.store.withReadTransaction((tx) =>
+                work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
+              ),
             ),
-          ),
-      }),
-  }));
+        }),
+    };
+  });
 }
 
 // A closed fence refuses through the returned promise, so a feature's write or read rejects as an

@@ -315,13 +315,22 @@ export interface Questions {
   ) => Promise<number>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
-  readonly expireDue: () => Promise<void>;
+
+  // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
+  // write by default.
+  readonly expireDue: (write?: KernelContext['write']) => Promise<void>;
+
+  // The earliest expiry of an open question, or null when none expires.
+  readonly readNextExpiryAtMs: (ktx: KernelReadTx) => Promise<number | null>;
 }
 
 // notices/ (questions builder): the durable outbox.
 export interface Notices {
   readonly notifyLate: (ktx: KernelWriteTx, actionID: ActionID) => Promise<void>;
   readonly deliverDue: (ktx: KernelWriteTx, atMs: number) => Promise<number>;
+
+  // The earliest next try of a pending notice, or null when none is pending.
+  readonly readNextAttemptAtMs: (ktx: KernelReadTx) => Promise<number | null>;
 }
 
 // ---------------------------------------------------------------------------------------------

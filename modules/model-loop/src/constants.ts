@@ -35,7 +35,8 @@ export const UNKNOWN_RESULT_TEXT =
   'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.';
 
 export const DEFAULT_LOOP_SETTINGS = {
-  everyMs: 500,
+  everyMs: 60_000,
+  backOffMs: 500,
   contextWindow: 200_000,
   compactionThreshold: 0.8,
   headsUp: 0.7,

@@ -274,7 +274,7 @@ test("it hides a private note's words from the owner's transcript and shows a pu
 
 test("it erases a note's words from the owner's transcript once the owner forgets the note the model read", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeAsYou({ title: 'Locker', body: 'Combination 2918.' });
+  const written = await ctx.writeAsYou({ title: 'Locker', body: 'Combination plum.' });
 
   ctx.reply(
     { calls: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'calls' },
@@ -290,7 +290,7 @@ test("it erases a note's words from the owner's transcript once the owner forget
   const before = await ctx.readTranscriptText();
 
   invariant(
-    before.includes('Locker') && before.includes('2918'),
+    before.includes('Locker') && before.includes('plum'),
     "the model's read result shows the note's title and body in the transcript",
   );
 
@@ -302,7 +302,7 @@ test("it erases a note's words from the owner's transcript once the owner forget
 
   expect({
     isTitleShown: after.includes('Locker'),
-    isBodyShown: after.includes('2918'),
+    isBodyShown: after.includes('plum'),
   }).toStrictEqual({
     isTitleShown: false,
     isBodyShown: false,

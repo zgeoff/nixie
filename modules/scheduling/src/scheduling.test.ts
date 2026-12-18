@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import { createDeferred } from '@heynixie/kernel';
+import { createDeferred, defineFeature } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { OutsideWaitError } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { scheduling } from './scheduling.ts';
@@ -569,6 +569,67 @@ test('it backs off a handler that returns a malformed result, and still delivers
     attempts: 1,
     nextTryAtMs: 1_800_000_061_000,
   });
+});
+
+test('it wakes a reader once all the timers due together are delivered, never between two of them', async () => {
+  const delivered: string[] = [];
+  const seen: number[] = [];
+  const garden = buildGardenFeature();
+
+  const scheduled = scheduling({
+    handlers: {
+      garden: garden.handler((tx, due) => {
+        delivered.push(due.key);
+
+        return recordDelivery(tx, due);
+      }),
+    },
+  });
+
+  const porch = defineFeature<object>()({ name: 'porch', subjects: {}, migrations: [] });
+
+  const reader = porch.feature({
+    operations: {},
+    projections: [],
+    workers: [
+      porch.worker({
+        name: 'reader',
+        everyMs: 60_000,
+        wakesOnCommit: true,
+        pass: () => {
+          seen.push(delivered.length);
+
+          return Promise.resolve();
+        },
+      }),
+    ],
+  });
+
+  const testHost = await startTestHost({
+    features: [scheduled.feature, garden.feature, reader],
+    startMs: 1_800_000_000_000,
+    workers: 'running',
+  });
+
+  await testHost.write(scheduled.feature, async (tx) => {
+    for (const key of ['garden/a1', 'garden/b2', 'garden/c3']) {
+      await scheduled.timers.at(tx.wired, {
+        key,
+        topic: 'garden',
+        dueAtMs: 1_800_000_001_000,
+        payload: {},
+      });
+    }
+  });
+
+  await waitForQuiet();
+
+  testHost.clock.advance(1000);
+
+  await waitForQuiet();
+  await waitForQuiet();
+
+  expect(new Set(seen)).toStrictEqual(new Set([0, 3]));
 });
 
 test('it names the subject a timer serves as a copy on each of its events', async () => {

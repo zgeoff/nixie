@@ -2,6 +2,7 @@ import type { Thread } from '@heynixie/agent';
 import { match } from 'ts-pattern';
 import { LOOP_KINDS, UNKNOWN_RESULT_TEXT } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
+import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { writeIdleWake } from '../state/write-idle-wake.ts';
@@ -11,6 +12,7 @@ import { findCursor } from './find-cursor.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { Step, TurnStop } from './pick-step.ts';
 import { readModelRequest } from './read-model-request.ts';
+import { readRecheckAtMs } from './read-recheck-at-ms.ts';
 import { runCall } from './run-call.ts';
 import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
@@ -29,13 +31,22 @@ const MAX_STEPS_PER_PASS = 100;
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
 
+export interface ThreadPassEnd {
+  // When the thread may next go on with no commit, or null when only a commit lets it.
+  readonly nextAtMs: number | null;
+
+  // Whether the pass moved the thread on, so what it committed may let another thread go on. False
+  // when an open turn needs a recheck, so a stopped tool use never runs again before its back-off.
+  readonly hasMoved: boolean;
+}
+
 // Runs steps on one thread until it waits: for a new message, for a retry, or for the host to stop.
 // Each step reads the records again, so it goes on from whatever the step before it committed.
 export async function runThreadPass(
   ctx: PassContext,
   runtime: LoopRuntime,
   thread: Thread,
-): Promise<void> {
+): Promise<ThreadPassEnd> {
   const surface = runtime.tools(thread);
 
   for (let count = 0; count < MAX_STEPS_PER_PASS && !ctx.signal.aborted; count += 1) {
@@ -72,8 +83,9 @@ export async function runThreadPass(
           })
         : first;
 
-    if (model === null && MODEL_STEPS.has(step.kind)) {
-      return;
+    // A thread with no model may get one with no commit, even while its turn waits to retry.
+    if (model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind))) {
+      return endForRecheck(ctx, runtime);
     }
 
     const moved = await runStep(
@@ -81,10 +93,23 @@ export async function runThreadPass(
       step,
     );
 
+    if (moved === 'recheck') {
+      const ended = await endForRecheck(ctx, runtime);
+
+      // A task's thread is unavailable right after the turn that ended the task.
+      return { ...ended, hasMoved: step.kind === 'idle' && count > 0 };
+    }
+
     if (moved === 'wait') {
-      return;
+      const nextAtMs =
+        step.kind === 'wait' ? step.untilMs : pickIdleWakeAtMs(read.records, thread.idleWake);
+
+      return { nextAtMs, hasMoved: count > 0 };
     }
   }
+
+  // Steps may be left over, so the thread is due now.
+  return { nextAtMs: ctx.atMs, hasMoved: true };
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
@@ -132,6 +157,12 @@ async function readNewestMessageID(
 
     after = last.messageID;
   }
+}
+
+async function endForRecheck(ctx: PassContext, runtime: LoopRuntime): Promise<ThreadPassEnd> {
+  const nextAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
+
+  return { nextAtMs, hasMoved: false };
 }
 
 const SKIPPED_CALL_TEXTS: Readonly<Record<TurnStop, string>> = {
@@ -244,7 +275,7 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
 
   return match(sent)
     .returnType<Promise<Moved>>()
-    .with({ kind: 'stopped' }, { kind: 'stale' }, () => Promise.resolve<Moved>('wait'))
+    .with({ kind: 'stopped' }, { kind: 'stale' }, () => Promise.resolve<Moved>('recheck'))
     .with({ kind: 'ended' }, () => Promise.resolve<Moved>('continue'))
     .with({ kind: 'answer' }, async (answer) => {
       await writeAnswer(run, turnID, answer);

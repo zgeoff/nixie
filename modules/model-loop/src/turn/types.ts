@@ -43,5 +43,6 @@ export interface StepRun {
   readonly records: readonly LoopRecord[];
 }
 
-// continue: run the next step now. wait: end the pass, for a new message, a retry or a stop.
-export type Moved = 'continue' | 'wait';
+// continue: run the next step now. wait: end the pass until a commit or the thread's next due time.
+// recheck: end the pass and look again after the back-off, since neither may come.
+export type Moved = 'continue' | 'wait' | 'recheck';

@@ -51,6 +51,15 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
 
       return delivered;
     },
+    readNextAttemptAtMs: async (ktx) => {
+      const next = await ktx.db
+        .selectFrom('kernel_notices')
+        .select((eb) => eb.fn.min('next_attempt_at_ms').as('atMs'))
+        .where('state', '=', 'pending')
+        .executeTakeFirst();
+
+      return next?.atMs ?? null;
+    },
   };
 }
 

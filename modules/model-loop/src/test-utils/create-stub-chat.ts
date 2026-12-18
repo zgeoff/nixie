@@ -68,6 +68,9 @@ export interface ThreadExtras {
   // Read on each list, so a test can move a task to its next run between passes.
   scopeID?: string;
 
+  // Whether the thread has ended, as a task's does, so its inbox is unavailable.
+  readonly isEnded?: () => boolean;
+
   // Answers each request's end the loop hands the thread, as a task's limits would.
   readonly requestEnded?: (end: RequestEnded) => RequestVerdict;
 
@@ -226,9 +229,13 @@ export function createStubChat(threads: readonly ThreadExtras[]) {
       },
       receiptType: 'chat.message',
       deliver: kit.port((tx, item: ReplyItem) => writeReply(tx, threadID, item)),
-      read: kit.readPort((tx, after: string | null, limit: number) =>
-        readThreadMessages(tx, threadID, after, limit),
-      ),
+      read: kit.readPort((tx, after: string | null, limit: number) => {
+        if (extras.isEnded?.() === true) {
+          return Promise.resolve<ThreadRead>({ kind: 'unavailable', reason: 'the thread ended' });
+        }
+
+        return readThreadMessages(tx, threadID, after, limit);
+      }),
       ...(extras.system === undefined ? {} : { system: extras.system }),
       ...(extras.canEndSilently === undefined ? {} : { canEndSilently: extras.canEndSilently }),
       ...(extras.idleWake === undefined ? {} : { idleWake: extras.idleWake }),

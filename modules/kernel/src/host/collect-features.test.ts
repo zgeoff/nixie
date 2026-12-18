@@ -283,6 +283,20 @@ test.each([
     ],
     'set everyMs of the worker garden/weeder to a whole number of milliseconds above zero',
   ],
+  [
+    'a worker back-off of zero',
+    (ctx) => [
+      ctx.buildFeature(
+        'garden',
+        {},
+        {
+          operations: {},
+          workers: [{ name: 'weeder', everyMs: 1000, backOffMs: 0, pass: () => Promise.resolve() }],
+        },
+      ),
+    ],
+    'set backOffMs of the worker garden/weeder to a whole number of milliseconds above zero',
+  ],
 ] satisfies [string, (ctx: ReturnType<typeof setupTest>) => AnyFeature[], string][])(
   'it refuses %s',
   (_name, buildFeatures, issue) => {

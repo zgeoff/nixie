@@ -1,4 +1,10 @@
-import type { JsonObject, WorkerPassContext, WriteTx } from '@heynixie/kernel';
+import type {
+  JsonObject,
+  ReadTx,
+  WorkerPassContext,
+  WorkerPassEnd,
+  WriteTx,
+} from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
@@ -20,11 +26,11 @@ export async function runDueTimers(
   context: WorkerPassContext<SchedulingScope>,
   handlers: Readonly<Record<string, DueHandler>>,
   deliver: DeliverDue,
-): Promise<void> {
+): Promise<WorkerPassEnd> {
   const topics = Object.keys(handlers);
 
   if (topics.length === 0) {
-    return;
+    return { nextAtMs: null };
   }
 
   const dueKeys = await context.read(async (tx) => {
@@ -62,6 +68,10 @@ export async function runDueTimers(
   if (errors.length > 0) {
     throw new AggregateError(errors, `${errors.length} timer deliveries failed to commit`);
   }
+
+  const nextAtMs = await context.read((tx) => readNextTryAtMs(tx, topics));
+
+  return { nextAtMs };
 }
 
 async function writeDelivery(
@@ -173,4 +183,18 @@ async function writeUncommitted(
   } catch (recordError) {
     errors.push(recordError);
   }
+}
+
+async function readNextTryAtMs(
+  tx: ReadTx<SchedulingScope>,
+  topics: readonly string[],
+): Promise<number | null> {
+  const next = await tx.db
+    .selectFrom('scheduling_timers')
+    .select((eb) => eb.fn.min('next_try_at_ms').as('atMs'))
+    .where('state', '=', 'pending')
+    .where('topic', 'in', topics)
+    .executeTakeFirst();
+
+  return next?.atMs ?? null;
 }
