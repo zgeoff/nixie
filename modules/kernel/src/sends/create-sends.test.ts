@@ -73,12 +73,12 @@ async function setupTest() {
       {
         name: 'garden.water',
         feature: 'garden',
-        row: null,
         operation: water,
         effects: [],
         outside: null,
         kernelImpact: null,
         storesResult: true,
+        isConnected: false,
       },
     ],
     [
@@ -86,12 +86,12 @@ async function setupTest() {
       {
         name: 'garden.stamp',
         feature: 'garden',
-        row: null,
         operation: stamp,
         effects: [],
         outside: null,
         kernelImpact: null,
         storesResult: true,
+        isConnected: false,
       },
     ],
   ]);
@@ -133,8 +133,8 @@ async function setupTest() {
       inputChecks: [],
       operations: createInstalledOperations({
         fixed: operations,
-        sources: [],
-        namespaces: new Set(['garden']),
+        connected: null,
+        owners: new Map(),
       }),
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
       signal: stopping.signal,

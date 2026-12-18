@@ -1,5 +1,5 @@
 import type { AnyFeature, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
-import { defineFeature, done, invalid, isChanging, refuse } from '@heynixie/kernel';
+import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -475,10 +475,10 @@ export function rules() {
 
       content = new Map(
         features.flatMap((installedFeature) =>
-          Object.entries(installedFeature.operations).flatMap(
-            ([name, operation]): [string, readonly string[] | null][] =>
-              isChanging(operation) ? [] : [[name, operation.content ?? null]],
-          ),
+          Object.entries(installedFeature.operations).map(([name, operation]) => [
+            name,
+            operation.content ?? null,
+          ]),
         ),
       );
     },

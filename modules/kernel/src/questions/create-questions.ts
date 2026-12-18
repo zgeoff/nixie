@@ -200,6 +200,8 @@ async function withdrawQuestions(
   return withdrawn;
 }
 
+const CHOICES_THAT_START: ReadonlySet<string> = new Set(['approve', 'retry', 'later']);
+
 async function readQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
@@ -238,7 +240,15 @@ async function readQuestions(
           ? await readOpenDescription(ktx, parts, row)
           : buildStoredDescription(row, raised);
 
-      questions.push(buildQuestion(row, action, description, raised));
+      const question = buildQuestion(row, action, description, raised);
+      const isGone = row.state === 'open' && context.operations.get(action.operation) === undefined;
+
+      // Nothing of a gone operation can run, so the card offers only what still works.
+      const choices = isGone
+        ? question.choices.filter((spec) => !CHOICES_THAT_START.has(spec.choice))
+        : question.choices;
+
+      questions.push({ ...question, choices });
     }
   }
 
@@ -281,6 +291,10 @@ async function readOpenDescription(
     ktx,
     QUESTION_SCHEMAS.actionID.parse(row.action_id),
   );
+
+  if (stored.kind === 'gone') {
+    return readCurrentDescription(ktx, parts, row, null);
+  }
 
   return stored.kind === 'present'
     ? readCurrentDescription(ktx, parts, row, stored.input)

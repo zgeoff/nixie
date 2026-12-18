@@ -12,6 +12,10 @@ export async function readQuestionDescription(
 
   const stored = await actions.readInput(ktx, actionID);
 
+  if (stored.kind === 'gone') {
+    return actions.redraw(ktx, actionID, null);
+  }
+
   return stored.kind === 'present'
     ? actions.redraw(ktx, actionID, stored.input)
     : { kind: 'failed' };

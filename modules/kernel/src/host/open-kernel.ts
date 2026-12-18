@@ -20,14 +20,13 @@ import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
-import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import type { AnyFeature, Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
 import { createInstalledOperations } from './create-installed-operations.ts';
-import type { InstalledSource } from './create-installed-operations.ts';
 import type { WiredRegistry } from './create-wired-registry.ts';
 
 export interface KernelOpening {
@@ -41,7 +40,7 @@ export interface KernelOpening {
   readonly scrubText: (text: string) => string;
   readonly outbox: Deferred<Outbox>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
-  readonly sources: readonly InstalledSource[];
+  readonly connected: (() => readonly AnyFeature[]) | null;
   readonly inputChecks: KernelContext['inputChecks'];
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
@@ -62,11 +61,12 @@ export interface OpenedKernel {
 // others without an import cycle.
 export function openKernel(opening: KernelOpening): OpenedKernel {
   const fixed = new Map(opening.operations);
+  const owners = new Map([...opening.owners, ['kernel', KERNEL_OWNER]]);
 
   const operations = createInstalledOperations({
     fixed,
-    sources: opening.sources,
-    namespaces: new Set(['kernel', ...opening.owners.keys()]),
+    connected: opening.connected,
+    owners,
   });
 
   const wakes = createCommitWakes();
@@ -121,7 +121,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   };
 
   const env: ActionsEnv = {
-    owners: new Map([...opening.owners, ['kernel', KERNEL_OWNER]]),
+    owners,
     shortIDPrefixes: opening.shortIDPrefixes,
     wired: opening.wired,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
@@ -182,12 +182,12 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed.set(name, {
       name,
       feature: 'kernel',
-      row: null,
       operation: entry.operation,
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,
       kernelImpact: entry.impact,
       storesResult: entry.storesResult !== false,
+      isConnected: false,
     });
   }
 

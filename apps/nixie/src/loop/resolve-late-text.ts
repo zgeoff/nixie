@@ -1,5 +1,6 @@
-import type { Edit, LateNotice, UntypedCapability, WiredRead } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
+import { field } from '@heynixie/kernel';
+import type { Edit, LateNotice, Listing, UntypedCapability, WiredRead } from '@heynixie/kernel';
+import { z } from 'zod';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
 import { renderZonedTime } from '../tools/time/render-zoned-time.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
@@ -8,7 +9,7 @@ import { pickLateNoticeText } from './pick-late-notice-text.ts';
 export interface LateTextOptions {
   // The capabilities that between them reach every operation whose late result a thread can hear,
   // such as the conversation's and a task's own.
-  readonly capabilities: readonly Pick<UntypedCapability, 'readListing'>[];
+  readonly capabilities: readonly Pick<UntypedCapability, 'list'>[];
   readonly surface: ToolSurfaceOptions;
 
   // The owner's configured name, or null when none is set.
@@ -51,29 +52,43 @@ async function resolveLateResult(
   tx: WiredRead | undefined,
 ): Promise<string> {
   const listing = options.capabilities
-    .flatMap((capability) => capability.readListing(notice.operation) ?? [])
-    .at(0);
-
-  invariant(
-    listing !== undefined,
-    `a late notice names ${notice.operation}, which no tool reaches`,
-  );
+    .flatMap((capability) => capability.list())
+    .find((candidate) => candidate.operation === notice.operation);
 
   const shortIDs = options.surface.shortIDs;
 
-  const outcome = await resolveToolOutcome(listing, notice.result, {
-    ...options.surface,
-    shortIDs: {
-      readShortID: (subject) => shortIDs.readShortID(subject, tx),
-      resolve: (shortID) => shortIDs.resolve(shortID, tx),
+  const outcome = await resolveToolOutcome(
+    listing ?? buildGoneListing(notice.operation),
+    notice.result,
+    {
+      ...options.surface,
+      shortIDs: {
+        readShortID: (subject) => shortIDs.readShortID(subject, tx),
+        resolve: (shortID) => shortIDs.resolve(shortID, tx),
+      },
     },
-  });
+  );
 
   const call = `Your call to ${notice.operation} settled`;
 
   return outcome.isPrivate
     ? `${call}. Its result is private, so this message leaves it out.`
     : `${call}:\n${outcome.text}`;
+}
+
+// Nothing says any more what the result of a gone operation holds, so all of it reads as outside text.
+function buildGoneListing(operation: string): Listing {
+  const outside = z.toJSONSchema(field.outsideText());
+
+  return {
+    operation,
+    toolName: operation,
+    description: '',
+    input: {},
+    output: outside,
+    refusal: outside,
+    effects: [],
+  };
 }
 
 // The words that ran in place of the assistant's own, as v1 gave them back beside a sent mail.

@@ -116,6 +116,12 @@ export async function readAnswerFacts(
     return { stored, facts: { nowMs, input: 'erased', current: null } };
   }
 
+  if (stored.kind === 'gone') {
+    const kept = await readCurrentDescription(ktx, parts, row, null);
+
+    return { stored, facts: { nowMs, input: { gone: stored.detail }, current: kept } };
+  }
+
   if (stored.kind === 'unreadable') {
     return {
       stored,

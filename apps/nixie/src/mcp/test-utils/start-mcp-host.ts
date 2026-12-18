@@ -40,7 +40,7 @@ export const ODD: ServerTool = {
   annotations: { readOnlyHint: true },
 };
 
-const REACH = ['bench.start', 'mcp.tools', 'kernel.activity'] as const;
+const REACH = ['bench.start', 'connected.*', 'kernel.activity'] as const;
 
 const ACTORS = [
   { id: 'owner', label: 'you' },
@@ -122,7 +122,7 @@ export async function startMcpHost() {
         provider,
         takes: { contextWindow: 1000, images: null, canLoadTools: false },
       }),
-      limits: { tools: (chosen) => ({ type: 'mcp.tools', in: chosen }) },
+      limits: { tools: (chosen) => ({ type: 'connected', in: chosen }) },
       onRequest: () => {},
       wordMessage: async (message, threadID) => {
         const worded = await makeMessageWording({
@@ -147,6 +147,7 @@ export async function startMcpHost() {
       bench,
       service,
       features: [ruling.feature, mcp.feature, bench.feature] as const,
+      servers: mcp.servers,
     };
   };
 
@@ -155,6 +156,7 @@ export async function startMcpHost() {
   const start = () =>
     startTestHost({
       features: parts.current.features,
+      connected: () => parts.current.servers(),
       services: [parts.current.service],
       actors: ACTORS,
       policy: (wired, input) =>
@@ -188,7 +190,8 @@ export async function startMcpHost() {
       'kernel.questions',
       'kernel.resume',
       'mcp.list',
-      'mcp.tools',
+      'connected.*',
+      'mcp.disconnect',
       'mcp.watch',
       'rules.change',
       'rules.list',
@@ -251,7 +254,7 @@ export async function startMcpHost() {
       invariant(written.kind === 'done', 'the rule was not written');
     },
     answer: async (
-      choice: 'approve' | 'reject',
+      choice: 'approve' | 'reject' | 'happened',
       edits?: { path: string[]; value: string }[],
       seen?: string,
     ) => {

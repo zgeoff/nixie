@@ -89,7 +89,7 @@ test('it shows a tool by its own name everywhere, and never the row it comes und
   };
 
   const plumbing = Object.entries(shown).flatMap(([place, value]) =>
-    /mcp[._]tools/u.test(JSON.stringify(value)) ? [place] : [],
+    /mcp[._]tools|connected/u.test(JSON.stringify(value)) ? [place] : [],
   );
 
   expect({
@@ -120,7 +120,6 @@ test('it shows a tool by its own name everywhere, and never the row it comes und
         ruling: 'allow',
         effects: ['garden.dig'],
         actors: ['assistant'],
-        uses: [{ type: 'mcp.server', in: ['garden'] }],
         impact: { destinations: [{ kind: 'server', in: ['garden'] }] },
       },
     },
@@ -142,7 +141,7 @@ test('it holds one tool, and every tool of a server, to a rule', async () => {
   await ctx.addRule({ name: 'no digging', ruling: 'deny', effects: ['garden.dig'] });
   await ctx.addRule({ name: 'not the shed', ruling: 'deny', effects: ['shed.*'] });
 
-  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['mcp.tools']);
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
 
   const results = await Promise.all(
     ['garden.soil', 'garden.dig', 'shed.soil'].map((name) =>
@@ -186,12 +185,12 @@ test('it gives a task only the tools it was given, and passes that to what the t
   });
 });
 
-test('it calls an approval stale when the tool changed or went while it waited', async () => {
+test('it calls an approval stale when the tool changed, and runs nothing once it went', async () => {
   const ctx = await startMcpHost();
 
   await ctx.list([DIG]);
 
-  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['mcp.tools']);
+  const assistant = ctx.host.host.capability({ id: 'assistant', label: '' }, ['connected.*']);
 
   await assistant.actUnchecked('garden.dig', { bed: 'north' });
 
@@ -208,24 +207,31 @@ test('it calls an approval stale when the tool changed or went while it waited',
 
   const [after] = await ctx.readQuestions('open');
   const gone = await ctx.answer('approve');
+  const rejected = await ctx.answer('reject');
 
   expect({
     changed: changed.kind === 'done' ? changed.value.kind : changed,
     card: after?.description.kind === 'drawn' ? after.description.value.sentence : null,
     operation: after?.operation,
-    gone,
+    choices: after?.choices.map((spec) => spec.choice),
+    gone: gone.kind === 'done' ? gone.value : gone,
+    rejected: rejected.kind === 'done' ? rejected.value.kind : rejected,
     calls: ctx.calls,
-  }).toMatchObject({
+  }).toStrictEqual({
     changed: 'stale',
-    card: 'garden no longer has dig',
+    card: 'Run dig on garden',
     operation: 'garden.dig',
+    choices: ['reject'],
     gone: {
-      kind: 'done',
-      value: {
-        kind: 'answered',
-        result: { kind: 'refused', refusal: { message: 'garden no longer has dig' } },
-      },
+      kind: 'invalid-edit',
+      issues: [
+        {
+          path: ['choice'],
+          message: 'garden.dig has gone, so the action can only be rejected or dropped',
+        },
+      ],
     },
+    rejected: 'answered',
     calls: [],
   });
 });
@@ -394,18 +400,73 @@ test('it asks whether a cut call happened, by name, once its tool has gone', asy
   await ctx.restart();
 
   const [question] = await ctx.readQuestions('open');
+  const answered = await ctx.answer('happened');
 
   expect({
     operation: question?.operation,
     reason: question?.reason.kind,
     card: question?.description.kind === 'drawn' ? question.description.value.sentence : null,
     choices: question?.choices.map((spec) => spec.choice),
+    answered: answered.kind === 'done' ? answered.value.kind : answered,
   }).toStrictEqual({
     operation: 'garden.dig',
     reason: 'unknown-send',
-    card: 'garden no longer has dig',
-    choices: ['retry', 'happened', 'drop'],
+    card: 'Run dig on garden',
+    choices: ['happened', 'drop'],
+    answered: 'answered',
   });
+});
+
+test('it takes everything of a server away at once when the user disconnects it', async () => {
+  const ctx = await startMcpHost();
+
+  await ctx.list([SOIL]);
+  await ctx.list([SOIL], 'shed');
+
+  const owner = ctx.getOwner();
+
+  const names = () =>
+    owner
+      .list()
+      .flatMap((listing) => (listing.toolName.endsWith('soil') ? [listing.operation] : []));
+
+  const before = names();
+
+  await owner.act('mcp.disconnect', { server: 'garden' });
+
+  const after = names();
+
+  const acted = await owner.actUnchecked('garden.soil', { bed: 'north' });
+
+  await ctx.restart();
+
+  const restarted = await ctx.getOwner().actUnchecked('garden.soil', { bed: 'north' });
+
+  expect({ before, after, acted: acted.kind, restarted: restarted.kind }).toStrictEqual({
+    before: ['garden.soil', 'shed.soil'],
+    after: ['shed.soil'],
+    acted: 'unreachable',
+    restarted: 'unreachable',
+  });
+});
+
+test('it narrows a task to one server by the name of the server', async () => {
+  const ctx = await startMcpHost();
+
+  await ctx.addRule(WORK);
+  await ctx.list([SOIL, DIG]);
+  await ctx.list([SOIL], 'shed');
+  await ctx.getOwner().act('bench.start', { id: 'j1', brief: 'look', only: { tools: ['shed'] } });
+
+  await waitFor(() => {
+    expect(ctx.specs).toHaveLength(1);
+  });
+
+  expect(ctx.specs[0]?.map((tool) => tool.name)).toStrictEqual([
+    'bench_start',
+    'shed_soil',
+    'kernel_activity',
+  ]);
 });
 
 test('it asks the user what a server needs midway, and goes on with the answer after a restart', async () => {

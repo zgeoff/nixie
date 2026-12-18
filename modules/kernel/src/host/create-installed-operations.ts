@@ -1,87 +1,116 @@
-import type { OperationSource } from '../authoring/changing-operations.ts';
-import type { InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
-import { buildToolName } from './build-tool-name.ts';
+import { buildOwner } from '@heynixie/storage';
+import { kitKey } from '../feature-kit/kit-key.ts';
+import type { FeatureTxScope, InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
+import type { AnyFeature, AnyScope } from '../types.ts';
 import { isOperation } from './is-operation.ts';
-import { isToolName } from './is-tool-name.ts';
-
-// Changing operations as one feature declares them, under the name of their row.
-export interface InstalledSource {
-  readonly row: string;
-  readonly feature: string;
-  readonly source: OperationSource;
-}
 
 export interface InstalledOperationsPlan {
   // Those that never change while nixie runs. The kernel adds its own before anything asks.
   readonly fixed: ReadonlyMap<string, InstalledOperation>;
-  readonly sources: readonly InstalledSource[];
 
-  // First words of names that belong to features, services and the kernel.
-  readonly namespaces: ReadonlySet<string>;
+  // The features connected now, or null when nothing may connect.
+  readonly connected: (() => readonly AnyFeature[]) | null;
+
+  // Every feature and service by name, which no connected one may take. A connected one gets a scope
+  // of its own here, and keeps it, because an attempt may still be out when it goes.
+  readonly owners: Map<string, FeatureTxScope['owner']>;
 }
 
-// Every operation there is now. A changing one is looked up each time, so what changes one commit is
-// there for the next.
+// Every operation there is now. Connected features are asked for each time, so one that came with a
+// commit is there for the next.
 export function createInstalledOperations(plan: InstalledOperationsPlan): InstalledOperations {
-  const findChanging = (name: string): InstalledOperation | undefined => {
-    if (!isFreeName(name, plan.namespaces)) {
-      return undefined;
-    }
+  const taken = new Set([...plan.owners.keys(), 'connected']);
 
-    for (const entry of plan.sources) {
-      const operation = entry.source.find(name);
+  const collectConnected = () => {
+    const operations = new Map<string, InstalledOperation>();
 
-      if (operation !== null && isOperation(operation)) {
-        return {
+    const leftOut: { name: string; reason: string }[] = [];
+
+    const seen = new Set<string>();
+
+    for (const feature of plan.connected?.() ?? []) {
+      const issue = findFeatureIssue(feature, taken, seen);
+
+      if (issue !== null) {
+        leftOut.push({ name: feature.name, reason: issue });
+        continue;
+      }
+
+      seen.add(feature.name);
+
+      if (!plan.owners.has(feature.name)) {
+        plan.owners.set(feature.name, buildOwner<AnyScope['tables']>(feature.name, []));
+      }
+
+      for (const [name, operation] of Object.entries(feature.operations)) {
+        if (!isConnectedName(name, feature.name) || !isOperation(operation)) {
+          leftOut.push({ name, reason: 'its name or its parts are not ones nixie can use' });
+          continue;
+        }
+
+        operations.set(name, {
           name,
-          feature: entry.feature,
-          row: entry.row,
+          feature: feature.name,
           operation,
           effects: operation.effects ?? [toEffect(name)],
           outside: null,
           kernelImpact: null,
           storesResult: true,
-        };
+          isConnected: true,
+        });
       }
     }
 
-    return undefined;
+    return { operations, leftOut };
   };
 
-  // A name nixie can't use is left out, because a server chose it and no start can refuse it.
-  const listRow = (row: string): readonly string[] =>
-    plan.sources
-      .filter((entry) => entry.row === row)
-      .flatMap((entry) => entry.source.list())
-      .filter((name) => {
-        const found = findChanging(name);
-
-        return (
-          found?.row === row && isToolName(buildToolName(found.name, found.operation.toolName))
-        );
-      });
-
-  const readAll = (): InstalledOperation[] => [
-    ...plan.fixed.values(),
-    ...plan.sources.flatMap((entry) =>
-      listRow(entry.row).flatMap((name) => findChanging(name) ?? []),
-    ),
-  ];
-
   return {
-    get: (name) => plan.fixed.get(name) ?? findChanging(name),
-    rows: () => [...plan.fixed.keys(), ...plan.sources.map((entry) => entry.row)],
-    listRow: (row) => (plan.fixed.has(row) ? [row] : listRow(row)),
-    values: readAll,
+    get: (name) => plan.fixed.get(name) ?? collectConnected().operations.get(name),
+    values: () => [...plan.fixed.values(), ...collectConnected().operations.values()],
+    listConnected: () => [...collectConnected().operations.values()],
+    listLeftOut: () => collectConnected().leftOut,
+    canConnect: (name) => plan.connected !== null && !taken.has(name.slice(0, name.indexOf('.'))),
   };
 }
 
-const CHANGING_NAME = /^(?<word>[a-z][a-z0-9]{0,31})\.[A-Za-z0-9._-]{1,128}$/u;
+const FEATURE_NAME = /^[a-z][a-z0-9]{0,31}$/u;
 
-function isFreeName(name: string, namespaces: ReadonlySet<string>): boolean {
-  const word = CHANGING_NAME.exec(name)?.groups?.['word'];
+// A connected feature has operations and nothing that a start must set up.
+function findFeatureIssue(
+  feature: AnyFeature,
+  taken: ReadonlySet<string>,
+  seen: ReadonlySet<string>,
+): string | null {
+  if (!FEATURE_NAME.test(feature.name)) {
+    return 'its name must be up to 32 lowercase letters and digits, starting with a letter';
+  }
 
-  return word !== undefined && !namespaces.has(word);
+  if (taken.has(feature.name)) {
+    return `${feature.name} is already the name of a part of nixie`;
+  }
+
+  if (seen.has(feature.name)) {
+    return `another connected feature is named ${feature.name}`;
+  }
+
+  const extra = [
+    ...feature.workers,
+    ...feature.projections,
+    ...feature.inMemory,
+    ...feature.uses,
+    ...feature[kitKey].migrations,
+    ...Object.keys(feature.subjects),
+  ];
+
+  return extra.length === 0
+    ? null
+    : 'it may have only operations, because whatever else a feature has is set up as nixie starts';
+}
+
+const OPERATION_WORD = /^[A-Za-z0-9._-]{1,128}$/u;
+
+function isConnectedName(name: string, feature: string): boolean {
+  return name.startsWith(`${feature}.`) && OPERATION_WORD.test(name.slice(feature.length + 1));
 }
 
 function toEffect(name: string): `${string}.${string}` {

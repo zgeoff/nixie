@@ -1,15 +1,12 @@
-import { isChanging } from '../authoring/changing-operations.ts';
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { AnyFeature, AnyOperation } from '../types.ts';
-import type { InstalledSource } from './create-installed-operations.ts';
 import { isOperation } from './is-operation.ts';
 
 export type CollectedFeatures =
   | {
       readonly kind: 'collected';
       readonly operations: ReadonlyMap<string, InstalledOperation>;
-      readonly sources: readonly InstalledSource[];
       readonly shortIDPrefixes: ReadonlyMap<string, string>;
     }
   | { readonly kind: 'refused'; readonly issue: string };
@@ -19,8 +16,6 @@ export type CollectedFeatures =
 export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatures {
   const names = new Set<string>();
   const operations = new Map<string, InstalledOperation>();
-
-  const sources: InstalledSource[] = [];
 
   const prefixes = new Map<string, string>(
     Object.entries(KERNEL_SHORT_ID_PREFIXES).map(([local, prefix]) => [prefix, `kernel.${local}`]),
@@ -32,7 +27,7 @@ export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatu
       findSubjectIssue(feature, prefixes) ??
       findProjectionIssue(feature) ??
       findWorkerIssue(feature) ??
-      findOperationIssue(feature, operations, sources);
+      findOperationIssue(feature, operations);
 
     if (issue !== null) {
       return { kind: 'refused', issue };
@@ -43,10 +38,11 @@ export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatu
 
   const shortIDPrefixes = new Map([...prefixes].map(([prefix, type]) => [type, prefix]));
 
-  return { kind: 'collected', operations, sources, shortIDPrefixes };
+  return { kind: 'collected', operations, shortIDPrefixes };
 }
 
 const RESERVED_NAMES: ReadonlySet<string> = new Set([
+  'connected',
   'events',
   'kernel',
   'sqlite',
@@ -162,16 +158,10 @@ function findWorkerIssue(feature: AnyFeature): string | null {
 function findOperationIssue(
   feature: AnyFeature,
   operations: Map<string, InstalledOperation>,
-  sources: InstalledSource[],
 ): string | null {
   for (const [name, operation] of Object.entries(feature.operations)) {
     if (!hasFeaturePrefix(name, feature.name)) {
       return `name the operation ${name} as ${feature.name}.<action>, in lowercase words joined by hyphens`;
-    }
-
-    if (isChanging(operation)) {
-      sources.push({ row: name, feature: feature.name, source: operation });
-      continue;
     }
 
     if (!isOperation(operation)) {
@@ -185,12 +175,12 @@ function findOperationIssue(
     operations.set(name, {
       name,
       feature: feature.name,
-      row: null,
       operation,
       effects: operation.effects ?? [name],
       outside: null,
       kernelImpact: null,
       storesResult: true,
+      isConnected: false,
     });
   }
 

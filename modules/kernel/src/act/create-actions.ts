@@ -1,10 +1,11 @@
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
-import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import type { Actions, KernelReadTx, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
-import type { Ruling } from '../types.ts';
+import type { ActionID, Question, Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
@@ -42,7 +43,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const installed = deps.context.operations.get(view.operation);
 
       if (installed === undefined) {
-        return { kind: 'failed' };
+        return readKeptWords(deps, ktx, actionID);
       }
 
       const parsed = parseActInput(installed.operation, input);
@@ -81,7 +82,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const installed = deps.context.operations.get(view.operation);
 
       if (installed === undefined) {
-        return { kind: 'unreadable', detail: `${view.operation} is not installed in this host` };
+        return { kind: 'gone', detail: `${view.operation} has gone` };
       }
 
       return {
@@ -165,6 +166,30 @@ export function createActions(deps: ActDeps): KernelActions {
       await writeSettled(ktx, actionID, result, reads ?? []);
     },
   };
+}
+
+const KEPT_FIELD = z.object({ label: z.string(), value: z.string() });
+const KEPT_WORDS = z.object({ sentence: z.string(), fields: z.array(KEPT_FIELD) });
+
+// The words an action was described with as it began, for one whose operation has gone since.
+async function readKeptWords(
+  deps: ActDeps,
+  ktx: KernelReadTx,
+  actionID: ActionID,
+): Promise<Question['description']> {
+  const row = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('described_event_id')
+    .where('action_id', '=', actionID)
+    .executeTakeFirst();
+
+  const eventID = row?.described_event_id ?? null;
+  const read = eventID === null ? null : await deps.context.log.readPayload(ktx.tx, eventID);
+  const words = read?.kind === 'present' ? KEPT_WORDS.safeParse(read.payload).data : undefined;
+
+  return words === undefined
+    ? { kind: 'failed' }
+    : { kind: 'drawn', value: words, version: `kept/${eventID ?? ''}` };
 }
 
 // Asks the policy again for an action already recorded, such as before a send's next attempt. An

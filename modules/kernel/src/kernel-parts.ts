@@ -128,9 +128,6 @@ export interface ForgetRequest {
 export interface InstalledOperation {
   readonly name: string;
   readonly feature: string;
-
-  // The row of the capabilities table it comes and goes under, or null for one that never changes.
-  readonly row: string | null;
   readonly operation: AnyOperation;
   readonly effects: readonly Effect[];
 
@@ -143,21 +140,24 @@ export interface InstalledOperation {
 
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
+
+  // Whether a connected feature has it, so it can go while nixie runs.
+  readonly isConnected: boolean;
 }
 
 export interface InstalledOperations {
-  // Also one that has gone, for as long as work of it may still be open.
+  // undefined for one that has gone, such as a tool of a server the user disconnected.
   readonly get: (name: string) => InstalledOperation | undefined;
-
-  // What the capabilities table has a row for: each operation that never changes, and each row that
-  // stands for operations that come and go.
-  readonly rows: () => readonly string[];
-
-  // The operations a row stands for now, which is the operation itself for one that never changes.
-  readonly listRow: (row: string) => readonly string[];
-
-  // Those that exist now.
   readonly values: () => readonly InstalledOperation[];
+
+  // Those of connected features, in the order they were handed over.
+  readonly listConnected: () => readonly InstalledOperation[];
+
+  // What was handed over and can't be used, with the reason to tell the user.
+  readonly listLeftOut: () => readonly { readonly name: string; readonly reason: string }[];
+
+  // Whether the name could be a connected feature's, now or before it went.
+  readonly canConnect: (name: string) => boolean;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -300,7 +300,10 @@ export type StoredInput =
     }
   | { readonly kind: 'erased' }
 
-  // Held but unable to run, such as a damaged input or an operation the host no longer installs.
+  // Its operation has gone, so it can't run. The words it was described with are kept.
+  | { readonly kind: 'gone'; readonly detail: string }
+
+  // Held but unable to run, such as a damaged input.
   | { readonly kind: 'unreadable'; readonly detail: string };
 
 export interface PolicyCheckRequest {

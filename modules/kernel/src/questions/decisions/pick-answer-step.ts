@@ -25,7 +25,13 @@ export type AnswerChoice = Omit<Answer, 'questionID'>;
 
 export interface AnswerFacts {
   readonly nowMs: number;
-  readonly input: 'present' | 'erased' | { readonly unreadable: string };
+  readonly input:
+    | 'present'
+    | 'erased'
+    | { readonly unreadable: string }
+
+    // The operation has gone, so nothing of it can run.
+    | { readonly gone: string };
   readonly current: Question['description'] | null;
 }
 
@@ -115,11 +121,10 @@ function pickDescriptionStep(answer: AnswerChoice, facts: AnswerFacts): AnswerSt
     return null;
   }
 
-  if (typeof facts.input === 'object') {
-    return invalid(
-      ['choice'],
-      `${facts.input.unreadable}, so the action can only be rejected or dropped`,
-    );
+  const missing = pickMissing(facts.input, answer.choice);
+
+  if (missing !== null) {
+    return invalid(['choice'], `${missing}, so the action can only be rejected or dropped`);
   }
 
   const current = facts.current;
@@ -134,6 +139,19 @@ function pickDescriptionStep(answer: AnswerChoice, facts: AnswerFacts): AnswerSt
   return current.version === answer.seenDescriptionVersion
     ? null
     : { kind: 'stale', current: current.value };
+}
+
+// Why the choice can't run, or null. Saying that a call happened runs nothing, so it needs only the words.
+function pickMissing(input: AnswerFacts['input'], choice: string): string | null {
+  if (typeof input !== 'object') {
+    return null;
+  }
+
+  if ('unreadable' in input) {
+    return input.unreadable;
+  }
+
+  return choice === 'happened' ? null : input.gone;
 }
 
 function pickRoute(target: QuestionTarget, choice: string): AnswerStep {

@@ -1,4 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
+import { CONNECTED } from '../authoring/connected.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
@@ -17,6 +18,7 @@ import { buildWorkerLoops } from './build-worker-loops.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { createCapability } from './create-capability.ts';
 import type { OpenedKernel } from './open-kernel.ts';
+import { readFailing } from './read-failing.ts';
 import { buildScrubLoop } from './scrub/build-scrub-loop.ts';
 import type { Scrubber } from './scrub/create-scrubber.ts';
 import { runScrub } from './scrub/run-scrub.ts';
@@ -228,7 +230,12 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       return typeCapability(
         grant(
           actor,
-          context.operations.rows().filter((name) => !excluded.has(name)),
+          [
+            ...context.operations
+              .values()
+              .flatMap((entry) => (entry.isConnected ? [] : [entry.name])),
+            ...(plan.connected === undefined ? [] : [CONNECTED]),
+          ].filter((name) => !excluded.has(name)),
           options,
         ),
       );
@@ -239,7 +246,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     readHealth: async () => {
       await context.read((ktx) => context.log.readHeadSeq(ktx.tx));
 
-      return { failing: [...context.failing.values()] };
+      return { failing: readFailing(context) };
     },
     stop: () => {
       stopping ??= runStop();

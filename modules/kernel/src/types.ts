@@ -1,7 +1,6 @@
 // The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
-import type { ChangingOperations, OperationSource } from './authoring/changing-operations.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type {
   DerivedAttachments,
@@ -567,11 +566,7 @@ export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly projection: (projection: Projection<ScopeTables<S>>) => Projection<ScopeTables<S>>;
   readonly worker: (worker: Worker<S>) => Worker<S>;
 
-  // Operations that come and go while nixie runs, under one row of the capabilities table.
-  readonly changing: (source: OperationSource) => ChangingOperations;
-  readonly feature: <
-    const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation | ChangingOperations>>,
-  >(
+  readonly feature: <const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation>>>(
     parts: FeatureParts<S, Ops>,
   ) => Feature<S, Ops>;
   readonly port: <Args extends readonly unknown[], R>(

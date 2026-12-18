@@ -1,3 +1,5 @@
+import type { CONNECTED } from './connected.ts';
+
 type Rows = Readonly<Record<string, readonly string[]>>;
 
 type CallerOf<Table extends Rows> = Table[keyof Table][number];
@@ -21,10 +23,12 @@ export interface Capabilities<Table extends Rows> {
 }
 
 // Who may ask for each operation: one row for every operation the distribution installs, and its
-// callers. A missing row, or a row for an operation that isn't installed, doesn't compile.
+// callers. A missing row, or a row for an operation that isn't installed, doesn't compile. The one row
+// that names no operation is connected.*, for whatever a connected feature can do.
 export function defineCapabilities<Operations extends object>() {
   return <const Table extends Readonly<Record<keyof Operations & string, readonly string[]>>>(
-    rows: Table & Readonly<Record<Exclude<keyof Table, keyof Operations>, never>>,
+    rows: Table &
+      Readonly<Record<Exclude<keyof Table, keyof Operations | typeof CONNECTED>, never>>,
   ): Capabilities<Table> => {
     const table: Rows = rows;
 

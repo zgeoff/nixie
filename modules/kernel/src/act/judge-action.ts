@@ -1,4 +1,4 @@
-import { isRowUseAllowed } from '../authoring/is-row-use-allowed.ts';
+import { isConnectedAllowed } from '../authoring/is-connected-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
@@ -137,7 +137,7 @@ export async function judgeAction(
   }
 
   // The capability decides this, so no rule is asked.
-  if (!isRowUseAllowed(request.onlyUses, installed)) {
+  if (installed.isConnected && !isConnectedAllowed(request.onlyUses, installed)) {
     return { kind: 'ruled', ruling: buildDenial(installed.name), atMs, impact };
   }
 

@@ -1,4 +1,5 @@
 import { readHoldFacts } from '../../holds/read-holds.ts';
+import { readFailing } from '../../host/read-failing.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -17,7 +18,7 @@ export function buildStatusEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       return {
         kind: 'done',
-        value: { holds: facts.holds, failing: [...kit.context.failing.values()] },
+        value: { holds: facts.holds, failing: readFailing(kit.context) },
       };
     },
   };

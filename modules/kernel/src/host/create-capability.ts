@@ -4,7 +4,8 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
-import { isRowUseAllowed } from '../authoring/is-row-use-allowed.ts';
+import { CONNECTED } from '../authoring/connected.ts';
+import { isConnectedAllowed } from '../authoring/is-connected-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
@@ -30,6 +31,8 @@ export interface CapabilityGrant {
   readonly transport: string | null;
 }
 
+const CONNECTED_TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
@@ -37,17 +40,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   const operations = deps.context.operations;
 
-  const rows = new Set(operations.rows());
-
-  const missing = grant.reach.find((name) => !rows.has(name));
-
-  if (missing !== undefined) {
-    throw new Error(`no feature in this host declares ${missing}`);
-  }
-
   const fixed = grant.reach
-    .flatMap((name) => operations.get(name) ?? [])
-    .filter((entry) => entry.row === null);
+    .filter((name) => name !== CONNECTED)
+    .map((name) => readInstalled(deps, name));
 
   const issues = collectToolNameIssues(
     fixed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
@@ -71,41 +66,48 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     fixed.map((entry) => buildToolName(entry.name, entry.operation.toolName)),
   );
 
-  // What it may ask for now, in the order of its rows. One that came later is left out when its tool
-  // name is taken, so nothing from outside stands in for an operation of nixie's.
-  const listOffered = (): readonly InstalledOperation[] => {
+  // What it may ask of connected features now. One whose tool name is taken, or that no model takes,
+  // is left out, so nothing from outside stands in for an operation of nixie's.
+  const listConnected = (): readonly InstalledOperation[] => {
     const taken = new Set(fixedToolNames);
 
-    return grant.reach.flatMap((row) =>
-      operations.listRow(row).flatMap((name) => {
-        const entry = operations.get(name);
+    return operations.listConnected().filter((entry) => {
+      const toolName = buildToolName(entry.name, entry.operation.toolName);
+      const folded = toolName.toLowerCase();
 
-        if (entry === undefined || entry.row === null) {
-          return entry ?? [];
-        }
+      if (
+        taken.has(folded) ||
+        !CONNECTED_TOOL_NAME.test(toolName) ||
+        !isConnectedAllowed(grant.onlyUses, entry)
+      ) {
+        return false;
+      }
 
-        const toolName = buildToolName(name, entry.operation.toolName);
+      taken.add(folded);
 
-        if (taken.has(toolName) || !isRowUseAllowed(grant.onlyUses, entry)) {
-          return [];
-        }
-
-        taken.add(toolName);
-
-        return entry;
-      }),
-    );
+      return true;
+    });
   };
 
-  const findOffered = (name: string): InstalledOperation | undefined =>
-    reach.has(name) && operations.get(name)?.row === null
-      ? operations.get(name)
-      : listOffered().find((entry) => entry.name === name);
+  const listOffered = (): readonly InstalledOperation[] =>
+    grant.reach.flatMap((name) =>
+      name === CONNECTED ? listConnected() : readInstalled(deps, name),
+    );
+
+  const findOffered = (name: string): InstalledOperation | undefined => {
+    if (name !== CONNECTED && reach.has(name)) {
+      return operations.get(name);
+    }
+
+    return reach.has(CONNECTED) ? listConnected().find((entry) => entry.name === name) : undefined;
+  };
+
+  // One that has gone can still be asked what an earlier action became.
+  const hasGone = (name: string): boolean =>
+    reach.has(CONNECTED) && operations.canConnect(name) && operations.get(name) === undefined;
 
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
-    const known = operations.get(name);
-
-    if (known === undefined || !reach.has(known.row ?? name)) {
+    if (findOffered(name) === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -128,7 +130,6 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       cause: grant.cause,
       onlyUses: grant.onlyUses,
       operation: name,
-      isOffered: findOffered(name) !== undefined,
       input,
       inspection: grant.inspection,
       presence,
@@ -166,15 +167,10 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       };
     },
     findAction: (name, once) =>
-      reach.has(operations.get(name)?.row ?? name)
+      findOffered(name) !== undefined || hasGone(name)
         ? deps.actions.findAction({ operation: name, once })
         : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
-    readListing: (name) => {
-      const entry = operations.get(name);
-
-      return entry === undefined || !reach.has(entry.row ?? name) ? null : buildListing(entry);
-    },
     list: () => listOffered().map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
@@ -194,6 +190,16 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     },
     follow: (afterSeq, signal) => followLog(deps, buildFollowScope(grant, fixed), afterSeq, signal),
   };
+}
+
+function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
+  const entry = deps.context.operations.get(name);
+
+  if (entry === undefined) {
+    throw new Error(`no feature in this host declares ${name}`);
+  }
+
+  return entry;
 }
 
 function buildListing(entry: InstalledOperation): Listing {

@@ -1,11 +1,10 @@
-import { SendHeldError, defineFeature, done, field, refuse } from '@heynixie/kernel';
-import type { AnyOperation, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
+import type { AnyFeature, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
 import { messageType, messages, wakeRules } from '@heynixie/threads';
 import { z } from 'zod';
-import { createToolList, listedTool } from './create-tool-list.ts';
-import type { KnownTool } from './create-tool-list.ts';
-import { toInputSchema } from './to-input-schema.ts';
-import type { EventPage, McpClient } from './types.ts';
+import { buildServerFeature } from './build-server-feature.ts';
+import { createServerList, listedTool } from './create-server-list.ts';
+import type { EventPage, McpClient, ServerTool } from './types.ts';
 
 interface McpTables {
   // The state a server wants back with the user's answers, by the send that asked.
@@ -23,22 +22,21 @@ interface McpScope extends Scope {
 }
 
 const jsonObject = z.record(z.string(), z.json());
-const tools = z.array(listedTool);
-const LISTING = z.object({ server: z.string(), tools });
-const GONE = z.object({ message: z.string() });
-const ANSWER = z.object({ text: field.outsideText() });
+const serverTools = z.array(listedTool);
+const LISTING = z.object({ server: z.string(), tools: serverTools });
 
 // What a thread waits for: one kind of event of one server, as the server lets it be narrowed.
+const SERVER = z.object({ server: z.string() });
 const WATCH = z.object({ server: z.string(), event: z.string(), arguments: jsonObject });
 const WATCH_INPUT = WATCH.extend({ threadID: z.string() });
 
 type Watch = z.infer<typeof WATCH>;
 
-const names = z.array(z.string());
+const toolNames = z.array(z.string());
 
 // Tells the user and the assistant what a server changed. It wakes nobody.
 const toolsChanged = messageType({
-  value: z.object({ server: z.string(), added: names, changed: names, removed: names }),
+  value: z.object({ server: z.string(), added: toolNames, changed: toolNames, removed: toolNames }),
   words: (shown) => {
     const parts = [
       ...(shown.added.length === 0 ? [] : [`added ${shown.added.join(', ')}`]),
@@ -68,7 +66,7 @@ const POLL_MS = 30_000;
 const SEEN = z.object({ watch: z.string(), eventID: z.string() });
 const PLACE = z.object({ cursor: z.string().nullable() });
 
-// A stand-in for MCP: each tool of each server is an operation of its own, which comes and goes.
+// A stand-in for MCP. Each server the user connects is a feature of its own.
 // homeThreadID: the thread where the user reads what a server changed.
 export function createMcpFeature(client: McpClient, homeThreadID: string) {
   const kit = defineFeature<McpTables>()({
@@ -105,81 +103,35 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
     },
   });
 
-  const list = createToolList();
+  const list = createServerList();
 
-  // One tool as an operation. It is written as any other, with what the server said filled in.
-  const buildTool = (tool: KnownTool): AnyOperation | null => {
-    const input = toInputSchema(tool.inputSchema);
-    const hints = tool.annotations ?? {};
-    const isReadOnly = hints.readOnlyHint === true;
+  // A server's half-finished question is MCP's to keep, in MCP's own tables.
+  const asks = {
+    read: kit.readPort(readAsk),
+    write: kit.port(writeAsk),
+  };
 
-    if (input === null) {
-      return null;
+  const build = (name: string, tools: readonly ServerTool[]) =>
+    buildServerFeature({ name, tools, client, asks });
+
+  // Built once for each listing, since the kernel asks on every use.
+  const built = new Map<
+    string,
+    { readonly tools: readonly ServerTool[]; readonly feature: AnyFeature }
+  >();
+
+  const readServer = (name: string, tools: readonly ServerTool[]): AnyFeature => {
+    const known = built.get(name);
+
+    if (known?.tools === tools) {
+      return known.feature;
     }
 
-    return kit.operation({
-      description: tool.description,
-      input,
-      content: collectTextArguments(tool),
-      output: ANSWER,
-      refusal: GONE,
-      describeRefusal: (refused) => refused.message,
-      impact: () => ({
-        changesData: !isReadOnly,
-        undoable: isReadOnly || hints.destructiveHint === false,
-        widensAccess: false,
-        destinations: [{ kind: 'server', id: tool.server }],
-        uses: [{ type: 'mcp.server', id: tool.server }],
-      }),
-      describe: (given) => ({
-        sentence: tool.isGone
-          ? `${tool.server} no longer has ${tool.name}`
-          : `Run ${tool.name} on ${tool.server}`,
-        fields: [{ label: 'Input', value: JSON.stringify(given) }],
-        basis: tool.isGone ? 'gone' : tool.version,
-      }),
-      apply: (tx, given) =>
-        tool.isGone
-          ? refuse({ message: `${tool.server} no longer has ${tool.name}` })
-          : tx.send(given),
-      send: {
-        intent: jsonObject,
-        retry: { kind: isReadOnly || hints.idempotentHint === true ? 'repeatable' : 'never' },
-        waitMs: 30_000,
-        attempt: async (intent, context) => {
-          const requestState =
-            context.given === null ? null : await context.read((tx) => readAsk(tx, context.key));
+    const feature = build(name, tools);
 
-          const reply = await client.callTool({
-            server: tool.server,
-            tool: tool.name,
-            input: intent,
-            answered:
-              requestState === null ? null : { requestState, inputResponses: context.given },
-          });
+    built.set(name, { tools, feature });
 
-          if (reply.kind === 'complete') {
-            return reply.text;
-          }
-
-          await context.write((tx) => writeAsk(tx, context.key, reply.requestState));
-
-          throw new SendHeldError(`${tool.server} asks: ${reply.message}`, {
-            fields: Object.entries(reply.requestedSchema.properties).map(([label, schema]) => ({
-              label,
-              value: '',
-              edit: { path: [label], kind: 'schema', schema },
-            })),
-          });
-        },
-        record: (_tx, _intent, outcome) => {
-          const text = outcome.kind === 'done' ? outcome.sent : null;
-          const answer = text === null ? undefined : done({ text });
-
-          return Promise.resolve(answer);
-        },
-      },
-    });
+    return feature;
   };
 
   const pollOnce = async (
@@ -270,14 +222,6 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
 
   const feature = kit.feature({
     operations: {
-      'mcp.tools': kit.changing({
-        list: list.readNames,
-        find: (name) => {
-          const tool = list.tools.get(name);
-
-          return tool === undefined ? null : buildTool(tool);
-        },
-      }),
       'mcp.list': kit.operation({
         description: 'Keeps what a server lists.',
         input: LISTING,
@@ -296,7 +240,7 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
             clear: { listing: JSON.stringify(input) },
           });
 
-          const change = pickChange(list.tools, input);
+          const change = pickChange(list.servers.get(input.server), input.tools);
 
           if (change !== null) {
             await kit.uses.threads.deliver(tx.wired, homeThreadID, 'toolsChanged', {
@@ -306,6 +250,26 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
               wake: false,
             });
           }
+
+          return done(null);
+        },
+      }),
+      'mcp.disconnect': kit.operation({
+        description: 'Takes a server away, with everything it can do.',
+        input: SERVER,
+        output: z.null(),
+        impact: () => ({
+          changesData: true,
+          undoable: true,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: (input) => ({ sentence: `Disconnect ${input.server}`, fields: [] }),
+        apply: async (tx, input) => {
+          await tx.append({
+            kind: 'mcp.disconnected',
+            subject: { type: 'mcp.server', id: input.server },
+          });
 
           return done(null);
         },
@@ -413,20 +377,12 @@ export function createMcpFeature(client: McpClient, homeThreadID: string) {
     return [...new Map(rules.map((rule) => [JSON.stringify(rule.match), rule.match])).values()];
   };
 
-  return { feature };
-}
+  return {
+    feature,
 
-// v1 marks each text argument as free text, so no standing rule pins or reads it.
-function collectTextArguments(tool: KnownTool): readonly string[] {
-  const properties = z
-    .record(z.string(), z.object({ type: z.unknown() }))
-    .safeParse(tool.inputSchema['properties']);
-
-  return properties.success
-    ? Object.entries(properties.data).flatMap(([name, schema]) =>
-        schema.type === 'string' ? [name] : [],
-      )
-    : [];
+    // Each connected server, as a feature of its own.
+    servers: () => [...list.servers].map(([name, tools]) => readServer(name, tools)),
+  };
 }
 
 const ASKED = z.object({ requestState: z.string() });
@@ -462,30 +418,27 @@ interface ToolsChange {
   removed: string[];
 }
 
-// What a listing changed, or null for a server's first listing and for one that changed nothing.
+// What a listing changed, or null for a server's first one and for one that changed nothing.
 function pickChange(
-  known: ReadonlyMap<string, KnownTool>,
-  listing: z.infer<typeof LISTING>,
+  before: readonly ServerTool[] | undefined,
+  now: readonly ServerTool[],
 ): ToolsChange | null {
-  const before = new Map(
-    [...known.values()]
-      .filter((tool) => tool.server === listing.server)
-      .map((tool) => [tool.name, tool]),
+  if (before === undefined) {
+    return null;
+  }
+
+  const old = new Map(before.map((tool) => [tool.name, JSON.stringify(tool)]));
+  const names = new Set(now.map((tool) => tool.name));
+
+  const added = now.filter((tool) => !old.has(tool.name));
+
+  const changed = now.filter(
+    (tool) => old.has(tool.name) && old.get(tool.name) !== JSON.stringify(tool),
   );
 
-  const now = new Set(listing.tools.map((tool) => tool.name));
+  const removed = before.filter((tool) => !names.has(tool.name));
 
-  const added = listing.tools.filter((tool) => before.get(tool.name)?.isGone !== false);
-
-  const changed = listing.tools.filter((tool) => {
-    const old = before.get(tool.name);
-
-    return old?.isGone === false && old.version !== JSON.stringify(tool);
-  });
-
-  const removed = [...before.values()].filter((tool) => !tool.isGone && !now.has(tool.name));
-
-  return before.size === 0 || added.length + changed.length + removed.length === 0
+  return added.length + changed.length + removed.length === 0
     ? null
     : {
         added: added.map((tool) => tool.name),

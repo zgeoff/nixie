@@ -2,6 +2,7 @@ import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
+import { CONNECTED } from '../authoring/connected.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { readIsAllHeld } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
@@ -34,7 +35,6 @@ import { collectFeatures } from './collect-features.ts';
 import { collectServices } from './collect-services.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
-import type { InstalledSource } from './create-installed-operations.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
 import { findRowsIssue } from './find-rows-issue.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
@@ -251,7 +251,7 @@ async function runStart<
     scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
-    sources: conversion ? [] : refusal.sources,
+    connected: conversion ? null : (plan.connected ?? null),
     inputChecks: (plan.services ?? []).flatMap((service) => service.checkInput ?? []),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
@@ -356,7 +356,6 @@ function collectSendFree(operations: CollectedOperations): CollectedOperations {
 
 interface OpenedStore extends LoggedStore {
   readonly operations: CollectedOperations;
-  readonly sources: readonly InstalledSource[];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
 }
 
@@ -383,7 +382,7 @@ async function openStore(
 
   const rowsIssue = findRowsIssue(plan.capabilities?.rows, [
     ...collected.operations.keys(),
-    ...collected.sources.map((entry) => entry.row),
+    ...(plan.connected === undefined ? [] : [CONNECTED]),
     ...KERNEL_OPERATION_NAMES,
   ]);
 
@@ -400,7 +399,6 @@ async function openStore(
   return {
     ...logged,
     operations: collected.operations,
-    sources: collected.sources,
     shortIDPrefixes: collected.shortIDPrefixes,
   };
 }

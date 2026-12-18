@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { KernelWriteTx } from '../../kernel-parts.ts';
+import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import { pickAttemptStep } from '../decide/pick-attempt-step.ts';
 import type { AttemptResult, SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
@@ -13,6 +13,9 @@ export interface AttemptEnded {
   readonly sendID: string;
   readonly attempt: number;
   readonly result: AttemptResult<unknown>;
+
+  // As it was when the attempt began, so one that went or changed meanwhile still records its answer.
+  readonly installed: InstalledOperation;
 }
 
 export async function writeAttemptResult(
@@ -26,12 +29,14 @@ export async function writeAttemptResult(
     return;
   }
 
+  const ending = { ...row, installed: ended.installed };
+
   await match(pickAttemptStep(ended.result, { attempt: ended.attempt, nowMs: ktx.nowMs }))
     .with({ kind: 'done' }, (done) =>
-      writeSendOutcome(ktx, deps, row, { kind: 'done', sent: done.sent, confirmedBy: null }),
+      writeSendOutcome(ktx, deps, ending, { kind: 'done', sent: done.sent, confirmedBy: null }),
     )
     .with({ kind: 'failed' }, (failed) =>
-      writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: failed.reason }),
+      writeSendOutcome(ktx, deps, ending, { kind: 'failed', reason: failed.reason }),
     )
     .with({ kind: 'retry' }, async (retry) => {
       await ktx.append({

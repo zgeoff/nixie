@@ -40,13 +40,7 @@ export { done } from './authoring/done.ts';
 export type { KernelSubjectType } from './schema/kernel-tables.ts';
 export { field, type SubjectID, type SubjectType } from './authoring/field.ts';
 export { invalid } from './authoring/invalid.ts';
-
-export {
-  isChanging,
-  type ChangingOperations,
-  type OperationSource,
-} from './authoring/changing-operations.ts';
-
+export { CONNECTED, CONNECTED_LIMIT } from './authoring/connected.ts';
 export { isUseAllowed, type UseLimit } from './authoring/is-use-allowed.ts';
 export { refuse } from './authoring/refuse.ts';
 export { SendHeldError, type HeldAsk } from './authoring/send-held-error.ts';

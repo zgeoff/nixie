@@ -21,8 +21,15 @@ import type { NewAction, RunOutside } from './write-new-action.ts';
 export async function runAct(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
   const installed = deps.context.operations.get(request.operation);
 
+  // One that has gone begins nothing new, and a repeat still hears what the first became.
   if (installed === undefined) {
-    return { kind: 'unreachable', operation: request.operation };
+    const once = request.once;
+    const key = once === null ? null : { operation: request.operation, once };
+
+    const earlier =
+      key === null ? null : await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, null));
+
+    return earlier ?? { kind: 'unreachable', operation: request.operation };
   }
 
   const input = parseActInput(installed.operation, request.input);
@@ -52,10 +59,6 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     if (replay !== null) {
       return readLatest(deps, replay, pickWaitMs(request, installed), signal);
     }
-  }
-
-  if (!request.isOffered) {
-    return { kind: 'unreachable', operation: installed.name };
   }
 
   const stopped = await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));

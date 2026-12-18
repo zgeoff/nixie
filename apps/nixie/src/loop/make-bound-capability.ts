@@ -35,7 +35,6 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     },
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
-    readListing: (name) => read()?.readListing(name) ?? null,
     narrowUnchecked: (reach, cause, onlyUses) => bound().narrowUnchecked(reach, cause, onlyUses),
     follow: (afterSeq, signal) => bound().follow(afterSeq, signal),
   };

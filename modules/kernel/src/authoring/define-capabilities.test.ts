@@ -56,3 +56,15 @@ test('it types a row for every installed operation, and no row for any other', (
     define({ 'pond.feed': [], 'pond.drain': [], 'pond.open': ['you'] }).for('you'),
   ).toStrictEqual(['pond.open']);
 });
+
+test('it takes one row for whatever a connected feature can do', () => {
+  const capabilities = defineCapabilities<Pick<PondOperations, 'pond.feed'>>()({
+    'pond.feed': ['you'],
+    'connected.*': ['you', 'tasks'],
+  });
+
+  expect([capabilities.for('you'), capabilities.forKind('tasks')]).toStrictEqual([
+    ['pond.feed', 'connected.*'],
+    ['connected.*'],
+  ]);
+});

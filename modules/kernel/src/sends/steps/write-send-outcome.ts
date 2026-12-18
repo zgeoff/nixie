@@ -29,14 +29,21 @@ interface SendEnd {
 
 const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
 
+// A send as it ends, with its operation as it was when the attempt began, when one is out.
+export interface EndingSend extends SendRow {
+  readonly installed?: InstalledOperation;
+}
+
 // Ends a send in ktx: the feature's record, the outcome event, the action's result and its late
 // notice. The caller checks the send has not ended.
 export async function writeSendOutcome(
   ktx: KernelWriteTx,
   deps: SendsDeps,
-  row: SendRow,
+  row: EndingSend,
   outcome: FinalOutcome<unknown>,
 ): Promise<void> {
+  const installed = row.installed ?? deps.context.operations.get(row.operation);
+
   // A forget can erase the action while its attempt is out. The outcome still lands, so the fact of
   // the send stays, but it keeps none of the words the forget erased.
   const isForgotten = await deps.context.log.readIsErased(ktx.tx, {
@@ -45,7 +52,6 @@ export async function writeSendOutcome(
   });
 
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
-  const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
   let ended = NOTHING_RECORDED;
 
