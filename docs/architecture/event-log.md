@@ -115,9 +115,12 @@ the keyword index, may hold text, because it never writes to the store.
 
 To show text, read the event's payload when an authorised read asks for it. Filter first by indexed
 structural fields, such as the subject, then page with `afterSeq` and `limit`, and open only the
-payloads that page needs. `log.readPayload(tx, eventID)` returns `present`, `erased`, `missing` or
-`damaged`. A damaged record is one that no write could have left, such as a payload that fails to
-open. Report it, and never treat it as erased. `readEnvelope` and `read` throw on a damaged record.
+payloads that page needs. Open several with one `log.readPayloads(tx, eventIDs)`, because each
+SQLite statement is a round trip to the store's worker thread, and a batch takes a few statements
+where one `readPayload` per event takes a few for each. Both give each event as `present`, `erased`,
+`missing` or `damaged`. A damaged record is one that no write could have left, such as a payload
+that fails to open. Report it, and never treat it as erased. `readEnvelope`, `readEnvelopes` and
+`read` throw on a damaged record.
 
 The envelope stays unsealed and survives erasure, so keep user text out of it too, as
 [What an event holds](#what-an-event-holds) says.
@@ -140,9 +143,9 @@ them. When `read` returns `missing` or `unreadable`, compute the bytes again fro
 Bind the key ring when the store is created, with `log.bindKeyRing(tx)`. `bindKeyRing` throws when
 the log holds sealed keys but no key check, because the file is then damaged. At each start, call
 `log.checkKeyRing(tx)`, and refuse to start unless it returns `matched`. `append`, `erase`,
-`importEvents`, `syncProjections`, `readPayload` and `readAttachment` refuse unless the check
-matches, because content sealed under another root key could never be opened with the bound one.
-`openLocalKeyRing(rootKey)` takes the 32-byte root key.
+`importEvents`, `syncProjections`, `readPayload`, `readPayloads` and `readAttachment` refuse unless
+the check matches, because content sealed under another root key could never be opened with the
+bound one. `openLocalKeyRing(rootKey)` takes the 32-byte root key.
 
 To store a digest of user text, such as a key for deduplication, call
 `keyRing.fingerprint(purpose, value)`. It returns 32 bytes of HMAC-SHA-256 under a key derived from

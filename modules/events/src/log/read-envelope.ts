@@ -1,11 +1,9 @@
 import type { ReadTransaction } from '@heynixie/storage';
-import type { Selectable } from 'kysely';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { unsealBytes } from '../crypto/seal-bytes.ts';
 import type {
   AttachmentRead,
   EventEnvelope,
-  EventsTables,
   JsonObject,
   KeyRing,
   PayloadRead,
@@ -15,55 +13,68 @@ import { DamagedRecordError } from './damaged-record-error.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 import { isJsonObject } from './find-draft-issue.ts';
 import { findRecordDamage } from './find-record-damage.ts';
+import type { AttachmentRow } from './read-attachment-rows.ts';
+import { readAttachmentRows } from './read-attachment-rows.ts';
+import type { LogRow } from './read-log-rows.ts';
+import { readLogRows } from './read-log-rows.ts';
+import type { ReferenceRow } from './read-reference-rows.ts';
+import { readReferenceRows } from './read-reference-rows.ts';
+import { readShortIDs, toSubjectKey } from './read-short-ids.ts';
+import { readWrappedKeys } from './read-wrapped-keys.ts';
 
 export async function readEnvelope(
   tx: ReadTransaction,
   eventID: string,
 ): Promise<EventEnvelope | null> {
-  const row = await readLogRow(tx, eventID);
+  const envelopes = await readEnvelopesByID(tx, [eventID]);
 
-  if (row === undefined) {
-    return null;
-  }
-
-  return readEnvelopeOfRow(tx, row);
+  return envelopes.get(eventID) ?? null;
 }
 
-type LogRow = Selectable<EventsTables['events_log']>;
+// Each event's envelope, under its event ID. An ID the log doesn't hold has no entry, and one
+// damaged record fails the whole read.
+export async function readEnvelopesByID(
+  tx: ReadTransaction,
+  eventIDs: readonly string[],
+): Promise<ReadonlyMap<string, EventEnvelope>> {
+  const rows = await readLogRows(tx, eventIDs);
+  const envelopes = await readEnvelopesOfRows(tx, [...rows.values()]);
 
-function readLogRow(tx: ReadTransaction, eventID: string): Promise<LogRow | undefined> {
-  return EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_log')
-    .selectAll()
-    .where('event_id', '=', eventID)
-    .executeTakeFirst();
+  return new Map(envelopes.map((envelope) => [envelope.eventID, envelope]));
 }
 
-async function readEnvelopeOfRow(tx: ReadTransaction, row: LogRow): Promise<EventEnvelope> {
-  const db = EVENTS_OWNER.toTables(tx);
+async function readEnvelopesOfRows(
+  tx: ReadTransaction,
+  rows: readonly LogRow[],
+): Promise<EventEnvelope[]> {
+  const eventIDs = rows.map((row) => row.event_id);
 
-  const references = await db
-    .selectFrom('events_references')
-    .select(['role', 'target_type', 'target_id'])
-    .where('event_id', '=', row.event_id)
-    .orderBy('position')
-    .execute();
+  const references = await readReferenceRows(tx, eventIDs);
+  const attachments = await readAttachmentRows(tx, eventIDs);
 
-  const attachments = await db
-    .selectFrom('events_attachments')
-    .select(['attachment_id', 'size_bytes'])
-    .where('event_id', '=', row.event_id)
-    .orderBy('position')
-    .execute();
+  const shortIDs = await readShortIDs(
+    tx,
+    rows.map((row) => ({ type: row.subject_type, id: row.subject_id })),
+  );
 
-  const shortID = await db
-    .selectFrom('events_short_ids')
-    .select('short_id')
-    .where('subject_type', '=', row.subject_type)
-    .where('subject_id', '=', row.subject_id)
-    .executeTakeFirst();
+  return rows.map((row) =>
+    openEnvelope(row, {
+      references: references.get(row.event_id) ?? [],
+      attachments: attachments.get(row.event_id) ?? [],
+      shortID: shortIDs.get(toSubjectKey({ type: row.subject_type, id: row.subject_id })) ?? null,
+    }),
+  );
+}
 
-  assertRecordIntact(row, attachments.length);
+interface EnvelopeParts {
+  readonly references: readonly ReferenceRow[];
+  readonly attachments: readonly AttachmentRow[];
+  readonly shortID: string | null;
+}
+
+// The one path that turns a row into an envelope. Throws a DamagedRecordError for a damaged record.
+function openEnvelope(row: LogRow, parts: EnvelopeParts): EventEnvelope {
+  assertRecordIntact(row, parts.attachments.length);
 
   return {
     eventID: row.event_id,
@@ -72,8 +83,8 @@ async function readEnvelopeOfRow(tx: ReadTransaction, row: LogRow): Promise<Even
     actorID: row.actor_id,
     kind: row.kind,
     subject: { type: row.subject_type, id: row.subject_id },
-    shortID: shortID?.short_id ?? null,
-    references: references.map((reference) => ({
+    shortID: parts.shortID,
+    references: parts.references.map((reference) => ({
       role: reference.role,
       target: { type: reference.target_type, id: reference.target_id },
     })),
@@ -83,7 +94,7 @@ async function readEnvelopeOfRow(tx: ReadTransaction, row: LogRow): Promise<Even
     origin: row.origin,
     payload:
       row.erased === 1 ? { kind: 'erased', erasedAtMs: row.erased_at_ms } : { kind: 'present' },
-    attachments: attachments.map((attachment) => ({
+    attachments: parts.attachments.map((attachment) => ({
       attachmentID: attachment.attachment_id,
       sizeBytes: attachment.size_bytes,
     })),
@@ -136,29 +147,66 @@ export async function readEnvelopes(
 
   const rows = await select.orderBy('seq').limit(query.limit).execute();
 
-  const envelopes: EventEnvelope[] = [];
-
-  for (const row of rows) {
-    const envelope = await readEnvelopeOfRow(tx, row);
-
-    envelopes.push(envelope);
-  }
-
-  return envelopes;
+  return readEnvelopesOfRows(tx, rows);
 }
 
+// Throws a DamagedRecordError for a damaged record.
 export async function readPayloadOf(
   tx: ReadTransaction,
   keyRing: KeyRing,
   eventID: string,
 ): Promise<PayloadRead> {
-  const row = await readLogRow(tx, eventID);
+  const records = await readSealedRecords(tx, [eventID]);
 
-  if (row === undefined) {
+  return openPayload(keyRing, records.get(eventID));
+}
+
+// One event's log row with what opening its payload needs.
+export interface SealedRecord {
+  readonly row: LogRow;
+
+  // In position order, as the payload's seal names them.
+  readonly attachmentIDs: readonly string[];
+
+  // Undefined when the event has no key, or when the log lost it.
+  readonly wrappedKey: Uint8Array | undefined;
+}
+
+// Each event's sealed record, under its event ID. An ID the log doesn't hold has no entry.
+export async function readSealedRecords(
+  tx: ReadTransaction,
+  eventIDs: readonly string[],
+): Promise<ReadonlyMap<string, SealedRecord>> {
+  const rows = await readLogRows(tx, eventIDs);
+  const attachments = await readAttachmentRows(tx, [...rows.keys()]);
+
+  const wrappedKeys = await readWrappedKeys(
+    tx,
+    [...rows.values()].flatMap((row) => (row.key_id === null ? [] : [row.key_id])),
+  );
+
+  return new Map(
+    [...rows].map(([eventID, row]) => [
+      eventID,
+      {
+        row,
+        attachmentIDs: (attachments.get(eventID) ?? []).map(
+          (attachment) => attachment.attachment_id,
+        ),
+        wrappedKey: row.key_id === null ? undefined : wrappedKeys.get(row.key_id),
+      },
+    ]),
+  );
+}
+
+// The one path that unseals a payload. Throws a DamagedRecordError for a damaged record.
+export function openPayload(keyRing: KeyRing, record: SealedRecord | undefined): PayloadRead {
+  if (record === undefined) {
     return { kind: 'missing' };
   }
 
-  const attachmentIDs = await readAttachmentIDs(tx, eventID);
+  const row = record.row;
+  const attachmentIDs = record.attachmentIDs;
 
   assertRecordIntact(row, attachmentIDs.length);
 
@@ -169,10 +217,10 @@ export async function readPayloadOf(
   const sealed = row.payload;
 
   if (row.key_id === null || sealed === null) {
-    throw new DamagedRecordError(eventID, 'its payload is not sealed bytes');
+    throw new DamagedRecordError(row.event_id, 'its payload is not sealed bytes');
   }
 
-  const dataKey = await openDataKey(tx, keyRing, row.event_id, row.key_id);
+  const dataKey = makeKeyUnwrap(keyRing, row.event_id, row.key_id, record.wrappedKey);
 
   const payload = openStoredPart(row.event_id, 'payload', () => {
     const plain = unsealBytes(
@@ -185,17 +233,6 @@ export async function readPayloadOf(
   });
 
   return { kind: 'present', payload };
-}
-
-async function readAttachmentIDs(tx: ReadTransaction, eventID: string): Promise<string[]> {
-  const rows = await EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_attachments')
-    .select('attachment_id')
-    .where('event_id', '=', eventID)
-    .orderBy('position')
-    .execute();
-
-  return rows.map((row) => row.attachment_id);
 }
 
 export async function readAttachmentOf(
@@ -213,17 +250,19 @@ export async function readAttachmentOf(
     return { kind: 'missing' };
   }
 
-  const row = await readLogRow(tx, attachment.event_id);
+  const records = await readSealedRecords(tx, [attachment.event_id]);
 
-  if (row === undefined || row.key_id === null) {
+  const record = records.get(attachment.event_id);
+
+  if (record === undefined || record.row.key_id === null) {
     throw new Error(`attachment ${attachmentID} outlived its event's key`);
   }
 
-  const attachmentIDs = await readAttachmentIDs(tx, row.event_id);
+  const row = record.row;
 
-  assertRecordIntact(row, attachmentIDs.length);
+  assertRecordIntact(row, record.attachmentIDs.length);
 
-  const dataKey = await openDataKey(tx, keyRing, row.event_id, row.key_id);
+  const dataKey = makeKeyUnwrap(keyRing, row.event_id, record.row.key_id, record.wrappedKey);
 
   const context = buildSealContext(row.event_id, row.kind, {
     attachmentID,
@@ -245,17 +284,22 @@ export async function openDataKey(
   eventID: string,
   keyID: string,
 ): Promise<() => Uint8Array> {
-  const key = await EVENTS_OWNER.toTables(tx)
-    .selectFrom('events_keys')
-    .select('wrapped')
-    .where('key_id', '=', keyID)
-    .executeTakeFirst();
+  const wrappedKeys = await readWrappedKeys(tx, [keyID]);
 
-  if (key === undefined) {
+  return makeKeyUnwrap(keyRing, eventID, keyID, wrappedKeys.get(keyID));
+}
+
+function makeKeyUnwrap(
+  keyRing: KeyRing,
+  eventID: string,
+  keyID: string,
+  wrapped: Uint8Array | undefined,
+): () => Uint8Array {
+  if (wrapped === undefined) {
     throw new DamagedRecordError(eventID, `its data key ${keyID} is missing`);
   }
 
-  return () => keyRing.unwrap(keyID, key.wrapped);
+  return () => keyRing.unwrap(keyID, wrapped);
 }
 
 // Runs only steps that touch no store, such as a key unwrap, an unseal or a parse, so every error
