@@ -10,6 +10,9 @@
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
   },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*"
+  },
   "devDependencies": {
     "zod": "catalog:"
   }

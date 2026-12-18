@@ -10,7 +10,7 @@ import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { timers } from '@heynixie/scheduling';
 import { search } from '@heynixie/search';
 import { secrets, withKeys } from '@heynixie/secrets';
-import type { HttpSend, Network } from '@heynixie/secrets';
+import type { Network } from '@heynixie/secrets';
 import { buildPurse } from '@heynixie/secrets/test-utils';
 import type { StandInBrowser } from '@heynixie/secrets/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -28,8 +28,8 @@ export interface MarketOutside {
   readonly readTexts: () => readonly HeardText[];
   readonly readPage: (page: string) => Promise<string>;
 
-  // The network: what every secret in a request leaves through.
-  readonly send: HttpSend;
+  // The one way out, which every secret in a request leaves through.
+  readonly network: Network;
   readonly browser: StandInBrowser;
 
   // Left out, the bytes stay in nixie's own store.
@@ -78,13 +78,8 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
   const assistant = installation.actors.assistant;
 
   // Secrets leave through the network and the browser, which take keys in place of them.
-  const network: Network = {
-    fetch: outside.send,
-    connect: () => Promise.reject(new Error('the market opens no socket')),
-  };
-
-  const vault = secrets({ send: network.fetch });
-  const web = withKeys(network, vault.keys);
+  const vault = secrets({ send: outside.network.fetch });
+  const web = withKeys(outside.network, vault.keys);
   const fillPage = outside.browser.takeKeys(vault.keys);
   const ruling = rules();
   const texts = createTextsFeature(outside.readTexts);

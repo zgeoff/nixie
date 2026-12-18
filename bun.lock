@@ -54,6 +54,9 @@
     "adapters/network": {
       "name": "@heynixie/network",
       "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+      },
       "devDependencies": {
         "zod": "catalog:",
       },
@@ -112,6 +115,7 @@
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
+        "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",

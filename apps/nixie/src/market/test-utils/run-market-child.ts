@@ -90,7 +90,10 @@ const market = await startMarket({
     storage: createFolderStorage(bytesPath),
     browser: { ...browser, takeKeys },
     readTexts: () => [],
-    send: () => Promise.reject(new Error('nobody posts here')),
+    network: {
+      fetch: () => Promise.reject(new Error('nobody posts here')),
+      connect: () => Promise.reject(new Error('nobody opens a socket here')),
+    },
     readPage: (page) => {
       appendFileSync(effectsPath, 'read\n');
 

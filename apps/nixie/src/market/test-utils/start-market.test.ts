@@ -6,6 +6,7 @@ import { KEY_TABLES } from '@heynixie/events';
 import { PNG } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
+import { openNetwork } from '@heynixie/network';
 import { createLockKey, createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
 import type { DeskModel, HeardText } from '@heynixie/threads/test-utils';
@@ -160,6 +161,43 @@ async function setupTest() {
     return Promise.resolve({ text: 'ok' });
   };
 
+  // Real servers on this machine. The post office repeats what it was sent.
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      const url = new URL(request.url);
+
+      if (url.pathname === '/beans') {
+        return new Response('Runner beans cost 4');
+      }
+
+      const letter: unknown = await request.json();
+
+      outside.posted.push({ host: url.hostname, path: url.pathname, letter });
+
+      return new Response(`posted by ${request.headers.get('authorization') ?? ''}`);
+    },
+  });
+
+  onTestFinished(() => server.stop(true));
+
+  const sites = {
+    post: `http://post.test:${String(server.port)}`,
+    pages: `http://pages.test:${String(server.port)}`,
+  };
+
+  // The private hosts the user allowed, each with the range it may answer from.
+  const allowed = new Map([
+    ['post.test', '127.0.0.1/32'],
+    ['pages.test', '127.0.0.1/32'],
+  ]);
+
+  const network = openNetwork({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    deniedRanges: [],
+  }).allowing((host) => Promise.resolve(allowed.get(host) ?? null));
+
   const start = async (name = 'nixie.db') => {
     const market = await startMarket({
       path: join(folder, name),
@@ -168,16 +206,11 @@ async function setupTest() {
         model,
         browser,
         readTexts: () => outside.texts,
-        readPage: () => Promise.resolve('Runner beans cost 4'),
-        send: async (url, init) => {
-          const request = new Request(url, init);
+        network,
+        readPage: async (page) => {
+          const reply = await network.fetch(`${sites.pages}/${page}`, {});
 
-          const letter: unknown = await request.json();
-
-          outside.posted.push({ url, letter });
-
-          // A server that repeats what it was sent.
-          return new Response(`posted by ${request.headers.get('authorization') ?? ''}`);
+          return reply.text();
         },
       },
     });
@@ -193,7 +226,7 @@ async function setupTest() {
 
   await market.allowEverything();
   await market.openThreads();
-  await market.you.act('errands.connect', { token: 'token-parsley-1', site: 'https://post.test' });
+  await market.you.act('errands.connect', { token: 'token-parsley-1', site: sites.post });
 
   outside.card = await market.addLockedCard('4000001234567899', key);
 
@@ -219,6 +252,7 @@ async function setupTest() {
     clock,
     browser,
     outside,
+    allowed,
     key,
     waitForCard,
     hearText: () => {
@@ -297,7 +331,8 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
     ],
     posted: [
       {
-        url: 'https://post.test/letters',
+        host: 'post.test',
+        path: '/letters',
         letter: { to: 'ana@garden.test', text: 'Runner beans are due' },
       },
     ],
@@ -563,4 +598,26 @@ test('it refuses a payment over the limit of a rule, and asks nobody', async () 
 
   expect(task.find((line) => line.startsWith('purse.pay'))).toContain('"kind":"denied"');
   expect({ questions, typed: ctx.browser.typed }).toStrictEqual({ questions: [], typed: [] });
+});
+
+test('it sends nothing to a host on a private network that the user never allowed', async () => {
+  const ctx = await setupTest();
+
+  ctx.allowed.delete('post.test');
+
+  const sent = await ctx.you.act(
+    'errands.post',
+    { to: 'ana@garden.test', text: 'Beans are due' },
+    { waitForOutcomeMs: 1000 },
+  );
+
+  expect(sent).toMatchObject({
+    kind: 'sent',
+    outcome: {
+      kind: 'failed',
+      reason: 'post.test resolves to 127.0.0.1, which nixie may not reach',
+    },
+  });
+
+  expect(ctx.outside.posted).toStrictEqual([]);
 });

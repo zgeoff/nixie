@@ -12,7 +12,7 @@ const TELL = z.object({
 });
 
 const LETTER = z.object({ to: z.string(), text: z.string().min(1), html: z.string().optional() });
-const POSTING = LETTER.extend({ account: z.string() });
+const POSTING = LETTER.extend({ account: z.string(), site: z.string() });
 const ACCOUNT = z.object({ token: z.string(), site: z.string() });
 const NO_ACCOUNT = z.object({ kind: z.literal('no-account') });
 const inside = { changesData: true, undoable: true, destinations: [], widensAccess: false };
@@ -95,18 +95,19 @@ export function buildErrandsFeature(fetch: KeyedFetch) {
           const accounts = await kit.uses.accounts.list(tx);
 
           const [account] = accounts.kept;
+          const site = account?.sites?.origins[0];
 
-          return account === undefined
+          return account === undefined || site === undefined
             ? refuse({ kind: 'no-account' as const })
-            : tx.send({ ...input, account: account.ref });
+            : tx.send({ ...input, account: account.ref, site });
         },
         send: {
           intent: POSTING,
           retry: { kind: 'never' },
           attempt: async (intent, context) => {
-            const { account, ...letter } = intent;
+            const { account, site, ...letter } = intent;
 
-            const reply = await fetch('https://post.test/letters', {
+            const reply = await fetch(`${site}/letters`, {
               key: kit.uses.accounts.key(account),
               method: 'POST',
               body: JSON.stringify(letter),

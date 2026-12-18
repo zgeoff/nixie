@@ -3,6 +3,7 @@ import { request as requestHTTP } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
 import type { Readable } from 'node:stream';
+import { SendRefusedError } from '@heynixie/kernel';
 import { makeAddressCheck } from './address/make-address-check.ts';
 import type { AddressCheck } from './address/make-address-check.ts';
 import { makeRangeCheck } from './address/make-range-check.ts';
@@ -49,8 +50,8 @@ export interface Network extends WaysOut {
   readonly allowing: (readRange: ReadRange) => WaysOut;
 }
 
-// A request refused before it connected to anything.
-export class AddressRefusedError extends Error {
+// A request refused before it connected to anything, so a send that meets it knows that nothing left.
+export class AddressRefusedError extends SendRefusedError {
   constructor(reason: string) {
     super(reason);
 
