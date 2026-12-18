@@ -133,23 +133,23 @@ function toResult(exitCode: number): CheckResult {
 }
 
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
-  await workspace.writePackage('modules/agent', 'core', []);
-  await workspace.writeFile('modules/agent/src/index.ts', 'export const agentName = "agent";\n');
-  await workspace.writePackage('modules/events', 'core', ['@heynixie/agent']);
+  await workspace.writePackage('modules/versions', 'core', []);
+  await workspace.writeFile('modules/versions/src/index.ts', 'export const agentName = "agent";\n');
+  await workspace.writePackage('modules/events', 'core', ['@heynixie/versions']);
 
   await workspace.writeFile(
     'modules/events/src/index.ts',
     "import { createCipheriv } from 'node:crypto';\n\nexport function sealData(key: Uint8Array, iv: Uint8Array) {\n  return { cipher: createCipheriv('aes-256-gcm', key, iv), subtle: crypto.subtle };\n}\n",
   );
 
-  await workspace.writePackage('adapters/store-sqlite', 'adapter', ['@heynixie/agent']);
+  await workspace.writePackage('adapters/store-sqlite', 'adapter', ['@heynixie/versions']);
 
   await workspace.writeFile(
     'adapters/store-sqlite/src/index.ts',
     "import { Database } from 'bun:sqlite';\n\nexport function openStore(path: string) {\n  return new Database(path);\n}\n",
   );
 
-  await workspace.writePackage('modules/alpha', 'feature', ['@heynixie/agent']);
+  await workspace.writePackage('modules/alpha', 'feature', ['@heynixie/versions']);
 
   await workspace.writeFile(
     'modules/alpha/src/index.ts',
@@ -157,11 +157,11 @@ async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
   );
 
   await workspace.writeFile('modules/alpha/src/alpha-secret.ts', 'export const alphaSecret = 1;\n');
-  await workspace.writePackage('modules/beta', 'feature', ['@heynixie/agent']);
+  await workspace.writePackage('modules/beta', 'feature', ['@heynixie/versions']);
   await workspace.writeFile('modules/beta/src/index.ts', 'export const betaName = "beta";\n');
 
   await workspace.writePackage('apps/nixie', 'distribution', [
-    '@heynixie/agent',
+    '@heynixie/versions',
     '@heynixie/store-sqlite',
     '@heynixie/alpha',
     '@heynixie/beta',

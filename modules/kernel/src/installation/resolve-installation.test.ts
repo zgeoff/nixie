@@ -4,7 +4,7 @@ import { seedLostKeyCheck } from '@heynixie/events/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startHost } from '../host/start-host.ts';
+import { startHostPlan } from '../host/start-host.ts';
 import type { StartOptions } from '../host/start-host.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
@@ -52,7 +52,7 @@ async function setupTest() {
     options: StartOptions,
     features: readonly AnyFeature[] = [orchard],
   ) => {
-    const started = await startHost(buildPlan(actors, features), options);
+    const started = await startHostPlan(buildPlan(actors, features), options);
 
     if (started.kind === 'started') {
       onTestFinished(() => started.host.stop());

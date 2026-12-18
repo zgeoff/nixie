@@ -6,7 +6,7 @@ import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { instructions } from '@heynixie/instructions';
-import { startHost } from '@heynixie/kernel';
+import { startHostPlan } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { skills } from '@heynixie/skills';
 import type { Store } from '@heynixie/storage';
@@ -145,7 +145,7 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
     const keyRing: KeyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
     const importedStore: Store = { ...importedOpened.store, close: () => Promise.resolve() };
 
-    const started = await startHost({ ...buildHostPlan(importedStore, keyRing) });
+    const started = await startHostPlan({ ...buildHostPlan(importedStore, keyRing) });
 
     invariant(started.kind === 'started', 'the imported store starts');
     onTestFinished(() => started.host.stop());

@@ -65,8 +65,6 @@ export interface NixieHostPlan {
   readonly readActors: () => NixieActors | null;
 }
 
-const POLICY_TIMEOUT_MS = 5000;
-
 // A year, as v1 kept them.
 const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -125,7 +123,6 @@ export function buildNixieHostPlan(
           ),
         ),
       ),
-      policyTimeoutMs: POLICY_TIMEOUT_MS,
       resultsKeptMs: RESULTS_KEPT_MS,
       actors: NIXIE_ACTOR_ROLES,
       outbox: { get: () => built.threading?.outbox ?? built.assistant.outbox },

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import { startHost } from '@heynixie/kernel';
+import { startHostPlan } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
@@ -131,7 +131,7 @@ export function startV1MemoryFixture() {
         services: [buildSearch()],
       };
 
-      const started = await startHost(plan);
+      const started = await startHostPlan(plan);
 
       invariant(
         started.kind === 'started',

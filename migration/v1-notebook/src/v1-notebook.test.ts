@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { activateImport, allowAll, stageImport, startHost } from '@heynixie/kernel';
+import { activateImport, allowAll, stageImport, startHostPlan } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { notebook } from '@heynixie/notebook';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -144,7 +144,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
 
       invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-      const started = await startHost(plan);
+      const started = await startHostPlan(plan);
 
       invariant(
         started.kind === 'started',

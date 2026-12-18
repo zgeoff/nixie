@@ -1,5 +1,5 @@
 import type { KeyRing } from '@heynixie/events';
-import { activateImport, stageImport, startHost } from '@heynixie/kernel';
+import { activateImport, stageImport, startHostPlan } from '@heynixie/kernel';
 import type { AnyFeature, HostPlan } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
@@ -45,7 +45,7 @@ export function createKernelTarget(parts: KernelTargetParts): ImportTarget {
           convert: async (work) => {
             // The host closes its store when it stops, and the import still verifies and activates
             // on that store afterwards.
-            const started = await startHost(
+            const started = await startHostPlan(
               { ...plan, store: { ...store, close: () => Promise.resolve() } },
               { mode: 'conversion' },
             );

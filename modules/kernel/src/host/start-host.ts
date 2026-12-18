@@ -4,6 +4,8 @@ import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { readIsAllHeld } from '../holds/read-holds.ts';
+import { installationKey } from '../installation/installation-key.ts';
+import type { OpenedInstallation } from '../installation/open-installation.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -15,6 +17,7 @@ import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type {
   AnyFeature,
   HostPlan,
+  HostSetUp,
   ImportedActor,
   InstalledUse,
   OperationsOf,
@@ -41,9 +44,6 @@ import type { WorkerFailure } from './start-worker-loops.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
-  // Gets each worker's work that failed; the worker keeps running.
-  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
-
   // How long stop waits on the plan's clock for a running worker's work before it abandons it.
   readonly stopTimeoutMs?: number;
 
@@ -61,13 +61,39 @@ export interface StartOptions {
 }
 
 const DEFAULT_STOP_TIMEOUT_MS = 5000;
+const DEFAULT_POLICY_TIMEOUT_MS = 5000;
 
 type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 
-// Checks every feature, migrates, checks the installation and its actors, opens the event log under
-// its key, rebuilds what is stale, then binds each feature's ports and starts its workers. A
-// refusal closes the store and changes nothing past the step that refused.
-export async function startHost<
+// Checks every feature, migrates, opens the event log, rebuilds what is stale, then binds each
+// feature's ports and starts its workers. A refusal closes the store and changes nothing past the step
+// that refused.
+export function startHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  installation: OpenedInstallation<string>,
+  setUp: HostSetUp<Features, Services>,
+): Promise<StartResult<OperationsOf<Features, Services>>> {
+  const { roles, mode, beforeUpgrade, ...platform } = installation[installationKey];
+  const { outbox, stopTimeoutMs, ...parts } = setUp;
+
+  return startHostPlan<Features, Services>(
+    {
+      ...platform,
+      ...parts,
+      actors: roles,
+      outbox: { get: () => outbox },
+      coreSubjects: [],
+      bind: () => {},
+    },
+    { mode, beforeUpgrade, ...(stopTimeoutMs === undefined ? {} : { stopTimeoutMs }) },
+  );
+}
+
+// The same from a plan that opens the installation itself, and is bound to the host before any worker
+// runs.
+export async function startHostPlan<
   const Features extends readonly AnyFeature[],
   const Services extends readonly Service[] = readonly [],
 >(
@@ -91,6 +117,9 @@ export interface KernelHostStart<
 }
 
 export interface KernelStartOptions extends StartOptions {
+  // Gets each worker's work that failed; the worker keeps running.
+  readonly onWorkerFailure?: (failure: WorkerFailure) => void;
+
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
 }
@@ -217,7 +246,7 @@ async function runStart<
     clock: plan.clock,
     ids: plan.ids,
     policy: plan.policy,
-    policyTimeoutMs: plan.policyTimeoutMs,
+    policyTimeoutMs: plan.policyTimeoutMs ?? DEFAULT_POLICY_TIMEOUT_MS,
     scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,

@@ -9,7 +9,7 @@ import {
   allowAll,
   listOwnerSchemas,
   stageImport,
-  startHost,
+  startHostPlan,
 } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
@@ -232,7 +232,7 @@ export async function startV1MemoryImport() {
 
     // Starts the imported store with fresh feature objects, so only what the store holds survives.
     startHost: async () => {
-      const started = await startHost(buildPlan());
+      const started = await startHostPlan(buildPlan());
 
       invariant(
         started.kind === 'started',

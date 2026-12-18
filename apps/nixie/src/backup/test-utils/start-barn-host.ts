@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, done, startHost } from '@heynixie/kernel';
+import { allowAll, defineFeature, done, startHostPlan } from '@heynixie/kernel';
 import type { AttemptContext, ProbeResult, RetryRule } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -150,7 +150,7 @@ export async function startBarnHost(plan: BarnPlan) {
     },
   });
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: plan.wrap?.(opened.store) ?? opened.store,
       keyRing: openLocalKeyRing(ROOT_KEY),

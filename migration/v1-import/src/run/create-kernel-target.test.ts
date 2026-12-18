@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { readInstallation, startHost } from '@heynixie/kernel';
+import { readInstallation, startHostPlan } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ConversionSession } from '../extension/types.ts';
@@ -60,10 +60,10 @@ async function setupTest() {
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
 
   // Starts the imported store as nixie start does, and stops it at the test's end.
-  const startImported = async (actors?: Parameters<typeof startHost>[1]) => {
+  const startImported = async (actors?: Parameters<typeof startHostPlan>[1]) => {
     const store = await openImported();
 
-    const started = await startHost(
+    const started = await startHostPlan(
       { ...buildHostPlan(store, keyRing), store: { ...store, close: () => Promise.resolve() } },
       actors,
     );
@@ -85,7 +85,7 @@ test('it imports through the kernel, and a start afterwards keeps the imported a
   const outcome = await runImport(ctx.options, [], ctx.target);
   const store = await ctx.openImported();
 
-  const started = await startHost({
+  const started = await startHostPlan({
     ...ctx.buildHostPlan(store, ctx.keyRing),
     store: { ...store, close: () => Promise.resolve() },
   });
@@ -150,7 +150,7 @@ test('it keeps the imported actor IDs across a restart', async () => {
     store: { ...store, close: () => Promise.resolve() },
   };
 
-  const first = await startHost(plan);
+  const first = await startHostPlan(plan);
 
   invariant(first.kind === 'started', `the first start refused: ${JSON.stringify(first)}`);
 
@@ -158,7 +158,7 @@ test('it keeps the imported actor IDs across a restart', async () => {
 
   await first.host.stop();
 
-  const second = await startHost(plan);
+  const second = await startHostPlan(plan);
 
   invariant(second.kind === 'started', `the second start refused: ${JSON.stringify(second)}`);
 
@@ -176,7 +176,7 @@ test('it refuses a start that brings an owner ID other than the one the import k
 
   const store = await ctx.openImported();
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       ...ctx.buildHostPlan(store, ctx.keyRing),
       store: { ...store, close: () => Promise.resolve() },

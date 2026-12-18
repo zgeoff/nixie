@@ -12,7 +12,7 @@ import {
   allowAll,
   listOwnerSchemas,
   stageImport,
-  startHost,
+  startHostPlan,
 } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -168,7 +168,7 @@ async function setupTest() {
         openLocalKeyRing(new Uint8Array(32).fill(3)),
       );
 
-      const started = await startHost(importedPlan);
+      const started = await startHostPlan(importedPlan);
 
       invariant(
         started.kind === 'started',
@@ -242,7 +242,7 @@ async function setupTest() {
     },
     staleProjections: () => seedStaleProjections(store),
     startHost: async () => {
-      const started = await startHost(plan);
+      const started = await startHostPlan(plan);
 
       invariant(
         started.kind === 'started',
@@ -331,7 +331,7 @@ test('it imports the turns of the v1 conversation in order, with their authors, 
   );
 
   expect(shortIDs).toSatisfyAll(
-    (shortID) => typeof shortID === 'string' && /^m[0-9a-z]{4}$/u.test(shortID),
+    (shortID) => typeof shortID === 'string' && /^g[0-9a-z]{4}$/u.test(shortID),
   );
 
   expect(read).toStrictEqual({

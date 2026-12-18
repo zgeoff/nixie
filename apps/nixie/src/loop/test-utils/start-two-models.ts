@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CopyLimits, SendOut } from '@heynixie/agent';
 import { createStoreStorage, files } from '@heynixie/files';
-import { defineFeature, startHost } from '@heynixie/kernel';
+import { defineFeature, startHostPlan } from '@heynixie/kernel';
 import { CREDENTIAL_STAND_IN, inProcessHarness } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
@@ -130,7 +130,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
     uploads: [],
   });
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       ...nixie.plan,
       services: [...(nixie.plan.services ?? []), vault, keeping],

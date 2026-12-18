@@ -3,7 +3,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startHost } from '../host/start-host.ts';
+import { startHostPlan } from '../host/start-host.ts';
 import type { StartOptions } from '../host/start-host.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
@@ -51,7 +51,7 @@ async function setupTest() {
   });
 
   const start = async (options: StartOptions, actors: readonly ActorRole[] = roles) => {
-    const started = await startHost(buildPlan(actors), options);
+    const started = await startHostPlan(buildPlan(actors), options);
 
     if (started.kind === 'started') {
       onTestFinished(() => started.host.stop());

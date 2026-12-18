@@ -14,7 +14,7 @@ import {
   field,
   listOwnerSchemas,
   stageImport,
-  startHost,
+  startHostPlan,
 } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -225,7 +225,7 @@ async function setupTest(contents: V1Contents) {
 
     invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-    const started = await startHost(hostPlan);
+    const started = await startHostPlan(hostPlan);
 
     invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
     onTestFinished(() => started.host.stop());

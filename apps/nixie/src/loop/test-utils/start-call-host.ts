@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { toThreadRef } from '@heynixie/agent';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { defineFeature, done, startHost } from '@heynixie/kernel';
+import { defineFeature, done, startHostPlan } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
@@ -117,7 +117,7 @@ export async function startCallHost(plan: CallHostPlan) {
     exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
   });
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       ...nixie.plan,
       services: (nixie.plan.services ?? []).map((service) =>

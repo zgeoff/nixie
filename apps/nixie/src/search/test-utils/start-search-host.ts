@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHost } from '@heynixie/kernel';
+import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure, SearchResult } from '@heynixie/search';
@@ -49,7 +49,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
   const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
   const clock = buildQuickClock(stopTimeoutMs);
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: opened.store,
       keyRing: openLocalKeyRing(ROOT_KEY),

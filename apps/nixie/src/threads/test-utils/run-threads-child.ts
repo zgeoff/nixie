@@ -3,7 +3,7 @@
 // kept once nothing is left to do.
 import { appendFileSync, existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHost } from '@heynixie/kernel';
+import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -94,7 +94,7 @@ const service = threads({
   exchange: { limit: 20, tells: 'home' },
 });
 
-const started = await startHost(
+const started = await startHostPlan(
   {
     store,
     keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 11)),

@@ -1,6 +1,6 @@
 export { buildShortID, SHORT_ID_BYTES } from './host/build-short-id.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
-export { startHost, type StartOptions } from './host/start-host.ts';
+export { startHost, startHostPlan, type StartOptions } from './host/start-host.ts';
 
 export {
   activateImport,

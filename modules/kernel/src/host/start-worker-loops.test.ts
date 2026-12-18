@@ -10,7 +10,7 @@ import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import type { AnyFeature, HostPlan } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
-import { startHost } from './start-host.ts';
+import { startKernelHost } from './start-host.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 
 interface GardenTables {
@@ -105,7 +105,8 @@ function setupTest() {
       bind: () => {},
     };
 
-    const started = await startHost(plan, {
+    const opened = await startKernelHost(plan, {
+      workers: 'running',
       mode: 'install',
       importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
       onWorkerFailure:
@@ -114,6 +115,8 @@ function setupTest() {
           failures.push(failure);
         }),
     });
+
+    const started = opened.result;
 
     if (started.kind !== 'started') {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);

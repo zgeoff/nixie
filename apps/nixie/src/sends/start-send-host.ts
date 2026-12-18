@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, listOwnerSchemas, startHost } from '@heynixie/kernel';
+import { allowAll, defineFeature, listOwnerSchemas, startHostPlan } from '@heynixie/kernel';
 import type {
   AttemptContext,
   Clock,
@@ -81,7 +81,7 @@ export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost
 
   const feature = buildPostFeature(plan);
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: opened.store,
       keyRing: openLocalKeyRing(ROOT_KEY),

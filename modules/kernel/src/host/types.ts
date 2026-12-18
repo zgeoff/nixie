@@ -393,6 +393,24 @@ export interface Deferred<T> {
   readonly get: () => T;
 }
 
+// What a distribution starts on an opened installation.
+export interface HostSetUp<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly Service[],
+> extends Pick<
+  HostPlan<Features, Services>,
+  'features' | 'services' | 'policy' | 'resultsKeptMs' | 'scrubText'
+> {
+  // The table defineCapabilities returned. Start refuses when its rows and the installed operations
+  // differ, which the types can't see for a service whose operations nobody joined to them.
+  readonly capabilities: { readonly rows: readonly string[] };
+  readonly outbox: Outbox;
+
+  // How long stop waits for a running worker's work before it abandons it. 5 seconds when left out.
+  readonly stopTimeoutMs?: number;
+}
+
+// The same with the installation's parts by hand, for a distribution that must bind the running host.
 export interface HostPlan<
   Features extends readonly AnyFeature[],
   Services extends readonly Service[] = readonly Service[],
@@ -410,7 +428,9 @@ export interface HostPlan<
   // differ, which the types can't see for a service whose operations nobody joined to them.
   readonly capabilities?: { readonly rows: readonly string[] };
   readonly policy: Policy;
-  readonly policyTimeoutMs: number;
+
+  // 5 seconds when left out.
+  readonly policyTimeoutMs?: number;
 
   // How long the log keeps what each action returned. After it, the action's record stays and its
   // result reads as forgotten. Left out, results stay until the user forgets them.

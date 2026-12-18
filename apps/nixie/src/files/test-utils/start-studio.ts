@@ -3,7 +3,7 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { createStoreStorage, files } from '@heynixie/files';
 import type { FileStorage } from '@heynixie/files';
 import { buildShed } from '@heynixie/files/test-utils';
-import { allowAll, startHost } from '@heynixie/kernel';
+import { allowAll, startHostPlan } from '@heynixie/kernel';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
@@ -72,7 +72,7 @@ export async function startStudio(options: StudioOptions) {
     giveFiles: keeping.give,
   });
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: opened.store,
       keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 31)),

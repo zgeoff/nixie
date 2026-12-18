@@ -1,14 +1,9 @@
 import { openEventLog } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import type {
-  Actor,
-  ActorRole,
-  HostPlan,
-  ImportedActor,
-  StartMode,
-  StartResult,
-} from '../types.ts';
+import type { Actor, HostPlan, ImportedActor, StartMode, StartResult } from '../types.ts';
+import { installationKey } from './installation-key.ts';
+import type { HeldInstallation } from './installation-key.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 
 export interface InstallationOptions<Role extends string> extends Pick<
@@ -20,11 +15,11 @@ export interface InstallationOptions<Role extends string> extends Pick<
   readonly roles: Readonly<Record<Role, string>>;
   readonly mode?: StartMode;
 
-  // Actors to keep with these IDs, as startHost takes.
+  // Actors to keep with these IDs, such as an import's.
   readonly importedActors?: readonly ImportedActor[];
 
-  // Runs before an upgrade changes a store that holds anything, such as to copy it. A throw leaves the
-  // store as it was. Pass the opened installation's own to startHost, so one copy covers both.
+  // Runs once before an upgrade changes a store that holds anything, such as to copy it, whether the
+  // kernel's tables change here or a feature's do in startHost. A throw leaves the store as it was.
   readonly beforeUpgrade?: () => Promise<void>;
 }
 
@@ -32,19 +27,13 @@ export interface OpenedInstallation<Role extends string> {
   readonly kind: 'opened';
   readonly id: string;
   readonly actors: Readonly<Record<Role, Actor>>;
-
-  // For the plan's actors.
-  readonly roles: readonly ActorRole[];
-
-  // For startHost. It does nothing when the copy was already made here.
-  readonly beforeUpgrade: () => Promise<void>;
+  readonly [installationKey]: HeldInstallation;
 }
 
 export type InstallationRefused = Extract<StartResult<never>, { kind: 'refused' }>;
 
 // The installation and its actors, before any feature is built, so a feature can take an actor's ID
-// as a plain value. Then call startHost with mode start: after an install the installation is there.
-// A refusal leaves the store open.
+// as a plain value. Then pass it to startHost. A refusal leaves the store open.
 export async function openInstallation<const Role extends string>(
   store: HostPlan<readonly []>['store'],
   options: InstallationOptions<Role>,
@@ -118,7 +107,22 @@ export async function openInstallation<const Role extends string>(
 
   invariant(hasEveryRole(actors, options.roles), 'every declared role keeps an actor');
 
-  return { kind: 'opened', id: resolved.installationID, actors, roles, beforeUpgrade };
+  return {
+    kind: 'opened',
+    id: resolved.installationID,
+    actors,
+    [installationKey]: {
+      store,
+      keyRing: options.keyRing,
+      clock: options.clock,
+      ids: options.ids,
+      roles,
+
+      // After an install the installation is there, so the host starts on it.
+      mode: options.mode === 'conversion' ? 'conversion' : 'start',
+      beforeUpgrade,
+    },
+  };
 }
 
 function listRoles(roles: Readonly<Record<string, string>>) {

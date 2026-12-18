@@ -1,5 +1,5 @@
 import type { Capability, Host, KeyRing, OperationsOf } from '@heynixie/kernel';
-import { readInstallation, startHost } from '@heynixie/kernel';
+import { readInstallation, startHostPlan } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { endUpgrade, writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
@@ -8,7 +8,7 @@ import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
 import { buildNixieHostPlan } from './build-nixie-host-plan.ts';
 import type { NixieFeatures, NixieHostDeps, NixiePlanOptions } from './build-nixie-host-plan.ts';
-import { HOST_CODE_OPERATIONS, NIXIE_STOP_TIMEOUT_MS, SIGN_IN_OPERATIONS } from './constants.ts';
+import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from './constants.ts';
 import { pickNixieActors } from './pick-nixie-actors.ts';
 import type { NixieActors } from './pick-nixie-actors.ts';
 
@@ -65,14 +65,13 @@ export async function openNixieHost(
   const nixie = buildNixieHostPlan(store, keyRing, options, planDeps);
   const storePath = options.storePath;
 
-  const started = await startHost(nixie.plan, {
+  const started = await startHostPlan(nixie.plan, {
     mode: options.mode,
     ...(storePath === undefined
       ? {}
       : {
           beforeUpgrade: () => writeUpgradeCopy(store, { dataPath: storePath, clock: deps.clock }),
         }),
-    stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
   });
 
   if (started.kind === 'refused') {

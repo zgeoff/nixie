@@ -14,7 +14,7 @@ import {
   allowAll,
   readInstallation,
   stageImport,
-  startHost,
+  startHostPlan,
 } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
@@ -85,7 +85,7 @@ export async function stageGarden() {
       );
     }
 
-    const started = await startHost(
+    const started = await startHostPlan(
       {
         ...plan,
         store: { ...store, close: () => Promise.resolve() },

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ReceivedItem } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHost } from '@heynixie/kernel';
+import { allowAll, startHostPlan } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -24,7 +24,7 @@ async function setupTest() {
 
   const inbox = conversation();
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: opened.store,
       keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
@@ -191,7 +191,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
     messages: [
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^g\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',
@@ -201,7 +201,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
       },
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^g\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',
@@ -211,7 +211,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
       },
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^g\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',

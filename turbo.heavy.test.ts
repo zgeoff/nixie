@@ -13,7 +13,7 @@ test('it fails boundaries when a feature depends on another feature', async () =
   const ctx = await setupTest();
 
   await ctx.workspace.writePackage('modules/alpha', 'feature', [
-    '@heynixie/agent',
+    '@heynixie/versions',
     '@heynixie/beta',
   ]);
 
@@ -31,7 +31,7 @@ test('it fails boundaries when a feature lists the SQLite store, even for a test
   const ctx = await setupTest();
 
   await ctx.workspace.writePackage('modules/alpha', 'feature', [
-    '@heynixie/agent',
+    '@heynixie/versions',
     '@heynixie/store-sqlite',
   ]);
 
@@ -60,7 +60,7 @@ test('it fails boundaries when core reaches a feature through another core packa
     'export const storageName = "storage";\n',
   );
 
-  await ctx.workspace.writePackage('modules/agent', 'core', ['@heynixie/storage']);
+  await ctx.workspace.writePackage('modules/versions', 'core', ['@heynixie/storage']);
 
   const checks = await ctx.workspace.runChecks();
 
@@ -98,7 +98,7 @@ test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(
 test('it passes every check when a new feature joins the distribution, with no change to the tooling', async () => {
   const ctx = await setupTest();
 
-  await ctx.workspace.writePackage('modules/gamma', 'feature', ['@heynixie/agent']);
+  await ctx.workspace.writePackage('modules/gamma', 'feature', ['@heynixie/versions']);
 
   await ctx.workspace.writeFile(
     'modules/gamma/src/index.ts',
@@ -106,7 +106,7 @@ test('it passes every check when a new feature joins the distribution, with no c
   );
 
   await ctx.workspace.writePackage('apps/nixie', 'distribution', [
-    '@heynixie/agent',
+    '@heynixie/versions',
     '@heynixie/store-sqlite',
     '@heynixie/alpha',
     '@heynixie/beta',
@@ -127,7 +127,7 @@ test('it fails boundaries when the distribution depends on migration', async () 
   const ctx = await setupTest();
 
   await ctx.workspace.writePackage('apps/nixie', 'distribution', [
-    '@heynixie/agent',
+    '@heynixie/versions',
     '@heynixie/store-sqlite',
     '@heynixie/alpha',
     '@heynixie/beta',
@@ -170,7 +170,7 @@ test('it fails boundaries when the web client depends on a feature', async () =>
 test('it fails boundaries when a package has no tag', async () => {
   const ctx = await setupTest();
 
-  await ctx.workspace.writePackage('modules/gamma', null, ['@heynixie/agent']);
+  await ctx.workspace.writePackage('modules/gamma', null, ['@heynixie/versions']);
 
   await ctx.workspace.writeFile(
     'modules/gamma/src/index.ts',
@@ -209,7 +209,7 @@ test.each([
     lint: ['zgeoff(import-zones)', 'zgeoff(no-domain-io)'],
   },
   {
-    file: 'modules/agent/src/open-agent-database.ts',
+    file: 'modules/versions/src/open-agent-database.ts',
     name: 'openAgentDatabase',
     zone: 'core',
     lint: ['zgeoff(import-zones)', 'zgeoff(no-domain-io)'],
@@ -282,7 +282,7 @@ test.each([
 
 test.each([
   {
-    file: 'modules/agent/src/seal-agent.ts',
+    file: 'modules/versions/src/seal-agent.ts',
     source:
       "import { createCipheriv } from 'node:crypto';\n\nexport function sealAgent(key: Uint8Array, iv: Uint8Array) {\n  return createCipheriv('aes-256-gcm', key, iv);\n}\n",
     call: 'node:crypto',
@@ -319,7 +319,7 @@ test('it fails the name check when core names a feature', async () => {
   const ctx = await setupTest();
 
   await ctx.workspace.writeFile(
-    'modules/agent/src/index.ts',
+    'modules/versions/src/index.ts',
     'export const agentName = "alpha";\n',
   );
 
@@ -447,7 +447,7 @@ test('it fails boundaries when a package has no description for the package map'
 
   await ctx.workspace.writeFile(
     'modules/beta/package.json',
-    `${JSON.stringify({ name: '@heynixie/beta', version: '0.0.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, dependencies: { '@heynixie/agent': 'workspace:*' } }, null, 2)}\n`,
+    `${JSON.stringify({ name: '@heynixie/beta', version: '0.0.0', private: true, type: 'module', exports: { '.': './src/index.ts' }, dependencies: { '@heynixie/versions': 'workspace:*' } }, null, 2)}\n`,
   );
 
   const checks = await ctx.workspace.runChecks();
@@ -464,18 +464,18 @@ test("it fails lint when production code imports another package's test-utils su
   const ctx = await setupTest();
 
   await ctx.workspace.writeFile(
-    'modules/agent/package.json',
-    `${JSON.stringify({ name: '@heynixie/agent', version: '0.0.0', private: true, description: 'the agent fixture', type: 'module', exports: { '.': './src/index.ts', './test-utils': './src/test-utils/index.ts' } }, null, 2)}\n`,
+    'modules/versions/package.json',
+    `${JSON.stringify({ name: '@heynixie/versions', version: '0.0.0', private: true, description: 'the versions fixture', type: 'module', exports: { '.': './src/index.ts', './test-utils': './src/test-utils/index.ts' } }, null, 2)}\n`,
   );
 
   await ctx.workspace.writeFile(
-    'modules/agent/src/test-utils/index.ts',
+    'modules/versions/src/test-utils/index.ts',
     'export function buildAgent() {\n  return { agentName: "agent" };\n}\n',
   );
 
   await ctx.workspace.writeFile(
     'modules/alpha/src/read-agent.ts',
-    "import { buildAgent } from '@heynixie/agent/test-utils';\n\nexport function readAgent() {\n  return buildAgent();\n}\n",
+    "import { buildAgent } from '@heynixie/versions/test-utils';\n\nexport function readAgent() {\n  return buildAgent();\n}\n",
   );
 
   const checks = await ctx.workspace.runChecks();

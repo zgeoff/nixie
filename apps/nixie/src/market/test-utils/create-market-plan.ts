@@ -3,7 +3,7 @@ import { createStoreStorage, files } from '@heynixie/files';
 import type { FileStorage, FilesOperations } from '@heynixie/files';
 import { buildShed } from '@heynixie/files/test-utils';
 import { defineCapabilities, openInstallation } from '@heynixie/kernel';
-import type { Clock, HostPlan, KeyRing, OperationsOf, StartMode } from '@heynixie/kernel';
+import type { Clock, HostSetUp, KeyRing, OperationsOf, StartMode } from '@heynixie/kernel';
 import { rules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
@@ -173,9 +173,13 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
   ] as const;
 
-  const plan: HostPlan<typeof features, typeof services> = {
-    ...platform,
-    store,
+  // No feature here declares effects of its own, so each operation is its one effect.
+  ruling.bind(
+    { effects: () => new Map(capabilities.rows.map((name) => [name, [name]] as const)) },
+    features,
+  );
+
+  const setUp: HostSetUp<typeof features, typeof services> = {
     features,
     services,
     capabilities,
@@ -190,21 +194,13 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
       latestWordWins: true,
       questionLimitMs: 86_400_000,
     }),
-    policyTimeoutMs: 5000,
     scrubText: vault.scrubText,
-
-    // What the kernel still takes by hand, until the build drops them.
-    actors: installation.roles,
-    outbox: { get: () => threading.outbox },
-    coreSubjects: [],
-    bind: (host) => {
-      ruling.bind(host, features);
-    },
+    outbox: threading.outbox,
   };
 
   return {
-    plan,
-    beforeUpgrade: installation.beforeUpgrade,
+    installation,
+    setUp,
     you,
     reach: capabilities.for('you'),
     vault,

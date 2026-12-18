@@ -12,7 +12,7 @@ import {
   done,
   field,
   listOwnerSchemas,
-  startHost,
+  startHostPlan,
 } from '@heynixie/kernel';
 import type { LateNotice, ShortIDs, UntypedCapability } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
@@ -196,7 +196,7 @@ async function setupTest() {
     return bound;
   };
 
-  const started = await startHost(
+  const started = await startHostPlan(
     {
       store: opened.store,
       keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
