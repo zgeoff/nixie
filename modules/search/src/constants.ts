@@ -10,7 +10,7 @@ export const STORED_WIDTH = 256;
 export const STORED_RANGE = 0.3;
 export const STORED_MAX = 127;
 
-// How many subjects one encode pass takes, so a long backlog never holds a pass for long.
+// How many subjects one round of encode work takes, so a long backlog never holds the worker for long.
 export const ENCODE_BATCH_SUBJECTS = 16;
 
 // How many subjects one read transaction checks for stored vectors. The store runs reads and writes

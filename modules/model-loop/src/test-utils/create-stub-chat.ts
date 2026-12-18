@@ -65,7 +65,7 @@ export interface ThreadExtras {
   readonly keepsRetrying?: boolean;
   readonly requestLimit?: number | null;
 
-  // Read on each list, so a test can move a task to its next run between passes.
+  // Read on each list, so a test can move a task to its next run between rounds of work.
   scopeID?: string;
 
   // Whether the thread has ended, as a task's does, so its inbox is unavailable.

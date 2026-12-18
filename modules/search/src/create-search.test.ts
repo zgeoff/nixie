@@ -8,7 +8,7 @@ import { createSearch } from './create-search.ts';
 import {
   buildFakeEncoderSession,
   buildFakeKeywordIndex,
-  buildPassContext,
+  buildWorkContext,
 } from './test-utils/index.ts';
 import type { Encoder, QueryVector, SearchFailure, SearchRequest } from './types.ts';
 
@@ -93,7 +93,7 @@ async function setupTest() {
     await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
     await store.withWriteTransaction((tx) => log.replayInMemory(tx));
 
-    const built = buildPassContext(store, log.derived);
+    const built = buildWorkContext(store, log.derived);
     const transactions = { reads: 0, writes: 0 };
 
     const context: typeof built = {
@@ -114,12 +114,12 @@ async function setupTest() {
       log,
       garden,
       transactions,
-      runPassUntil: (atMs: number, signal: AbortSignal) =>
-        garden.encodeWorker.pass({ ...context, atMs, signal }),
-      runPassAbortingAfterRead: (atMs: number) => {
+      runWorkUntil: (atMs: number, signal: AbortSignal) =>
+        garden.encodeWorker.work({ ...context, atMs, signal }),
+      runWorkAbortingAfterRead: (atMs: number) => {
         const controller = new AbortController();
 
-        return garden.encodeWorker.pass({
+        return garden.encodeWorker.work({
           ...context,
           read: async (work) => {
             const result = await context.read(work);
@@ -132,17 +132,17 @@ async function setupTest() {
           signal: controller.signal,
         });
       },
-      runPass: (atMs: number) =>
-        garden.encodeWorker.pass({ ...context, atMs, signal: new AbortController().signal }),
-      runPassFailingRead: (atMs: number) =>
-        garden.encodeWorker.pass({
+      runWork: (atMs: number) =>
+        garden.encodeWorker.work({ ...context, atMs, signal: new AbortController().signal }),
+      runWorkFailingRead: (atMs: number) =>
+        garden.encodeWorker.work({
           ...context,
           read: () => Promise.reject(new Error('the disk is unreadable')),
           atMs,
           signal: new AbortController().signal,
         }),
-      runPassFailingWrite: (atMs: number) =>
-        garden.encodeWorker.pass({
+      runWorkFailingWrite: (atMs: number) =>
+        garden.encodeWorker.work({
           ...context,
           write: (work) =>
             context.write(async (tx) => {
@@ -273,7 +273,7 @@ test('it leaves the excluded words of a query out of the keyword match and the q
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'Robin sowed beans')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -289,7 +289,7 @@ test('it leaves the excluded words of a query out of the keyword match and the q
   });
 });
 
-test('it finds a subject by meaning once a pass encodes it, and says rebuilding before', async () => {
+test('it finds a subject by meaning once its encode work stores it, and says rebuilding before', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost(ctx.encoder);
 
@@ -297,7 +297,7 @@ test('it finds a subject by meaning once a pass encodes it, and says rebuilding 
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'a railway sleeper edge')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('train');
@@ -309,7 +309,7 @@ test('it finds a subject by meaning once a pass encodes it, and says rebuilding 
 
   const before = host.garden.readHits(ctx.buildRequest('train', query));
 
-  await host.runPass(3000);
+  await host.runWork(3000);
 
   expect({ before, after: host.garden.readHits(ctx.buildRequest('train', query)) }).toStrictEqual({
     before: { hits: [], mode: 'hybrid', fallback: 'rebuilding' },
@@ -322,7 +322,7 @@ test('it finds a subject by meaning once a pass encodes it, and says rebuilding 
   });
 });
 
-test('it answers keywords while the encoder loads, and its first pass never waits for the load', async () => {
+test('it answers keywords while the encoder loads, and its first work never waits for the load', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost({ id: 'fake-encoder-1', open: () => new Promise(() => {}) });
 
@@ -330,7 +330,7 @@ test('it answers keywords while the encoder loads, and its first pass never wait
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'beans')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   const query = await host.garden.encodeQuery('beans');
 
@@ -360,20 +360,20 @@ test('it reports a failed open, answers keywords with encoder-failed, and retrie
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'beans')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.reported).toHaveLength(1);
   });
 
-  await host.runPass(31_000);
-  await host.runPass(35_999);
+  await host.runWork(31_000);
+  await host.runWork(35_999);
 
   const query = await host.garden.encodeQuery('beans');
 
   const opensBeforeWait = ctx.opens.count;
 
-  await host.runPass(36_000);
+  await host.runWork(36_000);
 
   expect({
     query,
@@ -406,14 +406,14 @@ test('it answers encoder-failed while a retry after a failed open is still loadi
     },
   });
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.reported).toHaveLength(1);
   });
 
-  await host.runPass(2000);
-  await host.runPass(7000);
+  await host.runWork(2000);
+  await host.runWork(7000);
 
   const query = await host.garden.encodeQuery('beans');
 
@@ -427,7 +427,7 @@ test('it encodes no query for an owner that declares only keywords', async () =>
   const ctx = await setupTest();
   const host = await ctx.openHost(ctx.encoder);
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -476,7 +476,7 @@ test('it stores the texts a batch encoded before its signal aborted, and not the
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'the radiator valve')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -486,13 +486,13 @@ test('it stores the texts a batch encoded before its signal aborted, and not the
 
   const controller = new AbortController();
 
-  const pass = host.runPassUntil(3000, controller.signal);
+  const work = host.runWorkUntil(3000, controller.signal);
 
   await entered.promise;
 
   controller.abort();
 
-  await pass;
+  await work;
 
   gate.resolve();
 
@@ -528,7 +528,7 @@ test('it closes without waiting on a stalled encode, and the late answer writes 
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -536,13 +536,13 @@ test('it closes without waiting on a stalled encode, and the late answer writes 
     expect(ready).toMatchObject({ kind: 'vector' });
   });
 
-  const pass = host.runPass(3000);
+  const work = host.runWork(3000);
 
   await entered.promise;
 
   await host.search.close();
 
-  await pass;
+  await work;
 
   gate.resolve();
 
@@ -558,7 +558,7 @@ test('it closes without waiting on a stalled encode, and the late answer writes 
   });
 });
 
-test('it ends a pass whose encode stalls once its signal aborts, and keeps the subject waiting', async () => {
+test('it ends work whose encode stalls once its signal aborts, and keeps the subject waiting', async () => {
   const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
@@ -585,7 +585,7 @@ test('it ends a pass whose encode stalls once its signal aborts, and keeps the s
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -595,13 +595,13 @@ test('it ends a pass whose encode stalls once its signal aborts, and keeps the s
 
   const controller = new AbortController();
 
-  const pass = host.runPassUntil(3000, controller.signal);
+  const work = host.runWorkUntil(3000, controller.signal);
 
   await entered.promise;
 
   controller.abort();
 
-  await pass;
+  await work;
 
   gate.resolve();
 
@@ -625,17 +625,17 @@ test('it keeps a subject waiting for vectors when the write that stored them rol
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  const pass = host.runPassFailingWrite(3000);
+  const work = host.runWorkFailingWrite(3000);
 
-  await Promise.allSettled([pass]);
+  await Promise.allSettled([work]);
 
-  expect(pass).rejects.toThrow('the disk is full');
+  expect(work).rejects.toThrow('the disk is full');
 
   const query = await host.garden.encodeQuery('heating');
 
@@ -648,7 +648,7 @@ test('it keeps a subject waiting for vectors when the write that stored them rol
   });
 });
 
-test('it loads stored vectors on the first pass after a restart, though the encoder fails to open', async () => {
+test('it loads stored vectors in its first work after a restart, though the encoder fails to open', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 
@@ -656,13 +656,13 @@ test('it loads stored vectors on the first pass after a restart, though the enco
     first.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
+  await first.runWork(3000);
 
   const query = await first.garden.encodeQuery('heating');
 
@@ -673,7 +673,7 @@ test('it loads stored vectors on the first pass after a restart, though the enco
     open: () => Promise.reject(new Error('the model folder is empty')),
   });
 
-  await restarted.runPass(5000);
+  await restarted.runWork(5000);
 
   expect(restarted.garden.readHits(ctx.buildRequest('', query))).toStrictEqual({
     hits: [
@@ -691,20 +691,20 @@ test('it finds by meaning after a restart from stored vectors, encoding no store
     first.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
+  await first.runWork(3000);
   await first.search.close();
 
   const encodedBefore = ctx.session.encoded.length;
 
   const restarted = await ctx.openHost(ctx.encoder);
 
-  await restarted.runPass(5000);
+  await restarted.runWork(5000);
 
   await waitFor(async () => {
     const ready = await restarted.garden.encodeQuery('heating');
@@ -738,7 +738,7 @@ test("#for feeds an owner's index only from the owner's own kinds", async () => 
   ]);
 });
 
-test('it loads stored vectors on the next pass after a read that failed', async () => {
+test('it loads stored vectors in its next work after a read that failed', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 
@@ -746,13 +746,13 @@ test('it loads stored vectors on the next pass after a read that failed', async 
     first.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
+  await first.runWork(3000);
 
   const query = await first.garden.encodeQuery('heating');
 
@@ -763,8 +763,8 @@ test('it loads stored vectors on the next pass after a read that failed', async 
     open: () => Promise.reject(new Error('the model folder is empty')),
   });
 
-  await restarted.runPassFailingRead(5000).catch(() => {});
-  await restarted.runPass(7000);
+  await restarted.runWorkFailingRead(5000).catch(() => {});
+  await restarted.runWork(7000);
 
   expect(restarted.garden.readHits(ctx.buildRequest('', query))).toStrictEqual({
     hits: [
@@ -782,13 +782,13 @@ test('it encodes a subject again at a restart when its stored vectors are unread
     first.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
+  await first.runWork(3000);
   await first.search.close();
 
   await seedDamagedDerived(ctx.store, 'e-1', 'search.vectors');
@@ -797,7 +797,7 @@ test('it encodes a subject again at a restart when its stored vectors are unread
 
   const restarted = await ctx.openHost(ctx.encoder);
 
-  await restarted.runPass(5000);
+  await restarted.runWork(5000);
 
   await waitFor(async () => {
     const ready = await restarted.garden.encodeQuery('heating');
@@ -805,7 +805,7 @@ test('it encodes a subject again at a restart when its stored vectors are unread
     expect(ready).toMatchObject({ kind: 'vector' });
   });
 
-  await restarted.runPass(7000);
+  await restarted.runWork(7000);
 
   const query = await restarted.garden.encodeQuery('heating');
 
@@ -840,12 +840,12 @@ test('it checks stored vectors in read transactions of 32 subjects each', async 
     );
   }
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   expect(host.transactions.reads).toBe(3);
 });
 
-test('it checks the rest of the stored vectors on the next pass when a pass aborts between reads', async () => {
+test('it checks the rest of the stored vectors in its next work when its work aborts between reads', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 
@@ -858,15 +858,15 @@ test('it checks the rest of the stored vectors on the next pass when a pass abor
     );
   }
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
-  await first.runPass(5000);
-  await first.runPass(7000);
+  await first.runWork(3000);
+  await first.runWork(5000);
+  await first.runWork(7000);
 
   const query = await first.garden.encodeQuery('heating');
 
@@ -877,11 +877,11 @@ test('it checks the rest of the stored vectors on the next pass when a pass abor
     open: () => Promise.reject(new Error('the model folder is empty')),
   });
 
-  await restarted.runPassAbortingAfterRead(9000);
+  await restarted.runWorkAbortingAfterRead(9000);
 
   const afterAbort = restarted.garden.readHits(ctx.buildRequest('', query, { limit: 50 }));
 
-  await restarted.runPass(11_000);
+  await restarted.runWork(11_000);
 
   const afterNext = restarted.garden.readHits(ctx.buildRequest('', query, { limit: 50 }));
 
@@ -901,13 +901,13 @@ test('it keeps a subject waiting at a restart when its stored vectors came from 
     first.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await first.runPass(1000);
+  await first.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await first.runPass(3000);
+  await first.runWork(3000);
 
   const query = await first.garden.encodeQuery('heating');
 
@@ -918,7 +918,7 @@ test('it keeps a subject waiting at a restart when its stored vectors came from 
     open: () => Promise.reject(new Error('the model folder is empty')),
   });
 
-  await restarted.runPass(5000);
+  await restarted.runWork(5000);
 
   expect(restarted.garden.readHits(ctx.buildRequest('', query))).toStrictEqual({
     hits: [],
@@ -954,7 +954,7 @@ test('it stores nothing for a subject forgotten while its text was encoding', as
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -962,7 +962,7 @@ test('it stores nothing for a subject forgotten while its text was encoding', as
     expect(ready).toMatchObject({ kind: 'vector' });
   });
 
-  const pass = host.runPass(3000);
+  const work = host.runWork(3000);
 
   await entered.promise;
 
@@ -976,7 +976,7 @@ test('it stores nothing for a subject forgotten while its text was encoding', as
 
   gate.resolve();
 
-  await pass;
+  await work;
 
   const vectors = await ctx.readVectors(host, 'e-1');
 
@@ -1011,7 +1011,7 @@ test('it discards vectors of older text when the subject changed while they enco
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'the boiler cupboard')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');
@@ -1019,7 +1019,7 @@ test('it discards vectors of older text when the subject changed while they enco
     expect(ready).toMatchObject({ kind: 'vector' });
   });
 
-  const pass = host.runPass(3000);
+  const work = host.runWork(3000);
 
   await entered.promise;
 
@@ -1031,9 +1031,9 @@ test('it discards vectors of older text when the subject changed while they enco
 
   gate.resolve();
 
-  await pass;
+  await work;
 
-  await host.runPass(5000);
+  await host.runWork(5000);
 
   const query = await host.garden.encodeQuery('train');
 
@@ -1106,13 +1106,13 @@ test('it reports a text that fails to encode and leaves it out, so search stops 
     host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'an unreadable boiler')),
   );
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
   });
 
-  await host.runPass(3000);
+  await host.runWork(3000);
 
   const query = await host.garden.encodeQuery('heating');
 
@@ -1129,7 +1129,7 @@ test('it answers encoder-failed and reports the error when the encoder fails on 
   const ctx = await setupTest();
   const host = await ctx.openHost(ctx.encoder);
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(() => {
     expect(ctx.opens.count).toBe(1);
@@ -1147,7 +1147,7 @@ test('it closes the encoder session when the search closes', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost(ctx.encoder);
 
-  await host.runPass(1000);
+  await host.runWork(1000);
 
   await waitFor(async () => {
     const ready = await host.garden.encodeQuery('beans');

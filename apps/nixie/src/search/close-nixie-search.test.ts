@@ -31,7 +31,7 @@ async function setupTest() {
     scripted,
     search,
     write: (text: string) => host.capability().actUnchecked('notes.write', { text }),
-    runEncodePass: () => host.runWorker('notes.encode-search'),
+    runEncodeWork: () => host.runWorker('notes.encode-search'),
   };
 }
 
@@ -39,9 +39,9 @@ test('it reports search as pending when an encode outlasts the stop budget, and 
   const ctx = await setupTest();
 
   await ctx.write('The boiler service is booked for the 14th');
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
-  const encoding = ctx.runEncodePass();
+  const encoding = ctx.runEncodeWork();
 
   await ctx.scripted.waitForHeldDocument();
 
@@ -70,7 +70,7 @@ test('it reports search as pending when an encode outlasts the stop budget, and 
 test('it reports nothing pending and releases the model when no encode is in flight', async () => {
   const ctx = await setupTest();
 
-  await ctx.runEncodePass();
+  await ctx.runEncodeWork();
 
   const pending = await closeNixieSearch(ctx.search, { clock: systemClock, timeoutMs: 60_000 });
 

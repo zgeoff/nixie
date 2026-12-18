@@ -1,5 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
-import type { Clock, WorkerPassEnd } from '../types.ts';
+import type { Clock, NextWake } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
@@ -11,8 +11,8 @@ export interface WorkerLoop {
   // everyMs by default.
   readonly backOffMs?: number;
   readonly wakesOnCommit?: boolean;
-  readonly wakesOthersAtEnd?: boolean;
-  readonly pass: (atMs: number, signal: AbortSignal) => Promise<WorkerPassEnd | void>;
+  readonly batchesWakes?: boolean;
+  readonly work: (atMs: number, signal: AbortSignal) => Promise<NextWake | void>;
 }
 
 export interface WorkerFailure {
@@ -26,14 +26,14 @@ interface StoppedLoops {
 }
 
 export interface WorkerLoops {
-  // Stops every loop and waits up to timeoutMs on the clock for the passes still running. Then it
-  // closes the fence, so no pass starts another transaction, and waits up to timeoutMs more for the
-  // transactions still open. Returns the passes still running, and whether one still holds the store.
+  // Stops every loop and waits up to timeoutMs on the clock for the work still running. Then it
+  // closes the fence, so no work starts another transaction, and waits up to timeoutMs more for the
+  // transactions still open. Returns the workers still running, and whether one still holds the store.
   readonly stop: (timeoutMs: number) => Promise<StoppedLoops>;
 }
 
-// Open until the host's stop gives up on its worker passes; from then a pass's write is refused.
-// It counts the transactions worker passes hold open, so stop knows whether the store is still held.
+// Open until the host's stop gives up on its workers' work; from then a worker's write is refused.
+// It counts the transactions workers hold open, so stop knows whether the store is still held.
 export interface WorkerFence {
   readonly isClosed: () => boolean;
   readonly close: () => void;
@@ -49,8 +49,8 @@ export interface WorkerLoopsDeps {
   readonly onFailure: (failure: WorkerFailure) => Promise<void>;
 }
 
-// Runs each loop's pass at once, then again after everyMs, at the due time the pass returned or at
-// a commit that wakes it, whichever comes first, until stop. A pass that fails is reported and the
+// Does each loop's work at once, then again after everyMs, at the due time the work returned or at
+// a commit that wakes it, whichever comes first, until stop. Work that fails is reported and the
 // loop goes on after its back-off; a report that throws is dropped, so it can't end the loop.
 export function startWorkerLoops(loops: readonly WorkerLoop[], deps: WorkerLoopsDeps): WorkerLoops {
   const controller = new AbortController();
@@ -70,7 +70,7 @@ export function startWorkerLoops(loops: readonly WorkerLoop[], deps: WorkerLoops
 
       await waitAtMost(deps.fence.waitUntilFree(), timeoutMs, deps.clock);
 
-      // A pass that just let go of the store ends a few promise steps later; let them run first.
+      // Work that just let go of the store ends a few promise steps later; let them run first.
       await new Promise((resolve) => {
         setImmediate(resolve);
       });
@@ -88,11 +88,11 @@ interface LoopDeps extends WorkerLoopsDeps {
 async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const waker = createWaker();
   const backOffMs = loop.backOffMs ?? loop.everyMs;
-  const pass = { hasAppended: false };
+  const own = { hasAppended: false };
 
   const endListening = deps.wakes.listen((writer) => {
     if (writer === loop.name) {
-      pass.hasAppended = true;
+      own.hasAppended = true;
     } else if (loop.wakesOnCommit === true) {
       waker.wake();
     }
@@ -101,16 +101,16 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   while (!deps.signal.aborted) {
     const atMs = deps.clock.now();
 
-    // Drops the wakes so far: this pass reads what those transactions committed.
+    // Drops the wakes so far: this work reads what those transactions committed.
     waker.arm();
 
-    pass.hasAppended = false;
+    own.hasAppended = false;
 
     deps.running.add(loop.name);
 
-    const release = loop.wakesOthersAtEnd === true ? deps.wakes.hold(loop.name) : null;
+    const release = loop.batchesWakes === true ? deps.wakes.hold(loop.name) : null;
 
-    const ended = await runPass(loop, deps, atMs);
+    const ended = await runWork(loop, deps, atMs);
 
     release?.();
     deps.running.delete(loop.name);
@@ -127,7 +127,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
       atMs,
       nowMs: deps.clock.now(),
       nextAtMs: ended.nextAtMs,
-      hasAppended: pass.hasAppended,
+      hasAppended: own.hasAppended,
     });
 
     if (sleepMs > 0) {
@@ -138,14 +138,10 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   endListening();
 }
 
-// Returns null for a pass that failed, once the failure is reported.
-async function runPass(
-  loop: WorkerLoop,
-  deps: LoopDeps,
-  atMs: number,
-): Promise<WorkerPassEnd | null> {
+// Returns null for work that failed, once the failure is reported.
+async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<NextWake | null> {
   try {
-    const ended = await loop.pass(atMs, deps.signal);
+    const ended = await loop.work(atMs, deps.signal);
 
     return ended ?? { nextAtMs: null };
   } catch (error) {

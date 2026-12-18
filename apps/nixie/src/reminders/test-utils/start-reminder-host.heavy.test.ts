@@ -76,7 +76,7 @@ function setupTest() {
     },
 
     // Starts nixie again on the same file once the third reminder came due while it was down, and
-    // reads the state once a later pass delivered a fourth reminder.
+    // reads the state once later work delivered a fourth reminder.
     restart: async (laterDueAtMs: number) => {
       const child = spawnChild(['resume', dataPath, String(laterDueAtMs)]);
 

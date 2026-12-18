@@ -27,7 +27,7 @@ async function setupTest(workers: 'running' | 'manual') {
 
       await waitForQuiet();
     },
-    runPass: () => testHost.runWorker('scheduling.due-timers'),
+    runWork: () => testHost.runWorker('scheduling.due-timers'),
     readDeliveredKeys: async () => {
       const deliveries = await testHost.read(garden.feature, (tx) => garden.readDeliveries(tx));
 
@@ -51,17 +51,17 @@ test('it returns the next try of the earliest timer whose topic has a handler', 
     ['garden/a2', 7000],
   ]);
 
-  const nextAtMs = await ctx.runPass();
+  const nextAtMs = await ctx.runWork();
 
   expect(nextAtMs).toBe(7000);
 });
 
-test('it returns the retry of a timer the pass deferred', async () => {
+test('it returns the retry of a timer the work deferred', async () => {
   const ctx = await setupTest('manual');
 
   await ctx.arm('frozen', [['frozen/a1', 0]]);
 
-  const nextAtMs = await ctx.runPass();
+  const nextAtMs = await ctx.runWork();
 
   expect(nextAtMs).toBe(60_000);
 });
@@ -71,7 +71,7 @@ test('it returns no due time when no timer is pending', async () => {
 
   await ctx.arm('garden', [['garden/a1', 0]]);
 
-  const nextAtMs = await ctx.runPass();
+  const nextAtMs = await ctx.runWork();
 
   expect(nextAtMs).toBeNull();
 });
@@ -101,7 +101,7 @@ test('it delivers a timer at its due time, and not before', async () => {
   expect({ before, after }).toStrictEqual({ before: [], after: ['garden/a1'] });
 });
 
-test('it delivers more due timers than one pass takes, with the clock still', async () => {
+test('it delivers more due timers than one round of work takes, with the clock still', async () => {
   const ctx = await setupTest('running');
 
   const keys = Array.from({ length: 101 }, (_, index) => `garden/${String(index)}`);

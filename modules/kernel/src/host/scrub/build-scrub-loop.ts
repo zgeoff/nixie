@@ -8,6 +8,6 @@ export function buildScrubLoop(scrubber: Scrubber): WorkerLoop {
   return {
     name: 'kernel.scrub',
     everyMs: SCRUB_RETRY_EVERY_MS,
-    pass: () => scrubber.retryPending(),
+    work: () => scrubber.retryPending(),
   };
 }

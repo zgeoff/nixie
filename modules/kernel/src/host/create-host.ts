@@ -80,7 +80,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       : [];
 
   const recordFailure = async (failure: WorkerFailure): Promise<void> => {
-    // A pass abandoned at stop fails after the host is gone; the stop report already names it.
+    // Work abandoned at stop fails after the host is gone; the stop report already names it.
     if (fence.isClosed()) {
       return;
     }
@@ -253,7 +253,7 @@ async function stopSendsWithin(
     : { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
 }
 
-// Waits until no abandoned pass holds the store, then scrubs and closes it.
+// Waits until no abandoned work holds the store, then scrubs and closes it.
 async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   await fence.waitUntilFree();
 

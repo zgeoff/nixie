@@ -11,7 +11,7 @@ test.each([
     sleepMs: 60_000,
   },
   {
-    title: 'no time when work fell due during the pass',
+    title: 'no time when work fell due during the work',
     nextAtMs: 1100,
     hasAppended: false,
     sleepMs: 0,
@@ -23,7 +23,7 @@ test.each([
     sleepMs: 500,
   },
   {
-    title: 'no time when due work is left and the pass appended',
+    title: 'no time when due work is left and the work appended',
     nextAtMs: 1000,
     hasAppended: true,
     sleepMs: 0,

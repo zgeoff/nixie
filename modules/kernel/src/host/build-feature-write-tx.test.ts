@@ -46,7 +46,7 @@ async function setupTest() {
   const index = kit.worker({
     name: 'index',
     everyMs: 3_600_000,
-    pass: async (context) => {
+    work: async (context) => {
       const due = await context.read(async (tx) => {
         const missing: string[] = [];
 
@@ -213,7 +213,7 @@ test.each(['shedPut', 'shedRead'] as const)(
   },
 );
 
-test('#derived lets a worker read what is missing and put it in its own passes', async () => {
+test('#derived lets a worker read what is missing and put it in its own work', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed();
 

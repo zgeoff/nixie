@@ -109,20 +109,20 @@ export async function startSearchHost(plan: SearchHostPlan) {
   };
 }
 
-// Worker passes run every few seconds in production; a test process waits a few milliseconds
-// between them, so a kill lands between passes as it would in a running host.
-const PASS_GAP_MS = 10;
+// A worker does its work every few seconds in production; a test process waits a few milliseconds
+// between rounds, so a kill lands between rounds as it would in a running host.
+const WORK_GAP_MS = 10;
 
-// Longer than any wait between two passes of one worker that has work to do.
+// Longer than any wait between two rounds of work of one worker that has work to do.
 const REAL_WAIT_FROM_MS = 5000;
 
-// Runs the stop timeout in real time, so a stop gives a pass its real time to end.
+// Runs the stop timeout in real time, so a stop gives a worker's work its real time to end.
 function buildQuickClock(stopTimeoutMs: number): Clock {
   return {
     now: () => Date.now(),
     sleep: (durationMs, signal) =>
       new Promise((resolve) => {
-        // a worker whose pass ends after the stop began sleeps on a signal that has aborted
+        // a worker whose work ends after the stop began sleeps on a signal that has aborted
         if (signal.aborted) {
           resolve();
 
@@ -130,7 +130,7 @@ function buildQuickClock(stopTimeoutMs: number): Clock {
         }
 
         const isReal = durationMs === stopTimeoutMs || durationMs >= REAL_WAIT_FROM_MS;
-        const waitMs = isReal ? durationMs : PASS_GAP_MS;
+        const waitMs = isReal ? durationMs : WORK_GAP_MS;
         const timer = setTimeout(resolve, waitMs);
 
         signal.addEventListener('abort', () => {

@@ -29,10 +29,10 @@ import type { WorkerFailure } from './start-worker-loops.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
-  // Gets each worker pass that failed; the worker keeps running.
+  // Gets each worker's work that failed; the worker keeps running.
   readonly onWorkerFailure?: (failure: WorkerFailure) => void;
 
-  // How long stop waits on the plan's clock for running worker passes before it abandons them.
+  // How long stop waits on the plan's clock for running worker work before it abandons them.
   readonly stopTimeoutMs?: number;
 
   // start by default. install creates the installation on an empty store, and conversion starts a
@@ -68,7 +68,7 @@ export interface KernelHostStart<Features extends readonly AnyFeature[]> {
 }
 
 export interface KernelStartOptions extends StartOptions {
-  // The test kit starts no worker loop, and runs each pass when a test asks.
+  // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
 }
 

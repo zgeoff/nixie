@@ -13,7 +13,7 @@ export type {
   KeywordQuery,
   OwnerSearch,
   EncodeWorker,
-  PassContext,
+  WorkContext,
   QueryVector,
   SearchDeclaration,
   SearchFailure,

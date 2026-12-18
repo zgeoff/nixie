@@ -72,7 +72,7 @@ async function setupTest() {
   const water = kit.worker({
     name: 'water',
     everyMs: 3_600_000,
-    pass: async (context) => {
+    work: async (context) => {
       const dry = await context.read((tx) =>
         tx.db
           .selectFrom('garden_beds')
@@ -207,7 +207,7 @@ async function setupTest() {
   };
 }
 
-test('#runWorker runs one pass of the named worker and waits for it to end', async () => {
+test('#runWorker runs one round of the work of the named worker and waits for it to end', async () => {
   const ctx = await setupTest();
 
   await ctx.plantBed();

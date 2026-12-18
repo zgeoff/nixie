@@ -1,6 +1,6 @@
 // The heavy test's nixie process. act: install nixie, schedule a job, set three reminders, and die
 // inside the write that fires the second reminder, before its commit. resume: start again once the
-// third is overdue, set a fourth, and print the state once a later pass has delivered the fourth.
+// third is overdue, set a fourth, and print the state once later work has delivered the fourth.
 import { writeSync } from 'node:fs';
 import { systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
@@ -54,7 +54,7 @@ if (mode === 'resume') {
 
   const started = await startReminderHost(dataPath, clock, null);
 
-  // Due after the restart's first pass, so its delivery means a later pass ran over the others.
+  // Due after the restart's first work, so its delivery means later work ran over the others.
   await started.setReminder('Feed the cat', clock.now() + 500);
 
   let state = await started.readState();

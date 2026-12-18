@@ -1,10 +1,4 @@
-import type {
-  JsonObject,
-  ReadTx,
-  WorkerPassContext,
-  WorkerPassEnd,
-  WriteTx,
-} from '@heynixie/kernel';
+import type { JsonObject, NextWake, ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
@@ -19,14 +13,14 @@ import { pickTimerCompletion } from './pick-timer-completion.ts';
 
 const batchSize = 100;
 
-// One pass, with a transaction per timer, so one recipient's failure never touches another's
-// delivery. A delivery that fails to commit is recorded as failed in a second transaction, so it
-// backs off like any other, and the pass throws after trying the rest.
+// One round of work, with a transaction per timer, so one recipient's failure never touches
+// another's delivery. A delivery that fails to commit is recorded as failed in a second
+// transaction, so it backs off like any other, and the work throws after trying the rest.
 export async function runDueTimers(
-  context: WorkerPassContext<SchedulingScope>,
+  context: WorkerContext<SchedulingScope>,
   handlers: Readonly<Record<string, DueHandler>>,
   deliver: DeliverDue,
-): Promise<WorkerPassEnd> {
+): Promise<NextWake> {
   const topics = Object.keys(handlers);
 
   if (topics.length === 0) {
@@ -156,7 +150,7 @@ async function runHandler(
 }
 
 async function writeUncommitted(
-  context: WorkerPassContext<SchedulingScope>,
+  context: WorkerContext<SchedulingScope>,
   key: string,
   error: unknown,
   errors: unknown[],

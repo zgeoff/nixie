@@ -16,10 +16,10 @@ import { toStoredVector } from './ranking/create-vector-index.ts';
 import type {
   EncoderSession,
   OwnerSearch,
-  PassContext,
   QueryVector,
   SearchDeclaration,
   SearchOptions,
+  WorkContext,
 } from './types.ts';
 import { packStoredVectors } from './vectors/pack-stored-vectors.ts';
 import { parseStoredVectors } from './vectors/parse-stored-vectors.ts';
@@ -46,9 +46,9 @@ export function createSearch(options: SearchOptions): Search {
   const handle = encoder === null ? null : createEncoderHandle(encoder, options.report);
   const producer = encoder === null ? '' : `${encoder.id}#${VECTOR_FORMAT}`;
 
-  // Close aborts each pass in flight and waits for it. An aborted pass stops waiting on the encoder
+  // Close aborts each work in flight and waits for it. Aborted work stops waiting on the encoder
   // and writes nothing, so close never waits on a stalled encode, and a late answer reaches no store.
-  const passes = new Set<Promise<void>>();
+  const works = new Set<Promise<void>>();
   const closing = new AbortController();
 
   const owners = new Map(
@@ -69,7 +69,7 @@ export function createSearch(options: SearchOptions): Search {
         handle,
         producer,
         excludedWords,
-        passes,
+        works,
         closing: closing.signal,
         report: options.report,
       });
@@ -92,7 +92,7 @@ export function createSearch(options: SearchOptions): Search {
     close: async () => {
       closing.abort();
 
-      await Promise.allSettled(passes);
+      await Promise.allSettled(works);
 
       for (const owner of owners.values()) {
         owner.keywords.close();
@@ -111,7 +111,7 @@ interface OwnerParts {
   readonly handle: EncoderHandle | null;
   readonly producer: string;
   readonly excludedWords: readonly string[];
-  readonly passes: Set<Promise<void>>;
+  readonly works: Set<Promise<void>>;
   readonly closing: AbortSignal;
   readonly report: SearchOptions['report'];
 }
@@ -139,10 +139,10 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     },
   };
 
-  // Set only once the stored vectors load, so a failed read loads them again on the next pass.
+  // Set only once the stored vectors load, so a failed read loads them again on the next work.
   const loaded = { done: false };
 
-  const runPass = async (context: PassContext, signal: AbortSignal) => {
+  const runWork = async (context: WorkContext, signal: AbortSignal) => {
     if (parts.handle === null) {
       return;
     }
@@ -207,15 +207,15 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     encodeWorker: {
       name: 'encode-search',
       everyMs: ENCODE_EVERY_MS,
-      pass: async (context) => {
-        const running = runPass(context, AbortSignal.any([context.signal, parts.closing]));
+      work: async (context) => {
+        const running = runWork(context, AbortSignal.any([context.signal, parts.closing]));
 
-        parts.passes.add(running);
+        parts.works.add(running);
 
         try {
           await running;
         } finally {
-          parts.passes.delete(running);
+          parts.works.delete(running);
         }
       },
     },
@@ -233,10 +233,10 @@ function toErrorName(error: unknown): string {
 }
 
 // Loads the vectors stored for each current source whose encoder matches, without opening the
-// encoder, a few subjects to each read transaction. Returns false when the pass was aborted first.
+// encoder, a few subjects to each read transaction. Returns false when the work was aborted first.
 async function runStoredVectorsLoad(
   parts: OwnerParts,
-  context: PassContext,
+  context: WorkContext,
   signal: AbortSignal,
 ): Promise<boolean> {
   const waiting = parts.index.collectWaiting(Number.POSITIVE_INFINITY);
@@ -324,7 +324,7 @@ async function runEncodeBatch(
   return encoded;
 }
 
-// Resolves null once signal aborts, so a pass never waits on a stalled encode; its late answer is
+// Resolves null once signal aborts, so the work never waits on a stalled encode; its late answer is
 // dropped.
 async function runUntilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
   if (signal.aborted) {

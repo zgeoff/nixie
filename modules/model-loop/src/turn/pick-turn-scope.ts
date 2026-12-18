@@ -7,7 +7,7 @@ export interface TurnScope {
 }
 
 // The scope a new turn records in the clear, which a forget keeps, so a scope that could hold
-// words fails the pass.
+// words fails the work.
 export function pickTurnScope(thread: Pick<Thread, 'threadID' | 'scopeID'>): TurnScope {
   const scopeID = thread.scopeID;
 

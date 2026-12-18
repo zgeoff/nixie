@@ -442,7 +442,7 @@ export interface CapabilityOptions {
   readonly inspection?: true;
 }
 
-// What a stop left undone: the worker passes it gave up on, and each step that failed.
+// What a stop left undone: the worker work it gave up on, and each step that failed.
 export interface StopReport {
   readonly abandoned: readonly string[];
   readonly errors: readonly string[];

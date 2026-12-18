@@ -621,7 +621,7 @@ test('it keeps every version of a rule in its history, oldest first', async () =
   });
 });
 
-test('it records one lapse for an ask rule once it expires, however often the worker passes', async () => {
+test('it records one lapse for an ask rule once it expires, however often the worker works', async () => {
   const ctx = await setupTest();
 
   ctx.bind();

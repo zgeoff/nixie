@@ -51,7 +51,7 @@ export type SecretsWriteTx<S extends Scope> = Pick<
   'db' | 'readPayload' | 'append' | 'newSubject' | 'newID' | 'forget'
 >;
 
-// The read a prepare, a worker pass or a send attempt gets, which opens a read transaction.
+// The read a prepare, a worker or a send attempt gets, which opens a read transaction.
 export type ReadWork<S extends Scope> = <T>(
   work: (tx: SecretsReadTx<S>) => Promise<T>,
 ) => Promise<T>;

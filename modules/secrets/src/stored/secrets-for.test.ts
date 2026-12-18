@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { WorkerPassContext } from '@heynixie/kernel';
+import type { WorkerContext } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { makeBoundFetch } from '../fetch/make-bound-fetch.ts';
@@ -195,10 +195,10 @@ test('it keeps a value taken in through an operation out of the store file in th
   expect(text.includes('trowel-token-1')).toBe(false);
 });
 
-test('it takes the read a worker pass gets as the read behind a source', () => {
+test('it takes the read a worker gets as the read behind a source', () => {
   type LockerScope = SecretsScope<'locker', 'secret', LockerTables>;
 
-  expectTypeOf<WorkerPassContext<LockerScope>['read']>().toExtend<ReadWork<LockerScope>>();
+  expectTypeOf<WorkerContext<LockerScope>['read']>().toExtend<ReadWork<LockerScope>>();
 });
 
 test('it keeps the label of a secret across a replace', async () => {

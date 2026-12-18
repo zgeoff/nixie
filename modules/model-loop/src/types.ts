@@ -57,7 +57,7 @@ export interface LoopSettings {
   // How often a worker looks for work when no commit and no due time woke it first.
   readonly everyMs: number;
 
-  // The wait after a failed pass, and before another look at a turn that neither a commit nor a
+  // The wait after failed work, and before another look at a turn that neither a commit nor a
   // time may let go on, such as one whose thread has no model.
   readonly backOffMs: number;
   readonly contextWindow: number;
@@ -89,12 +89,12 @@ export interface LoopModel {
   readonly contextWindow: number;
 
   // Asked in the transaction that records a request's start; false sends nothing and leaves the
-  // step to a later pass, so a request never goes to a model replaced since modelFor read it.
+  // step to its later work, so a request never goes to a model replaced since modelFor read it.
   readonly isCurrent?: (wired: WiredRead) => Promise<boolean>;
 }
 
 // Read before each step of an open turn, outside any transaction. null leaves the turn waiting
-// for a later pass, such as until the owner sets up a model for the thread's role.
+// for its later work, such as until the owner sets up a model for the thread's role.
 export type ModelFor = (thread: Thread) => Promise<LoopModel | null>;
 
 // One provider for every thread, compacted by the settings' context window, or a model per thread.

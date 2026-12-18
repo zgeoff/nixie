@@ -10,7 +10,7 @@ interface Sleeper {
 }
 
 // Time moves only when a test advances it. advance wakes each sleeper whose time has come, so a
-// worker runs its pass after the test moves the clock past its interval.
+// worker does its work after the test moves the clock past its interval.
 export function manualClock(startMs: number): ManualClock {
   let nowMs = startMs;
 

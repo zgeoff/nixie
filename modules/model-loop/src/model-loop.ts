@@ -3,11 +3,11 @@ import type { FeatureKit, Worker } from '@heynixie/kernel';
 import { buildLoopFeature } from './build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
 import { readRecheckAtMs } from './turn/read-recheck-at-ms.ts';
-import { runThreadPass } from './turn/run-thread-pass.ts';
+import { runThreadWork } from './turn/run-thread-work.ts';
 import type { LoopRuntime } from './turn/types.ts';
 import type { LoopScope, ModelFor, ModelLoop, ModelLoopOptions } from './types.ts';
 
-// The transcript lives in the event log, so a restart picks up a turn where the last pass left it.
+// The transcript lives in the event log, so a restart picks up a turn where the last work left it.
 // Each fixed thread has a worker of its own, so a long turn on one never holds up another.
 export function modelLoop(options: ModelLoopOptions): ModelLoop {
   const fixedIDs = new Set(options.threads.map((thread) => thread.threadID));
@@ -61,7 +61,7 @@ function buildThreadWorker(
   return kit.worker({
     name: `thread-${thread.threadID}`,
     ...pickWakeSettings(runtime),
-    pass: (ctx) => runThreadPass(ctx, runtime, thread),
+    work: (ctx) => runThreadWork(ctx, runtime, thread),
   });
 }
 
@@ -83,7 +83,7 @@ function buildPoolWorkers(
     kit.worker({
       name: `pool-${pool.name}-${String(slot + 1)}`,
       ...pickWakeSettings(runtime),
-      pass: async (ctx) => {
+      work: async (ctx) => {
         const errors: unknown[] = [];
         const dueAtMs: (number | null)[] = [];
 
@@ -105,7 +105,7 @@ function buildPoolWorkers(
           claimed.add(thread.threadID);
 
           try {
-            const ended = await runThreadPass(ctx, runtime, thread);
+            const ended = await runThreadWork(ctx, runtime, thread);
 
             // A commit of this slot's own wakes every loop but its own, so the slot looks again at
             // once for a thread that the commit lets go on.

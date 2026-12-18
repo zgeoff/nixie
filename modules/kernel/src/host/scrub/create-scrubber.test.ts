@@ -72,15 +72,15 @@ function setupTest() {
     },
   });
 
-  type Pass = Parameters<typeof kit.worker>[0]['pass'];
+  type Work = Parameters<typeof kit.worker>[0]['work'];
 
   const clock = manualClock(0);
   const steps: string[] = [];
   const failures: WorkerFailure[] = [];
 
-  const start = async (pass: Pass, options: StartOptions = {}) => {
+  const start = async (doWork: Work, options: StartOptions = {}) => {
     const scrubFailures = [...(options.scrubFailures ?? [])];
-    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, pass });
+    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, work: doWork });
 
     const garden = kit.feature({
       operations: { 'garden.count': count },
@@ -205,8 +205,8 @@ test('#forget scrubs the store once its erasure commits', async () => {
   const ctx = setupTest();
   const forgotten = Promise.withResolvers<undefined>();
 
-  await ctx.start(async (pass) => {
-    const bed = await pass.write(async (tx) => {
+  await ctx.start(async (context) => {
+    const bed = await context.write(async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
       await tx.append({ kind: 'garden.weeded', subject, payload: {} });
@@ -214,7 +214,7 @@ test('#forget scrubs the store once its erasure commits', async () => {
       return subject;
     });
 
-    await pass.write((tx) => tx.forget(bed));
+    await context.write((tx) => tx.forget(bed));
 
     forgotten.resolve(undefined);
   });
@@ -231,8 +231,8 @@ test('#forget leaves a scrub a reader blocks pending, and the next retry scrubs 
   const forgotten = Promise.withResolvers<undefined>();
 
   await ctx.start(
-    async (pass) => {
-      const bed = await pass.write(async (tx) => {
+    async (context) => {
+      const bed = await context.write(async (tx) => {
         const subject = tx.newSubject('garden.bed');
 
         await tx.append({ kind: 'garden.weeded', subject, payload: {} });
@@ -240,7 +240,7 @@ test('#forget leaves a scrub a reader blocks pending, and the next retry scrubs 
         return subject;
       });
 
-      await pass.write((tx) => tx.forget(bed));
+      await context.write((tx) => tx.forget(bed));
 
       forgotten.resolve(undefined);
     },
@@ -278,8 +278,8 @@ test('#forget reports a scrub that a reader keeps blocking once, and again after
   const ctx = setupTest();
 
   await ctx.start(
-    async (pass) => {
-      const bed = await pass.write(async (tx) => {
+    async (context) => {
+      const bed = await context.write(async (tx) => {
         const subject = tx.newSubject('garden.bed');
 
         await tx.append({ kind: 'garden.weeded', subject, payload: {} });
@@ -287,7 +287,7 @@ test('#forget reports a scrub that a reader keeps blocking once, and again after
         return subject;
       });
 
-      await pass.write((tx) => tx.forget(bed));
+      await context.write((tx) => tx.forget(bed));
     },
     {
       scrubFailures: [

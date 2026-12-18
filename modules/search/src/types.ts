@@ -84,9 +84,9 @@ export interface SearchOptions {
   readonly report: (failure: SearchFailure) => void;
 }
 
-// The part of a feature worker's pass that search uses: the feature's own transactions, each with
-// its own derived attachments.
-export interface PassContext {
+// The part of a feature worker's context that search uses: the feature's own transactions, each
+// with its own derived attachments.
+export interface WorkContext {
   readonly atMs: number;
   readonly signal: AbortSignal;
   readonly read: <T>(work: (tx: SearchReadTx) => Promise<T>) => Promise<T>;
@@ -106,7 +106,7 @@ export interface SearchWriteTx {
 export interface EncodeWorker {
   readonly name: string;
   readonly everyMs: number;
-  readonly pass: (context: PassContext) => Promise<void>;
+  readonly work: (context: WorkContext) => Promise<void>;
 }
 
 // Plain numbers, so a prepared value stays plain data.
@@ -146,8 +146,8 @@ export interface OwnerSearch {
   // The owner gives it to its in-memory projections.
   readonly feed: MemoryProjection;
 
-  // On its first pass it loads the vectors stored for the owner's current sources, without
-  // opening the encoder. Each pass then encodes a batch outside any transaction, and stores it in
+  // On its first work it loads the vectors stored for the owner's current sources, without
+  // opening the encoder. Its work then encodes a batch outside any transaction, and stores it in
   // one short write.
   readonly encodeWorker: EncodeWorker;
 
