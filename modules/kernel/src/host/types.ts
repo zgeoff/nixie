@@ -345,7 +345,12 @@ export interface LateNotice {
   readonly edits?: readonly Edit[];
 
   // The user put the question off. isBack says that the time came, and it waits for an answer again.
-  readonly later?: { readonly untilMs: number; readonly isBack: boolean; readonly note?: string };
+  readonly later?: {
+    readonly shortID: string;
+    readonly untilMs: number;
+    readonly isBack: boolean;
+    readonly note?: string;
+  };
 }
 
 export type OutboxReceipt =

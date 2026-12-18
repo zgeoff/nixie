@@ -157,7 +157,9 @@ async function readLateNotice(
   const result = await parts().actions.readResult(ktx, actionID);
   const edits = await parts().actions.readEdits(ktx, actionID);
 
-  const later = result.kind === 'asked' ? await parts().questions.readLater(ktx, actionID) : null;
+  // A send set aside for a new answer is still sending, and its question can be put off too.
+  const isWaiting = result.kind === 'asked' || result.kind === 'sending';
+  const later = isWaiting ? await parts().questions.readLater(ktx, actionID) : null;
 
   return {
     actionID,

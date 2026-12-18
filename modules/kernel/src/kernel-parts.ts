@@ -17,6 +17,7 @@ import type {
 } from './core-tier/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
+import type { PutOff } from './questions/read-later.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -388,10 +389,7 @@ export interface Questions {
   ) => Promise<'withdrawn' | 'closed' | 'not-yours'>;
 
   // When and why the user put the action's open question off, or null.
-  readonly readLater: (
-    ktx: KernelReadTx,
-    actionID: ActionID,
-  ) => Promise<{ readonly untilMs: number; readonly note?: string } | null>;
+  readonly readLater: (ktx: KernelReadTx, actionID: ActionID) => Promise<PutOff | null>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
 

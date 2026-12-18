@@ -21,6 +21,7 @@ export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [
 export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
   { choice: 'approve', label: 'Approve' },
   { choice: 'reject', label: 'Reject' },
+  { choice: 'later', label: 'Ask me later' },
 ];
 
 export const maxRunningSends = 8;
