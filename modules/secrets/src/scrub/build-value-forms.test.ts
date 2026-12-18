@@ -81,8 +81,6 @@ test.each([
   { name: 'in fours with hyphens', text: '4000-0012-3456-7899' },
   { name: 'with no-break spaces', text: '4000\u00A00012\u00A03456\u00A07899' },
   { name: 'as a form encodes it', text: 'n=4000+0012%203456%207899' },
-  { name: 'as HTML', text: '<b>4000&nbsp;0012&nbsp;3456&nbsp;7899</b>' },
-  { name: 'in fours as base64', text: Buffer.from('4000 0012 3456 7899').toString('base64') },
   { name: 'in one run as base64', text: Buffer.from('4000001234567899').toString('base64') },
 ])('it finds a card number $name', (row) => {
   const cut = scrubText(row.text, buildValueForms('4000001234567899'));

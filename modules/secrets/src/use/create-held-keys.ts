@@ -1,11 +1,8 @@
 import type { Clock } from '@heynixie/kernel';
-import { toSecretKey } from './to-secret-key.ts';
-import type { SecretOwner } from './types.ts';
 
 // What a passkey tap opened: the key of one secret, for one action.
 export interface Tap {
   readonly actionID: string;
-  readonly owner: SecretOwner;
   readonly ref: string;
   readonly key: CryptoKey;
 }
@@ -15,7 +12,7 @@ export interface HeldKeys {
   readonly hold: (tap: Tap, isApproved: Promise<boolean>) => void;
 
   // Gives the key once, after its answer is decided. A second attempt needs a new tap.
-  readonly take: (actionID: string, secretKey: string) => Promise<CryptoKey | null>;
+  readonly take: (actionID: string, ref: string) => Promise<CryptoKey | null>;
 }
 
 // v1's limit: a tap opens a secret for one attempt that starts within two minutes.
@@ -56,7 +53,7 @@ export function createHeldKeys(clock: Clock): HeldKeys {
 
   return {
     hold: (tap, isApproved) => {
-      const slot = toSlot(tap.actionID, toSecretKey(tap.owner, tap.ref));
+      const slot = toSlot(tap.actionID, tap.ref);
       const entry = { key: tap.key, isApproved, expiry: new AbortController() };
       const replaced = held.get(slot);
 
@@ -68,8 +65,8 @@ export function createHeldKeys(clock: Clock): HeldKeys {
       void dropLater(slot, entry);
       void dropUnlessApproved(slot, entry);
     },
-    take: async (actionID, secretKey) => {
-      const slot = toSlot(actionID, secretKey);
+    take: async (actionID, ref) => {
+      const slot = toSlot(actionID, ref);
       const entry = held.get(slot);
 
       if (entry === undefined) {
@@ -90,6 +87,6 @@ export function createHeldKeys(clock: Clock): HeldKeys {
   };
 }
 
-function toSlot(actionID: string, secretKey: string): string {
-  return JSON.stringify([actionID, secretKey]);
+function toSlot(actionID: string, ref: string): string {
+  return JSON.stringify([actionID, ref]);
 }

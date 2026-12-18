@@ -9,8 +9,8 @@ import { sandboxes } from '@heynixie/sandboxes';
 import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { timers } from '@heynixie/scheduling';
 import { search } from '@heynixie/search';
-import { secrets } from '@heynixie/secrets';
-import type { HttpSend } from '@heynixie/secrets';
+import { secrets, withKeys } from '@heynixie/secrets';
+import type { HttpSend, Network } from '@heynixie/secrets';
 import { buildPurse } from '@heynixie/secrets/test-utils';
 import type { StandInBrowser } from '@heynixie/secrets/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -79,11 +79,21 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
 
   const you = installation.actors.you;
   const assistant = installation.actors.assistant;
+
+  // Secrets leave through the network and the browser, which take keys in place of them.
+  const network: Network = {
+    fetch: outside.send,
+    connect: () => Promise.reject(new Error('the market opens no socket')),
+  };
+
+  const vault = secrets({ send: network.fetch });
+  const web = withKeys(network, vault.keys);
+  const fillPage = outside.browser.takeKeys(vault.keys);
   const ruling = rules();
   const texts = createTextsFeature(outside.readTexts);
   const desk = buildDesk({ model: outside.model, at });
   const press = buildPress();
-  const purse = buildPurse();
+  const purse = buildPurse(fillPage);
   const shed = buildShed({ at });
 
   const yard = buildYard({
@@ -94,7 +104,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
   const features = [
     ruling.feature,
     texts.feature,
-    buildErrandsFeature(),
+    buildErrandsFeature(web.fetch),
     buildBellsFeature(at),
     desk.feature,
     purse.feature,
@@ -149,14 +159,6 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     userID: you.id,
     threadType: 'threads.thread',
     uploads: [{ types: ['image/png'], maxBytes: 5 * 1024 * 1024, maxPerMessage: 4 }],
-  });
-
-  const vault = secrets({
-    network: {
-      fetch: outside.send,
-      connect: () => Promise.reject(new Error('the market opens no socket')),
-    },
-    openBrowser: outside.browser.openBrowser,
   });
 
   const threading = threads({

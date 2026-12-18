@@ -3,9 +3,14 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import type { Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
+import { createSecretKey } from '../keys/create-secret-key.ts';
+import type { SecretKey } from '../keys/create-secret-key.ts';
+import type { KeyedInit } from '../keys/types.ts';
+import { withKeys } from '../keys/with-keys.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { secrets } from '../service/secrets.ts';
-import { buildKeyring, buildPasswordBinding } from './build-keyring.ts';
+import type { Network } from '../use/types.ts';
+import { buildKeyring, buildPasswordSites } from './build-keyring.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 
 async function setupTest() {
@@ -18,36 +23,39 @@ async function setupTest() {
 
   const replies = new Map<string, () => Promise<Response>>();
 
+  const network: Network = {
+    fetch: async (url, init) => {
+      const body = typeof init.body === 'string' ? init.body : '';
+
+      sent.push({ url, auth: new Headers(init.headers).get('authorization') ?? '', body });
+
+      if (url.endsWith('/token') && !replies.has(url)) {
+        return Response.json({ access_token: `live-${new URL(url).hostname}` });
+      }
+
+      const cut = Promise.withResolvers<never>();
+
+      init.signal?.addEventListener('abort', () => {
+        cut.reject(new Error('the request was cut'));
+      });
+
+      const reply = await Promise.race([replies.get(url)?.(), cut.promise]);
+
+      return reply ?? new Response('ok');
+    },
+    connect: () => Promise.reject(new Error('the test opens no socket')),
+  };
+
   const build = () => {
-    const keyring = buildKeyring();
+    const service = secrets({ send: network.fetch });
+    const web = withKeys(network, service.keys);
 
-    const service = secrets({
-      network: {
-        fetch: async (url, init) => {
-          const body = typeof init.body === 'string' ? init.body : '';
-
-          sent.push({ url, auth: new Headers(init.headers).get('authorization') ?? '', body });
-
-          if (url.endsWith('/token') && !replies.has(url)) {
-            return Response.json({ access_token: `live-${new URL(url).hostname}` });
-          }
-
-          const cut = Promise.withResolvers<never>();
-
-          init.signal?.addEventListener('abort', () => {
-            cut.reject(new Error('the request was cut'));
-          });
-
-          const reply = await Promise.race([replies.get(url)?.(), cut.promise]);
-
-          return reply ?? new Response('ok');
-        },
-        connect: () => Promise.reject(new Error('the test opens no socket')),
-      },
-      openBrowser: browser.openBrowser,
-    });
-
-    return { keyring, service };
+    return {
+      keyring: buildKeyring(web.fetch),
+      service,
+      web,
+      fillPage: browser.takeKeys(service.keys),
+    };
   };
 
   const first = build();
@@ -71,9 +79,9 @@ async function setupTest() {
   const running = { host };
 
   const fill = (tab: string, ref: string) =>
-    current.parts.keyring.passwords.fillPage({
+    current.parts.fillPage({
       tab,
-      fields: [{ control: 'E1', ref }],
+      fields: [{ control: 'E1', key: current.parts.keyring.passwords.key(ref) }],
       submit: 'E2',
       actionID: 'a1',
       signal: new AbortController().signal,
@@ -90,51 +98,55 @@ async function setupTest() {
     get service() {
       return current.parts.service;
     },
+    get web() {
+      return current.parts.web;
+    },
     get host() {
       return running.host;
     },
     act: (operation: string, input: object) =>
       running.host.capability().actUnchecked(operation, input, {}),
-    addServer: async (name: string) => {
-      const head = await running.host.host.writePorts((wired) =>
-        current.parts.keyring.servers.add(wired, {
-          value: `refresh-${name}`,
-          label: name,
-          binding: {
-            origins: [`https://${name}.test`],
-            paths: ['/mcp/'],
-            methods: ['POST'],
-            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    addServer: (name: string) =>
+      running.host.host.writePorts((wired) =>
+        current.parts.keyring.servers.put(
+          { wired },
+          {
+            value: `refresh-${name}`,
+            label: name,
+            sites: {
+              origins: [`https://${name}.test`],
+              paths: ['/mcp/'],
+              methods: ['POST'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+            },
+            signIn: {
+              tokenURL: `https://${name}.test/token`,
+              revokeURL: `https://${name}.test/revoke`,
+              origins: [`https://${name}.test`],
+              clientID: `nixie-at-${name}`,
+              clientSecret: `client-secret-${name}`,
+            },
           },
-          grant: {
-            tokenURL: `https://${name}.test/token`,
-            revokeURL: `https://${name}.test/revoke`,
-            origins: [`https://${name}.test`],
-            clientID: `nixie-at-${name}`,
-            clientSecret: `client-secret-${name}`,
+        ),
+      ),
+    addPassword: (site: string) =>
+      running.host.host.writePorts((wired) =>
+        current.parts.keyring.passwords.put(
+          { wired },
+          {
+            value: `password-for-${new URL(site).hostname}`,
+            label: site,
+            sites: buildPasswordSites([site]),
           },
-        }),
-      );
-
-      return head.ref;
-    },
-    addPassword: async (site: string) => {
-      const head = await running.host.host.writePorts((wired) =>
-        current.parts.keyring.passwords.add(wired, {
-          value: `password-for-${new URL(site).hostname}`,
-          label: site,
-          binding: buildPasswordBinding([site]),
-        }),
-      );
-
-      return head.ref;
-    },
+        ),
+      ),
     callServer: (name: string, ref: string) =>
-      current.parts.keyring.servers.fetch(ref, `https://${name}.test/mcp/call`, {
+      current.parts.web.fetch(`https://${name}.test/mcp/call`, {
+        key: current.parts.keyring.servers.key(ref),
         method: 'POST',
         body: '{}',
       }),
-    end: () => running.host.runWorker('secrets.end-secrets'),
+    end: () => running.host.runWorker('secrets.remove-secrets'),
     restart: async () => {
       current.parts = build();
 
@@ -205,7 +217,7 @@ test('it keeps no secret that has nowhere to go', async () => {
   const ctx = await setupTest();
 
   const adding = ctx.host.host.writePorts((wired) =>
-    ctx.keyring.passwords.add(wired, { value: 'password-turnip', label: 'shed' }),
+    ctx.keyring.passwords.put({ wired }, { value: 'password-turnip', label: 'shed' }),
   );
 
   await expect(adding).rejects.toThrow('say where this password may go');
@@ -264,7 +276,7 @@ test('it sends a secret nowhere once its own sites were forgotten', async () => 
     EVENTS_OWNER.toTables(tx)
       .selectFrom('events_log')
       .select('subject_id')
-      .where('kind', '=', 'secrets.bound')
+      .where('kind', '=', 'secrets.sites-changed')
       .executeTakeFirstOrThrow(),
   );
 
@@ -275,43 +287,6 @@ test('it sends a secret nowhere once its own sites were forgotten', async () => 
   await ctx.restart();
 
   await expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
-});
-
-test('it cuts a server that was turned off, keeps its sign-in, and goes on once it is on', async () => {
-  const ctx = await setupTest();
-  const ref = await ctx.addServer('shed');
-
-  const reached = Promise.withResolvers<void>();
-
-  ctx.replies.set('https://shed.test/mcp/call', () => {
-    reached.resolve();
-
-    return new Promise(() => {});
-  });
-
-  const running = ctx.callServer('shed', ref);
-
-  await reached.promise;
-
-  await ctx.host.host.writePorts((wired) => ctx.keyring.servers.turnOff(wired, ref));
-  await Promise.allSettled([running]);
-
-  ctx.replies.clear();
-
-  await expect(ctx.callServer('shed', ref)).rejects.toThrow('the user turned this server off');
-
-  const off = await ctx.host.host.readPorts((wired) => ctx.keyring.servers.list(wired));
-
-  await ctx.host.host.writePorts((wired) => ctx.keyring.servers.turnOn(wired, ref));
-
-  const reply = await ctx.callServer('shed', ref);
-
-  await expect(running).rejects.toThrow();
-
-  expect({ off: off.map((head) => head.isOff), status: reply.status }).toStrictEqual({
-    off: [true],
-    status: 200,
-  });
 });
 
 test.each([
@@ -349,41 +324,135 @@ test.each([
   expect(ctx.sent.map((request) => request.url)).toStrictEqual(['https://shed.test/revoke']);
 });
 
-test('it keeps the new token of a renewal that ran while the server was turned off', async () => {
+test('it gives a transport that forgets the key nothing to send, and the key no text', async () => {
   const ctx = await setupTest();
   const ref = await ctx.addServer('shed');
 
-  const reached = Promise.withResolvers<void>();
-  const answer = Promise.withResolvers<Response>();
+  const key = ctx.keyring.servers.key(ref);
 
-  ctx.replies.set('https://shed.test/token', () => {
-    reached.resolve();
+  // A transport that never heard of keys passes everything on as it got it.
+  const reached: RequestInit[] = [];
 
-    return answer.promise;
+  const forgetful = (init: KeyedInit) => {
+    reached.push(init);
+
+    return new Request('https://shed.test/mcp/call', { method: 'POST', ...init });
+  };
+
+  const request = forgetful({ key, headers: { 'x-tool': 'shed' } });
+
+  const body = await request.text();
+
+  expect({ headers: [...request.headers], url: request.url, body }).toStrictEqual({
+    headers: [['x-tool', 'shed']],
+    url: 'https://shed.test/mcp/call',
+    body: '',
   });
 
-  const running = ctx.callServer('shed', ref);
-
-  await reached.promise;
-
-  await ctx.host.host.writePorts((wired) => ctx.keyring.servers.turnOff(wired, ref));
-
-  answer.resolve(
-    Response.json({ access_token: 'live-shed.test', refresh_token: 'refresh-shed-next' }),
+  expect(() => forgetful({ headers: { authorization: `Bearer ${String(key)}` } })).toThrow(
+    'a key to a secret',
   );
 
-  await expect(running).rejects.toThrow('nixie cut the request');
+  expect(() => JSON.stringify({ key })).toThrow('a key to a secret');
+  expect(Bun.inspect(key)).toBe('[a key to a secret]');
+});
 
-  ctx.replies.clear();
+test('it takes no key that it did not make, and none after a restart or a removal', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.addServer('shed');
 
-  await ctx.host.host.writePorts((wired) => ctx.keyring.servers.turnOn(wired, ref));
-  await ctx.callServer('shed', ref);
+  const old = ctx.keyring.servers.key(ref);
+
+  const callWith = (key: SecretKey) =>
+    ctx.web.fetch('https://shed.test/mcp/call', { key, method: 'POST' });
+
+  await expect(callWith(createSecretKey())).rejects.toThrow('nixie did not make this key');
+
   await ctx.restart();
+
+  await expect(callWith(old)).rejects.toThrow('nixie did not make this key');
+
+  const key = ctx.keyring.servers.key(ref);
+
+  await ctx.act('keyring.disconnect', { ref });
+
+  await expect(callWith(key)).rejects.toThrow(SecretRefusedError);
+
+  expect(ctx.sent).toStrictEqual([]);
+});
+
+test('it keeps a key out of an input, a result and an event', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.addServer('shed');
+
+  const key = ctx.keyring.servers.key(ref);
+
+  const input = await ctx.act('keyring.disconnect', { ref: key });
+  const result = await ctx.act('keyring.leak', { ref, into: 'result' });
+  const event = await ctx.act('keyring.leak', { ref, into: 'event' });
+
+  expect([input.kind, result.kind, event.kind]).toStrictEqual(['invalid', 'failed', 'failed']);
+});
+
+test('it drops the live token of a sign-in when the user signs in again', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.addServer('shed');
+
+  await ctx.callServer('shed', ref);
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.keyring.servers.put({ wired }, { ref, value: 'refresh-of-another-account' }),
+  );
+
   await ctx.callServer('shed', ref);
 
   const renewals = ctx.sent.filter((request) => request.url.endsWith('/token'));
 
   expect(
     renewals.map((request) => new URLSearchParams(request.body).get('refresh_token')),
-  ).toStrictEqual(['refresh-shed', 'refresh-shed-next']);
+  ).toStrictEqual(['refresh-shed', 'refresh-of-another-account']);
+});
+
+test('it keeps a server that its feature turned off, lets what is on its way finish, and goes on once it is on', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.addServer('shed');
+
+  const input = { ref, site: 'https://shed.test' };
+  const reached = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<Response>();
+
+  ctx.replies.set('https://shed.test/mcp/call', () => {
+    reached.resolve();
+
+    return answer.promise;
+  });
+
+  const running = ctx.act('keyring.call', input);
+
+  await reached.promise;
+
+  await ctx.act('keyring.switch', { ref, isOn: false });
+
+  answer.resolve(new Response('three rakes'));
+
+  const finished = await running;
+
+  ctx.replies.clear();
+
+  const refused = await ctx.act('keyring.call', input);
+  const status = await ctx.act('keyring.status', { ref });
+
+  await ctx.act('keyring.switch', { ref, isOn: true });
+
+  const again = await ctx.act('keyring.call', input);
+
+  expect({ finished, refused, status, again }).toMatchObject({
+    finished: { kind: 'done', value: { line: 'three rakes' } },
+    refused: {
+      kind: 'refused',
+      refusal: { line: 'Off: you turned it off, and it keeps its grant' },
+    },
+    status: { value: { line: 'Off: you turned it off, and it keeps its grant' } },
+    again: { kind: 'done', value: { line: 'ok' } },
+  });
 });

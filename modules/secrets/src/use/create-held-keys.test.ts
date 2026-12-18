@@ -2,21 +2,18 @@ import { expect, test } from 'bun:test';
 import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createLockKey } from '../test-utils/create-lock-key.ts';
 import { createHeldKeys } from './create-held-keys.ts';
-import { toSecretKey } from './to-secret-key.ts';
 
 async function setupTest() {
   const clock = manualClock(0);
 
   const key = await createLockKey();
 
-  const owner = { feature: 'till', type: 'card' };
-
   return {
     clock,
     key,
     keys: createHeldKeys(clock),
-    tap: { actionID: 'a-1', owner, ref: 'c-1', key },
-    secretKey: toSecretKey(owner, 'c-1'),
+    tap: { actionID: 'a-1', ref: 'c-1', key },
+    secretKey: 'c-1',
   };
 }
 
@@ -65,7 +62,7 @@ test.each([
 
   ctx.keys.hold(ctx.tap, Promise.resolve(true));
 
-  const taken = await ctx.keys.take(row.actionID, toSecretKey(ctx.tap.owner, row.ref));
+  const taken = await ctx.keys.take(row.actionID, row.ref);
 
   expect(taken).toBeNull();
 });

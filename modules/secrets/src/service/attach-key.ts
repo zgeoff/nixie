@@ -1,8 +1,8 @@
-import type { ApplyTx, InstalledUse, NoIntent, Scope, WiredRead, WiredTx } from '@heynixie/kernel';
-import type { SecretHead, SecretReplace } from '../stored/types.ts';
-import type { Binding, CardPart } from '../types.ts';
-import type { OAuthGrant, SecretSocket } from '../use/types.ts';
-import type { EndingOutcome } from './holdings-projection.ts';
+import type { InstalledUse, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { SecretKey } from '../keys/create-secret-key.ts';
+import type { Binding } from '../types.ts';
+import type { OAuthGrant } from '../use/types.ts';
+import type { RemovalOutcome } from './sites-projection.ts';
 
 // The service key, which is also the owner of the stored secrets.
 export const SECRETS_SERVICE = 'secrets';
@@ -10,99 +10,90 @@ export const SECRETS_SERVICE = 'secrets';
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.secrets.attach');
 
-// What the provider of a renewing sign-in needs. The stored secret is the refresh token.
-export type GrantOptions = Omit<OAuthGrant, 'slot'>;
+// Where a secret may go, and how it is placed there.
+export type Sites = Binding;
+
+// What the provider of a renewing sign-in needs. The stored value is the refresh token.
+export type DefaultSignIn = Omit<OAuthGrant, 'slot'>;
+
+// A sign-in of one secret's own, such as one MCP server's. Its client secret is sealed with it.
+export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret: string };
 
 export interface SecretOptions {
   // What this secret is to the feature, such as card. Each type of one feature is its own.
   readonly type: string;
 
-  // Where each one may go and how it is placed there, unless add says otherwise for one. Left out, add
-  // must say.
-  readonly binding?: Binding;
-  readonly grant?: GrantOptions;
+  // For each secret that put gives none of its own.
+  readonly sites?: Sites;
+  readonly signIn?: DefaultSignIn;
 }
 
-// A sign-in of one secret's own, such as one MCP server's. Its client secret is sealed with it.
-export type OwnGrant = Omit<GrantOptions, 'clientSecret'> & { readonly clientSecret: string };
-
-export interface NewSecret {
-  readonly value: string;
-  readonly label: string;
-
-  // Where this one may go, such as the site of one password, in place of the feature's default.
-  readonly binding?: Binding;
-  readonly grant?: OwnGrant;
+interface PutSites {
+  readonly sites?: Sites;
+  readonly signIn?: SignIn;
 }
 
-export interface HeldSecretHead extends SecretHead {
-  // null when nixie can no longer read where it may go, and then it goes nowhere
-  readonly binding: Binding | null;
+export type PutSecret =
+  | (PutSites & { readonly ref?: undefined; readonly value: string; readonly label: string })
 
-  // the user turned it off, and it keeps its value
-  readonly isOff: boolean;
+  // Changes what it names, and keeps the rest.
+  | (PutSites & { readonly ref: string; readonly value?: string });
+
+export interface KeptSecret {
+  readonly ref: string;
+
+  // null when nixie can no longer read it
+  readonly label: string | null;
+
+  // null when nixie can no longer read them, and then it goes nowhere
+  readonly sites: Sites | null;
 }
 
-// How the end of a secret went. pending: the provider isn't told yet.
-export type Ending = EndingOutcome | 'pending';
+export interface RemovedSecret {
+  readonly ref: string;
 
-// An action's own transaction, so a change of sites always passes the rules.
-export type WideningTx = Pick<ApplyTx<Scope, NoIntent>, 'wired'> & {
-  readonly action: Pick<ApplyTx<Scope, NoIntent>['action'], 'widensAccess'>;
-};
-
-export interface Fill {
-  readonly tab: string;
-  readonly fields: readonly {
-    readonly control: string;
-    readonly ref: string;
-
-    // which part of a payment card the value is, when it is one
-    readonly cardPart?: CardPart;
-  }[];
-  readonly submit: string;
-
-  // the action the fill belongs to, whose tap opens a locked secret
-  readonly actionID: string;
-  readonly signal: AbortSignal;
+  // pending: the provider isn't told yet
+  readonly outcome: RemovalOutcome | 'pending';
 }
 
-// What the service does for one feature's one type of secret.
-export interface SecretsPorts {
-  readonly add: (wired: WiredTx, added: NewSecret) => Promise<HeldSecretHead>;
-  readonly list: (wired: WiredRead) => Promise<readonly HeldSecretHead[]>;
-  readonly replace: (
-    wired: WiredTx,
-    ref: string,
-    value: string,
-    base: number,
-  ) => Promise<SecretReplace>;
-  readonly fetch: (ref: string, url: string, init?: RequestInit) => Promise<Response>;
-  readonly connect: (ref: string, url: string, signal: AbortSignal) => Promise<SecretSocket>;
-  readonly fillPage: (fill: Fill) => Promise<string>;
+export interface SecretsList {
+  readonly kept: readonly KeptSecret[];
+  readonly removed: readonly RemovedSecret[];
+}
 
-  // Ends a secret for good. From this commit nobody can use it. The service then tells the provider, when
-  // the secret has one, and erases it, and a crash in between only delays them. Returns false for a
-  // secret that is gone already.
-  readonly end: (wired: WiredTx, ref: string) => Promise<boolean>;
+// The transaction of whoever writes. Only an action's own has action, and a change of sites needs one.
+export interface PutTx {
+  readonly wired: WiredTx;
+  readonly action?: { readonly widensAccess: boolean };
+}
 
-  // How an ended secret went, for the feature to tell the user, or null for one that never ended. It
-  // stays readable after the secret is erased.
-  readonly readEnding: (wired: WiredRead, ref: string) => Promise<Ending | null>;
+interface WriteTx {
+  readonly wired: WiredTx;
+}
 
-  // Changes where a secret may go. It throws unless the action's impact says that it widens access, so
-  // the rules always see it. Returns false for a secret that is gone.
-  readonly rebind: (tx: WideningTx, ref: string, binding: Binding) => Promise<boolean>;
+interface ReadTx {
+  readonly wired: WiredRead;
+}
 
-  // Cuts every use and refuses each later one until turnOn, and keeps the value.
-  readonly turnOff: (wired: WiredTx, ref: string) => Promise<boolean>;
-  readonly turnOn: (wired: WiredTx, ref: string) => Promise<boolean>;
+// A feature's secrets of one type. It never sees a value.
+export interface SecretHandle {
+  // Adds one, or changes the one ref names, and returns its ref. A change of sites or signIn throws
+  // unless the action's impact says that it widens access, so the rules always see it.
+  readonly put: (tx: PutTx, secret: PutSecret) => Promise<string>;
+
+  // From this commit nobody can use it. The service then tells its provider and erases it, and a crash
+  // in between only delays them. Returns false for one that is gone already.
+  readonly remove: (tx: WriteTx, ref: string) => Promise<boolean>;
+  readonly list: (tx: ReadTx) => Promise<SecretsList>;
+
+  // What a fetch, a socket or a page takes in place of the secret.
+  readonly key: (ref: string) => SecretKey;
 }
 
 export interface Attachable {
   readonly [attachKey]: {
     readonly options: SecretOptions;
-    readonly attach: (ports: SecretsPorts) => () => void;
+    readonly attach: (handle: SecretHandle) => () => void;
   };
 }
 

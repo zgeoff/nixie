@@ -8,7 +8,8 @@ export function scrubStrings(value: unknown, scrubText: (text: string) => string
     return value.map((item: unknown) => scrubStrings(item, scrubText));
   }
 
-  if (typeof value === 'object' && value !== null) {
+  // Anything else stays as it is, so the check for plain data still refuses it.
+  if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]: [string, unknown]) => [
         key,
@@ -18,4 +19,14 @@ export function scrubStrings(value: unknown, scrubText: (text: string) => string
   }
 
   return value;
+}
+
+function isPlainObject(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
 }

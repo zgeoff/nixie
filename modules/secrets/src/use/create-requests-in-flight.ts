@@ -6,44 +6,23 @@ export interface RequestInFlight {
 }
 
 export interface RequestsInFlight {
-  readonly start: (
-    key: string,
-    signal?: AbortSignal | null,
-    kind?: 'use' | 'renewal',
-  ) => RequestInFlight;
-  readonly cut: (key: string) => void;
-
-  // Ends the uses that run now and refuses no later one. A renewal goes on, because the provider may
-  // have replaced the token already.
-  readonly interrupt: (key: string) => void;
+  readonly start: (ref: string, signal?: AbortSignal | null) => RequestInFlight;
+  readonly cut: (ref: string) => void;
 }
 
-const CHANGED = 'this secret changed, so nixie cut the request';
-const WITHDRAWN = 'nixie may no longer use this secret, so it sent nothing';
-
-// Every use of a secret by its whole key, which names the feature that owns it, from before the value is read until its answer is in. A withdrawal cuts
-// them all and refuses each later one, so nothing leaves between a check and a send.
+// Every use of a secret, from before its value is read until its answer is in. Removing the secret cuts
+// them all. A later use finds no value to read, so nothing has to remember the cut.
 export function createRequestsInFlight(): RequestsInFlight {
   const running = new Map<string, Set<AbortController>>();
-  const renewing = new WeakSet<AbortController>();
-  const withdrawn = new Set<string>();
 
   return {
-    start: (key, signal, kind = 'use') => {
-      if (withdrawn.has(key)) {
-        throw new SecretRefusedError(WITHDRAWN);
-      }
-
+    start: (ref, signal) => {
       const controller = new AbortController();
 
-      if (kind === 'renewal') {
-        renewing.add(controller);
-      }
-
-      const started = running.get(key) ?? new Set();
+      const started = running.get(ref) ?? new Set();
 
       started.add(controller);
-      running.set(key, started);
+      running.set(ref, started);
 
       return {
         signal:
@@ -55,21 +34,12 @@ export function createRequestsInFlight(): RequestsInFlight {
         },
       };
     },
-    cut: (key) => {
-      withdrawn.add(key);
-
-      for (const controller of running.get(key) ?? []) {
-        controller.abort(new SecretRefusedError(WITHDRAWN));
+    cut: (ref) => {
+      for (const controller of running.get(ref) ?? []) {
+        controller.abort(new SecretRefusedError('nixie may no longer use this secret'));
       }
 
-      running.delete(key);
-    },
-    interrupt: (key) => {
-      for (const controller of running.get(key) ?? []) {
-        if (!renewing.has(controller)) {
-          controller.abort(new SecretRefusedError(CHANGED));
-        }
-      }
+      running.delete(ref);
     },
   };
 }

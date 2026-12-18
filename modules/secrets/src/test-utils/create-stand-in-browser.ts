@@ -1,3 +1,4 @@
+import type { FillPage, SecretKeys } from '../keys/types.ts';
 import type { Browser, PageChecks } from '../use/types.ts';
 
 interface StandInPage {
@@ -28,6 +29,8 @@ interface LiveTab {
 }
 
 export interface StandInBrowser {
+  // What a browser adapter gives features, once the distribution hands it the keys.
+  readonly takeKeys: (keys: Pick<SecretKeys, 'fillPage' | 'pageChecks'>) => FillPage;
   readonly openBrowser: (checks: PageChecks) => Browser;
 
   // Shows a page in a tab, which leaves the one before it.
@@ -61,66 +64,73 @@ export function createStandInBrowser(): StandInBrowser {
     return live === undefined ? '' : fillIn(live.page.text, live.values);
   };
 
+  const openBrowser = (given: PageChecks): Browser => {
+    checks = given;
+
+    return {
+      readPage: (tab) => {
+        const live = tabs.get(tab);
+
+        if (live === undefined) {
+          return Promise.resolve(null);
+        }
+
+        return Promise.resolve({
+          origin: live.page.origin,
+          left: live.left.promise,
+          cardGone: live.cardGone.promise,
+          type: (request) => {
+            live.page.beforeTyping?.();
+
+            if (tabs.get(tab) !== live || live.page.origin !== request.origin) {
+              return Promise.resolve({ kind: 'refused', reason: 'the page changed' });
+            }
+
+            const strange = request.values.some(
+              (entry) =>
+                !entry.origins.includes(live.page.frames?.[entry.control] ?? live.page.origin),
+            );
+
+            if (strange) {
+              return Promise.resolve({ kind: 'refused', reason: 'a field is in another site' });
+            }
+
+            for (const entry of request.values) {
+              typed.push({ control: entry.control, value: entry.value });
+              live.values.set(entry.control, entry.value);
+            }
+
+            for (const planned of live.page.requests ?? []) {
+              const leaving = {
+                url: fillIn(planned.url, live.values),
+                text: (live.page.encode ?? String)(fillIn(planned.text, live.values)),
+              };
+
+              if (given.findRequestRefusal(leaving) === null) {
+                sent.push(leaving.url);
+              }
+            }
+
+            if (live.page.failure !== undefined) {
+              return Promise.reject(new Error(fillIn(live.page.failure, live.values)));
+            }
+
+            return Promise.resolve({ kind: 'typed', text: readText(tab) });
+          },
+        });
+      },
+    };
+  };
+
   return {
     typed,
     sent,
     readText,
-    openBrowser: (given) => {
-      checks = given;
+    openBrowser,
+    takeKeys: (keys) => {
+      const pages = openBrowser(keys.pageChecks);
 
-      return {
-        readPage: (tab) => {
-          const live = tabs.get(tab);
-
-          if (live === undefined) {
-            return Promise.resolve(null);
-          }
-
-          return Promise.resolve({
-            origin: live.page.origin,
-            left: live.left.promise,
-            cardGone: live.cardGone.promise,
-            type: (request) => {
-              live.page.beforeTyping?.();
-
-              if (tabs.get(tab) !== live || live.page.origin !== request.origin) {
-                return Promise.resolve({ kind: 'refused', reason: 'the page changed' });
-              }
-
-              const strange = request.values.some(
-                (entry) =>
-                  !entry.origins.includes(live.page.frames?.[entry.control] ?? live.page.origin),
-              );
-
-              if (strange) {
-                return Promise.resolve({ kind: 'refused', reason: 'a field is in another site' });
-              }
-
-              for (const entry of request.values) {
-                typed.push({ control: entry.control, value: entry.value });
-                live.values.set(entry.control, entry.value);
-              }
-
-              for (const planned of live.page.requests ?? []) {
-                const leaving = {
-                  url: fillIn(planned.url, live.values),
-                  text: (live.page.encode ?? String)(fillIn(planned.text, live.values)),
-                };
-
-                if (given.findRequestRefusal(leaving) === null) {
-                  sent.push(leaving.url);
-                }
-              }
-
-              if (live.page.failure !== undefined) {
-                return Promise.reject(new Error(fillIn(live.page.failure, live.values)));
-              }
-
-              return Promise.resolve({ kind: 'typed', text: readText(tab) });
-            },
-          });
-        },
-      };
+      return (request) => keys.fillPage(request, pages);
     },
     goTo: (tab, page) => {
       tabs.get(tab)?.left.resolve(undefined);
@@ -137,8 +147,8 @@ export function createStandInBrowser(): StandInBrowser {
       tabs.get(tab)?.values.clear();
       tabs.get(tab)?.cardGone.resolve(undefined);
     },
-    act: (tab) => checks?.findActRefusal(tab) ?? 'done',
-    takePicture: (tab) => checks?.findPictureRefusal(tab) ?? 'a picture',
+    act: (tab) => checks?.findTabRefusal(tab) ?? 'done',
+    takePicture: (tab) => checks?.findTabRefusal(tab) ?? 'a picture',
   };
 }
 

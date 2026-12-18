@@ -3,7 +3,7 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
-import type { Browser, PageChecks } from '@heynixie/secrets';
+import type { Browser, FillPage, SecretKeys } from '@heynixie/secrets';
 import { createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { createFolderStorage } from '../../files/test-utils/create-folder-storage.ts';
@@ -53,12 +53,12 @@ browser.goTo('t1', {
 });
 
 // The kill in the attempt comes once the shop has the card.
-function openBrowser(checks: PageChecks): Browser {
-  const opened = browser.openBrowser(checks);
+function takeKeys(keys: Pick<SecretKeys, 'fillPage' | 'pageChecks'>): FillPage {
+  const pages = browser.openBrowser(keys.pageChecks);
 
-  return {
+  const watched: Browser = {
     readPage: async (tab) => {
-      const page = await opened.readPage(tab);
+      const page = await pages.readPage(tab);
 
       return page === null
         ? null
@@ -76,6 +76,8 @@ function openBrowser(checks: PageChecks): Browser {
           };
     },
   };
+
+  return (request) => keys.fillPage(request, watched);
 }
 
 const card = { ref: isNew ? '' : readFileSync(cardPath, 'utf8') };
@@ -86,7 +88,7 @@ const market = await startMarket({
   outside: {
     at,
     storage: createFolderStorage(bytesPath),
-    browser: { ...browser, openBrowser },
+    browser: { ...browser, takeKeys },
     readTexts: () => [],
     send: () => Promise.reject(new Error('nobody posts here')),
     readPage: (page) => {

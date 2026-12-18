@@ -6,22 +6,20 @@ import type { CardPart, SecretScrub } from '../types.ts';
 import type { HeldKeys } from './create-held-keys.ts';
 import type { PageHold, TypedValues } from './create-typed-values.ts';
 import { openTypedValue } from './open-typed-value.ts';
-import { toSecretKey } from './to-secret-key.ts';
-import type { Browser, BrowserPage, FillRequest, SecretOwner, TypeReport } from './types.ts';
+import type { Browser, BrowserPage, PageFill, TypeReport } from './types.ts';
 
 export interface PageFillPlan {
   readonly browser: Browser;
   readonly typed: TypedValues;
   readonly keys: HeldKeys;
   readonly scrub: SecretScrub;
-  readonly owner: SecretOwner;
 }
 
 // Types each secret into the page a tab shows, and returns the page's text after. It asks the
 // browser which site that is, and refuses before it spends a tap or opens a value.
 export async function runPageFill(
   plan: PageFillPlan,
-  fill: FillRequest,
+  fill: PageFill,
   signal: AbortSignal,
 ): Promise<string> {
   const page = await plan.browser.readPage(fill.tab);
@@ -64,7 +62,7 @@ interface OpenedValue {
 
 async function readValues(
   plan: PageFillPlan,
-  fill: FillRequest,
+  fill: PageFill,
   signal: AbortSignal,
 ): Promise<readonly OpenedValue[]> {
   const opened: OpenedValue[] = [];
@@ -77,7 +75,7 @@ async function readValues(
     }
 
     const value = await openTypedValue(read.value, () =>
-      plan.keys.take(fill.actionID, toSecretKey(plan.owner, field.use.ref)),
+      plan.keys.take(fill.actionID, field.use.ref),
     );
 
     // nixie must not go on knowing a locked value once the page is left
@@ -99,7 +97,7 @@ async function readValues(
 }
 
 interface HeldFill {
-  readonly fill: FillRequest;
+  readonly fill: PageFill;
   readonly page: BrowserPage;
   readonly values: readonly OpenedValue[];
   readonly hold: PageHold;

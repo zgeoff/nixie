@@ -19,12 +19,10 @@ export function buildValueForms(value: string, cardPart?: CardPart): readonly Va
   const digits = value.replaceAll(/[ -]/gu, '');
 
   if (/^\d{12,19}$/u.test(digits)) {
-    const written = collectGroupings(digits);
-
     return [
       buildGappedPattern(digits),
-      ...written.flatMap((form) => buildBase64Patterns(form)),
-      ...(value === digits || written.includes(value) ? [] : [value]),
+      ...buildBase64Patterns(digits),
+      ...(value === digits ? [] : [value]),
     ];
   }
 
@@ -43,18 +41,9 @@ function buildCodePattern(code: string): RegExp {
   return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
 }
 
-// The ways a number is written before something encodes it whole: in one run, in fours, and in the
-// 4, 6 and 5 of a 15-digit card.
-function collectGroupings(digits: string): readonly string[] {
-  const fours = digits.match(/\d{1,4}/gu) ?? [];
-  const groups = [fours, [digits.slice(0, 4), digits.slice(4, 10), digits.slice(10)]];
-
-  return [digits, ...groups.flatMap((parts) => [parts.join(' '), parts.join('-')])];
-}
-
-// What people and pages put between the groups of a number: a space, a hyphen, a no-break space, a
-// dash or a dot, plain, percent-encoded or as HTML, over the bytes read as latin1.
-const GAP = String.raw`(?:[\s+.\-]|%20|%2[DdBbEe]|%C2%A0|%c2%a0|\xC2\xA0|\xE2\x80[\x80-\x95\xAF]|&nbsp;|&#160;|&#xA0;)`;
+// What people and pages put between the digits: any marks that are no letter or digit, over the bytes
+// read as latin1, or an encoded space or hyphen.
+const GAP = '(?:[^0-9A-Za-z]|%20|%2[Dd])';
 
 function buildGappedPattern(digits: string): RegExp {
   return new RegExp(

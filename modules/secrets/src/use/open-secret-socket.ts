@@ -15,6 +15,9 @@ export interface SocketPlan {
   readonly binding: Binding;
   readonly source: SecretSource;
 
+  // the caller's own, beside the secret's
+  readonly headers: Headers;
+
   // in flight for as long as the socket is open
   readonly request: RequestInFlight;
 }
@@ -25,7 +28,7 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<S
 
   try {
     const target = toWebURL(url);
-    const outgoing = { url: target, method: 'GET', headers: new Headers() };
+    const outgoing = { url: target, method: 'GET', headers: plan.headers };
     const refusal = findBindingRefusal(plan.binding, outgoing);
 
     if (refusal !== null) {

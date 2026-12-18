@@ -1,6 +1,7 @@
 import { defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { secret } from '@heynixie/secrets';
+import type { KeyedFetch } from '@heynixie/secrets';
 import { messages } from '@heynixie/threads';
 import { z } from 'zod';
 
@@ -18,7 +19,7 @@ const inside = { changesData: true, undoable: true, destinations: [], widensAcce
 
 // What the market's threads do beside reading and paying: tell each other things, and send letters
 // that the user may edit on the card, with an account of the user's.
-export function buildErrandsFeature() {
+export function buildErrandsFeature(fetch: KeyedFetch) {
   const kit = defineFeature<object>()({
     name: 'errands',
     subjects: { letter: { shortIDPrefix: 'l' } },
@@ -36,10 +37,10 @@ export function buildErrandsFeature() {
         impact: () => inside,
         describe: (input) => ({ sentence: `Send letters through ${input.site}`, fields: [] }),
         apply: async (tx, input) => {
-          await kit.uses.accounts.add(tx.wired, {
+          await kit.uses.accounts.put(tx, {
             value: input.token,
             label: input.site,
-            binding: {
+            sites: {
               origins: [input.site],
               methods: ['POST'],
               placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
@@ -91,7 +92,9 @@ export function buildErrandsFeature() {
         refusal: NO_ACCOUNT,
         describeRefusal: () => 'No account sends letters yet.',
         apply: async (tx, input) => {
-          const [account] = await kit.uses.accounts.list(tx.wired);
+          const accounts = await kit.uses.accounts.list(tx);
+
+          const [account] = accounts.kept;
 
           return account === undefined
             ? refuse({ kind: 'no-account' as const })
@@ -103,7 +106,8 @@ export function buildErrandsFeature() {
           attempt: async (intent, context) => {
             const { account, ...letter } = intent;
 
-            const reply = await kit.uses.accounts.fetch(account, 'https://post.test/letters', {
+            const reply = await fetch('https://post.test/letters', {
+              key: kit.uses.accounts.key(account),
               method: 'POST',
               body: JSON.stringify(letter),
               signal: context.signal,

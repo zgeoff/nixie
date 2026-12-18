@@ -15,29 +15,26 @@ function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub,
-    openBrowser: browser.openBrowser,
-    network: {
-      fetch: () => Promise.reject(new Error('the test fetches nothing')),
-      connect: () => Promise.reject(new Error('the test opens no socket')),
-    },
+    network: { fetch: () => Promise.reject(new Error('the test fetches nothing')) },
   });
 
-  const owner = { feature: 'till', type: 'card' };
-  const uses = door.forFeature(owner);
+  const pages = browser.openBrowser(door.pageChecks);
 
   return {
     scrub,
     browser,
     door,
-    owner,
     fillPage: (fields: readonly StandInField[]) =>
-      uses.fillPage({
-        tab: 't1',
-        fields: fields.map((field) => buildTypedField(field)),
-        submit: 'E9',
-        actionID: 'a-1',
-        signal: new AbortController().signal,
-      }),
+      door.fillPage(
+        {
+          tab: 't1',
+          fields: fields.map((field) => buildTypedField(field)),
+          submit: 'E9',
+          actionID: 'a-1',
+          signal: new AbortController().signal,
+        },
+        pages,
+      ),
   };
 }
 
@@ -103,13 +100,10 @@ test('it keeps a locked card out of every result until the tab leaves the page, 
   const locked = await lockValue('4000001234567899', key);
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Declined. Card {E4}' });
-
-  void ctx.door.answerWithTap({ actionID: 'a-1', owner: ctx.owner, ref: 'E4', key }, () =>
-    Promise.resolve(true),
-  );
+  void ctx.door.answerWithTap({ actionID: 'a-1', ref: 'E4', key }, () => Promise.resolve(true));
 
   const text = await ctx.fillPage([
-    { control: 'E4', value: locked, origins: ['https://shop.test'] },
+    { control: 'E4', value: locked, origins: ['https://shop.test'], cardPart: 'number' },
   ]);
 
   const readAgain = ctx.scrub.scrubText(ctx.browser.readText('t1'));
@@ -126,8 +120,8 @@ test('it keeps a locked card out of every result until the tab leaves the page, 
   ]);
 
   expect(pictures).toStrictEqual([
-    'the page holds a secret that nixie typed, so it takes no picture until the page is left',
-    'the page holds a secret that nixie typed, so it takes no picture until the page is left',
+    'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone',
+    'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone',
   ]);
 
   expect(other).toBe('a picture');
@@ -219,7 +213,7 @@ test.each([
 });
 
 test.each(['number', 'expiry', 'security-code'] as const)(
-  'it refuses acts in a tab that holds a card’s %s until the page empties it, and pictures until it leaves',
+  'it refuses pictures and acts in a tab that holds a card’s %s until the page empties it',
   async (cardPart) => {
     const ctx = setupTest();
 
@@ -236,11 +230,11 @@ test.each(['number', 'expiry', 'security-code'] as const)(
     await waitForQuiet();
 
     const refusal =
-      'the tab holds a card that nixie typed, so clicks, scrolls and downloads wait until the card is gone';
+      'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone';
 
     expect(held).toStrictEqual([refusal, refusal, 'done']);
     expect(ctx.browser.act('t1')).toBe('done');
-    expect(ctx.browser.takePicture('t1')).not.toBe('a picture');
+    expect(ctx.browser.takePicture('t1')).toBe('a picture');
   },
 );
 

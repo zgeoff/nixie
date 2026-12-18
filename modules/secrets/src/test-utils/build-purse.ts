@@ -1,5 +1,6 @@
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
+import type { FillPage } from '../keys/types.ts';
 import { secret } from '../service/secret.ts';
 
 const CARD = z.object({ card: z.string() });
@@ -12,7 +13,7 @@ const gone = z.object({ kind: z.literal('no-card') });
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
 
 // Keeps the user's cards, and pays with one at an open checkout. It never sees a card.
-export function buildPurse() {
+export function buildPurse(fill: FillPage) {
   const kit = defineFeature<object>()({
     name: 'purse',
     subjects: {},
@@ -20,7 +21,7 @@ export function buildPurse() {
     uses: {
       cards: secret({
         type: 'card',
-        binding: {
+        sites: {
           origins: ['https://shop.test'],
           methods: [],
           placement: { kind: 'typed', cardPart: 'number' },
@@ -41,9 +42,9 @@ export function buildPurse() {
         impact: () => inside,
         describe: (input) => ({ sentence: `Keep the card ${input.label}`, fields: [] }),
         apply: async (tx, input) => {
-          const head = await cards.add(tx.wired, input);
+          const card = await cards.put(tx, input);
 
-          return done({ card: head.ref });
+          return done({ card });
         },
       }),
       'purse.pay': kit.operation({
@@ -53,9 +54,9 @@ export function buildPurse() {
         refusal: gone,
         describeRefusal: () => 'That card is gone.',
         check: async (input, tx) => {
-          const kept = await cards.list(tx.wired);
+          const list = await cards.list(tx);
 
-          return kept.some((card) => card.ref === input.card)
+          return list.kept.some((card) => card.ref === input.card)
             ? undefined
             : refuse({ kind: 'no-card' as const });
         },
@@ -70,9 +71,9 @@ export function buildPurse() {
           intent: FILL,
           retry: { kind: 'never' },
           attempt: (intent, context) =>
-            cards.fillPage({
+            fill({
               tab: intent.tab,
-              fields: [{ control: 'E4', ref: intent.card }],
+              fields: [{ control: 'E4', key: cards.key(intent.card) }],
               submit: 'E9',
               actionID: intent.actionID,
               signal: context.signal,
@@ -94,9 +95,9 @@ export function buildPurse() {
         impact: () => inside,
         describe: () => ({ sentence: 'Forget a card', fields: [] }),
         apply: async (tx, input) => {
-          const isEnded = await cards.end(tx.wired, input.card);
+          const isRemoved = await cards.remove(tx, input.card);
 
-          return isEnded ? done(null) : refuse({ kind: 'no-card' as const });
+          return isRemoved ? done(null) : refuse({ kind: 'no-card' as const });
         },
       }),
     },

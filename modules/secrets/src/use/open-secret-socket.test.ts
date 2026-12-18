@@ -16,6 +16,7 @@ function setupTest(socket: SecretSocket | Error) {
       openSecretSocket(
         {
           scrub: createSecretScrub({ minChars: 8 }),
+          headers: new Headers(),
           request: requests.start('speech'),
           source: { read: () => Promise.resolve({ kind: 'present', value: 'socket-chard-7' }) },
           binding: { origins: ['https://speech.test'], methods: ['GET'], placement },

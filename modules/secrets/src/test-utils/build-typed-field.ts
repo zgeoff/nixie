@@ -1,6 +1,6 @@
 import { parseSecretRef } from '../stored/secrets-for.ts';
 import type { CardPart } from '../types.ts';
-import type { FillRequest } from '../use/types.ts';
+import type { PageFill } from '../use/types.ts';
 
 export interface StandInField {
   readonly control: string;
@@ -10,7 +10,7 @@ export interface StandInField {
 }
 
 // A field to fill whose secret has its control's name as its ID.
-export function buildTypedField(field: StandInField): FillRequest['fields'][number] {
+export function buildTypedField(field: StandInField): PageFill['fields'][number] {
   const read = { kind: 'present' as const, value: field.value };
 
   return {

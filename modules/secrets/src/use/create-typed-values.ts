@@ -82,13 +82,9 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
     },
     checks: {
       findRequestRefusal: (request) => findLeavingRefusal({ held: [...held], scrub }, request),
-      findPictureRefusal: (tab) =>
-        [...held].some((entry) => tab === null || entry.tab === tab)
-          ? 'the page holds a secret that nixie typed, so it takes no picture until the page is left'
-          : null,
-      findActRefusal: (tab) =>
+      findTabRefusal: (tab) =>
         [...cards.values()].some((holding) => tab === null || holding === tab)
-          ? 'the tab holds a card that nixie typed, so clicks, scrolls and downloads wait until the card is gone'
+          ? 'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone'
           : null,
     },
   };

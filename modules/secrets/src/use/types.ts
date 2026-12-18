@@ -7,7 +7,7 @@ export interface SecretSocket {
   readonly close: () => void;
 }
 
-interface SocketRequest {
+export interface SocketRequest {
   readonly headers: Headers;
   readonly signal: AbortSignal;
 }
@@ -16,12 +16,6 @@ interface SocketRequest {
 export interface Network {
   readonly fetch: HttpSend;
   readonly connect: (url: string, request: SocketRequest) => Promise<SecretSocket>;
-}
-
-// The feature and the kind of secret, which the service sets and no feature passes.
-export interface SecretOwner {
-  readonly feature: string;
-  readonly type: string;
 }
 
 // One request the browser is about to make, in the text a scan reads.
@@ -35,12 +29,9 @@ export interface PageChecks {
   // Why the browser must drop the request, or null. It asks about every request it makes.
   readonly findRequestRefusal: (request: LeavingRequest) => string | null;
 
-  // Why it must refuse a picture of the tab, or of the whole screen for null, or null when it may.
-  readonly findPictureRefusal: (tab: string | null) => string | null;
-
-  // Why it must refuse a click, a scroll, any other act on the page, or a download in the tab, or on
-  // the whole screen for null. Reading the page and filling it through the door stay allowed.
-  readonly findActRefusal: (tab: string | null) => string | null;
+  // Why it must refuse a picture, a click, a scroll, any other act or a download in the tab, or on the
+  // whole screen for null, or null when it may. Reading the page and filling it stay allowed.
+  readonly findTabRefusal: (tab: string | null) => string | null;
 }
 
 interface ValueToType {
@@ -138,7 +129,7 @@ interface FillField {
 }
 
 // A feature names the tab. Which site it shows is the browser's word, never the feature's.
-export interface FillRequest {
+export interface PageFill {
   readonly tab: string;
   readonly fields: readonly FillField[];
   readonly submit: string;
