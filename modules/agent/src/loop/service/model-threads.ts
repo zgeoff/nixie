@@ -26,6 +26,6 @@ export function modelThreads<S extends Scope>(
     runsOn: running,
     eraseTranscript: (wired, threadID) => attachment.readPorts().eraseTranscript(wired, threadID),
     [useKey]: { bind: attachment.bind },
-    [attachKey]: { attach: attachment.attach },
+    [attachKey]: { attach: attachment.attach, interrupt: running.interrupt },
   };
 }

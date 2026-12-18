@@ -22,6 +22,9 @@ export interface AgentPorts {
 export interface Attachable {
   readonly [attachKey]: {
     readonly attach: (ports: AgentPorts) => () => void;
+
+    // The threads service's own interrupt, which any model's thread answers to.
+    readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
   };
 }
 

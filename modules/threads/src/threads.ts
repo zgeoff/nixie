@@ -3,7 +3,13 @@ import type { Feature, InstalledUse, Outbox, Service, Worker } from '@heynixie/k
 import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
-import { RULE_KINDS, RULE_SUBJECT_TYPE, THREADS_SERVICE } from './constants.ts';
+import {
+  RULE_KINDS,
+  RULE_SUBJECT_TYPE,
+  THREADS_SERVICE,
+  THREAD_KINDS,
+  THREAD_SUBJECT_TYPE,
+} from './constants.ts';
 import { makeCollectFileIDs } from './messages/make-collect-file-ids.ts';
 import { OWN_TYPES } from './messages/own-types.ts';
 import { writeDelivery } from './messages/write-delivery.ts';
@@ -195,14 +201,28 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
       return questions.map((question) => question.message_id);
     }),
-    interrupt: kit.port((tx, threadID) => {
+    interrupt: kit.port(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
       const step = steps.get(threadID);
+
+      // A thread that neither steps nor waits has no turn to end.
+      if (
+        step === undefined &&
+        thread?.is_stepping !== 1 &&
+        (thread?.next_at_ms ?? null) === null
+      ) {
+        return;
+      }
+
+      await tx.append({
+        kind: THREAD_KINDS.interrupted,
+        subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
+      });
 
       tx.afterCommit(() => {
         step?.interrupt.abort();
       });
-
-      return Promise.resolve();
     }),
   };
 

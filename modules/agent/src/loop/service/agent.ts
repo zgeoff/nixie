@@ -12,10 +12,12 @@ import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { CopyLimits } from '../copies/types.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
+import type { ThreadRoundEnd } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
+import { writeInterrupt } from '../turn/write-interrupt.ts';
 import type { LoopModel, LoopOperations, WriteUpdate } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
-import type { AgentPorts } from './attach-key.ts';
+import type { AgentPorts, Attachable } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
 import { AGENT_SERVICE } from './constants.ts';
 import { holdTools } from './hold-tools.ts';
@@ -85,7 +87,14 @@ export type AgentOperations = LoopOperations;
 export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
   const active = new Map<string, AbortController>();
 
-  const loop = buildLoopFeature(active, () => [], options.copies ?? null);
+  const held: { uses: readonly Attachable[typeof attachKey][] } = { uses: [] };
+
+  const loop = buildLoopFeature(
+    active,
+    () => [],
+    options.copies ?? null,
+    (wired, threadID) => held.uses[0]?.interrupt(wired, threadID) ?? Promise.resolve(),
+  );
 
   return {
     key: AGENT_SERVICE,
@@ -99,6 +108,8 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
       });
 
       const surface = options.surface(context.shortIDs);
+
+      held.uses = attached;
 
       const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'contextActFor'> = {
         system: '',
@@ -136,34 +147,41 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
               context.capability(actorID, [operation], []).list()[0] ?? null,
           };
 
-          const ended = await runThreadWork(
-            {
-              act: () => Promise.reject(new Error('a turn acts only through its thread')),
-              read: (work) => context.read((tx) => loop.readPort(tx.wired, work)),
-              write: (work) => step.commit((tx) => loop.runPort(tx.wired, work)),
-              signal: step.stopped,
-              get atMs() {
-                return context.clock.now();
+          const runWork = () =>
+            runThreadWork(
+              {
+                act: () => Promise.reject(new Error('a turn acts only through its thread')),
+                read: (work) => context.read((tx) => loop.readPort(tx.wired, work)),
+                write: (work) => step.commit((tx) => loop.runPort(tx.wired, work)),
+                signal: step.stopped,
+                get atMs() {
+                  return context.clock.now();
+                },
               },
-            },
-            {
-              ...runtime,
-              tools: surface.tools,
-              toolsFor: (useKey) => surface.tools(holdTools(step, useKey)),
-              contextActFor: () => (operation, input) =>
-                contextCapability.actUnchecked(operation, input),
-              modelFor: async () => {
-                const chosen = await read((wired) =>
-                  options.readModel(wired, runs.binding.feature),
-                );
+              {
+                ...runtime,
+                tools: surface.tools,
+                toolsFor: (useKey) => surface.tools(holdTools(step, useKey)),
+                contextActFor: () => (operation, input) =>
+                  contextCapability.actUnchecked(operation, input),
+                modelFor: async () => {
+                  const chosen = await read((wired) =>
+                    options.readModel(wired, runs.binding.feature),
+                  );
 
-                return chosen === null ? null : toLoopModel(options.harness, chosen);
+                  return chosen === null ? null : toLoopModel(options.harness, chosen);
+                },
               },
-            },
-            buildStepThread(step, runs.options, {
-              system,
-              wordMessage: (message) => surface.wordMessage(message, reader),
-            }),
+              buildStepThread(step, runs.options, {
+                system,
+                wordMessage: (message) => surface.wordMessage(message, reader),
+              }),
+            );
+
+          const ended = await runUntilHeard(step.interrupted, runWork, () =>
+            step.commit((tx) =>
+              loop.runPort(tx.wired, (ltx) => writeInterrupt(ltx, active, step.thread.id)),
+            ),
           );
 
           return ended.nextAtMs === null ? undefined : { nextAtMs: ended.nextAtMs };
@@ -205,4 +223,38 @@ async function readBody(init: RequestInit): Promise<Uint8Array> {
   const bytes = await new Response(init.body ?? null).arrayBuffer();
 
   return new Uint8Array(bytes);
+}
+
+// Runs the work, and records an interrupt as soon as the step hears it. Work that ended before the
+// record was kept runs once more, so the turn ends now and not at its next try.
+async function runUntilHeard(
+  interrupted: AbortSignal,
+  runWork: () => Promise<ThreadRoundEnd>,
+  writeHeard: () => Promise<boolean>,
+): Promise<ThreadRoundEnd> {
+  if (interrupted.aborted) {
+    await writeHeard();
+
+    return runWork();
+  }
+
+  const heard: { writing: Promise<PromiseSettledResult<boolean>[]> } = {
+    writing: Promise.resolve([]),
+  };
+
+  const hear = () => {
+    // It fails only once the run is over, which the work finds for itself.
+    heard.writing = Promise.allSettled([writeHeard()]);
+  };
+
+  interrupted.addEventListener('abort', hear, { once: true });
+
+  try {
+    const ended = await runWork();
+    const [written] = await heard.writing;
+
+    return written?.status === 'fulfilled' && written.value ? await runWork() : ended;
+  } finally {
+    interrupted.removeEventListener('abort', hear);
+  }
 }

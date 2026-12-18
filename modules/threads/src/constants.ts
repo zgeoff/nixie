@@ -15,6 +15,7 @@ export const THREAD_KINDS = {
   taken: 'threads.taken',
   dropped: 'threads.dropped',
   stepEnded: 'threads.step-ended',
+  interrupted: 'threads.interrupted',
 } as const;
 
 export const RULE_KINDS = {

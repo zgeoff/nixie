@@ -58,6 +58,11 @@ export async function runStep(
     return;
   }
 
+  // The interrupt came while no step could hear it, such as before a restart.
+  if (thread.is_interrupted === 1) {
+    running.interrupt.abort();
+  }
+
   const run =
     thread.run_type === null || thread.run_id === null
       ? null
@@ -164,7 +169,12 @@ export async function runStep(
   try {
     next = await deps.options.step(step);
 
-    await commit((tx) => writeStepEnded(tx, threadID, next?.nextAtMs ?? null));
+    await commit((tx) =>
+      writeStepEnded(tx, threadID, {
+        nextAtMs: next?.nextAtMs ?? null,
+        heardInterrupt: running.interrupt.signal.aborted,
+      }),
+    );
   } catch (error) {
     // The run ended under the step, and whoever ended it decided what comes next.
     if (error instanceof StepOverError || stopped.aborted) {
@@ -274,21 +284,32 @@ async function readWakingIDs(
   return rows.map((row) => row.message_id);
 }
 
+interface StepEnded {
+  readonly nextAtMs: number | null;
+
+  // false leaves an interrupt that committed as the step ended for the thread's next step.
+  readonly heardInterrupt: boolean;
+}
+
 async function writeStepEnded(
   tx: WriteTx<ThreadsScope>,
   threadID: string,
-  nextAtMs: number | null,
+  ended: StepEnded,
 ): Promise<void> {
   const thread = await readThreadRow(tx, threadID);
 
   // A step that took nothing and asks for nothing leaves nothing to clear.
-  if (thread?.is_stepping === 0 && thread.next_at_ms === nextAtMs) {
+  if (
+    thread?.is_stepping === 0 &&
+    thread.is_interrupted === 0 &&
+    thread.next_at_ms === ended.nextAtMs
+  ) {
     return;
   }
 
   await tx.append({
     kind: THREAD_KINDS.stepEnded,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    clear: { nextAtMs },
+    clear: { ...ended },
   });
 }

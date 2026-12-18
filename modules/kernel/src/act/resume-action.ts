@@ -1,4 +1,4 @@
-import type { JsonValue } from '../core-tier/types.ts';
+import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import type {
   Claim,
@@ -45,7 +45,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
   }
 
   if (request.answer.choice === 'reject') {
-    return writeResume(deps, request, false, (ktx) =>
+    return writeResume(deps, request, { isClaimed: false, uses: [] }, (ktx) =>
       writeSettled(
         ktx,
         request.actionID,
@@ -88,10 +88,11 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     return writeRefusedAnswer(deps, request, judged.ruling);
   }
 
+  const uses = judged.impact.uses ?? [];
   const isClaimed = installed.operation.prepare !== undefined;
 
   if (isClaimed) {
-    const unclaimed = await writeEarlyClaim(deps, request);
+    const unclaimed = await writeEarlyClaim(deps, request, uses);
 
     if (unclaimed !== null) {
       return unclaimed;
@@ -114,13 +115,13 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
 
     return cause === null
       ? { kind: 'not-run', result: prepared }
-      : writeResume(deps, request, isClaimed, (ktx) =>
+      : writeResume(deps, request, { isClaimed, uses }, (ktx) =>
           writeSettled(ktx, request.actionID, { kind: 'revoked', cause }, []),
         );
   }
 
   if (prepared.kind === 'failed') {
-    return writeResume(deps, request, true, (ktx) =>
+    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
       writeSettled(
         ktx,
         request.actionID,
@@ -130,7 +131,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     );
   }
 
-  return writeResume(deps, request, isClaimed, (ktx, marks) =>
+  return writeResume(deps, request, { isClaimed, uses }, (ktx, marks) =>
     writeApproved(deps, ktx, marks, {
       request,
       installed,
@@ -144,17 +145,26 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
   );
 }
 
-// isClaimed: the answer claimed its question before prepare, so the claim is not taken again, and
-// a stop from here on finds prepare begun.
+interface ClaimPlan {
+  // The answer claimed its question before prepare, so the claim is not taken again, and a stop from
+  // here on finds prepare begun.
+  readonly isClaimed: boolean;
+
+  // What the action uses as it was approved, so a hold on one of them keeps the approval.
+  readonly uses: readonly SubjectRef[];
+}
+
 async function writeResume(
   deps: ActDeps,
   request: ResumeRequest,
-  isClaimed: boolean,
+  plan: ClaimPlan,
   work: (ktx: KernelWriteTx, marks: WaitMarks) => Promise<ResumeResult>,
 ): Promise<ResumeResult> {
   try {
     return await withWriteSkippingWait(deps, async (ktx, marks) => {
-      const claim: Claim = isClaimed ? { kind: 'claimed' } : await writeClaim(deps, ktx, request);
+      const claim: Claim = plan.isClaimed
+        ? { kind: 'claimed' }
+        : await writeClaim(deps, ktx, request, plan.uses);
 
       if (claim.kind !== 'claimed') {
         return readUnclaimed(deps, ktx, request, claim);
@@ -171,7 +181,7 @@ async function writeResume(
     });
   } catch (error) {
     if (error instanceof ActionStoppedError) {
-      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: isClaimed } };
+      return { kind: 'not-run', result: { kind: 'stopped', hasBegun: plan.isClaimed } };
     }
 
     throw error;
@@ -183,10 +193,11 @@ async function writeClaim(
   deps: ActDeps,
   ktx: KernelWriteTx,
   request: ResumeRequest,
+  uses: readonly SubjectRef[],
 ): Promise<Claim> {
   if (request.answer.choice === 'approve') {
     const view = await readActionView(deps, ktx, request.actionID);
-    const by = await readHolds(ktx, view?.cause ?? []);
+    const by = await readHolds(ktx, [...(view?.cause ?? []), ...uses]);
 
     if (by.length > 0) {
       return { kind: 'held', by };
@@ -257,13 +268,17 @@ async function readRulingCount(ktx: KernelWriteTx, actionID: ActionID): Promise<
 }
 
 // A stop before the claim leaves the question open, since nothing of the action began.
-function writeEarlyClaim(deps: ActDeps, request: ResumeRequest): Promise<ResumeResult | null> {
+function writeEarlyClaim(
+  deps: ActDeps,
+  request: ResumeRequest,
+  uses: readonly SubjectRef[],
+): Promise<ResumeResult | null> {
   return deps.context.write(async (ktx): Promise<ResumeResult | null> => {
     if (deps.context.signal.aborted) {
       return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
     }
 
-    const claim = await writeClaim(deps, ktx, request);
+    const claim = await writeClaim(deps, ktx, request, uses);
 
     return claim.kind === 'claimed' ? null : readUnclaimed(deps, ktx, request, claim);
   });

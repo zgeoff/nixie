@@ -42,7 +42,7 @@ export const THREAD_SCHEMAS = {
   }),
   awaited: z.object({ actionIDs: z.array(z.string()) }),
   taken: z.object({ messageIDs: z.array(z.string()), exchange: z.int() }),
-  stepEnded: z.object({ nextAtMs: z.int().nullable() }),
+  stepEnded: z.object({ nextAtMs: z.int().nullable(), heardInterrupt: z.boolean() }),
 };
 
 export const SUBJECT_LIST = z.array(subjectRef);

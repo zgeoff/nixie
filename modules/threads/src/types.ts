@@ -387,6 +387,9 @@ export interface ThreadsTables {
 
     // 1 from the first message a step takes until the step ends, so a crash in between runs it again.
     is_stepping: 0 | 1;
+
+    // 1 from an interrupt until a step that heard it ends, so a crash in between loses none.
+    is_interrupted: 0 | 1;
     next_at_ms: number | null;
 
     // How many times in a row threads have woken each other, up to what the last step acted on.

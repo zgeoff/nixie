@@ -52,6 +52,7 @@ async function writeThreadEvent(
         only_uses: '[]',
         epoch: 0,
         is_stepping: 0,
+        is_interrupted: 0,
         next_at_ms: null,
         exchange: 0,
       })
@@ -73,6 +74,7 @@ async function writeThreadEvent(
         only_uses: JSON.stringify(clear.onlyUses),
         epoch: eb('epoch', '+', 1),
         is_stepping: 0,
+        is_interrupted: 0,
         next_at_ms: null,
       }))
       .where('thread_id', '=', id)
@@ -115,6 +117,7 @@ async function writeThreadEvent(
         only_uses: '[]',
         epoch: eb('epoch', '+', 1),
         is_stepping: 0,
+        is_interrupted: 0,
         next_at_ms: null,
       }))
       .where('thread_id', '=', id)
@@ -179,11 +182,25 @@ async function writeThreadEvent(
     return;
   }
 
+  if (event.kind === THREAD_KINDS.interrupted) {
+    await db
+      .updateTable('threads_threads')
+      .set({ is_interrupted: 1 })
+      .where('thread_id', '=', id)
+      .execute();
+
+    return;
+  }
+
   const clear = THREAD_SCHEMAS.stepEnded.parse(event.clear);
 
   await db
     .updateTable('threads_threads')
-    .set({ is_stepping: 0, next_at_ms: clear.nextAtMs })
+    .set({
+      is_stepping: 0,
+      next_at_ms: clear.nextAtMs,
+      ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
+    })
     .where('thread_id', '=', id)
     .execute();
 }

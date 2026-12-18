@@ -20,6 +20,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         only_uses TEXT NOT NULL,
         epoch INTEGER NOT NULL,
         is_stepping INTEGER NOT NULL,
+        is_interrupted INTEGER NOT NULL,
         next_at_ms INTEGER,
         exchange INTEGER NOT NULL
       ) STRICT`.execute(db);

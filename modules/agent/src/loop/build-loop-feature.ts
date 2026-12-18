@@ -9,6 +9,7 @@ import { createCopiesTable } from './copies/create-copies-table.ts';
 import { runCopiesCleanUp } from './copies/run-copies-clean-up.ts';
 import type { CopyLimits } from './copies/types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
+import type { InterruptThread } from './operations/build-interrupt.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
@@ -41,6 +42,7 @@ export function buildLoopFeature(
   active: ReadonlyMap<string, AbortController>,
   workers: LoopWorkers,
   copies: CopyLimits | null = null,
+  interruptThread: InterruptThread = () => Promise.resolve(),
 ): BuiltLoop {
   const files = copies === null ? null : fileStore();
   const kit = defineLoopKit(files);
@@ -76,7 +78,7 @@ export function buildLoopFeature(
   return {
     feature: kit.feature({
       operations: {
-        'agent.interrupt': buildInterrupt(kit, active),
+        'agent.interrupt': buildInterrupt(kit, active, interruptThread),
         'agent.transcript': buildReadTranscript(kit),
       },
       projections: [buildRecordsProjection(kit), buildCopiesProjection(kit)],

@@ -640,6 +640,49 @@ test('it ends the turn on an interrupt, keeps the run, and goes on with the next
   expect(transcript).toStrictEqual(['heard: hello', 'interrupted', 'heard: go on', 'ok']);
 });
 
+test('it ends the turn after a restart, when nixie died before the step heard the interrupt', async () => {
+  const ctx = await setupTest();
+
+  // A step that never answers stands for the one that died.
+  ctx.script.model = () => new Promise(() => {});
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', 'run-1');
+  await ctx.tell('task', 'hello');
+
+  void ctx.runDesk();
+
+  await waitFor(() => {
+    expect(ctx.script.heard).toHaveLength(1);
+  });
+
+  await ctx.inDesk((tx) => ctx.parts().desk.work.interrupt(tx.wired, 'task'));
+
+  ctx.script.model = buildScript({});
+
+  await ctx.restart();
+  await ctx.runDesk();
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'interrupted']);
+});
+
+test('it keeps no interrupt for a thread with no turn to end', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', 'run-1');
+  await ctx.inDesk((tx) => ctx.parts().desk.work.interrupt(tx.wired, 'task'));
+  await ctx.tell('task', 'hello');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'ok']);
+});
+
 test('it begins a run for a message that reaches an open thread between runs', async () => {
   const ctx = await setupTest();
 

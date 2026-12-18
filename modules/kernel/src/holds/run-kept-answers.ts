@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import type { KernelContext, KernelParts } from '../kernel-parts.ts';
 import { answerQuestion } from '../questions/answer-question.ts';
+import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { QuestionID } from '../types.ts';
 import { ANSWER_KEPT_PAYLOAD } from './constants.ts';
 import { readHolds } from './read-holds.ts';
@@ -24,12 +25,16 @@ export async function runKeptAnswers(
     for (const row of rows) {
       const question = await ktx.db
         .selectFrom('kernel_questions')
-        .select('action_id')
+        .select(['action_id', 'uses'])
         .where('question_id', '=', row.question_id)
         .executeTakeFirstOrThrow();
 
       const action = await parts().actions.readAction(ktx, toTagged(question.action_id));
-      const holds = await readHolds(ktx, action?.cause ?? []);
+
+      const uses =
+        question.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(question.uses));
+
+      const holds = await readHolds(ktx, [...(action?.cause ?? []), ...uses]);
 
       if (holds.length === 0) {
         kept.push({ row, payload: await context.log.readPayload(ktx.tx, row.event_id) });

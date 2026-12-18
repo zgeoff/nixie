@@ -252,6 +252,35 @@ test('it keeps an approval of held work, and runs it once when the hold is lifte
   });
 });
 
+test('it keeps an approval of an action that uses something held, and runs it once when that is released', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.engine, 'taken');
+
+  const answer = await ctx.answer('approve');
+
+  await ctx.settle();
+
+  const before = [...ctx.outside.sown];
+
+  await ctx.release(ctx.engine, 'taken');
+
+  await waitFor(() => {
+    expect(ctx.outside.sown).toStrictEqual(['beans']);
+  });
+
+  expect({ answer, before }).toStrictEqual({
+    answer: {
+      kind: 'kept',
+      by: [{ subject: ctx.engine, reason: 'pump.taken', sinceMs: expect.any(Number) }],
+    },
+    before: [],
+  });
+});
+
 test('it runs a kept approval after a restart', async () => {
   const ctx = await setupTest();
 

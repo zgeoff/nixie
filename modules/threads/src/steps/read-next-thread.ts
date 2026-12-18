@@ -11,8 +11,8 @@ export interface NextThread {
   readonly nextAtMs: number | null;
 }
 
-// The open thread of the feature to step now: one that a crash cut mid-step, one that is due, or one
-// with an unread message that wakes it, the longest waiting first.
+// The open thread of the feature to step now: one that a crash cut mid-step, one the user
+// interrupted, one that is due, or one with an unread message that wakes it, the longest waiting first.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
   feature: string,
@@ -20,7 +20,15 @@ export async function readNextThread(
 ): Promise<NextThread> {
   const open = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'cause', 'run_type', 'run_id', 'is_stepping', 'next_at_ms'])
+    .select([
+      'thread_id',
+      'cause',
+      'run_type',
+      'run_id',
+      'is_stepping',
+      'is_interrupted',
+      'next_at_ms',
+    ])
     .where('feature', '=', feature)
     .where('state', '=', 'open')
     .execute();
@@ -61,7 +69,9 @@ export async function readNextThread(
 
   const cut = free.find(
     (thread) =>
-      thread.is_stepping === 1 || (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
+      thread.is_stepping === 1 ||
+      thread.is_interrupted === 1 ||
+      (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
   );
 
   const ready = waking.find((message) => message.wakes_at_ms <= tx.nowMs);

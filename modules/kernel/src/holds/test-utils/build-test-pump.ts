@@ -24,7 +24,7 @@ export interface PumpScope extends Scope {
 
 const BED = z.object({ bed: z.string() });
 
-// Waters through a send that uses the garden's one pump, and sows inside nixie after a prepare.
+// Waters through a send, and sows inside nixie after a prepare. Both use the garden's one pump.
 export function buildTestPump(outside: PumpOutside) {
   const kit = defineFeature<object>()({
     name: 'pump',
@@ -97,6 +97,7 @@ export function buildTestPump(outside: PumpOutside) {
           undoable: true,
           destinations: [],
           widensAccess: false,
+          uses: [{ type: 'pump.engine', id: 'engine-1' }],
         }),
         describe: (input) => ({ sentence: `${outside.sentence} ${input.bed}`, fields: [] }),
         expiresAtMs: () => outside.expiresAtMs,
