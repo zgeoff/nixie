@@ -256,6 +256,13 @@ export interface VersionedCore<
     item: SubjectRef,
     version?: number,
   ) => Promise<ItemRead<Body>>;
+
+  // What read gives for each item's current version, in the order given, in a few statements for the
+  // whole batch.
+  readonly readMany: (
+    tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
+    items: readonly SubjectRef[],
+  ) => Promise<readonly ItemRead<Body>[]>;
   readonly list: (
     tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
     filter?: ListFilter<Flag>,

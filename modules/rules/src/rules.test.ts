@@ -159,6 +159,37 @@ async function setupTest() {
       ),
     owner,
     assistant,
+
+    // The item ID of each active rule, the most recently changed first.
+    readRuleItems: async () => {
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', 'the owner can list the rules');
+
+      return listed.value.map((rule) => rule.item);
+    },
+
+    // Gives a new rule a second version whose body no rule schema accepts.
+    damageRule: (item: string) =>
+      testHost.write(ruling.feature, (tx) =>
+        tx.append({
+          kind: 'rules.rule-edited',
+          subject: { type: 'rules.rule', id: item },
+          clear: { versions: { change: 'edit', version: 2 } },
+          payload: { body: { name: 7 } },
+        }),
+      ),
+
+    // Runs a call, with how many reads the store ran for it.
+    countReads: async <T>(run: () => Promise<T>) => {
+      const statements = testHost.store.recordStatements();
+
+      const result = await run();
+
+      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+      return { result, reads: reads.length };
+    },
     inJob: (jobID: string) =>
       testHost.host.capability(
         { id: 'assistant', label: 'the assistant' },
@@ -218,6 +249,72 @@ test('it lists each rule with the item ID a ruling credits it by', async () => {
     kind: 'done',
     value: [{ item: refused.reason.credits[0]?.item.id }],
   });
+});
+
+test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  const writeRule = (name: string) =>
+    ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: { name, ruling: 'allow', effects: ['notebook.write'] },
+    });
+
+  await writeRule('rule a');
+
+  const oneRuled = await ctx.countReads(() =>
+    ctx.assistant.act('notebook.write', { title: 'groceries' }),
+  );
+
+  const oneListed = await ctx.countReads(() => ctx.owner.act('rules.list', {}));
+
+  for (const name of ['rule b', 'rule c', 'rule d']) {
+    ctx.clock.advance(1000);
+
+    await writeRule(name);
+  }
+
+  const fourRuled = await ctx.countReads(() =>
+    ctx.assistant.act('notebook.write', { title: 'groceries' }),
+  );
+
+  const items = await ctx.readRuleItems();
+
+  ctx.clock.advance(1000);
+
+  await ctx.damageRule(items[2] ?? '');
+
+  const fourListed = await ctx.countReads(() => ctx.owner.act('rules.list', {}));
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  const listed = fourListed.result;
+
+  invariant(listed.kind === 'done', 'the owner can list the rules');
+
+  expect({
+    ruled: [oneRuled.result.kind, fourRuled.result.kind],
+    ruledReads: fourRuled.reads,
+    listedReads: fourListed.reads,
+  }).toStrictEqual({
+    ruled: ['done', 'done'],
+    ruledReads: oneRuled.reads,
+    listedReads: oneListed.reads,
+  });
+
+  expect(listed.value.map((rule) => [rule.body?.name ?? null, rule.issues])).toStrictEqual([
+    [null, [expect.stringMatching(/^it can't be read \([^]+\), so every action asks$/u)]],
+    ['rule d', []],
+    ['rule c', []],
+    ['rule a', []],
+  ]);
+
+  expect(listed.sources).toStrictEqual(
+    listed.value.map((rule) => ({ type: 'rules.rule', id: rule.item })),
+  );
+
+  expect(asked.kind).toBe('asked');
 });
 
 test('it credits the version of a rule in force after an edit', async () => {

@@ -4,7 +4,9 @@ import type { Change, ChangeKind, CheckRefusal, Reference, TableNames } from '..
 
 export interface VersionsReader {
   readonly db: object;
-  readonly readPayload: (eventID: string) => Promise<PayloadOpened>;
+  readonly readPayloads: (
+    eventIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, PayloadOpened>>;
 }
 
 export interface ChangeDraft {
