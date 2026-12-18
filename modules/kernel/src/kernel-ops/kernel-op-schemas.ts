@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { meaning } from '../authoring/meaning.ts';
 import type {
   ActionID,
   ActionRecord,
@@ -200,10 +201,14 @@ const recordSend = z.object({
   sources: subjectRefs,
 });
 
+const accountField = z.object({ label: z.string(), value: z.string() });
+const account = z.object({ sentence: z.string(), fields: z.array(accountField) });
+
 const actionRecord = z.object({
   id: actionID,
   shortID: z.string(),
   operation: z.string(),
+  account: account.nullable(),
   actorID: z.string(),
   cause: subjectRefs,
   atMs,
@@ -254,6 +259,9 @@ export const KERNEL_OP_SCHEMAS = {
       newestFirst: z.literal(true).exactOptional(),
       beforeSeq: cursor,
       limit,
+      fromMs: meaning.time().exactOptional(),
+      toMs: meaning.time().exactOptional(),
+      about: subjectRef.exactOptional(),
     })
     .refine((request) => request.newestFirst === true || request.beforeSeq === undefined, {
       message: 'beforeSeq pages newest first, so it needs newestFirst: true',

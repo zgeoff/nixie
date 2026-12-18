@@ -51,6 +51,9 @@ export interface MemoryOptions {
   // worker, and reads hits from it.
   readonly search: MemorySearch;
 
+  // Its share for the phrases that bring items into a turn.
+  readonly phrases: MemorySearch;
+
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
   readonly pinnedCoreTokens?: number;

@@ -3,7 +3,7 @@ import { createSearch } from '@heynixie/search';
 import { waitFor } from '@zgeoff/testing';
 import { MEMORY_ASSISTANT_REACH } from './constants.ts';
 import { memory } from './memory.ts';
-import { MEMORY_SEARCH_OWNER } from './search/memory-search-owner.ts';
+import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from './search/memory-search-owner.ts';
 import { buildMeaningEncoder } from './test-utils/build-meaning-encoder.ts';
 import { buildWordIndex } from './test-utils/build-word-index.ts';
 import { readDone, readDoneValue } from './test-utils/read-done.ts';
@@ -50,13 +50,18 @@ test('it gives the assistant no tool that forgets, lists notices or undoes', () 
 
 test('it gives each operation the assistant reaches a unique tool name', () => {
   const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
+    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
     openKeywordIndex: buildWordIndex,
     encoder: null,
     report: () => {},
   });
 
-  const feature = memory({ search: search.for('memory'), isOwner: () => true });
+  const feature = memory({
+    search: search.for('memory'),
+    phrases: search.for('memory', 'phrases'),
+    isOwner: () => true,
+  });
+
   const toolNames = MEMORY_ASSISTANT_REACH.map((name) => feature.operations[name]?.toolName);
 
   expect(toolNames).toStrictEqual([

@@ -21,6 +21,7 @@ export async function readActivityPage(
   context: KernelContext,
   ktx: KernelReadTx,
   request: ActivityRequest,
+  readerID: string,
 ): Promise<ActivityPage> {
   const limit = request.limit ?? ACTIVITY_LIMIT.default;
 
@@ -29,12 +30,12 @@ export async function readActivityPage(
       ? { order: 'newest-first', beforeSeq: request.beforeSeq ?? null, limit }
       : { order: 'oldest-first', afterSeq: request.afterSeq ?? 0, limit };
 
-  const rows = await readActionRows(ktx, page);
+  const rows = await readActionRows(ktx, page, request);
 
   const listed = [];
 
   for (const row of rows) {
-    const facts = await readRecordFacts(context, ktx, row);
+    const facts = await readRecordFacts(context, ktx, row, readerID);
 
     listed.push({ settledSeq: row.settled_seq ?? 0, record: buildActionRecord(facts) });
   }
@@ -43,13 +44,41 @@ export async function readActivityPage(
 }
 
 // One row more than the limit, in the page's order, so the page knows whether another follows.
-function readActionRows(ktx: KernelReadTx, page: PageRequest) {
-  const listed = ktx.db
+function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: ActivityRequest) {
+  let listed = ktx.db
     .selectFrom('kernel_actions')
     .selectAll()
     .where('settled_seq', 'is not', null)
     .where('routine', '=', 0)
     .limit(page.limit + 1);
+
+  if (filter.fromMs !== undefined) {
+    listed = listed.where('asked_at_ms', '>=', filter.fromMs);
+  }
+
+  if (filter.toMs !== undefined) {
+    listed = listed.where('asked_at_ms', '<', filter.toMs);
+  }
+
+  const about = filter.about;
+
+  if (about !== undefined) {
+    listed = listed.where((eb) =>
+      eb.or(
+        (['kernel_action_causes', 'kernel_action_sources'] as const).map((table) =>
+          eb(
+            'action_id',
+            'in',
+            ktx.db
+              .selectFrom(table)
+              .select('action_id')
+              .where('subject_type', '=', about.type)
+              .where('subject_id', '=', about.id),
+          ),
+        ),
+      ),
+    );
+  }
 
   if (page.order === 'oldest-first') {
     return listed.where('settled_seq', '>', page.afterSeq).orderBy('settled_seq', 'asc').execute();
@@ -69,6 +98,7 @@ async function readRecordFacts(
   context: KernelContext,
   ktx: KernelReadTx,
   row: ActionRow,
+  readerID: string,
 ): Promise<ActionRecordFacts> {
   const actionID = toTagged<ActionID>(row.action_id);
 
@@ -76,6 +106,10 @@ async function readRecordFacts(
     actionID,
     shortID: row.short_id,
     operation: row.operation,
+    account:
+      row.is_account_private === 1 && row.actor_id !== readerID
+        ? null
+        : await readAccount(context, ktx, row.described_event_id),
     actorID: row.actor_id,
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
     askedAtMs: row.asked_at_ms,
@@ -93,6 +127,19 @@ async function readRecordFacts(
     sources: await readSettledSources(context, ktx, row.settled_event_id),
     sends: await readActionSends(ktx, actionID),
   };
+}
+
+const ACCOUNT_FIELD = z.object({ label: z.string(), value: z.string() });
+const ACCOUNT = z.object({ sentence: z.string(), fields: z.array(ACCOUNT_FIELD) });
+
+async function readAccount(
+  context: KernelContext,
+  ktx: KernelReadTx,
+  eventID: string | null,
+): Promise<ActionRecordFacts['account']> {
+  const read = eventID === null ? null : await context.log.readPayload(ktx.tx, eventID);
+
+  return read?.kind === 'present' ? (ACCOUNT.safeParse(read.payload).data ?? null) : null;
 }
 
 async function readRulingFacts(

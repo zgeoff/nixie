@@ -351,7 +351,7 @@ test('#forget erases a held action, and withdraws its card, when its description
   const withdrawn = await ctx.readQuestions('withdrawn');
 
   expect({ result, started: payloads.started, withdrawn }).toStrictEqual({
-    result: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 1, abandonedSends: 0 },
+    result: { erasedEvents: 2, erasedResults: 1, withdrawnQuestions: 1, abandonedSends: 0 },
     started: { kind: 'erased', erasedAtMs: 0 },
     withdrawn: [
       {

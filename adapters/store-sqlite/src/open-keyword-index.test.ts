@@ -121,3 +121,26 @@ test('it finds nothing for a query with no words', () => {
 
   expect(ctx.index.readMatches([], { limit: 10 })).toStrictEqual([]);
 });
+
+test('it finds only the entries that hold every word when asked', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'lemon birthday cake',
+    'item-b': 'birthday card',
+    'item-c': 'cake tins',
+  });
+
+  expect(ctx.readKeys('cake birthday', { limit: 10, isEveryWord: true })).toStrictEqual(['item-a']);
+});
+
+test('it forgets the old words of an entry that is set again', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'lemon cake' });
+  ctx.setEntries({ 'item-a': 'plum jam' });
+
+  expect([ctx.readKeys('lemon', { limit: 10 }), ctx.readKeys('plum', { limit: 10 })]).toStrictEqual(
+    [[], ['item-a']],
+  );
+});

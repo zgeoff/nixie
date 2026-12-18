@@ -13,6 +13,7 @@ import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
+import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -71,6 +72,11 @@ export async function applyAction(
 
   if (stopped !== null) {
     return writeSettled(ktx, request.actionID, { kind: 'revoked', cause: stopped }, request.reads);
+  }
+
+  // A read inside nixie needs no account, so a turn's own reads add nothing to the log.
+  if (request.impact.changesData || request.impact.destinations.length > 0) {
+    await writeDescribed(deps, ktx, request);
   }
 
   const sends = deps.parts().sends;

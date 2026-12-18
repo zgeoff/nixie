@@ -6,7 +6,7 @@ import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
 import { startHost } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
+import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
 import { createSearch } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
@@ -190,7 +190,7 @@ export function startV1MemoryFixture() {
 
 function buildFeatures(owner: OwnerRef) {
   const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
+    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
     openKeywordIndex,
     encoder: null,
     report: () => {},
@@ -200,7 +200,11 @@ function buildFeatures(owner: OwnerRef) {
 
   return [
     conversation().feature,
-    memory({ search: search.for('memory'), isOwner: (actor) => actor.id === owner.id }),
+    memory({
+      search: search.for('memory'),
+      phrases: search.for('memory', 'phrases'),
+      isOwner: (actor) => actor.id === owner.id,
+    }),
   ] as const;
 }
 

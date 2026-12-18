@@ -6,6 +6,7 @@ import type { MemorySearch } from '../types.ts';
 export interface MemoryParts {
   readonly items: MemoryItems;
   readonly search: MemorySearch;
+  readonly phrases: MemorySearch;
   readonly isOwner: (actor: Actor) => boolean;
   readonly pinnedCoreTokens: number;
 }

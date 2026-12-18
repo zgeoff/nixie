@@ -382,7 +382,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists what nixie did and why: each action with who asked, under what cause, every ruling the policy gave with its reason, what it read, the kind of its result and its sends. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.
+  // Lists what nixie did and why: each action with who asked, under what cause, every ruling the policy gave with its reason, what it read, the kind of its result and its sends. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, and the action that made it, pass it as about. account says what an action does, in words kept when it ran. A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.
   // effects: kernel.activity
   readonly 'kernel.activity': {
     readonly input: {
@@ -390,12 +390,29 @@ export interface Operations {
       readonly newestFirst?: true;
       readonly beforeSeq?: number;
       readonly limit?: number;
+
+      // meaning: time
+      readonly fromMs?: number;
+
+      // meaning: time
+      readonly toMs?: number;
+      readonly about?: {
+        readonly type: string;
+        readonly id: string;
+      };
     };
     readonly output: {
       readonly records: readonly {
         readonly id: string;
         readonly shortID: string;
         readonly operation: string;
+        readonly account: {
+          readonly sentence: string;
+          readonly fields: readonly {
+            readonly label: string;
+            readonly value: string;
+          }[];
+        } | null;
         readonly actorID: string;
         readonly cause: readonly {
           readonly type: string;

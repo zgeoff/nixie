@@ -5,7 +5,7 @@ import { createSearch } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { memory } from '../memory.ts';
-import { MEMORY_SEARCH_OWNER } from '../search/memory-search-owner.ts';
+import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from '../search/memory-search-owner.ts';
 import { buildLetters } from './build-letters.ts';
 import { buildWordIndex } from './build-word-index.ts';
 
@@ -100,7 +100,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
 function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure[]) {
   const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
+    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
     openKeywordIndex: buildWordIndex,
     encoder: options.encoder ?? null,
     report: (failure) => {
@@ -112,6 +112,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
 
   const feature = memory({
     search: search.for('memory'),
+    phrases: search.for('memory', 'phrases'),
     isOwner: (actor) => actor.id === OWNER.id,
     ...(options.pinnedCoreTokens === undefined
       ? {}

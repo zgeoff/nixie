@@ -39,7 +39,7 @@ test.each([
       { owner: 'garden', declarations: [] },
       { owner: 'garden', declarations: [] },
     ],
-    'garden is listed twice; list each owner once with all its declarations',
+    'garden is listed twice; list each owner once with all its declarations, or give each index a name',
   ],
   [
     'a kind that gives no text',

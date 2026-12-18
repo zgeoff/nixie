@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { InstalledUse, Outbox, Service, Worker } from '@heynixie/kernel';
+import type { OwnerSearch } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
 import { THREADS_SERVICE } from './constants.ts';
@@ -8,6 +9,8 @@ import { writeDelivery } from './messages/write-delivery.ts';
 import type { DeliveryRules } from './messages/write-delivery.ts';
 import { writeLateResult } from './messages/write-late-result.ts';
 import { buildPauseOperations } from './operations/build-pause-operations.ts';
+import { buildReadRecord } from './operations/build-read-record.ts';
+import { writeSaid } from './record/write-said.ts';
 import { isRunnable, runnerKey } from './runner-key.ts';
 import { readOwnThread } from './runs/read-own-thread.ts';
 import { writeRunBegan } from './runs/write-run-began.ts';
@@ -34,6 +37,9 @@ export interface ThreadsOptions {
 
   // How many times in a row threads may wake each other, and the thread told when they pass it.
   readonly exchange: Pick<DeliveryRules, 'limit' | 'tells'>;
+
+  // Search's share for THREADS_SEARCH_OWNER. Left out, nothing reads or searches the record.
+  readonly search?: OwnerSearch;
 }
 
 export interface ThreadsService extends Service<typeof THREADS_SERVICE> {
@@ -125,9 +131,16 @@ export function threads(options: ThreadsOptions): ThreadsService {
   };
 
   const take = kit.port(writeTaken);
+  const say = kit.port(writeSaid);
+  const search = options.search;
 
   const owner = kit.feature({
-    operations: buildPauseOperations(),
+    operations: {
+      ...buildPauseOperations(),
+      ...(search === undefined ? {} : { 'threads.read': kit.operation(buildReadRecord(search)) }),
+    },
+    inMemory: search === undefined ? [] : [search.feed],
+    workers: search === undefined ? [] : [kit.worker(search.encodeWorker)],
     projections: [kit.projection(THREADS_PROJECTION)],
   });
 
@@ -187,6 +200,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
                       options: run.options,
                       types,
                       take,
+                      say,
                       operations: options.operationsFor(run.options.kind),
                       makeCapability: (reach, cause) =>
                         context.capability(options.actorID, reach, cause),

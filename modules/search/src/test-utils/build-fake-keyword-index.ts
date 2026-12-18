@@ -21,6 +21,7 @@ export function buildFakeKeywordIndex(): KeywordIndex {
       return [...entries]
         .filter(([key]) => !excludedKeys.has(key))
         .map(([key, held]) => ({ key, score: kept.filter((word) => held.has(word)).length }))
+        .filter((found) => query.isEveryWord !== true || found.score === kept.length)
         .filter((found) => found.score > 0 && found.score >= (query.minScore ?? 0))
         .toSorted(
           (first, second) => second.score - first.score || first.key.localeCompare(second.key),

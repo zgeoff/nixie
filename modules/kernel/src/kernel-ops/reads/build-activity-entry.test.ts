@@ -114,6 +114,7 @@ test('it lists an action with its rulings, reads and result kind', async () => {
     id: lent.actionID,
     shortID: expect.any(String),
     operation: 'shelf.lend',
+    account: { sentence: 'Lend Dune.', fields: [] },
     actorID: 'owner',
     cause: [],
     atMs: 2_000_000,
@@ -305,7 +306,7 @@ test('it gives a web session that reads activity as inspection no feedback once 
   const first = await runTestWebRound(ctx.view, 0);
   const second = await runTestWebRound(ctx.view, first.cursor);
 
-  expect([first.invalidations, second.invalidations]).toStrictEqual([5, 0]);
+  expect([first.invalidations, second.invalidations]).toStrictEqual([6, 0]);
 });
 
 test('it feeds a web session that reads activity without inspection its own reads, every round', async () => {
@@ -318,7 +319,7 @@ test('it feeds a web session that reads activity without inspection its own read
   const third = await runTestWebRound(ctx.capability, second.cursor);
 
   expect([first.invalidations, second.invalidations, third.invalidations]).toStrictEqual([
-    13, 8, 8,
+    14, 8, 8,
   ]);
 });
 

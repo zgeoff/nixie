@@ -13,6 +13,9 @@ export interface KeywordQuery {
   // In an index of 1 or 2 entries BM25 gives every word about zero weight, so a floor above zero
   // drops every match.
   readonly minScore?: number;
+
+  // Only the entries that hold every word. Left out, one word is enough.
+  readonly isEveryWord?: true;
   readonly excludedKeys?: readonly string[];
 
   // A query word drops out when each of its stems is a stem of one of these words.
@@ -48,16 +51,34 @@ export function openKeywordIndex(): KeywordIndex {
     throw error;
   }
 
+  // FTS5 finds a row by its key only by reading every row, so each key's row number is kept here.
+  const rows = new Map<string, number>();
+
+  const insert = db.query('INSERT INTO keyword_index (rowid, key, words) VALUES (?, ?, ?)');
+  const drop = db.query('DELETE FROM keyword_index WHERE rowid = ?');
+  let lastRow = 0;
+
+  const remove = (key: string) => {
+    const row = rows.get(key);
+
+    if (row !== undefined) {
+      drop.run(row);
+      rows.delete(key);
+    }
+  };
+
   return {
     set: (key, words) => {
       db.transaction(() => {
-        db.run('DELETE FROM keyword_index WHERE key = ?', [key]);
-        db.run('INSERT INTO keyword_index (key, words) VALUES (?, ?)', [key, words.join(' ')]);
+        remove(key);
+
+        lastRow += 1;
+
+        insert.run(lastRow, key, words.join(' '));
+        rows.set(key, lastRow);
       })();
     },
-    remove: (key) => {
-      db.run('DELETE FROM keyword_index WHERE key = ?', [key]);
-    },
+    remove,
     readMatches: (words, query) => readKeywordMatches(db, words, query),
     close: () => {
       db.close();
@@ -81,13 +102,15 @@ function readKeywordMatches(
   const excluded =
     excludedKeys.length === 0 ? '' : `AND key NOT IN (${excludedKeys.map(() => '?').join(', ')})`;
 
+  const joint = query.isEveryWord === true ? ' AND ' : ' OR ';
+
   const rows = db
     .query(
       `SELECT key, rank FROM keyword_index
         WHERE keyword_index MATCH ? AND rank <= ? ${excluded}
         ORDER BY rank LIMIT ?`,
     )
-    .all(buildMatchExpression(kept), -(query.minScore ?? 0), ...excludedKeys, query.limit);
+    .all(buildMatchExpression(kept, joint), -(query.minScore ?? 0), ...excludedKeys, query.limit);
 
   return rows.flatMap((row) => {
     const parsed = parseMatchRow(row);
@@ -147,8 +170,8 @@ function parseStemRow(row: unknown): { term: string; doc: number } | null {
 }
 
 // Each word is quoted so that no character in the query reads as FTS5 syntax.
-function buildMatchExpression(words: readonly string[]): string {
-  return words.map((word) => `"${word.replaceAll('"', '""')}"`).join(' OR ');
+function buildMatchExpression(words: readonly string[], joint: ' AND ' | ' OR '): string {
+  return words.map((word) => `"${word.replaceAll('"', '""')}"`).join(joint);
 }
 
 function parseMatchRow(row: unknown): KeywordMatch | null {

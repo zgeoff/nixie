@@ -3,6 +3,7 @@ import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ChoiceSpec, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import type { ActDeps } from './types.ts';
+import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -15,11 +16,13 @@ export interface RulingOutcome {
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
 // answers it, it expires, or its cause stops; an operation with secret input fails instead.
-export function writeRulingOutcome(
+export async function writeRulingOutcome(
   deps: ActDeps,
   ktx: KernelWriteTx,
   outcome: RulingOutcome,
 ): Promise<SettledResult> {
+  await writeDescribed(deps, ktx, outcome);
+
   return match(outcome.ruling)
     .with({ kind: 'deny' }, (ruling) =>
       writeSettled(

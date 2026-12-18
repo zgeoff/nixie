@@ -29,6 +29,7 @@ export function buildWordIndex(): KeywordIndex {
           key,
           score: WORD_SCORE * kept.filter((word) => held.has(word)).length,
         }))
+        .filter((found) => query.isEveryWord !== true || found.score === WORD_SCORE * kept.length)
         .filter((found) => found.score > 0 && found.score >= (query.minScore ?? 0))
         .toSorted(
           (first, second) => second.score - first.score || first.key.localeCompare(second.key),

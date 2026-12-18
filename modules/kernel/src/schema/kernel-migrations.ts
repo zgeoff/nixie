@@ -19,6 +19,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-action-input-event', up: addActionInputEvent },
   { name: 'drop-question-description', up: dropQuestionDescription },
   { name: 'create-holds', up: createHoldTables },
+  { name: 'add-action-account', up: addActionAccount },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -144,4 +145,33 @@ async function addActionInputEvent(db: Kysely<unknown>): Promise<void> {
 // A question's description stays sealed in the event that raised it, so no table copies it.
 async function dropQuestionDescription(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable('kernel_questions').dropColumn('description_json').execute();
+}
+
+// What an action did in its feature's words stays sealed in its event. Its causes get rows, so
+// activity can list the actions of one task.
+async function addActionAccount(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_actions').addColumn('described_event_id', 'text').execute();
+
+  await db.schema
+    .alterTable('kernel_actions')
+    .addColumn('is_account_private', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema
+    .createTable('kernel_action_causes')
+    .addColumn('action_id', 'text', (column) => column.notNull())
+    .addColumn('subject_type', 'text', (column) => column.notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addPrimaryKeyConstraint('kernel_action_causes_key', [
+      'action_id',
+      'subject_type',
+      'subject_id',
+    ])
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_action_causes_subject')
+    .on('kernel_action_causes')
+    .columns(['subject_type', 'subject_id'])
+    .execute();
 }

@@ -13,6 +13,7 @@ export const THREAD_SCHEMAS = {
   }),
   runBegan: z.object({ run: subjectRef, operations: z.array(z.string()).nullable() }),
   runEnded: z.object({ state: threadState }),
+  said: z.object({ threadID: z.string(), sender: z.string() }),
   delivered: z.object({
     threadID: z.string(),
     type: z.string(),

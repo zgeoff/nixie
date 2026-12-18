@@ -1,6 +1,6 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
-import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { rules } from '@heynixie/rules';
 import { systemClock } from '@zgeoff/std';
@@ -39,7 +39,11 @@ const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
 export function buildNixieFeatures(given?: NixieFeatureOptions) {
   const options = given ?? {
     ...NO_MODEL,
-    search: buildNixieSearch({ owners: [MEMORY_SEARCH_OWNER], encoder: null, report: () => {} }),
+    search: buildNixieSearch({
+      owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
+      encoder: null,
+      report: () => {},
+    }),
   };
 
   const ruling = rules();

@@ -8,6 +8,7 @@ test('it builds the facts of a done action and takes overrides', () => {
     actionID: 'a-1',
     shortID: 'a1234',
     operation: 'notes.add',
+    account: null,
     actorID: 'assistant',
     cause: [{ type: 'agent.thread', id: 't-1' }],
     askedAtMs: 100,

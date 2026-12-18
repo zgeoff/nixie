@@ -30,6 +30,7 @@ export function memory(options: MemoryOptions) {
   const parts: MemoryParts = {
     items,
     search: options.search,
+    phrases: options.phrases,
     isOwner: options.isOwner,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
   };
@@ -48,7 +49,11 @@ export function memory(options: MemoryOptions) {
       'memory.context': kit.operation(buildContext(parts)),
     },
     projections: [kit.projection(items.projection), kit.projection(memoryFactsProjection)],
-    inMemory: [options.search.feed],
-    workers: [kit.worker(buildLapseWorker(items)), kit.worker(options.search.encodeWorker)],
+    inMemory: [options.search.feed, options.phrases.feed],
+    workers: [
+      kit.worker(buildLapseWorker(items)),
+      kit.worker(options.search.encodeWorker),
+      kit.worker(options.phrases.encodeWorker),
+    ],
   });
 }

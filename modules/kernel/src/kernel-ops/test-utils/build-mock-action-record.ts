@@ -6,6 +6,7 @@ export function buildMockActionRecord(overrides: Partial<ActionRecord> = {}): Ac
     id: toTagged<ActionID>('a-1'),
     shortID: 'a1234',
     operation: 'notes.add',
+    account: null,
     actorID: 'assistant',
     cause: [],
     atMs: 0,

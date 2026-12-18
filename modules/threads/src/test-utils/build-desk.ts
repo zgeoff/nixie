@@ -193,7 +193,7 @@ export function buildDesk(options: DeskOptions) {
         kind: 'answer',
         callID: calls.length === 0 ? null : JSON.stringify(calls),
         body: next.text,
-      }),
+      }).then(() => (next.text === '' ? undefined : tx.say({ text: next.text, files: [] }))),
     );
 
     if (calls.length > 0) {

@@ -142,6 +142,10 @@ export interface Step<S extends Scope = AnyScope> {
 export type StepTx<S extends Scope> = WriteTx<S> & {
   // Marks messages as read, with everything else this transaction keeps.
   readonly take: (messages: readonly Message[]) => Promise<void>;
+
+  // Keeps what the thread says in its record, beside the messages it was sent. The record outlives
+  // whatever else the runner keeps of its work.
+  readonly say: (said: Text) => Promise<void>;
 };
 
 export interface RunnerOptions<S extends Scope> {
@@ -241,7 +245,9 @@ export interface ThreadsTables {
     type: string;
     sender: string;
     sender_key: string;
-    from_kind: Sender['kind'];
+
+    // self: what the thread itself said.
+    from_kind: Sender['kind'] | 'self';
     from_id: string;
 
     // The action that sent it, for a message from an actor.

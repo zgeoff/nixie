@@ -9,6 +9,7 @@ export const THREAD_KINDS = {
   runBegan: 'threads.run-began',
   runEnded: 'threads.run-ended',
   delivered: 'threads.delivered',
+  said: 'threads.said',
   awaited: 'threads.awaited',
   taken: 'threads.taken',
   dropped: 'threads.dropped',

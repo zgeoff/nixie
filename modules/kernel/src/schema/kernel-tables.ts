@@ -46,7 +46,14 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
 
     // The event that holds the input an approval edited the action to, which is the input it ran with.
     input_event_id: string | null;
+
+    // The event that holds what the action does in its feature's words, or null when none was drawn.
+    described_event_id: string | null;
+
+    // 1 when only the actor who asked may read that account.
+    is_account_private: 0 | 1;
   };
+  readonly kernel_action_causes: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_rulings: {
     action_id: string;
     position: number;

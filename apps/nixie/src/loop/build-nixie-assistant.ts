@@ -12,6 +12,7 @@ import type {
 } from '@heynixie/kernel';
 import {
   MEMORY_ASSISTANT_REACH,
+  MEMORY_PHRASES_OWNER,
   MEMORY_SEARCH_OWNER,
   makeMemoryContext,
   memory,
@@ -220,6 +221,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   const remembering = memory({
     search: options.search.for(MEMORY_SEARCH_OWNER.owner),
+    phrases: options.search.for(MEMORY_PHRASES_OWNER.owner, MEMORY_PHRASES_OWNER.name),
     isOwner: (actor) => actor.id === binding?.ownerActorID,
   });
 

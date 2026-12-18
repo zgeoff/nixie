@@ -27,7 +27,7 @@ import { parseStoredVectors } from './vectors/parse-stored-vectors.ts';
 // One per distribution, shared by every owner. Each owner feeds its own index from its own events
 // and runs its own encode worker; the encoder is opened once for all of them.
 export interface Search {
-  readonly for: (owner: string) => OwnerSearch;
+  readonly for: (owner: string, name?: string) => OwnerSearch;
 
   // Run it after the host stops, or after it fails to start. It resolves once the encoder has
   // released its model, which waits for an encode in flight.
@@ -65,6 +65,8 @@ export function createSearch(options: SearchOptions): Search {
 
       const scope = buildOwnerSearch({
         owner: owner.owner,
+        vectorsName: owner.name === undefined ? VECTORS_NAME : `${VECTORS_NAME}.${owner.name}`,
+        workSuffix: owner.name === undefined ? '' : `-${owner.name}`,
         declarations: owner.declarations,
         index,
         handle,
@@ -75,13 +77,13 @@ export function createSearch(options: SearchOptions): Search {
         report: options.report,
       });
 
-      return [owner.owner, { keywords, scope }];
+      return [toIndexName(owner.owner, owner.name), { keywords, scope }];
     }),
   );
 
   return {
-    for: (owner) => {
-      const found = owners.get(owner);
+    for: (owner, name) => {
+      const found = owners.get(toIndexName(owner, name));
 
       if (found === undefined) {
         throw new Error(`${owner} declares no search; add its declarations to the search options`);
@@ -107,6 +109,10 @@ export function createSearch(options: SearchOptions): Search {
 
 interface OwnerParts {
   readonly owner: string;
+
+  // What its vectors are stored under, beside each event.
+  readonly vectorsName: string;
+  readonly workSuffix: string;
   readonly declarations: readonly SearchDeclaration[];
   readonly index: OwnerIndex;
   readonly handle: EncoderHandle | null;
@@ -119,7 +125,7 @@ interface OwnerParts {
 
 function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
   const feed: MemoryProjection = {
-    name: 'search',
+    name: `search${parts.workSuffix}`,
     kinds: parts.declarations.map((declaration) => declaration.kind),
 
     // A text function that throws on a payload leaves that event out, because the log runs this
@@ -186,7 +192,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
 
         const stored = await tx.derived.put({
           eventID: text.eventID,
-          name: VECTORS_NAME,
+          name: parts.vectorsName,
           producer: parts.producer,
           bytes: packStoredVectors(text.vectors),
         });
@@ -206,7 +212,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
   return {
     feed,
     encodeWorker: {
-      name: 'encode-search',
+      name: `encode-search${parts.workSuffix}`,
       everyMs: ENCODE_EVERY_MS,
       runsWhileHeld: true,
       work: async (context) => {
@@ -252,7 +258,7 @@ async function runStoredVectorsLoad(
 
     await context.read(async (tx) => {
       for (const text of batch) {
-        const stored = await tx.derived.read(text.eventID, VECTORS_NAME);
+        const stored = await tx.derived.read(text.eventID, parts.vectorsName);
 
         const vectors =
           stored.kind === 'present' && stored.producer === parts.producer
@@ -285,7 +291,7 @@ interface EncodeBatchContext {
 // text never keeps the rest waiting.
 async function runEncodeBatch(
   session: EncoderSession,
-  waiting: readonly (Omit<EncodedText, 'vectors'> & { readonly text: string })[],
+  waiting: readonly (Omit<EncodedText, 'vectors'> & { readonly texts: readonly string[] })[],
   context: EncodeBatchContext,
 ): Promise<readonly EncodedText[]> {
   const encoded: EncodedText[] = [];
@@ -295,7 +301,9 @@ async function runEncodeBatch(
       break;
     }
 
-    const chunks = text.text.trim() === '' ? [] : (session.splitText?.(text.text) ?? [text.text]);
+    const chunks = text.texts
+      .filter((one) => one.trim() !== '')
+      .flatMap((one) => session.splitText?.(one) ?? [one]);
 
     try {
       const vectors =
@@ -383,4 +391,8 @@ async function runQueryEncode(
 
     return { kind: 'none', reason: 'failed' };
   }
+}
+
+function toIndexName(owner: string, name: string | undefined): string {
+  return name === undefined ? owner : `${owner}.${name}`;
 }

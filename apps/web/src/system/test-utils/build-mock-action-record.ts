@@ -6,6 +6,7 @@ export function buildMockActionRecord(overrides: Partial<ActionRecord> = {}): Ac
     id: 'action-1',
     shortID: 'a1',
     operation: 'garden.water',
+    account: null,
     actorID: 'actor-assistant',
     cause: [],
     atMs: 1_800_000_000_000,

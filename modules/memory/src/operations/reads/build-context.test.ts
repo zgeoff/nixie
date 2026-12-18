@@ -20,6 +20,7 @@ test('it brings every pinned item and each item that matches the turn closely', 
   const train = await readDoneValue(
     ctx.owner.act('memory.remember', {
       text: 'Takes the early train to Leeds',
+      triggers: ['early train to Leeds'],
       subject: 'owner',
     }),
   );
@@ -44,6 +45,7 @@ test('it leaves out an item that shares only one word with the turn', async () =
 
   await ctx.owner.act('memory.remember', {
     text: 'Takes the early train to Leeds',
+    triggers: ['early train to Leeds'],
     subject: 'owner',
   });
 
@@ -128,6 +130,7 @@ test('it leaves out a matching item the next request still carries at its versio
   const train = await readDoneValue(
     ctx.owner.act('memory.remember', {
       text: 'Takes the early train to Leeds',
+      triggers: ['early train to Leeds'],
       subject: 'owner',
     }),
   );
@@ -147,6 +150,7 @@ test('it brings a pinned item once in the pinned list, never also as a match', a
   const train = await readDoneValue(
     ctx.owner.act('memory.remember', {
       text: 'Takes the early train to Leeds',
+      triggers: ['early train to Leeds'],
       subject: 'owner',
       isPinned: true,
     }),
@@ -203,6 +207,7 @@ test('it gives the same context after a restart', async () => {
 
   await ctx.owner.act('memory.remember', {
     text: 'Takes the early train to Leeds',
+    triggers: ['early train to Leeds'],
     subject: 'owner',
   });
 
@@ -213,4 +218,40 @@ test('it gives the same context after a restart', async () => {
   const after = await restarted.assistant.act('memory.context', input);
 
   expect(readDone(after)).toStrictEqual(readDone(before));
+});
+
+test('it matches each phrase alone, so words from two phrases bring nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', {
+    text: 'Robin waters the ferns on Sundays',
+    triggers: ['fern care', 'Sunday chores'],
+    subject: 'owner',
+  });
+
+  const context = await ctx.assistant.act('memory.context', {
+    threadID: 'thread-1',
+    text: 'Is there fern soup on Sunday?',
+    given: [],
+  });
+
+  expect(readDone(context).triggered).toStrictEqual([]);
+});
+
+test('it finds nothing by the item text when no phrase matches', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', {
+    text: 'Robin waters the ferns on Sundays',
+    triggers: ['plant care'],
+    subject: 'owner',
+  });
+
+  const context = await ctx.assistant.act('memory.context', {
+    threadID: 'thread-1',
+    text: 'Robin waters the ferns on Sundays',
+    given: [],
+  });
+
+  expect(readDone(context).triggered).toStrictEqual([]);
 });

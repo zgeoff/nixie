@@ -8,6 +8,7 @@ test('it builds a done record and takes overrides', () => {
     id: 'a-1',
     shortID: 'a1234',
     operation: 'notes.remove',
+    account: null,
     actorID: 'assistant',
     cause: [],
     atMs: 0,

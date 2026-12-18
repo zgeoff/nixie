@@ -8,6 +8,7 @@ import type {
 } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import type { Saying } from '../record/write-said.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
@@ -30,6 +31,7 @@ export interface StepDeps {
 
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], number | null>;
+  readonly say: WiredPort<[saying: Saying], void>;
 
   // What any thread of the runner's kind may do.
   readonly operations: readonly string[];
@@ -125,6 +127,7 @@ export async function runStep(
                 before: thread.exchange,
               });
             },
+            say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
           }),
         );
       });

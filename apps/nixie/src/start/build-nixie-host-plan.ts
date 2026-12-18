@@ -1,7 +1,7 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { WriteUpdate } from '@heynixie/model-loop';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
@@ -76,7 +76,7 @@ export function buildNixieHostPlan(
   deps: NixieHostDeps,
 ): NixieHostPlan {
   const search = buildNixieSearch({
-    owners: [MEMORY_SEARCH_OWNER],
+    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
     encoder: deps.encoder ?? null,
     report: (failure) => {
       console.warn('search', failure);

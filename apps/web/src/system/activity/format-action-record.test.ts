@@ -104,3 +104,11 @@ test('it shows a ruling once when a later check rules the same way, and again wh
     { verdict: 'allowed', text: 'you approved it', credits: [] },
   ]);
 });
+
+test('it says what the action did in the words its feature kept', () => {
+  const record = buildMockActionRecord({
+    account: { sentence: 'Water the beans', fields: [] },
+  });
+
+  expect(formatActionRecord(record, 'actor-you', new Map()).what).toBe('Water the beans → done');
+});

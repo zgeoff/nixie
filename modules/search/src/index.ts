@@ -8,6 +8,7 @@ export type {
   EncoderSession,
   SearchRequest,
   SearchResult,
+  SearchText,
   KeywordIndex,
   KeywordMatch,
   KeywordQuery,

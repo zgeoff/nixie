@@ -9,6 +9,8 @@ const DESCRIPTION = [
   'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
   'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
   'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
+  'To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, and the action that made it, pass it as about.',
+  'account says what an action does, in words kept when it ran.',
   'A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.',
 ].join(' ');
 
@@ -28,7 +30,7 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
     describe: () => ({ sentence: 'List what nixie did and why.', fields: [] }),
     apply: async (tx, request) => ({
       kind: 'done',
-      value: await readActivityPage(kit.context, kit.enter(tx), request),
+      value: await readActivityPage(kit.context, kit.enter(tx), request, tx.action.actor.id),
     }),
   };
 

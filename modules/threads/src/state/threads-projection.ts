@@ -1,5 +1,6 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
+import type { z } from 'zod';
 import { THREAD_KINDS } from '../constants.ts';
 import type { ThreadsTables } from '../types.ts';
 import { THREAD_SCHEMAS } from './thread-schemas.ts';
@@ -125,6 +126,26 @@ async function writeThreadEvent(
     return;
   }
 
+  if (event.kind === THREAD_KINDS.said) {
+    const clear = THREAD_SCHEMAS.said.parse(event.clear);
+
+    await writeMessageRow(db, event, {
+      ...clear,
+      type: 'threads.text',
+      key: id,
+      from: { kind: 'self', id: clear.threadID, actionID: null },
+      wakes: false,
+      wakesAtMs: 0,
+      asks: false,
+      answers: null,
+      exchange: 0,
+      actionID: null,
+      state: 'taken',
+    });
+
+    return;
+  }
+
   if (event.kind === THREAD_KINDS.taken) {
     const clear = THREAD_SCHEMAS.taken.parse(event.clear);
 
@@ -173,32 +194,9 @@ async function writeReleased(db: Transaction<ThreadsTables>, threadID: string): 
 }
 
 async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelope): Promise<void> {
-  const clear = THREAD_SCHEMAS.delivered.parse(event.clear);
+  const { isHeld, ...clear } = THREAD_SCHEMAS.delivered.parse(event.clear);
 
-  await db
-    .insertInto('threads_messages')
-    .values({
-      message_id: event.subject.id,
-      event_id: event.eventID,
-      seq: event.seq,
-      thread_id: clear.threadID,
-      type: clear.type,
-      sender: clear.sender,
-      sender_key: clear.key,
-      from_kind: clear.from.kind,
-      from_id: clear.from.id,
-      from_action_id: clear.from.actionID,
-      wakes: clear.wakes ? 1 : 0,
-      wakes_at_ms: clear.wakesAtMs,
-      asks: clear.asks ? 1 : 0,
-      answers: clear.answers,
-      is_answered: 0,
-      exchange: clear.exchange,
-      state: clear.isHeld ? 'held' : 'unread',
-      action_id: clear.actionID,
-      at_ms: event.atMs,
-    })
-    .execute();
+  await writeMessageRow(db, event, { ...clear, state: isHeld ? 'held' : 'unread' });
 
   if (clear.answers !== null) {
     await db
@@ -207,4 +205,44 @@ async function writeDelivered(db: Transaction<ThreadsTables>, event: EventEnvelo
       .where('message_id', '=', clear.answers)
       .execute();
   }
+}
+
+type MessageFacts = Omit<z.infer<typeof THREAD_SCHEMAS.delivered>, 'from' | 'isHeld'> & {
+  readonly from: {
+    readonly kind: ThreadsTables['threads_messages']['from_kind'];
+    readonly id: string;
+    readonly actionID: string | null;
+  };
+  readonly state: ThreadsTables['threads_messages']['state'];
+};
+
+async function writeMessageRow(
+  db: Transaction<ThreadsTables>,
+  event: EventEnvelope,
+  facts: MessageFacts,
+): Promise<void> {
+  await db
+    .insertInto('threads_messages')
+    .values({
+      message_id: event.subject.id,
+      event_id: event.eventID,
+      seq: event.seq,
+      thread_id: facts.threadID,
+      type: facts.type,
+      sender: facts.sender,
+      sender_key: facts.key,
+      from_kind: facts.from.kind,
+      from_id: facts.from.id,
+      from_action_id: facts.from.actionID,
+      wakes: facts.wakes ? 1 : 0,
+      wakes_at_ms: facts.wakesAtMs,
+      asks: facts.asks ? 1 : 0,
+      answers: facts.answers,
+      is_answered: 0,
+      exchange: facts.exchange,
+      state: facts.state,
+      action_id: facts.actionID,
+      at_ms: event.atMs,
+    })
+    .execute();
 }

@@ -252,6 +252,13 @@ export interface ActivityRequest {
   readonly newestFirst?: true;
   readonly beforeSeq?: number;
   readonly limit?: number;
+
+  // Only actions asked from fromMs on, and before toMs.
+  readonly fromMs?: number;
+  readonly toMs?: number;
+
+  // Only the actions done for this subject, such as a task, and those that made or used it.
+  readonly about?: SubjectRef;
 }
 
 // nextAfterSeq is the newest seq on the page, to follow new records from; nextBeforeSeq is the
@@ -265,10 +272,19 @@ export interface ActivityPage {
 }
 
 // ---------------------------------------------------------------------------------------------
+export interface ActionAccount {
+  readonly sentence: string;
+  readonly fields: readonly { readonly label: string; readonly value: string }[];
+}
+
 export interface ActionRecord {
   readonly id: ActionID;
   readonly shortID: string;
   readonly operation: string;
+
+  // What the action does, in its feature's words when it ran. Null when nothing was kept, when
+  // something it named was forgotten, or when only the actor who asked may read it.
+  readonly account: ActionAccount | null;
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];
   readonly atMs: number;
