@@ -44,10 +44,11 @@ export type DigestResult =
 export interface ActOptions {
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
+  readonly once?: string;
   readonly signal?: AbortSignal;
 }
 
-// Only a key used again with other input diverges, and the transport gives no action a key.
+// A key used again with other input.
 interface Diverged {
   readonly kind: 'diverged';
   readonly operation: string;

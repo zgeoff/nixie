@@ -321,6 +321,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 30000
+          },
+          "clientActionID": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": ["operation", "input"],

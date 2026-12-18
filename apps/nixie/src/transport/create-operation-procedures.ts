@@ -2,7 +2,6 @@
 import { renderSessionCookie } from '@heynixie/contract';
 import type { WireActionResult } from '@heynixie/contract';
 import { isRecord } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { pickServedType } from './files/pick-served-type.ts';
 import { servedFileSchema } from './files/served-file-schema.ts';
 import type { LiveHub } from './live/create-live-hub.ts';
@@ -91,6 +90,7 @@ interface ActRequest {
   readonly input: unknown;
   readonly presence?: { readonly evidence?: unknown } | undefined;
   readonly waitForOutcomeMs?: number | undefined;
+  readonly clientActionID?: string | undefined;
 }
 
 // Runs the action, then checks every open session again: an action can end a session, such as a
@@ -113,6 +113,11 @@ async function writeAction(
     ...(request.waitForOutcomeMs === undefined
       ? {}
       : { waitForOutcomeMs: request.waitForOutcomeMs }),
+
+    // Two sessions may pick one ID, so each key is the session's own.
+    ...(request.clientActionID === undefined
+      ? {}
+      : { once: `session/${scope.caller.sessionID}/${request.clientActionID}` }),
     ...(signal === undefined ? {} : { signal }),
   };
 
@@ -128,9 +133,17 @@ async function writeAction(
     scope.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
   }
 
-  invariant(result.kind !== 'diverged', 'an action with no key came back diverged');
-
-  return result;
+  return result.kind === 'diverged'
+    ? {
+        kind: 'invalid',
+        issues: [
+          {
+            path: ['clientActionID'],
+            message: 'this client action ID was used for a different action',
+          },
+        ],
+      }
+    : result;
 }
 
 type PresenceRead =

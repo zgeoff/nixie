@@ -269,6 +269,58 @@ test('it tells an action which session made it', async () => {
   expect(tapped).toMatchObject({ kind: 'done', value: { sessionID: `${hall.sessionID}:lights` } });
 });
 
+test('it acts once for a client action ID sent again, and refuses the ID for other input', async () => {
+  const ctx = await setupTest();
+  const screen = await ctx.signInScreen('Kitchen');
+
+  await screen.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
+
+  const tap = (button: string) =>
+    screen.client.operations.act({
+      operation: 'screens.tap',
+      input: { button },
+      clientActionID: 'press-1',
+    });
+
+  const first = await tap('lights');
+  const again = await tap('lights');
+  const other = await tap('heating');
+
+  expect({ first: first.kind, again, other }).toStrictEqual({
+    first: 'done',
+    again: first,
+    other: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['clientActionID'],
+          message: 'this client action ID was used for a different action',
+        },
+      ],
+    },
+  });
+});
+
+test('it keeps one client action ID apart for each session', async () => {
+  const ctx = await setupTest();
+  const kitchen = await ctx.signInScreen('Kitchen');
+  const hall = await ctx.signInScreen('Hall');
+
+  const tap = {
+    operation: 'screens.tap',
+    input: { button: 'lights' },
+    clientActionID: 'press-1',
+  };
+
+  await kitchen.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
+  await hall.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
+  await kitchen.client.operations.act(tap);
+
+  const tapped = await hall.client.operations.act(tap);
+
+  expect(tapped).toMatchObject({ kind: 'done', value: { sessionID: `${hall.sessionID}:lights` } });
+});
+
 test('it opens a connection as the session that asks, and carries bytes both ways', async () => {
   const ctx = await setupTest();
   const screen = await ctx.signInScreen('Kitchen');

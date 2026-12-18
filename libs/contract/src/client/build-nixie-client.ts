@@ -12,6 +12,10 @@ import type {
 
 export interface ActRequestOptions {
   readonly waitForOutcomeMs?: number;
+
+  // The same ID again acts no second time, and answers what the first became. Make one for each
+  // press of a button, and send it again when the reply was lost.
+  readonly clientActionID?: string;
   readonly presence?: ContractInputs['operations']['act']['presence'];
 }
 

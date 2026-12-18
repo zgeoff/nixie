@@ -53,6 +53,10 @@ export const contract = {
           input: z.unknown(),
           presence: presenceSchema.optional(),
           waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
+
+          // A client names an action that it may ask for again after a lost reply. The same ID from
+          // the same session acts once, and a repeat answers what the first became.
+          clientActionID: clientActionIDSchema.optional(),
         }),
       )
       .output(wireActionResult),
