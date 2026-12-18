@@ -12,7 +12,6 @@ export const TASK_EVENT_KINDS = [
   'tasks.scheduled',
   'tasks.fired',
   'tasks.skipped',
-  'tasks.queued',
   'tasks.waited',
   'tasks.rearmed',
   'tasks.unscheduled',

@@ -218,9 +218,6 @@ interface TaskJobsTable {
   skips: number;
   task_id: string;
 
-  // The newest slot that came due while a run worked, which runs when that run ends.
-  queued_slot_ms: number | null;
-
   // The limits the job named; each null meter takes the owner's default when a run opens.
   limit_turns: number | null;
   limit_dollars: number | null;

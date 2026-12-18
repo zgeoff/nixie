@@ -83,7 +83,6 @@ function writeStep(
       await writeSlotWait(tx, ports.timers, row, {
         slot: wait.slot,
         retryAtMs: wait.retryAtMs,
-        isQueued: false,
       });
 
       return DONE;
@@ -124,7 +123,6 @@ async function writeLostWait(
       : await writeSlotWait(tx, timers, row, {
           slot,
           retryAtMs: slot.scheduledFor,
-          isQueued: false,
         });
 
   await appendJobEvent(tx, row, {
@@ -156,7 +154,7 @@ async function writeLostRearm(
 
 type JobEventDraft =
   | {
-      readonly kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.queued';
+      readonly kind: 'tasks.fired' | 'tasks.skipped';
       readonly clear: JsonObject;
     }
   | { readonly kind: 'tasks.unscheduled' };
@@ -182,10 +180,13 @@ function readWaitSlotMs(due: DueTime): number {
   return slotMs;
 }
 
+// Why a slot ran nothing: its schedule ruled it out, or the job's task couldn't take it.
+type JobSkipReason = SkipReason | 'still-running' | 'task-held';
+
 async function writeSkip(
   tx: WriteTx<TasksScope>,
   timers: JobTimers,
-  step: SlotStep & { readonly reason: SkipReason },
+  step: SlotStep & { readonly reason: JobSkipReason },
 ): Promise<void> {
   const armed = await writeNextTimer(tx, timers, {
     ...step.next,
@@ -210,9 +211,9 @@ const UNPRICED_RETRY: DueResult = {
   reason: 'the run has a dollar limit and the task model has no prices',
 };
 
-// A job's runs share one task, so a slot that comes due while a run works waits for that run to
-// end, as v1 ran the newest unread fire of a definition's task. An unpriced dollar limit leaves the
-// slot due, so the timer tries again and the run opens metered once prices are set.
+// A job's runs share one task, so a slot that comes due while a run still works is skipped, as v1
+// did, and a busy job builds no backlog. An unpriced dollar limit leaves the slot due, so the timer
+// tries again and the run opens metered once prices are set.
 async function writeFire(
   tx: WriteTx<TasksScope>,
   ports: JobDuePorts,
@@ -227,14 +228,19 @@ async function writeFire(
     return DONE;
   }
 
+  if (task.state !== 'idle') {
+    const reason = task.state === 'limited' ? 'task-held' : 'still-running';
+
+    await writeSkip(tx, ports.timers, { ...step, reason });
+
+    return DONE;
+  }
+
   const limits = await readJobRunLimits(tx, ports, step.row);
 
   // The notice's key is the slot's, so each retry of the slot tells the main thread nothing new.
-  if (task.state === 'idle' && limits.kind === 'unpriced') {
-    await writeUnpricedNotice(tx, ports.deliver, step.row, {
-      slotMs: step.slots.slot.scheduledFor,
-      isSkipped: false,
-    });
+  if (limits.kind === 'unpriced') {
+    await writeUnpricedNotice(tx, ports.deliver, step.row, step.slots.slot.scheduledFor);
 
     return UNPRICED_RETRY;
   }
@@ -249,12 +255,6 @@ async function writeFire(
     missedCount: step.slots.missedCount,
     armed: { ...armed },
   };
-
-  if (task.state !== 'idle' || limits.kind !== 'limits') {
-    await appendJobEvent(tx, step.row, { kind: 'tasks.queued', clear: slot });
-
-    return DONE;
-  }
 
   await appendJobEvent(tx, step.row, {
     kind: 'tasks.fired',

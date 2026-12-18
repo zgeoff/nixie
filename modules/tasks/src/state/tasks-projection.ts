@@ -230,7 +230,6 @@ async function applyTaskEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           'tasks.scheduled',
           'tasks.fired',
           'tasks.skipped',
-          'tasks.queued',
           'tasks.waited',
           'tasks.rearmed',
           'tasks.unscheduled',

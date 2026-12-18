@@ -256,6 +256,25 @@ async function setupTest() {
       live.bench.releasePosts();
     },
     readPost: () => live.bench.readPost(),
+
+    // Why each skipped slot of a job ran nothing, in log order.
+    readSkipReasons: () =>
+      live.testHost.store.withReadTransaction(async (tx) => {
+        const rows = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .where('kind', '=', 'tasks.skipped')
+          .select('clear')
+          .orderBy('seq')
+          .execute();
+
+        return rows.map((row) => {
+          const clear: unknown = JSON.parse(row.clear);
+
+          return typeof clear === 'object' && clear !== null && 'reason' in clear
+            ? clear.reason
+            : null;
+        });
+      }),
     readForgetSettles: () =>
       live.testHost.store.withReadTransaction(async (tx) => {
         const rows = await EVENTS_OWNER.toTables(tx)
@@ -272,6 +291,8 @@ async function setupTest() {
     readErased: () => live.testHost.read(live.bench.feature, (tx) => live.bench.readErased(tx)),
     act: (name: string, input: Record<string, unknown>) =>
       live.ownerCapability.actUnchecked(name, input),
+
+    runTimers: () => live.timing.run(),
 
     // Runs the timers worker at the clock's time, and says what the job did with the timer.
     fireTimer: async (timer: TimerLine) => {
@@ -822,7 +843,7 @@ test('it runs a daily job when it comes due, rests its task, and arms the next d
   });
 });
 
-test('it runs a slot that came due while the last run worked, once that run ends', async () => {
+test('it skips a slot that comes due while the last run still works, and runs the one after it', async () => {
   const ctx = await setupTest();
 
   await ctx.act('tasks.schedule', {
@@ -856,13 +877,33 @@ test('it runs a slot that came due while the last run worked, once that run ends
   await ctx.reply(thread, { key: 'reply-1', text: 'The meter reads 100.', final: true });
   await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
 
-  const next = await ctx.listThreads();
-  const tasksAfter = await ctx.readTasks();
+  const [skipped] = await ctx.readJobs();
+  const rested = await ctx.listThreads();
+  const reasons = await ctx.readSkipReasons();
+
+  ctx.advance(86_400_000);
+
+  const armed = await ctx.readTimers();
+
+  const third = armed.find((timer) => timer.state === 'pending');
+
+  invariant(third !== undefined, 'the job armed the day after');
+
+  await ctx.fireTimer(third);
+
+  const [after] = await ctx.readJobs();
 
   expect({
-    states: tasksAfter.map((task) => task.state),
-    threads: next.map((opened) => opened.threadID),
-  }).toStrictEqual({ states: ['running'], threads: [`tasks/${listed.taskID}`] });
+    skipped: { fires: skipped?.fires, skips: skipped?.skips },
+    rested: rested.length,
+    reasons,
+    after: { fires: after?.fires, skips: after?.skips },
+  }).toStrictEqual({
+    skipped: { fires: 1, skips: 1 },
+    rested: 0,
+    reasons: ['still-running'],
+    after: { fires: 2, skips: 1 },
+  });
 });
 
 test("it gives each run of a job's task its own thread scope", async () => {
@@ -1234,50 +1275,6 @@ test('it keeps tasks.start out of the reach of a task', async () => {
   });
 
   expect(started.kind).toBe('unreachable');
-});
-
-test('it skips a queued slot that is no longer a slot once the owner moves, and rests the task', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('tasks.schedule', {
-    name: 'Meter',
-    brief: 'Read the gas meter.',
-    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
-  });
-
-  const [job] = await ctx.readJobs();
-  const [first] = await ctx.readTimers();
-
-  invariant(job !== undefined && first !== undefined, 'the job armed a timer');
-
-  ctx.advance(3_600_000);
-
-  await ctx.fireTimer(first);
-
-  const thread = await ctx.readThread(job.taskID);
-  const armed = await ctx.readTimers();
-
-  const second = armed.find((timer) => timer.state === 'pending');
-
-  invariant(second !== undefined, 'the job armed its next day');
-
-  ctx.advance(86_400_000);
-
-  await ctx.fireTimer(second);
-
-  ctx.moveOwner('Europe/London');
-
-  await ctx.reply(thread, { key: 'reply-1', text: 'The meter reads 100.', final: true });
-  await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
-
-  const threads = await ctx.listThreads();
-  const [after] = await ctx.readJobs();
-
-  expect({ threads, fires: after?.fires, skips: after?.skips }).toStrictEqual({
-    threads: [],
-    fires: 1,
-    skips: 1,
-  });
 });
 
 test('it pauses a run at its turn limit and tells the main thread once the turn ends', async () => {
@@ -2175,53 +2172,6 @@ test("it stops a task that waits for the owner, and withdraws its call's questio
   });
 });
 
-test("it skips a job's queued slot when the run that ends would open it with a dollar limit and no prices, and tells the main thread", async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('tasks.schedule', {
-    name: 'Fern',
-    brief: 'Check whether the fern needs water.',
-    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
-    limits: { dollars: 1 },
-  });
-
-  const [job] = await ctx.readJobs();
-  const [first] = await ctx.readTimers();
-
-  invariant(job !== undefined && first !== undefined, 'the job armed a timer');
-
-  ctx.advance(3_600_000);
-
-  await ctx.fireTimer(first);
-
-  const run = await ctx.readThread(job.taskID);
-  const timers = await ctx.readTimers();
-
-  const second = timers.find((timer) => timer.key !== first.key);
-
-  invariant(second !== undefined, 'the job armed its next timer');
-
-  ctx.advance(86_400_000);
-
-  await ctx.fireTimer(second);
-
-  ctx.removePrices();
-
-  await ctx.reply(run, { key: 'reply-1', text: 'Fine.', final: true });
-  await ctx.endTurn(run, { turnID: 'turn-1', outcome: 'finished' });
-
-  const messages = await ctx.readMessages();
-  const threads = await ctx.listThreads();
-
-  expect({ keys: messages.map((message) => message.key), threads }).toStrictEqual({
-    keys: [
-      `${job.taskID}:turn-1`,
-      `${job.jobID}:unpriced:${String(Date.parse('2026-03-03T09:00:00+11:00'))}`,
-    ],
-    threads: [],
-  });
-});
-
 test('it schedules a job with a tool it may be granted but this deployment cannot run now, and keeps that grant', async () => {
   const ctx = await setupTest();
 
@@ -2669,73 +2619,6 @@ test("it keeps a quiet-time job's waiting slot when the owner moves zone", async
   ).toStrictEqual([Date.parse('2026-03-02T09:25:00+11:00')]);
 });
 
-test('it holds a queued quiet-time slot while the owner talks when its run ends, then runs it once quiet', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('tasks.schedule', {
-    name: 'Garden',
-    brief: 'Plan the garden.',
-    schedule: {
-      repeat: { frequency: 'daily', at: ['09:00'] },
-      hours: { from: '09:00', until: '17:00' },
-      idleMinutes: 30,
-    },
-  });
-
-  const [job] = await ctx.readJobs();
-  const [first] = await ctx.readTimers();
-
-  invariant(job !== undefined && first !== undefined, 'the job armed its 09:00 slot');
-
-  ctx.advance(3_600_000);
-
-  await ctx.fireTimer(first);
-
-  const thread = await ctx.readThread(job.taskID);
-  const armed = await ctx.readTimers();
-
-  const second = armed.find((timer) => timer.state === 'pending');
-
-  invariant(second !== undefined, 'the job armed its next day');
-
-  ctx.advance(86_400_000);
-
-  await ctx.fireTimer(second);
-
-  ctx.ownerSpeaks();
-
-  await ctx.reply(thread, { key: 'reply-1', text: 'Planned.', final: true });
-  await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
-
-  const held = await ctx.readTimers();
-
-  const wait = held.find((timer) => timer.state === 'pending');
-
-  invariant(wait !== undefined, 'the queued slot waits on its own timer');
-
-  ctx.advance(30 * 60_000);
-
-  await ctx.fireTimer(wait);
-
-  const [after] = await ctx.readJobs();
-  const threads = await ctx.listThreads();
-  const timers = await ctx.readTimers();
-
-  expect({
-    waitDue: wait.dueAtMs,
-    heldTimers: held.filter((timer) => timer.state === 'pending').length,
-    fires: after?.fires,
-    threads: threads.length,
-    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
-  }).toStrictEqual({
-    waitDue: Date.parse('2026-03-03T09:30:00+11:00'),
-    heldTimers: 1,
-    fires: 2,
-    threads: 1,
-    armed: [Date.parse('2026-03-04T09:00:00+11:00')],
-  });
-});
-
 test('it refuses idleMinutes on a schedule with no hours', async () => {
   const ctx = await setupTest();
 
@@ -2938,57 +2821,6 @@ test('it keeps a call waiting while its run is paused at its turn limit, and end
   });
 });
 
-test('it skips a queued quiet-time slot with a dollar limit and no prices at once, even while the owner talks', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('tasks.schedule', {
-    name: 'Garden',
-    brief: 'Plan the garden.',
-    schedule: {
-      repeat: { frequency: 'daily', at: ['09:00'] },
-      hours: { from: '09:00', until: '17:00' },
-      idleMinutes: 30,
-    },
-    limits: { dollars: 1 },
-  });
-
-  const [job] = await ctx.readJobs();
-  const [first] = await ctx.readTimers();
-
-  invariant(job !== undefined && first !== undefined, 'the job armed its 09:00 slot');
-
-  ctx.advance(3_600_000);
-
-  await ctx.fireTimer(first);
-
-  const run = await ctx.readThread(job.taskID);
-  const armed = await ctx.readTimers();
-
-  const second = armed.find((timer) => timer.state === 'pending');
-
-  invariant(second !== undefined, 'the job armed its next day');
-
-  ctx.advance(86_400_000);
-
-  await ctx.fireTimer(second);
-
-  ctx.removePrices();
-  ctx.ownerSpeaks();
-
-  await ctx.reply(run, { key: 'reply-1', text: 'Planned.', final: true });
-  await ctx.endTurn(run, { turnID: 'turn-1', outcome: 'finished' });
-
-  const [after] = await ctx.readJobs();
-  const timers = await ctx.readTimers();
-  const messages = await ctx.readMessages();
-
-  expect({
-    skips: after?.skips,
-    waits: timers.filter((timer) => timer.key.includes('/idle/')).length,
-    notices: messages.filter((message) => message.key.includes(':unpriced:')).length,
-  }).toStrictEqual({ skips: 1, waits: 0, notices: 1 });
-});
-
 test('it holds a due quiet-time slot with a dollar limit while prices are missing, and skips it once its hours end', async () => {
   const ctx = await setupTest();
 
@@ -3031,4 +2863,215 @@ test('it holds a due quiet-time slot with a dollar limit while prices are missin
     skips: 1,
     armed: [Date.parse('2026-03-03T09:00:00+11:00')],
   });
+});
+
+// The clock starts at 08:00 on 2 March 2026 in Sydney, and the job is due at 09:00 each day.
+test.each([
+  {
+    title: 'a minute late with catch-up off',
+    catchUp: 'skip',
+    startsAt: '2026-03-02T09:01:00+11:00',
+    fires: 1,
+    reasons: [],
+  },
+  {
+    title: 'two minutes late with catch-up off',
+    catchUp: 'skip',
+    startsAt: '2026-03-02T09:02:00+11:00',
+    fires: 0,
+    reasons: ['catch-up-off'],
+  },
+  {
+    title: 'half a day late with catch-up on',
+    catchUp: 'once',
+    startsAt: '2026-03-02T21:00:00+11:00',
+    fires: 1,
+    reasons: [],
+  },
+  {
+    title: 'more than half a day late with catch-up on',
+    catchUp: 'once',
+    startsAt: '2026-03-02T21:01:00+11:00',
+    fires: 0,
+    reasons: ['too-late'],
+  },
+  {
+    title: 'once for the three days it missed',
+    catchUp: 'once',
+    startsAt: '2026-03-04T10:00:00+11:00',
+    fires: 1,
+    reasons: [],
+  },
+])('it decides by its catch-up what a daily job does when nixie starts $title', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.schedule', {
+    name: 'Fern',
+    brief: 'Check whether the fern needs water.',
+    schedule: {
+      repeat: { frequency: 'daily', at: ['09:00'] },
+      zone: 'owner',
+      catchUp: row.catchUp,
+    },
+  });
+
+  ctx.advance(Date.parse(row.startsAt) - Date.parse('2026-03-02T08:00:00+11:00'));
+
+  await ctx.restart();
+  await ctx.runTimers();
+  await ctx.runTimers();
+
+  const [job] = await ctx.readJobs();
+
+  expect({ fires: job?.fires, reasons: await ctx.readSkipReasons() }).toStrictEqual({
+    fires: row.fires,
+    reasons: [...row.reasons],
+  });
+});
+
+test('it skips an hourly job that comes late outside its hours, and runs at the next time inside them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.schedule', {
+    name: 'Fern',
+    brief: 'Check whether the fern needs water.',
+    schedule: {
+      repeat: { frequency: 'hourly' },
+      hours: { from: '09:00', until: '17:00' },
+      zone: 'owner',
+      catchUp: 'once',
+    },
+  });
+
+  // Down from before 17:00 until 17:10, which the half hour of catch-up would still allow.
+  ctx.advance(Date.parse('2026-03-02T17:10:00+11:00') - Date.parse('2026-03-02T08:00:00+11:00'));
+
+  await ctx.runTimers();
+
+  const [late] = await ctx.readJobs();
+
+  expect({
+    fires: late?.fires,
+    reasons: await ctx.readSkipReasons(),
+    next: late?.nextFireAtMs,
+  }).toStrictEqual({
+    fires: 0,
+    reasons: ['too-late'],
+    next: Date.parse('2026-03-03T09:00:00+11:00'),
+  });
+});
+
+test.each([
+  ['the clocks go forward', '09:00', '2026-10-03T12:00Z', '2026-10-03T22:00Z'],
+  ['the clocks jump over its time', '02:30', '2026-10-03T12:00Z', '2026-10-03T16:00Z'],
+  ['its time comes twice', '02:30', '2026-04-04T12:00Z', '2026-04-04T15:30Z'],
+])('it runs a daily job once on the day %s', async (_title, at, fromText, dueText) => {
+  const ctx = await setupTest();
+
+  ctx.advance(Date.parse(fromText) - Date.parse('2026-03-02T08:00:00+11:00'));
+
+  await ctx.act('tasks.schedule', {
+    name: 'Fern',
+    brief: 'Check whether the fern needs water.',
+    schedule: { repeat: { frequency: 'daily', at: [at] }, zone: 'owner', catchUp: 'once' },
+  });
+
+  const [scheduled] = await ctx.readJobs();
+
+  ctx.advance(Date.parse(dueText) - Date.parse(fromText));
+
+  await ctx.runTimers();
+
+  // An hour on, the second 02:30 of the longer night has come too.
+  ctx.advance(3_600_000);
+
+  await ctx.runTimers();
+
+  const [job] = await ctx.readJobs();
+
+  expect({ due: scheduled?.nextFireAtMs, fires: job?.fires, skips: job?.skips }).toStrictEqual({
+    due: Date.parse(dueText),
+    fires: 1,
+    skips: 0,
+  });
+});
+
+test('it starts no run while nixie is paused, and then decides by its catch-up', async () => {
+  const ctx = await setupTest();
+
+  for (const catchUp of ['once', 'skip']) {
+    await ctx.act('tasks.schedule', {
+      name: catchUp,
+      brief: 'Check whether the fern needs water.',
+      schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp },
+    });
+  }
+
+  await ctx.act('kernel.pause', {});
+
+  ctx.advance(2 * 3_600_000);
+
+  await ctx.runTimers();
+
+  const paused = await ctx.readJobs();
+
+  await ctx.act('kernel.resume', {});
+  await ctx.runTimers();
+
+  const resumed = await ctx.readJobs();
+
+  const toLines = (jobs: typeof paused) =>
+    jobs.map((job) => ({ name: job.name, fires: job.fires, skips: job.skips }));
+
+  expect({ paused: toLines(paused), resumed: toLines(resumed) }).toStrictEqual({
+    paused: [
+      { name: 'once', fires: 0, skips: 0 },
+      { name: 'skip', fires: 0, skips: 0 },
+    ],
+    resumed: [
+      { name: 'once', fires: 1, skips: 0 },
+      { name: 'skip', fires: 0, skips: 1 },
+    ],
+  });
+});
+
+test('it skips a slot while the run is held at its limit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.schedule', {
+    name: 'Fern',
+    brief: 'Check whether the fern needs water.',
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
+    limits: { turns: 1 },
+  });
+
+  ctx.advance(3_600_000);
+
+  await ctx.runTimers();
+
+  const [job] = await ctx.readJobs();
+
+  invariant(job !== undefined, 'the job is scheduled');
+
+  const thread = await ctx.readThread(job.taskID);
+
+  await ctx.endRequest(thread, {
+    turnID: 'turn-1',
+    requestID: 'request-1',
+    purpose: 'turn',
+    startedAtMs: 0,
+    isAnswered: true,
+    usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+    source: { provider: 'test', api: 'test', model: 'test' },
+  });
+
+  await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'limit' });
+
+  ctx.advance(86_400_000);
+
+  await ctx.runTimers();
+
+  const reasons = await ctx.readSkipReasons();
+
+  expect(reasons).toStrictEqual(['task-held']);
 });

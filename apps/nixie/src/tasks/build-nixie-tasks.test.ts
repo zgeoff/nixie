@@ -1221,7 +1221,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
   }).toStrictEqual({ noticesPerRequest: [0, 0, 1], isAsked: false, openQuestions: 0 });
 });
 
-test("it keeps a job's run whose call waits for you, and runs the job's queued slot only after you answer", async () => {
+test("it keeps a job's run whose call waits for you, and skips the slots that come due until you answer", async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -1235,7 +1235,6 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
     },
     { text: 'Asked to save it.', when: (request) => request.system.includes('Compare kettles') },
     { text: 'It is saved.', when: (request) => request.system.includes('Compare kettles') },
-    { text: 'Second run done.', when: (request) => request.system.includes('Compare kettles') },
   ]);
 
   const scheduled = await ctx.scheduleHourly();
@@ -1269,7 +1268,7 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
   await ctx.answerOpenQuestion('approve');
 
   await waitFor(() => {
-    expect(ctx.readTaskRequests()).toHaveLength(4);
+    expect(ctx.readTaskRequests()).toHaveLength(3);
   });
 
   const notice = 'Your call to skills.write settled:';
@@ -1280,9 +1279,9 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
     after: await ctx.readJob(),
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
   }).toStrictEqual({
-    whileHeld: { job: { fires: 1, skips: 0, nextFireAtMs: firstAtMs + 7_200_000 }, requests: 2 },
-    after: { fires: 2, skips: 0, nextFireAtMs: firstAtMs + 7_200_000 },
-    noticesPerRequest: [0, 0, 1, 1],
+    whileHeld: { job: { fires: 1, skips: 1, nextFireAtMs: firstAtMs + 7_200_000 }, requests: 2 },
+    after: { fires: 1, skips: 1, nextFireAtMs: firstAtMs + 7_200_000 },
+    noticesPerRequest: [0, 0, 1],
   });
 });
 
