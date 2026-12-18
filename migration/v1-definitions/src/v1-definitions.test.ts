@@ -92,7 +92,6 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   const skilling = skills({
     readAssistantActorID: () => 'assistant',
     conversationThreadID: 'conversation',
-    readContextWindow: () => 200_000,
     renderOutsideText: (text) => text,
   });
 
@@ -188,7 +187,6 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
           skills({
             readAssistantActorID: () => assistantID,
             conversationThreadID: 'conversation',
-            readContextWindow: () => 200_000,
             renderOutsideText: (text) => text,
           }).feature,
           instructions().feature,
