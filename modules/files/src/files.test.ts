@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
-import type { Actor, Ruling, SubjectRef } from '@heynixie/kernel';
+import type { Actor, Ruling, SubjectRef, WiredTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { files } from './files.ts';
 import { createStoreStorage } from './storage/create-store-storage.ts';
 import { PNG, buildShed, createOutsideStorage } from './test-utils/index.ts';
-import type { FileStorage } from './types.ts';
+import type { FileStorage, StagedFile } from './types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'you' };
@@ -79,6 +79,10 @@ async function setupTest() {
     asks,
     moments,
     paint,
+    stagePicture: () =>
+      current.parts.shed.files.stage({ name: 'bean.png', mediaType: 'image/png', bytes: PNG }),
+    keep: (wired: WiredTx, staged: StagedFile) =>
+      current.parts.shed.files.keep(wired, staged, { copies: [] }),
     user,
     assistant,
     inThread,
@@ -418,4 +422,16 @@ test('it will not open bytes that were swapped with another file', async () => {
   const read = await ctx.service.web.readOpened(first);
 
   expect(read).toMatchObject({ kind: 'damaged' });
+});
+
+test('it keeps a staged file once', async () => {
+  const ctx = await setupTest();
+  const staged = await ctx.stagePicture();
+
+  const keeping = ctx.host.host.writePorts(async (wired) => {
+    await ctx.keep(wired, staged);
+    await ctx.keep(wired, staged);
+  });
+
+  await expect(keeping).toReject();
 });
