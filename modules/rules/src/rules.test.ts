@@ -293,16 +293,6 @@ test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', 
 
   invariant(listed.kind === 'done', 'the owner can list the rules');
 
-  expect({
-    ruled: [oneRuled.result.kind, fourRuled.result.kind],
-    ruledReads: fourRuled.reads,
-    listedReads: fourListed.reads,
-  }).toStrictEqual({
-    ruled: ['done', 'done'],
-    ruledReads: oneRuled.reads,
-    listedReads: oneListed.reads,
-  });
-
   expect(listed.value.map((rule) => [rule.body?.name ?? null, rule.issues])).toStrictEqual([
     [null, [expect.stringMatching(/^it can't be read \([^]+\), so every action asks$/u)]],
     ['rule d', []],
@@ -314,7 +304,16 @@ test('it lists and weighs 4 rules, one of them damaged, in as many reads as 1', 
     listed.value.map((rule) => ({ type: 'rules.rule', id: rule.item })),
   );
 
-  expect(asked.kind).toBe('asked');
+  expect([oneRuled.result.kind, fourRuled.result.kind, asked.kind]).toStrictEqual([
+    'done',
+    'done',
+    'asked',
+  ]);
+
+  expect({ ruled: fourRuled.reads, listed: fourListed.reads }).toStrictEqual({
+    ruled: oneRuled.reads,
+    listed: oneListed.reads,
+  });
 });
 
 test('it credits the version of a rule in force after an edit', async () => {

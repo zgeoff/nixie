@@ -53,9 +53,13 @@ test('it reads 3 links each way in as many reads as 1, and counts the same sourc
   const ctx = await setupTest();
   const hub = await ctx.writeNote('Hub');
 
+  const spokeIDs: string[] = [];
+
   for (const name of ['a', 'b', 'c']) {
     const spoke = await ctx.writeNote(`Spoke ${name}`);
     const eventID = await ctx.readWrittenEventID(spoke.noteID);
+
+    spokeIDs.push(spoke.noteID);
 
     await ctx.asAssistant('notebook.link', {
       fromNoteID: hub.noteID,
@@ -95,15 +99,15 @@ test('it reads 3 links each way in as many reads as 1, and counts the same sourc
   const one = await ctx.readCounted(single.noteID);
   const three = await ctx.readCounted(hub.noteID);
 
-  expect({ reasons: three.reasons, reads: three.reads }).toStrictEqual({
+  expect({ reasons: three.reasons, sources: three.sources }).toStrictEqual({
     reasons: {
       links: ['out a', 'out b', 'out c'],
       linkedFrom: ['in a', 'in b', 'in c'],
     },
-    reads: one.reads,
+    sources: [hub.noteID, ...spokeIDs].map((noteID) => ({ type: 'notebook.note', id: noteID })),
   });
 
-  expect(three.sources).toHaveLength(4);
+  expect(three.reads).toBe(one.reads);
 });
 
 test('it keeps the open links of a note beside the ones it hides from the owner', async () => {
