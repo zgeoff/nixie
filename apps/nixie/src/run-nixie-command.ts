@@ -369,8 +369,8 @@ function openServer(
   const api = createHTTPTransport({
     sessions: nixie.sessions,
     readHeadSeq: () => nixie.host.readHeadSeq(),
-    connections: [],
-    pages: [],
+    liveConnections: [],
+    framePages: [],
     previewOperation: 'conversation.read',
     verifyPresence: null,
     clock: io.clock,

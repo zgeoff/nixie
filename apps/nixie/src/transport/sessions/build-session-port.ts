@@ -11,7 +11,7 @@ export interface SessionDeps {
   readonly you: Capability<Pick<DeviceOperations, 'devices.sign-out'>>;
 
   // What each kind of session may do, for a session named by its ID.
-  readonly kinds: Readonly<Record<string, (sessionID: string) => OperationCapability>>;
+  readonly sessionKinds: Readonly<Record<string, (sessionID: string) => OperationCapability>>;
 
   // Records a live session's use outside any action, so a check leaves no noise in activity.
   readonly recordUse: (sessionID: string) => Promise<void>;
@@ -52,7 +52,7 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
         }
       }
 
-      const openCapability = deps.kinds[result.value.sessionKind];
+      const openCapability = deps.sessionKinds[result.value.sessionKind];
 
       invariant(
         openCapability !== undefined,

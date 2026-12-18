@@ -19,11 +19,11 @@ const output = z.discriminatedUnion('kind', [
 
 // A signed-in device asks for a code that enrols one more device. A retry of the same action answers
 // a new code that replaces the first and keeps its expiry, so only the code the client last saw works.
-export function buildIssueCode(kit: DeviceKit, kinds: DevicesOptions['kinds']) {
+export function buildIssueCode(kit: DeviceKit, sessionKinds: DevicesOptions['sessionKinds']) {
   return kit.operation({
     description:
       'Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.',
-    input: buildIssueCodeInput(kinds),
+    input: buildIssueCodeInput(sessionKinds),
     output,
     secret: { output: ['code'] },
     impact: () => CODE_IMPACT,
@@ -38,7 +38,7 @@ export function buildIssueCode(kit: DeviceKit, kinds: DevicesOptions['kinds']) {
       const issued =
         earlier === undefined
           ? await writeIssuedCode(tx, {
-              sessionKind: input.kind ?? kinds[0],
+              sessionKind: input.kind ?? sessionKinds[0],
               issuedBy: actorID,
               actionDigest,
             })

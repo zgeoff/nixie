@@ -17,7 +17,10 @@ export interface NixieModelDeps {
   readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
 }
 
-export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model' | 'prices'> {
+export interface NixieFeatureOptions extends Omit<
+  NixieAssistantOptions,
+  'model' | 'prices' | 'readSessionLabel'
+> {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
 }
@@ -48,6 +51,7 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
 
   const assistant = buildNixieAssistant({
     ...options,
+    readSessionLabel: signIn.readSessionLabel,
     model:
       options.model === null
         ? null

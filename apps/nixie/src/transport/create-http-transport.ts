@@ -63,7 +63,7 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
     async answerRequest(request) {
       // A frame sends no session and no client header, so its route's own check is the whole check.
       if (new URL(request.url).pathname.startsWith(PAGES_PATH)) {
-        return answerPage(ports.pages, request);
+        return answerPage(ports.framePages, request);
       }
 
       // A cross-site form cannot send a custom header, so a call without one runs nothing.

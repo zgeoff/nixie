@@ -13,7 +13,7 @@ const output = z.discriminatedUnion('kind', [
 type SignedOut = z.infer<typeof output>;
 
 // A session ends itself: the same revocation as revoke, with no client action to keep.
-export function buildSignOut(kit: DeviceKit, ended: DevicesOptions['ended']) {
+export function buildSignOut(kit: DeviceKit, onSessionEnd: DevicesOptions['onSessionEnd']) {
   return kit.operation({
     description: 'Ends the session that asks.',
     input: deviceInputs.signOut,
@@ -25,7 +25,7 @@ export function buildSignOut(kit: DeviceKit, ended: DevicesOptions['ended']) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest: null,
-        ended,
+        onSessionEnd,
       });
 
       const signedOut: SignedOut =

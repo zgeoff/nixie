@@ -88,8 +88,8 @@ function setupTest() {
 
   const transport = createHTTPTransport({
     sessions,
-    connections: [],
-    pages: [],
+    liveConnections: [],
+    framePages: [],
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: (_request, check) => {

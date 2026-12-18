@@ -56,7 +56,7 @@ export function buildConversationEvents(
     content:
       message.content.kind === 'erased'
         ? message.content
-        : { kind: 'present', payload: { text: message.content.text } },
+        : { kind: 'present', payload: pickWords(message.content) },
   }));
 
   return [contextRecord, ...messageRecords];
@@ -78,5 +78,12 @@ function pickKindAndClear(message: PlannedMessage) {
   return {
     kind: RECEIVED_KIND,
     clear: { sender: message.sender, keyDigest: `${IMPORTED_KEY_PREFIX}${message.messageID}` },
+  };
+}
+
+function pickWords(content: Extract<PlannedMessage['content'], { kind: 'present' }>) {
+  return {
+    text: content.text,
+    ...(content.sessionLabel === undefined ? {} : { sessionLabel: content.sessionLabel }),
   };
 }

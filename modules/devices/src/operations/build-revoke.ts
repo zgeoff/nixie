@@ -19,7 +19,7 @@ type Revoked = z.infer<typeof output>;
 
 // Ends a session, another device's or the caller's own. Revoking a revoked session answers the time
 // of the first revoke, and so does a retry of the same action.
-export function buildRevoke(kit: DeviceKit, ended: DevicesOptions['ended']) {
+export function buildRevoke(kit: DeviceKit, onSessionEnd: DevicesOptions['onSessionEnd']) {
   return kit.operation({
     description:
       'Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.',
@@ -42,7 +42,7 @@ export function buildRevoke(kit: DeviceKit, ended: DevicesOptions['ended']) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest,
-        ended,
+        onSessionEnd,
       });
 
       const revoked: Revoked =

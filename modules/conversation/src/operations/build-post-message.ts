@@ -2,7 +2,7 @@ import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, POSTED_KIND } from '../constants.ts';
-import type { ConversationKit, ConversationScope } from '../types.ts';
+import type { ConversationKit, ConversationOptions, ConversationScope } from '../types.ts';
 
 const TEXT_ISSUE = 'set text to the words of the message';
 const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
@@ -30,7 +30,10 @@ type PostOutput = z.infer<typeof postOutput>;
 
 // With a key, a repeat from the same actor posts nothing and answers the first message, even after
 // a restart or a forget. The key is kept only as a keyed fingerprint.
-export function buildPostMessage(kit: ConversationKit) {
+export function buildPostMessage(
+  kit: ConversationKit,
+  readSessionLabel: ConversationOptions['readSessionLabel'] | null,
+) {
   return kit.operation({
     description: 'Posts a message in the conversation.',
     input: postInput,
@@ -42,8 +45,15 @@ export function buildPostMessage(kit: ConversationKit) {
       approveLabel: 'Post',
     }),
     apply: async (tx, input) => {
+      const label = await readSessionLabel?.(tx.wired, tx.action.cause);
+
+      const words = {
+        text: input.text,
+        ...(label === undefined || label === null ? {} : { sessionLabel: label }),
+      };
+
       if (input.key === undefined) {
-        return done<PostOutput>({ messageID: await appendPosted(tx, input.text, null) });
+        return done<PostOutput>({ messageID: await appendPosted(tx, words, null) });
       }
 
       const keyDigest = tx.fingerprint(input.key);
@@ -51,7 +61,7 @@ export function buildPostMessage(kit: ConversationKit) {
       const first = await readKeyedPost(tx, keyDigest);
 
       if (first === undefined) {
-        return done<PostOutput>({ messageID: await appendPosted(tx, input.text, keyDigest) });
+        return done<PostOutput>({ messageID: await appendPosted(tx, words, keyDigest) });
       }
 
       return done<PostOutput>({
@@ -64,13 +74,22 @@ export function buildPostMessage(kit: ConversationKit) {
 
 type PostTx = ApplyTx<ConversationScope, NoIntent>;
 
-async function appendPosted(tx: PostTx, text: string, keyDigest: string | null): Promise<string> {
+interface PostedWords {
+  readonly text: string;
+  readonly sessionLabel?: string;
+}
+
+async function appendPosted(
+  tx: PostTx,
+  words: PostedWords,
+  keyDigest: string | null,
+): Promise<string> {
   const subject = tx.newSubject(MESSAGE_SUBJECT_TYPE);
 
   await tx.append({
     kind: POSTED_KIND,
     subject,
-    payload: { text },
+    payload: { ...words },
     ...(keyDigest === null ? {} : { clear: { keyDigest } }),
   });
 

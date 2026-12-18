@@ -29,3 +29,21 @@ test('it puts the short ID first when the message has one', () => {
     ].join('\n'),
   );
 });
+
+test('it ends the element with the device the message came from, escaped', () => {
+  expect(
+    frameOwnerMessage({
+      id: 'c4kf2',
+      from: 'Rowan',
+      sent: 'Tue 13 Oct, 14:05, Sydney',
+      session: 'Ro\'s "big" phone',
+      text: 'Hi',
+    }),
+  ).toBe(
+    [
+      '<owner-message id="c4kf2" from="Rowan" sent="Tue 13 Oct, 14:05, Sydney" session="Ro\'s &quot;big&quot; phone">',
+      'Hi',
+      '</owner-message>',
+    ].join('\n'),
+  );
+});

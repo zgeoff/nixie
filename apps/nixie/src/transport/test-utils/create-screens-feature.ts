@@ -1,7 +1,7 @@
 import { defineFeature, done, meaning, refuse } from '@heynixie/kernel';
 import type { Impact, SubjectRef, WiredPort } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { ConnectionSocket, LiveConnection, PageRoute } from '../types.ts';
+import type { ConnectionSocket, FramePage, LiveConnection } from '../types.ts';
 
 interface ScreenTables {
   screens_screens: { session_id: string; width: number; text: string };
@@ -104,7 +104,7 @@ export function createScreensFeature(options: ScreenOptions) {
     },
   };
 
-  const page: PageRoute = {
+  const page: FramePage = {
     name: 'screens',
     answer: (ticket) => {
       const frame = frames.get(ticket);

@@ -28,3 +28,10 @@ test.each([
 ])('it reports the payload %p as damaged', (payload, detail) => {
   expect(parseMessagePayload(payload, 'e-1')).toStrictEqual({ kind: 'damaged', detail });
 });
+
+test.each([
+  ['puts on one line', 'work\n  PC ', { kind: 'present', text: 'Hi', sessionLabel: 'work PC' }],
+  ['leaves out', ' \n ', { kind: 'present', text: 'Hi' }],
+] as const)('it %s the device name %p', (_outcome, sessionLabel, expected) => {
+  expect(parseMessagePayload({ text: 'Hi', sessionLabel }, 'e-1')).toStrictEqual(expected);
+});

@@ -18,6 +18,14 @@ export interface PageQuery {
 export interface PageEntry {
   readonly message: ConversationMessage;
   readonly shortID: string | null;
+
+  // the device an actor's message came from, when it had a name
+  readonly sessionLabel?: string;
+}
+
+interface OpenedRow {
+  readonly row: MessageRow;
+  readonly opened: OpenedText | null;
 }
 
 // Picks one page by seq from conversation's own table, then opens only that page's texts, oldest
@@ -30,7 +38,7 @@ export async function readMessagePage(
 ): Promise<PageEntry[]> {
   const rows = await readRows(tx, query, leftOutSenders);
 
-  const opened = [];
+  const opened: OpenedRow[] = [];
 
   for (const row of rows) {
     opened.push({ row, opened: row.forgotten === 1 ? null : await openText(tx, row) });
@@ -38,7 +46,11 @@ export async function readMessagePage(
 
   const messages = collectMessages(opened);
 
-  return messages.map((message, index) => ({ message, shortID: rows[index]?.short_id ?? null }));
+  return messages.flatMap((message, index) => {
+    const entry = opened[index];
+
+    return entry === undefined ? [] : [toPageEntry(message, entry)];
+  });
 }
 
 const DEFAULT_LIMIT = 100;
@@ -109,4 +121,12 @@ async function openText(tx: ReadTx<ConversationScope>, row: MessageRow): Promise
   }
 
   return parseMessagePayload(opened.payload, row.event_id);
+}
+
+function toPageEntry(message: ConversationMessage, entry: OpenedRow): PageEntry {
+  const shortID = entry.row.short_id;
+
+  return entry.opened?.kind === 'present' && entry.opened.sessionLabel !== undefined
+    ? { message, shortID, sessionLabel: entry.opened.sessionLabel }
+    : { message, shortID };
 }

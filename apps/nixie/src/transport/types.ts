@@ -116,8 +116,8 @@ export interface TransportPorts {
   readonly sessions: SessionPort;
 
   // What the features serve that isn't one call and one answer.
-  readonly connections: readonly LiveConnection[];
-  readonly pages: readonly PageRoute[];
+  readonly liveConnections: readonly LiveConnection[];
+  readonly framePages: readonly FramePage[];
 
   // Only a session that reaches this operation sees the model's previews.
   readonly previewOperation: string;
@@ -156,7 +156,7 @@ export interface LiveConnection {
 
 // Pages a browser loads by itself, such as a frame, with no session and no client header. The route
 // checks each request, such as by a ticket in its path.
-export interface PageRoute {
+export interface FramePage {
   readonly name: string;
   readonly answer: (path: string, request: Request) => Promise<Response>;
 }

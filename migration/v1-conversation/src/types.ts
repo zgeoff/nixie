@@ -37,7 +37,13 @@ export interface PlannedMessage {
   // The sender a delivered message arrives from, or null for a message its actor posted.
   readonly sender: string | null;
   readonly content:
-    | { readonly kind: 'present'; readonly text: string }
+    | {
+        readonly kind: 'present';
+        readonly text: string;
+
+        // the device v1 named on the message
+        readonly sessionLabel?: string;
+      }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null; readonly keyGone: KeyGone };
   readonly copiedFrom: readonly string[];
 }

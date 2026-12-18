@@ -106,7 +106,7 @@ export async function openNixieHost(
       sessions: buildSessionPort({
         signIn,
         you: host.capability(actors.owner, ['devices.sign-out']),
-        kinds: {
+        sessionKinds: {
           app: (sessionID) =>
             you.narrowUnchecked(you.reach, [{ type: 'devices.session', id: sessionID }]),
         },

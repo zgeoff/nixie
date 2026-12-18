@@ -24,7 +24,7 @@ export function createConnectionRoute(ports: TransportPorts, hub: LiveHub): Conn
       const url = new URL(request.url);
 
       const operation = url.pathname.slice(CONNECT_PATH.length);
-      const connection = ports.connections.find((item) => item.operation === operation);
+      const connection = ports.liveConnections.find((item) => item.operation === operation);
 
       const signIn = await readSignIn(request, ports.sessions);
 

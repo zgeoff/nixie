@@ -1,4 +1,11 @@
-import type { Feature, FeatureKit, Policy, WiredPort } from '@heynixie/kernel';
+import type {
+  Feature,
+  FeatureKit,
+  Policy,
+  SubjectRef,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { buildCheckToken } from './operations/build-check-token.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
@@ -71,17 +78,20 @@ export type DeviceOperations = {
 export interface DevicesOptions {
   // The kinds of session a code can sign in, named by the distribution. A code that names none gives
   // the first.
-  readonly kinds: readonly [string, ...string[]];
+  readonly sessionKinds: readonly [string, ...string[]];
 
   // Each runs in the transaction that ends a session, so what a feature keeps for the session ends
   // with it.
-  readonly ended: readonly WiredPort<[sessionID: string], void>[];
+  readonly onSessionEnd: readonly WiredPort<[sessionID: string], void>[];
 }
 
 export interface Devices {
   // The distribution's policy, with every new action of an ended session refused first.
   readonly policy: (inner: Policy) => Policy;
   readonly feature: Feature<DeviceScope, DeviceOperations>;
+
+  // The name of the device an action came from, or null when none made it or its name won't open.
+  readonly readSessionLabel: WiredReadPort<[cause: readonly SubjectRef[]], string | null>;
 
   // Records a live session's use, at most once an hour, in the caller's transaction.
   readonly recordUse: WiredPort<[sessionID: string], void>;

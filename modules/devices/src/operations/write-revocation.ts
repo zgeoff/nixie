@@ -8,7 +8,7 @@ interface Revocation {
   readonly revokedBy: string;
   readonly actionDigest: string | null;
 
-  readonly ended: readonly WiredPort<[sessionID: string], void>[];
+  readonly onSessionEnd: readonly WiredPort<[sessionID: string], void>[];
 }
 
 // Ends the session with what each feature keeps for it. What the session started goes on: it is yours,
@@ -34,8 +34,8 @@ export async function writeRevocation(
     payload: { revokedBy: revocation.revokedBy, actionDigest: revocation.actionDigest },
   });
 
-  for (const endFor of revocation.ended) {
-    await endFor(tx.wired, session.session_id);
+  for (const endForFeature of revocation.onSessionEnd) {
+    await endForFeature(tx.wired, session.session_id);
   }
 
   return event.atMs;

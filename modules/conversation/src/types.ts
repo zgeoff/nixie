@@ -1,5 +1,11 @@
 import type { Deliver, IdleWake, ResolveNoticeThread, Thread, ThreadInbox } from '@heynixie/agent';
-import type { Feature, FeatureKit, UntypedCapability, WiredReadPort } from '@heynixie/kernel';
+import type {
+  Feature,
+  FeatureKit,
+  SubjectRef,
+  UntypedCapability,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { buildForgetMessage } from './operations/build-forget-message.ts';
 import type { buildPostMessage } from './operations/build-post-message.ts';
 import type { buildReadMessages } from './operations/build-read-messages.ts';
@@ -85,6 +91,10 @@ export interface ConversationOptions {
   // Senders whose messages only the loop's thread reads, such as notices worded for the model. The
   // owner's conversation.read leaves them out before it pages, so every page stays full.
   readonly threadOnlySenders?: readonly string[];
+
+  // Names where a posted message came from, such as a device, from the cause of the post. The message
+  // keeps the name as it was then.
+  readonly readSessionLabel?: WiredReadPort<[cause: readonly SubjectRef[]], string | null>;
 }
 
 export interface MessageFile {
@@ -107,6 +117,11 @@ export interface ReceivedItem {
 }
 
 export type OpenedText =
-  | { readonly kind: 'present'; readonly text: string; readonly file?: MessageFile }
+  | {
+      readonly kind: 'present';
+      readonly text: string;
+      readonly file?: MessageFile;
+      readonly sessionLabel?: string;
+    }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };

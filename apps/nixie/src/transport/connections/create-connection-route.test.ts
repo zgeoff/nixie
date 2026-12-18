@@ -24,7 +24,7 @@ import { createScreensFeature } from '../test-utils/create-screens-feature.ts';
 async function setupTest() {
   const tapping = { before: () => Promise.resolve() };
   const screens = createScreensFeature({ pickSessionID, beforeTap: () => tapping.before() });
-  const device = devices({ kinds: ['app', 'screen'], ended: [screens.sessionEnded] });
+  const device = devices({ sessionKinds: ['app', 'screen'], onSessionEnd: [screens.sessionEnded] });
   const ruling = rules();
   const features = [ruling.feature, device.feature, screens.feature] as const;
   let bound: NixieActors | null = null;
@@ -92,15 +92,15 @@ async function setupTest() {
         inspection: true,
       }),
       you: host.capability(owner, ['devices.sign-out']),
-      kinds: {
+      sessionKinds: {
         app: (id) => app.narrowUnchecked(app.reach, [{ type: 'devices.session', id }]),
         screen: (id) => screen.narrowUnchecked(screen.reach, [{ type: 'devices.session', id }]),
       },
       recordUse: (sessionID) =>
         testHost.write(device.feature, (tx) => device.recordUse(tx.wired, sessionID)),
     }),
-    connections: [screens.view],
-    pages: [screens.page],
+    liveConnections: [screens.view],
+    framePages: [screens.page],
     previewOperation: 'screens.list',
     readHeadSeq: () => host.readHeadSeq(),
     verifyPresence: null,

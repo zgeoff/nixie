@@ -123,3 +123,20 @@ test.each([
 
   expect(renderInput(ctx.message, row.opened, ctx.frame)).toBe(row.text);
 });
+
+test("it names the device the owner's message came from", () => {
+  const ctx = setupTest();
+
+  const rendered = renderInput(
+    ctx.message,
+    {
+      kind: 'present',
+      payload: { text: 'Book the dentist.', from: 'owner', sessionLabel: 'phone' },
+    },
+    ctx.frame,
+  );
+
+  expect(rendered).toBe(
+    '<owner-message from="Robin" sent="Tue 13 Oct, 14:05, Sydney" session="phone">\nBook the dentist.\n</owner-message>',
+  );
+});

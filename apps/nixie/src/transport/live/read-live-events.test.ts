@@ -20,8 +20,8 @@ function setupTest() {
 
   const ports = {
     sessions: createSessionStandIn(you),
-    connections: [],
-    pages: [],
+    liveConnections: [],
+    framePages: [],
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: null,

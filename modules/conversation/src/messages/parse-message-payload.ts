@@ -10,15 +10,25 @@ export function parseMessagePayload(payload: JsonObject, eventID: string): Opene
     return { kind: 'damaged', detail: `event ${eventID} has no text` };
   }
 
+  const sessionLabel = pickSessionLabel(payload['sessionLabel']);
+  const words = { text, ...(sessionLabel === null ? {} : { sessionLabel }) };
+
   if (!('file' in payload)) {
-    return { kind: 'present', text };
+    return { kind: 'present', ...words };
   }
 
   const file = parseMessageFile(payload['file']);
 
   return file === null
     ? { kind: 'damaged', detail: `event ${eventID} has a bad file reference` }
-    : { kind: 'present', text, file };
+    : { kind: 'present', ...words, file };
+}
+
+// On one line, as v1 showed it. A blank label is none.
+function pickSessionLabel(value: unknown): string | null {
+  const label = typeof value === 'string' ? value.replaceAll(/\s+/gu, ' ').trim() : '';
+
+  return label === '' ? null : label;
 }
 
 function parseMessageFile(value: unknown): MessageFile | null {

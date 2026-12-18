@@ -27,7 +27,7 @@ async function setupTest(policy?: Policy) {
         { transport: 'http', inspection: true },
       ),
       you: testHost.host.capability(owner, ['devices.sign-out']),
-      kinds: { app: () => testHost.host.capability(owner, ['devices.list']) },
+      sessionKinds: { app: () => testHost.host.capability(owner, ['devices.list']) },
       recordUse,
     });
 
