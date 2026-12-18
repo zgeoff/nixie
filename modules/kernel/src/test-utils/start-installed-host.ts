@@ -54,7 +54,11 @@ export async function startInstalledHost<
   return startHost<Features, Services>(installation, {
     features,
     ...(services === undefined ? {} : { services }),
-    capabilities: { rows: listOperations(features, services).map((operation) => operation.name) },
+    capabilities: {
+      rows: listOperations(features, services).map((operation) => operation.name),
+      callers: features.flatMap((feature) => feature.usableBy),
+      bringers: features.flatMap((feature) => (feature.features === null ? [] : [feature.name])),
+    },
     policy: policy ?? allowAll,
     outbox: outbox ?? (() => Promise.resolve({ kind: 'delivered' })),
     ...(resultsKeptMs === undefined ? {} : { resultsKeptMs }),

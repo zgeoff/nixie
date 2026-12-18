@@ -27,6 +27,7 @@
         "src/journal/test-utils/run-journal-child.ts",
         "src/threads/test-utils/run-threads-child.ts",
         "src/market/test-utils/run-market-child.ts",
+        "src/mcp/test-utils/run-mcp-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         "src/search/test-utils/run-search-child.ts",
         "src/loop/test-utils/run-call-child.ts",
