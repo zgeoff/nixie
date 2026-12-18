@@ -117,7 +117,7 @@ export async function startCallHost(plan: CallHostPlan) {
     isRecordSearchable: true,
   });
 
-  const [, ...otherServices] = nixie.setUp.services;
+  const otherServices = nixie.setUp.services.filter((service) => service.key !== threading.key);
 
   const started = await startHost(installation, {
     ...nixie.setUp,
