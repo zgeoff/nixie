@@ -448,7 +448,7 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
   await ctx.restore('old', 'new');
 
   const restored = await ctx.start('restored.db');
-  const holds = await restored.you.act('kernel.holds', {});
+  const holds = await restored.you.act('kernel.status', {});
   const cards = await restored.readQuestions();
 
   const fetched = await restored.you.act('kernel.activity', {
@@ -462,7 +462,7 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
   });
 
   expect({
-    holds: holds.kind === 'done' ? holds.value.map((hold) => hold.reason) : holds,
+    holds: holds.kind === 'done' ? holds.value.holds.map((hold) => hold.reason) : holds,
     cards: cards.map((card) => `${card.operation} ${card.reason.kind}`).toSorted(),
     fetched: fetched.kind === 'done' ? fetched.value.records.map((record) => record.account) : [],
     found: ctx.readTexts(found),

@@ -24,11 +24,10 @@ test('it lists the kernel operations with their tool names and input schemas', a
     ['kernel.activity', 'kernel_activity', 'object'],
     ['kernel.result', 'kernel_result', 'object'],
     ['kernel.forget', 'kernel_forget', 'object'],
-    ['kernel.health', 'kernel_health', 'object'],
+    ['kernel.status', 'kernel_status', 'object'],
     ['kernel.actors', 'kernel_actors', 'object'],
     ['kernel.pause', 'kernel_pause', 'object'],
     ['kernel.resume', 'kernel_resume', 'object'],
-    ['kernel.holds', 'kernel_holds', 'object'],
   ]);
 });
 

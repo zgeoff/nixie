@@ -1200,36 +1200,6 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists the background work that keeps failing, such as a mailbox that can not be read, with how often, since when and why. Work that succeeds again leaves the list.
-  // effects: kernel.health
-  readonly 'kernel.health': {
-    readonly input: Readonly<Record<string, never>>;
-    readonly output: {
-      readonly failing: readonly {
-        readonly worker: string;
-        readonly times: number;
-        readonly sinceMs: number;
-        readonly reason: string;
-      }[];
-    };
-    readonly refusal: never;
-  };
-
-  // Lists what is paused or held, why, and since when.
-  // effects: kernel.holds
-  readonly 'kernel.holds': {
-    readonly input: Readonly<Record<string, never>>;
-    readonly output: readonly {
-      readonly subject: {
-        readonly type: string;
-        readonly id: string;
-      };
-      readonly reason: string;
-      readonly sinceMs: number;
-    }[];
-    readonly refusal: never;
-  };
-
   // Pauses nixie: no new turn starts, nothing more is sent and no timer fires until it is resumed. Messages still arrive, and what has begun ends on its own. Name one subject, such as a thread, to pause only its work.
   // effects: kernel.pause
   readonly 'kernel.pause': {
@@ -1589,6 +1559,29 @@ export interface Operations {
         readonly id: string;
       };
     };
+  };
+
+  // Says what stands in the way of work: what is paused or held, why and since when, and the background work that keeps failing, such as a mailbox that can not be read, with how often, since when and why. Work that succeeds again leaves the list.
+  // effects: kernel.status
+  readonly 'kernel.status': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly holds: readonly {
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
+        readonly reason: string;
+        readonly sinceMs: number;
+      }[];
+      readonly failing: readonly {
+        readonly worker: string;
+        readonly times: number;
+        readonly sinceMs: number;
+        readonly reason: string;
+      }[];
+    };
+    readonly refusal: never;
   };
 
   // Withdraws an open question of yours, so it leaves the list, and returns withdrawn, or closed when it was already answered, expired or withdrawn. Use it when an action no longer fits, such as after the plan changed. You cannot withdraw a question that other work asked.

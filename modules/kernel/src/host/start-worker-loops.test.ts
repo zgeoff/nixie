@@ -320,6 +320,10 @@ test('#start lists a worker that keeps failing in the health, until it succeeds'
 
   const failing = await started.host.readHealth();
 
+  const status = await started.host
+    .capability({ id: 'owner', label: 'Owner' }, ['kernel.status'])
+    .act('kernel.status', {});
+
   state.fails = false;
 
   ctx.clock.advance(60_000);
@@ -330,7 +334,8 @@ test('#start lists a worker that keeps failing in the health, until it succeeds'
     expect(health).toStrictEqual({ failing: [] });
   });
 
-  expect(failing).toStrictEqual({
-    failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hose is cut' }],
-  });
+  const weeder = { worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hose is cut' };
+
+  expect(failing).toStrictEqual({ failing: [weeder] });
+  expect(status).toMatchObject({ kind: 'done', value: { holds: [], failing: [weeder] } });
 });

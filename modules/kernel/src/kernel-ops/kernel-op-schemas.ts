@@ -9,11 +9,11 @@ import type {
   Answer,
   AnswerResult,
   ForgetResult,
-  Health,
   Question,
   QuestionID,
   QuestionsFilter,
   SendID,
+  Status,
 } from '../types.ts';
 import type { ForgetRequest } from './types.ts';
 
@@ -253,7 +253,6 @@ export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
   unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
-  holds: z.array(hold),
   answer: z.strictObject({
     questionID,
     choice: z.string(),
@@ -282,7 +281,10 @@ export const KERNEL_OP_SCHEMAS = {
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
   actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
-  health: z.object({ failing: z.array(failingWorker) }) satisfies z.ZodType<Health>,
+  status: z.object({
+    holds: z.array(hold),
+    failing: z.array(failingWorker),
+  }) satisfies z.ZodType<Status>,
   activityRequest: z
     .strictObject({
       afterSeq: cursor,

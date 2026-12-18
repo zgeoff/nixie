@@ -292,7 +292,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         storePath: join(testHost.folder, 'restored.db'),
       });
     },
-    readHolds: () => readYou().act('kernel.holds', {}),
+    readHolds: () => readYou().act('kernel.status', {}),
     readRunningTasks: () => readYou().act('tasks.list', {}),
     restart: async (atMs: number = testHost.clock.now(), storeName = 'nixie.db') => {
       await nixie.stop();
@@ -1169,7 +1169,7 @@ test('it holds a restored nixie and lists the tasks that were at work in the cop
   const holds = await ctx.readHolds();
   const listed = await ctx.readRunningTasks();
 
-  expect(holds).toMatchObject({ value: [{ reason: 'kernel.restored' }] });
+  expect(holds).toMatchObject({ value: { holds: [{ reason: 'kernel.restored' }] } });
 
   expect(listed).toMatchObject({
     value: { tasks: [{ name: 'Compare kettles', state: 'running' }] },

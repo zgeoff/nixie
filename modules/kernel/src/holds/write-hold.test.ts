@@ -84,9 +84,9 @@ async function setupTest() {
     resume: () => running.host.capability().act('kernel.resume', {}),
     letJobThrough: () => running.host.capability().act('kernel.resume', { only: job }),
     readHolds: async () => {
-      const read = await running.host.capability().act('kernel.holds', {});
+      const read = await running.host.capability().act('kernel.status', {});
 
-      return read.kind === 'done' ? read.value.map((hold) => hold.reason) : [];
+      return read.kind === 'done' ? read.value.holds.map((hold) => hold.reason) : [];
     },
     answer: async (choice: 'approve' | 'reject') => {
       const card = await readCard();

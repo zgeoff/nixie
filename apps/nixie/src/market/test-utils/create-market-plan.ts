@@ -135,12 +135,11 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     'kernel.actors': ['you'],
     'kernel.answer': ['you'],
     'kernel.forget': ['you'],
-    'kernel.health': ['you'],
-    'kernel.holds': ['you'],
     'kernel.pause': ['you'],
     'kernel.questions': ['you'],
     'kernel.result': ['you'],
     'kernel.resume': ['you'],
+    'kernel.status': ['you'],
     'kernel.withdraw': ['you'],
   });
 

@@ -145,6 +145,14 @@ export interface KernelScope {
   readonly subjects: KernelSubjectType;
 }
 
+// On all of nixie, or on one subject's work.
+type HoldOperation = Operation<
+  KernelScope,
+  { readonly only?: SubjectRef },
+  null,
+  { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
+>;
+
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type KernelOperations = {
   readonly 'kernel.answer': Operation<KernelScope, Answer, AnswerResult>;
@@ -163,20 +171,9 @@ export type KernelOperations = {
     { readonly code: 'unknown-action' }
   >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
-  readonly 'kernel.pause': Operation<
-    KernelScope,
-    { readonly only?: SubjectRef },
-    null,
-    { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
-  >;
-  readonly 'kernel.resume': Operation<
-    KernelScope,
-    { readonly only?: SubjectRef },
-    null,
-    { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
-  >;
-  readonly 'kernel.holds': Operation<KernelScope, Readonly<Record<string, never>>, readonly Hold[]>;
-  readonly 'kernel.health': Operation<KernelScope, Readonly<Record<string, never>>, Health>;
+  readonly 'kernel.pause': HoldOperation;
+  readonly 'kernel.resume': HoldOperation;
+  readonly 'kernel.status': Operation<KernelScope, Readonly<Record<string, never>>, Status>;
   readonly 'kernel.actors': Operation<
     KernelScope,
     Readonly<Record<string, never>>,
@@ -195,6 +192,11 @@ export interface FailingWorker {
 
 export interface Health {
   readonly failing: readonly FailingWorker[];
+}
+
+// What stands in the way of work: what is held, and what keeps failing.
+export interface Status extends Health {
+  readonly holds: readonly Hold[];
 }
 
 export interface InstalledActor {

@@ -219,11 +219,11 @@ export async function startBarnHost(plan: BarnPlan) {
       return read.value.map((question) => question.reason.kind);
     },
     readHolds: async () => {
-      const read = await capability.act('kernel.holds', {});
+      const read = await capability.act('kernel.status', {});
 
       invariant(read.kind === 'done', 'holds read');
 
-      return read.value.map((hold) => hold.reason);
+      return read.value.holds.map((hold) => hold.reason);
     },
   };
 }

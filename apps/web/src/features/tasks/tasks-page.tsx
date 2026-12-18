@@ -19,8 +19,8 @@ export function TasksPage(): ReactNode {
   const include = isAll ? 'all' : 'running';
   const listed = useQuery(buildActQuery(nixie, 'tasks.list', { include }));
   const tasks = listed.data?.tasks ?? [];
-  const holds = useQuery(buildActQuery(nixie, 'kernel.holds', {}));
-  const restoreNote = formatRestoreNote(holds.data ?? []);
+  const status = useQuery(buildActQuery(nixie, 'kernel.status', {}));
+  const restoreNote = formatRestoreNote(status.data?.holds ?? []);
 
   return (
     <main className={pageStyles.page}>

@@ -54,9 +54,9 @@ export async function startScriptedAssistant(replies: readonly ScriptedReply[]) 
         : [];
     },
     readHolds: async () => {
-      const holds = await you.act('kernel.holds', {});
+      const read = await you.act('kernel.status', {});
 
-      return holds.kind === 'done' ? holds.value.map((hold) => hold.reason) : [];
+      return read.kind === 'done' ? read.value.holds.map((hold) => hold.reason) : [];
     },
     readTranscript: async (threadID: string) => {
       const entries = await you.act('agent.transcript', { threadID });

@@ -97,11 +97,10 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     | 'kernel.withdraw'
     | 'kernel.pause'
     | 'kernel.resume'
-    | 'kernel.holds'
     | 'kernel.activity'
     | 'kernel.result'
     | 'kernel.forget'
-    | 'kernel.health'
+    | 'kernel.status'
     | 'kernel.actors'
   >();
 

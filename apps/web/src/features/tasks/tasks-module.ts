@@ -12,7 +12,7 @@ export const tasksModule: WebModule = {
   ],
   watches: [
     { eventKindPrefix: 'tasks.', operations: ['tasks.list'] },
-    { eventKindPrefix: 'kernel.released', operations: ['kernel.holds'] },
+    { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
   ],
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
 };
