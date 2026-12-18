@@ -21,6 +21,8 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
     threadID: run.thread.threadID,
     text,
     epoch: opening === undefined ? 'start' : opening.eventID,
+    opened: pickOpened(run.records, opening ?? null),
+    contextWindow: run.runtime.settings.contextWindow,
     ...collectGivenSources(run.records),
     cause: run.thread.capability.cause,
   };
@@ -68,6 +70,24 @@ async function readTurnText(
   });
 
   return texts.join('\n\n');
+}
+
+// A transcript is new until a context read follows its opening.
+function pickOpened(
+  records: readonly LoopRecord[],
+  opening: LoopRecord | null,
+): ContextQuery['opened'] {
+  const since = opening === null ? records : records.slice(records.indexOf(opening) + 1);
+
+  if (since.some((record) => record.kind === 'context')) {
+    return null;
+  }
+
+  if (opening === null) {
+    return 'first';
+  }
+
+  return opening.kind === 'renewed' ? 'renewal' : 'compaction';
 }
 
 // A reader that fails, or marks a block wrongly, gives one block that says its part failed.

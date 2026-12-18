@@ -327,6 +327,43 @@ test('it gives a context source the marks it gave on the transcript, after a res
   expect(queries).toStrictEqual([[], ['memory:k3f9@1']]);
 });
 
+test('it tells a context source why the transcript is new, and the window of the model', async () => {
+  const queries: { opened: string | null; contextWindow: number }[] = [];
+
+  const context: ContextSource = (query) => {
+    queries.push({ opened: query.opened, contextWindow: query.contextWindow });
+
+    return Promise.resolve([]);
+  };
+
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  const ctx = await setupTest({
+    context: [context],
+    settings: { contextWindow: 1000, compactionThreshold: 0.8, summaryTokens: 100 },
+  });
+
+  ctx.script(
+    { text: 'Lunch is at noon.' },
+    { text: 'Tea is at four.', usage },
+    { text: 'Robin asked about meals.' },
+    { text: 'Supper is at seven.' },
+    { text: 'You are welcome.' },
+  );
+
+  for (const words of ['When is lunch?', 'And tea?', 'And supper?', 'Thanks.']) {
+    await ctx.say(words);
+    await ctx.runWork();
+  }
+
+  expect(queries).toStrictEqual([
+    { opened: 'first', contextWindow: 1000 },
+    { opened: null, contextWindow: 1000 },
+    { opened: null, contextWindow: 1000 },
+    { opened: 'compaction', contextWindow: 1000 },
+  ]);
+});
+
 test("it wakes the idle thread with the owner's local time once the wait has passed", async () => {
   const ctx = await setupTest({
     idleWake: { afterMs: 900_000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },

@@ -7,10 +7,6 @@ export interface SkillsContextOptions {
 
   // the assistant's skills, from the committed state
   readonly list: () => readonly ListedSkill[];
-
-  // the context window in tokens of the model the next request goes to; the catalog gets 2% of it,
-  // as in v1
-  readonly readContextWindow: () => number;
 }
 
 // The model loop's context reader for the skill catalog. It gives the conversation's model the
@@ -20,9 +16,7 @@ export function skillsContext(
 ): (query: CatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
   return (query) => {
     const blocks =
-      query.threadID === options.conversationThreadID
-        ? collectCatalogBlocks(options, query, options.readContextWindow())
-        : [];
+      query.threadID === options.conversationThreadID ? collectCatalogBlocks(options, query) : [];
 
     return Promise.resolve(blocks);
   };
@@ -33,10 +27,9 @@ const CATALOG_SHARE = 0.02;
 function collectCatalogBlocks(
   options: SkillsContextOptions,
   query: CatalogQuery,
-  contextWindow: number,
 ): readonly CatalogBlock[] {
   const skills = options.list();
-  const catalog = renderSkillCatalog(skills, Math.floor(contextWindow * CATALOG_SHARE));
+  const catalog = renderSkillCatalog(skills, Math.floor(query.contextWindow * CATALOG_SHARE));
 
   if (catalog === null) {
     return [];

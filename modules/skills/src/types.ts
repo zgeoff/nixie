@@ -57,10 +57,6 @@ export interface SkillsOptions {
 
   // v1 gave the skills to the conversation's model only; every other thread has none.
   readonly conversationThreadID: string;
-
-  // The context window in tokens of the model the conversation's next request goes to, read on each
-  // catalog call. The catalog gets 2% of it, as in v1.
-  readonly readContextWindow: () => number;
 }
 
 // What the model loop asks the catalog, and the blocks it gives back.
@@ -69,6 +65,9 @@ export interface CatalogQuery {
 
   // the marks of every block the model's next request still carries
   readonly givenMarks: readonly string[];
+
+  // The window in tokens of the model the next request goes to. The catalog gets 2% of it, as in v1.
+  readonly contextWindow: number;
 }
 
 export interface CatalogBlock {

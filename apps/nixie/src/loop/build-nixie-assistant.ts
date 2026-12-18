@@ -167,10 +167,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const instructing = instructions();
-
-  // The window of the conversation's model as of its latest request, which the skill catalog fits.
-  // While no model is picked, the catalog fits a window of 0 and stays empty.
-  let conversationWindow = 0;
   let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
 
   const reminding = buildNixieReminders({
@@ -189,7 +185,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     readAssistantActorID: () => readBinding(binding).assistantActorID,
     renderOutsideText,
     conversationThreadID: CONVERSATION_THREAD_ID,
-    readContextWindow: () => conversationWindow,
   });
 
   const surfaceOptions: ToolSurfaceOptions = {
@@ -268,21 +263,15 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     source === null
       ? inactiveModelLoop()
       : modelLoop({
-          modelFor: async (asking) => {
+          modelFor: (asking) => {
             const role: ModelRole =
               asking.threadID === CONVERSATION_THREAD_ID ? 'conversation' : 'task';
 
-            const picked = await readRoleModel({
+            return readRoleModel({
               readRole: (wired) => source.readRole(wired, role),
               runRead: (work) => readBinding(binding).runRead(work),
               makeProvider: source.makeProvider,
             });
-
-            if (role === 'conversation') {
-              conversationWindow = picked?.contextWindow ?? conversationWindow;
-            }
-
-            return picked;
           },
           threads: [thread],
           pools: [tasked.pool],

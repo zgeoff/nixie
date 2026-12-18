@@ -172,6 +172,13 @@ export interface ContextQuery {
   // Changes whenever a compaction drops earlier context, so a source resends what it gave before.
   readonly epoch: string;
 
+  // Why the transcript the next request opens is new, so a source can give what only an opening
+  // needs, or null while it goes on from an earlier request.
+  readonly opened: 'first' | 'compaction' | 'renewal' | null;
+
+  // How much the thread's model can hold, which a source may fit its blocks to.
+  readonly contextWindow: number;
+
   // The sources of every block the model's next request still carries.
   readonly given: readonly SubjectRef[];
 
