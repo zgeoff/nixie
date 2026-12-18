@@ -62,6 +62,7 @@ function renderHistoryLine(
 
   const sent = formatMessageTime(atMs, frame.timeZone, record.atMs);
   const shortID = message['shortID'];
+  const session = message['sessionLabel'];
   const messageType = message['messageType'];
   const blockID = message['blockID'];
 
@@ -70,6 +71,7 @@ function renderHistoryLine(
       ...(typeof shortID === 'string' ? { id: shortID } : {}),
       from: frame.ownerName,
       sent,
+      ...(typeof session === 'string' ? { session } : {}),
       text,
     });
   }

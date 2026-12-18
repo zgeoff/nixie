@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { conversationModule } from './features/conversation/conversation-module.ts';
+import { devicesModule } from './features/devices/devices-module.ts';
 import { filesModule } from './features/files/files-module.ts';
 import { memoryModule } from './features/memory/memory-module.tsx';
 import { notebookModule } from './features/notebook/notebook-module.tsx';
@@ -24,6 +25,7 @@ import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
 // The content modules this build includes, in the order the bar lists them.
 const modules: readonly WebModule[] = [
   conversationModule,
+  devicesModule,
   filesModule,
   notebookModule,
   remindersModule,

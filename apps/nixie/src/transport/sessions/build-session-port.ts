@@ -1,6 +1,7 @@
 import type { DeviceOperations } from '@heynixie/devices';
 import type { Capability } from '@heynixie/kernel';
-import type { CheckedSession, SessionPort } from '../types.ts';
+import invariant from 'tiny-invariant';
+import type { CheckedSession, OperationCapability, SessionPort } from '../types.ts';
 
 export interface SessionDeps {
   // Bound to the http transport, for the caller before sign-in: it reaches enrol and check alone.
@@ -8,6 +9,9 @@ export interface SessionDeps {
 
   // Yours, so only you sign a session out.
   readonly you: Capability<Pick<DeviceOperations, 'devices.sign-out'>>;
+
+  // What each kind of session may do, for a session named by its ID.
+  readonly sessionKinds: Readonly<Record<string, (sessionID: string) => OperationCapability>>;
 
   // Records a live session's use outside any action, so a check leaves no noise in activity.
   readonly recordUse: (sessionID: string) => Promise<void>;
@@ -48,7 +52,14 @@ export function buildSessionPort(deps: SessionDeps): SessionPort {
         }
       }
 
-      return { kind: 'live', sessionID };
+      const openCapability = deps.sessionKinds[result.value.sessionKind];
+
+      invariant(
+        openCapability !== undefined,
+        `no capability is wired for ${result.value.sessionKind} sessions`,
+      );
+
+      return { kind: 'live', sessionID, capability: openCapability(sessionID) };
     },
     enrol: async (input) => {
       const result = await deps.signIn.act('devices.enrol', input);

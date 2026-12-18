@@ -109,6 +109,7 @@ async function writeMessageTurn(
         text: message.text ?? '',
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
+        ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
       },
       references: [{ role: 'copies', target: message.source }],
     });

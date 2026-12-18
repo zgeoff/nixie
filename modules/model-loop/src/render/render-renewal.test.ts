@@ -114,3 +114,29 @@ test.each([
     expect(rendered).toBe(said);
   },
 );
+
+test("it names the device each of the owner's messages came from, and none where it had no name", () => {
+  const ctx = setupTest();
+  const atMs = Date.parse('2026-10-13T03:05:00Z');
+
+  const rendered = renderRenewal(
+    ctx.record,
+    {
+      kind: 'present',
+      payload: {
+        messages: [
+          { from: 'owner', atMs, text: 'Book the dentist.', sessionLabel: 'phone' },
+          { from: 'owner', atMs, text: 'And the vet.' },
+        ],
+      },
+    },
+    { timeZone: 'Australia/Sydney', ownerName: 'Robin' },
+  );
+
+  expect(rendered).toEndWith(
+    [
+      '<owner-message from="Robin" sent="Tue 13 Oct, 14:05, Sydney" session="phone">\nBook the dentist.\n</owner-message>',
+      '<owner-message from="Robin" sent="Tue 13 Oct, 14:05, Sydney">\nAnd the vet.\n</owner-message>',
+    ].join('\n\n'),
+  );
+});

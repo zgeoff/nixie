@@ -10,7 +10,7 @@ import { parseDeviceEvent } from './parse-device-event.ts';
 export function buildDeviceProjection(kit: DeviceKit): Projection<DeviceTables> {
   return kit.projection({
     name: 'sessions',
-    version: '2',
+    version: '3',
     kinds: DEVICE_EVENT_KINDS,
     reset: async (db) => {
       await db.deleteFrom('devices_sessions').execute();
@@ -42,6 +42,7 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .values({
           code_id: subjectID,
           code_digest: payload.codeDigest,
+          session_kind: payload.sessionKind,
           issued_by: payload.issuedBy,
           expires_at_ms: payload.expiresAtMs,
           used_by: null,
@@ -74,6 +75,7 @@ async function applyDeviceEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .values({
           session_id: subjectID,
           code_id: payload.codeID,
+          session_kind: payload.sessionKind,
           enrolled_event_id: event.eventID,
           token_digest: payload.tokenDigest,
           created_at_ms: event.atMs,

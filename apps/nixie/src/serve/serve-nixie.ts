@@ -1,8 +1,9 @@
 import { join, normalize, sep } from 'node:path';
-import type { HTTPTransport } from '../transport/types.ts';
+import { CONNECT_PATH } from '../transport/connections/create-connection-route.ts';
+import type { ConnectionData, HTTPTransport } from '../transport/types.ts';
 
 export interface NixieServePlan {
-  readonly api: Pick<HTTPTransport, 'answerRequest'>;
+  readonly api: Pick<HTTPTransport, 'answerRequest' | 'openConnection' | 'websocket'>;
 
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;
@@ -19,13 +20,17 @@ export interface NixieServer {
 // Serves the API at /rpc and the web client's build on the same origin, on loopback only: passkeys,
 // the client lock and limits on wrong tokens are not ported, so nothing outside the machine may reach it.
 export function serveNixie(plan: NixieServePlan): NixieServer {
-  const server = Bun.serve({
+  const server = Bun.serve<ConnectionData>({
     hostname: '127.0.0.1',
     port: plan.port,
 
     // A live stream can sit quiet longer than Bun's 10 s default.
     idleTimeout: 0,
-    fetch: (request) => answerRequest(plan, request),
+    fetch: (request, bun) =>
+      new URL(request.url).pathname.startsWith(CONNECT_PATH)
+        ? plan.api.openConnection(request, bun)
+        : answerRequest(plan, request),
+    websocket: plan.api.websocket,
   });
 
   return {

@@ -167,9 +167,13 @@ function pickContent(turn: HistoryEvent): PlannedMessage['content'] | null {
   }
 
   const field = MESSAGE_TEXT_FIELDS.get(turn.v1Kind) ?? '';
-  const text = pickObject(turn.content.payload?.['fields'])?.[field];
+  const fields = pickObject(turn.content.payload?.['fields']);
+  const text = fields?.[field];
+  const label = fields?.['sessionLabel'];
 
-  return typeof text === 'string' ? { kind: 'present', text } : null;
+  return typeof text === 'string'
+    ? { kind: 'present', text, ...(typeof label === 'string' ? { sessionLabel: label } : {}) }
+    : null;
 }
 
 function describeDamage(turn: HistoryEvent): string {

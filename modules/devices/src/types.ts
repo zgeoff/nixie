@@ -1,4 +1,11 @@
-import type { Feature, FeatureKit, WiredPort } from '@heynixie/kernel';
+import type {
+  Feature,
+  FeatureKit,
+  Policy,
+  SubjectRef,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { buildCheckToken } from './operations/build-check-token.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
@@ -13,6 +20,9 @@ export interface DeviceTables {
   devices_sessions: {
     session_id: string;
     code_id: string;
+
+    // what the session may be, in the distribution's own words, such as a phone or a wall screen
+    session_kind: string;
     enrolled_event_id: string;
     token_digest: string;
     created_at_ms: number;
@@ -22,6 +32,7 @@ export interface DeviceTables {
   devices_codes: {
     code_id: string;
     code_digest: string;
+    session_kind: string;
     issued_by: string | null;
     expires_at_ms: number;
     used_by: string | null;
@@ -64,8 +75,23 @@ export type DeviceOperations = {
   readonly 'devices.sign-out': ReturnType<typeof buildSignOut>;
 };
 
+export interface DevicesOptions {
+  // The kinds of session a code can sign in, named by the distribution. A code that names none gives
+  // the first.
+  readonly sessionKinds: readonly [string, ...string[]];
+
+  // Each runs in the transaction that ends a session, so what a feature keeps for the session ends
+  // with it.
+  readonly onSessionEnd: readonly WiredPort<[sessionID: string], void>[];
+}
+
 export interface Devices {
+  // The distribution's policy, with every new action of an ended session refused first.
+  readonly policy: (inner: Policy) => Policy;
   readonly feature: Feature<DeviceScope, DeviceOperations>;
+
+  // The name of the device an action came from, or null when none made it or its name won't open.
+  readonly readSessionLabel: WiredReadPort<[cause: readonly SubjectRef[]], string | null>;
 
   // Records a live session's use, at most once an hour, in the caller's transaction.
   readonly recordUse: WiredPort<[sessionID: string], void>;

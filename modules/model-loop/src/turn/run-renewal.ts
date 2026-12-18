@@ -84,6 +84,7 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     atMs: message.atMs,
     text: message.text ?? '',
     ...(message.sender === undefined ? {} : { sender: message.sender }),
+    ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
     ...pickMessageTags(message),
     ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
   };

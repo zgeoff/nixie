@@ -36,6 +36,7 @@ export function renderInput(
     return text;
   }
 
+  const session = opened.payload['sessionLabel'];
   const sent = formatMessageTime(record.sentAtMs, frame.timeZone, record.atMs);
 
   if (opened.payload['from'] === 'owner') {
@@ -43,6 +44,7 @@ export function renderInput(
       ...(record.shortID === undefined ? {} : { id: record.shortID }),
       from: frame.ownerName,
       sent,
+      ...(typeof session === 'string' ? { session } : {}),
       text,
     });
   }

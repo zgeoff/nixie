@@ -119,10 +119,12 @@ export function buildNixieHostPlan(
       clock: deps.clock,
       ids: deps.ids,
       features: built.features,
-      policy: built.ruling.policy(
-        buildNixieConsent(
-          () => bound,
-          () => options.zone,
+      policy: built.signIn.policy(
+        built.ruling.policy(
+          buildNixieConsent(
+            () => bound,
+            () => options.zone,
+          ),
         ),
       ),
       policyTimeoutMs: POLICY_TIMEOUT_MS,

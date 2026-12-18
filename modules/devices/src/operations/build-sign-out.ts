@@ -2,7 +2,7 @@ import { done, meaning } from '@heynixie/kernel';
 import { z } from 'zod';
 import { SESSION_IMPACT } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
-import type { DeviceKit } from '../types.ts';
+import type { DeviceKit, DevicesOptions } from '../types.ts';
 import { writeRevocation } from './write-revocation.ts';
 
 const output = z.discriminatedUnion('kind', [
@@ -13,7 +13,7 @@ const output = z.discriminatedUnion('kind', [
 type SignedOut = z.infer<typeof output>;
 
 // A session ends itself: the same revocation as revoke, with no client action to keep.
-export function buildSignOut(kit: DeviceKit) {
+export function buildSignOut(kit: DeviceKit, onSessionEnd: DevicesOptions['onSessionEnd']) {
   return kit.operation({
     description: 'Ends the session that asks.',
     input: deviceInputs.signOut,
@@ -25,6 +25,7 @@ export function buildSignOut(kit: DeviceKit) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest: null,
+        onSessionEnd,
       });
 
       const signedOut: SignedOut =

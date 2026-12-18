@@ -5,6 +5,7 @@ import { createSecret } from './create-secret.ts';
 import { digestCode } from './digest-code.ts';
 
 interface CodeDraft {
+  readonly sessionKind: string;
   readonly issuedBy: string | null;
   readonly actionDigest: string | null;
 }
@@ -20,6 +21,7 @@ export async function writeIssuedCode(tx: WriteTx<DeviceScope>, draft: CodeDraft
     payload: {
       codeDigest: digestCode(tx, code),
       expiresAtMs,
+      sessionKind: draft.sessionKind,
       issuedBy: draft.issuedBy,
       actionDigest: draft.actionDigest,
     },

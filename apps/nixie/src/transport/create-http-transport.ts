@@ -2,9 +2,11 @@ import { HANDLER_ERROR_STATUS_MAP, clientHeaderName, liveStreamTiming } from '@h
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
+import { createConnectionRoute } from './connections/create-connection-route.ts';
 import { createOperationProcedures } from './create-operation-procedures.ts';
 import { createLiveHub } from './live/create-live-hub.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
+import { PAGES_PATH, answerPage } from './pages/answer-page.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
 import { requireCaller } from './sessions/require-caller.ts';
@@ -13,7 +15,7 @@ import type { HTTPTransport, RequestContext, TransportPorts } from './types.ts';
 
 const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 
-// The HTTP transport over your capability: the generic wire of act, list and follow, and the
+// The HTTP transport over each session's capability: the generic wire of act, list and follow, and the
 // session's sign-in and sign-out. It keeps no words and no table of its own.
 export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
   const hub = createLiveHub();
@@ -57,7 +59,13 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
   });
 
   return {
+    ...createConnectionRoute(ports, hub),
     async answerRequest(request) {
+      // A frame sends no session and no client header, so its route's own check is the whole check.
+      if (new URL(request.url).pathname.startsWith(PAGES_PATH)) {
+        return answerPage(ports.framePages, request);
+      }
+
       // A cross-site form cannot send a custom header, so a call without one runs nothing.
       if ((request.headers.get(clientHeaderName) ?? '') === '') {
         return new Response('the client header is missing', { status: 403 });

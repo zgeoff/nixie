@@ -1,4 +1,4 @@
-import type { CheckedSession, SessionPort } from '../types.ts';
+import type { CheckedSession, OperationCapability, SessionPort } from '../types.ts';
 
 export interface SessionStandIn extends SessionPort {
   // Makes a code that enrols one device.
@@ -15,7 +15,7 @@ export interface SessionStandIn extends SessionPort {
 }
 
 // Sessions kept in memory, standing in for the devices feature in the transport's tests.
-export function createSessionStandIn(): SessionStandIn {
+export function createSessionStandIn(capability: OperationCapability): SessionStandIn {
   const codes = new Set<string>();
   const clientActionIDs = new Set<string>();
   const sessions = new Map<string, { sessionID: string; live: boolean }>();
@@ -53,7 +53,7 @@ export function createSessionStandIn(): SessionStandIn {
 
       const checked: CheckedSession =
         session?.live === true
-          ? { kind: 'live', sessionID: session.sessionID }
+          ? { kind: 'live', sessionID: session.sessionID, capability }
           : { kind: 'refused' };
 
       return Promise.resolve(checked);

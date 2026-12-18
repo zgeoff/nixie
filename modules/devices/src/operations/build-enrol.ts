@@ -60,6 +60,7 @@ export function buildEnrol(kit: DeviceKit) {
         subject: session,
         payload: {
           codeID: code.code_id,
+          sessionKind: code.session_kind,
           deviceName: input.deviceName,
           tokenDigest: digestToken(tx, token),
           actionDigest,

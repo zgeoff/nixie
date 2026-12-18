@@ -387,3 +387,25 @@ test('it lists each message whose attachments stay in history as unseen, blank o
     unseenAttachments: 3,
   });
 });
+
+test('it keeps the device v1 named on a message', () => {
+  const plan = collectConversationPlan([
+    {
+      eventID: 'e-1',
+      v1Sequence: 1,
+      atMs: 100,
+      actorID: 'owner-1',
+      v1Kind: 'owner_message',
+      thread: 'conversation',
+      attachments: 0,
+      content: {
+        kind: 'present',
+        payload: { fields: { text: 'Is the shed locked?', sessionLabel: 'phone' }, payload: {} },
+      },
+    },
+  ]);
+
+  expect(plan.messages.map((message) => message.content)).toStrictEqual([
+    { kind: 'present', text: 'Is the shed locked?', sessionLabel: 'phone' },
+  ]);
+});

@@ -55,6 +55,8 @@ interface Diverged {
 
 // What the transport needs of a capability. The kernel's capability fits it as it is.
 export interface OperationCapability {
+  // Who the caller acts as, so a client can tell its own actions and messages apart.
+  readonly actor: Actor;
   readonly list: () => readonly Listing[];
   readonly actUnchecked: (
     name: string,
@@ -66,7 +68,13 @@ export interface OperationCapability {
 }
 
 export type CheckedSession =
-  | { readonly kind: 'live'; readonly sessionID: string }
+  | {
+      readonly kind: 'live';
+      readonly sessionID: string;
+
+      // What this session may do. Its cause names the session, so every action says which one asked.
+      readonly capability: OperationCapability;
+    }
   | { readonly kind: 'refused' }
   | { readonly kind: 'stopped' }
   | { readonly kind: 'failed'; readonly reason: string };
@@ -105,12 +113,14 @@ interface PresenceCheck {
 type VerifyPresence = (request: Request, check: PresenceCheck) => Promise<Presence | null>;
 
 export interface TransportPorts {
-  // Your capability, bound to this transport.
-  readonly you: OperationCapability;
-
-  // The actor your capability acts as, so a client can tell your own actions and messages apart.
-  readonly actor: Actor;
   readonly sessions: SessionPort;
+
+  // What the features serve that isn't one call and one answer.
+  readonly liveConnections: readonly LiveConnection[];
+  readonly framePages: readonly FramePage[];
+
+  // Only a session that reaches this operation sees the model's previews.
+  readonly previewOperation: string;
   readonly readHeadSeq: () => Promise<number>;
   readonly verifyPresence: VerifyPresence | null;
   readonly clock: Clock;
@@ -123,16 +133,62 @@ export interface TransportPorts {
   readonly printFailure: (line: string) => void;
 }
 
+// An open connection, as the feature that declared it holds it.
+export interface ConnectionSocket {
+  // false when the client reads too slowly, and the connection has ended
+  readonly send: (data: string | Uint8Array<ArrayBuffer>) => boolean;
+  readonly close: () => void;
+}
+
+export interface ConnectionHandlers {
+  readonly receive: (data: string | Uint8Array<ArrayBuffer>) => void;
+
+  // Runs once, whoever ends the connection: the client, the feature or the end of the session.
+  readonly closed: () => void;
+}
+
+// A live two-way connection. It opens by running its operation as the session that asks, so who may
+// open it, the ruling and the record are the operation's. After that it carries only bytes.
+export interface LiveConnection {
+  readonly operation: string;
+  readonly open: (value: unknown, socket: ConnectionSocket) => ConnectionHandlers;
+}
+
+// Pages a browser loads by itself, such as a frame, with no session and no client header. The route
+// checks each request, such as by a ticket in its path.
+export interface FramePage {
+  readonly name: string;
+  readonly answer: (path: string, request: Request) => Promise<Response>;
+}
+
 export interface HTTPTransport {
   // Answers one HTTP request. Opens no socket: the caller serves it where it chooses.
   readonly answerRequest: (request: Request) => Promise<Response>;
+
+  // Opens a live connection for a request under /rpc/connect/, or answers why not.
+  readonly openConnection: (
+    request: Request,
+    server: Bun.Server<ConnectionData>,
+  ) => Promise<Response | undefined>;
+  readonly websocket: Bun.WebSocketHandler<ConnectionData>;
 
   // Pass to the model loop as its update subscriber. Best effort: a stream that is not open misses it.
   readonly writePreview: (preview: WirePreview) => void;
 }
 
+export interface ConnectionData {
+  readonly caller: Caller;
+  readonly connection: LiveConnection;
+
+  // what the operation that opened it answered
+  readonly value: unknown;
+  handlers: ConnectionHandlers | null;
+  readonly ended: AbortController;
+}
+
 export interface Caller {
   readonly sessionID: string;
+  readonly capability: OperationCapability;
   readonly tokenSource: 'cookie' | 'bearer';
 
   // Kept only for this request, so a long stream can check its session again.

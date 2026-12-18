@@ -87,23 +87,29 @@ export async function openNixieHost(
     inspection: true,
   });
 
+  const you = host.capabilityAllExcept(
+    actors.owner,
+    [...HOST_CODE_OPERATIONS, ...SIGN_IN_OPERATIONS, ...TASK_ONLY_OPERATIONS],
+    {
+      transport: 'http',
+      inspection: true,
+    },
+  );
+
   return {
     kind: 'started',
     nixie: {
       installationID: installation.installationID,
       actors,
       host,
-      you: host.capabilityAllExcept(
-        actors.owner,
-        [...HOST_CODE_OPERATIONS, ...SIGN_IN_OPERATIONS, ...TASK_ONLY_OPERATIONS],
-        {
-          transport: 'http',
-          inspection: true,
-        },
-      ),
+      you,
       sessions: buildSessionPort({
         signIn,
         you: host.capability(actors.owner, ['devices.sign-out']),
+        sessionKinds: {
+          app: (sessionID) =>
+            you.narrowUnchecked(you.reach, [{ type: 'devices.session', id: sessionID }]),
+        },
         recordUse: (sessionID) =>
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),

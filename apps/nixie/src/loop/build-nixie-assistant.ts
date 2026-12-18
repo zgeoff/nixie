@@ -1,5 +1,6 @@
 import type { ModelProvider, Thread } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
+import type { ConversationOptions } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type {
   Actor,
@@ -60,6 +61,9 @@ export interface NixieAssistantOptions {
 
   // null runs no turn, for install, import and a host with no model; the transcript stays readable.
   readonly model: NixieModelSource | null;
+
+  // Names the device each of the owner's messages came from.
+  readonly readSessionLabel: NonNullable<ConversationOptions['readSessionLabel']>;
 
   // The models feature's prices, which meter each task's dollar limit.
   readonly prices: NixieTaskPrices;
@@ -166,7 +170,11 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     () => binding?.capabilityFor(TASK_ONLY_OPERATIONS, []) ?? null,
   );
 
-  const inbox = conversation({ threadOnlySenders: [NOTICE_SENDER] });
+  const inbox = conversation({
+    threadOnlySenders: [NOTICE_SENDER],
+    readSessionLabel: options.readSessionLabel,
+  });
+
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const instructing = instructions();
 

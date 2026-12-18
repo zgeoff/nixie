@@ -135,7 +135,12 @@ test('it starts a session from an operator code, and the token checks as that se
   const enrolled = await ctx.enrolFirst();
   const checked = await ctx.call('devices.check', { token: enrolled.token });
 
-  expect(checked).toStrictEqual({ kind: 'live', sessionID: enrolled.sessionID, isUseDue: false });
+  expect(checked).toStrictEqual({
+    kind: 'live',
+    sessionID: enrolled.sessionID,
+    sessionKind: 'app',
+    isUseDue: false,
+  });
 });
 
 test('it enrols and checks through a capability that reaches only those two operations', async () => {
@@ -163,7 +168,7 @@ test('it enrols and checks through a capability that reaches only those two oper
     checked: {
       kind: 'done',
       actionID: expect.any(String),
-      value: { kind: 'live', sessionID, isUseDue: false },
+      value: { kind: 'live', sessionID, sessionKind: 'app', isUseDue: false },
       sources: expect.any(Array),
     },
     listed: { kind: 'unreachable', operation: 'devices.list' },
@@ -268,6 +273,7 @@ test('it answers a retry with the same session and a token that replaces the fir
   expect(retriedToken).toStrictEqual({
     kind: 'live',
     sessionID: enrolled.sessionID,
+    sessionKind: 'app',
     isUseDue: false,
   });
 
@@ -466,7 +472,13 @@ test('it refuses a revoke whose client action ID first revoked another session',
   const deskChecked = await ctx.call('devices.check', { token: desk.token });
 
   expect(reused).toStrictEqual({ kind: 'reused' });
-  expect(deskChecked).toStrictEqual({ kind: 'live', sessionID: desk.sessionID, isUseDue: false });
+
+  expect(deskChecked).toStrictEqual({
+    kind: 'live',
+    sessionID: desk.sessionID,
+    sessionKind: 'app',
+    isUseDue: false,
+  });
 });
 
 test('it refuses to revoke a session ID nixie never issued', async () => {
@@ -506,8 +518,8 @@ test('it checks a token without writing, and says once an hour that its use is d
   const kinds = await ctx.readEventKinds();
 
   expect({ early, due }).toStrictEqual({
-    early: { kind: 'live', sessionID: caller.sessionID, isUseDue: false },
-    due: { kind: 'live', sessionID: caller.sessionID, isUseDue: true },
+    early: { kind: 'live', sessionID: caller.sessionID, sessionKind: 'app', isUseDue: false },
+    due: { kind: 'live', sessionID: caller.sessionID, sessionKind: 'app', isUseDue: true },
   });
 
   expect(kinds.filter((kind) => kind.startsWith('devices.'))).toStrictEqual([

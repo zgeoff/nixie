@@ -22,7 +22,6 @@ function setupTest() {
   });
 
   const clock = createFakeClock({ startMs: 1000 });
-  const sessions = createSessionStandIn();
   const printed: string[] = [];
 
   const you = createCapabilityStandIn({
@@ -85,10 +84,13 @@ function setupTest() {
     },
   });
 
+  const sessions = createSessionStandIn(you);
+
   const transport = createHTTPTransport({
-    you,
-    actor: { id: 'actor-you', label: 'you' },
     sessions,
+    liveConnections: [],
+    framePages: [],
+    previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
     verifyPresence: (_request, check) => {
       const verified = check.evidence === `tap-for-${check.inputDigest}`;

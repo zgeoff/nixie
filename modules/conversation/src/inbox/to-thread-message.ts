@@ -24,7 +24,13 @@ export function toThreadMessage(
   };
 
   if (author.kind === 'actor') {
-    return { ...base, from: author.actorID === assistantID ? 'assistant' : 'owner' };
+    return author.actorID === assistantID
+      ? { ...base, from: 'assistant' }
+      : {
+          ...base,
+          from: 'owner',
+          ...(entry.sessionLabel === undefined ? {} : { sessionLabel: entry.sessionLabel }),
+        };
   }
 
   if (author.sender === ASSISTANT_SENDER) {

@@ -6,7 +6,7 @@ import { deviceInputs } from '../inputs/device-inputs.ts';
 import { digestAction } from '../secrets/digest-action.ts';
 import { readAction } from '../state/read-action.ts';
 import { readSession } from '../state/read-session.ts';
-import type { ActionRow, DeviceKit, DeviceScope } from '../types.ts';
+import type { ActionRow, DeviceKit, DeviceScope, DevicesOptions } from '../types.ts';
 import { writeRevocation } from './write-revocation.ts';
 
 const output = z.discriminatedUnion('kind', [
@@ -19,7 +19,7 @@ type Revoked = z.infer<typeof output>;
 
 // Ends a session, another device's or the caller's own. Revoking a revoked session answers the time
 // of the first revoke, and so does a retry of the same action.
-export function buildRevoke(kit: DeviceKit) {
+export function buildRevoke(kit: DeviceKit, onSessionEnd: DevicesOptions['onSessionEnd']) {
   return kit.operation({
     description:
       'Signs a device out by its session ID from devices.list. Revoking a revoked session answers the time of the first revoke.',
@@ -42,6 +42,7 @@ export function buildRevoke(kit: DeviceKit) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest,
+        onSessionEnd,
       });
 
       const revoked: Revoked =

@@ -68,7 +68,31 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       cause: [toThreadRef(CONVERSATION_THREAD_ID)],
     });
 
+  const signInDevice = async (deviceName: string) => {
+    const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+    invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+    const enrolled = await nixie.sessions.enrol({
+      clientActionID: `enrol-${deviceName}`,
+      code: issued.value.code,
+      deviceName,
+    });
+
+    invariant(enrolled.kind === 'enrolled', `the sign-in ended ${enrolled.kind}`);
+
+    const checked = await nixie.sessions.check(enrolled.token);
+
+    invariant(checked.kind === 'live', `the check ended ${checked.kind}`);
+
+    return checked;
+  };
+
   return {
+    signInDevice,
+    revokeDevice: (sessionID: string) =>
+      readYou().act('devices.revoke', { clientActionID: `revoke-${sessionID}`, sessionID }),
+
     // A store read runs on the thread the host's own work waits for, so a test waits on these in
     // memory before it polls the store. The context of a request is stored by the time it is here.
     requests: testHost.scripted.requests,
@@ -367,6 +391,33 @@ test('it shows the model your message framed with its short ID and the time you 
       /^<owner-message id="m\w+" from="your human" sent="[^"]+">\nPlant the garlic in March\.\n<\/owner-message>$/u,
     ),
   });
+});
+
+test('it shows the model the device each message came from, as it was then, after that device is revoked', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted again.' }]);
+  const phone = await ctx.signInDevice("Ro's phone");
+
+  await phone.capability.actUnchecked('conversation.post', { text: 'Plant the garlic.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  await ctx.revokeDevice(phone.sessionID);
+  await ctx.post('And the leeks.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const shown = ctx.requests[1]?.messages.flatMap((message) =>
+    message.role === 'user' ? [message.text.replaceAll(/ (?:id|sent)="[^"]*"/gu, '')] : [],
+  );
+
+  expect(shown?.slice(-2)).toStrictEqual([
+    '<owner-message from="your human" session="Ro\'s phone">\nPlant the garlic.\n</owner-message>',
+    '<owner-message from="your human">\nAnd the leeks.\n</owner-message>',
+  ]);
 });
 
 test("it offers the model the skills, time and code tools, and keeps skills_list, instructions and the owner's code tools from it", async () => {

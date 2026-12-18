@@ -7,18 +7,26 @@ import { pickServedType } from './files/pick-served-type.ts';
 import { servedFileSchema } from './files/served-file-schema.ts';
 import type { LiveHub } from './live/create-live-hub.ts';
 import { requireCaller } from './sessions/require-caller.ts';
+import { writeEndedSessions } from './sessions/write-ended-sessions.ts';
 import { toWireListing } from './to-wire-listing.ts';
 import { transportImplementer } from './transport-implementer.ts';
-import type { ActOptions, Caller, Presence, RequestContext, TransportPorts } from './types.ts';
+import type {
+  ActOptions,
+  Caller,
+  OperationCapability,
+  Presence,
+  RequestContext,
+  TransportPorts,
+} from './types.ts';
 
-// list, act, digest and download over your capability. Adding an operation changes none of them.
+// list, act, digest and download over the capability of the session that asks. Adding an operation changes none of them.
 export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
   return {
     list: transportImplementer.operations.list.handler((options) => {
-      requireCaller(options.context.signIn, options.errors);
+      const caller = requireCaller(options.context.signIn, options.errors);
 
       return {
-        operations: ports.you.list().map((listing) => toWireListing(listing)),
+        operations: caller.capability.list().map((listing) => toWireListing(listing)),
       };
     }),
 
@@ -33,15 +41,18 @@ export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
     }),
 
     digest: transportImplementer.operations.digest.handler((options) => {
-      requireCaller(options.context.signIn, options.errors);
+      const caller = requireCaller(options.context.signIn, options.errors);
 
-      return ports.you.digest(options.input.operation, options.input.input);
+      return caller.capability.digest(options.input.operation, options.input.input);
     }),
 
     download: transportImplementer.operations.download.handler(async (options) => {
       const errors = options.errors;
       const caller = requireCaller(options.context.signIn, errors);
-      const listing = ports.you.list().find((item) => item.operation === options.input.operation);
+
+      const listing = caller.capability
+        .list()
+        .find((item) => item.operation === options.input.operation);
 
       if (listing === undefined || !isFileOutput(listing.output)) {
         throw errors.NOT_A_FILE();
@@ -91,7 +102,7 @@ async function writeAction(
 ): Promise<WireActionResult> {
   const ports = scope.ports;
 
-  const presence = await readPresence(ports, scope.context.request, request);
+  const presence = await readPresence(scope, request);
 
   if (presence.kind === 'invalid') {
     return { kind: 'invalid', issues: presence.issues };
@@ -105,9 +116,17 @@ async function writeAction(
     ...(signal === undefined ? {} : { signal }),
   };
 
-  const result = await ports.you.actUnchecked(request.operation, request.input, options);
+  const result = await scope.caller.capability.actUnchecked(
+    request.operation,
+    request.input,
+    options,
+  );
 
-  await writeEndedSessions(scope);
+  const hasCallerEnded = await writeEndedSessions(ports, scope.hub, scope.caller);
+
+  if (hasCallerEnded && scope.caller.tokenSource === 'cookie') {
+    scope.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
+  }
 
   invariant(result.kind !== 'diverged', 'an act with no journal key came back diverged');
 
@@ -116,54 +135,28 @@ async function writeAction(
 
 type PresenceRead =
   | { readonly kind: 'read'; readonly value: Presence | null }
-  | Extract<ReturnType<TransportPorts['you']['digest']>, { kind: 'invalid' }>;
+  | Extract<ReturnType<OperationCapability['digest']>, { kind: 'invalid' }>;
 
-async function readPresence(
-  ports: TransportPorts,
-  request: Request,
-  act: ActRequest,
-): Promise<PresenceRead> {
+async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceRead> {
+  const ports = scope.ports;
+
   if (act.presence === undefined || ports.verifyPresence === null) {
     return { kind: 'read', value: null };
   }
 
-  const digest = ports.you.digest(act.operation, act.input);
+  const digest = scope.caller.capability.digest(act.operation, act.input);
 
   if (digest.kind === 'invalid') {
     return digest;
   }
 
-  const value = await ports.verifyPresence(request, {
+  const value = await ports.verifyPresence(scope.context.request, {
     operation: act.operation,
     inputDigest: digest.inputDigest,
     evidence: act.presence.evidence,
   });
 
   return { kind: 'read', value };
-}
-
-async function writeEndedSessions(scope: ActScope): Promise<void> {
-  const caller = scope.caller;
-
-  const callers = new Map([[caller.sessionID, caller]]);
-
-  for (const open of scope.hub.collectCallers()) {
-    callers.set(open.sessionID, open);
-  }
-
-  for (const checked of callers.values()) {
-    const session = await scope.ports.sessions.check(checked.token);
-
-    if (session.kind !== 'refused') {
-      continue;
-    }
-
-    scope.hub.endSession(checked.sessionID);
-
-    if (checked.sessionID === caller.sessionID && caller.tokenSource === 'cookie') {
-      scope.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
-    }
-  }
 }
 
 function isFileOutput(schema: Readonly<Record<string, unknown>>): boolean {
