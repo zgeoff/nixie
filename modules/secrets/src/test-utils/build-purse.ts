@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { secret } from '../service/secret.ts';
 
 const CARD = z.object({ card: z.string() });
-const PAY = CARD.extend({ tab: z.string() });
+const PAY = CARD.extend({ tab: z.string(), total: z.number() });
 const PAID = z.object({ page: z.string() });
 const NEW = z.object({ value: z.string(), label: z.string() });
 const FILL = PAY.extend({ actionID: z.string() });
@@ -59,7 +59,11 @@ export function buildPurse() {
             ? undefined
             : refuse({ kind: 'no-card' as const });
         },
-        impact: () => ({ ...inside, destinations: [{ kind: 'host', id: 'shop.test' }] }),
+        impact: (input) => ({
+          ...inside,
+          destinations: [{ kind: 'host', id: 'shop.test' }],
+          price: input.total,
+        }),
         describe: () => ({ sentence: 'Pay with the card.', fields: [] }),
         apply: (tx, input) => tx.send({ ...input, actionID: tx.action.id }),
         send: {

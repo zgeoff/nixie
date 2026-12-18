@@ -10,6 +10,7 @@ import { buildPress, createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { timers } from '@heynixie/scheduling';
 import { search } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import type { HttpSend } from '@heynixie/secrets';
 import { buildPurse } from '@heynixie/secrets/test-utils';
 import type { StandInBrowser } from '@heynixie/secrets/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -29,7 +30,9 @@ export interface MarketOutside {
   readonly model: DeskModel;
   readonly readTexts: () => readonly HeardText[];
   readonly readPage: (page: string) => Promise<string>;
-  readonly post: (letter: unknown) => Promise<string>;
+
+  // The network: what every secret in a request leaves through.
+  readonly send: HttpSend;
   readonly browser: StandInBrowser;
 
   // Left out, the bytes stay in nixie's own store.
@@ -91,7 +94,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
   const features = [
     ruling.feature,
     texts.feature,
-    buildErrandsFeature(outside.post),
+    buildErrandsFeature(),
     buildBellsFeature(at),
     desk.feature,
     purse.feature,
@@ -105,6 +108,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
   >()({
     'bells.set': ['you', 'desk'],
     'desk.post': ['you'],
+    'errands.connect': ['you'],
     'errands.tell': ['you', 'desk'],
     'errands.post': ['you', 'desk'],
     'purse.pay': ['you', 'desk'],
@@ -149,7 +153,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
 
   const vault = secrets({
     network: {
-      fetch: () => Promise.reject(new Error('the market fetches with no secret')),
+      fetch: outside.send,
       connect: () => Promise.reject(new Error('the market opens no socket')),
     },
     openBrowser: outside.browser.openBrowser,
@@ -181,6 +185,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     store,
     features,
     services,
+    capabilities,
     policy: ruling.policy({
       you: you.id,
       readZone: () => 'UTC',

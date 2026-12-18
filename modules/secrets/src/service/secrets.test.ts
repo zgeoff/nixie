@@ -118,7 +118,7 @@ test("it refuses a feature another one's secret, and lists only its own", async 
 
   const paid = await ctx.host
     .capability()
-    .actUnchecked('purse.pay', { card: head.ref, tab: 't1' }, {});
+    .actUnchecked('purse.pay', { card: head.ref, tab: 't1', total: 4 }, {});
 
   const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list(wired));
 
@@ -188,7 +188,7 @@ test('it cuts every kept value after a restart, and opens a locked one with a ta
 
   const held = await restarted
     .capability()
-    .actUnchecked('purse.pay', { card: head.ref, tab: 't1' });
+    .actUnchecked('purse.pay', { card: head.ref, tab: 't1', total: 4 });
 
   const actionID = 'actionID' in held ? (held.actionID ?? '') : '';
 

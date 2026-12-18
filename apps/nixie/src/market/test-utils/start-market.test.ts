@@ -32,7 +32,14 @@ async function setupTest() {
 
   browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
 
-  const outside: { texts: HeardText[]; card: string; leaf: string; posted: unknown[] } = {
+  const outside: {
+    texts: HeardText[];
+    card: string;
+    leaf: string;
+    total: number;
+    posted: unknown[];
+  } = {
+    total: 4,
     texts: [],
     leaf: '',
     card: '',
@@ -128,7 +135,13 @@ async function setupTest() {
     if (heard === 'heard: runner beans') {
       return Promise.resolve({
         text: '',
-        calls: [{ id: 'pay', operation: 'purse.pay', input: { card: outside.card, tab: 't1' } }],
+        calls: [
+          {
+            id: 'pay',
+            operation: 'purse.pay',
+            input: { card: outside.card, tab: 't1', total: outside.total },
+          },
+        ],
       });
     }
 
@@ -157,10 +170,15 @@ async function setupTest() {
         browser,
         readTexts: () => outside.texts,
         readPage: () => Promise.resolve('Runner beans cost 4'),
-        post: (letter) => {
-          outside.posted.push(letter);
+        send: async (url, init) => {
+          const request = new Request(url, init);
 
-          return Promise.resolve('posted');
+          const letter: unknown = await request.json();
+
+          outside.posted.push({ url, letter });
+
+          // A server that repeats what it was sent.
+          return new Response(`posted by ${request.headers.get('authorization') ?? ''}`);
         },
       },
     });
@@ -176,6 +194,7 @@ async function setupTest() {
 
   await market.allowEverything();
   await market.openThreads();
+  await market.you.act('errands.connect', { token: 'token-parsley-1', site: 'https://post.test' });
 
   outside.card = await market.addLockedCard('4000001234567899', key);
 
@@ -251,7 +270,7 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
   const home = await waitFor(async () => {
     const lines = await ctx.readTranscript('home');
 
-    expect(lines.join('\n')).toEndWith('"value":"posted"}\nok');
+    expect(lines.join('\n')).toEndWith('[secret removed]"}\nok');
 
     return lines;
   });
@@ -267,7 +286,7 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
       'errands.tell: {"kind":"done","value":"accepted"}',
       'late of another thread: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
       'errands.post: {"kind":"asked"}',
-      'late letter: {"kind":"done","value":"posted"}',
+      'late letter: {"kind":"done","value":"posted by Bearer [secret removed]"}',
     ],
     task: [
       'texts.arrived',
@@ -280,7 +299,12 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
       '',
       'purse.pay: {"kind":"asked"}',
     ],
-    posted: [{ to: 'ana@garden.test', text: 'Runner beans are due' }],
+    posted: [
+      {
+        url: 'https://post.test/letters',
+        letter: { to: 'ana@garden.test', text: 'Runner beans are due' },
+      },
+    ],
     typed: [{ control: 'E4', value: '4000001234567899' }],
   });
 });
@@ -512,4 +536,35 @@ test('it lets the assistant look up what nixie did in another thread, and why', 
 
   expect(answer).toContain('"sentence":"Fetch beans"');
   expect(answer).toContain('{"type":"desk.session","id":"beans"}');
+});
+
+test('it refuses a payment over the limit of a rule, and asks nobody', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.total = 500;
+
+  await ctx.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'no big payments',
+      ruling: 'deny',
+      effects: ['purse.pay'],
+      impact: { price: { over: 100 } },
+    },
+  });
+
+  ctx.hearText();
+
+  const task = await waitFor(async () => {
+    const lines = await ctx.readTranscript('task');
+
+    expect(lines.some((line) => line.startsWith('purse.pay'))).toBe(true);
+
+    return lines;
+  });
+
+  const questions = await ctx.readQuestions();
+
+  expect(task.find((line) => line.startsWith('purse.pay'))).toContain('"kind":"denied"');
+  expect({ questions, typed: ctx.browser.typed }).toStrictEqual({ questions: [], typed: [] });
 });

@@ -88,7 +88,7 @@ const market = await startMarket({
     storage: createFolderStorage(bytesPath),
     browser: { ...browser, openBrowser },
     readTexts: () => [],
-    post: () => Promise.resolve('posted'),
+    send: () => Promise.reject(new Error('nobody posts here')),
     readPage: (page) => {
       appendFileSync(effectsPath, 'read\n');
 
@@ -135,7 +135,9 @@ const market = await startMarket({
       if (heard.startsWith('yard.fetch')) {
         return Promise.resolve({
           text: '',
-          calls: [{ id: 'pay', operation: 'purse.pay', input: { card: card.ref, tab: 't1' } }],
+          calls: [
+            { id: 'pay', operation: 'purse.pay', input: { card: card.ref, tab: 't1', total: 4 } },
+          ],
         });
       }
 

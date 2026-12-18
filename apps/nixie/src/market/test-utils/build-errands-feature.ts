@@ -1,5 +1,6 @@
-import { defineFeature, done, field } from '@heynixie/kernel';
+import { defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
+import { secret } from '@heynixie/secrets';
 import { messages } from '@heynixie/threads';
 import { z } from 'zod';
 
@@ -10,20 +11,44 @@ const TELL = z.object({
 });
 
 const LETTER = z.object({ to: z.string(), text: z.string().min(1), html: z.string().optional() });
+const POSTING = LETTER.extend({ account: z.string() });
+const ACCOUNT = z.object({ token: z.string(), site: z.string() });
+const NO_ACCOUNT = z.object({ kind: z.literal('no-account') });
 const inside = { changesData: true, undoable: true, destinations: [], widensAccess: false };
 
 // What the market's threads do beside reading and paying: tell each other things, and send letters
-// that the user may edit on the card.
-export function buildErrandsFeature(post: (letter: unknown) => Promise<string>) {
+// that the user may edit on the card, with an account of the user's.
+export function buildErrandsFeature() {
   const kit = defineFeature<object>()({
     name: 'errands',
     subjects: { letter: { shortIDPrefix: 'l' } },
     migrations: [],
-    uses: { threads: messages({}) },
+    uses: { threads: messages({}), accounts: secret({ type: 'account' }) },
   });
 
   return kit.feature({
     operations: {
+      'errands.connect': kit.operation({
+        description: 'Keeps the account that letters go out with.',
+        input: ACCOUNT,
+        secret: { input: ['token'] },
+        output: z.boolean(),
+        impact: () => inside,
+        describe: (input) => ({ sentence: `Send letters through ${input.site}`, fields: [] }),
+        apply: async (tx, input) => {
+          await kit.uses.accounts.add(tx.wired, {
+            value: input.token,
+            label: input.site,
+            binding: {
+              origins: [input.site],
+              methods: ['POST'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+            },
+          });
+
+          return done(true);
+        },
+      }),
       'errands.tell': kit.operation({
         description: 'Tells another thread something.',
         input: TELL,
@@ -63,11 +88,29 @@ export function buildErrandsFeature(post: (letter: unknown) => Promise<string>) 
             ...(input.html === undefined ? [] : [{ label: 'As it will look', html: input.html }]),
           ],
         }),
-        apply: (tx, input) => tx.send(input),
+        refusal: NO_ACCOUNT,
+        describeRefusal: () => 'No account sends letters yet.',
+        apply: async (tx, input) => {
+          const [account] = await kit.uses.accounts.list(tx.wired);
+
+          return account === undefined
+            ? refuse({ kind: 'no-account' as const })
+            : tx.send({ ...input, account: account.ref });
+        },
         send: {
-          intent: LETTER,
+          intent: POSTING,
           retry: { kind: 'never' },
-          attempt: (intent) => post(intent),
+          attempt: async (intent, context) => {
+            const { account, ...letter } = intent;
+
+            const reply = await kit.uses.accounts.fetch(account, 'https://post.test/letters', {
+              method: 'POST',
+              body: JSON.stringify(letter),
+              signal: context.signal,
+            });
+
+            return reply.text();
+          },
           record: (_tx, _intent, outcome) => {
             const sent = outcome.kind === 'done' ? done(outcome.sent ?? '') : undefined;
 
