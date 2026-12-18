@@ -395,6 +395,43 @@ test.each([
   expect(ctx.sent.map((request) => request.url)).toStrictEqual(['https://shed.test/revoke']);
 });
 
+test("it removes a secret whose own sites it can't read, and the ones after it", async () => {
+  const ctx = await setupTest();
+  const shed = await ctx.addServer('shed');
+
+  const bound = await ctx.host.store.withReadTransaction((tx) =>
+    EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('subject_id')
+      .where('kind', '=', 'secrets.sites-changed')
+      .executeTakeFirstOrThrow(),
+  );
+
+  const barn = await ctx.addServer('barn');
+
+  await ctx.act('kernel.forget', { subject: { type: 'secrets.secret', id: bound.subject_id } });
+  await ctx.act('keyring.disconnect', { ref: shed });
+  await ctx.act('keyring.disconnect', { ref: barn });
+  await ctx.end();
+
+  const list = await ctx.host.store.withReadTransaction((tx) =>
+    EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('clear')
+      .where('kind', '=', 'secrets.removed')
+      .orderBy('seq')
+      .execute(),
+  );
+
+  // Its provider may still hold a live sign-in, so nixie doesn't claim that there was nobody to tell.
+  expect(list.map((row) => JSON.parse(row.clear))).toStrictEqual([
+    { ref: shed, outcome: 'unknown' },
+    { ref: barn, outcome: 'confirmed' },
+  ]);
+
+  expect(ctx.sent.map((request) => request.url)).toStrictEqual(['https://barn.test/revoke']);
+});
+
 test('it gives a transport that forgets the key nothing to send, and the key no text', async () => {
   const ctx = await setupTest();
   const ref = await ctx.addServer('shed');

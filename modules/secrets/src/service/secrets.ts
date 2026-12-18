@@ -318,7 +318,18 @@ export function secrets(options: SecretsOptions): SecretsService {
 
     await running.known;
 
-    const use = await readUse({ ref, options: own });
+    const use = await readUse({ ref, options: own }).catch((error: unknown) => {
+      if (error instanceof SecretRefusedError) {
+        return null;
+      }
+
+      throw error;
+    });
+
+    // Its sites and sign-in can't be read, so a provider may still hold it, and nobody can be told.
+    if (use === null) {
+      return 'unknown';
+    }
 
     if (use.grant?.revokeURL === undefined) {
       return 'not-attempted';
