@@ -5,7 +5,8 @@
   "description": "the user's wake rules, which say whether news from outside wakes a thread, and when",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

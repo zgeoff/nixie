@@ -1,0 +1,373 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { KEY_TABLES } from '@heynixie/events';
+import { manualClock } from '@heynixie/kernel/test-utils';
+import { createLockKey, createStandInBrowser } from '@heynixie/secrets/test-utils';
+import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
+import type { DeskModel } from '@heynixie/threads/test-utils';
+import type { HeardText } from '@heynixie/wakes/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { startMarket } from './start-market.ts';
+
+async function setupTest() {
+  const startMs = Date.UTC(2031, 2, 3, 9);
+  const entries = z.array(z.object({ text: z.string() }));
+  const recordPage = z.object({ value: z.object({ entries }) });
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-market-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const clock = manualClock(startMs);
+  const browser = createStandInBrowser();
+
+  const key = await createLockKey();
+
+  browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
+
+  const outside: { texts: HeardText[]; card: string; posted: unknown[] } = {
+    texts: [],
+    card: '',
+    posted: [],
+  };
+
+  // Each thread says what the story needs next, by the last thing it heard.
+  const model: DeskModel = (transcript) => {
+    const heard = transcript.at(-1) ?? '';
+
+    if (heard === 'texts.arrived') {
+      return Promise.resolve({
+        text: '',
+        calls: [{ id: 'read', operation: 'yard.fetch', input: { page: 'beans' } }],
+      });
+    }
+
+    if (heard.startsWith('yard.fetch')) {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'ask',
+            operation: 'errands.tell',
+            input: { to: 'home', words: 'Which beans?' },
+          },
+        ],
+      });
+    }
+
+    if (heard === 'heard: Which beans?') {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'reply',
+            operation: 'errands.tell',
+            input: { to: 'task', words: 'runner beans' },
+          },
+        ],
+      });
+    }
+
+    if (heard === 'heard: runner beans') {
+      return Promise.resolve({
+        text: '',
+        calls: [{ id: 'pay', operation: 'till.pay', input: { card: outside.card, tab: 't1' } }],
+      });
+    }
+
+    if (heard.includes('Paid with')) {
+      return Promise.resolve({
+        text: '',
+        calls: [
+          {
+            id: 'letter',
+            operation: 'errands.post',
+            input: { to: 'ana@garden.test', text: 'Beans are due', html: '<b>Beans are due</b>' },
+          },
+        ],
+      });
+    }
+
+    return Promise.resolve({ text: 'ok' });
+  };
+
+  const start = async (name = 'nixie.db') => {
+    const market = await startMarket({
+      path: join(folder, name),
+      clock,
+      outside: {
+        model,
+        browser,
+        readTexts: () => outside.texts,
+        readPage: () => Promise.resolve('Runner beans cost 4'),
+        post: (letter) => {
+          outside.posted.push(letter);
+
+          return Promise.resolve('posted');
+        },
+      },
+    });
+
+    onTestFinished(async () => {
+      await market.host.stop();
+    });
+
+    return market;
+  };
+
+  const market = await start();
+
+  await market.allowEverything();
+  await market.openThreads();
+
+  outside.card = await market.addLockedCard('4000001234567899', key);
+
+  type Market = typeof market;
+
+  const waitForCard = (on: Market, operation: string) =>
+    waitFor(async () => {
+      const questions = await on.readQuestions();
+
+      const card = questions.find((question) => question.operation === operation);
+
+      invariant(card !== undefined, `no card asks about ${operation} yet`);
+
+      return card;
+    });
+
+  return {
+    ...market,
+    startMs,
+    readTexts: (found: unknown) => recordPage.parse(found).value.entries.map((entry) => entry.text),
+    start,
+    clock,
+    browser,
+    outside,
+    key,
+    waitForCard,
+    hearText: () => {
+      outside.texts.push({
+        id: 'text-1',
+        atMs: clock.now(),
+        number: '555',
+        words: 'the beans are ready',
+      });
+
+      clock.advance(30_000);
+    },
+    copy: (on: Market, name: string) =>
+      writeStoreCopy(on.store, {
+        folder: join(folder, name),
+        copyID: name,
+        takenAtMs: clock.now(),
+        apart: KEY_TABLES,
+      }),
+    restore: (data: string, keys: string) =>
+      restoreStoreCopy({
+        dataPath: join(folder, data, COPY_FILES.data),
+        apartPath: join(folder, keys, COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath: join(folder, 'restored.db'),
+      }),
+  };
+}
+
+test('it goes from a text to a payment, a late answer and an edited letter', async () => {
+  const ctx = await setupTest();
+
+  ctx.hearText();
+
+  const payment = await ctx.waitForCard(ctx, 'till.pay');
+
+  // The run is over before the user answers, so the thread that started it hears.
+  await ctx.finishRun();
+  await ctx.approveWithTap(payment, ctx.outside.card, ctx.key);
+
+  const letter = await ctx.waitForCard(ctx, 'errands.post');
+
+  await ctx.answer(letter, {
+    choice: 'approve',
+    edits: [{ path: ['text'], value: 'Runner beans are due' }],
+  });
+
+  const home = await waitFor(async () => {
+    const lines = await ctx.readTranscript('home');
+
+    expect(lines.join('\n')).toEndWith('"value":"posted"}\nok');
+
+    return lines;
+  });
+
+  const task = await ctx.readTranscript('task');
+
+  // A step may take one late answer or two, so how often the desk says ok varies.
+  const told = home.filter((line) => line !== 'ok' && line !== '');
+
+  expect({ told, task, posted: ctx.outside.posted, typed: ctx.browser.typed }).toStrictEqual({
+    told: [
+      'heard: Which beans?',
+      'errands.tell: {"kind":"done","value":"accepted"}',
+      'late of another thread: {"kind":"sending"}',
+      'late of another thread: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
+      'errands.post: {"kind":"asked"}',
+      'late letter: {"kind":"sending"}',
+      'late letter: {"kind":"done","value":"posted"}',
+    ],
+    task: [
+      'texts.arrived',
+      '',
+      'yard.fetch: {"kind":"done","value":"Runner beans cost 4"}',
+      '',
+      'errands.tell: {"kind":"done","value":"accepted"}',
+      'ok',
+      'heard: runner beans',
+      '',
+      'till.pay: {"kind":"asked"}',
+    ],
+    posted: [{ to: 'ana@garden.test', text: 'Runner beans are due' }],
+    typed: [{ control: 'E4', value: '4000001234567899' }],
+  });
+});
+
+test('it waits out a pause of the task, keeps an approval given meanwhile, and pays once', async () => {
+  const ctx = await setupTest();
+
+  ctx.hearText();
+
+  const payment = await ctx.waitForCard(ctx, 'till.pay');
+
+  await ctx.you.actUnchecked('threads.pause', { threadID: 'task' });
+
+  const given = await ctx.answer(payment, { choice: 'approve' });
+
+  const typedWhileHeld = ctx.browser.typed.length;
+
+  await ctx.you.actUnchecked('threads.resume', { threadID: 'task' });
+
+  // The kept approval came with no tap, so the payment asks for one, and then goes out.
+  const again = await waitFor(async () => {
+    const card = await ctx.waitForCard(ctx, 'till.pay');
+
+    expect(card.id).not.toBe(payment.id);
+
+    return card;
+  });
+
+  await ctx.approveWithTap(again, ctx.outside.card, ctx.key);
+
+  await waitFor(() => {
+    expect(ctx.browser.typed).toHaveLength(1);
+  });
+
+  expect({ given: given.kind, typedWhileHeld, again: again.reason }).toMatchObject({
+    given: 'kept',
+    typedWhileHeld: 0,
+    again: {
+      reason: { text: 'it needs your passkey again before nixie can use a locked secret' },
+    },
+  });
+});
+
+test('it tells what happened and why, finds the words, and forgets the page', async () => {
+  const ctx = await setupTest();
+
+  ctx.hearText();
+
+  await ctx.waitForCard(ctx, 'till.pay');
+
+  const readDay = async () => {
+    const day = await ctx.you.act('kernel.activity', {
+      fromMs: ctx.startMs,
+      toMs: ctx.startMs + 86_400_000,
+      about: { type: 'threads.thread', id: 'task' },
+    });
+
+    invariant(day.kind === 'done', 'the day reads');
+
+    return day.value.records.map((record) => ({
+      did: record.account?.sentence ?? null,
+      why: record.cause.map((subject) => subject.id).join(' '),
+      result: record.result,
+    }));
+  };
+
+  const found = await ctx.you.actUnchecked('threads.read', {
+    thread: 'task',
+    query: 'runner',
+    include: ['others'],
+  });
+
+  const before = await readDay();
+
+  await ctx.you.act('yard.forget', { page: 'beans' });
+
+  const after = await readDay();
+
+  expect({
+    found: ctx.readTexts(found),
+    before,
+    after,
+  }).toStrictEqual({
+    found: ['runner beans'],
+    before: [
+      { did: 'Fetch beans', why: 'task beans run-1', result: 'done' },
+      { did: 'Tell home: Which beans?', why: 'task beans run-1', result: 'done' },
+      { did: 'Pay with the card.', why: 'task beans run-1', result: 'asked' },
+    ],
+    after: [
+      { did: null, why: 'task beans run-1', result: 'done' },
+      { did: 'Tell home: Which beans?', why: 'task beans run-1', result: 'done' },
+      { did: 'Pay with the card.', why: 'task beans run-1', result: 'asked' },
+    ],
+  });
+});
+
+test('it starts a restored market held, keeps what was forgotten gone, and asks about a letter that may have gone', async () => {
+  const ctx = await setupTest();
+
+  ctx.hearText();
+
+  await ctx.waitForCard(ctx, 'till.pay');
+  await ctx.you.act('kernel.pause', {});
+  await ctx.you.act('errands.post', { to: 'ana@garden.test', text: 'Hello' });
+  await ctx.copy(ctx, 'old');
+  await ctx.you.act('yard.forget', { page: 'beans' });
+  await ctx.copy(ctx, 'new');
+  await ctx.host.stop();
+  await ctx.restore('old', 'new');
+
+  const restored = await ctx.start('restored.db');
+  const holds = await restored.you.act('kernel.holds', {});
+  const cards = await restored.readQuestions();
+
+  const fetched = await restored.you.act('kernel.activity', {
+    about: { type: 'yard.page', id: 'beans' },
+  });
+
+  const found = await restored.you.actUnchecked('threads.read', {
+    thread: 'task',
+    query: 'runner',
+    include: ['others'],
+  });
+
+  expect({
+    holds: holds.kind === 'done' ? holds.value.map((hold) => hold.reason) : holds,
+    cards: cards.map((card) => `${card.operation} ${card.reason.kind}`).toSorted(),
+    fetched: fetched.kind === 'done' ? fetched.value.records.map((record) => record.account) : [],
+    found: ctx.readTexts(found),
+    posted: ctx.outside.posted,
+  }).toStrictEqual({
+    holds: ['kernel.paused', 'kernel.restored'],
+    cards: ['errands.post unknown-send', 'till.pay ruling'],
+
+    // The page was forgotten after the old copy, whose data still held it.
+    fetched: [null],
+    found: ['runner beans'],
+    posted: [],
+  });
+});

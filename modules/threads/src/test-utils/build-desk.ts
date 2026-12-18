@@ -290,6 +290,7 @@ export function buildDesk(options: DeskOptions) {
     work,
     begin: (wired: WiredTx, threadID: string, runID: string) =>
       work.begin(wired, threadID, { run: { type: 'desk.run', id: runID } }),
+    readRecord: kit.readPort(readTranscript),
     readTranscript: (tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) =>
       readTranscript(tx, threadID),
   };

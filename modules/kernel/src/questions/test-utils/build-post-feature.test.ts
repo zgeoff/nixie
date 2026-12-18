@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { SendHeldError } from '../../authoring/send-held-error.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { buildPostFeature, buildThreadCause, pickPostRuling } from './build-post-feature.ts';
 import type { GivenAnswer } from './build-post-feature.ts';
 
 async function setupTest() {
   const posted: unknown[] = [];
+  const outside: { needsUser: boolean } = { needsUser: false };
 
   const operations = [
     'post.mail',
@@ -22,6 +24,10 @@ async function setupTest() {
 
   const buildFeature = () =>
     buildPostFeature((letter) => {
+      if (outside.needsUser) {
+        return Promise.reject(new SendHeldError('the post office wants to see you'));
+      }
+
       posted.push(letter);
 
       return Promise.resolve('posted');
@@ -72,6 +78,7 @@ async function setupTest() {
 
   return {
     posted,
+    outside,
     user,
     helper,
     readOpen,
@@ -357,6 +364,38 @@ test('it withdraws only the questions whose action uses the thing that changed',
       kind: 'withdrawn',
       by: { kind: 'changed', subject: { type: 'post.paper', id: 'headed' } },
     },
+  });
+});
+
+test('it withdraws the question of a letter that came back to the user, when what it uses changed', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.needsUser = true;
+
+  await ctx.helper('desk').act('post.mail', { to: 'rosa', text: 'One.', paper: 'headed' });
+  await ctx.answer({ choice: 'approve' });
+
+  const asked = await waitFor(async () => {
+    const open = await ctx.readOpen();
+
+    expect(open).toHaveLength(1);
+
+    return open;
+  });
+
+  const changed = await ctx.user().act('post.change-paper', { paper: 'headed' });
+  const left = await ctx.readOpen();
+
+  expect({
+    reason: asked[0]?.reason,
+    withdrawn: changed.kind === 'done' ? changed.value.withdrawn : null,
+    left,
+    posted: ctx.posted,
+  }).toMatchObject({
+    reason: { kind: 'ruling', reason: { text: 'the post office wants to see you' } },
+    withdrawn: 1,
+    left: [],
+    posted: [],
   });
 });
 
