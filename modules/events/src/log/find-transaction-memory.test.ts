@@ -142,12 +142,13 @@ test('it marks a projection stale again after a savepoint that marked it rolls b
   await ctx.write(async (tx) => {
     const savepoint = tx.withSavepoint(async (inner) => {
       await ctx.append(ctx.logWithoutNotes, inner, 'e-1');
+      await ctx.append(ctx.logWithoutNotes, inner, 'e-2');
 
       throw new Error('the gate is locked');
     });
 
     await savepoint.catch(() => {});
-    await ctx.append(ctx.logWithoutNotes, tx, 'e-2');
+    await ctx.append(ctx.logWithoutNotes, tx, 'e-3');
   });
 
   const isStale = await ctx.readIsStale();
