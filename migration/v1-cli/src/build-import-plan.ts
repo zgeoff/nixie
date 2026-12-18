@@ -52,7 +52,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },
     openStore: openTargetStore,
-    close: () => state.hostPlan?.closeSearch() ?? Promise.resolve([]),
+    close: () => Promise.resolve([]),
     buildHostPlan: (store, keyRing) => {
       const hostPlan = buildNixieHostPlan(
         store,

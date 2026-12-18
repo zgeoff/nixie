@@ -41,6 +41,7 @@ async function setupTest() {
       isFreshTap: () => false,
       widensAccess: 'ask',
       widenByRule: [],
+      alwaysAsk: [],
       presence: 'none',
       latestWordWins: true,
       questionLimitMs: 60_000,

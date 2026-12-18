@@ -95,25 +95,30 @@ export function buildDesk(options: DeskOptions) {
         },
       },
     ],
-  });
-
-  const at = options.at ?? (() => Promise.resolve());
-  const threads = messages({ note });
-
-  const work = runner<DeskScope>({
-    kind: 'desk',
-    slots: options.slots ?? 1,
-    ...(options.woken === undefined ? {} : { woken: options.woken }),
-    step: async (step) => {
-      while (true) {
-        const isTurnOver = await runDeskRound(step);
-
-        if (isTurnOver) {
-          return;
-        }
-      }
+    uses: {
+      threads: messages({ note }),
+      work: runner<DeskScope>({
+        kind: 'desk',
+        slots: options.slots ?? 1,
+        ...(options.woken === undefined ? {} : { woken: options.woken }),
+        step: (step) => runDeskStep(step),
+      }),
     },
   });
+
+  const threads = kit.uses.threads;
+  const work = kit.uses.work;
+  const at = options.at ?? (() => Promise.resolve());
+
+  const runDeskStep = async (step: Step<DeskScope>): Promise<void> => {
+    while (true) {
+      const isTurnOver = await runDeskRound(step);
+
+      if (isTurnOver) {
+        return;
+      }
+    }
+  };
 
   // Hears what is new, then finishes the last answer's calls, then asks the model again.
   const runDeskRound = async (step: Step<DeskScope>): Promise<boolean> => {
@@ -251,7 +256,6 @@ export function buildDesk(options: DeskOptions) {
         },
       }),
     },
-    uses: [threads, work],
     projections: [
       kit.projection({
         name: 'records',

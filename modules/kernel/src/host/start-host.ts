@@ -20,6 +20,7 @@ import type {
   StartMode,
   StartResult,
 } from '../types.ts';
+import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
@@ -102,7 +103,7 @@ export async function startKernelHost<const Features extends readonly AnyFeature
   // as a feature does. The plan's own features keep their order after the owners.
   const installed: HostPlan<readonly AnyFeature[]> = {
     ...plan,
-    features: services.owners,
+    features: addUseProjections(plan.services ?? [], services),
     bind: () => {},
   };
 

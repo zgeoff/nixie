@@ -82,10 +82,14 @@ export function createLettersFeature(options: LettersOptions) {
         },
       },
     ],
+    uses: {
+      threads: messages({ arrived: letterArrived }),
+      rules: wakeRules({ match: letterMatch }),
+    },
   });
 
-  const threads = messages({ arrived: letterArrived });
-  const rules = wakeRules({ match: letterMatch });
+  const threads = kit.uses.threads;
+  const rules = kit.uses.rules;
 
   const writeArrival = async (tx: WriteTx<LettersScope>, letter: HostLetter): Promise<void> => {
     const known = await tx.db
@@ -217,7 +221,6 @@ export function createLettersFeature(options: LettersOptions) {
         forget: async () => {},
       }),
     ],
-    uses: [threads, rules],
     workers: [
       kit.worker({
         name: 'poll',

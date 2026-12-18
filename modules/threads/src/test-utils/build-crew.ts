@@ -6,6 +6,7 @@ import { messages } from '../messages.ts';
 import { messageType } from '../messages/message-type.ts';
 import { lateResult, runStopped, text } from '../messages/own-types.ts';
 import { runner } from '../runner.ts';
+import type { Step } from '../types.ts';
 
 // The outside agent the crew passes work to. Each call gets a key that is the same on a repeat.
 export interface CrewSession {
@@ -60,105 +61,110 @@ export function buildCrew(
         },
       },
     ],
-  });
-
-  const threads = messages({ agentSaid });
-
-  const work = runner<CrewScope>({
-    kind: 'crew',
-    slots: 1,
-    step: async (step) => {
-      const threadID = step.thread.id;
-
-      const unread = await step.unread();
-
-      const isStopped = unread.some((message) => runStopped.is(message));
-
-      const bound = await step.commit((tx) =>
-        tx.db
-          .selectFrom('crew_sessions')
-          .select('session')
-          .where('thread_id', '=', threadID)
-          .executeTakeFirst(),
-      );
-
-      let current = bound?.session ?? null;
-      let isOver = false;
-      const said: string[] = [];
-
-      for (const message of unread) {
-        if (text.is(message) && message.value !== null) {
-          const words = message.value.text;
-
-          // A stopped run starts nothing new, and still has to know what it had begun.
-          if (current === null) {
-            const spawned = isStopped
-              ? await step.recall(message.id, 'crew.spawn')
-              : await step.act(message.id, 'crew.spawn', { brief: words });
-
-            current = spawned?.kind === 'done' ? z.string().parse(spawned.value) : null;
-          } else if (!isStopped) {
-            await step.act(message.id, 'crew.note', { session: current, words });
-          }
-
-          await at('after-act');
-        }
-
-        // The session started after the step that asked for it had moved on.
-        if (
-          lateResult.is(message) &&
-          message.value?.operation === 'crew.spawn' &&
-          message.value.result.kind === 'done'
-        ) {
-          current = z.string().parse(message.value.result.value);
-        }
-
-        if (agentSaid.is(message) && message.value !== null) {
-          said.push(message.value.words);
-
-          isOver ||= message.value.isOver;
-        }
-
-        if (runStopped.is(message)) {
-          if (current !== null) {
-            await step.act(message.id, 'crew.end', { session: current });
-          }
-
-          isOver = true;
-        }
-      }
-
-      const kept = current;
-
-      await step.commit(async (tx) => {
-        await tx.take(unread);
-
-        if (kept !== null && bound === undefined) {
-          await tx.append({
-            kind: 'crew.bound',
-            subject: { type: 'crew.run', id: threadID },
-            clear: { threadID, session: kept },
-          });
-        }
-
-        for (const [place, words] of said.entries()) {
-          await threads.deliver(tx.wired, 'home', 'text', {
-            key: `${unread.at(0)?.id ?? ''}:${String(place)}`,
-            value: { text: words, files: [] },
-            copies: [],
-            wake: true,
-            from: { thread: threadID },
-          });
-        }
-
-        if (isOver) {
-          await work.finish(tx.wired, threadID, { leave: 'ended' });
-        }
-      });
-
-      await at('after-commit');
+    uses: {
+      threads: messages({ agentSaid }),
+      work: runner<CrewScope>({
+        kind: 'crew',
+        slots: 1,
+        step: (step) => runCrewStep(step),
+      }),
     },
   });
+
+  const threads = kit.uses.threads;
+  const work = kit.uses.work;
+
+  const runCrewStep = async (step: Step<CrewScope>): Promise<void> => {
+    const threadID = step.thread.id;
+
+    const unread = await step.unread();
+
+    const isStopped = unread.some((message) => runStopped.is(message));
+
+    const bound = await step.commit((tx) =>
+      tx.db
+        .selectFrom('crew_sessions')
+        .select('session')
+        .where('thread_id', '=', threadID)
+        .executeTakeFirst(),
+    );
+
+    let current = bound?.session ?? null;
+    let isOver = false;
+    const said: string[] = [];
+
+    for (const message of unread) {
+      if (text.is(message) && message.value !== null) {
+        const words = message.value.text;
+
+        // A stopped run starts nothing new, and still has to know what it had begun.
+        if (current === null) {
+          const spawned = isStopped
+            ? await step.recall(message.id, 'crew.spawn')
+            : await step.act(message.id, 'crew.spawn', { brief: words });
+
+          current = spawned?.kind === 'done' ? z.string().parse(spawned.value) : null;
+        } else if (!isStopped) {
+          await step.act(message.id, 'crew.note', { session: current, words });
+        }
+
+        await at('after-act');
+      }
+
+      // The session started after the step that asked for it had moved on.
+      if (
+        lateResult.is(message) &&
+        message.value?.operation === 'crew.spawn' &&
+        message.value.result.kind === 'done'
+      ) {
+        current = z.string().parse(message.value.result.value);
+      }
+
+      if (agentSaid.is(message) && message.value !== null) {
+        said.push(message.value.words);
+
+        isOver ||= message.value.isOver;
+      }
+
+      if (runStopped.is(message)) {
+        if (current !== null) {
+          await step.act(message.id, 'crew.end', { session: current });
+        }
+
+        isOver = true;
+      }
+    }
+
+    const kept = current;
+
+    await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      if (kept !== null && bound === undefined) {
+        await tx.append({
+          kind: 'crew.bound',
+          subject: { type: 'crew.run', id: threadID },
+          clear: { threadID, session: kept },
+        });
+      }
+
+      for (const [place, words] of said.entries()) {
+        await threads.deliver(tx.wired, 'home', 'text', {
+          key: `${unread.at(0)?.id ?? ''}:${String(place)}`,
+          value: { text: words, files: [] },
+          copies: [],
+          wake: true,
+          from: { thread: threadID },
+        });
+      }
+
+      if (isOver) {
+        await work.finish(tx.wired, threadID, { leave: 'ended' });
+      }
+    });
+
+    await at('after-commit');
+  };
 
   const feature = kit.feature({
     operations: {
@@ -229,7 +235,6 @@ export function buildCrew(
         },
       }),
     },
-    uses: [threads, work],
     projections: [
       kit.projection({
         name: 'sessions',

@@ -1,6 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { InstalledUse, Outbox, Service, Worker } from '@heynixie/kernel';
-import type { OwnerSearch } from '@heynixie/search';
+import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
 import { THREADS_SERVICE } from './constants.ts';
@@ -10,6 +10,7 @@ import type { DeliveryRules } from './messages/write-delivery.ts';
 import { writeLateResult } from './messages/write-late-result.ts';
 import { buildPauseOperations } from './operations/build-pause-operations.ts';
 import { buildReadRecord } from './operations/build-read-record.ts';
+import { THREADS_SEARCHABLE } from './record/threads-searchable.ts';
 import { writeSaid } from './record/write-said.ts';
 import { isRunnable, runnerKey } from './runner-key.ts';
 import { pickReach } from './runs/pick-reach.ts';
@@ -39,8 +40,8 @@ export interface ThreadsOptions {
   // How many times in a row threads may wake each other, and the thread told when they pass it.
   readonly exchange: Pick<DeliveryRules, 'limit' | 'tells'>;
 
-  // Search's share for THREADS_SEARCH_OWNER. Left out, nothing reads or searches the record.
-  readonly search?: OwnerSearch;
+  // Offers threads.read, and needs search() in the plan. Left out, nothing reads the record.
+  readonly isRecordSearchable?: true;
 }
 
 export interface ThreadsService extends Service<typeof THREADS_SERVICE> {
@@ -53,10 +54,13 @@ const STEP_BACK_OFF_MS = 1000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
 export function threads(options: ThreadsOptions): ThreadsService {
+  const record = options.isRecordSearchable === true ? searchable(THREADS_SEARCHABLE) : null;
+
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
     subjects: { thread: { shortIDPrefix: 'h' }, message: { shortIDPrefix: 'g' } },
     migrations: THREADS_MIGRATIONS,
+    uses: record === null ? {} : { record },
   });
 
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
@@ -142,15 +146,12 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const take = kit.port(writeTaken);
   const say = kit.port(writeSaid);
-  const search = options.search;
 
   const owner = kit.feature({
     operations: {
       ...buildPauseOperations(),
-      ...(search === undefined ? {} : { 'threads.read': kit.operation(buildReadRecord(search)) }),
+      ...(record === null ? {} : { 'threads.read': kit.operation(buildReadRecord(record)) }),
     },
-    inMemory: search === undefined ? [] : [search.feed],
-    workers: search === undefined ? [] : [kit.worker(search.encodeWorker)],
     projections: [kit.projection(THREADS_PROJECTION)],
   });
 

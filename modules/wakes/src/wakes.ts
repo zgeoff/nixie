@@ -20,10 +20,10 @@ export function wakes(): Service<typeof WAKES_SERVICE> {
     name: WAKES_SERVICE,
     subjects: { rule: { shortIDPrefix: 'z' } },
     migrations: WAKES_MIGRATIONS,
+    uses: { threads: messages({}) },
   });
 
-  const threads = messages({});
-  const readThread: ReadThread = (tx, threadID) => threads.readThread(tx.wired, threadID);
+  const readThread: ReadThread = (tx, threadID) => kit.uses.threads.readThread(tx.wired, threadID);
 
   const ports: WakesPorts = {
     set: kit.port((tx, source, rule) => writeRuleSet(tx, readThread, source, rule)),
@@ -47,7 +47,6 @@ export function wakes(): Service<typeof WAKES_SERVICE> {
     owner: kit.feature({
       operations: {},
       projections: [kit.projection(WAKES_PROJECTION)],
-      uses: [threads],
     }),
     start: (uses) => {
       const releases = uses.map((installed) => readAttachable(installed)[attachKey](ports));

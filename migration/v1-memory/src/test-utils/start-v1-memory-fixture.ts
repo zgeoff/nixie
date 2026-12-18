@@ -6,9 +6,9 @@ import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
 import { startHost } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
-import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
+import { memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
-import { createSearch } from '@heynixie/search';
+import { search } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
@@ -57,7 +57,10 @@ export function startV1MemoryFixture() {
 
   // One target for the import and every start, because a fresh test ID sequence would draw the key
   // IDs the import already used. Each start still gets fresh features.
-  const kernel = createKernelTestTarget({ features: buildFeatures(owner) });
+  const kernel = createKernelTestTarget({
+    features: buildFeatures(owner),
+    services: [buildSearch()],
+  });
 
   mkdirSync(join(folder, 'v2'));
   writeFileSync(targetKeyFile, new Uint8Array(32).fill(5));
@@ -125,6 +128,7 @@ export function startV1MemoryFixture() {
           openLocalKeyRing(new Uint8Array(32).fill(5)),
         ),
         features: buildFeatures(owner),
+        services: [buildSearch()],
       };
 
       const started = await startHost(plan);
@@ -189,23 +193,16 @@ export function startV1MemoryFixture() {
 }
 
 function buildFeatures(owner: OwnerRef) {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
-    openKeywordIndex,
-    encoder: null,
-    report: () => {},
-  });
-
-  onTestFinished(() => search.close());
-
   return [
     conversation().feature,
     memory({
-      search: search.for('memory'),
-      phrases: search.for('memory', 'phrases'),
       isOwner: (actor) => actor.id === owner.id,
     }),
   ] as const;
+}
+
+function buildSearch() {
+  return search({ openKeywordIndex, encoder: null, report: () => {} });
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

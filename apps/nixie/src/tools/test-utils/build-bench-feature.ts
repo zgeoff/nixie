@@ -75,9 +75,18 @@ export function buildBenchFeature(options: BenchOptions) {
             .execute(),
       },
     ],
+    uses: {
+      threads: messages({}),
+      work: runner<BenchScope>({
+        kind: 'bench',
+        slots: 2,
+        step: (step) => runBenchStep(step),
+      }),
+    },
   });
 
-  const threads = messages({});
+  const threads = kit.uses.threads;
+  const work = kit.uses.work;
 
   const transcripts = new Map<string, ModelMessage[]>();
 
@@ -93,35 +102,31 @@ export function buildBenchFeature(options: BenchOptions) {
     return row?.model ?? null;
   };
 
-  const work = runner<BenchScope>({
-    kind: 'bench',
-    slots: 2,
-    step: async (step) => {
-      const threadID = step.thread.id;
-      const transcript = transcripts.get(threadID) ?? [];
+  const runBenchStep = async (step: Step<BenchScope>): Promise<void> => {
+    const threadID = step.thread.id;
+    const transcript = transcripts.get(threadID) ?? [];
 
-      transcripts.set(threadID, transcript);
+    transcripts.set(threadID, transcript);
 
-      const unread = await step.unread();
+    const unread = await step.unread();
 
-      for (const message of unread) {
-        transcript.push({
-          role: 'user',
-          text: text.is(message) ? (message.value?.text ?? '') : message.type,
-        });
-      }
+    for (const message of unread) {
+      transcript.push({
+        role: 'user',
+        text: text.is(message) ? (message.value?.text ?? '') : message.type,
+      });
+    }
 
-      await step.commit((tx) => tx.take(unread));
+    await step.commit((tx) => tx.take(unread));
 
-      const choice = await readChoice(step);
+    const choice = await readChoice(step);
 
-      const model = options.findModel(choice);
+    const model = options.findModel(choice);
 
-      if (model !== null) {
-        await runBenchTurn(step, model, transcript);
-      }
-    },
-  });
+    if (model !== null) {
+      await runBenchTurn(step, model, transcript);
+    }
+  };
 
   const runBenchTurn = async (
     step: Step<BenchScope>,
@@ -247,7 +252,6 @@ export function buildBenchFeature(options: BenchOptions) {
 
   const feature = kit.feature({
     operations: { 'bench.start': start },
-    uses: [threads, work],
     projections: [
       kit.projection({
         name: 'jobs',

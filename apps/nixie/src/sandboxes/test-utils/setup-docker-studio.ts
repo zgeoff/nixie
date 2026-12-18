@@ -45,13 +45,19 @@ export async function setupDockerStudio() {
       limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
     });
 
-    const kit = defineFeature<object>()({ name: 'studio', subjects: {}, migrations: [] });
+    const kit = defineFeature<object>()({
+      name: 'studio',
+      subjects: {},
+      migrations: [],
+      uses: { desktop, runs },
+    });
+
     const service = sandboxes({ runtime, onFailure: () => {} });
 
     return {
       desktop,
       runs,
-      feature: kit.feature({ uses: [desktop, runs], operations: {} }),
+      feature: kit.feature({ operations: {} }),
       service,
     };
   };

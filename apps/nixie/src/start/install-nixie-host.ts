@@ -66,13 +66,7 @@ export async function installNixieHostAt(
     ids: deps.ids,
   });
 
-  let staged: Awaited<ReturnType<typeof stageImport>>;
-
-  try {
-    staged = await stageImport(staging.plan, []);
-  } finally {
-    await staging.closeSearch();
-  }
+  const staged = await stageImport(staging.plan, []);
 
   if (staged.kind === 'refused') {
     await store.close();

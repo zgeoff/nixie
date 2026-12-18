@@ -44,7 +44,6 @@ const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'agent',
   'events',
   'kernel',
-  'search',
   'sqlite',
   'storage',
   'system',

@@ -14,5 +14,5 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 // Reached only through the sign-in capability, never by a signed-in client.
 export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
 
-// How long a stop waits on each worker, and then on search, before it reports them as abandoned.
+// How long a stop waits on each worker and service before it reports them as abandoned.
 export const NIXIE_STOP_TIMEOUT_MS = 5000;

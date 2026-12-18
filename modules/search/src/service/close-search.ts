@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/kernel';
-import type { Search } from '@heynixie/search';
 import { match } from 'ts-pattern';
+import type { Search } from '../create-search.ts';
 
 export interface SearchCloseBudget {
   readonly clock: Clock;
@@ -15,7 +15,7 @@ const SEARCH_PENDING =
 // Closes search after the host stops, waiting at most the host's stop timeout. The encoder releases
 // its model only once a run in flight ends, so a run that outlasts the wait is reported as still
 // pending in the stop report's own words, and the close goes on until the model is released.
-export async function closeNixieSearch(
+export async function closeSearch(
   search: Search,
   budget: SearchCloseBudget,
 ): Promise<readonly string[]> {

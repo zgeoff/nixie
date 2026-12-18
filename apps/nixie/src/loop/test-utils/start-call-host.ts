@@ -158,10 +158,8 @@ export async function startCallHost(plan: CallHostPlan) {
   return {
     host: started.host,
 
-    // Stops the host, then closes the search it ran on.
     stop: async () => {
       await started.host.stop();
-      await nixie.closeSearch();
     },
     post: (text: string) => owner.act('conversation.post', { text }),
     startTask: async (name: string, brief: string) => {

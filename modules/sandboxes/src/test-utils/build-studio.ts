@@ -41,6 +41,7 @@ export function buildStudio(options: StudioOptions) {
     name: 'studio',
     subjects: { desktop: { shortIDPrefix: 'd' } },
     migrations: [],
+    uses: { desktop },
   });
 
   // Open from the first use until it has idled, so its windows stay as they were.
@@ -74,7 +75,6 @@ export function buildStudio(options: StudioOptions) {
   const remove: WiredPort<[], void> = kit.port((tx) => desktop.remove(tx.wired, 'main'));
 
   const feature = kit.feature({
-    uses: [desktop],
     operations: {
       'studio.click': kit.operation({
         description: 'Clicks on the desktop.',

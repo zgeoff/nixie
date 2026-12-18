@@ -12,7 +12,6 @@ import type {
   NewEvent,
   Projection,
   ReadDb,
-  SearchDeclaration,
   SubjectRef,
   SubjectState,
 } from './core-tier/types.ts';
@@ -485,7 +484,6 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   readonly subjects: SubjectDecls;
   readonly projections: readonly Projection<ScopeTables<S>>[];
   readonly inMemory: readonly MemoryProjection[];
-  readonly search: readonly SearchDeclaration[];
   readonly operations: Ops;
   readonly workers: readonly Worker<S>[];
 
@@ -500,13 +498,16 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly operations: Ops;
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
-  readonly search?: readonly SearchDeclaration[];
   readonly workers?: readonly Worker<S>[];
-  readonly uses?: readonly ServiceUse<string, S>[];
 }
 
-export interface FeatureKit<S extends Scope> {
+export type NamedUses<S extends Scope> = Readonly<Record<string, ServiceUse<string, S>>>;
+
+export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly name: S['name'];
+
+  // Each service the definition names, ready to call once the feature runs in a host.
+  readonly uses: Uses;
   readonly operation: <
     Input,
     Output,

@@ -1,5 +1,5 @@
 import type { Actor, SubjectID } from '@heynixie/kernel';
-import type { OwnerSearch } from '@heynixie/search';
+import type { Searchable } from '@heynixie/search';
 import type { VersionsTables } from '@heynixie/versions';
 
 export type MemorySubject = 'owner' | 'shared' | 'self';
@@ -44,16 +44,9 @@ export interface MemoryScope {
   readonly subjects: 'memory.item';
 }
 
-export type MemorySearch = OwnerSearch;
+export type MemorySearch = Searchable;
 
 export interface MemoryOptions {
-  // The distribution passes search's share for the memory owner: memory feeds it, runs its encode
-  // worker, and reads hits from it.
-  readonly search: MemorySearch;
-
-  // Its share for the phrases that bring items into a turn.
-  readonly phrases: MemorySearch;
-
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
   readonly pinnedCoreTokens?: number;

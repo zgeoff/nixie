@@ -16,6 +16,8 @@ const arrivedText = z.object({
   words: meaning.outsideText(),
 });
 
+const textMatch = z.object({ words: z.string() });
+
 export const textArrived = messageType({ value: arrivedText });
 
 // A source like a phone, which matches by the words of a text. It keeps no place: what it already
@@ -25,10 +27,14 @@ export function createTextsFeature(readTexts: () => readonly HeardText[]) {
     name: 'texts',
     subjects: { text: { shortIDPrefix: 't' } },
     migrations: [],
+    uses: {
+      threads: messages({ arrived: textArrived }),
+      rules: wakeRules({ match: textMatch }),
+    },
   });
 
-  const threads = messages({ arrived: textArrived });
-  const rules = wakeRules({ match: z.object({ words: z.string() }) });
+  const threads = kit.uses.threads;
+  const rules = kit.uses.rules;
 
   const feature = kit.feature({
     operations: {},
@@ -42,7 +48,6 @@ export function createTextsFeature(readTexts: () => readonly HeardText[]) {
         forget: async () => {},
       }),
     ],
-    uses: [threads, rules],
     workers: [
       kit.worker({
         name: 'poll',

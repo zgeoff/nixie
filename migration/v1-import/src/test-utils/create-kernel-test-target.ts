@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import { allowAll } from '@heynixie/kernel';
-import type { AnyFeature, HostPlan, Policy } from '@heynixie/kernel';
+import type { AnyFeature, HostPlan, Policy, Service } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { createKernelTarget } from '../run/create-kernel-target.ts';
@@ -18,6 +18,7 @@ export interface KernelTestTarget {
 
 export interface KernelTestTargetOptions {
   readonly features?: readonly AnyFeature[];
+  readonly services?: readonly Service[];
   readonly policy?: Policy;
 }
 
@@ -34,6 +35,7 @@ export function createKernelTestTarget(options: KernelTestTargetOptions = {}): K
     clock,
     ids,
     features: options.features ?? [],
+    services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     actors: [

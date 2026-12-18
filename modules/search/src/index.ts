@@ -26,3 +26,7 @@ export type {
   SearchReadTx,
   SearchWriteTx,
 } from './types.ts';
+
+export { search } from './service/search.ts';
+export { searchable } from './service/searchable.ts';
+export type { Searchable, SearchableOptions } from './service/searchable.ts';

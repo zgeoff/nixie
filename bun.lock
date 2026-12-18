@@ -603,6 +603,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "ts-pattern": "catalog:",
       },

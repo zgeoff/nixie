@@ -1,12 +1,22 @@
 import type { Migration } from '../core-tier/types.ts';
-import type { FeatureKit, KitBinding, Scope, SubjectDecls, SubjectTypes } from '../types.ts';
+import type {
+  FeatureKit,
+  KitBinding,
+  NamedUses,
+  Scope,
+  SubjectDecls,
+  SubjectTypes,
+} from '../types.ts';
 import type { KitHandle } from './kit-key.ts';
 import { kitKey } from './kit-key.ts';
 
-export interface FeatureDefinition<Name extends string, Subjects extends SubjectDecls> {
+export interface FeatureDefinition<Name extends string, Subjects extends SubjectDecls, Uses> {
   readonly name: Name;
   readonly subjects: Subjects;
   readonly migrations: readonly Migration[];
+
+  // The services it uses, each under the name its code reads it by from kit.uses.
+  readonly uses?: Uses;
 }
 
 interface FeatureScope<Name extends string, Tables extends object, Subjects extends SubjectDecls> {
@@ -16,14 +26,20 @@ interface FeatureScope<Name extends string, Tables extends object, Subjects exte
 }
 
 export function defineFeature<Tables extends object>() {
-  return <const Name extends string, const Subjects extends SubjectDecls>(
-    definition: FeatureDefinition<Name, Subjects>,
-  ): FeatureKit<FeatureScope<Name, Tables, Subjects>> => buildKit(definition);
+  return <
+    const Name extends string,
+    const Subjects extends SubjectDecls,
+    Uses extends NamedUses<FeatureScope<Name, Tables, Subjects>> = Record<never, never>,
+  >(
+    definition: FeatureDefinition<Name, Subjects, Uses>,
+  ): FeatureKit<FeatureScope<Name, Tables, Subjects>, Uses> =>
+    buildKit<FeatureScope<Name, Tables, Subjects>, Uses>(definition);
 }
 
-function buildKit<S extends Scope>(
-  definition: FeatureDefinition<S['name'], SubjectDecls>,
-): FeatureKit<S> {
+function buildKit<S extends Scope, Uses extends NamedUses<S>>(
+  definition: FeatureDefinition<S['name'], SubjectDecls, Uses>,
+): FeatureKit<S, Uses> {
+  const uses = toUses(definition.uses);
   let binding: KitBinding<S> | null = null;
 
   const readBinding = (): KitBinding<S> => {
@@ -53,6 +69,7 @@ function buildKit<S extends Scope>(
 
   return {
     name: definition.name,
+    uses,
     operation: (operation) => operation,
     projection: (projection) => projection,
     worker: (worker) => worker,
@@ -63,9 +80,8 @@ function buildKit<S extends Scope>(
       operations: parts.operations,
       projections: parts.projections ?? [],
       inMemory: parts.inMemory ?? [],
-      search: parts.search ?? [],
       workers: parts.workers ?? [],
-      uses: parts.uses ?? [],
+      uses: Object.values(uses),
     }),
     port:
       (impl) =>
@@ -77,4 +93,11 @@ function buildKit<S extends Scope>(
         impl(readBinding().enterRead(wired), ...args),
     policy: (impl) => (wired, input) => impl(input, readBinding().enterRead(wired)),
   };
+}
+
+// A definition that names no uses has the empty type for them, which an empty object fills.
+function toUses<Uses extends object>(uses: Uses | undefined): Uses;
+
+function toUses(uses: object | undefined): object {
+  return uses ?? {};
 }

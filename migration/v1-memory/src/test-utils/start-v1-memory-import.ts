@@ -13,8 +13,8 @@ import {
 } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
-import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
-import { createSearch } from '@heynixie/search';
+import { memory } from '@heynixie/memory';
+import { search } from '@heynixie/search';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -106,6 +106,7 @@ export async function startV1MemoryImport() {
     clock,
     ids,
     features: buildFeatures().features,
+    services: [buildSearch()],
     policy: allowAll,
     policyTimeoutMs: 5000,
     actors: [
@@ -280,24 +281,17 @@ export async function startV1MemoryImport() {
 }
 
 function buildFeatures() {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
-    openKeywordIndex,
-    encoder: null,
-    report: () => {},
-  });
-
-  onTestFinished(() => search.close());
-
   const memoryFeature = memory({
-    search: search.for('memory'),
-    phrases: search.for('memory', 'phrases'),
     isOwner: (actor) => actor.id === OWNER.id,
   });
 
   return {
     features: [conversation().feature, memoryFeature] as const,
   };
+}
+
+function buildSearch() {
+  return search({ openKeywordIndex, encoder: null, report: () => {} });
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "ts-pattern": "catalog:"
   },

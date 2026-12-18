@@ -1,18 +1,17 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
-import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { WriteUpdate } from '@heynixie/model-loop';
+import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
+import { openKeywordIndex } from '@heynixie/store-sqlite';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
-import { buildNixieSearch } from '../search/build-nixie-search.ts';
-import { closeNixieSearch } from '../search/close-nixie-search.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
-import { NIXIE_ACTOR_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
+import { NIXIE_ACTOR_ROLES } from './constants.ts';
 import { makeCapabilityFor } from './make-capability-for.ts';
 import { pickNixieActors } from './pick-nixie-actors.ts';
 import type { NixieActors } from './pick-nixie-actors.ts';
@@ -58,11 +57,6 @@ export interface NixieHostPlan {
 
   // The installation's actors once a host started from the plan bound them, or null before.
   readonly readActors: () => NixieActors | null;
-
-  // Closes the plan's search. Run it after the host stops, or after it fails to start.
-  // Waits at most the host's stop timeout, and returns what is still closing in the stop report's
-  // words.
-  readonly closeSearch: () => Promise<readonly string[]>;
 }
 
 const POLICY_TIMEOUT_MS = 5000;
@@ -75,34 +69,17 @@ export function buildNixieHostPlan(
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): NixieHostPlan {
-  const search = buildNixieSearch({
-    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
-    encoder: deps.encoder ?? null,
-    report: (failure) => {
-      console.warn('search', failure);
-    },
+  const built = buildNixieFeatures({
+    zone: () => options.zone,
+    ownerName: options.ownerName ?? null,
+    model: deps.model ?? null,
+    wakeAfterMs: options.wakeAfterMs ?? null,
+    ids: deps.ids,
+    ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
+    codeRunner: deps.code ?? null,
+    clock: deps.clock,
+    ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });
-
-  // A throw before the host exists leaves no one to close the search, so close it here.
-  let built: ReturnType<typeof buildNixieFeatures>;
-
-  try {
-    built = buildNixieFeatures({
-      search,
-      zone: () => options.zone,
-      ownerName: options.ownerName ?? null,
-      model: deps.model ?? null,
-      wakeAfterMs: options.wakeAfterMs ?? null,
-      ids: deps.ids,
-      ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
-      codeRunner: deps.code ?? null,
-      clock: deps.clock,
-      ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
-    });
-  } catch (error) {
-    void search.close();
-    throw error;
-  }
 
   let bound: NixieActors | null = null;
 
@@ -111,14 +88,21 @@ export function buildNixieHostPlan(
   return {
     built,
     readActors: () => bound,
-    closeSearch: () =>
-      closeNixieSearch(search, { clock: deps.clock, timeoutMs: NIXIE_STOP_TIMEOUT_MS }),
     plan: {
       store,
       keyRing,
       clock: deps.clock,
       ids: deps.ids,
       features: built.features,
+      services: [
+        search({
+          openKeywordIndex,
+          encoder: deps.encoder ?? null,
+          report: (failure) => {
+            console.warn('search', failure);
+          },
+        }),
+      ],
       policy: built.signIn.policy(
         built.ruling.policy(
           buildNixieConsent(

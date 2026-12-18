@@ -11,19 +11,12 @@ import type {
   UntypedCapability,
   WiredRead,
 } from '@heynixie/kernel';
-import {
-  MEMORY_ASSISTANT_REACH,
-  MEMORY_PHRASES_OWNER,
-  MEMORY_SEARCH_OWNER,
-  makeMemoryContext,
-  memory,
-} from '@heynixie/memory';
+import { MEMORY_ASSISTANT_REACH, makeMemoryContext, memory } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
 import { formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
-import type { Search } from '@heynixie/search';
 import { skills } from '@heynixie/skills';
 import { TASKS_TIMER_TOPIC, TASK_SENDER } from '@heynixie/tasks';
 import type { CarriedJob } from '@heynixie/tasks';
@@ -83,9 +76,6 @@ export interface NixieAssistantOptions {
 
   // The clock the code feature stamps its records with.
   readonly clock: Clock;
-
-  // The host's one search, whose memory share indexes and finds memory items.
-  readonly search: Search;
 
   // Gets each step of every thread's running turn as the loop takes it, such as the conversation's
   // previews for the served live stream. Left out, nobody watches.
@@ -228,8 +218,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   const telling = time({ zone: options.zone });
 
   const remembering = memory({
-    search: options.search.for(MEMORY_SEARCH_OWNER.owner),
-    phrases: options.search.for(MEMORY_PHRASES_OWNER.owner, MEMORY_PHRASES_OWNER.name),
     isOwner: (actor) => actor.id === binding?.ownerActorID,
   });
 

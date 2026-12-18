@@ -66,10 +66,10 @@ test('it stops within the stop budget while an encode is stalled, reports search
 
   expect({ report, encodedAtRelease, found, encoded: scripted.encodedDocuments }).toStrictEqual({
     report: {
-      abandoned: [
+      abandoned: [],
+      errors: [
         'search: the encoder is still finishing a text, and releases its model once that text ends',
       ],
-      errors: [],
     },
     encodedAtRelease: ['The boiler service is booked for the 14th'],
     found: { hits: [{ subject: note, similarity: expect.any(Number) }], mode: 'hybrid' },

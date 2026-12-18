@@ -63,16 +63,10 @@ export async function openNixieHost(
   const started = await startHost(nixie.plan, {
     mode: options.mode,
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
-  }).catch(async (error: unknown) => {
-    await nixie.closeSearch();
-
-    throw error;
   });
 
   if (started.kind === 'refused') {
-    const closing = await nixie.closeSearch();
-
-    return { ...started, detail: [started.detail, ...closing].join('; ') };
+    return started;
   }
 
   const host = started.host;
@@ -114,17 +108,7 @@ export async function openNixieHost(
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
       hostCodes: host.capability(actors.host, [...HOST_CODE_OPERATIONS]),
-      stop: async () => {
-        const stopped = await host.stop().catch(async (error: unknown) => {
-          await nixie.closeSearch();
-
-          throw error;
-        });
-
-        const closing = await nixie.closeSearch();
-
-        return { ...stopped, abandoned: [...stopped.abandoned, ...closing] };
-      },
+      stop: host.stop,
     },
   };
 }

@@ -1,4 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
+import { searchable } from '@heynixie/search';
 import { DEFAULT_PINNED_CORE_TOKENS } from './constants.ts';
 import { buildMemoryItems } from './items/build-memory-items.ts';
 import { buildNotices } from './operations/notices/build-notices.ts';
@@ -12,6 +13,8 @@ import { buildForget } from './operations/writes/build-forget.ts';
 import { buildPin } from './operations/writes/build-pin.ts';
 import { buildRemember } from './operations/writes/build-remember.ts';
 import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
+import { MEMORY_PHRASES } from './search/memory-phrases.ts';
+import { MEMORY_TEXTS } from './search/memory-texts.ts';
 import { memoryFactsProjection } from './state/memory-facts-projection.ts';
 import type { MemoryOptions, MemoryTables } from './types.ts';
 import { buildLapseWorker } from './workers/build-lapse-worker.ts';
@@ -25,12 +28,13 @@ export function memory(options: MemoryOptions) {
     name: 'memory',
     subjects: { item: { shortIDPrefix: 'i' } },
     migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
+    uses: { search: searchable(MEMORY_TEXTS), phrases: searchable(MEMORY_PHRASES) },
   });
 
   const parts: MemoryParts = {
     items,
-    search: options.search,
-    phrases: options.phrases,
+    search: kit.uses.search,
+    phrases: kit.uses.phrases,
     isOwner: options.isOwner,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
   };
@@ -49,11 +53,6 @@ export function memory(options: MemoryOptions) {
       'memory.context': kit.operation(buildContext(parts)),
     },
     projections: [kit.projection(items.projection), kit.projection(memoryFactsProjection)],
-    inMemory: [options.search.feed, options.phrases.feed],
-    workers: [
-      kit.worker(buildLapseWorker(items)),
-      kit.worker(options.search.encodeWorker),
-      kit.worker(options.phrases.encodeWorker),
-    ],
+    workers: [kit.worker(buildLapseWorker(items))],
   });
 }

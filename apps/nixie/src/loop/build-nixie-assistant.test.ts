@@ -4,12 +4,10 @@ import { toThreadRef } from '@heynixie/agent';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { QuestionID } from '@heynixie/kernel';
-import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { buildNixieSearch } from '../search/build-nixie-search.ts';
 import { buildNixieFeatures } from '../start/build-nixie-features.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -898,11 +896,6 @@ test('it lets the conversation reach every assistant operation in order, the cod
     wakeAfterMs: null,
     codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
     clock: systemClock,
-    search: buildNixieSearch({
-      owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
-      encoder: null,
-      report: () => {},
-    }),
   });
 
   expect(features.assistant.reach).toStrictEqual(ASSISTANT_REACH);

@@ -23,25 +23,26 @@ export function createReaderFeature(onStep: ReaderStep) {
     name: 'reader',
     subjects: { run: { shortIDPrefix: 'r' } },
     migrations: [],
-  });
+    uses: {
+      work: runner<ReaderScope>({
+        kind: 'reader',
+        slots: 1,
+        step: async (step) => {
+          const unread = await step.unread();
 
-  const work = runner<ReaderScope>({
-    kind: 'reader',
-    slots: 1,
-    step: async (step) => {
-      const unread = await step.unread();
+          await step.commit((tx) => tx.take(unread));
 
-      await step.commit((tx) => tx.take(unread));
-
-      await onStep(
-        step.thread.id,
-        unread.map((message) => describe(message)),
-        step,
-      );
+          await onStep(
+            step.thread.id,
+            unread.map((message) => describe(message)),
+            step,
+          );
+        },
+      }),
     },
   });
 
-  return { feature: kit.feature({ operations: {}, uses: [work] }), work };
+  return { feature: kit.feature({ operations: {} }), work: kit.uses.work };
 }
 
 function describe(message: Message): string {

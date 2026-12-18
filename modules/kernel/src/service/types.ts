@@ -1,3 +1,4 @@
+import type { MemoryProjection } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
 import type { GrantCapability } from '../host/types.ts';
 import type { Worker } from '../host/workers/types.ts';
@@ -24,6 +25,11 @@ export interface ServiceUse<Key extends string = string, S extends Scope = AnySc
 export interface InstalledUse {
   readonly feature: string;
   readonly use: ServiceUse;
+}
+
+export interface UseProjection {
+  readonly feature: string;
+  readonly projection: MemoryProjection;
 }
 
 export interface RunningService {
@@ -55,6 +61,10 @@ export interface Service<Key extends string = string> {
 
   // Why the service refuses these uses, or null. Runs before anything migrates.
   readonly check?: (uses: readonly InstalledUse[]) => string | null;
+
+  // Projections over the using features' own events, which the log replays as it opens and feeds each
+  // committed change, such as a search index. Runs before start and must do no work that can fail.
+  readonly inMemory?: (uses: readonly InstalledUse[]) => readonly UseProjection[];
 
   // Runs once at start, after every use is bound and before any worker runs.
   readonly start: (uses: readonly InstalledUse[], context: ServiceContext) => RunningService;

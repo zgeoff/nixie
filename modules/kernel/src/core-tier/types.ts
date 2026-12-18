@@ -37,9 +37,3 @@ export interface NewEvent<Payload extends JsonObject = JsonObject> {
 }
 
 export type ReadDb<Tables> = Pick<Kysely<Tables>, 'selectFrom' | 'selectNoFrom' | 'fn'>;
-
-export interface SearchDeclaration {
-  readonly kind: EventKind;
-  readonly textField: string;
-  readonly index: 'keywords' | 'vectors' | 'both';
-}

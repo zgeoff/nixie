@@ -1,11 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { createSearch } from '@heynixie/search';
+import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { z } from 'zod';
-import { THREADS_SEARCH_OWNER } from '../record/threads-search-owner.ts';
 import { buildScript } from '../test-utils/build-script.ts';
 import { buildDesk, buildYard } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
@@ -27,14 +26,11 @@ async function setupTest() {
   const buildAll = () => {
     const session = buildFakeEncoderSession({ meanings: { flat: 1, apartment: 1, cake: 2 } });
 
-    const search = createSearch({
-      owners: [THREADS_SEARCH_OWNER],
+    const searching = search({
       openKeywordIndex: buildFakeKeywordIndex,
       encoder: { id: 'fake-1', open: () => Promise.resolve(session) },
       report: () => {},
     });
-
-    onTestFinished(() => search.close());
 
     const desk = buildDesk({
       model: buildScript({
@@ -57,7 +53,7 @@ async function setupTest() {
       userID: user.id,
       operationsFor: () => ['yard.plant', 'threads.read'],
       exchange: { limit: 4, tells: 'home' },
-      search: search.for(THREADS_SEARCH_OWNER.owner),
+      isRecordSearchable: true,
     });
 
     const kit = defineFeature<object>()({
@@ -104,14 +100,14 @@ async function setupTest() {
       ],
     });
 
-    return { desk, yard, jobs, service };
+    return { desk, yard, jobs, service, services: [searching, service] };
   };
 
   const current = { parts: buildAll() };
 
   const first = await startTestHost({
     features: [current.parts.desk.feature, current.parts.yard, current.parts.jobs],
-    services: [current.parts.service],
+    services: current.parts.services,
     actors: [user, assistant],
     startMs: 0,
   });
@@ -168,8 +164,8 @@ async function setupTest() {
         await current.parts.desk.work.finish(tx.wired, id, { leave: 'ended' });
       }),
     encode: async () => {
-      await running.host.runWorker('threads.encode-search');
-      await running.host.runWorker('threads.encode-search');
+      await running.host.runWorker('search.threads-encode-search');
+      await running.host.runWorker('search.threads-encode-search');
     },
     forget: (messageID: string) =>
       running.host.write(readOwner(), async (tx) => {
@@ -195,7 +191,7 @@ async function setupTest() {
 
       running.host = await running.host.restart(
         [current.parts.desk.feature, current.parts.yard, current.parts.jobs],
-        [current.parts.service],
+        current.parts.services,
       );
     },
   };

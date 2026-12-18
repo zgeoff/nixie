@@ -1,11 +1,8 @@
 import { expect, test } from 'bun:test';
-import { createSearch } from '@heynixie/search';
 import { waitFor } from '@zgeoff/testing';
 import { MEMORY_ASSISTANT_REACH } from './constants.ts';
 import { memory } from './memory.ts';
-import { MEMORY_PHRASES_OWNER, MEMORY_SEARCH_OWNER } from './search/memory-search-owner.ts';
 import { buildMeaningEncoder } from './test-utils/build-meaning-encoder.ts';
-import { buildWordIndex } from './test-utils/build-word-index.ts';
 import { readDone, readDoneValue } from './test-utils/read-done.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
 
@@ -49,19 +46,7 @@ test('it gives the assistant no tool that forgets, lists notices or undoes', () 
 });
 
 test('it gives each operation the assistant reaches a unique tool name', () => {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER, MEMORY_PHRASES_OWNER],
-    openKeywordIndex: buildWordIndex,
-    encoder: null,
-    report: () => {},
-  });
-
-  const feature = memory({
-    search: search.for('memory'),
-    phrases: search.for('memory', 'phrases'),
-    isOwner: () => true,
-  });
-
+  const feature = memory({ isOwner: () => true });
   const toolNames = MEMORY_ASSISTANT_REACH.map((name) => feature.operations[name]?.toolName);
 
   expect(toolNames).toStrictEqual([
@@ -84,7 +69,7 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
   const opensBeforeWorker = meaning.readOpens();
 
   await waitFor(async () => {
-    await ctx.runWorker('memory.encode-search');
+    await ctx.runWorker('search.memory-encode-search');
 
     expect(meaning.encoded).toContainEqual({ text: 'Takes the train to work', kind: 'document' });
   });
@@ -92,7 +77,7 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
   const restarted = await ctx.restart();
 
   const recalled = await waitFor(async () => {
-    await restarted.runWorker('memory.encode-search');
+    await restarted.runWorker('search.memory-encode-search');
 
     const read = await readDoneValue(
       restarted.assistant.act('memory.recall', { query: 'railway' }),
@@ -131,12 +116,12 @@ test('it finds nothing by meaning for an item forgotten before its encode worker
   await ctx.owner.act('memory.forget', { item: written.itemID, version: 1 });
 
   await waitFor(async () => {
-    await ctx.runWorker('memory.encode-search');
+    await ctx.runWorker('search.memory-encode-search');
 
     expect(meaning.readOpens()).toBe(1);
   });
 
-  await ctx.runWorker('memory.encode-search');
+  await ctx.runWorker('search.memory-encode-search');
 
   const recalled = await readDoneValue(ctx.assistant.act('memory.recall', { query: 'railway' }));
 
