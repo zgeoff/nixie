@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { createDeferred, defineFeature } from '@heynixie/kernel';
@@ -755,6 +755,39 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   expect(timers).toStrictEqual({
     a1: undefined,
     b2: expect.objectContaining({ state: 'pending', attempts: 1 }),
+  });
+});
+
+test('it backs off a handler that awaits a fetch while it writes, still delivers others in the pass, and reports the refused write', async () => {
+  const server = Bun.serve({ port: 0, routes: { '/': new Response('ok') } });
+
+  onTestFinished(() => server.stop(true));
+
+  const ctx = await setupTest({
+    garden: async (tx, due) => {
+      await fetch(server.url);
+
+      return recordDelivery(tx, due);
+    },
+    lawn: recordDelivery,
+  });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
+  await ctx.arm({ key: 'lawn/b2', topic: 'lawn', dueAtMs: 1_800_000_000_000 });
+
+  const [pass] = await Promise.allSettled([ctx.runPass()]);
+  const deliveries = await ctx.readDeliveries();
+  const timer = await ctx.readTimer('garden/a1');
+
+  expect(deliveries).toStrictEqual([
+    { key: 'lawn/b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+  ]);
+
+  expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
+
+  expect(pass).toMatchObject({
+    status: 'rejected',
+    reason: { errors: [expect.any(OutsideWaitError)] },
   });
 });
 

@@ -9,6 +9,7 @@ import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api.ts';
+import { spawnProcessGuest } from '../test-utils/spawn-process-guest.ts';
 import { startProcessGuest } from '../test-utils/start-process-guest.ts';
 import type { MemoryKillRead, ModelEvent, ModelRequest } from '../types.ts';
 import type { GuestChannel } from './sandbox-model-provider.ts';
@@ -677,6 +678,53 @@ test('it sends nothing and stops the guest when the stop comes while the kill co
     events: [{ kind: 'failed', error: 'unknown', detail: 'the request was stopped' }],
     sent: [],
     stops: 1,
+  });
+});
+
+test('it sends no request to the model API from the real guest when the stop comes while the kill count from before is pending', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const guest = spawnProcessGuest({ env: { PATH: Bun.env['PATH'] ?? '' } });
+
+  onTestFinished(guest.kill);
+
+  const sent: Uint8Array[] = [];
+  const killsBefore = Promise.withResolvers<MemoryKillRead>();
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve({
+      ...guest.channel,
+      send: (message) => {
+        sent.push(message);
+
+        return guest.channel.send(message);
+      },
+      memory: {
+        limitMiB: 512,
+        killsBefore: killsBefore.promise,
+        readKills: () => Promise.resolve({ kind: 'count', kills: 0 }),
+      },
+    }),
+  );
+
+  await waitFor(() => {
+    expect(ctx.clock.delays).toContain(2000);
+  });
+
+  // the count arrives just after the stop, so only the stop can keep the request from leaving
+  ctx.abort.abort();
+  killsBefore.resolve({ kind: 'count', kills: 0 });
+
+  const events = await reading.done;
+  const exitCode = await guest.exited;
+
+  expect({ events, exitCode, sent, requests: ctx.api.requests }).toStrictEqual({
+    events: [{ kind: 'failed', error: 'unknown', detail: 'the request was stopped' }],
+    exitCode: expect.any(Number),
+    sent: [],
+    requests: [],
   });
 });
 

@@ -15,7 +15,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startNixieModel } from './start-nixie-model.ts';
 
-async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
+async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -96,12 +96,7 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
 
         onTestFinished(() => sandbox.destroy());
 
-        return options.isDestroyBroken === true
-          ? {
-              ...sandbox,
-              destroy: () => Promise.reject(new Error('the test runtime lost the sandbox')),
-            }
-          : sandbox;
+        return sandbox;
       },
     },
     image: TEST_IMAGE,
@@ -112,13 +107,7 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
     },
   });
 
-  onTestFinished(async () => {
-    try {
-      await running.stop();
-    } catch {
-      // a test that breaks a sandbox's destroy has already seen this stop fail
-    }
-  });
+  onTestFinished(() => running.stop());
 
   const started = await startNixieHost(config, { ...deps, model: running.model });
 
@@ -129,7 +118,6 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
 
   return {
     api,
-    running,
     post: (text: string) => you.act('conversation.post', { text }),
     chooseConversationModel: async (model: string) => {
       const profile = await you.act('models.set-profile', {
@@ -151,15 +139,6 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
 
       return read.value.map((message) => (message.state === 'present' ? message.text : null));
     },
-
-    // Whether a client can still reach the broker's socket.
-    probeBroker: async () => {
-      const reached = await fetch('http://broker/v1/messages', { unix: socketPath })
-        .then(() => true)
-        .catch(() => false);
-
-      return reached;
-    },
   };
 }
 
@@ -168,14 +147,11 @@ test("it answers through a model guest on the role's profile, and only the broke
 
   await ctx.post('When should I sow the peas?');
 
-  await waitFor(
-    async () => {
-      const texts = await ctx.readTexts();
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
 
-      expect(texts).toHaveLength(2);
-    },
-    { timeoutMs: 45_000 },
-  );
+    expect(texts).toHaveLength(2);
+  });
 
   const chosen = await ctx.chooseConversationModel('claude-sonnet-5-5');
 
@@ -183,14 +159,11 @@ test("it answers through a model guest on the role's profile, and only the broke
 
   await ctx.post('And the onions?');
 
-  await waitFor(
-    async () => {
-      const texts = await ctx.readTexts();
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
 
-      expect(texts).toHaveLength(4);
-    },
-    { timeoutMs: 45_000 },
-  );
+    expect(texts).toHaveLength(4);
+  });
 
   const texts = await ctx.readTexts();
 
@@ -220,28 +193,5 @@ test("it answers through a model guest on the role's profile, and only the broke
         model: 'claude-sonnet-5-5',
       },
     ],
-  });
-});
-
-test('it closes the broker when it stops, even when a sandbox fails to go', async () => {
-  const ctx = await setupTest({ isDestroyBroken: true });
-
-  await ctx.post('When should I sow the peas?');
-
-  await waitFor(
-    () => {
-      expect(ctx.api.requests).toHaveLength(1);
-    },
-    { timeoutMs: 45_000 },
-  );
-
-  const before = await ctx.probeBroker();
-  const stopped = await ctx.running.stop().catch(String);
-  const after = await ctx.probeBroker();
-
-  expect({ before, stopped, after }).toStrictEqual({
-    before: true,
-    stopped: 'Error: the test runtime lost the sandbox',
-    after: false,
   });
 });

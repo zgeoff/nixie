@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { JournalRetry, JournalStep } from './run-journal-steps.ts';
 import { collectPrinted } from './test-utils/collect-printed.ts';
 import { parseJournalLine } from './test-utils/parse-journal-line.ts';
 import type { JournalLine } from './test-utils/parse-journal-line.ts';
@@ -65,7 +66,7 @@ function setupTest() {
   };
 
   // Starts nixie as its own process at a time, runs the steps, and collects each line it prints.
-  const spawnNixie = (atMs: number, retry: Retry, steps: readonly Step[]) => {
+  const spawnNixie = (atMs: number, retry: JournalRetry, steps: readonly JournalStep[]) => {
     const child = Bun.spawn(
       [
         'bun',
@@ -129,7 +130,7 @@ function setupTest() {
   };
 
   // Runs nixie to the end of its steps and returns what it printed.
-  const runNixie = async (atMs: number, retry: Retry, steps: readonly Step[]) => {
+  const runNixie = async (atMs: number, retry: JournalRetry, steps: readonly JournalStep[]) => {
     const spawned = spawnNixie(atMs, retry, steps);
 
     const exitCode = await spawned.child.exited;
@@ -145,8 +146,8 @@ function setupTest() {
   // number of requests, then kills it with SIGKILL.
   const killNixieAfter = async (
     atMs: number,
-    retry: Retry,
-    steps: readonly Step[],
+    retry: JournalRetry,
+    steps: readonly JournalStep[],
     counts: KillPoint,
   ) => {
     const spawned = spawnNixie(atMs, retry, [...steps, { kind: 'hold' }]);
@@ -194,34 +195,6 @@ interface KillPoint {
   readonly requests: number;
 }
 
-type Retry = { readonly kind: 'never' } | { readonly kind: 'with-key'; readonly windowMs: number };
-
-type Step =
-  | {
-      readonly kind: 'act';
-      readonly operation: string;
-      readonly input: unknown;
-      readonly journal?: {
-        readonly toolUseID: string;
-        readonly operation: string;
-        readonly count: number;
-      };
-    }
-  | {
-      readonly kind: 'answer';
-      readonly questionID: string;
-      readonly choice: string;
-      readonly journal?: {
-        readonly toolUseID: string;
-        readonly operation: string;
-        readonly count: number;
-      };
-      readonly background?: boolean;
-    }
-  | { readonly kind: 'settle' }
-  | { readonly kind: 'rows' }
-  | { readonly kind: 'hold' };
-
 test('it replays a send that committed before nixie was killed as the same action at its current state, sending nothing new', async () => {
   const ctx = setupTest();
   const retry = { kind: 'with-key', windowMs: 3_600_000 } as const;
@@ -264,186 +237,6 @@ test('it replays a send that committed before nixie was killed as the same actio
     actions: 1,
     sends: [{ send_id: sendID, state: 'done' }],
     keys: [key, key],
-  });
-});
-
-test('it makes two actions for two explicit sends with the same text in one script, and a third for a fresh script', async () => {
-  const ctx = setupTest();
-
-  const printed = await ctx.runNixie(0, { kind: 'never' }, [
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
-    },
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
-    },
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-2', operation: 'post.deliver', count: 0 },
-    },
-    { kind: 'settle' },
-  ]);
-
-  const actionIDs = printed.results.map((result) => result.actionID);
-
-  expect({
-    distinctActions: new Set(actionIDs).size,
-    sends: printed.rows[0]?.sends.length,
-    requests: ctx.requests.map((request) => request.text),
-    keys: new Set(ctx.requests.map((request) => z.string().parse(request.key))).size,
-  }).toStrictEqual({
-    distinctActions: 3,
-    sends: 3,
-    requests: ['north', 'north', 'north'],
-    keys: 3,
-  });
-});
-
-test('it replays two explicit sends after a restart as their own two actions, sending nothing new', async () => {
-  const ctx = setupTest();
-
-  const steps = [
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
-    },
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
-    },
-    { kind: 'settle' },
-  ] as const;
-
-  const first = await ctx.runNixie(0, { kind: 'never' }, steps);
-  const replayed = await ctx.runNixie(0, { kind: 'never' }, steps);
-
-  expect({
-    replayed: replayed.results.map((result) => ({ kind: result.kind, actionID: result.actionID })),
-    actions: replayed.rows[0]?.actions.length,
-    requests: ctx.requests.length,
-  }).toStrictEqual({
-    replayed: first.results.map((result) => ({ kind: 'sent', actionID: result.actionID })),
-    actions: 2,
-    requests: 2,
-  });
-});
-
-test('it answers diverged for a journal key replayed with other input, and sends nothing', async () => {
-  const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
-
-  await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal },
-    { kind: 'settle' },
-  ]);
-
-  const replayed = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'south' }, journal },
-  ]);
-
-  expect({
-    replayed: replayed.results,
-    actions: replayed.rows[0]?.actions.length,
-    requests: ctx.requests.map((request) => request.text),
-  }).toStrictEqual({
-    replayed: [{ kind: 'diverged', key: journal }],
-    actions: 1,
-    requests: ['north'],
-  });
-});
-
-test('it stops the replay of a read the owner forgot since, without reading again', async () => {
-  const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
-
-  const written = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
-  ]);
-
-  const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
-
-  const read = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
-    { kind: 'rows' },
-    { kind: 'act', operation: 'post.forget-note', input: { noteID } },
-  ]);
-
-  const replayed = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
-  ]);
-
-  expect({
-    readRecorded: read.rows[0]?.reads.map((row) => row.subject_type),
-    replayed: replayed.results,
-    prepared: replayed.prepared,
-    readActions: replayed.rows[0]?.actions.filter((action) => action.operation === 'post.read-note')
-      .length,
-  }).toStrictEqual({
-    readRecorded: ['post.note'],
-    replayed: [
-      {
-        kind: 'failed',
-        actionID: read.results[0]?.actionID,
-        reason: 'a record this step read has since been forgotten, so the script stops here',
-      },
-    ],
-    prepared: [],
-    readActions: 1,
-  });
-});
-
-test('it replays a completed read with its first result after the note changed, without reading again', async () => {
-  const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
-
-  const written = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
-  ]);
-
-  const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
-
-  const read = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
-    { kind: 'act', operation: 'post.edit-note', input: { noteID, text: 'plum' } },
-  ]);
-
-  const replayed = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
-  ]);
-
-  const fresh = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID } },
-  ]);
-
-  expect({
-    first: { results: read.results.map((result) => result.kind), prepared: read.prepared },
-    fresh: { values: fresh.results.map((result) => result['value']), prepared: fresh.prepared },
-    replayed: replayed.results,
-    prepared: replayed.prepared,
-  }).toStrictEqual({
-    first: { results: ['done', 'done'], prepared: [noteID] },
-    fresh: { values: [{ text: 'plum' }], prepared: [noteID] },
-    replayed: [
-      {
-        kind: 'done',
-        actionID: read.results[0]?.actionID,
-        value: { text: 'pear' },
-        sources: expect.anything(),
-      },
-    ],
-    prepared: [],
   });
 });
 
@@ -519,58 +312,6 @@ test('it replays a send whose attempt a kill cut with an unknown outcome, never 
   });
 });
 
-test('it replays a held call whose question expired on a started host as expired, refuses a later answer, and gives the outbox one notice', async () => {
-  const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.held', count: 0 };
-
-  const asked = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
-  ]);
-
-  const replayed = await ctx.runNixie(60_001, { kind: 'never' }, [
-    { kind: 'settle' },
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
-  ]);
-
-  const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
-
-  const later = await ctx.runNixie(120_000, { kind: 'never' }, [
-    { kind: 'settle' },
-    { kind: 'answer', questionID, choice: 'approve' },
-  ]);
-
-  const actionID = z.string().parse(asked.results[0]?.actionID);
-
-  expect({
-    replayed: replayed.results,
-    notices: [...replayed.notices, ...later.notices],
-    lateAnswer: later.results,
-    questions: replayed.rows[0]?.questions.map((question) => ({
-      state: question.state,
-      expiry_source: question.expiry_source,
-    })),
-  }).toStrictEqual({
-    replayed: [{ kind: 'expired', actionID, source: 'policy' }],
-    notices: [{ actionID, result: 'expired', outcome: null }],
-    lateAnswer: [
-      {
-        kind: 'done',
-        actionID: expect.any(String),
-        value: {
-          kind: 'closed',
-          state: { kind: 'expired', atMs: 60_001, source: 'policy' },
-          result: { kind: 'expired', actionID, source: 'policy' },
-        },
-        sources: [
-          { type: 'kernel.question', id: questionID },
-          { type: 'kernel.action', id: actionID },
-        ],
-      },
-    ],
-    questions: [{ state: 'expired', expiry_source: 'policy' }],
-  });
-});
-
 test('it answers still running for a replay while its journalled approval runs, and the settled result after a kill and restart', async () => {
   const ctx = setupTest();
   const journal = { toolUseID: 'use-1', operation: 'kernel.answer', count: 0 };
@@ -614,40 +355,5 @@ test('it answers still running for a replay while its journalled approval runs, 
       },
     ],
     questions: ['open'],
-  });
-});
-
-test('it keeps two calls of different operations under one tool use and count as two actions across a restart', async () => {
-  const ctx = setupTest();
-
-  const steps = [
-    {
-      kind: 'act',
-      operation: 'post.write-note',
-      input: { text: 'pear' },
-      journal: { toolUseID: 'use-1', operation: 'post.write-note', count: 0 },
-    },
-    {
-      kind: 'act',
-      operation: 'post.deliver',
-      input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
-    },
-    { kind: 'settle' },
-  ] as const;
-
-  const first = await ctx.runNixie(0, { kind: 'never' }, steps);
-  const replayed = await ctx.runNixie(0, { kind: 'never' }, steps);
-
-  expect({
-    first: first.results.map((result) => result.kind),
-    replayed: replayed.results.map((result) => result.actionID),
-    actions: replayed.rows[0]?.actions.map((action) => action.operation).toSorted(),
-    requests: ctx.requests.length,
-  }).toStrictEqual({
-    first: ['done', 'sending'],
-    replayed: first.results.map((result) => result.actionID),
-    actions: ['post.deliver', 'post.write-note'],
-    requests: 1,
   });
 });

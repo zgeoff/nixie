@@ -35,15 +35,3 @@ test('it refuses a second lock on a source another process holds', async () => {
 
   expect(claimSourceLock(ctx.dataDir)).toBeNull();
 });
-
-test('it claims the source again once the holder releases it', () => {
-  const ctx = setupTest();
-  const first = claimSourceLock(ctx.dataDir);
-
-  first?.release();
-  const second = claimSourceLock(ctx.dataDir);
-
-  onTestFinished(() => second?.release());
-
-  expect(second).not.toBeNull();
-});

@@ -2,18 +2,20 @@
 // inside the write that fires the second reminder, before its commit. resume: start again once the
 // third is overdue, set a fourth, and print the state once a later pass has delivered the fourth.
 import { writeSync } from 'node:fs';
+import { systemClock } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import { startReminderHost } from './start-reminder-host.ts';
 
-const checkMs = 50;
+const checkMs = 20;
 
-// About 10 s, well inside the heavy lane's limit, so a delivery that never comes fails with its state.
-const checks = 200;
+// About 3 s, inside the heavy lane's limit, so a delivery that never comes fails with its state.
+const checks = 150;
 const [mode = '', dataPath = '', laterDueAtText = ''] = process.argv.slice(2);
 
 if (mode === 'act') {
   let laterDueAtMs = Number.POSITIVE_INFINITY;
 
-  const started = await startReminderHost(dataPath, (timers) => {
+  const started = await startReminderHost(dataPath, systemClock, (timers) => {
     const fired = timers.filter(
       (timer) => timer.key.startsWith('reminders/') && timer.state !== 'pending',
     );
@@ -33,11 +35,11 @@ if (mode === 'act') {
 
   const nowMs = Date.now();
 
-  laterDueAtMs = nowMs + 3500;
+  laterDueAtMs = nowMs + 60_000;
 
   await started.scheduleJob('Check the gutters', nowMs + 200);
   await started.setReminder('Sweep the porch', nowMs + 200);
-  await started.setReminder('Water the ferns', nowMs + 1200);
+  await started.setReminder('Water the ferns', nowMs + 500);
   await started.setReminder('Call the plumber', laterDueAtMs);
   await Bun.sleep(checkMs * checks);
 
@@ -45,15 +47,15 @@ if (mode === 'act') {
 }
 
 if (mode === 'resume') {
-  const laterDueAtMs = Number(laterDueAtText);
+  // The clock starts two seconds past the third reminder's time, as after that long down, so the
+  // restart finds it overdue.
+  const downtimeMs = Number(laterDueAtText) + 2000 - Date.now();
+  const clock: Clock = { ...systemClock, now: () => Date.now() + downtimeMs };
 
-  // Two seconds past its time, longer than a scheduler pass, so the restart finds it overdue.
-  await Bun.sleep(Math.max(0, laterDueAtMs + 2000 - Date.now()));
-
-  const started = await startReminderHost(dataPath, null);
+  const started = await startReminderHost(dataPath, clock, null);
 
   // Due after the restart's first pass, so its delivery means a later pass ran over the others.
-  await started.setReminder('Feed the cat', Date.now() + 1500);
+  await started.setReminder('Feed the cat', clock.now() + 500);
 
   let state = await started.readState();
 

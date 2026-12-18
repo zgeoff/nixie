@@ -142,4 +142,4 @@ test('it ends the process after an open that fails on a file that is not a datab
   const output = await new Response(child.stdout).text();
 
   expect({ exitCode, output }).toStrictEqual({ exitCode: 1, output: 'unreadable\n' });
-}, 15_000);
+});

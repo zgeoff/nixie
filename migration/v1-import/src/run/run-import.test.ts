@@ -397,6 +397,45 @@ test('it refuses an empty keys.db as damage', async () => {
   expect(outcome).toMatchObject({ kind: 'refused', code: 'source-damaged' });
 });
 
+test('it lets only one of two imports from one source run, refusing the other source-running', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const outcomes = await Promise.all([
+    runImport(ctx.options, [], createTestTarget()),
+    runImport(
+      { ...ctx.options, targetPath: `${ctx.options.targetPath}.second` },
+      [],
+      createTestTarget(),
+    ),
+  ]);
+
+  expect(
+    outcomes
+      .map((outcome) => (outcome.kind === 'refused' ? outcome.code : outcome.kind))
+      .toSorted(),
+  ).toStrictEqual(['imported', 'source-running']);
+});
+
+test('it lets only one of two imports into one target finish, refusing the other target-exists', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const second = await createV1Source(mkdtempSync(join(ctx.folder, 'second-')), {
+    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    withErasure: true,
+  });
+
+  const outcomes = await Promise.all([
+    runImport(ctx.options, [], createTestTarget()),
+    runImport({ ...ctx.options, ...second }, [], createTestTarget()),
+  ]);
+
+  expect(
+    outcomes
+      .map((outcome) => (outcome.kind === 'refused' ? outcome.code : outcome.kind))
+      .toSorted(),
+  ).toStrictEqual(['imported', 'target-exists']);
+});
+
 test('it leaves a folder that another process put beside the target after the checks', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
 

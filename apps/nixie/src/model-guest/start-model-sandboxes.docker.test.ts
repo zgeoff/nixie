@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-ut
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { readModelGuest } from '../test-utils/read-model-guest.ts';
 import { serveModelBroker } from './serve-model-broker.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { MODEL_GUEST_OWNER, startModelSandboxes } from './start-model-sandboxes.ts';
@@ -72,15 +73,12 @@ async function setupTest(send: SendRequest) {
     expect(failures).toStrictEqual([]);
   });
 
-  const guestEntry = Bun.fileURLToPath(import.meta.resolve('@heynixie/model-provider/guest-main'));
-
-  const built = await Bun.build({ entrypoints: [guestEntry], target: 'bun' });
-  const guestBytes = await built.outputs[0]?.arrayBuffer();
+  const guestScript = await readModelGuest();
 
   const plan = {
     sandboxes: adapter,
     image: TEST_IMAGE,
-    guestScript: new Uint8Array(guestBytes ?? new ArrayBuffer(0)),
+    guestScript,
     clock,
     idleMs: 60_000,
     onFailure: (failure: ModelSandboxFailure) => failures.push(failure),
@@ -269,7 +267,19 @@ test('it destroys a session sandbox after it idles, and gives the next request a
   });
 });
 
-test('it streams an answer whose provider stream goes quiet for longer than 10 s', async () => {
+test("it streams an answer whose provider stream goes quiet for longer than the server's default idle limit", async () => {
+  // Bun's own default is 10 s, and it cuts a quiet connection only on a tick every 4 s, so this
+  // default cuts one after 4 s, unless the broker sets its own limit
+  const serve = Bun.serve;
+
+  const serving = spyOn(Bun, 'serve').mockImplementation((options) =>
+    serve({ idleTimeout: 1, ...options }),
+  );
+
+  onTestFinished(() => {
+    serving.mockRestore();
+  });
+
   const api = buildScriptedFetch([
     buildMessagesStream({ blocks: [{ type: 'text', text: 'Beans.' }], stopReason: 'end_turn' }),
   ]);
@@ -285,7 +295,7 @@ test('it streams an answer whose provider stream goes quiet for longer than 10 s
         controller.enqueue(new TextEncoder().encode(text.slice(0, split)));
 
         // the silence itself is the case under test, so it runs on the real clock
-        await systemClock.sleep(15_000);
+        await systemClock.sleep(4500);
 
         controller.enqueue(new TextEncoder().encode(text.slice(split)));
         controller.close();
@@ -300,7 +310,7 @@ test('it streams an answer whose provider stream goes quiet for longer than 10 s
   const events = await ctx.readEvents(() => models.startGuest('session-garden'), 'Slowly?');
 
   expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'end' });
-}, 45_000);
+});
 
 test('it fails the request when the provider answers with an error, through the same route', async () => {
   const api = buildScriptedFetch([

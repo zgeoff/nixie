@@ -48,7 +48,7 @@ test('it creates a container with no network, a read-only root, no capability an
   ]);
 });
 
-test('it runs execs as root with only the powers to chown and switch user, and the writable paths, for a root profile', () => {
+test('it runs execs as root with only the powers to chown, switch user and signal, and the writable paths, for a root profile', () => {
   const argv = buildCreateArgv(
     'nixie-sandbox-orchard',
     {
@@ -83,6 +83,8 @@ test('it runs execs as root with only the powers to chown and switch user, and t
     'SETUID',
     '--cap-add',
     'SETGID',
+    '--cap-add',
+    'KILL',
     '--security-opt',
     'no-new-privileges',
     '--pids-limit',

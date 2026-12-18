@@ -1,0 +1,223 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { buildJourneyClock } from './build-journey-clock.ts';
+import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { startServedJourney } from './start-served-journey.ts';
+import type { ServedJourney } from './start-served-journey.ts';
+import { writeInstalledStore } from './write-installed-store.ts';
+import { writeJourneyModel } from './write-journey-model.ts';
+import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+
+async function setupTest() {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-code-journey-'));
+
+  const running: ServedJourney[] = [];
+
+  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
+  onTestFinished(async () => {
+    await Promise.all(running.map((served) => served.stop()));
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
+
+  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
+
+  return {
+    writeModel: (turns: readonly JourneyTurn[]) =>
+      writeJourneyModel(folder, turns, { hasCode: true }),
+    readTexts: readModelRequestTexts,
+
+    // Of the code sandboxes the model's nixie created, which the Docker adapter names after their
+    // IDs, the ones Docker still holds, stopped ones too, or only the running ones.
+    readCodeSandboxes: (model: JourneyModel, filter: 'all' | 'running') =>
+      Bun.spawnSync([
+        'docker',
+        'ps',
+        ...(filter === 'all' ? ['-a'] : []),
+        '--no-trunc',
+        '--format',
+        '{{.ID}} {{.Names}}',
+      ])
+        .stdout.toString()
+        .split('\n')
+        .filter((line) => {
+          const name = line.split(' ')[1] ?? '';
+
+          return model.codeSandboxIDs.some((id) => name === `nixie-sandbox-${id}`);
+        })
+        .map((line) => line.split(' ')[0]),
+    start: async (port: number, model: JourneyModel) => {
+      const served = await startServedJourney(store, port, { clock, model });
+
+      running.push(served);
+
+      return served;
+    },
+  };
+}
+
+test("it runs the model's code in a code sandbox and shows you the file it sends, which you can read, and the send wakes no model turn", async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: String.raw`mkdir -p out && printf "row,seeds\n1,beans\n" > out/plan.csv`,
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'code_send_file',
+          input: {
+            file: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            caption: 'The sowing plan',
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the plan.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(0, model);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'Make me a sowing plan file.' });
+
+  const shown = await waitFor(async () => {
+    const read = await you.act('conversation.read', {});
+
+    const messages = read.kind === 'done' ? read.value : [];
+
+    expect(
+      messages.map((message) => (message.state === 'present' ? message.text : null)),
+    ).toContain('I sent you the plan.');
+
+    return messages;
+  });
+
+  const sent = shown.find((message) => message.state === 'present' && message.file !== undefined);
+
+  invariant(sent?.state === 'present' && sent.file !== undefined, 'the conversation shows no file');
+
+  const opened = await you.act('code.read-file', { file: sent.file.file });
+  const open = await you.act('kernel.questions', { state: 'open' });
+
+  expect({
+    requests: model.requests.length,
+    hasCodeRun: (model.requests[0] ?? '').includes('"name":"code_run"'),
+    ran: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
+    sent: {
+      author: sent.author,
+      text: sent.text,
+      name: sent.file.name,
+      mediaType: sent.file.mediaType,
+    },
+    opened: opened.kind === 'done' ? atob(opened.value.content) : opened.kind,
+    open: open.kind === 'done' ? open.value : open.kind,
+  }).toStrictEqual({
+    requests: 3,
+    hasCodeRun: true,
+    ran: [expect.stringMatching(/^\{"kind":"ran","run":"\w+","exitCode":0,/u)],
+    sent: {
+      author: { kind: 'sender', sender: 'code' },
+      text: 'The sowing plan',
+      name: 'plan.csv',
+      mediaType: 'text/csv',
+    },
+    opened: 'row,seeds\n1,beans\n',
+    open: [],
+  });
+});
+
+test('it runs code the model started once, ends it at a clean stop, removes its sandbox at the next start, and tells the model once that the run was cut off', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'sleep 3; echo watered' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The run was cut off.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const first = await ctx.start(0, model);
+  const laptop = await first.enrol('Laptop');
+
+  await first.client(laptop.token).act('conversation.post', { text: 'Run the watering job.' });
+
+  await waitFor(() => {
+    const [running] = ctx.readCodeSandboxes(model, 'running');
+
+    invariant(running !== undefined, 'no code sandbox runs yet');
+
+    expect(Bun.spawnSync(['docker', 'top', running]).stdout.toString()).toContain('sleep 3');
+  });
+
+  await first.stop();
+
+  const runningAfterStop = ctx.readCodeSandboxes(model, 'running');
+
+  const second = await ctx.start(first.port, model);
+
+  const texts = await waitFor(async () => {
+    const read = await second.client(laptop.token).act('conversation.read', {});
+
+    const shown =
+      read.kind === 'done'
+        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+        : [];
+
+    expect(shown.at(-1)).toBe('The run was cut off.');
+
+    return shown;
+  });
+
+  expect({
+    runningAfterStop,
+    sandboxesCreated: model.codeSandboxIDs.length,
+    afterRestart: ctx.readCodeSandboxes(model, 'all'),
+    requests: model.requests.length,
+    result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
+    texts,
+  }).toStrictEqual({
+    runningAfterStop: [],
+    sandboxesCreated: 1,
+    afterRestart: [],
+    requests: 2,
+    result: [
+      'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
+    ],
+    texts: ['Run the watering job.', 'The run was cut off.'],
+  });
+});

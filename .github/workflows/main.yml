@@ -33,7 +33,7 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
 
-  # the tests that spawn a process, run Docker or drive a browser
+  # the tests that need a process of their own, and the journeys over a whole nixie
   test-heavy:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-heavy'] }}
@@ -58,6 +58,58 @@ jobs:
 
       - name: Heavy tests
         run: bun run test:heavy
+
+  # the tests of what only a real container proves: its isolation, its limits and its clean-up
+  test-docker:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-docker'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Pull the image the tests run their containers from
+        run: bun run --silent ci:test-docker:pull-image
+
+      - name: Docker tests
+        run: bun run test:docker
+
+  test-browser:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-browser'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Browser tests
+        run: bun run test:browser
 
   # The nixie image, built once and pushed by digest to the job's own registry, then sized, installed,
   # restarted and refused a wrong key against throwaway data. Nothing leaves the runner.
@@ -133,6 +185,9 @@ jobs:
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: docker pull "$NIXIE_CODE_IMAGE"
+
+      - name: Pull the image the other Docker tests run their containers from
+        run: bun run --silent ci:test-docker:pull-image
 
       - name: Run the code runs' Docker tests on the code image
         env:
