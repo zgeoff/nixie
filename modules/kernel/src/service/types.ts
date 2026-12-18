@@ -1,0 +1,66 @@
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { useKey } from '../feature-kit/use-key.ts';
+import type { UntypedCapability } from '../host/types.ts';
+import type { Worker } from '../host/workers/types.ts';
+import type { AnyFeature, AnyScope, Clock, KitBinding, ReadTx, Scope, WriteTx } from '../types.ts';
+
+// ---------------------------------------------------------------------------------------------
+// Services: core packages a distribution turns on, which a feature uses through a helper the
+// service exports. The kernel knows a use only by its service key.
+
+// The using feature's own scope, so a service runs the feature's code as that feature.
+export interface UseBinding<S extends Scope = AnyScope> {
+  readonly feature: string;
+  readonly runPort: KitBinding<S>['runPort'];
+  readonly enterRead: KitBinding<S>['enterRead'];
+}
+
+export interface ServiceUse<Key extends string = string, S extends Scope = AnyScope> {
+  readonly service: Key;
+
+  // Returns the release, which the host calls when it stops.
+  readonly [useKey]: { readonly bind: (binding: UseBinding<S>) => () => void };
+}
+
+export interface InstalledUse {
+  readonly feature: string;
+  readonly use: ServiceUse;
+}
+
+export interface RunningService {
+  // Workers the service could not name before it knew its uses, such as one for each runner. They run
+  // as the service's owner, under its name.
+  readonly workers?: readonly Worker<AnyScope>[];
+
+  // Gets the host's stop timeout, and returns each step that failed, for the stop report.
+  readonly stop?: (timeoutMs: number) => Promise<readonly string[]>;
+}
+
+export interface ServiceContext {
+  // Short transactions of the service's own, as its owner, for work that no action or worker makes,
+  // such as noting a sandbox before the runtime makes it. Needs an owner.
+  readonly read: <T>(work: (tx: ReadTx<AnyScope>) => Promise<T>) => Promise<T>;
+  readonly write: <T>(work: (tx: WriteTx<AnyScope>) => Promise<T>) => Promise<T>;
+  readonly clock: Clock;
+
+  // A capability for an installed actor, made when work starts, never in the service's start.
+  readonly capability: (
+    actorID: string,
+    reach: readonly string[],
+    cause: readonly SubjectRef[],
+  ) => UntypedCapability;
+}
+
+export interface Service<Key extends string = string> {
+  readonly key: Key;
+
+  // The service's own tables, events, projections and workers, built with defineFeature under the
+  // service's key and with no operations. The kernel installs it as an owner, as it does a feature.
+  readonly owner?: AnyFeature;
+
+  // Why the service refuses these uses, or null. Runs before anything migrates.
+  readonly check?: (uses: readonly InstalledUse[]) => string | null;
+
+  // Runs once at start, after every use is bound and before any worker runs.
+  readonly start: (uses: readonly InstalledUse[], context: ServiceContext) => RunningService;
+}

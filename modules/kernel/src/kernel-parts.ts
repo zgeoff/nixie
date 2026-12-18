@@ -300,9 +300,6 @@ export interface Actions {
     input: unknown,
   ) => Promise<EditedCheck | null>;
 
-  // What the action would use, judged from the store as it stands.
-  readonly readUses: (ktx: KernelReadTx, actionID: ActionID) => Promise<readonly SubjectRef[]>;
-
   // What the user changed on the card before approving; empty when nothing was.
   readonly readEdits: (ktx: KernelReadTx, actionID: ActionID) => Promise<readonly Edit[]>;
   readonly readResult: (
@@ -339,6 +336,9 @@ export interface QuestionDraft {
   readonly choices: readonly ChoiceSpec<string>[];
   readonly description: Question['description'];
   readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
+
+  // The subjects the held action uses, as its impact named them.
+  readonly uses?: readonly SubjectRef[];
 }
 
 interface ClaimRequest {

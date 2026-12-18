@@ -15,9 +15,15 @@ async function setupTest() {
 
   const plant = kit.operation({
     description: 'Plants seeds in a bed.',
-    input: z.object({ seeds: z.string() }),
+    input: z.object({ seeds: z.string(), bedID: z.string().optional() }),
     output: z.object({ seeds: z.string() }),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    impact: (input) => ({
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      ...(input.bedID === undefined ? {} : { uses: [{ type: 'garden.bed', id: input.bedID }] }),
+    }),
     describe: (input) => ({ sentence: `Plant ${input.seeds}.`, fields: [] }),
     apply: (_tx, input) => Promise.resolve(done({ seeds: input.seeds })),
   });
@@ -65,6 +71,8 @@ async function setupTest() {
       testHost
         .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
         .act('garden.plant', { seeds: 'carrots' }),
+    askToPlantIn: (bedID: string) =>
+      testHost.capability().act('garden.plant', { seeds: 'carrots', bedID }),
     forgetBed: (bedID: string) =>
       testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
     readOpenQuestionIDs: async () => {
@@ -102,6 +110,17 @@ test('#readOpenQuestionCount counts the open questions of actions whose cause na
   const count = await ctx.countFor(north.id);
 
   expect(count).toBe(2);
+});
+
+test('#readOpenQuestionCount counts the open question of an action that uses the subject', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.digBed();
+
+  await ctx.askToPlantIn(north.id);
+
+  const count = await ctx.countFor(north.id);
+
+  expect(count).toBe(1);
 });
 
 test('#readOpenQuestionCount leaves out a question that is no longer open', async () => {

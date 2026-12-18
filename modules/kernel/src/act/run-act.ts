@@ -123,7 +123,10 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   }
 
   if (judged.ruling.kind !== 'allow') {
-    return writeActionOrStop(deps, { ...action, before: { ...judged, prepared: null } });
+    return writeActionOrStop(deps, {
+      ...action,
+      before: { kind: 'ruled', ruling: judged.ruling, uses: judged.impact.uses, prepared: null },
+    });
   }
 
   const claimed =
@@ -151,7 +154,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   const result = await writeActionOrStop(deps, {
     ...action,
     claimed,
-    before: { kind: 'ruled', ruling: judged.ruling, prepared },
+    before: { kind: 'ruled', ruling: judged.ruling, uses: judged.impact.uses, prepared },
   });
 
   return readOutcomeOnce(deps, result, pickWaitMs(request, installed), signal);

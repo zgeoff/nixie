@@ -20,7 +20,9 @@ import type {
   StartMode,
   StartResult,
 } from '../types.ts';
-import { bindKits, bindUses } from './bind-kits.ts';
+import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
+import { buildFeatureReadTx } from './build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import { pickCoreSubjectsIssue } from './collect-cause-types.ts';
 import { collectFeatures } from './collect-features.ts';
 import { collectServices } from './collect-services.ts';
@@ -222,6 +224,14 @@ async function runStart<const Features extends readonly AnyFeature[]>(
   const running = (plan.services ?? []).map((service) => ({
     name: service.key,
     running: service.start(uses.get(service.key) ?? [], {
+      read: (work) =>
+        opened.context.store.withReadTransaction((tx) =>
+          work(buildFeatureReadTx(tx, buildPortScope(service.key, bindingDeps))),
+        ),
+      write: (work) =>
+        opened.context.store.withWriteTransaction((tx) =>
+          work(buildFeatureWriteTx(tx, buildPortScope(service.key, bindingDeps))),
+        ),
       clock: plan.clock,
       capability: (actorID, reach, cause) => {
         invariant(host.created !== null, 'a service made a capability before the host started');

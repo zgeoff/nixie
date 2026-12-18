@@ -63,6 +63,7 @@ async function writeQuestionEvent(
           deadline_ms: clear.deadlineMs,
           later_until_ms: null,
           later_event_id: null,
+          uses: clear.uses === undefined ? null : JSON.stringify(clear.uses),
         })
         .onConflict((conflict) => conflict.column('question_id').doNothing())
         .execute();

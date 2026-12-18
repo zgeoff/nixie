@@ -32,6 +32,7 @@ const takesEdits = z.boolean().exactOptional();
 export const QUESTION_SCHEMAS = {
   actionID: z.custom<ActionID>(isNonEmptyString),
   questionID: z.custom<QuestionID>(isNonEmptyString),
+  uses: z.array(subjectRef),
   sendID,
 
   // The part of a reason that holds only IDs, versions and counts, kept in the clear so it outlives
@@ -67,6 +68,7 @@ export const QUESTION_SCHEMAS = {
 
     // The operation's own deadline, which the expiry may come before.
     deadlineMs: z.number().nullable().default(null),
+    uses: z.array(subjectRef).exactOptional(),
   }),
   laterClear: z.object({
     untilMs: z.number(),

@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ChoiceSpec, Ruling } from '../types.ts';
+import type { ActionID, ChoiceSpec, Impact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import type { ActDeps } from './types.ts';
 import { writeDescribed } from './write-described.ts';
@@ -12,6 +12,9 @@ export interface RulingOutcome {
   readonly installed: InstalledOperation;
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
+
+  // The subjects the action's impact says it uses.
+  readonly uses: Impact['uses'];
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
@@ -73,6 +76,7 @@ async function writeQuestion(
     choices: pickAskChoices(drawn.description),
     description: drawn.description,
     expiry: { operationAtMs: drawn.expiresAtMs, policyAtMs: ruling.expiresAtMs ?? null },
+    ...(outcome.uses === undefined ? {} : { uses: outcome.uses }),
   });
 
   // What the card shows came from what its drawing read, so those subjects are its sources.

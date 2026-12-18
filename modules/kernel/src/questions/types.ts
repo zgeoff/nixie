@@ -25,6 +25,9 @@ export interface QuestionsTables {
     deadline_ms: number | null;
     later_until_ms: number | null;
     later_event_id: string | null;
+
+    // The subjects the held action uses, as JSON, or null when it named none.
+    uses: string | null;
   };
 }
 

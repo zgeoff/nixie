@@ -28,7 +28,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                | `./import`, `./test-utils`     |
 | `modules/kernel`            | core         | runs operations under the owner's policy: actions, questions, sends, the journal and the feature kit                                 | `./test-utils`                 |
 | `modules/scheduling`        | core         | timers that call a feature back when they come due                                                                                   |                                |
-| `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                                         |                                |
+| `modules/search`            | core         | keyword and vector search over declared event kinds, held in memory and fed by the event log                                         | `./test-utils`                 |
 | `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set                             |                                |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change                 |                                |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                   | `./test-utils`                 |
@@ -45,6 +45,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                             | `./import`                     |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                           |                                |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                             |                                |
+| `modules/sandboxes`         | feature      | sandboxes that features open, kept or used once, and the clean-up of what nobody holds                                               | `./test-utils`                 |
 | `modules/skills`            | feature      | the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers                             | `./import`                     |
 | `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                                       | `./test-utils`                 |
 | `modules/time`              | feature      | the time tool                                                                                                                        |                                |
