@@ -12,7 +12,6 @@ const ignoredIdentifiers = [
   'MemoryProjection',
   'MemoryReplay',
   'timeMs',
-  'timeZone',
 ];
 
 const exceptions = [
@@ -35,6 +34,16 @@ const exceptions = [
     where: 'modules/kernel/src/types.ts',
     names: ['time'],
     reason: 'a time is one kind of answer a question can ask for',
+  },
+  {
+    where: 'modules/scheduling/src/zone/build-zone-parts.ts',
+    names: ['time'],
+    reason: 'Intl names its option timeZone',
+  },
+  {
+    where: 'modules/scheduling/src/zone/is-time-zone.ts',
+    names: ['time'],
+    reason: 'Intl names its option timeZone',
   },
 ];
 
