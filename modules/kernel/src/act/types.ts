@@ -11,7 +11,7 @@ export interface ActRequest {
   readonly inspection: boolean;
   readonly presence: Presence | null;
   readonly journal: JournalKey | null;
-  readonly waitForOutcomeMs: number;
+  readonly waitForOutcomeMs: number | null;
   readonly signal: AbortSignal | null;
 }
 

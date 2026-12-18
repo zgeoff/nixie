@@ -170,14 +170,16 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly kind: 'sending';
       readonly actionID: ActionID;
       readonly sendID: SendID;
-      readonly value: Output;
+
+      // Left out when the send's answer is the value.
+      readonly value?: Output;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
     }
   | {
       readonly kind: 'sent';
       readonly actionID: ActionID;
-      readonly value: Output;
+      readonly value?: Output;
       readonly outcome: Outcome<Sent>;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;

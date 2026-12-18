@@ -42,5 +42,5 @@ export type ResultOf<Name extends OperationName> =
   | Exclude<WireActionResult, { kind: Typed }>
   | (Extract<WireActionResult, { kind: 'done' }> & { readonly value: OutputOf<Name> })
   | (Extract<WireActionResult, { kind: 'refused' }> & { readonly refusal: RefusalOf<Name> })
-  | (Extract<WireActionResult, { kind: 'sending' }> & { readonly value: OutputOf<Name> })
-  | (Extract<WireActionResult, { kind: 'sent' }> & { readonly value: OutputOf<Name> });
+  | (Extract<WireActionResult, { kind: 'sending' }> & { readonly value?: OutputOf<Name> })
+  | (Extract<WireActionResult, { kind: 'sent' }> & { readonly value?: OutputOf<Name> });

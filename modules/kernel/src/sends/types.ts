@@ -93,6 +93,7 @@ export type OutcomeListener = (outcome: Outcome<unknown>) => void;
 export interface OutcomeWaiters {
   readonly add: (sendID: string, listener: OutcomeListener) => () => void;
   readonly resolve: (sendID: string, outcome: Outcome<unknown>) => void;
+  readonly has: (sendID: string) => boolean;
 }
 
 export interface SendsDeps {

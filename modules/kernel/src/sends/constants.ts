@@ -23,6 +23,10 @@ export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
 ];
 
 export const maxRunningSends = 8;
+
+// How long a late notice waits for a caller that was still waiting when its send ended. A caller
+// that died or gave up in between hears it then.
+export const callerGraceMs = 5000;
 export const failedWorkBackoffMs = 30_000;
 
 // The worker wakes on every commit that makes a send due; this bounds a lost wake.

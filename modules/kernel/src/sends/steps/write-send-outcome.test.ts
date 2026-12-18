@@ -302,10 +302,10 @@ test('it records a send that fails after a forget erased its action, with none o
     settled: {
       kind: 'present',
       payload: {
-        result: { kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } },
+        result: { kind: 'sent', actionID, outcome: { kind: 'failed', reason } },
       },
     },
-    notices: [{ kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } }],
+    notices: [{ kind: 'sent', actionID, outcome: { kind: 'failed', reason } }],
   });
 });
 
@@ -332,7 +332,7 @@ test('it records a send that lands after a forget erased its action, without the
     outcomes: [{ kind: 'present', payload: { sent: null } }],
     settled: {
       kind: 'present',
-      payload: { result: { kind: 'sent', actionID, value: null, outcome } },
+      payload: { result: { kind: 'sent', actionID, outcome } },
     },
   });
 });

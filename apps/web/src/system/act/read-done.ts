@@ -31,10 +31,12 @@ export function pickActionEnding<Name extends OperationName>(
   result: ResultOf<Name>,
 ): ActionEnding<OutputOf<Name>> {
   return match<ResultOf<Name>, ActionEnding<OutputOf<Name>>>(result)
-    .with({ kind: P.union('done', 'sending', 'sent') }, (ran) => ({
-      kind: 'ran',
-      value: ran.value,
-    }))
+    .with({ kind: 'done' }, (ran) => ({ kind: 'ran', value: ran.value }))
+    .with({ kind: P.union('sending', 'sent') }, (sent) =>
+      sent.value === undefined
+        ? { kind: 'unfinished', result: sent }
+        : { kind: 'ran', value: sent.value },
+    )
     .with({ kind: 'stopped', hasBegun: false }, () => ({ kind: 'stopped' }))
     .with({ kind: 'stopped' }, () => ({
       kind: 'unfinished',

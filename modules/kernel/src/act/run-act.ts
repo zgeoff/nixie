@@ -5,7 +5,7 @@ import { isRoutine } from './is-routine.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { pickJournalRefusal } from './pick-journal-refusal.ts';
-import { pickResultTrace } from './pick-result-trace.ts';
+import { readActionResult } from './read-action-result.ts';
 import { readJournalReplay } from './read-journal-replay.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { runOutside } from './run-outside.ts';
@@ -120,7 +120,9 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     before: { kind: 'ruled', ruling: judged.ruling, prepared },
   });
 
-  return readOutcomeOnce(deps, result, request.waitForOutcomeMs, signal);
+  const waitMs = request.waitForOutcomeMs ?? installed.operation.send?.waitMs ?? 0;
+
+  return readOutcomeOnce(deps, result, waitMs, signal);
 }
 
 async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<ActionResult> {
@@ -187,11 +189,13 @@ async function readOutcomeOnce(
     return result;
   }
 
-  return {
-    kind: 'sent',
-    actionID: result.actionID,
-    value: result.value,
-    outcome,
-    ...pickResultTrace(result),
-  };
+  // The caller has the result, so its thread needs no notice of it. A commit that fails leaves the
+  // notice, and the thread hears the result twice at worst.
+  return deps.context
+    .write(async (ktx) => {
+      await deps.parts().notices.take(ktx, result.actionID);
+
+      return readActionResult(deps, ktx, result.actionID);
+    })
+    .catch(() => result);
 }

@@ -1,10 +1,19 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { checkApplied } from '../../act/apply-action.ts';
+import { collectSources, collectTouched } from '../../act/collect-sources.ts';
+import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
-import type { KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, FinalOutcome, Outcome } from '../../types.ts';
+import type {
+  ActionView,
+  InstalledOperation,
+  KernelWriteTx,
+  TouchedSubjects,
+} from '../../kernel-parts.ts';
+import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
+import { callerGraceMs } from '../constants.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
@@ -27,15 +36,27 @@ export async function writeSendOutcome(
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
 
+  let ended: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
+
   if (installed !== undefined && send !== undefined) {
     const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
 
     if (intent.kind === 'present') {
-      await send.record(
-        deps.parts().actions.featureWriteTx(ktx, installed.feature),
+      const touched: TouchedSubjects = { reads: [], writes: [] };
+
+      const recorded = await send.record(
+        deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
         intent.value,
         kept,
       );
+
+      // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
+      const hasAnswer = recorded !== undefined && kept.kind === 'done' && !isForgotten;
+
+      ended = {
+        touched: isForgotten ? ended.touched : touched,
+        answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
+      };
     }
   }
 
@@ -50,10 +71,19 @@ export async function writeSendOutcome(
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
     },
-    payload: pickOutcomePayload(kept),
+    payload: ended.answer === null ? pickOutcomePayload(kept) : {},
   });
 
-  await writeSendResult(ktx, deps, row, kept);
+  await writeSendResult(ktx, deps, row, kept, ended);
+}
+
+// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
+interface SendEnd {
+  readonly touched: TouchedSubjects;
+  readonly answer: {
+    readonly installed: InstalledOperation;
+    readonly applied: Applied<unknown, unknown>;
+  } | null;
 }
 
 // Settles the action as sent with this outcome, queues its late notice and wakes any waiter.
@@ -62,26 +92,74 @@ export async function writeSendResult(
   deps: SendsDeps,
   row: SendRow,
   outcome: Outcome<unknown>,
+  ended: SendEnd = { answer: null, touched: { reads: [], writes: [] } },
 ): Promise<void> {
   const actions = deps.parts().actions;
   const actionID = toTagged<ActionID>(row.action_id);
 
   const action = await actions.readAction(ktx, actionID);
-  const sending = await actions.readResult(ktx, actionID);
+  const current = await actions.readResult(ktx, actionID);
+  const trace = pickResultTrace(current);
 
-  await actions.settle(ktx, actionID, {
-    kind: 'sent',
-    actionID,
-    value: action?.value ?? null,
-    outcome,
-    ...pickResultTrace(sending),
-  });
+  const touched = {
+    reads: [...(trace.sources ?? []), ...ended.touched.reads],
+    writes: ended.touched.writes,
+  };
 
-  await deps.parts().notices.notifyLate(ktx, actionID);
+  const sources = collectTouched(touched);
+
+  const result =
+    ended.answer === null
+      ? ({
+          kind: 'sent',
+          actionID,
+          outcome,
+          ...('value' in current ? { value: current.value } : {}),
+          ...trace,
+          ...(sources.length === 0 ? {} : { sources }),
+        } as const)
+      : buildAnsweredResult(actionID, ended.answer, action?.input, touched);
+
+  await actions.settle(ktx, actionID, result, ended.touched.reads);
+
+  // A caller that waits in this process takes the result itself, and the notice with it.
+  await deps
+    .parts()
+    .notices.notifyLate(ktx, actionID, deps.waiters.has(row.send_id) ? callerGraceMs : undefined);
 
   ktx.afterCommit(() => {
     deps.waiters.resolve(row.send_id, outcome);
   });
+}
+
+function buildAnsweredResult(
+  actionID: ActionID,
+  answer: NonNullable<SendEnd['answer']>,
+  input: ActionView['input'] | undefined,
+  touched: TouchedSubjects,
+): ActionResult {
+  const operation = answer.installed.operation;
+
+  return match<Applied<unknown, unknown>, ActionResult>(answer.applied)
+    .with({ kind: 'done' }, (done) => {
+      const isPrivate =
+        input?.kind === 'present' && operation.isPrivate?.(input.value, done.value) === true;
+
+      return {
+        kind: 'done',
+        actionID,
+        value: done.value,
+        sources: collectSources(operation, done.value, touched),
+        ...(isPrivate ? { isPrivate: true as const } : {}),
+      };
+    })
+    .with({ kind: 'refused' }, (refused) => ({
+      kind: 'refused',
+      actionID,
+      refusal: refused.refusal,
+      ...pickRefusalSentence(answer.installed, refused.refusal),
+    }))
+    .exhaustive();
 }
 
 // The reason a failed send gives once a forget has erased its action.

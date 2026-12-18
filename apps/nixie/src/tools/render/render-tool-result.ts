@@ -63,7 +63,10 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     }))
     .with({ kind: 'sending' }, (sending) => ({
       isError: false,
-      text: `${renderValue(sending.value, view)}\nIt is still being sent. You hear how it went when it ends.`,
+      text:
+        sending.value === undefined
+          ? 'No answer yet. You get it in a message when it comes, so do not make this call again.'
+          : `${renderValue(sending.value, view)}\nIt is still being sent. You hear how it went when it ends.`,
     }))
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({

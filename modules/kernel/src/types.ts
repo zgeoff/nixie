@@ -105,6 +105,13 @@ export type Applied<Output, Refusal> =
   | { readonly kind: 'done'; readonly value: Output }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
+// What tx.send returns. An apply that returns it says the send's answer is the result, so its caller
+// gets no value until the service answers.
+export interface Sending {
+  readonly kind: 'sending';
+  readonly sendID: SendID;
+}
+
 export type ActionID = string & { readonly __action: true };
 
 export type SendID = string & { readonly __send: true };
@@ -232,7 +239,7 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     // feature can order a change made while the action waited, even within one millisecond.
     readonly startedSeq: number;
   };
-  readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => SendID;
+  readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => Sending;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -265,14 +272,25 @@ export type ProbeResult<Sent> =
   | { readonly kind: 'missing' }
   | { readonly kind: 'unknown' };
 
-export interface Send<S extends Scope, Intent, Sent> {
+export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal = unknown> {
   // The kernel stores the parsed intent and parses it again before each attempt, so the schema
   // must not transform the intent.
   readonly intent: z.ZodType<Intent>;
   readonly attempt: (intent: Intent, context: AttemptContext<S>) => Promise<Sent>;
   readonly probe?: (intent: Intent, context: AttemptContext<S>) => Promise<ProbeResult<Sent>>;
   readonly retry: RetryRule;
-  readonly record: (tx: WriteTx<S>, intent: Intent, outcome: FinalOutcome<Sent>) => Promise<void>;
+
+  // How long a caller waits for the answer before it hears that the answer comes later. Left out, a
+  // caller doesn't wait unless it asks to.
+  readonly waitMs?: number;
+
+  // Writes what came of the send, in the transaction that ends it. For a send that was done, what it
+  // returns becomes the action's result, held to the operation's output and refusal schemas.
+  readonly record: (
+    tx: WriteTx<S>,
+    intent: Intent,
+    outcome: FinalOutcome<Sent>,
+  ) => Promise<Applied<Output, Refusal> | void>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -313,8 +331,8 @@ interface OperationFields<
     tx: ApplyTx<S, Intent>,
     input: Input,
     prepared: Prepared,
-  ) => Awaitable<Applied<Output, Refusal>>;
-  readonly send?: Send<S, Intent, Sent>;
+  ) => Awaitable<Applied<Output, Refusal> | Sending>;
+  readonly send?: Send<S, Intent, Sent, Output, Refusal>;
 
   // The subjects a result derives from, which a forget of any of them follows. Each must be one the
   // action read or wrote; by default it is all of them.

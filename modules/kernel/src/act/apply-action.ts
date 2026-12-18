@@ -4,6 +4,8 @@ import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact } from '../types.ts';
 import { buildTextDigest } from './build-text-digest.ts';
+import { collectSources, collectTouched } from './collect-sources.ts';
+import type { Touched } from './collect-sources.ts';
 import { describeError } from './describe-error.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
@@ -80,7 +82,7 @@ export async function applyAction(
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
   const intents: unknown[] = [];
-  let applied: Done;
+  let applied: Done | Waiting;
 
   markWaitStage(request.marks, 'apply');
 
@@ -143,12 +145,13 @@ export async function applyAction(
 
   const [sendID] = await sends.flush(ktx, request.actionID);
 
-  const traced = { sources: applied.sources, ...applied.privacy };
+  const value = applied.kind === 'waiting' ? {} : { value: applied.value, ...applied.privacy };
+  const common = { actionID: request.actionID, sources: applied.sources, ...value };
 
   const result: SettledResult =
     sendID === undefined
-      ? { kind: 'done', actionID: request.actionID, value: applied.value, ...traced }
-      : { kind: 'sending', actionID: request.actionID, sendID, value: applied.value, ...traced };
+      ? { kind: 'done', value: null, ...common }
+      : { kind: 'sending', sendID, ...common };
 
   const digest = (text: string) =>
     buildTextDigest(deps.env.fingerprint, request.installed.feature, text);
@@ -161,12 +164,13 @@ export async function applyAction(
   });
 }
 
-interface Touched {
-  readonly reads: readonly SubjectRef[];
-  readonly writes: readonly SubjectRef[];
+// An apply that returned its send. Its value, and whether that is private, come with the answer.
+interface Waiting {
+  readonly kind: 'waiting';
+  readonly sources: readonly SubjectRef[];
 }
 
-type Outcome = Done | { readonly kind: 'refused'; readonly refusal: unknown };
+type Outcome = Done | Waiting | { readonly kind: 'refused'; readonly refusal: unknown };
 
 async function runApply(
   tx: ApplyTx<AnyScope, unknown>,
@@ -181,6 +185,10 @@ async function runApply(
   }
 
   const returned = await operation.apply(tx, request.value, request.prepared);
+
+  if (returned.kind === 'sending') {
+    return { kind: 'waiting', sources: collectTouched(touched) };
+  }
 
   const applied = checkApplied(installed, returned);
 
@@ -228,34 +236,6 @@ export function checkApplied(
   }
 
   return { kind: 'refused', refusal: refusal.data };
-}
-
-// A source must be a subject the action read or appended to, so a forget can follow it back.
-function collectSources(
-  operation: InstalledOperation['operation'],
-  output: unknown,
-  touched: Touched,
-): readonly SubjectRef[] {
-  const seen = new Map<string, SubjectRef>();
-
-  for (const subject of [...touched.reads, ...touched.writes]) {
-    seen.set(`${subject.type}/${subject.id}`, { type: subject.type, id: subject.id });
-  }
-
-  const all = [...seen.values()];
-
-  if (operation.sources === undefined) {
-    return all;
-  }
-
-  const named = operation.sources(output, all);
-  const stray = named.find((subject) => !seen.has(`${subject.type}/${subject.id}`));
-
-  if (stray !== undefined) {
-    throw new Error(`a source the action neither read nor wrote: ${stray.type} ${stray.id}`);
-  }
-
-  return named.map((subject) => ({ type: subject.type, id: subject.id }));
 }
 
 interface ApplyScope {
@@ -309,11 +289,13 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
 
       scope.intents.push(intent);
 
-      return deps.parts().sends.collect(scope.ktx, {
+      const sendID = deps.parts().sends.collect(scope.ktx, {
         actionID: request.actionID,
         operation: installed.name,
         intent,
       });
+
+      return { kind: 'sending', sendID };
     },
   };
 }

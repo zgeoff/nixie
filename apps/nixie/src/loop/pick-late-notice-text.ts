@@ -20,7 +20,6 @@ export function pickLateNoticeText(
 
   return match(resultKind)
     .returnType<LateNoticeText>()
-    .with('done', () => text(`${call} was approved, and it ran.`))
     .with('sending', () =>
       text(`${call} was approved. It is still being sent. You hear how it went when it ends.`),
     )
@@ -44,7 +43,9 @@ export function pickLateNoticeText(
       kind: 'wait',
       reason: 'the action has not settled yet',
     }))
-    .with('sent', 'refused', 'unreachable', 'revoked', 'diverged', () => ({ kind: 'result' }))
+    .with('done', 'sent', 'refused', 'unreachable', 'revoked', 'diverged', () => ({
+      kind: 'result',
+    }))
     .exhaustive();
 }
 

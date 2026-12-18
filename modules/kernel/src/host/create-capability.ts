@@ -79,7 +79,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       inspection: grant.inspection,
       presence,
       journal: options.journal ?? null,
-      waitForOutcomeMs: options.waitForOutcomeMs ?? 0,
+      waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
   };

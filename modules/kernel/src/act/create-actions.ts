@@ -83,7 +83,7 @@ export function createActions(deps: ActDeps): KernelActions {
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
-    featureWriteTx: (ktx, feature) =>
+    featureWriteTx: (ktx, feature, touched) =>
       buildFeatureWriteTx(
         ktx.tx,
         buildTxScope(
@@ -92,8 +92,8 @@ export function createActions(deps: ActDeps): KernelActions {
             feature,
             actorID: `system/${feature}`,
             nowMs: ktx.nowMs,
-            reads: null,
-            writes: null,
+            reads: touched?.reads ?? null,
+            writes: touched?.writes ?? null,
           },
         ),
       ),
@@ -112,7 +112,7 @@ export function createActions(deps: ActDeps): KernelActions {
         ),
       ),
     forget: (ktx, request) => writeForget(deps, ktx, request),
-    settle: async (ktx, actionID, result) => {
+    settle: async (ktx, actionID, result, reads) => {
       invariant(
         result.kind !== 'invalid' &&
           result.kind !== 'unreachable' &&
@@ -121,7 +121,7 @@ export function createActions(deps: ActDeps): KernelActions {
         `a ${result.kind} result is never recorded`,
       );
 
-      await writeSettled(ktx, actionID, result, []);
+      await writeSettled(ktx, actionID, result, reads ?? []);
     },
   };
 }
