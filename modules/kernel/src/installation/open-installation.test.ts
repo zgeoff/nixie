@@ -6,6 +6,7 @@ import { startHost } from '../host/start-host.ts';
 import { KERNEL_OPERATION_NAMES } from '../kernel-ops/build-kernel-operations.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import type { AnyFeature } from '../types.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
@@ -29,10 +30,12 @@ async function setupTest() {
     startOrchard: async (
       installation: OpenedInstallation<string>,
       rows: readonly string[] = [...KERNEL_OPERATION_NAMES, 'orchard.plant', 'orchard.post'],
+      connected?: () => readonly AnyFeature[],
     ) => {
       const started = await startHost(installation, {
         features: [buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false })],
         capabilities: { rows },
+        ...(connected === undefined ? {} : { connected }),
         policy: allowAll,
         outbox: () => Promise.resolve({ kind: 'delivered' }),
       });
@@ -223,5 +226,27 @@ test('it refuses to start, and changes nothing, when the table lacks an installe
     whileRefused: 0,
     fixed: 'started',
     copies: 1,
+  });
+});
+
+test('it refuses to start when features may connect and the table gives them to nobody', async () => {
+  const ctx = await setupTest();
+
+  const installed = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    mode: 'install',
+  });
+
+  if (installed.kind !== 'opened') {
+    throw new Error(installed.detail);
+  }
+
+  const started = await ctx.startOrchard(installed, undefined, () => []);
+
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    reason: 'capabilities',
+    detail: 'the capabilities table has no row for connected.*',
   });
 });

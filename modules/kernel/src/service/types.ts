@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { MemoryProjection } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
-import type { GrantCapability, ShortIDs } from '../host/types.ts';
+import type { GrantCapability, Listing, ShortIDs } from '../host/types.ts';
 import type { Worker } from '../host/workers/types.ts';
 import type {
   ActionOrigin,
@@ -80,6 +80,9 @@ export interface ServiceContext {
 
   // A capability for an installed actor, made when work starts, never in the service's start.
   readonly capability: GrantCapability;
+
+  // An operation as a model has it, to word what became of it, or null for one that has gone.
+  readonly findOperation: (name: string) => Listing | null;
 }
 
 // An action's input as it stands before the operation's own check.

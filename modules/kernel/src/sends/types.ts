@@ -1,3 +1,4 @@
+import type { HeldAsk } from '../authoring/send-held-error.ts';
 import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { Outcome, SendID } from '../types.ts';
@@ -34,6 +35,9 @@ export interface SendsTables {
     committed_event_id: string;
     outcome_event_id: string | null;
 
+    // the event that holds what the user gave when an attempt asked for it
+    given_event_id: string | null;
+
     // JSON: the subjects the action said it uses.
     uses: string | null;
   };
@@ -49,7 +53,7 @@ export type AttemptResult<Sent> =
       readonly canClear: boolean;
       readonly retryAfterMs: number | null;
     }
-  | { readonly kind: 'held'; readonly reason: string }
+  | { readonly kind: 'held'; readonly reason: string; readonly ask: HeldAsk | null }
   | { readonly kind: 'unknown'; readonly reason: string };
 
 export type UnknownReason =

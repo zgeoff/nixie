@@ -1,4 +1,6 @@
+import { field } from '@heynixie/kernel';
 import type { Edit, LateNotice, Listing } from '@heynixie/kernel';
+import { z } from 'zod';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
 import { renderZonedTime } from '../tools/time/render-zoned-time.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
@@ -63,15 +65,8 @@ async function resolveLateResult(
   notice: LateWords,
   heard: LateReader,
 ): Promise<SettledText> {
-  const operation = heard.operation;
+  const operation = heard.operation ?? buildGoneListing(notice.operation);
   const call = `Your call to ${notice.operation} settled`;
-
-  if (operation === null) {
-    return {
-      text: `${call}. This nixie no longer has that operation, so its result can't be shown.`,
-      pictures: [],
-    };
-  }
 
   const outcome = await resolveToolOutcome(
     operation,
@@ -83,6 +78,21 @@ async function resolveLateResult(
   return outcome.isPrivate
     ? { text: `${call}. Its result is private, so this message leaves it out.`, pictures: [] }
     : { text: `${call}:\n${outcome.text}`, pictures: outcome.pictures ?? [] };
+}
+
+// Nothing says any more what the result of a gone operation holds, so all of it reads as outside text.
+function buildGoneListing(operation: string): Listing {
+  const outside = z.toJSONSchema(field.outsideText());
+
+  return {
+    operation,
+    toolName: operation,
+    description: '',
+    input: {},
+    output: outside,
+    refusal: outside,
+    effects: [],
+  };
 }
 
 // The words that ran in place of the assistant's own, as v1 gave them back beside a sent mail.

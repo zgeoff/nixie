@@ -8,6 +8,7 @@ import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
+  JsonObject,
   NewEvent,
   Owner,
   ReadTransaction,
@@ -138,6 +139,24 @@ export interface InstalledOperation {
 
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
+
+  // Whether a connected feature has it, so it can go while nixie runs.
+  readonly isConnected: boolean;
+}
+
+export interface InstalledOperations {
+  // undefined for one that has gone, such as a tool of a server the user disconnected.
+  readonly get: (name: string) => InstalledOperation | undefined;
+  readonly values: () => readonly InstalledOperation[];
+
+  // Those of connected features, in the order they were handed over.
+  readonly listConnected: () => readonly InstalledOperation[];
+
+  // What was handed over and can't be used, with the reason to tell the user.
+  readonly listLeftOut: () => readonly { readonly name: string; readonly reason: string }[];
+
+  // Whether the name could be a connected feature's, now or before it went.
+  readonly canConnect: (name: string) => boolean;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -195,7 +214,7 @@ export interface KernelContext {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
-  readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly operations: InstalledOperations;
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
@@ -280,7 +299,10 @@ export type StoredInput =
     }
   | { readonly kind: 'erased' }
 
-  // Held but unable to run, such as a damaged input or an operation the host no longer installs.
+  // Its operation has gone, so it can't run. The words it was described with are kept.
+  | { readonly kind: 'gone'; readonly detail: string }
+
+  // Held but unable to run, such as a damaged input.
   | { readonly kind: 'unreadable'; readonly detail: string };
 
 export interface PolicyCheckRequest {
@@ -304,6 +326,9 @@ export interface Actions {
     actionID: ActionID,
     input: unknown,
   ) => Promise<Question['description']>;
+
+  // The description a question was raised with, for one that nothing redraws.
+  readonly readRaised: (ktx: KernelReadTx, eventID: string) => Promise<Description | null>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
 
   // Runs the operation's check on an input the user edited; null when the call can go on.
@@ -442,6 +467,9 @@ interface UnknownSendAnswer {
 
 interface AttemptAnswer {
   readonly choice: AskChoice;
+
+  // What the user filled in, when the attempt asked for something.
+  readonly given: JsonObject | null;
   readonly atMs: number;
 }
 

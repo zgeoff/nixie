@@ -16,7 +16,9 @@ export async function writeDestinationCheck(
     const row = await readSendRow(ktx, claim.sendID);
 
     if (row?.state !== 'attempting' || row.attempts !== claim.attempt) {
-      throw new Error(`a destination check ran after a send attempt of ${claim.feature} ended`);
+      throw new Error(
+        `a destination check ran after a send attempt of ${claim.installed.feature} ended`,
+      );
     }
 
     return deps.parts().actions.checkPolicy(ktx, {

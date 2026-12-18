@@ -36,7 +36,7 @@ async function setupTest() {
 
   const config = buildNixieConsent({
     actors,
-    operations: listOperations(features),
+    operations: () => listOperations(features),
     readZone: () => 'UTC',
   });
 

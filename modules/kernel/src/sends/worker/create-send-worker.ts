@@ -40,12 +40,13 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const result = await runWithStoreAccess(deps, claim.feature, (access) =>
+    const result = await runWithStoreAccess(deps, claim.installed.feature, (access) =>
       runSendAttempt(claim.send, claim.intent, {
         action: claim.action,
         key: claim.key,
         attempt: claim.attempt,
         times: claim.times,
+        given: claim.given,
         signal,
         ...access,
         checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),
@@ -54,7 +55,12 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
     const writeEnded = (ended: typeof result): Promise<void> =>
       deps.context.write((ktx) =>
-        writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result: ended }),
+        writeAttemptResult(ktx, deps, {
+          sendID,
+          attempt: claim.attempt,
+          result: ended,
+          installed: claim.installed,
+        }),
       );
 
     try {

@@ -49,6 +49,9 @@ export interface TestHostOptions<
   readonly services?: Services;
   readonly policy?: Policy;
 
+  // The features connected now; none may connect by default.
+  readonly connected?: () => readonly AnyFeature[];
+
   // How long each result is kept; for good by default.
   readonly resultsKeptMs?: number;
 
@@ -197,6 +200,7 @@ async function startOnStore<
     services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    ...(options.connected === undefined ? {} : { connected: options.connected }),
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),

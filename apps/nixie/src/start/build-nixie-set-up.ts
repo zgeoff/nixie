@@ -78,7 +78,7 @@ export function buildNixieSetUp(
 
   const consent = buildNixieConsent({
     actors,
-    operations: listOperations(built.features, built.services),
+    operations: () => listOperations(built.features, built.services),
     readZone,
   });
 

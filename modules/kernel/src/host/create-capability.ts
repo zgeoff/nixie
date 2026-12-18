@@ -4,6 +4,8 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
+import { CONNECTED } from '../authoring/connected.ts';
+import { isConnectedAllowed } from '../authoring/is-connected-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
@@ -29,15 +31,21 @@ export interface CapabilityGrant {
   readonly transport: string | null;
 }
 
+const CONNECTED_TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
   const reach = new Set(grant.reach);
 
-  const installed = grant.reach.map((name) => readInstalled(deps, name));
+  const operations = deps.context.operations;
+
+  const fixed = grant.reach
+    .filter((name) => name !== CONNECTED)
+    .map((name) => readInstalled(deps, name));
 
   const issues = collectToolNameIssues(
-    installed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
+    fixed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
   );
 
   if (issues.length > 0) {
@@ -54,8 +62,52 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   deps.context.grants.add(grant.cause);
 
+  const fixedToolNames = new Set(
+    fixed.map((entry) => buildToolName(entry.name, entry.operation.toolName)),
+  );
+
+  // What it may ask of connected features now. One whose tool name is taken, or that no model takes,
+  // is left out, so nothing from outside stands in for an operation of nixie's.
+  const listConnected = (): readonly InstalledOperation[] => {
+    const taken = new Set(fixedToolNames);
+
+    return operations.listConnected().filter((entry) => {
+      const toolName = buildToolName(entry.name, entry.operation.toolName);
+      const folded = toolName.toLowerCase();
+
+      if (
+        taken.has(folded) ||
+        !CONNECTED_TOOL_NAME.test(toolName) ||
+        !isConnectedAllowed(grant.onlyUses, entry)
+      ) {
+        return false;
+      }
+
+      taken.add(folded);
+
+      return true;
+    });
+  };
+
+  const listOffered = (): readonly InstalledOperation[] =>
+    grant.reach.flatMap((name) =>
+      name === CONNECTED ? listConnected() : readInstalled(deps, name),
+    );
+
+  const findOffered = (name: string): InstalledOperation | undefined => {
+    if (name !== CONNECTED && reach.has(name)) {
+      return operations.get(name);
+    }
+
+    return reach.has(CONNECTED) ? listConnected().find((entry) => entry.name === name) : undefined;
+  };
+
+  // One that has gone can still be asked what an earlier action became.
+  const hasGone = (name: string): boolean =>
+    reach.has(CONNECTED) && operations.canConnect(name) && operations.get(name) === undefined;
+
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
-    if (!reach.has(name)) {
+    if (findOffered(name) === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -94,7 +146,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     onlyUses: grant.onlyUses,
     actUnchecked,
     digest: (name, input) => {
-      const entry = reach.has(name) ? deps.context.operations.get(name) : undefined;
+      const entry = findOffered(name);
 
       if (entry === undefined) {
         return {
@@ -115,9 +167,11 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       };
     },
     findAction: (name, once) =>
-      reach.has(name) ? deps.actions.findAction({ operation: name, once }) : Promise.resolve(null),
+      findOffered(name) !== undefined || hasGone(name)
+        ? deps.actions.findAction({ operation: name, once })
+        : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
-    list: () => installed.map((entry) => buildListing(entry)),
+    list: () => listOffered().map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
@@ -134,8 +188,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         transport: grant.transport,
       });
     },
-    follow: (afterSeq, signal) =>
-      followLog(deps, buildFollowScope(grant, installed), afterSeq, signal),
+    follow: (afterSeq, signal) => followLog(deps, buildFollowScope(grant, fixed), afterSeq, signal),
   };
 }
 
@@ -149,7 +202,7 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   return entry;
 }
 
-function buildListing(entry: InstalledOperation): Listing {
+export function buildListing(entry: InstalledOperation): Listing {
   const operation = entry.operation;
 
   return {

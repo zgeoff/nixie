@@ -68,18 +68,20 @@ export function rules() {
   });
 
   // policy fills this in, and no operation runs on a host without a policy.
-  let installed: ReadonlyMap<string, InstalledOperationFacts> = new Map();
-
+  let listInstalled = listNothing;
   let readZone: (() => string) | null = null;
   let readYouID: (() => string) | null = null;
 
   let placeLists: ReadonlySet<string> = new Set();
 
+  const findInstalled = (name: string): InstalledOperationFacts | undefined =>
+    listInstalled().find((operation) => operation.name === name);
+
   const readKnown = (): ReadonlySet<string> =>
-    new Set([...installed.values()].flatMap((operation) => operation.effects));
+    new Set(listInstalled().flatMap((operation) => operation.effects));
 
   const readEffects = (operation: string): readonly string[] =>
-    installed.get(operation)?.effects ?? [operation];
+    findInstalled(operation)?.effects ?? [operation];
 
   const readStoredRules = async (
     tx: ReadTx<RulesScope>,
@@ -328,7 +330,7 @@ export function rules() {
           return refuse({ code: 'missing' as const });
         }
 
-        const marked = installed.get(input.action.operation)?.content ?? null;
+        const marked = findInstalled(input.action.operation)?.content ?? null;
 
         const action: RuledAction = {
           operation: input.action.operation,
@@ -409,7 +411,8 @@ export function rules() {
     readYouID = () => config.you;
 
     placeLists = new Set(Object.keys(config.placeLists ?? {}));
-    installed = new Map(config.operations.map((operation) => [operation.name, operation]));
+
+    listInstalled = config.operations;
 
     return kit.policy(async (input, tx) => {
       const stored = input.actor.id === config.you ? [] : await readStoredRules(tx, 'active');
@@ -436,6 +439,10 @@ export function rules() {
   };
 
   return { feature, policy };
+}
+
+function listNothing(): readonly InstalledOperationFacts[] {
+  return [];
 }
 
 function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {

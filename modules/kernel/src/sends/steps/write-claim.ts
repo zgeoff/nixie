@@ -1,9 +1,11 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
+import type { JsonObject } from '../../core-tier/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
-import type { KernelWriteTx } from '../../kernel-parts.ts';
+import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
@@ -19,13 +21,14 @@ import { writeUnknownForOwner } from './write-send-unknown.ts';
 export interface ClaimedAttempt {
   readonly actionID: ActionID;
   readonly sendID: SendID;
-  readonly feature: string;
+  readonly installed: InstalledOperation;
   readonly action: ActionOrigin;
   readonly send: NonNullable<AnyOperation['send']>;
   readonly intent: unknown;
   readonly key: string;
   readonly attempt: number;
   readonly times: SendTimes;
+  readonly given: JsonObject | null;
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
@@ -58,7 +61,13 @@ export async function writeClaim(
   const send = installed?.operation.send;
 
   if (installed === undefined || send === undefined) {
-    await writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: 'operation-missing' });
+    // One whose attempt may have happened is the user's to settle, as for any lost answer.
+    await (hasOnlyRefusals(row)
+      ? writeSendOutcome(ktx, deps, row, {
+          kind: 'failed',
+          reason: `${row.operation} has gone, so nothing was sent`,
+        })
+      : writeUnknownForOwner(ktx, deps, row, 'no-retry'));
 
     return null;
   }
@@ -121,10 +130,16 @@ export async function writeClaim(
       isRefusal: false,
       reason: ruling.reason,
       expiresAtMs: ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null,
+      ask: null,
     });
 
     return null;
   }
+
+  const given =
+    row.given_event_id === null
+      ? null
+      : await deps.context.log.readPayload(ktx.tx, row.given_event_id);
 
   const action = await deps.parts().actions.readAction(ktx, actionID);
 
@@ -139,12 +154,21 @@ export async function writeClaim(
   return {
     actionID,
     sendID: toTagged<SendID>(sendID),
-    feature: installed.feature,
+    installed,
     action: { actor: action.actor, cause: action.cause },
     send,
     intent: intent.value,
     key: sendID,
     attempt,
     times: { queuedAtMs: row.queued_at_ms, startedAtMs: ktx.nowMs },
+    given: given?.kind === 'present' ? pickGiven(given.payload) : null,
   };
+}
+
+const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });
+
+function pickGiven(payload: JsonObject): JsonObject | null {
+  const parsed = GIVEN_PAYLOAD.safeParse(payload);
+
+  return parsed.success ? parsed.data.given : null;
 }

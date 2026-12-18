@@ -177,7 +177,7 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     capabilities,
     policy: ruling.policy({
       you: you.id,
-      operations: listOperations(features, services),
+      operations: () => listOperations(features, services),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',

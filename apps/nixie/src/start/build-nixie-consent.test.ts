@@ -53,7 +53,7 @@ async function setupTest() {
   };
 
   const features = [ruling.feature, post] as const;
-  const operations = listOperations(features);
+  const operations = () => listOperations(features);
   const consent = buildNixieConsent({ actors, operations, readZone: () => 'UTC' });
 
   const testHost = await startTestHost({

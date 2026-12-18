@@ -38,7 +38,7 @@ export async function startCitingHost(options: CitingHostOptions) {
     host: { id: 'host', label: 'the host' },
   };
 
-  const operations = listOperations(features, idle.services);
+  const operations = () => listOperations(features, idle.services);
   const consent = buildNixieConsent({ actors, operations, readZone: () => 'UTC' });
 
   const testHost = await startTestHost({

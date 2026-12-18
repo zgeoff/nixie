@@ -166,8 +166,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
 
           const reader: MessageReader = {
             threadID: step.thread.id,
-            findOperation: (operation) =>
-              context.capability(actorID, [operation], []).list()[0] ?? null,
+            findOperation: context.findOperation,
           };
 
           const runWork = () =>

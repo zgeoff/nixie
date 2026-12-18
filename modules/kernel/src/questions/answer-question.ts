@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { JsonObject } from '../core-tier/types.ts';
 import { writeKeptAnswer } from '../holds/write-kept-answer.ts';
 import type {
   Answerer,
@@ -57,16 +58,26 @@ export async function answerQuestion(
     return { kind: 'stale', current: step.current };
   }
 
+  const given = step.kind === 'attempt' ? buildGiven(before.reading.facts.current, answer) : null;
+
+  if (given?.kind === 'invalid') {
+    return { kind: 'invalid-edit', issues: given.issues };
+  }
+
   if (step.kind !== 'approve-action') {
     return area.context.write(async (ktx) => {
       const claimed = await claimQuestion(ktx, area.parts, {
         answer,
         answerer,
-        input: null,
+        input: given?.value ?? null,
         keptAtMs,
       });
 
-      return runClaim(ktx, area.parts, claimed, { answerer, note: answer.note });
+      return runClaim(ktx, area.parts, claimed, {
+        answerer,
+        note: answer.note,
+        given: given?.value ?? null,
+      });
     });
   }
 
@@ -123,8 +134,32 @@ export async function answerQuestion(
   return { kind: 'answered', result: resumed };
 }
 
+type Given =
+  | { readonly kind: 'given'; readonly value: JsonObject }
+  | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
+
+// What the user filled in for an attempt that asked, under each line's path.
+function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | null {
+  const edits = answer.edits ?? [];
+
+  if (edits.length === 0 || current?.kind !== 'drawn') {
+    return null;
+  }
+
+  const filled = buildEditedInput({}, current.value, edits);
+
+  if (filled.kind === 'invalid-edit') {
+    return { kind: 'invalid', issues: filled.issues };
+  }
+
+  const value = z.record(z.string(), z.json()).parse(filled.input);
+
+  return { kind: 'given', value };
+}
+
 interface GivenAnswer {
   readonly answerer: Answerer;
+  readonly given: JsonObject | null;
   readonly note: string | undefined;
 }
 
@@ -171,6 +206,7 @@ async function runClaim(
     .with({ kind: 'attempt' }, async (attempt) => {
       await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: attempt.choice,
+        given: given.given,
         atMs: ktx.nowMs,
       });
     })

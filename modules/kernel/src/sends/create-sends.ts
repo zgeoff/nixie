@@ -252,7 +252,9 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
+        references: [{ role: 'copies', target: { type: 'kernel.action', id: row.action_id } }],
         clear: { choice: 'approve' },
+        ...(answer.given === null ? {} : { payload: { given: answer.given } }),
       });
 
       ktx.afterCommit(deps.wake);

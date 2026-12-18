@@ -17,7 +17,14 @@ export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [
   { choice: 'drop', label: 'Drop it' },
 ];
 
-// The send's intent was committed with its action, so an attempt question takes no edits.
+// For an attempt that asked the user for something: what they fill in goes to the next attempt.
+export const askChoices: readonly ChoiceSpec<AskChoice>[] = [
+  { choice: 'approve', label: 'Answer', takesEdits: true },
+  { choice: 'reject', label: 'Reject' },
+  { choice: 'later', label: 'Ask me later' },
+];
+
+// The send's intent was committed with its action, so any other attempt question takes no edits.
 export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
   { choice: 'approve', label: 'Approve' },
   { choice: 'reject', label: 'Reject' },

@@ -771,7 +771,13 @@ test.each(['approve', 'reject'] as const)(
       calls: ctx.kernel.sendsCalls,
       result: await ctx.readResultKind(asked.actionID),
     }).toStrictEqual({
-      calls: [{ hook: 'onAttemptAnswered', sendID: 'send-2', detail: { choice, atMs: 1_000_000 } }],
+      calls: [
+        {
+          hook: 'onAttemptAnswered',
+          sendID: 'send-2',
+          detail: { choice, given: null, atMs: 1_000_000 },
+        },
+      ],
       result: 'asked',
     });
   },

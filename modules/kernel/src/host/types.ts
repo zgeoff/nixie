@@ -1,3 +1,4 @@
+import type { CONNECTED } from '../authoring/connected.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
@@ -348,7 +349,6 @@ export interface Capability<Ops extends OperationMap> extends UntypedCapability 
   ) => Capability<Pick<Ops, Name>>;
 }
 
-// ---------------------------------------------------------------------------------------------
 // The outbox: late outcomes, expired and withdrawn questions, in the kernel's transaction.
 export interface LateNotice {
   readonly actionID: ActionID;
@@ -379,7 +379,6 @@ export type OutboxReceipt =
 
 export type Outbox = WiredPort<[notice: LateNotice], OutboxReceipt>;
 
-// ---------------------------------------------------------------------------------------------
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
   value: infer I,
 ) => void
@@ -411,7 +410,7 @@ export interface HostSetUp<
   Services extends readonly Service[] = readonly Service[],
 > extends Pick<
   HostPlan<Features, Services>,
-  'features' | 'services' | 'policy' | 'resultsKeptMs' | 'scrubText'
+  'connected' | 'features' | 'services' | 'policy' | 'resultsKeptMs' | 'scrubText'
 > {
   // The table defineCapabilities returned. Start refuses when its rows and the installed operations
   // differ, which the types can't see for a service whose operations nobody joined to them.
@@ -435,6 +434,9 @@ export interface HostPlan<
 
   // The services this distribution turns on. A feature's use of a service left out refuses start.
   readonly services?: Services;
+
+  // The features connected now, with operations alone. The connected.* row says who may use them.
+  readonly connected?: () => readonly AnyFeature[];
 
   // The table defineCapabilities returned. Start refuses when its rows and the installed operations
   // differ, which the types can't see for a service whose operations nobody joined to them.
@@ -503,7 +505,7 @@ export interface Host<Ops extends OperationMap> {
   readonly readHeadSeq: () => Promise<number>;
   readonly capability: <Name extends keyof Ops & string>(
     actor: Actor,
-    reach: readonly Name[],
+    reach: readonly (Name | typeof CONNECTED)[],
     options?: CapabilityOptions,
   ) => Capability<Pick<Ops, Name>>;
   readonly capabilityAllExcept: <Excluded extends keyof Ops & string>(

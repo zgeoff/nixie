@@ -8,8 +8,8 @@ const QUESTION_LIMIT_MS = 24 * 60 * 60 * 1000;
 export interface NixieConsentOptions {
   readonly actors: Pick<NixieActors, 'owner' | 'host'>;
 
-  // Every installed operation, as listOperations gives them.
-  readonly operations: readonly InstalledOperationFacts[];
+  // Every operation there is now, as listOperations gives them.
+  readonly operations: () => readonly InstalledOperationFacts[];
   readonly readZone: () => string;
 }
 

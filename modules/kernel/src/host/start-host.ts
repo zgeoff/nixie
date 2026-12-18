@@ -2,6 +2,7 @@ import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
+import { CONNECTED } from '../authoring/connected.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { readIsAllHeld } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
@@ -32,6 +33,7 @@ import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectFeatures } from './collect-features.ts';
 import { collectServices } from './collect-services.ts';
+import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
@@ -228,6 +230,7 @@ async function runStart<
     scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
+    connected: conversion ? null : (plan.connected ?? null),
     inputChecks: (plan.services ?? []).flatMap((service) => service.checkInput ?? []),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
@@ -270,6 +273,11 @@ async function runStart<
         ),
       clock: plan.clock,
       shortIDs: buildShortIDs(opened),
+      findOperation: (name) => {
+        const installed = opened.context.operations.get(name);
+
+        return installed === undefined ? null : buildListing(installed);
+      },
       capability: (actorID, reach, cause, onlyUses) => {
         invariant(host.created !== null, 'a service made a capability before the host started');
 
@@ -351,6 +359,7 @@ async function openStore(
 
   const rowsIssue = findRowsIssue(plan.capabilities?.rows, [
     ...collected.operations.keys(),
+    ...(plan.connected === undefined ? [] : [CONNECTED]),
     ...KERNEL_OPERATION_NAMES,
   ]);
 

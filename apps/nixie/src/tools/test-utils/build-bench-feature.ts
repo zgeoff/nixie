@@ -9,7 +9,7 @@ import type {
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import type { Scope, UseLimit, WiredRead } from '@heynixie/kernel';
 import { messages, runner, text } from '@heynixie/threads';
-import type { Step } from '@heynixie/threads';
+import type { Message, Step } from '@heynixie/threads';
 import { z } from 'zod';
 
 interface BenchTables {
@@ -35,6 +35,9 @@ export interface BenchOptions {
 
   // What a job's start may choose, each from the feature that owns it.
   readonly limits: Readonly<Record<string, (chosen: readonly string[]) => UseLimit>>;
+
+  // Words a message that isn't plain text, such as a late result. Left out, the model reads its type.
+  readonly wordMessage?: (message: Message, threadID: string) => Promise<string>;
 
   // Each request's tools, for the test to read.
   readonly onRequest: (threadID: string, tools: readonly ToolSpec[]) => void;
@@ -110,10 +113,11 @@ export function buildBenchFeature(options: BenchOptions) {
     const unread = await step.unread();
 
     for (const message of unread) {
-      transcript.push({
-        role: 'user',
-        text: text.is(message) ? (message.value?.text ?? '') : message.type,
-      });
+      const worded = text.is(message)
+        ? (message.value?.text ?? '')
+        : await options.wordMessage?.(message, threadID);
+
+      transcript.push({ role: 'user', text: worded ?? message.type });
     }
 
     await step.commit((tx) => tx.take(unread));
@@ -179,6 +183,9 @@ export function buildBenchFeature(options: BenchOptions) {
           ...(outcome.loads === undefined ? {} : { loads: outcome.loads }),
         });
       }
+
+      // Keeps that the step read these, so a late answer comes as a message.
+      await step.commit(() => Promise.resolve());
 
       if (calls.length === 0) {
         return;
@@ -278,6 +285,12 @@ export function buildBenchFeature(options: BenchOptions) {
   return {
     feature,
     readReach: (wired: WiredRead, threadID: string) => work.readReach(wired, threadID),
+
+    // Everything the thread's model has read, in order.
+    readHeard: (threadID: string): readonly string[] =>
+      (transcripts.get(threadID) ?? []).flatMap((message) =>
+        message.role === 'result' || message.role === 'user' ? [message.text ?? ''] : [],
+      ),
     readResults: (threadID: string): readonly string[] =>
       (transcripts.get(threadID) ?? []).flatMap((message) =>
         message.role === 'result' ? [message.text] : [],

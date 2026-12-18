@@ -23,8 +23,9 @@ export interface RulesPolicyConfig {
   // your actor ID: your own actions never meet the rules
   readonly you: string;
 
-  // every installed operation, as listOperations gives them
-  readonly operations: readonly InstalledOperationFacts[];
+  // Every operation there is now, as listOperations gives them. Asked each time, because a connected
+  // feature comes and goes while nixie runs.
+  readonly operations: () => readonly InstalledOperationFacts[];
 
   // the zone a condition's local time reads
   readonly readZone: () => string;

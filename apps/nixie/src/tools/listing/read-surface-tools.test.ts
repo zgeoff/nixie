@@ -120,7 +120,7 @@ async function setupTest() {
     ],
     policy: ruling.policy({
       you: 'owner',
-      operations: listOperations(features, [service]),
+      operations: () => listOperations(features, [service]),
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',
