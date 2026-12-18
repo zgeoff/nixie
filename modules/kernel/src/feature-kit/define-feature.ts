@@ -65,6 +65,7 @@ function buildKit<S extends Scope>(
       inMemory: parts.inMemory ?? [],
       search: parts.search ?? [],
       workers: parts.workers ?? [],
+      uses: parts.uses ?? [],
     }),
     port:
       (impl) =>

@@ -1,4 +1,5 @@
 import { buildOwnedProjections, openEventLog } from '@heynixie/events';
+import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
@@ -12,14 +13,17 @@ import type {
   AnyFeature,
   HostPlan,
   ImportedActor,
+  InstalledUse,
   OperationsOf,
   StartMode,
   StartResult,
 } from '../types.ts';
-import { bindKits } from './bind-kits.ts';
+import { bindKits, bindUses } from './bind-kits.ts';
 import { pickCoreSubjectsIssue } from './collect-cause-types.ts';
 import { collectFeatures } from './collect-features.ts';
+import { collectServices } from './collect-services.ts';
 import { createHost } from './create-host.ts';
+import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
@@ -65,6 +69,7 @@ export interface KernelHostStart<Features extends readonly AnyFeature[]> {
 
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
+  readonly services: readonly NamedService[];
 }
 
 export interface KernelStartOptions extends StartOptions {
@@ -77,8 +82,27 @@ export async function startKernelHost<const Features extends readonly AnyFeature
   options: KernelStartOptions,
 ): Promise<KernelHostStart<Features>> {
   const mode = options.mode ?? 'start';
+  const services = collectServices(plan.services ?? [], plan.features);
 
-  const refusal = await openStoreClosingOnThrow(plan, {
+  if (services.kind === 'refused') {
+    await plan.store.close();
+
+    return {
+      result: { kind: 'refused', reason: 'service', detail: services.issue },
+      opened: null,
+      services: [],
+    };
+  }
+
+  // Each service's owner joins the features, so it migrates, projects, binds and runs its workers
+  // as a feature does. The plan's own features keep their order after the owners.
+  const installed: HostPlan<readonly AnyFeature[]> = {
+    ...plan,
+    features: services.owners,
+    bind: () => {},
+  };
+
+  const refusal = await openStoreClosingOnThrow(installed, {
     step: mode,
     declared: plan.actors,
     imported: options.importedActors ?? [],
@@ -89,13 +113,17 @@ export async function startKernelHost<const Features extends readonly AnyFeature
   if (refusal.kind === 'refused') {
     await plan.store.close();
 
-    return { result: refusal, opened: null };
+    return { result: refusal, opened: null, services: [] };
   }
 
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
 
   try {
-    return await runStart(plan, options, refusal, cleanup);
+    return await runStart(installed, options, refusal, {
+      cleanup,
+      uses: services.uses,
+      bind: plan.bind,
+    });
   } catch (error) {
     await cleanup.stop().catch(() => {});
 
@@ -124,12 +152,20 @@ interface StartCleanup {
 
 // Opens the kernel, binds each kit and the plan, runs the start sweeps, then starts the workers, so
 // no feature hook runs before bind.
+interface StartServices<Features extends readonly AnyFeature[]> {
+  readonly bind: HostPlan<Features>['bind'];
+  readonly cleanup: StartCleanup;
+  readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
+}
+
 async function runStart<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+  plan: HostPlan<readonly AnyFeature[]>,
   options: KernelStartOptions,
   refusal: OpenedStore,
-  cleanup: StartCleanup,
+  services: StartServices<Features>,
 ): Promise<KernelHostStart<Features>> {
+  const cleanup = services.cleanup;
+  const uses = services.uses;
   const conversion = options.mode === 'conversion';
 
   // A scrub a reader blocks stays pending, and the host retries it on the clock.
@@ -159,12 +195,14 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     signal: controller.signal,
   });
 
-  const releases = bindKits(plan.features, {
+  const bindingDeps = {
     env: opened.env,
     log: opened.context.log,
     ids: plan.ids,
     clock: plan.clock,
-  });
+  };
+
+  const releases = bindKits(plan.features, bindingDeps);
 
   cleanup.stop = async () => {
     for (const release of releases) {
@@ -174,10 +212,28 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     await plan.store.close();
   };
 
+  releases.push(...bindUses(plan.features, bindingDeps));
+
+  // Each service starts once, after every use is bound and before any worker runs.
+  const host: { created: CreatedHost<OperationsOf<Features>> | null } = { created: null };
+
+  const running = (plan.services ?? []).map((service) => ({
+    name: service.key,
+    running: service.start(uses.get(service.key) ?? [], {
+      clock: plan.clock,
+      capability: (actorID, reach, cause) => {
+        invariant(host.created !== null, 'a service made a capability before the host started');
+
+        return host.created.capability(actorID, reach, cause);
+      },
+    }),
+  }));
+
   const created = createHost<OperationsOf<Features>>({
     plan,
     opened,
     releases,
+    services: running,
     controller,
     onWorkerFailure: options.onWorkerFailure ?? (() => {}),
     stopTimeoutMs: options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
@@ -188,9 +244,10 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     gate,
   });
 
+  host.created = created;
   cleanup.stop = created.host.stop;
 
-  plan.bind(created.host);
+  services.bind(created.host);
 
   // The start sweep probes sends, which a conversion never reaches out for.
   if (!conversion) {
@@ -201,7 +258,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
 
   created.begin();
 
-  return { result: { kind: 'started', host: created.host }, opened };
+  return { result: { kind: 'started', host: created.host }, opened, services: running };
 }
 
 type CollectedOperations = Extract<

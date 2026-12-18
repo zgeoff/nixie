@@ -1,5 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
-import type { ReadTransaction, Store } from '../core-tier/types.ts';
+import type { ReadTransaction, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
   AnyFeature,
@@ -7,6 +7,8 @@ import type {
   Host,
   HostPlan,
   OperationMap,
+  RunningService,
+  UntypedCapability,
   WiredRead,
 } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
@@ -25,10 +27,19 @@ import type { StoreGate } from './workers/create-store-gate.ts';
 import { createWorkerFence } from './workers/create-worker-fence.ts';
 import { writeWorkerFailure } from './workers/write-worker-failure.ts';
 
+// A running service under its key, which is its owner's name.
+export interface NamedService {
+  readonly name: string;
+  readonly running: RunningService;
+}
+
 export interface HostParts {
   readonly plan: HostPlan<readonly AnyFeature[]>;
   readonly opened: OpenedKernel;
   readonly releases: readonly (() => void)[];
+
+  // The plan's services as they started, each stopped beside the workers.
+  readonly services: readonly NamedService[];
   readonly controller: AbortController;
   readonly onWorkerFailure: (failure: WorkerFailure) => void;
   readonly workers: 'running' | 'manual';
@@ -52,6 +63,13 @@ export interface CreatedHost<Ops extends OperationMap> {
   // Starts the send worker and the worker loops; start calls it once the plan is bound and the
   // start sweeps are done, so no feature hook runs before bind.
   readonly begin: () => void;
+
+  // A capability for work that names its operations as plain text.
+  readonly capability: (
+    actorID: string,
+    reach: readonly string[],
+    cause: readonly SubjectRef[],
+  ) => UntypedCapability;
 }
 
 // The host, with nothing running until begin: a capability only for an installed actor, and one
@@ -76,7 +94,10 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   const loops =
     parts.workers === 'running'
-      ? [...buildWorkerLoops(plan, parts.opened, kitDeps, fence), buildScrubLoop(parts.scrubber)]
+      ? [
+          ...buildWorkerLoops(plan, parts.opened, kitDeps, { fence, services: parts.services }),
+          buildScrubLoop(parts.scrubber),
+        ]
       : [];
 
   const recordFailure = async (failure: WorkerFailure): Promise<void> => {
@@ -135,6 +156,9 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       context.prepares.waitUntilEnded(parts.stopTimeoutMs, plan.clock),
     ]);
 
+    // After the workers, so a service's own worker never runs on what its stop closed.
+    const services = await stopServices(parts.services, parts.stopTimeoutMs);
+
     const abandoned = [...workers.abandoned, ...prepares];
 
     parts.gate.close();
@@ -145,7 +169,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     const finish = async (): Promise<StopReport> => ({
       abandoned,
-      errors: [...sends.errors, ...(await closeStore(plan.store, fence))],
+      errors: [...sends.errors, ...services, ...(await closeStore(plan.store, fence))],
     });
 
     const finishing = finish();
@@ -159,7 +183,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     stopping = finishing;
 
-    return { abandoned, errors: [...sends.errors, HELD_STORE_ERROR] };
+    return { abandoned, errors: [...sends.errors, ...services, HELD_STORE_ERROR] };
   };
 
   const host: Host<Ops> = {
@@ -205,6 +229,15 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   return {
     host,
+    capability: (actorID, reach, cause) => {
+      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
+
+      if (actor === undefined) {
+        throw new Error(`the actor ${actorID} is not installed in this host`);
+      }
+
+      return grant(actor, reach, { cause });
+    },
     begin: () => {
       if (parts.sends === 'running') {
         areas().sends.start();
@@ -251,6 +284,26 @@ async function stopSendsWithin(
   return state.settled
     ? { settled: true, errors: state.errors }
     : { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
+}
+
+// Each service's own stop, which keeps to the timeout itself. A throw lands in the report.
+async function stopServices(
+  services: readonly NamedService[],
+  timeoutMs: number,
+): Promise<string[]> {
+  const reports = await Promise.all(
+    services.map(async (service) => {
+      try {
+        const failed = await service.running.stop?.(timeoutMs);
+
+        return failed ?? [];
+      } catch (error) {
+        return [`service ${service.name}: ${describeError(error)}`];
+      }
+    }),
+  );
+
+  return reports.flat();
 }
 
 // Waits until no abandoned work holds the store, then scrubs and closes it.

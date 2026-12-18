@@ -4,6 +4,7 @@ import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
+import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
 import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
 
@@ -15,16 +16,30 @@ const OPEN_FENCE: WorkerFence = {
   waitUntilFree: () => Promise.resolve(),
 };
 
+interface LoopOptions {
+  readonly fence?: WorkerFence;
+  readonly services?: readonly NamedService[];
+}
+
 // The kernel's own due loop, named kernel.due, then each feature worker as <feature>.<worker>.
 export function buildWorkerLoops(
   plan: HostPlan<readonly AnyFeature[]>,
   opened: OpenedKernel,
   deps: KitBindingDeps,
-  fence: WorkerFence = OPEN_FENCE,
+  options: LoopOptions = {},
 ): WorkerLoop[] {
+  const fence = options.fence ?? OPEN_FENCE;
+  const services = options.services ?? [];
+
   return [
     buildDueLoop(opened, fence),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, { opened, deps, fence })),
+    ...services.flatMap((service) =>
+      buildFeatureLoops(
+        { name: service.name, workers: service.running.workers ?? [] },
+        { opened, deps, fence },
+      ),
+    ),
   ];
 }
 
@@ -93,7 +108,10 @@ interface FeatureLoopParts {
   readonly fence: WorkerFence;
 }
 
-function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): WorkerLoop[] {
+function buildFeatureLoops(
+  feature: Pick<AnyFeature, 'name' | 'workers'>,
+  parts: FeatureLoopParts,
+): WorkerLoop[] {
   return feature.workers.map((worker) => {
     const name = `${feature.name}.${worker.name}`;
 

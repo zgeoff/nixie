@@ -1,0 +1,354 @@
+import { defineFeature, done } from '@heynixie/kernel';
+import type { ActionResult, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
+import { sql } from 'kysely';
+import { z } from 'zod';
+import { messages } from '../messages.ts';
+import { messageType } from '../messages/message-type.ts';
+import { exchangeLimit, lateResult, text, unanswered } from '../messages/own-types.ts';
+import { runner } from '../runner.ts';
+import type { Message, Step } from '../types.ts';
+
+export interface DeskCall {
+  readonly id: string;
+  readonly operation: string;
+  readonly input: unknown;
+}
+
+export interface DeskAnswer {
+  readonly text: string;
+  readonly calls?: readonly DeskCall[];
+}
+
+// The scripted model: gets the transcript so far, and answers with words and calls.
+export type DeskModel = (transcript: readonly string[], signal: AbortSignal) => Promise<DeskAnswer>;
+
+export interface DeskTurnEnd {
+  readonly threadID: string;
+  readonly isInterrupted: boolean;
+  readonly text: string;
+}
+
+export interface DeskTables {
+  desk_records: {
+    event_id: string;
+    seq: number;
+    thread_id: string;
+    kind: 'input' | 'answer' | 'result' | 'interrupted';
+    call_id: string | null;
+    body: string;
+  };
+}
+
+export interface DeskScope extends Scope {
+  readonly name: 'desk';
+  readonly tables: DeskTables;
+  readonly subjects: 'desk.run' | 'desk.record' | 'desk.session';
+}
+
+export interface DeskOptions {
+  readonly model: DeskModel;
+
+  // Runs at each named moment of a step, so a test can hold or kill the process there.
+  readonly at?: (moment: string) => Promise<void>;
+
+  // What the desk does in the transaction that ends a turn, as tasks report and finish there.
+  readonly turnEnded?: (tx: WriteTx<DeskScope>, end: DeskTurnEnd) => Promise<void>;
+  readonly woken?: (tx: WriteTx<DeskScope>, threadID: string) => Promise<void>;
+  readonly slots?: number;
+}
+
+export type Desk = ReturnType<typeof buildDesk>;
+
+const recordSchema = z.object({
+  threadID: z.string(),
+  kind: z.enum(['input', 'answer', 'result', 'interrupted']),
+  callID: z.string().nullable(),
+  body: z.string(),
+});
+
+const callsSchema = z.array(
+  z.object({ id: z.string(), operation: z.string(), input: z.unknown() }),
+);
+
+const POST = z.object({ threadID: z.string(), words: z.string() });
+
+export const note = messageType({ value: z.object({ words: z.string() }) });
+
+// A runner like the assistant: each turn is many requests and calls, with a commit after each, and
+// its transcript says where a cut step goes on.
+export function buildDesk(options: DeskOptions) {
+  const kit = defineFeature<DeskTables>()({
+    name: 'desk',
+    subjects: {
+      run: { shortIDPrefix: 'r' },
+      record: { shortIDPrefix: 'd' },
+      session: { shortIDPrefix: 's' },
+    },
+    migrations: [
+      {
+        name: 'create-records',
+        up: async (db) => {
+          await sql`CREATE TABLE desk_records (
+            event_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, thread_id TEXT NOT NULL,
+            kind TEXT NOT NULL, call_id TEXT, body TEXT NOT NULL
+          ) STRICT`.execute(db);
+        },
+      },
+    ],
+  });
+
+  const at = options.at ?? (() => Promise.resolve());
+  const threads = messages({ note });
+
+  const work = runner<DeskScope>({
+    kind: 'desk',
+    slots: options.slots ?? 1,
+    ...(options.woken === undefined ? {} : { woken: options.woken }),
+    step: async (step) => {
+      while (true) {
+        const isTurnOver = await runDeskRound(step);
+
+        if (isTurnOver) {
+          return;
+        }
+      }
+    },
+  });
+
+  // Hears what is new, then finishes the last answer's calls, then asks the model again.
+  const runDeskRound = async (step: Step<DeskScope>): Promise<boolean> => {
+    const threadID = step.thread.id;
+
+    const unread = await step.unread();
+
+    await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      for (const message of unread) {
+        await writeRecord(tx, { threadID, kind: 'input', callID: null, body: describe(message) });
+      }
+    });
+
+    const records = await step.commit((tx) => readRecords(tx, threadID));
+
+    const answer = records.findLast((record) => record.kind === 'answer');
+    const later = answer === undefined ? records : records.slice(records.indexOf(answer) + 1);
+
+    const open = (
+      typeof answer?.call_id === 'string' ? callsSchema.parse(JSON.parse(answer.call_id)) : []
+    ).filter((call) => !later.some((record) => record.call_id === call.id));
+
+    for (const call of open) {
+      await at('before-act');
+
+      const result = await step.act(call.id, call.operation, call.input);
+
+      await at('after-act');
+
+      await step.commit((tx) =>
+        writeRecord(tx, {
+          threadID,
+          kind: 'result',
+          callID: call.id,
+          body: `${call.operation}: ${JSON.stringify(pickShown(result))}`,
+        }),
+      );
+
+      await at('after-commit');
+    }
+
+    // The next round hears what came meanwhile before it asks the model.
+    if (open.length > 0) {
+      return false;
+    }
+
+    if (later.length === 0 || later.at(-1)?.kind === 'interrupted') {
+      return true;
+    }
+
+    if (step.interrupted.aborted) {
+      return writeTurnEnd(step, { isInterrupted: true, text: '' });
+    }
+
+    let next: DeskAnswer;
+
+    try {
+      next = await options.model(
+        records.map((record) => record.body),
+        AbortSignal.any([step.stopped, step.interrupted]),
+      );
+    } catch (error) {
+      if (step.interrupted.aborted && !step.stopped.aborted) {
+        return writeTurnEnd(step, { isInterrupted: true, text: '' });
+      }
+
+      throw error;
+    }
+
+    const calls = next.calls ?? [];
+
+    await step.commit((tx) =>
+      writeRecord(tx, {
+        threadID,
+        kind: 'answer',
+        callID: calls.length === 0 ? null : JSON.stringify(calls),
+        body: next.text,
+      }),
+    );
+
+    if (calls.length > 0) {
+      return false;
+    }
+
+    const left = await step.unread();
+
+    return left.length === 0
+      ? writeTurnEnd(step, { isInterrupted: false, text: next.text })
+      : false;
+  };
+
+  const writeTurnEnd = async (
+    step: Step<DeskScope>,
+    end: Omit<DeskTurnEnd, 'threadID'>,
+  ): Promise<true> => {
+    const threadID = step.thread.id;
+
+    await step.commit(async (tx) => {
+      if (end.isInterrupted) {
+        await writeRecord(tx, { threadID, kind: 'interrupted', callID: null, body: 'interrupted' });
+      }
+
+      await options.turnEnded?.(tx, { threadID, ...end });
+    });
+
+    return true;
+  };
+
+  const feature = kit.feature({
+    operations: {
+      // The user's client and a screen both post here, each as its own actor.
+      'desk.post': kit.operation({
+        description: 'Says something to a thread.',
+        input: POST,
+        output: z.null(),
+        impact: () => ({
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Say something', fields: [] }),
+        apply: async (tx, input) => {
+          await threads.deliver(tx.wired, input.threadID, 'text', {
+            key: tx.action.id,
+            value: { text: input.words, files: [] },
+            copies: [],
+            wake: true,
+            from: { action: tx.action },
+          });
+
+          return done(null);
+        },
+      }),
+    },
+    uses: [threads, work],
+    projections: [
+      kit.projection({
+        name: 'records',
+        version: '1',
+        kinds: ['desk.recorded'],
+        reset: async (db) => {
+          await db.deleteFrom('desk_records').execute();
+        },
+        apply: async (db, event) => {
+          const record = recordSchema.parse(event.clear);
+
+          await db
+            .insertInto('desk_records')
+            .values({
+              event_id: event.eventID,
+              seq: event.seq,
+              thread_id: record.threadID,
+              kind: record.kind,
+              call_id: record.callID,
+              body: record.body,
+            })
+            .execute();
+        },
+        forget: async () => {},
+      }),
+    ],
+  });
+
+  return {
+    feature,
+    threads,
+    work,
+    begin: (wired: WiredTx, threadID: string, runID: string) =>
+      work.begin(wired, threadID, { run: { type: 'desk.run', id: runID } }),
+    readTranscript: (tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) =>
+      readTranscript(tx, threadID),
+  };
+}
+
+function writeRecord(tx: WriteTx<DeskScope>, record: z.infer<typeof recordSchema>) {
+  return tx.append({
+    kind: 'desk.recorded',
+    subject: tx.newSubject('desk.record'),
+    clear: record,
+  });
+}
+
+function describe(message: Message): string {
+  if (message.value === null) {
+    return 'forgotten';
+  }
+
+  if (text.is(message)) {
+    return `${describeSender(message)}: ${message.value?.text ?? ''}`;
+  }
+
+  if (lateResult.is(message) && message.value !== null) {
+    return `late ${message.value.key ?? 'of another thread'}: ${JSON.stringify(pickShown(message.value.result))}`;
+  }
+
+  if (unanswered.is(message)) {
+    return 'never answered';
+  }
+
+  return exchangeLimit.is(message) ? 'the exchange limit' : `${message.type}`;
+}
+
+function describeSender(message: Message): string {
+  const from = message.from;
+
+  if (from.kind === 'user') {
+    return 'the user';
+  }
+
+  return from.kind === 'actor' ? `the actor ${from.actorID}` : 'heard';
+}
+
+// The parts of a result that stay the same on every run of a test.
+function pickShown(result: ActionResult): object {
+  return {
+    kind: result.kind,
+    ...('value' in result ? { value: result.value } : {}),
+    ...('reason' in result && typeof result.reason === 'string' ? { reason: result.reason } : {}),
+  };
+}
+
+function readRecords(tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) {
+  return tx.db
+    .selectFrom('desk_records')
+    .selectAll()
+    .where('thread_id', '=', threadID)
+    .orderBy('seq')
+    .execute();
+}
+
+async function readTranscript(tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) {
+  const records = await readRecords(tx, threadID);
+
+  return records.map((record) => record.body);
+}

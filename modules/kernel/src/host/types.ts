@@ -21,6 +21,7 @@ import type {
   RefusalOf,
   SendID,
   SentOf,
+  Service,
   WiredPort,
   WiredRead,
   WiredReadPort,
@@ -294,6 +295,10 @@ export interface ActOptions {
   readonly waitForOutcomeMs?: number;
   readonly journal?: JournalKey;
   readonly signal?: AbortSignal;
+
+  // Names this call for good. The same key with the same operation acts once: a repeat, after a
+  // crash included, returns what the first call became. Any operation takes it.
+  readonly once?: string;
 }
 
 export interface Listing {
@@ -324,6 +329,12 @@ export interface UntypedCapability {
     | { readonly kind: 'parsed'; readonly inputDigest: string }
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
   readonly list: () => readonly Listing[];
+
+  // What an earlier call under the key became, or null when none began. It never acts.
+  readonly recall: (name: string, once: string) => Promise<ActionResult | null>;
+
+  // Aborts once a subject of the capability's cause is stopped, so work in its name can end.
+  readonly stopped: AbortSignal;
   readonly narrowUnchecked: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
@@ -356,6 +367,9 @@ export interface LateNotice {
 
   // The operation the action ran, so a receiver can name the call.
   readonly operation: string;
+
+  // The key the caller gave the action, or null when it gave none.
+  readonly once: string | null;
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
 }
@@ -388,6 +402,9 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly features: Features;
+
+  // The services this distribution turns on. A feature's use of a service left out refuses start.
+  readonly services?: readonly Service[];
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
@@ -498,6 +515,7 @@ export type StartResult<Ops extends OperationMap> =
         | 'already-installed'
         | 'staged'
         | 'not-staged'
-        | 'actors';
+        | 'actors'
+        | 'service';
       readonly detail: string;
     };

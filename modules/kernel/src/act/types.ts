@@ -11,6 +11,10 @@ export interface ActRequest {
   readonly inspection: boolean;
   readonly presence: Presence | null;
   readonly journal: JournalKey | null;
+
+  // The key names one call of a thread, not a step of a script, so it also covers work that began
+  // before a crash and operations whose result nixie keeps no copy of.
+  readonly isOnce: boolean;
   readonly waitForOutcomeMs: number | null;
   readonly signal: AbortSignal | null;
 }

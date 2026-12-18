@@ -3,8 +3,17 @@ import type { EventLog, WriteTransaction } from '../core-tier/types.ts';
 import { isDeclined } from '../feature-kit/declined.ts';
 import type { Declined } from '../feature-kit/declined.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
+import { useKey } from '../feature-kit/use-key.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
-import type { AnyFeature, AnyScope, Clock, IDSource, WiredRead, WriteTx } from '../types.ts';
+import type {
+  AnyFeature,
+  AnyScope,
+  Clock,
+  IDSource,
+  KitBinding,
+  WiredRead,
+  WriteTx,
+} from '../types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
@@ -39,13 +48,41 @@ export function bindKits(features: readonly AnyFeature[], deps: KitBindingDeps):
 }
 
 function bindKit(feature: AnyFeature, deps: KitBindingDeps): () => void {
-  const scopeOf = (wired: WiredRead): FeatureTxScope =>
-    buildPortScope(feature.name, deps, deps.env.wired.readFacts(wired));
+  return feature[kitKey].bind(buildKitBinding(feature.name, deps));
+}
 
-  return feature[kitKey].bind({
+function buildKitBinding(feature: string, deps: KitBindingDeps): KitBinding<AnyScope> {
+  const scopeOf = (wired: WiredRead): FeatureTxScope =>
+    buildPortScope(feature, deps, deps.env.wired.readFacts(wired));
+
+  return {
     runPort: (wired, work) => runPortWork(deps.env.wired.readWrite(wired), scopeOf(wired), work),
     enterRead: (wired) => buildFeatureReadTx(deps.env.wired.readRead(wired), scopeOf(wired)),
-  });
+  };
+}
+
+// Binds each feature's service uses to that feature's own scope, as its ports are bound, so a
+// service runs the feature's handler as the feature, in a savepoint of the service's transaction.
+export function bindUses(features: readonly AnyFeature[], deps: KitBindingDeps): (() => void)[] {
+  const releases: (() => void)[] = [];
+
+  try {
+    for (const feature of features) {
+      for (const use of feature.uses) {
+        releases.push(
+          use[useKey].bind({ feature: feature.name, ...buildKitBinding(feature.name, deps) }),
+        );
+      }
+    }
+  } catch (error) {
+    for (const release of releases) {
+      release();
+    }
+
+    throw error;
+  }
+
+  return releases;
 }
 
 // A port acts as its caller: the caller's actor and time, and inside an action, the action's reads

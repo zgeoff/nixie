@@ -13,6 +13,7 @@ export function collectSources(
   touched: Touched,
 ): readonly SubjectRef[] {
   const all = collectTouched(touched);
+
   const seen = new Set(all.map((subject) => `${subject.type}/${subject.id}`));
 
   if (operation.sources === undefined) {

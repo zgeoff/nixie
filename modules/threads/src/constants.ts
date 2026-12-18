@@ -1,0 +1,16 @@
+export const THREADS_SERVICE = 'threads';
+
+// The subject of a thread, which is in the cause of each action the thread makes.
+export const THREAD_SUBJECT_TYPE = 'threads.thread';
+export const MESSAGE_SUBJECT_TYPE = 'threads.message';
+
+export const THREAD_KINDS = {
+  opened: 'threads.opened',
+  runBegan: 'threads.run-began',
+  runEnded: 'threads.run-ended',
+  delivered: 'threads.delivered',
+  awaited: 'threads.awaited',
+  taken: 'threads.taken',
+  dropped: 'threads.dropped',
+  stepEnded: 'threads.step-ended',
+} as const;

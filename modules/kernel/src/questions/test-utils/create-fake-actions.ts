@@ -223,6 +223,7 @@ export function createFakeActions(store: Store): FakeActions {
           id: actionID,
           shortID: row.short_id,
           operation: row.operation,
+          once: null,
           actor: actorSchema.parse(JSON.parse(row.actor_json)),
           cause: causeSchema.parse(JSON.parse(row.cause_json)),
           askedAtMs: row.asked_at_ms,

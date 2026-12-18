@@ -201,6 +201,9 @@ export interface ActionView {
   readonly id: ActionID;
   readonly shortID: string;
   readonly operation: string;
+
+  // The key the caller gave the action, or null when it gave none.
+  readonly once: string | null;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly askedAtMs: number;

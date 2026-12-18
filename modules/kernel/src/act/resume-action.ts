@@ -15,6 +15,7 @@ import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
+import { readStoppedCause } from './read-stopped-cause.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
@@ -54,6 +55,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
   }
 
   const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+  const signal = AbortSignal.any([deps.context.signal, deps.context.grants.signalFor(view.cause)]);
 
   const judged = await deps.context.read((ktx) =>
     judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
@@ -99,12 +101,20 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     actor: view.actor,
     cause: view.cause,
     value: input.value,
-    signal: deps.context.signal,
+    signal,
     isClaimed,
   });
 
   if (prepared.kind === 'stopped') {
-    return { kind: 'not-run', result: prepared };
+    const cause = deps.context.signal.aborted
+      ? null
+      : await deps.context.read((ktx) => readStoppedCause(ktx, view.cause));
+
+    return cause === null
+      ? { kind: 'not-run', result: prepared }
+      : writeResume(deps, request, isClaimed, (ktx) =>
+          writeSettled(ktx, request.actionID, { kind: 'revoked', cause }, []),
+        );
   }
 
   if (prepared.kind === 'failed') {

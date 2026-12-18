@@ -134,7 +134,7 @@ async function readLateNotice(
 
   const result = await parts().actions.readResult(ktx, actionID);
 
-  return { actionID, operation: action.operation, cause: action.cause, result };
+  return { actionID, operation: action.operation, once: action.once, cause: action.cause, result };
 }
 
 // A receiver that throws is rolled back to its savepoint and tried again later, like a wait, so one

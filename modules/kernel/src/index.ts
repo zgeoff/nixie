@@ -26,6 +26,7 @@ export { RULING_MEANING } from './constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
+export { useKey } from './feature-kit/use-key.ts';
 export { done } from './authoring/done.ts';
 export type { KernelSubjectType } from './schema/kernel-tables.ts';
 export { meaning, type SubjectID, type SubjectType } from './authoring/meaning.ts';

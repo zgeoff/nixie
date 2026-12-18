@@ -1,0 +1,241 @@
+import { defineFeature } from '@heynixie/kernel';
+import type { InstalledUse, Outbox, Service, Worker } from '@heynixie/kernel';
+import { attachKey, readAttachable } from './attach-key.ts';
+import type { Attachable, ThreadsPorts } from './attach-key.ts';
+import { THREADS_SERVICE } from './constants.ts';
+import { OWN_TYPES } from './messages/own-types.ts';
+import { writeDelivery } from './messages/write-delivery.ts';
+import type { DeliveryRules } from './messages/write-delivery.ts';
+import { writeLateResult } from './messages/write-late-result.ts';
+import { isRunnable, runnerKey } from './runner-key.ts';
+import { readOwnThread } from './runs/read-own-thread.ts';
+import { writeRunBegan } from './runs/write-run-began.ts';
+import { writeRunEnded } from './runs/write-run-ended.ts';
+import { writeThreadOpened } from './runs/write-thread-opened.ts';
+import { THREADS_MIGRATIONS } from './schema/threads-migrations.ts';
+import { readThreadRow } from './state/read-thread-row.ts';
+import { THREADS_PROJECTION } from './state/threads-projection.ts';
+import { readNextThread } from './steps/read-next-thread.ts';
+import { runStep } from './steps/run-step.ts';
+import type { RunningStep } from './steps/run-step.ts';
+import { writeTaken } from './steps/write-taken.ts';
+import type { MessageType, ThreadsScope, ThreadsTables } from './types.ts';
+
+export interface ThreadsOptions {
+  // The actor every thread acts as.
+  readonly actorID: string;
+
+  // The actor whose messages read as the user's. Every other actor is named for what it is.
+  readonly userID: string;
+
+  // The operations in a kind's column of the capabilities table.
+  readonly operationsFor: (kind: string) => readonly string[];
+
+  // How many times in a row threads may wake each other, and the thread told when they pass it.
+  readonly exchange: Pick<DeliveryRules, 'limit' | 'tells'>;
+}
+
+export interface ThreadsService extends Service<typeof THREADS_SERVICE> {
+  // Takes the kernel's late notices.
+  readonly outbox: Outbox;
+}
+
+const STEP_EVERY_MS = 60_000;
+const STEP_BACK_OFF_MS = 1000;
+
+// The threads service. Each call builds its own kit, so every host turns on a fresh one.
+export function threads(options: ThreadsOptions): ThreadsService {
+  const kit = defineFeature<ThreadsTables>()({
+    name: THREADS_SERVICE,
+    subjects: { thread: { shortIDPrefix: 'h' }, message: { shortIDPrefix: 'g' } },
+    migrations: THREADS_MIGRATIONS,
+  });
+
+  // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
+  const steps = new Map<string, RunningStep>();
+
+  const rules = { ...options.exchange, userID: options.userID };
+
+  // An ended run's step hears at once, once the end has committed.
+  const ports: ThreadsPorts = {
+    deliver: kit.port((tx, request) => writeDelivery(tx, rules, request)),
+    readThread: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread === null ? null : { kind: thread.kind, state: thread.state };
+    }),
+    open: kit.port(writeThreadOpened),
+    begin: kit.port(writeRunBegan),
+    readRun: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      const type = thread?.run_type ?? null;
+      const id = thread?.run_id ?? null;
+
+      return type === null || id === null ? null : { type, id };
+    }),
+    end: kit.port(async (tx, request) => {
+      const thread = await readOwnThread(tx, request.feature, request.threadID);
+
+      await writeRunEnded(tx, rules, request.threadID, request.leave);
+
+      if (request.isStop && request.leave === 'open' && thread.run_id !== null) {
+        await writeDelivery(tx, rules, {
+          threadID: request.threadID,
+          sender: THREADS_SERVICE,
+          type: 'threads.runStopped',
+          delivery: {
+            key: `run-stopped:${thread.run_id}`,
+            value: { run: { type: thread.run_type, id: thread.run_id } },
+            copies: [],
+            wake: true,
+          },
+        });
+      }
+
+      const step = steps.get(request.threadID);
+
+      tx.afterCommit(() => {
+        step?.over.abort();
+      });
+    }),
+    readAsking: kit.readPort(async (tx, threadID) => {
+      const questions = await tx.db
+        .selectFrom('threads_messages')
+        .select('message_id')
+        .where('from_kind', '=', 'thread')
+        .where('from_id', '=', threadID)
+        .where('asks', '=', 1)
+        .where('is_answered', '=', 0)
+        .orderBy('seq')
+        .execute();
+
+      return questions.map((question) => question.message_id);
+    }),
+    interrupt: kit.port((tx, threadID) => {
+      const step = steps.get(threadID);
+
+      tx.afterCommit(() => {
+        step?.interrupt.abort();
+      });
+
+      return Promise.resolve();
+    }),
+  };
+
+  const take = kit.port(writeTaken);
+  const owner = kit.feature({ operations: {}, projections: [kit.projection(THREADS_PROJECTION)] });
+
+  return {
+    key: THREADS_SERVICE,
+    owner,
+    outbox: kit.port((tx, notice) => writeLateResult(tx, rules, notice)),
+    check: checkUses,
+    start: (uses, context) => {
+      const attached = uses.map((installed) => ({
+        feature: installed.feature,
+        use: readAttachable(installed),
+      }));
+
+      const releases = attached.map((entry) => entry.use[attachKey].attach(ports));
+      const types = collectTypes(attached);
+
+      const workers = uses.flatMap((installed): Worker<ThreadsScope>[] => {
+        const use: object = installed.use;
+
+        if (!isRunnable(use)) {
+          return [];
+        }
+
+        const run = use[runnerKey];
+
+        return Array.from({ length: run.options.slots }, (_, slot) =>
+          kit.worker({
+            name: `${installed.feature}-${String(slot + 1)}`,
+            everyMs: STEP_EVERY_MS,
+            backOffMs: STEP_BACK_OFF_MS,
+            wakesOnCommit: true,
+            work: async (ctx) => {
+              while (!ctx.signal.aborted) {
+                const next = await ctx.read((tx) =>
+                  readNextThread(tx, installed.feature, new Set(steps.keys())),
+                );
+
+                const threadID = next.thread?.thread_id;
+
+                // Another slot may have claimed it while this one read.
+                if (threadID === undefined || steps.has(threadID)) {
+                  return { nextAtMs: threadID === undefined ? next.nextAtMs : ctx.atMs };
+                }
+
+                const running = { over: new AbortController(), interrupt: new AbortController() };
+
+                steps.set(threadID, running);
+
+                try {
+                  await runStep(
+                    {
+                      binding: run.readBinding(),
+                      options: run.options,
+                      types,
+                      take,
+                      operations: options.operationsFor(run.options.kind),
+                      makeCapability: (reach, cause) =>
+                        context.capability(options.actorID, reach, cause),
+                    },
+                    ctx,
+                    threadID,
+                    running,
+                  );
+                } finally {
+                  steps.delete(threadID);
+                }
+              }
+
+              return { nextAtMs: null };
+            },
+          }),
+        );
+      });
+
+      return {
+        workers,
+        stop: () => {
+          for (const release of releases) {
+            release();
+          }
+
+          return Promise.resolve([]);
+        },
+      };
+    },
+  };
+}
+
+function checkUses(uses: readonly InstalledUse[]): string | null {
+  const runners = uses
+    .filter((installed) => isRunnable(installed.use))
+    .map((installed) => installed.feature);
+
+  const repeated = runners.find((feature, index) => runners.indexOf(feature) !== index);
+
+  return repeated === undefined ? null : `${repeated} lists two runners; list one`;
+}
+
+interface AttachedUse {
+  readonly feature: string;
+  readonly use: Attachable;
+}
+
+// Each message type under the name it is stored by, so a step can tell what a message says.
+function collectTypes(attached: readonly AttachedUse[]): ReadonlyMap<string, MessageType> {
+  const own = Object.entries(OWN_TYPES).map(([name, type]) => [`threads.${name}`, type] as const);
+
+  const declared = attached.flatMap((entry) =>
+    Object.entries(entry.use[attachKey].types).map(
+      ([name, type]) => [`${entry.feature}.${name}`, type] as const,
+    ),
+  );
+
+  return new Map<string, MessageType>([...own, ...declared]);
+}

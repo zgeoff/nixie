@@ -27,6 +27,7 @@ import type {
   Policy,
   ReadTx,
   Scope,
+  Service,
   WriteTx,
 } from '../types.ts';
 import { createTestIDs } from './create-test-ids.ts';
@@ -40,6 +41,9 @@ interface TestActor extends Actor {
 
 export interface TestHostOptions<Features extends readonly AnyFeature[]> {
   readonly features: Features;
+
+  // The services the plan turns on; none by default.
+  readonly services?: readonly Service[];
   readonly policy?: Policy;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
@@ -85,7 +89,11 @@ export interface TestHost<Ops extends OperationMap> {
 
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
   // feature instances to start from nothing held in memory.
-  readonly restart: (features?: readonly AnyFeature[]) => Promise<TestHost<Ops>>;
+  // Pass fresh services beside fresh features, since each use binds to one running service.
+  readonly restart: (
+    features?: readonly AnyFeature[],
+    services?: readonly Service[],
+  ) => Promise<TestHost<Ops>>;
 
   // The payloads of an action's started and settled records, as the log keeps them.
   readonly readActionPayloads: (actionID: string) => Promise<ActionPayloads>;
@@ -113,7 +121,14 @@ export async function startTestHost<const Features extends readonly AnyFeature[]
     }
   });
 
-  const store = await createTestStore(listOwnerSchemas(options.features));
+  const store = await createTestStore(
+    listOwnerSchemas([
+      ...(options.services ?? []).flatMap((service) =>
+        service.owner === undefined ? [] : [service.owner],
+      ),
+      ...options.features,
+    ]),
+  );
 
   return startOnStore(options, 'install', {
     store,
@@ -164,6 +179,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
     clock: shared.clock,
     ids: shared.ids,
     features: options.features,
+    services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
@@ -208,7 +224,18 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
 
   const deps = { env: opened.env, log: opened.context.log, ids: shared.ids, clock: shared.clock };
   const [actor = OWNER] = actors;
-  const loops = buildWorkerLoops(plan, opened, deps);
+
+  const installed = {
+    ...plan,
+    features: [
+      ...(options.services ?? []).flatMap((service) =>
+        service.owner === undefined ? [] : [service.owner],
+      ),
+      ...plan.features,
+    ],
+  };
+
+  const loops = buildWorkerLoops(installed, opened, deps, { services: started.services });
 
   return {
     host,
@@ -273,12 +300,20 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
 
       return ended?.nextAtMs ?? null;
     },
-    restart: async (features) => {
+    restart: async (features, services) => {
       handle.restarted = true;
 
       await host.stop();
 
-      return startOnStore({ ...options, features: features ?? options.features }, 'start', shared);
+      return startOnStore(
+        {
+          ...options,
+          features: features ?? options.features,
+          services: services ?? options.services ?? [],
+        },
+        'start',
+        shared,
+      );
     },
   };
 }

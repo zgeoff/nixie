@@ -1086,6 +1086,7 @@ test("it sends a late outcome of a running task's call to the task's own thread"
   const heard = await ctx.resolveNotice({
     actionID: result.actionID,
     operation: 'tasks.send',
+    once: null,
     cause: thread.capability.cause,
     result,
   });
@@ -1115,6 +1116,7 @@ test("it sends a late outcome of an ended task's call to the thread that started
   const heard = await ctx.resolveNotice({
     actionID: result.actionID,
     operation: 'tasks.send',
+    once: null,
     cause: thread.capability.cause,
     result,
   });

@@ -1,0 +1,273 @@
+import type {
+  ActionResult,
+  Actor,
+  AnyScope,
+  Scope,
+  SubjectRef,
+  UntypedCapability,
+  WiredRead,
+  WiredTx,
+  WriteTx,
+} from '@heynixie/kernel';
+import type { z } from 'zod';
+import type { typeKey } from './messages/message-type.ts';
+
+// ---------------------------------------------------------------------------------------------
+// Messages.
+
+// What a kind of message says, as a value with a schema, like an operation's output.
+export interface MessageType<V = unknown> {
+  readonly value: z.ZodType<V>;
+
+  // Whether a message is of this type, which also types its value.
+  readonly is: (message: Message) => message is Message<V>;
+}
+
+// A message as whoever runs the thread reads it.
+export interface Message<V = unknown> {
+  readonly id: string;
+
+  // <feature>.<name>, as stored.
+  readonly type: string;
+
+  // null once something it copies was forgotten.
+  readonly value: V | null;
+  readonly atMs: number;
+  readonly from: Sender;
+  readonly answers: string | null;
+
+  // The type that declared it, or null when its feature is no longer installed.
+  readonly [typeKey]: MessageType | null;
+}
+
+// user is only ever the actor the distribution names as the user. A screen or any other actor has a
+// kind of its own, so its words never pass for the user's. actionID is the action that sent the
+// message, whose cause names the session it came from.
+export type Sender =
+  | { readonly kind: 'user'; readonly actorID: string; readonly actionID: string }
+  | { readonly kind: 'actor'; readonly actorID: string; readonly actionID: string }
+  | { readonly kind: 'thread'; readonly threadID: string }
+  | { readonly kind: 'feature'; readonly name: string };
+
+export interface SendingAction {
+  readonly id: string;
+  readonly actor: Actor;
+}
+
+export interface Delivery<V> {
+  // The sender's own key: the same key again delivers nothing new.
+  readonly key: string;
+  readonly value: V;
+
+  // Forgetting any of them erases what the message says.
+  readonly copies: readonly SubjectRef[];
+
+  // false: the thread reads it on its next turn, and no turn starts for it.
+  readonly wake: boolean;
+
+  // Who it is from, when it isn't the feature itself: the action that sends it, as tx.action, or
+  // another thread.
+  readonly from?: { readonly action: SendingAction } | { readonly thread: string };
+
+  // It expects an answer. The asking thread hears if the other one ends without giving it.
+  readonly asks?: true;
+
+  // The message it answers.
+  readonly answers?: string;
+}
+
+export type Delivered =
+  | { readonly kind: 'accepted'; readonly messageID: string; readonly wakes: boolean }
+  | { readonly kind: 'ended' }
+  | { readonly kind: 'unknown' };
+
+export type ThreadState = 'open' | 'resting' | 'ended';
+
+export interface ThreadView {
+  readonly kind: string;
+  readonly state: ThreadState;
+}
+
+export interface Text {
+  readonly text: string;
+  readonly files: readonly string[];
+}
+
+// oxlint-disable-next-line typescript/no-explicit-any -- each type has a value of its own
+export type MessageTypes = Readonly<Record<string, MessageType<any>>>;
+
+export type ValueOf<T> = T extends MessageType<infer V> ? V : never;
+
+export interface Threads<Types extends MessageTypes> {
+  // text needs no declaration: every feature may deliver words and files.
+  readonly deliver: <Name extends (keyof Types & string) | 'text'>(
+    wired: WiredTx,
+    threadID: string,
+    type: Name,
+    delivery: Delivery<Name extends keyof Types ? ValueOf<Types[Name]> : Text>,
+  ) => Promise<Delivered>;
+  readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Running a thread.
+
+export interface Step<S extends Scope = AnyScope> {
+  readonly thread: {
+    readonly id: string;
+    readonly run: SubjectRef | null;
+  };
+
+  // The messages no step has taken yet, oldest first. Ask again during a long step.
+  readonly unread: () => Promise<readonly Message[]>;
+
+  // Acts as the thread. One key acts once with one operation, however often the step runs: after a
+  // crash it returns what the first call became.
+  readonly act: (key: string, operation: string, input: unknown) => Promise<ActionResult>;
+
+  // What an earlier call under the key became, or null when none began. It never acts.
+  readonly recall: (key: string, operation: string) => Promise<ActionResult | null>;
+
+  // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
+  // thread's run has ended or changed.
+  readonly commit: <T>(work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
+
+  // stopped: the run or the host stopped, so nothing this step does will be kept.
+  // interrupted: the user wants this turn over, and the run goes on.
+  readonly stopped: AbortSignal;
+  readonly interrupted: AbortSignal;
+}
+
+export type StepTx<S extends Scope> = WriteTx<S> & {
+  // Marks messages as read, with everything else this transaction keeps.
+  readonly take: (messages: readonly Message[]) => Promise<void>;
+};
+
+export interface RunnerOptions<S extends Scope> {
+  // The thread's column in the capabilities table: the most that any thread of this kind may do.
+  readonly kind: string;
+
+  // How many threads of this kind run at once.
+  readonly slots: number;
+
+  // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.
+  readonly step: (step: Step<S>) => Promise<{ readonly nextAtMs: number } | void>;
+
+  // An open thread with no run is about to step. Work that is counted by run begins one here.
+  readonly woken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
+}
+
+export interface NewThread {
+  readonly id: string;
+  readonly name: string;
+
+  // What the thread is for, such as a task. It is in the cause of each action, after a stop too.
+  readonly cause: readonly SubjectRef[];
+
+  // The thread that started it, which hears the late answers once this one has ended.
+  readonly startedBy?: string;
+}
+
+export interface NewRun {
+  readonly run: SubjectRef;
+
+  // Narrows the run inside its kind's operations.
+  readonly operations?: readonly string[];
+}
+
+export interface Leave {
+  readonly leave: ThreadState;
+}
+
+// What the feature that runs threads does with its own.
+export interface OwnThreads {
+  readonly open: (wired: WiredTx, thread: NewThread) => Promise<void>;
+  readonly begin: (wired: WiredTx, threadID: string, run: NewRun) => Promise<void>;
+
+  // The work is over. Its questions and requests stand, and their answers still arrive.
+  readonly finish: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+
+  // The work is called off: its questions close, its waiting requests are dropped, and what runs for
+  // it is told to end. A thread left open gets one more step, with runStopped.
+  readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+
+  // Ends the turn now running, and keeps the run.
+  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // The thread's questions to other threads that nobody has answered.
+  readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
+}
+
+export type MakeCapability = (
+  reach: readonly string[],
+  cause: readonly SubjectRef[],
+) => UntypedCapability;
+
+// ---------------------------------------------------------------------------------------------
+// Tables.
+
+export interface ThreadsTables {
+  threads_threads: {
+    thread_id: string;
+    feature: string;
+    kind: string;
+
+    // JSON: the thread's own cause, without its run.
+    cause: string;
+    started_by: string | null;
+    state: ThreadState;
+    run_type: string | null;
+    run_id: string | null;
+
+    // JSON: the operations the run is narrowed to, or null for all of the kind's.
+    operations: string | null;
+
+    // Changes whenever a run begins or ends, so a step can tell that its run is still the one.
+    epoch: number;
+
+    // 1 from the first message a step takes until the step ends, so a crash in between runs it again.
+    is_stepping: 0 | 1;
+    next_at_ms: number | null;
+
+    // How many times in a row threads have woken each other, up to what the last step acted on.
+    exchange: number;
+  };
+  threads_messages: {
+    message_id: string;
+    event_id: string;
+    seq: number;
+    thread_id: string;
+    type: string;
+    sender: string;
+    sender_key: string;
+    from_kind: Sender['kind'];
+    from_id: string;
+
+    // The action that sent it, for a message from an actor.
+    from_action_id: string | null;
+    wakes: 0 | 1;
+    asks: 0 | 1;
+    answers: string | null;
+
+    // 1 once another thread answered it, or ended without answering.
+    is_answered: 0 | 1;
+    exchange: number;
+
+    // held: a late result whose step never kept that it waits. The step runs again and learns the
+    // result by repeating the call, so the thread isn't told a second time.
+    state: 'held' | 'unread' | 'taken' | 'dropped';
+
+    // The action a late result tells of, so a step that hears it another way drops the message.
+    action_id: string | null;
+    at_ms: number;
+  };
+
+  // The actions whose step kept that the answer is still to come.
+  threads_awaited: { action_id: string };
+}
+
+export interface ThreadsScope {
+  readonly name: 'threads';
+  readonly tables: ThreadsTables;
+  readonly subjects: 'threads.thread' | 'threads.message';
+}

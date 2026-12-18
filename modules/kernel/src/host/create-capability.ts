@@ -6,7 +6,7 @@ import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
+import type { ActOptions, Actor, JournalKey, Listing, UntypedCapability } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { collectToolNameIssues } from './collect-tool-name-issues.ts';
 
@@ -78,7 +78,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       input,
       inspection: grant.inspection,
       presence,
-      journal: options.journal ?? null,
+      journal:
+        options.once === undefined ? (options.journal ?? null) : toOnceKey(name, options.once),
+      isOnce: options.once !== undefined,
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
@@ -110,6 +112,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         inputDigest: buildInputDigest(entry.name, parsed.plain, deps.env.fingerprint),
       };
     },
+    recall: (name, once) =>
+      reach.has(name) ? deps.actions.recall(toOnceKey(name, once)) : Promise.resolve(null),
+    stopped: deps.context.grants.signalFor(grant.cause),
     list: () => installed.map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause) => {
       const wider = narrower.filter((name) => !reach.has(name));
@@ -144,6 +149,10 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   }
 
   return entry;
+}
+
+function toOnceKey(operation: string, once: string): JournalKey {
+  return { toolUseID: once, operation, count: 0 };
 }
 
 function buildListing(entry: InstalledOperation): Listing {

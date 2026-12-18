@@ -38,6 +38,7 @@
     "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/tasks": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@heynixie/time": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",

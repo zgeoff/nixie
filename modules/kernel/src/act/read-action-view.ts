@@ -51,6 +51,7 @@ export async function readActionView(
     id,
     shortID: row.short_id,
     operation: row.operation,
+    once: row.tool_use_id,
     actor: started?.actor ?? { id: row.actor_id, label: row.actor_id },
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
     askedAtMs: row.asked_at_ms,

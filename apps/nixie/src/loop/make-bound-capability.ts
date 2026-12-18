@@ -29,6 +29,10 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     actUnchecked: (name, input, options) =>
       read()?.actUnchecked(name, input, options) ??
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
+    recall: (name, once) => bound().recall(name, once),
+    get stopped() {
+      return bound().stopped;
+    },
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
     narrowUnchecked: (reach, cause) => bound().narrowUnchecked(reach, cause),

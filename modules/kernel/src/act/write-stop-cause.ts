@@ -23,6 +23,10 @@ export async function writeStopCause(
   const withdrawnQuestions = await parts.questions.withdraw(ktx, { kind: 'stop', cause }, []);
   const abandonedSends = await parts.sends.abandonForCause(ktx, cause);
 
+  ktx.afterCommit(() => {
+    deps.context.grants.abort(cause);
+  });
+
   return {
     withdrawnQuestions,
     abandonedSends,
