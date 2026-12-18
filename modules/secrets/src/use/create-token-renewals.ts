@@ -10,11 +10,7 @@ import type { Network, OAuthGrant } from './types.ts';
 export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
   readonly read: (key: string, grant: OAuthGrant) => Promise<SecretRead>;
-
-  // Forgets the live token, and remembers a renewal under way: the provider may already have
-  // replaced the stored token with one that nixie will never see.
   readonly drop: (key: string) => void;
-  readonly isUnsure: (key: string) => boolean;
 }
 
 export interface TokenRenewalPlan {
@@ -43,7 +39,6 @@ const tokenReplySchema = z.object({
 export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const live = new Map<string, LiveToken>();
   const renewing = new Map<string, Promise<LiveToken | null>>();
-  const unsure = new Set<string>();
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
   const runRenewal = async (key: string, grant: OAuthGrant): Promise<LiveToken | null> => {
@@ -62,25 +57,40 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
         token: { grant_type: 'refresh_token', refresh_token: stored.value },
         url: grant.tokenURL,
         signal: use.signal,
+
+        // From here the provider may replace the token, so the store says so before anything leaves.
+        beforeSend: () => writeSent(grant, stored.version),
       });
 
       const body: unknown = await reply.json().catch(() => null);
 
-      if (!reply.ok) {
-        throw toRenewalRefusal(body);
+      const isEnded = !reply.ok && isGrantEnded(body);
+
+      // A clear no replaced nothing. After an earlier lost answer it may mean the opposite.
+      if (isEnded && !stored.isUnsure) {
+        await grant.slot.mark(stored.version, false);
       }
 
-      const tokens = tokenReplySchema.safeParse(body);
+      if (isEnded) {
+        throw new SecretRefusedError('the account must be signed in again');
+      }
+
+      const answer = reply.ok ? body : null;
+      const tokens = tokenReplySchema.safeParse(answer);
 
       if (!tokens.success) {
-        throw toRenewalRefusal(null);
+        throw new SecretRefusedError('the account service did not renew the sign-in', {
+          canClear: true,
+        });
       }
 
       plan.scrub.add(tokens.data.access_token);
 
       const next = tokens.data.refresh_token;
 
-      if (next !== undefined && next !== stored.value) {
+      if (next === undefined || next === stored.value) {
+        await grant.slot.mark(stored.version, false);
+      } else {
         plan.scrub.add(next);
 
         const written = await grant.slot.write(next, stored.version);
@@ -144,19 +154,25 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     },
     drop: (key) => {
       live.delete(key);
-
-      if (renewing.has(key)) {
-        unsure.add(key);
-      }
     },
-    isUnsure: (key) => unsure.has(key),
   };
+}
+
+async function writeSent(grant: OAuthGrant, version: number): Promise<void> {
+  const isMarked = await grant.slot.mark(version, true);
+
+  if (!isMarked) {
+    throw new SecretRefusedError('the account changed as nixie was about to renew it');
+  }
 }
 
 interface GrantRequest {
   readonly token: Readonly<Record<string, string>>;
   readonly url: string;
   readonly signal: AbortSignal;
+
+  // runs once nothing but the network stands between the token and the provider
+  readonly beforeSend?: () => Promise<void>;
 }
 
 // Posts a grant's token to its own provider, with the client's secret beside it. It goes only over
@@ -184,6 +200,8 @@ export async function sendGrant(
     buildValueForms(value),
   );
 
+  await request.beforeSend?.();
+
   try {
     return await plan.network.fetch(target.href, {
       method: 'POST',
@@ -210,10 +228,8 @@ const ENDED: ReadonlySet<string> = new Set([
   'unauthorized_client',
 ]);
 
-function toRenewalRefusal(body: unknown): SecretRefusedError {
+function isGrantEnded(body: unknown): boolean {
   const parsed = errorReplySchema.safeParse(body);
 
-  return parsed.success && ENDED.has(parsed.data.error)
-    ? new SecretRefusedError('the account must be signed in again')
-    : new SecretRefusedError('the account service did not renew the sign-in', { canClear: true });
+  return parsed.success && ENDED.has(parsed.data.error);
 }

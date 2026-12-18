@@ -14,6 +14,7 @@ import type {
 export interface SecretContext<Owner extends string, Type extends string> {
   readonly subjectType: `${Owner}.${Type}`;
   readonly kind: `${Owner}.${Type}-stored`;
+  readonly renewalKind: `${Owner}.${Type}-renewal`;
   readonly names: SecretTableNames;
   readonly scrub: SecretScrub;
 }
@@ -29,6 +30,7 @@ export interface SecretVersion {
   readonly ref: string;
   readonly version: number;
   readonly change: 'created' | 'replaced' | 'withdrawn';
+  readonly isUnsure?: boolean;
 }
 
 // Each version sits under a subject of its own, so a later erase of a replaced version leaves the
@@ -149,7 +151,12 @@ export async function writeSecretWithdrawal<
   const version = row.version + 1;
   const sealed = { value: opened.payload['value'], label: readSealedLabel(opened) };
 
-  await writeSecretVersion(tx, context, sealed, { ref, version, change: 'withdrawn' });
+  await writeSecretVersion(tx, context, sealed, {
+    ref,
+    version,
+    change: 'withdrawn',
+    isUnsure: row.is_unsure === 1,
+  });
 
   await tx.forget({ type: context.subjectType, id: row.subject_id });
 

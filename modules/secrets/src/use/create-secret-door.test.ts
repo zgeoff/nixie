@@ -537,6 +537,7 @@ test('it never gives one feature the live token of another under the same ID', a
       slot: {
         read: () => Promise.resolve({ kind: 'missing' }),
         write: () => Promise.resolve('missing'),
+        mark: () => Promise.resolve(false),
       },
     },
   };
@@ -639,6 +640,117 @@ test('it says it does not know when a disconnect cut a renewal', async () => {
   const ended = await ctx.capability().act('mail.disconnect', { account });
 
   await reading;
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
+});
+
+test.each([
+  {
+    name: 'a lost answer',
+    answer: () => {
+      throw new Error('connection reset after the provider replaced it');
+    },
+  },
+  { name: 'an answer it cannot read', answer: () => new Response('<html>') },
+  { name: 'a service that failed', answer: () => new Response('', { status: 503 }) },
+])('it says it does not know after $name to a renewal', async (row) => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', row.answer);
+  void ctx.capability().act('mail.read', { account });
+
+  await waitForQuiet();
+
+  const ended = await ctx.capability().act('mail.disconnect', { account });
+
+  expect(ctx.sent[0]?.url).toBe('https://accounts.test/token');
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
+});
+
+test('it still does not know after a restart that follows a lost answer', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () => {
+    throw new Error('connection reset after the provider replaced it');
+  });
+
+  void ctx.capability().act('mail.read', { account });
+
+  await waitForQuiet();
+
+  const next = await ctx.restartFresh();
+  const ended = await next.capability().act('mail.disconnect', { account });
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
+});
+
+test('it still does not know after a restart cut the renewal', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.gates.set('https://accounts.test/token', Promise.withResolvers<undefined>());
+  void ctx.capability().act('mail.read', { account });
+
+  await waitForQuiet();
+
+  const next = await ctx.restartFresh();
+  const ended = await next.capability().act('mail.disconnect', { account });
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
+});
+
+test.each([
+  { name: 'kept the token', reply: { access_token: 'access-token-turnip-1' } },
+  {
+    name: 'gave a new one that nixie stored',
+    reply: { access_token: 'access-token-turnip-1', refresh_token: 'refresh-token-parsnip-2' },
+  },
+])('it says the account ended when the last renewal $name', async (row) => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () => Response.json(row.reply));
+
+  await ctx.capability().act('mail.read', { account });
+
+  const ended = await ctx.capability().act('mail.disconnect', { account });
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'ended' } });
+});
+
+test('it says the account ended after the provider clearly refused to renew it', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({ error: 'invalid_grant' }, { status: 400 }),
+  );
+
+  await ctx.capability().act('mail.read', { account });
+
+  const ended = await ctx.capability().act('mail.disconnect', { account });
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'ended' } });
+});
+
+test('it takes a refusal after a lost answer as no proof', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.answers.set('https://accounts.test/token', () => new Response('', { status: 503 }));
+  void ctx.capability().act('mail.read', { account });
+
+  await waitForQuiet();
+
+  ctx.answers.set('https://accounts.test/token', () =>
+    Response.json({ error: 'invalid_grant' }, { status: 400 }),
+  );
+
+  await ctx.capability().act('mail.read', { account });
+
+  const ended = await ctx.capability().act('mail.disconnect', { account });
 
   expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
 });

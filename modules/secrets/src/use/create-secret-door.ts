@@ -13,6 +13,7 @@ import { runPageFill } from './run-page-fill.ts';
 import { toSecretKey } from './to-secret-key.ts';
 import type {
   FillRequest,
+  LastSource,
   Network,
   OpenBrowser,
   SecretOwner,
@@ -48,7 +49,7 @@ export interface SecretUses {
   // Tells the provider to end a withdrawn grant. It never throws, because nothing waits on it.
   readonly revoke: (
     use: SecretUse,
-    last: SecretSource,
+    last: LastSource,
     signal: AbortSignal,
   ) => Promise<'ended' | 'refused' | 'unknown'>;
 }
@@ -74,7 +75,9 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   const toSource = (key: string, use: SecretUse): SecretSource => {
     const grant = use.grant;
 
-    return grant === undefined ? use.source : { read: () => renewals.read(key, grant) };
+    return grant === undefined
+      ? use.source
+      : { read: (signal) => waitOrStop(renewals.read(key, grant), signal) };
   };
 
   return {
@@ -170,7 +173,7 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
         }).catch(() => null);
 
         // A provider says yes to ending a token it has already replaced, so that yes proves nothing.
-        if (reply === null || (reply.ok && renewals.isUnsure(toSecretKey(owner, use.ref)))) {
+        if (reply === null || (reply.ok && read.isUnsure)) {
           return 'unknown';
         }
 
@@ -186,6 +189,24 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
       return runAnswer(answer, decided.resolve);
     },
   };
+}
+
+// Gives up the wait when the caller stops. The renewal goes on for whoever else waits for it.
+async function waitOrStop<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  const stopped = Promise.withResolvers<never>();
+
+  const stop = (): void => {
+    stopped.reject(signal.reason);
+  };
+
+  signal.throwIfAborted();
+  signal.addEventListener('abort', stop, { once: true });
+
+  try {
+    return await Promise.race([work, stopped.promise]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
 }
 
 // An answer that fails decides that its key is good for nothing, before the failure goes on.

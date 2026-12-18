@@ -1,15 +1,18 @@
+import type { CardPart } from '../types.ts';
+
 // A form a scrub cuts: a literal text, or a pattern over the bytes read as latin1.
 export type ValueForm = string | RegExp;
 
 // The forms a value takes: as written, percent-encoded, escaped for HTML and JSON, and as base64 at
 // each of its 3 alignments. A card's number also takes the gaps people write it with, and its short
 // code never matches inside a longer number.
-export function buildValueForms(value: string): readonly ValueForm[] {
-  if (value === '') {
+export function buildValueForms(value: string, cardPart?: CardPart): readonly ValueForm[] {
+  // a card's expiry is a date that fits too many others, so nothing looks for it
+  if (value === '' || cardPart === 'expiry') {
     return [];
   }
 
-  if (isCardCode(value)) {
+  if (cardPart === 'security-code') {
     return [buildCodePattern(value)];
   }
 
@@ -30,11 +33,6 @@ export function buildValueForms(value: string): readonly ValueForm[] {
   );
 
   return [value, ...escaped, buildPercentPattern(value), ...buildBase64Patterns(value)];
-}
-
-// Three or four digits alone, as a card's code or a PIN.
-export function isCardCode(value: string): boolean {
-  return /^\d{3,4}$/u.test(value);
 }
 
 // Each digit plain or percent-encoded, with no digit of either kind on either side.

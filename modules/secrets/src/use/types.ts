@@ -37,6 +37,10 @@ export interface PageChecks {
 
   // Why it must refuse a picture of the tab, or of the whole screen for null, or null when it may.
   readonly findPictureRefusal: (tab: string | null) => string | null;
+
+  // Why it must refuse a click, a scroll, any other act on the page, or a download in the tab, or on
+  // the whole screen for null. Reading the page and filling it through the door stay allowed.
+  readonly findActRefusal: (tab: string | null) => string | null;
 }
 
 interface ValueToType {
@@ -69,6 +73,9 @@ export interface BrowserPage {
 
   // ends when the tab leaves the page or closes
   readonly left: Promise<void>;
+
+  // ends when no field of the page names a card part and holds a value, in any frame
+  readonly cardGone: Promise<void>;
 }
 
 export interface Browser {
@@ -82,12 +89,28 @@ interface SlotVersion {
   readonly kind: 'present';
   readonly value: string;
   readonly version: number;
+
+  // an earlier renewal was sent and nixie never learned what became of it
+  readonly isUnsure: boolean;
 }
 
 // One stored secret that nixie renews. A write applies only to the version that was read.
 export interface SecretSlot {
   readonly read: () => Promise<SlotVersion | { readonly kind: 'missing' }>;
   readonly write: (value: string, base: number) => Promise<'saved' | 'stale' | 'missing'>;
+
+  // Keeps in the store whether the provider may have replaced this version with one nixie never
+  // saw. It answers false when the version is no longer the stored one.
+  readonly mark: (base: number, isUnsure: boolean) => Promise<boolean>;
+}
+
+type LastRead =
+  | { readonly kind: 'present'; readonly value: string; readonly isUnsure: boolean }
+  | { readonly kind: 'missing' };
+
+// A withdrawn secret for its last use.
+export interface LastSource {
+  readonly read: (signal: AbortSignal) => Promise<LastRead>;
 }
 
 // An OAuth grant: the stored secret is the refresh token, and requests carry a short-lived one.

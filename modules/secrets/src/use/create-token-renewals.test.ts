@@ -32,8 +32,15 @@ function setupTest(answer: () => Promise<Response>) {
           read: () => Promise.resolve({ kind: 'present', value: 'client-marrow-1' }),
         },
         slot: {
-          read: () => Promise.resolve({ kind: 'present', value: 'refresh-onion-1', version: 1 }),
+          read: () =>
+            Promise.resolve({
+              kind: 'present',
+              value: 'refresh-onion-1',
+              version: 1,
+              isUnsure: false,
+            }),
           write: () => Promise.resolve('saved'),
+          mark: () => Promise.resolve(true),
         },
       }),
   };

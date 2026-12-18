@@ -2,9 +2,9 @@ import { toCleanError } from '../fetch/to-clean-error.ts';
 import { buildValueForms } from '../scrub/build-value-forms.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { SecretScrub } from '../types.ts';
+import type { CardPart, SecretScrub } from '../types.ts';
 import type { HeldKeys } from './create-held-keys.ts';
-import type { TypedValues } from './create-typed-values.ts';
+import type { PageHold, TypedValues } from './create-typed-values.ts';
 import { openTypedValue } from './open-typed-value.ts';
 import { toSecretKey } from './to-secret-key.ts';
 import type { Browser, BrowserPage, FillRequest, SecretOwner, TypeReport } from './types.ts';
@@ -43,15 +43,21 @@ export async function runPageFill(
 
   const values = await readValues(plan, fill, signal);
 
-  const release = plan.typed.hold(
-    values.map((entry) => ({ tab: fill.tab, value: entry.value, origins: entry.origins })),
+  const hold = plan.typed.hold(
+    values.map((entry) => ({
+      tab: fill.tab,
+      value: entry.value,
+      origins: entry.origins,
+      cardPart: entry.cardPart,
+    })),
   );
 
-  return typeHeld({ fill, page, values, release, signal });
+  return typeHeld({ fill, page, values, hold, signal });
 }
 
 interface OpenedValue {
   readonly control: string;
+  readonly cardPart: CardPart | undefined;
   readonly value: string;
   readonly origins: readonly string[];
 }
@@ -79,8 +85,11 @@ async function readValues(
       plan.scrub.add(value.value);
     }
 
+    const placement = field.use.binding.placement;
+
     opened.push({
       control: field.control,
+      cardPart: placement.kind === 'typed' ? placement.cardPart : undefined,
       value: value.value,
       origins: field.use.binding.origins,
     });
@@ -93,19 +102,19 @@ interface HeldFill {
   readonly fill: FillRequest;
   readonly page: BrowserPage;
   readonly values: readonly OpenedValue[];
-  readonly release: () => void;
+  readonly hold: PageHold;
   readonly signal: AbortSignal;
 }
 
 async function typeHeld(held: HeldFill): Promise<string> {
-  const forms = held.values.flatMap((entry) => buildValueForms(entry.value));
+  const forms = held.values.flatMap((entry) => buildValueForms(entry.value, entry.cardPart));
   let report: TypeReport;
 
   try {
     // The last moment before the values leave this process.
     held.signal.throwIfAborted();
   } catch (error) {
-    held.release();
+    held.hold.release();
     throw error;
   }
 
@@ -118,27 +127,39 @@ async function typeHeld(held: HeldFill): Promise<string> {
     });
   } catch (error) {
     // Nobody knows what is on the page, so the values stay known until the tab leaves it.
-    void releaseWhenLeft(held);
+    void releaseWhenGone(held);
     throw toCleanError(error, forms);
   }
 
   if (report.kind === 'refused') {
-    held.release();
+    held.hold.release();
     throw new SecretRefusedError(scrubText(report.reason, forms));
   }
 
-  void releaseWhenLeft(held);
+  void releaseWhenGone(held);
 
   return scrubText(report.text, forms);
 }
 
 // A browser that can't say whether the tab left the page leaves the values known.
-async function releaseWhenLeft(held: HeldFill): Promise<void> {
+async function releaseWhenGone(held: HeldFill): Promise<void> {
+  void endCardWhenGone(held);
+
   try {
     await held.page.left;
   } catch {
     return;
   }
 
-  held.release();
+  held.hold.release();
+}
+
+async function endCardWhenGone(held: HeldFill): Promise<void> {
+  try {
+    await held.page.cardGone;
+  } catch {
+    return;
+  }
+
+  held.hold.endCard();
 }

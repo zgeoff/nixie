@@ -6,6 +6,7 @@ export { parseSecretRef, secretsFor, type SecretsFactory } from './stored/secret
 export type {
   Binding,
   BoundFetch,
+  CardPart,
   HttpMethod,
   HttpSend,
   Placement,
@@ -39,6 +40,7 @@ export type {
   Browser,
   BrowserPage,
   FillRequest,
+  LastSource,
   LeavingRequest,
   Network,
   OAuthGrant,

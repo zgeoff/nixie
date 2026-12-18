@@ -7,6 +7,9 @@ export type BoundFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+// What part of a payment card a value is, which only its owner can say.
+export type CardPart = 'number' | 'expiry' | 'security-code';
+
 // Where the secret goes in the request. A bearer scheme writes "Bearer <secret>". A stand-in
 // placement is for a guest: the guest puts the public stand-in in the header, and a request without
 // it is refused.
@@ -18,7 +21,7 @@ export type Placement =
   | { readonly kind: 'basic'; readonly user: string }
 
   // Typed into a page in nixie's own browser. No request of nixie's own carries it.
-  | { readonly kind: 'typed' }
+  | { readonly kind: 'typed'; readonly cardPart?: CardPart }
   | {
       readonly kind: 'stand-in';
       readonly header: string;
@@ -49,6 +52,6 @@ export interface SecretScrub {
   readonly add: (value: string) => void;
 
   // Cuts a value until the function it returns is called, for one that nixie must not go on knowing.
-  readonly hold: (value: string) => () => void;
+  readonly hold: (value: string, cardPart?: CardPart) => () => void;
   readonly scrubText: (text: string) => string;
 }

@@ -1,5 +1,5 @@
 import type { SecretScrub } from '../types.ts';
-import { buildValueForms, isCardCode } from './build-value-forms.ts';
+import { buildValueForms } from './build-value-forms.ts';
 import type { ValueForm } from './build-value-forms.ts';
 import { scrubText } from './scrub-text.ts';
 
@@ -27,15 +27,15 @@ export function createSecretScrub(options: SecretScrubOptions): SecretScrub {
 
       forms = [...forms, ...buildValueForms(value)];
     },
-    hold: (value) => {
+    hold: (value, cardPart) => {
       // a short text would cut most of any other, and a card's code is bounded by its own form
-      if (value.length < options.minChars && !isCardCode(value)) {
+      if (value.length < options.minChars && cardPart !== 'security-code') {
         return () => {};
       }
 
       const id = Symbol('held');
 
-      held.set(id, buildValueForms(value));
+      held.set(id, buildValueForms(value, cardPart));
 
       return () => {
         held.delete(id);

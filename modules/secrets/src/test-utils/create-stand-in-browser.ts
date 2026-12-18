@@ -6,6 +6,9 @@ interface StandInPage {
   // the text a read of the page gives, with {E4} where a control's value shows
   readonly text: string;
 
+  // what a request carries once the page has encoded it
+  readonly encode?: (text: string) => string;
+
   // a control that sits in a frame of another site
   readonly frames?: Readonly<Record<string, string>>;
 
@@ -21,6 +24,7 @@ interface LiveTab {
   readonly page: StandInPage;
   readonly values: Map<string, string>;
   readonly left: PromiseWithResolvers<undefined>;
+  readonly cardGone: PromiseWithResolvers<undefined>;
 }
 
 export interface StandInBrowser {
@@ -30,6 +34,12 @@ export interface StandInBrowser {
   readonly goTo: (tab: string, page: StandInPage) => void;
   readonly readText: (tab: string) => string;
   readonly takePicture: (tab: string | null) => string;
+
+  // A click, a scroll, a page action or a download, which one check covers.
+  readonly act: (tab: string | null) => string;
+
+  // The page empties its own fields, and the tab stays on it.
+  readonly clearFields: (tab: string) => void;
 
   // every value typed, and every request that left
   readonly typed: readonly { readonly control: string; readonly value: string }[];
@@ -69,6 +79,7 @@ export function createStandInBrowser(): StandInBrowser {
           return Promise.resolve({
             origin: live.page.origin,
             left: live.left.promise,
+            cardGone: live.cardGone.promise,
             type: (request) => {
               live.page.beforeTyping?.();
 
@@ -93,7 +104,7 @@ export function createStandInBrowser(): StandInBrowser {
               for (const planned of live.page.requests ?? []) {
                 const leaving = {
                   url: fillIn(planned.url, live.values),
-                  text: fillIn(planned.text, live.values),
+                  text: (live.page.encode ?? String)(fillIn(planned.text, live.values)),
                 };
 
                 if (given.findRequestRefusal(leaving) === null) {
@@ -113,8 +124,20 @@ export function createStandInBrowser(): StandInBrowser {
     },
     goTo: (tab, page) => {
       tabs.get(tab)?.left.resolve(undefined);
-      tabs.set(tab, { page, values: new Map(), left: Promise.withResolvers<undefined>() });
+      tabs.get(tab)?.cardGone.resolve(undefined);
+
+      tabs.set(tab, {
+        page,
+        values: new Map(),
+        left: Promise.withResolvers<undefined>(),
+        cardGone: Promise.withResolvers<undefined>(),
+      });
     },
+    clearFields: (tab) => {
+      tabs.get(tab)?.values.clear();
+      tabs.get(tab)?.cardGone.resolve(undefined);
+    },
+    act: (tab) => checks?.findActRefusal(tab) ?? 'done',
     takePicture: (tab) => checks?.findPictureRefusal(tab) ?? 'a picture',
   };
 }

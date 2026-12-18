@@ -11,6 +11,7 @@ import type {
   StoredSecrets,
   TableShape,
 } from './types.ts';
+import { writeRenewalMark } from './write-renewal-mark.ts';
 import {
   writeSecretReplace,
   writeSecretVersion,
@@ -44,6 +45,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
     const context = {
       subjectType: `${spec.owner}.${spec.type}` as const,
       kind: `${spec.owner}.${spec.type}-stored` as const,
+      renewalKind: `${spec.owner}.${spec.type}-renewal` as const,
       names,
       scrub: spec.scrub,
     };
@@ -51,7 +53,11 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
     return {
       subjectType: context.subjectType,
       migrations: [buildSecretsMigration(spec.type, names)],
-      projection: buildSecretsProjection<Tables>(spec.type, context.kind, names),
+      projection: buildSecretsProjection<Tables>(
+        spec.type,
+        { stored: context.kind, renewal: context.renewalKind },
+        names,
+      ),
       create: async (tx, value, meta) => {
         const ref = parseSecretRef(tx.newID());
 
@@ -135,7 +141,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           const found = await read((tx) => readSecretVersion(tx, names, ref));
 
           return found.kind === 'present' && found.isWithdrawn
-            ? { kind: 'present', value: found.value }
+            ? { kind: 'present', value: found.value, isUnsure: found.isUnsure }
             : { kind: 'missing' };
         },
       }),
@@ -144,7 +150,12 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           const found = await access.read((tx) => readSecretVersion(tx, names, ref));
 
           return found.kind === 'present' && !found.isWithdrawn
-            ? { kind: 'present', value: found.value, version: found.version }
+            ? {
+                kind: 'present',
+                value: found.value,
+                version: found.version,
+                isUnsure: found.isUnsure,
+              }
             : { kind: 'missing' };
         },
         write: async (value, base) => {
@@ -154,6 +165,8 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
           return replaced.kind === 'applied' ? 'saved' : replaced.kind;
         },
+        mark: (base, isUnsure) =>
+          access.write((tx) => writeRenewalMark(tx, context, { ref, base, isUnsure })),
       }),
     };
   };

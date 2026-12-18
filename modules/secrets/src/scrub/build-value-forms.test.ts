@@ -95,7 +95,20 @@ test.each([
   { text: 'c=%3123', cut: 'c=[secret removed]' },
   { text: 'order 412399', cut: 'order 412399' },
 ])('it cuts a card code only where it stands alone, in $text', (row) => {
-  const cut = scrubText(row.text, buildValueForms('123'));
+  const cut = scrubText(row.text, buildValueForms('123', 'security-code'));
 
   expect(cut).toBe(row.cut);
+});
+
+test('it never takes a short value for a card code, so it still finds its base64', () => {
+  const header = `Basic ${Buffer.from('garden:4821').toString('base64')}`;
+  const cut = scrubText(header, buildValueForms('4821'));
+
+  expect(cut).not.toBe(header);
+});
+
+test('it looks for nothing in a card’s expiry', () => {
+  const forms = buildValueForms('09/30', 'expiry');
+
+  expect(forms).toStrictEqual([]);
 });

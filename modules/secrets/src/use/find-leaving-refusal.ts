@@ -12,19 +12,22 @@ export interface LeavingFacts {
 // any other secret nixie knows is refused everywhere.
 export function findLeavingRefusal(facts: LeavingFacts, request: LeavingRequest): string | null {
   const origin = URL.parse(request.url)?.origin ?? '';
-  let text = `${request.url}\n${request.text}`;
+  const text = `${request.url}\n${request.text}`;
 
-  for (const value of facts.held) {
-    const left = scrubText(text, value.forms);
+  // Each value is looked for in the whole request: in base64, cutting one damages the one beside it.
+  const carried = facts.held.filter((value) => scrubText(text, value.forms) !== text);
 
-    if (left !== text && !value.origins.includes(origin)) {
-      return 'the request carries a secret to a site it is not for';
-    }
-
-    text = left;
+  if (carried.some((value) => !value.origins.includes(origin))) {
+    return 'the request carries a secret to a site it is not for';
   }
 
-  return facts.scrub.scrubText(text) === text
+  // What is left once the values that may go are cut holds only nixie's other secrets.
+  const rest = scrubText(
+    text,
+    carried.flatMap((value) => value.forms),
+  );
+
+  return facts.scrub.scrubText(rest) === rest
     ? null
     : 'the request carries another of nixie’s secrets';
 }

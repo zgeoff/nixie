@@ -49,7 +49,7 @@ export function createTillFeature(options: TillOptions) {
                 binding: {
                   origins: ['https://shop.test'],
                   methods: [],
-                  placement: { kind: 'typed' },
+                  placement: { kind: 'typed', cardPart: 'number' },
                 },
               },
             },

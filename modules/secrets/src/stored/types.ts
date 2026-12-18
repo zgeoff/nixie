@@ -1,6 +1,6 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
 import type { SecretScrub, SecretSource } from '../types.ts';
-import type { SecretSlot } from '../use/types.ts';
+import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
 
@@ -10,6 +10,9 @@ export interface SecretRow {
   readonly version: number;
   readonly event_id: string;
   readonly seq: number;
+
+  // 1 while a renewal was sent and nixie doesn't know what the provider made of it
+  readonly is_unsure: number;
 }
 
 export interface SecretAuditRow {
@@ -29,6 +32,11 @@ export type SecretsTables<Owner extends string, Type extends string> = Readonly<
 export interface SecretTableNames {
   readonly current: string;
   readonly audit: string;
+}
+
+export interface SecretKinds {
+  readonly stored: string;
+  readonly renewal: string;
 }
 
 export type TableShape<Tables> = { readonly [K in keyof Tables]: object };
@@ -154,7 +162,7 @@ export interface StoredSecrets<
   readonly lastSource: (
     ref: SecretRef,
     read: ReadWork<SecretsScope<Owner, Type, Tables>>,
-  ) => SecretSource;
+  ) => LastSource;
   readonly slot: (
     ref: SecretRef,
     access: SlotAccess<SecretsScope<Owner, Type, Tables>>,
