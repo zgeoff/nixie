@@ -2,6 +2,7 @@ import type { Capability, Host, KeyRing, OperationsOf } from '@heynixie/kernel';
 import { readInstallation, startHost } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
+import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
 import { TASK_ONLY_OPERATIONS } from '../loop/build-nixie-assistant.ts';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
@@ -25,6 +26,9 @@ export interface NixieHostOptions extends NixiePlanOptions {
   // install creates the installation and its actors; start refuses a store with none; conversion
   // runs on a store an install or import staged, before it activates.
   readonly mode: 'install' | 'start' | 'conversion';
+
+  // Where the store is, so a start that upgrades it keeps a copy beside it first.
+  readonly storePath?: string;
 }
 
 export interface NixieHost {
@@ -59,9 +63,15 @@ export async function openNixieHost(
   // Only a plain start runs turns, so install and import never reach the model or open the encoder.
   const planDeps = options.mode === 'start' ? deps : { clock: deps.clock, ids: deps.ids };
   const nixie = buildNixieHostPlan(store, keyRing, options, planDeps);
+  const storePath = options.storePath;
 
   const started = await startHost(nixie.plan, {
     mode: options.mode,
+    ...(storePath === undefined
+      ? {}
+      : {
+          beforeUpgrade: () => writeUpgradeCopy(store, { dataPath: storePath, clock: deps.clock }),
+        }),
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
   });
 

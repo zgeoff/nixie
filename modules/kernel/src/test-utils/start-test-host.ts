@@ -57,6 +57,9 @@ export interface TestHostOptions<
   // Receives each late notice; by default the test outbox records it and delivers.
   readonly outbox?: Outbox;
 
+  // Runs on a restart whose features bring new migrations, before any of them.
+  readonly beforeUpgrade?: () => Promise<void>;
+
   // The core-tier subject types the plan lists, such as agent.thread; none by default.
   readonly coreSubjects?: HostPlan<readonly AnyFeature[]>['coreSubjects'];
 
@@ -212,6 +215,7 @@ async function startOnStore<
   const started = await startKernelHost(plan, {
     workers: options.workers ?? 'manual',
     mode,
+    ...(options.beforeUpgrade === undefined ? {} : { beforeUpgrade: options.beforeUpgrade }),
     importedActors: actors.map((actor) => ({
       role: actor.role ?? actor.id,
       id: actor.id,
