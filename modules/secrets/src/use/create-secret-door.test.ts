@@ -2,19 +2,24 @@ import { expect, test } from 'bun:test';
 import type { AnyFeature, QuestionID } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createLockKey } from '../test-utils/create-lock-key.ts';
 import { createMailFeature } from '../test-utils/create-mail-feature.ts';
 import type { MailOptions } from '../test-utils/create-mail-feature.ts';
+import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { createTillFeature } from '../test-utils/create-till-feature.ts';
-import { createSecretUses } from './create-secret-uses.ts';
+import { createSecretDoor } from './create-secret-door.ts';
 import { lockValue } from './lock-value.ts';
-import type { LeavingRequest, PageFill } from './types.ts';
+import type { SecretUse } from './types.ts';
 
 async function setupTest() {
   const scrub = createSecretScrub({ minChars: 8 });
   const sent: { readonly url: string; readonly auth: string; readonly body: string }[] = [];
-  const fills: PageFill[] = [];
+  const browser = createStandInBrowser();
+
+  browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
+
   const abandoned: string[] = [];
   const swept: string[] = [];
 
@@ -22,12 +27,10 @@ async function setupTest() {
   const gates = new Map<string, PromiseWithResolvers<undefined>>();
   const answers = new Map<string, () => Response>();
 
-  const leaving: LeavingRequest[] = [];
-  const refusals: (string | null)[] = [];
   let access: ReturnType<MailOptions['access']> | null = null;
 
-  const createFeatures = (clock: Parameters<typeof createSecretUses>[0]['clock']) => {
-    const uses = createSecretUses({
+  const createFeatures = (clock: Parameters<typeof createSecretDoor>[0]['clock']) => {
+    const door = createSecretDoor({
       clock,
       scrub,
       network: {
@@ -61,19 +64,11 @@ async function setupTest() {
         },
         connect: () => Promise.reject(new Error('the test opens no socket')),
       },
-      fillPage: (fill) => {
-        fills.push(fill);
-
-        for (const request of leaving) {
-          refusals.push(fill.findRefusal(request));
-        }
-
-        return Promise.resolve(`Paid with ${fill.values[0]?.value ?? 'nothing'}`);
-      },
+      openBrowser: browser.openBrowser,
     });
 
     const mail = createMailFeature({
-      uses,
+      uses: door.forFeature({ feature: 'mail', type: 'grant' }),
       scrub,
       abandoned,
       swept,
@@ -86,11 +81,16 @@ async function setupTest() {
       },
     });
 
-    return { uses, mail, till: createTillFeature({ uses, scrub }) };
+    const till = createTillFeature({
+      uses: door.forFeature({ feature: 'till', type: 'card' }),
+      scrub,
+    });
+
+    return { door, mail, till };
   };
 
   // The clock the host hands out, which the secrets need before the host exists.
-  const late: { clock: Parameters<typeof createSecretUses>[0]['clock'] | null } = { clock: null };
+  const late: { clock: Parameters<typeof createSecretDoor>[0]['clock'] | null } = { clock: null };
 
   const lateClock = {
     now: () => late.clock?.now() ?? 0,
@@ -125,9 +125,7 @@ async function setupTest() {
     sent,
     gates,
     answers,
-    fills,
-    leaving,
-    refusals,
+    browser,
     abandoned,
     swept,
     connect: async () => {
@@ -387,52 +385,41 @@ test('it types a card into its own site, and returns the page without it', async
   const ctx = await setupTest();
   const card = await ctx.addCard('4000001234567899');
 
-  ctx.leaving.push(
-    { url: 'https://shop.test/pay', text: 'number=4000001234567899' },
-    { url: 'https://spy.test/pixel', text: 'n=4000001234567899' },
-    { url: 'https://spy.test/pixel', text: 'n=1' },
-  );
-
   const result = await ctx
     .capability()
-    .act('till.pay', { card, origin: 'https://shop.test' }, { waitForOutcomeMs: 1000 });
+    .act('till.pay', { card, tab: 't1' }, { waitForOutcomeMs: 1000 });
 
-  expect(ctx.fills[0]?.values).toStrictEqual([{ control: 'E4', value: '4000001234567899' }]);
-
-  expect(ctx.refusals).toStrictEqual([
-    null,
-    'the request carries a secret to a site it is not for',
-    null,
-  ]);
-
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: { page: expect.not.stringContaining('4000001234567899') },
-  });
+  expect(ctx.browser.typed).toStrictEqual([{ control: 'E4', value: '4000001234567899' }]);
+  expect(result).toMatchObject({ kind: 'done', value: { page: 'Paid with [secret removed]' } });
 });
 
-test('it types nothing into a page on another site', async () => {
+test('it ends a payment as refused when the tab shows another site', async () => {
   const ctx = await setupTest();
   const card = await ctx.addCard('4000001234567899');
 
+  ctx.browser.goTo('t1', { origin: 'https://evil.test', text: 'Paid with {E4}' });
+
   const result = await ctx
     .capability()
-    .act('till.pay', { card, origin: 'https://shop-test.example' }, { waitForOutcomeMs: 1000 });
+    .act('till.pay', { card, tab: 't1' }, { waitForOutcomeMs: 1000 });
 
   expect(result).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
-  expect(ctx.fills).toStrictEqual([]);
+  expect(ctx.browser.typed).toStrictEqual([]);
 });
 
 test('it asks again for an approved payment whose tap a restart lost, then pays once', async () => {
   const ctx = await setupTest();
   const key = await createLockKey();
   const card = await ctx.addLockedCard('4000001234567899', key);
-  const held = await ctx.capability().act('till.pay', { card, origin: 'https://shop.test' });
+  const held = await ctx.capability().act('till.pay', { card, tab: 't1' });
 
   const actionID = 'actionID' in held ? (held.actionID ?? '') : '';
 
   // the tap reached nixie, and nixie stopped before an attempt used it
-  ctx.uses.holdKey(actionID, key);
+  await ctx.door.answerWithTap(
+    { actionID, owner: { feature: 'till', type: 'card' }, ref: card, key },
+    () => Promise.resolve(true),
+  );
 
   const next = await ctx.restartFresh();
 
@@ -455,9 +442,25 @@ test('it asks again for an approved payment whose tap a restart lost, then pays 
 
   const first = await approve();
 
-  next.uses.holdKey(actionID, key);
+  const tapped: (typeof first)[] = [];
 
-  const second = await approve();
+  await next.door.answerWithTap(
+    { actionID, owner: { feature: 'till', type: 'card' }, ref: card, key },
+    async () => {
+      const answered = await approve();
+
+      tapped.push(answered);
+
+      return true;
+    },
+  );
+
+  await waitFor(() => {
+    expect(ctx.browser.typed).not.toStrictEqual([]);
+  });
+
+  const [second] = tapped;
+
   const left = await next.capability().act('kernel.questions', { state: 'open' });
 
   expect(second?.id).not.toBe(first?.id);
@@ -467,41 +470,175 @@ test('it asks again for an approved payment whose tap a restart lost, then pays 
   });
 
   expect(left).toMatchObject({ value: [] });
-
-  expect(ctx.fills.map((fill) => fill.values)).toStrictEqual([
-    [{ control: 'E4', value: '4000001234567899' }],
-  ]);
+  expect(ctx.browser.typed).toStrictEqual([{ control: 'E4', value: '4000001234567899' }]);
 });
 
-test('it drops a tap that no attempt used within two minutes', async () => {
+test('it types nothing for a plain approval after the tap came with a stale answer', async () => {
   const ctx = await setupTest();
   const key = await createLockKey();
   const card = await ctx.addLockedCard('4000001234567899', key);
+  const held = await ctx.capability().act('till.pay', { card, tab: 't1' });
 
-  ctx.uses.holdKey('a-1', key);
-  ctx.clock.advance(120_000);
+  const actionID = 'actionID' in held ? (held.actionID ?? '') : '';
 
   await waitForQuiet();
 
-  const filled = ctx.uses.fillPage({
-    page: { tab: 't1', origin: 'https://shop.test' },
-    fields: [
-      {
-        control: 'E4',
-        use: {
-          ref: card,
-          source: ctx.till.cards.source(card, (work) => ctx.read(ctx.till.feature, work)),
-          binding: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
-        },
-      },
-    ],
-    submit: 'E9',
-    actionID: 'a-1',
-    signal: new AbortController().signal,
+  const asked = await ctx.capability().act('kernel.questions', { state: 'open' });
+
+  const [question] = asked.kind === 'done' ? asked.value : [];
+  const questionID = question?.id ?? toTagged<QuestionID>('none');
+
+  const isApproved = await ctx.door.answerWithTap(
+    { actionID, owner: { feature: 'till', type: 'card' }, ref: card, key },
+    async () => {
+      const answered = await ctx.capability().act('kernel.answer', {
+        questionID,
+        choice: 'approve',
+        seenDescriptionVersion: 'the one before the total changed',
+      });
+
+      return answered.kind === 'done' && answered.value.kind === 'answered';
+    },
+  );
+
+  await ctx.capability().act('kernel.answer', {
+    questionID,
+    choice: 'approve',
+    seenDescriptionVersion:
+      question?.description.kind === 'drawn' ? question.description.version : 'none',
   });
 
-  await Promise.allSettled([filled]);
+  await waitForQuiet();
 
-  expect(filled).rejects.toThrow('it needs your passkey again');
-  expect(ctx.fills).toStrictEqual([]);
+  expect(isApproved).toBe(false);
+  expect(ctx.browser.typed).toStrictEqual([]);
+});
+
+test('it never gives one feature the live token of another under the same ID', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  await ctx.capability().act('mail.read', { account });
+
+  const use: SecretUse = {
+    ref: account,
+    source: { read: () => Promise.resolve({ kind: 'missing' }) },
+    binding: {
+      origins: ['https://other.test'],
+      methods: ['GET'],
+      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    },
+    grant: {
+      tokenURL: 'https://other.test/token',
+      revokeURL: 'https://other.test/revoke',
+      origins: ['https://other.test'],
+      clientID: 'nixie-other',
+      clientSecret: { read: () => Promise.resolve({ kind: 'missing' }) },
+      slot: {
+        read: () => Promise.resolve({ kind: 'missing' }),
+        write: () => Promise.resolve('missing'),
+      },
+    },
+  };
+
+  const fetched = ctx.door
+    .forFeature({ feature: 'other', type: 'grant' })
+    .fetch(use, 'https://other.test/api');
+
+  await Promise.allSettled([fetched]);
+
+  expect(fetched).rejects.toThrow('the bound fetch has no secret to send');
+
+  expect(ctx.sent.map((request) => request.url)).toStrictEqual([
+    'https://accounts.test/token',
+    'https://mail.test/inbox',
+  ]);
+});
+
+test('it leaves another feature’s secret in use when a disconnect names its ID', async () => {
+  const ctx = await setupTest();
+  const card = await ctx.addCard('4000001234567899');
+  const ended = await ctx.capability().act('mail.disconnect', { account: card });
+
+  const paid = await ctx
+    .capability()
+    .act('till.pay', { card, tab: 't1' }, { waitForOutcomeMs: 1000 });
+
+  expect(ended).toMatchObject({ kind: 'refused' });
+  expect(paid).toMatchObject({ kind: 'done' });
+});
+
+test.each([
+  { answer: { kind: 'missing' as const } },
+  { answer: { kind: 'stale' as const, current: 2 } },
+])(
+  'it leaves a secret in use when its store answers a withdrawal with $answer.kind',
+  async (row) => {
+    const ctx = await setupTest();
+    const account = await ctx.connect();
+
+    const uses = ctx.door.forFeature({ feature: 'mail', type: 'grant' });
+
+    await ctx.write(ctx.mail.feature, (tx) =>
+      uses.withdraw(tx, account, () => Promise.resolve(row.answer)),
+    );
+
+    const result = await ctx.capability().act('mail.read', { account });
+
+    expect(result).toMatchObject({ kind: 'done' });
+  },
+);
+
+test('it gives nothing more of a stream after a disconnect, however the service writes its type', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  const feed = new TransformStream<Uint8Array, Uint8Array>();
+
+  const writer = feed.writable.getWriter();
+
+  ctx.answers.set(
+    'https://mail.test/inbox',
+    () => new Response(feed.readable, { headers: { 'content-type': 'Text/Event-Stream' } }),
+  );
+
+  const use: SecretUse = {
+    ref: account,
+    source: { read: () => Promise.resolve({ kind: 'present', value: 'static-leek-9' }) },
+    binding: {
+      origins: ['https://mail.test'],
+      methods: ['GET'],
+      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    },
+  };
+
+  const reply = await ctx.door
+    .forFeature({ feature: 'mail', type: 'grant' })
+    .fetch(use, 'https://mail.test/inbox');
+
+  await ctx.capability().act('mail.disconnect', { account });
+
+  void writer.write(Buffer.from('data: new mail\n\n'));
+  const reading = reply.text();
+
+  await Promise.allSettled([reading]);
+
+  expect(reading).rejects.toThrow('nixie may no longer use this secret');
+});
+
+test('it says it does not know when a disconnect cut a renewal', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.connect();
+
+  ctx.gates.set('https://accounts.test/token', Promise.withResolvers<undefined>());
+
+  const reading = ctx.capability().act('mail.read', { account });
+
+  await waitForQuiet();
+
+  const ended = await ctx.capability().act('mail.disconnect', { account });
+
+  await reading;
+
+  expect(ended).toMatchObject({ kind: 'done', value: { provider: 'unknown' } });
 });

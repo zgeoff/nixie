@@ -56,3 +56,26 @@ test('it leaves words alone that hold a value shorter than the minimum', () => {
     'the table has a cab and a crab; abc',
   );
 });
+
+test('it cuts a held value until it is released', () => {
+  const scrub = createSecretScrub({ minChars: 8 });
+  const release = scrub.hold('beetroot-key');
+  const during = scrub.scrubText('the beetroot-key');
+
+  release();
+
+  const after = scrub.scrubText('the beetroot-key');
+
+  expect([during, after]).toStrictEqual(['the [secret removed]', 'the beetroot-key']);
+});
+
+test('it keeps a value known while another hold of the same one lasts', () => {
+  const scrub = createSecretScrub({ minChars: 8 });
+  const release = scrub.hold('beetroot-key');
+
+  scrub.hold('beetroot-key');
+
+  release();
+
+  expect(scrub.scrubText('the beetroot-key')).toBe('the [secret removed]');
+});

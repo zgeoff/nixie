@@ -1,9 +1,9 @@
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretsScope, SecretsTables, SlotAccess } from '../stored/types.ts';
 import type { SecretScrub } from '../types.ts';
-import type { SecretUses } from '../use/create-secret-uses.ts';
+import type { SecretUses } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
 
 type MailTables = SecretsTables<'mail', 'grant'>;
@@ -52,6 +52,7 @@ export function createMailFeature(options: MailOptions) {
         }),
         tokenURL: 'https://accounts.test/token',
         revokeURL: 'https://accounts.test/revoke',
+        origins: ['https://accounts.test'],
         clientID: 'nixie-garden',
         clientSecret: {
           read: () => Promise.resolve({ kind: 'present', value: 'client-secret-marrow' }),
@@ -96,6 +97,7 @@ export function createMailFeature(options: MailOptions) {
     description: 'Disconnects an account and tells its provider.',
     input: z.object({ account: z.string() }),
     output: z.object({ provider: z.enum(['ended', 'refused', 'unknown']) }),
+    refusal: z.object({ kind: z.literal('no-such-account') }),
     impact: () => ({
       changesData: true,
       undoable: false,
@@ -104,9 +106,15 @@ export function createMailFeature(options: MailOptions) {
     }),
     describe: () => ({ sentence: 'Disconnect the account.', fields: [] }),
     apply: async (tx, input) => {
-      await grants.withdraw(tx, parseSecretRef(input.account));
+      const withdrawn = await options.uses.withdraw(
+        tx,
+        parseSecretRef(input.account),
+        grants.withdraw,
+      );
 
-      options.uses.withdraw(tx, input.account);
+      if (withdrawn.kind !== 'applied') {
+        return refuse({ kind: 'no-such-account' as const });
+      }
 
       return tx.send({ account: input.account });
     },

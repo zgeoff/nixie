@@ -1,0 +1,124 @@
+import { expect, test } from 'bun:test';
+import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
+import type { Placement } from '../types.ts';
+import { createRequestsInFlight } from './create-requests-in-flight.ts';
+import { openSecretSocket } from './open-secret-socket.ts';
+import type { SecretSocket } from './types.ts';
+
+function setupTest(socket: SecretSocket | Error) {
+  const requests = createRequestsInFlight();
+  const addresses: string[] = [];
+
+  return {
+    requests,
+    addresses,
+    open: (placement: Placement) =>
+      openSecretSocket(
+        {
+          scrub: createSecretScrub({ minChars: 8 }),
+          request: requests.start('speech'),
+          source: { read: () => Promise.resolve({ kind: 'present', value: 'socket-chard-7' }) },
+          binding: { origins: ['https://speech.test'], methods: ['GET'], placement },
+          network: {
+            connect: (url) => {
+              addresses.push(url);
+
+              return socket instanceof Error ? Promise.reject(socket) : Promise.resolve(socket);
+            },
+          },
+        },
+        'wss://speech.test/live',
+      ),
+  };
+}
+
+test('it cuts the secret from the error of a service that refuses the connection', async () => {
+  const ctx = setupTest(new Error('refused: Bearer socket-chard-7'));
+  const opened = ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
+
+  await Promise.allSettled([opened]);
+
+  expect(opened).rejects.toThrow('refused: Bearer [secret removed]');
+});
+
+test('it cuts the secret from each message, and from an error while it reads them', async () => {
+  let closes = 0;
+
+  const ctx = setupTest({
+    send: () => {},
+    close: () => {
+      closes += 1;
+    },
+    messages: {
+      [Symbol.asyncIterator]: () => {
+        let count = 0;
+
+        return {
+          next: () => {
+            count += 1;
+
+            return count === 1
+              ? Promise.resolve({ done: false, value: 'you sent socket-chard-7' })
+              : Promise.reject(new Error('lost socket-chard-7'));
+          },
+        };
+      },
+    },
+  });
+
+  const socket = await ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
+
+  const messages = socket.messages[Symbol.asyncIterator]();
+
+  const first = await messages.next();
+
+  const second = messages.next();
+
+  await Promise.allSettled([second]);
+
+  expect(first.value).toBe('you sent [secret removed]');
+  expect(second).rejects.toThrow('lost [secret removed]');
+  expect(closes).toBe(1);
+});
+
+test('it gives and sends nothing more once the secret is withdrawn', async () => {
+  const sent: string[] = [];
+
+  const ctx = setupTest({
+    send: (text) => {
+      sent.push(text);
+    },
+    close: () => {},
+    messages: {
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ done: false, value: 'still talking' }),
+      }),
+    },
+  });
+
+  const socket = await ctx.open({ kind: 'header', header: 'authorization', scheme: 'bearer' });
+
+  ctx.requests.cut('speech');
+
+  const next = socket.messages[Symbol.asyncIterator]().next();
+
+  await Promise.allSettled([next]);
+
+  expect(next).rejects.toThrow('nixie may no longer use this secret');
+
+  expect(() => {
+    socket.send('hello');
+  }).toThrow('nixie may no longer use this secret');
+
+  expect(sent).toStrictEqual([]);
+});
+
+test('it puts a secret that belongs in the address into the address', async () => {
+  const ctx = setupTest(new Error('closed'));
+  const opened = ctx.open({ kind: 'query', name: 'key' });
+
+  await Promise.allSettled([opened]);
+
+  expect(opened).rejects.toThrow('closed');
+  expect(ctx.addresses).toStrictEqual(['wss://speech.test/live?key=socket-chard-7']);
+});

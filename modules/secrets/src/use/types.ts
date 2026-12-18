@@ -18,10 +18,10 @@ export interface Network {
   readonly connect: (url: string, request: SocketRequest) => Promise<SecretSocket>;
 }
 
-// A page of nixie's own browser, by the address the browser reports for it.
-export interface BrowserPage {
-  readonly tab: string;
-  readonly origin: string;
+// The feature and the kind of secret, which the service sets and no feature passes.
+export interface SecretOwner {
+  readonly feature: string;
+  readonly type: string;
 }
 
 // One request the browser is about to make, in the text a scan reads.
@@ -30,25 +30,53 @@ export interface LeavingRequest {
   readonly text: string;
 }
 
-interface TypedValue {
-  readonly control: string;
-  readonly value: string;
+// What the browser's own code asks before it lets anything out of a page.
+export interface PageChecks {
+  // Why the browser must drop the request, or null. It asks about every request it makes.
+  readonly findRequestRefusal: (request: LeavingRequest) => string | null;
+
+  // Why it must refuse a picture of the tab, or of the whole screen for null, or null when it may.
+  readonly findPictureRefusal: (tab: string | null) => string | null;
 }
 
-export interface PageFill {
-  readonly page: BrowserPage;
-  readonly values: readonly TypedValue[];
-  readonly submit: string;
+interface ValueToType {
+  readonly control: string;
+  readonly value: string;
 
-  // Why the browser must drop the request, or null when it may go. The browser asks about every
-  // request it makes while the values are in the page.
-  readonly findRefusal: (request: LeavingRequest) => string | null;
+  // the sites whose own frame may hold the control
+  readonly origins: readonly string[];
+}
+
+export interface TypeRequest {
+  // the address the page must still have in the same step that types each value
+  readonly origin: string;
+  readonly values: readonly ValueToType[];
+  readonly submit: string;
   readonly signal: AbortSignal;
 }
 
-// Types the values and presses the control. The distribution passes the browser's own, so a feature
-// that asks for a fill never holds a value. It returns the page's text after.
-export type FillPage = (fill: PageFill) => Promise<string>;
+export type TypeReport =
+  | { readonly kind: 'typed'; readonly text: string }
+
+  // the page or a control had changed, and no value is left on it
+  | { readonly kind: 'refused'; readonly reason: string };
+
+// The page a tab shows now. It stands for that page alone: once the tab leaves it, typing refuses.
+export interface BrowserPage {
+  // the address the browser itself reports
+  readonly origin: string;
+  readonly type: (request: TypeRequest) => Promise<TypeReport>;
+
+  // ends when the tab leaves the page or closes
+  readonly left: Promise<void>;
+}
+
+export interface Browser {
+  readonly readPage: (tab: string) => Promise<BrowserPage | null>;
+}
+
+// The distribution passes the browser's own code, which takes the checks it must make.
+export type OpenBrowser = (checks: PageChecks) => Browser;
 
 interface SlotVersion {
   readonly kind: 'present';
@@ -67,6 +95,9 @@ export interface OAuthGrant {
   readonly slot: SecretSlot;
   readonly tokenURL: string;
   readonly revokeURL: string;
+
+  // the provider's sites, as they were when the user signed in
+  readonly origins: readonly string[];
   readonly clientID: string;
   readonly clientSecret: SecretSource;
 }
@@ -83,8 +114,9 @@ interface FillField {
   readonly use: SecretUse;
 }
 
+// A feature names the tab. Which site it shows is the browser's word, never the feature's.
 export interface FillRequest {
-  readonly page: BrowserPage;
+  readonly tab: string;
   readonly fields: readonly FillField[];
   readonly submit: string;
 

@@ -9,10 +9,15 @@ export interface TypedSecret {
 
 // The value a page gets. A locked one needs the key of a tap, and without it the send goes back to
 // the user, with nothing typed.
-export async function openTypedValue(stored: string, key: CryptoKey | null): Promise<TypedSecret> {
+export async function openTypedValue(
+  stored: string,
+  takeKey: () => Promise<CryptoKey | null>,
+): Promise<TypedSecret> {
   if (!stored.startsWith(LOCKED_PREFIX)) {
     return { value: stored, isLocked: false };
   }
+
+  const key = await takeKey();
 
   if (key === null) {
     throw new SendHeldError('it needs your passkey again before nixie can use a locked secret');

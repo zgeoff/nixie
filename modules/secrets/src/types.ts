@@ -47,5 +47,8 @@ export interface SecretSource {
 // Every secret value the host has read, cut from every text it is given.
 export interface SecretScrub {
   readonly add: (value: string) => void;
+
+  // Cuts a value until the function it returns is called, for one that nixie must not go on knowing.
+  readonly hold: (value: string) => () => void;
   readonly scrubText: (text: string) => string;
 }

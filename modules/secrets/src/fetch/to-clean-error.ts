@@ -1,0 +1,21 @@
+import type { ValueForm } from '../scrub/build-value-forms.ts';
+import { scrubText } from '../scrub/scrub-text.ts';
+import { SecretRefusedError } from '../secret-refused-error.ts';
+
+// Keeps the name and the cleaned message, and drops the cause, which may hold the value: a caller's
+// abort reason reaches here too.
+export function toCleanError(error: unknown, forms: readonly ValueForm[]): Error {
+  if (error instanceof SecretRefusedError) {
+    return new SecretRefusedError(scrubText(error.message, forms), { canClear: error.canClear });
+  }
+
+  if (!(error instanceof Error)) {
+    return new Error(scrubText(String(error), forms));
+  }
+
+  const cleaned = new Error(scrubText(error.message, forms));
+
+  cleaned.name = scrubText(error.name, forms);
+
+  return cleaned;
+}

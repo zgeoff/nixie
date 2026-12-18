@@ -26,22 +26,28 @@ export type {
 } from './stored/types.ts';
 
 export {
-  createSecretUses,
+  createSecretDoor,
+  type SecretDoor,
+  type SecretDoorPlan,
   type SecretUses,
-  type SecretUsesPlan,
-} from './use/create-secret-uses.ts';
+} from './use/create-secret-door.ts';
 
+export type { Tap } from './use/create-held-keys.ts';
 export { lockValue } from './use/lock-value.ts';
 
 export type {
+  Browser,
   BrowserPage,
-  FillPage,
   FillRequest,
   LeavingRequest,
   Network,
   OAuthGrant,
-  PageFill,
+  OpenBrowser,
+  PageChecks,
+  SecretOwner,
   SecretSlot,
   SecretSocket,
   SecretUse,
+  TypeReport,
+  TypeRequest,
 } from './use/types.ts';

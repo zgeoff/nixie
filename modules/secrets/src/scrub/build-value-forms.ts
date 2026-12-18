@@ -1,11 +1,28 @@
 // A form a scrub cuts: a literal text, or a pattern over the bytes read as latin1.
 export type ValueForm = string | RegExp;
 
-// The forms a value takes in a header, a body, a page or an error: as written, URL-encoded in each
-// way a sender writes it, escaped for HTML and JSON, and as base64 at each of its 3 alignments.
+// The forms a value takes: as written, percent-encoded, escaped for HTML and JSON, and as base64 at
+// each of its 3 alignments. A card's number also takes the gaps people write it with, and its short
+// code never matches inside a longer number.
 export function buildValueForms(value: string): readonly ValueForm[] {
   if (value === '') {
     return [];
+  }
+
+  if (isCardCode(value)) {
+    return [buildCodePattern(value)];
+  }
+
+  const digits = value.replaceAll(/[ -]/gu, '');
+
+  if (/^\d{12,19}$/u.test(digits)) {
+    const written = collectGroupings(digits);
+
+    return [
+      buildGappedPattern(digits),
+      ...written.flatMap((form) => buildBase64Patterns(form)),
+      ...(value === digits || written.includes(value) ? [] : [value]),
+    ];
   }
 
   const escaped = [escapeHTML(value), JSON.stringify(value).slice(1, -1)].filter(
@@ -15,40 +32,37 @@ export function buildValueForms(value: string): readonly ValueForm[] {
   return [value, ...escaped, buildPercentPattern(value), ...buildBase64Patterns(value)];
 }
 
-function escapeHTML(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+// Three or four digits alone, as a card's code or a PIN.
+export function isCardCode(value: string): boolean {
+  return /^\d{3,4}$/u.test(value);
 }
 
-// Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
-// every character, only some, or only the reserved ones is matched. A space is also a plus. A bare
-// character is written as its UTF-8 bytes read as latin1, the text every scrub matches against.
-function buildPercentPattern(value: string): RegExp {
-  const source = Array.from(value, (char) => {
-    const bytes = Buffer.from(char, 'utf8');
+// Each digit plain or percent-encoded, with no digit of either kind on either side.
+function buildCodePattern(code: string): RegExp {
+  const digits = Array.from(code, (digit) => `(?:%3${digit}|${digit})`).join('');
+  const plain = String.raw`(?<!%)(?<!%[\dA-Fa-f])\d`;
 
-    const encoded = [...bytes]
-      .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
-      .join('');
-
-    const bare = escapePattern(bytes.toString('latin1'));
-
-    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${bare}|${encoded})`;
-  }).join('');
-
-  return new RegExp(source, 'gu');
+  return new RegExp(String.raw`(?<!${plain}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
 }
 
-function buildHexClasses(hex: string): string {
-  return hex.replaceAll(/[\da-f]/giu, (digit) => `[${digit.toLowerCase()}${digit.toUpperCase()}]`);
+// The ways a number is written before something encodes it whole: in one run, in fours, and in the
+// 4, 6 and 5 of a 15-digit card.
+function collectGroupings(digits: string): readonly string[] {
+  const fours = digits.match(/\d{1,4}/gu) ?? [];
+  const groups = [fours, [digits.slice(0, 4), digits.slice(4, 10), digits.slice(10)]];
+
+  return [digits, ...groups.flatMap((parts) => [parts.join(' '), parts.join('-')])];
 }
 
-function escapePattern(text: string): string {
-  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+// What people and pages put between the groups of a number: a space, a hyphen, a no-break space, a
+// dash or a dot, plain, percent-encoded or as HTML, over the bytes read as latin1.
+const GAP = String.raw`(?:[\s+.\-]|%20|%2[DdBbEe]|%C2%A0|%c2%a0|\xC2\xA0|\xE2\x80[\x80-\x95\xAF]|&nbsp;|&#160;|&#xA0;)`;
+
+function buildGappedPattern(digits: string): RegExp {
+  return new RegExp(
+    Array.from(digits, (digit) => `(?:%3${digit}|${digit})`).join(`${GAP}{0,4}`),
+    'gu',
+  );
 }
 
 const leadingBytes = [0, 1, 2] as const;
@@ -97,4 +111,40 @@ function buildBase64Class(bits: string, start: number, index: number): string {
   }
 
   return `[${[...chars].map((char) => (char === '-' ? String.raw`\-` : char)).join('')}]`;
+}
+
+function escapeHTML(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+// Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
+// every character, only some, or only the reserved ones is matched. A space is also a plus. A bare
+// character is written as its UTF-8 bytes read as latin1, the text every scrub matches against.
+function buildPercentPattern(value: string): RegExp {
+  const source = Array.from(value, (char) => {
+    const bytes = Buffer.from(char, 'utf8');
+
+    const encoded = [...bytes]
+      .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
+      .join('');
+
+    const bare = escapePattern(bytes.toString('latin1'));
+
+    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${bare}|${encoded})`;
+  }).join('');
+
+  return new RegExp(source, 'gu');
+}
+
+function buildHexClasses(hex: string): string {
+  return hex.replaceAll(/[\da-f]/giu, (digit) => `[${digit.toLowerCase()}${digit.toUpperCase()}]`);
+}
+
+function escapePattern(text: string): string {
+  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
 }

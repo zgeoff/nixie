@@ -605,6 +605,7 @@
       "devDependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/settings": {

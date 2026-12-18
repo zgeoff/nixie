@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretsTables } from '../stored/types.ts';
 import type { SecretScrub } from '../types.ts';
-import type { SecretUses } from '../use/create-secret-uses.ts';
+import type { SecretUses } from '../use/create-secret-door.ts';
 
 type TillTables = SecretsTables<'till', 'card'>;
 
@@ -24,22 +24,22 @@ export function createTillFeature(options: TillOptions) {
 
   const pay = kit.operation({
     description: 'Pays at an open checkout.',
-    input: z.object({ card: z.string(), origin: z.string() }),
+    input: z.object({ card: z.string(), tab: z.string() }),
     output: z.object({ page: z.string() }),
-    impact: (input) => ({
+    impact: () => ({
       changesData: true,
       undoable: false,
-      destinations: [{ kind: 'host', id: new URL(input.origin).host }],
+      destinations: [{ kind: 'host', id: 'shop.test' }],
       widensAccess: false,
     }),
     describe: () => ({ sentence: 'Pay with the card.', fields: [] }),
     apply: (tx, input) => tx.send({ ...input, action: tx.action.id }),
     send: {
-      intent: z.object({ card: z.string(), origin: z.string(), action: z.string() }),
+      intent: z.object({ card: z.string(), tab: z.string(), action: z.string() }),
       retry: { kind: 'never' },
       attempt: (intent, context) =>
         options.uses.fillPage({
-          page: { tab: 't1', origin: intent.origin },
+          tab: intent.tab,
           fields: [
             {
               control: 'E4',

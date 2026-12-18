@@ -1,5 +1,7 @@
 import type { Clock } from '@heynixie/kernel';
 import { z } from 'zod';
+import { toCleanError } from '../fetch/to-clean-error.ts';
+import { buildValueForms } from '../scrub/build-value-forms.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRead, SecretScrub } from '../types.ts';
 import type { RequestsInFlight } from './create-requests-in-flight.ts';
@@ -7,8 +9,12 @@ import type { Network, OAuthGrant } from './types.ts';
 
 export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
-  readonly read: (ref: string, grant: OAuthGrant) => Promise<SecretRead>;
-  readonly drop: (ref: string) => void;
+  readonly read: (key: string, grant: OAuthGrant) => Promise<SecretRead>;
+
+  // Forgets the live token, and remembers a renewal under way: the provider may already have
+  // replaced the stored token with one that nixie will never see.
+  readonly drop: (key: string) => void;
+  readonly isUnsure: (key: string) => boolean;
 }
 
 export interface TokenRenewalPlan {
@@ -37,10 +43,11 @@ const tokenReplySchema = z.object({
 export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const live = new Map<string, LiveToken>();
   const renewing = new Map<string, Promise<LiveToken | null>>();
+  const unsure = new Set<string>();
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
-  const runRenewal = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
-    const use = plan.requests.start(ref);
+  const runRenewal = async (key: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+    const use = plan.requests.start(key);
 
     try {
       const stored = await grant.slot.read();
@@ -95,49 +102,54 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     }
   };
 
-  const runAlone = async (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+  const runAlone = async (key: string, grant: OAuthGrant): Promise<LiveToken | null> => {
     try {
-      return await runRenewal(ref, grant);
+      return await runRenewal(key, grant);
     } finally {
-      renewing.delete(ref);
+      renewing.delete(key);
     }
   };
 
-  const startRenewal = (ref: string, grant: OAuthGrant): Promise<LiveToken | null> => {
-    const running = renewing.get(ref);
+  const startRenewal = (key: string, grant: OAuthGrant): Promise<LiveToken | null> => {
+    const running = renewing.get(key);
 
     if (running !== undefined) {
       return running;
     }
 
-    const started = runAlone(ref, grant);
+    const started = runAlone(key, grant);
 
-    renewing.set(ref, started);
+    renewing.set(key, started);
 
     return started;
   };
 
   return {
-    read: async (ref, grant) => {
-      const held = live.get(ref);
+    read: async (key, grant) => {
+      const held = live.get(key);
 
       if (held !== undefined && held.endsAtMs - plan.clock.now() > RENEW_BEFORE_MS) {
         return { kind: 'present', value: held.value };
       }
 
-      const renewed = await startRenewal(ref, grant);
+      const renewed = await startRenewal(key, grant);
 
       if (renewed === null) {
         return { kind: 'missing' };
       }
 
-      live.set(ref, renewed);
+      live.set(key, renewed);
 
       return { kind: 'present', value: renewed.value };
     },
-    drop: (ref) => {
-      live.delete(ref);
+    drop: (key) => {
+      live.delete(key);
+
+      if (renewing.has(key)) {
+        unsure.add(key);
+      }
     },
+    isUnsure: (key) => unsure.has(key),
   };
 }
 
@@ -147,12 +159,19 @@ interface GrantRequest {
   readonly signal: AbortSignal;
 }
 
-// Posts a grant's token to its own provider, with the client's secret beside it.
+// Posts a grant's token to its own provider, with the client's secret beside it. It goes only over
+// HTTPS, and only to a site the user signed in with, whatever address a server names later.
 export async function sendGrant(
   plan: Pick<TokenRenewalPlan, 'network' | 'scrub'>,
   grant: OAuthGrant,
   request: GrantRequest,
 ): Promise<Response> {
+  const target = URL.parse(request.url);
+
+  if (target?.protocol !== 'https:' || !grant.origins.includes(target.origin)) {
+    throw new SecretRefusedError('the account names a sign-in address that nixie may not use');
+  }
+
   const client = await grant.clientSecret.read(request.signal);
 
   if (client.kind === 'missing') {
@@ -161,17 +180,25 @@ export async function sendGrant(
 
   plan.scrub.add(client.value);
 
-  return plan.network.fetch(request.url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      ...request.token,
-      client_id: grant.clientID,
-      client_secret: client.value,
-    }).toString(),
-    redirect: 'manual',
-    signal: request.signal,
-  });
+  const forms = [client.value, ...Object.values(request.token)].flatMap((value) =>
+    buildValueForms(value),
+  );
+
+  try {
+    return await plan.network.fetch(target.href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        ...request.token,
+        client_id: grant.clientID,
+        client_secret: client.value,
+      }).toString(),
+      redirect: 'manual',
+      signal: request.signal,
+    });
+  } catch (error) {
+    throw toCleanError(error, forms);
+  }
 }
 
 const errorReplySchema = z.object({ error: z.string() });
