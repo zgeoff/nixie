@@ -47,7 +47,7 @@ function setupTest() {
 
   type Worker = Parameters<typeof kit.worker>[0];
 
-  const works = new Map<string, number[]>();
+  const rounds = new Map<string, number[]>();
 
   const start = async (...workers: readonly Worker[]) => {
     const garden = kit.feature({
@@ -57,11 +57,11 @@ function setupTest() {
         kit.worker({
           ...worker,
           work: (context) => {
-            const atMs = [...(works.get(worker.name) ?? []), context.atMs];
+            const atMs = [...(rounds.get(worker.name) ?? []), context.atMs];
 
-            works.set(worker.name, atMs);
+            rounds.set(worker.name, atMs);
 
-            // A worker that woke itself would spin and hang the test, so its later work does nothing.
+            // A worker that woke itself would spin and hang the test, so its later rounds do nothing.
             return atMs.length > 10 ? Promise.resolve() : worker.work(context);
           },
         }),
@@ -96,7 +96,7 @@ function setupTest() {
     };
   };
 
-  return { start, weedPort, readWorks: (name: string) => works.get(name) ?? [] };
+  return { start, weedPort, readRounds: (name: string) => rounds.get(name) ?? [] };
 }
 
 test.each([
@@ -119,7 +119,7 @@ test.each([
 
     await waitForQuiet();
 
-    expect(new Set(ctx.readWorks('weeder'))).toStrictEqual(new Set([0, 10]));
+    expect(new Set(ctx.readRounds('weeder'))).toStrictEqual(new Set([0, 10]));
   },
 );
 
@@ -133,7 +133,7 @@ test("it runs an opted-in worker again after the kernel records another worker's
 
   await started.advance(10);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 0, 10]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 10]);
 });
 
 test('it leaves a worker that did not opt in asleep after a commit', async () => {
@@ -148,10 +148,10 @@ test('it leaves a worker that did not opt in asleep after a commit', async () =>
   await started.weedInPort();
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
-test('it does exactly one more round of work, with the clock still, for the commits that land during the work', async () => {
+test('it does exactly one more round, with the clock still, for the commits that land during a round', async () => {
   const ctx = setupTest();
   const gate = Promise.withResolvers<undefined>();
 
@@ -171,10 +171,10 @@ test('it does exactly one more round of work, with the clock still, for the comm
 
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 60_000]);
 });
 
-test('it does exactly one round of work for a commit that lands while the worker sleeps', async () => {
+test('it does exactly one round for a commit that lands while the worker sleeps', async () => {
   const ctx = setupTest();
 
   const started = await ctx.start({
@@ -187,14 +187,14 @@ test('it does exactly one round of work for a commit that lands while the worker
   await started.weedInPort();
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 60_000]);
 });
 
 test.each([
   { ending: 'ends', finish: () => Promise.resolve() },
   { ending: 'fails', finish: () => Promise.reject(new Error('the hose burst')) },
 ])(
-  'it wakes the others only once a worker that wakes them at its end $ending its work',
+  'it wakes the others only once a worker that wakes them at its end $ending its round',
   async (row) => {
     const ctx = setupTest();
     const gate = Promise.withResolvers<undefined>();
@@ -216,20 +216,20 @@ test.each([
       },
     );
 
-    const duringWork = ctx.readWorks('weeder').length;
+    const duringRound = ctx.readRounds('weeder').length;
 
     gate.resolve(undefined);
 
     await started.advance(0);
 
-    expect({ duringWork, isWokenAfter: ctx.readWorks('weeder').length > 1 }).toStrictEqual({
-      duringWork: 1,
+    expect({ duringRound, isWokenAfter: ctx.readRounds('weeder').length > 1 }).toStrictEqual({
+      duringRound: 1,
       isWokenAfter: true,
     });
   },
 );
 
-test('it lets a worker whose every work appends, itself and through a port, sleep until its interval', async () => {
+test('it lets a worker whose every round appends, itself and through a port, sleep until its interval', async () => {
   const ctx = setupTest();
 
   const started = await ctx.start({
@@ -245,7 +245,7 @@ test('it lets a worker whose every work appends, itself and through a port, slee
 
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
 test("it wakes an opted-in worker for another's commit, and not the worker that made it", async () => {
@@ -271,8 +271,8 @@ test("it wakes an opted-in worker for another's commit, and not the worker that 
   await started.advance(0);
 
   expect({
-    weeder: ctx.readWorks('weeder'),
-    digger: ctx.readWorks('digger'),
+    weeder: ctx.readRounds('weeder'),
+    digger: ctx.readRounds('digger'),
   }).toStrictEqual({ weeder: [0, 0], digger: [0] });
 });
 
@@ -291,7 +291,7 @@ test('it retries failed work after its back-off, and no sooner for a commit', as
   await started.advance(499);
   await started.advance(1);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 500]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 500]);
 });
 
 test('it wakes nobody for a write that rolls back, a port that declines or a write that appends nothing', async () => {
@@ -309,7 +309,7 @@ test('it wakes nobody for a write that rolls back, a port that declines or a wri
   await started.writeNothing();
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
 test('it runs a worker at the next due time its work returned, and not before', async () => {
@@ -324,7 +324,7 @@ test('it runs a worker at the next due time its work returned, and not before', 
   await started.advance(4999);
   await started.advance(1);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 5000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 5000]);
 });
 
 test('it runs a worker at its interval when the next due time is later', async () => {
@@ -338,7 +338,7 @@ test('it runs a worker at its interval when the next due time is later', async (
 
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
 test('it waits the back-off after work that leaves due work and appends nothing', async () => {
@@ -354,10 +354,10 @@ test('it waits the back-off after work that leaves due work and appends nothing'
   await started.advance(999);
   await started.advance(1);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 1000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 1000]);
 });
 
-test('it runs a worker again at once while its work appends and leave due work', async () => {
+test('it runs a worker again at once while its rounds append and leave due work', async () => {
   const ctx = setupTest();
   const left = { batches: 3 };
 
@@ -375,7 +375,7 @@ test('it runs a worker again at once while its work appends and leave due work',
 
   await started.advance(60_000);
 
-  expect(ctx.readWorks('weeder')).toStrictEqual([0, 0, 0, 60_000]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 0, 60_000]);
 });
 
 test('it ends a worker that waits for a wake at stop, and no commit runs it again', async () => {
@@ -403,7 +403,7 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
 
   await waitForQuiet();
 
-  expect({ report, weeder: ctx.readWorks('weeder') }).toStrictEqual({
+  expect({ report, weeder: ctx.readRounds('weeder') }).toStrictEqual({
     report: { abandoned: [], errors: [] },
     weeder: [0],
   });

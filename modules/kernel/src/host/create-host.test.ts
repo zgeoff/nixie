@@ -328,7 +328,7 @@ function setupTest() {
   };
 }
 
-test('#stop waits for running worker work and lets it write before it closes the store', async () => {
+test("#stop waits for a running worker's work and lets it write before it closes the store", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const finish = Promise.withResolvers<undefined>();
@@ -359,7 +359,7 @@ test('#stop waits for running worker work and lets it write before it closes the
   });
 });
 
-test('#stop abandons worker work that outlives the stop timeout, and still closes the store', async () => {
+test("#stop abandons a worker's work that outlives the stop timeout, and still closes the store", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
 
@@ -386,7 +386,7 @@ test('#stop abandons worker work that outlives the stop timeout, and still close
   });
 });
 
-test('#stop keeps worker work that ends before the stop timeout has passed', async () => {
+test("#stop keeps a worker's work that ends before the stop timeout has passed", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const finish = Promise.withResolvers<undefined>();
@@ -421,7 +421,7 @@ test('#stop keeps worker work that ends before the stop timeout has passed', asy
   expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
-test('#stop refuses a write from worker work that outlived the stop timeout, and reports no failure for it', async () => {
+test("#stop refuses a write from a worker's work that outlived the stop timeout, and reports no failure for it", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const gate = Promise.withResolvers<undefined>();

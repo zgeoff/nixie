@@ -207,7 +207,7 @@ async function setupTest() {
   };
 }
 
-test('#runWorker runs one round of the work of the named worker and waits for it to end', async () => {
+test('#runWorker runs one round of the named worker and waits for it to end', async () => {
   const ctx = await setupTest();
 
   await ctx.plantBed();

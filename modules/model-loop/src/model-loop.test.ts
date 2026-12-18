@@ -729,7 +729,7 @@ test("it marks a thread's final reply final and hands the thread its turn end in
   });
 });
 
-test("it rolls back a final reply when the thread's turn end throws, and delivers it once in its later work", async () => {
+test("it rolls back a final reply when the thread's turn end throws, and delivers it once in a later round", async () => {
   const ends: TurnEnded[] = [];
   let throwsLeft = 1;
 
@@ -1354,7 +1354,7 @@ test('it streams the answer and reports each turn and tool use as updates', asyn
   ]);
 });
 
-test('it ends a tool use stopped after its action began as unknown in its next work while the host runs on, and tells the client once', async () => {
+test('it ends a tool use stopped after its action began as unknown in its next round while the host runs on, and tells the client once', async () => {
   const outcomes: ToolOutcome[] = [
     {
       kind: 'stopped',
@@ -1407,7 +1407,7 @@ test('it ends a tool use stopped after its action began as unknown in its next w
   });
 });
 
-test('it runs a tool use stopped before any of it ran again in its next work while the host runs on, and tells the client of each end', async () => {
+test('it runs a tool use stopped before any of it ran again in its next round while the host runs on, and tells the client of each end', async () => {
   const outcomes: ToolOutcome[] = [
     {
       kind: 'stopped',
@@ -2486,7 +2486,7 @@ test("it compacts each thread by its own model's context window", async () => {
   ]);
 });
 
-test("it sends nothing while the thread's model is no longer current, and sends to the new one in its next work", async () => {
+test("it sends nothing while the thread's model is no longer current, and sends to the new one in its next round", async () => {
   const checks: boolean[] = [];
   const current = { isCurrent: false };
 
@@ -2810,7 +2810,7 @@ test('it cuts the backoff once for an owner message under a lasting overload, an
   await ctx.runWork();
   await ctx.runWork();
 
-  const afterWorks = ctx.requests.length;
+  const afterRounds = ctx.requests.length;
 
   await ctx.restart();
   await ctx.runWork();
@@ -2829,13 +2829,13 @@ test('it cuts the backoff once for an owner message under a lasting overload, an
 
   expect({
     afterMessage,
-    afterWorks,
+    afterRounds,
     afterRestart,
     beforeBackoff,
     afterBackoff: ctx.requests.length,
   }).toStrictEqual({
     afterMessage: 2,
-    afterWorks: 2,
+    afterRounds: 2,
     afterRestart: 2,
     beforeBackoff: 2,
     afterBackoff: 3,

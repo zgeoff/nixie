@@ -170,9 +170,9 @@ function setupTest() {
   return { clock, steps, failures, start };
 }
 
-test('#start does the work of each worker once at start', async () => {
+test('#start starts one round of each worker at start', async () => {
   const ctx = setupTest();
-  const worked = Promise.withResolvers<undefined>();
+  const ran = Promise.withResolvers<undefined>();
   const atMs: number[] = [];
 
   await ctx.start(async (context) => {
@@ -181,36 +181,36 @@ test('#start does the work of each worker once at start', async () => {
     );
 
     atMs.push(context.atMs);
-    worked.resolve(undefined);
+    ran.resolve(undefined);
   });
 
-  await worked.promise;
+  await ran.promise;
 
   expect(atMs).toStrictEqual([0]);
 });
 
-test('#start does the next work of a worker once the clock passes its interval', async () => {
+test("#start starts a worker's next round once the clock passes its interval", async () => {
   const ctx = setupTest();
-  const works = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  const rounds = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
   const atMs: number[] = [];
 
   await ctx.start((context) => {
     atMs.push(context.atMs);
-    works[atMs.length - 1]?.resolve(undefined);
+    rounds[atMs.length - 1]?.resolve(undefined);
 
     return Promise.resolve();
   });
 
-  await works[0]?.promise;
+  await rounds[0]?.promise;
 
   ctx.clock.advance(60_000);
 
-  await works[1]?.promise;
+  await rounds[1]?.promise;
 
   expect(atMs).toStrictEqual([0, 60_000]);
 });
 
-test('#start reports failing worker work and runs the worker again at its next interval', async () => {
+test("#start reports a worker's failing round and runs the worker again at its next interval", async () => {
   const ctx = setupTest();
 
   await ctx.start(() => Promise.reject(new Error('the hoe broke')));
@@ -231,7 +231,7 @@ test('#start reports failing worker work and runs the worker again at its next i
   ]);
 });
 
-test('#start records each failing worker work in the log as its own subject, with the reason sealed', async () => {
+test("#start records each worker's failing round in the log as its own subject, with the reason sealed", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(() => Promise.reject(new Error('the hoe broke')));
@@ -278,17 +278,17 @@ test('#start runs the worker again after a failure report that throws', async ()
 
 test("#start writes a worker's events as the feature's system actor", async () => {
   const ctx = setupTest();
-  const worked = Promise.withResolvers<undefined>();
+  const ran = Promise.withResolvers<undefined>();
 
   const started = await ctx.start(async (context) => {
     await context.write((tx) =>
       tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
     );
 
-    worked.resolve(undefined);
+    ran.resolve(undefined);
   });
 
-  await worked.promise;
+  await ran.promise;
 
   const actors = await started.readWeedingActors();
 

@@ -46,9 +46,9 @@ export function createSearch(options: SearchOptions): Search {
   const handle = encoder === null ? null : createEncoderHandle(encoder, options.report);
   const producer = encoder === null ? '' : `${encoder.id}#${VECTOR_FORMAT}`;
 
-  // Close aborts each work in flight and waits for it. Aborted work stops waiting on the encoder
+  // Close aborts each round in flight and waits for it. An aborted round stops waiting on the encoder
   // and writes nothing, so close never waits on a stalled encode, and a late answer reaches no store.
-  const works = new Set<Promise<void>>();
+  const rounds = new Set<Promise<void>>();
   const closing = new AbortController();
 
   const owners = new Map(
@@ -69,7 +69,7 @@ export function createSearch(options: SearchOptions): Search {
         handle,
         producer,
         excludedWords,
-        works,
+        rounds,
         closing: closing.signal,
         report: options.report,
       });
@@ -92,7 +92,7 @@ export function createSearch(options: SearchOptions): Search {
     close: async () => {
       closing.abort();
 
-      await Promise.allSettled(works);
+      await Promise.allSettled(rounds);
 
       for (const owner of owners.values()) {
         owner.keywords.close();
@@ -111,7 +111,7 @@ interface OwnerParts {
   readonly handle: EncoderHandle | null;
   readonly producer: string;
   readonly excludedWords: readonly string[];
-  readonly works: Set<Promise<void>>;
+  readonly rounds: Set<Promise<void>>;
   readonly closing: AbortSignal;
   readonly report: SearchOptions['report'];
 }
@@ -139,7 +139,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
     },
   };
 
-  // Set only once the stored vectors load, so a failed read loads them again on the next work.
+  // Set only once the stored vectors load, so a failed read loads them again on the next round.
   const loaded = { done: false };
 
   const runWork = async (context: WorkContext, signal: AbortSignal) => {
@@ -210,12 +210,12 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
       work: async (context) => {
         const running = runWork(context, AbortSignal.any([context.signal, parts.closing]));
 
-        parts.works.add(running);
+        parts.rounds.add(running);
 
         try {
           await running;
         } finally {
-          parts.works.delete(running);
+          parts.rounds.delete(running);
         }
       },
     },
@@ -233,7 +233,7 @@ function toErrorName(error: unknown): string {
 }
 
 // Loads the vectors stored for each current source whose encoder matches, without opening the
-// encoder, a few subjects to each read transaction. Returns false when the work was aborted first.
+// encoder, a few subjects to each read transaction. Returns false when the round was aborted first.
 async function runStoredVectorsLoad(
   parts: OwnerParts,
   context: WorkContext,
@@ -324,7 +324,7 @@ async function runEncodeBatch(
   return encoded;
 }
 
-// Resolves null once signal aborts, so the work never waits on a stalled encode; its late answer is
+// Resolves null once signal aborts, so a round never waits on a stalled encode; its late answer is
 // dropped.
 async function runUntilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
   if (signal.aborted) {

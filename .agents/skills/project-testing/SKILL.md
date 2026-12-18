@@ -114,7 +114,7 @@ metadata:
 
 - Expect a worker that sets `wakesOnCommit` to do its work when another writer commits an event.
   Find those workers with `git grep wakesOnCommit`. Any other worker sleeps through a commit.
-- Expect every worker to do its work at the due time that its work last returned, or after `everyMs`
+- Expect every worker to do its work at the due time its last round returned, or after `everyMs`
   when that comes first.
 - To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
   loop. Call `runWorker`, and check the due time it returns.

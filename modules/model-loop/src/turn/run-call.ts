@@ -12,7 +12,7 @@ import { writeLoopEvent } from './write-loop-event.ts';
 
 // Records the use's start, hands it to the tool surface, and records its result. Only a stop before
 // any of it ran records stopped and runs again; any other stop records nothing, since prepare may
-// have reached outside, so the next work ends it as unknown, as after a crash.
+// have reached outside, so the next round ends it as unknown, as after a crash.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
   if (call.name === SILENT_END_TOOL.name && run.thread.canEndSilently === true) {
     return runSilentEnd(run, turnID, call);

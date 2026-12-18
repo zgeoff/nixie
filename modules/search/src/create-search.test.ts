@@ -322,7 +322,7 @@ test('it finds a subject by meaning once its encode work stores it, and says reb
   });
 });
 
-test('it answers keywords while the encoder loads, and its first work never waits for the load', async () => {
+test('it answers keywords while the encoder loads, and its first round never waits for the load', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost({ id: 'fake-encoder-1', open: () => new Promise(() => {}) });
 
@@ -648,7 +648,7 @@ test('it keeps a subject waiting for vectors when the write that stored them rol
   });
 });
 
-test('it loads stored vectors in its first work after a restart, though the encoder fails to open', async () => {
+test('it loads stored vectors in its first round after a restart, though the encoder fails to open', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 
@@ -738,7 +738,7 @@ test("#for feeds an owner's index only from the owner's own kinds", async () => 
   ]);
 });
 
-test('it loads stored vectors in its next work after a read that failed', async () => {
+test('it loads stored vectors in its next round after a read that failed', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 
@@ -845,7 +845,7 @@ test('it checks stored vectors in read transactions of 32 subjects each', async 
   expect(host.transactions.reads).toBe(3);
 });
 
-test('it checks the rest of the stored vectors in its next work when its work aborts between reads', async () => {
+test('it checks the rest of the stored vectors in its next round when a round aborts between reads', async () => {
   const ctx = await setupTest();
   const first = await ctx.openHost(ctx.encoder);
 

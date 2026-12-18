@@ -2,12 +2,12 @@ interface EndedWork {
   readonly everyMs: number;
   readonly backOffMs: number;
 
-  // When the work started, and the time now.
+  // When the round started, and the time now.
   readonly atMs: number;
   readonly nowMs: number;
   readonly nextAtMs: number | null;
 
-  // Whether the work committed an event through its own write.
+  // Whether the round committed an event through its own write.
   readonly hasAppended: boolean;
 }
 

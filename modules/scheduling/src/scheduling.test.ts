@@ -151,7 +151,7 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
   expect(timer?.state).toBe('fired');
 });
 
-test('it delivers an overdue timer in its first work with its original due time', async () => {
+test('it delivers an overdue timer in its first round with its original due time', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_799_913_600_000 });
@@ -299,7 +299,7 @@ test('it keeps delivering other timers while one recipient keeps waiting', async
   expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
 });
 
-test('it rolls back a throwing handler and records the failure, and other timers in the same work still deliver', async () => {
+test('it rolls back a throwing handler and records the failure, and other timers in the same round still deliver', async () => {
   const ctx = await setupTest({
     broken: async (tx, due) => {
       await recordDelivery(tx, due);
@@ -434,7 +434,7 @@ test('it appends no fired event when a handler cancels its own timer', async () 
   expect(kinds).toStrictEqual(['scheduling.set', 'scheduling.cancelled']);
 });
 
-test('it backs off a timer whose set event cannot be opened, and still delivers others in the same work', async () => {
+test('it backs off a timer whose set event cannot be opened, and still delivers others in the same round', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
@@ -538,7 +538,7 @@ test('it delivers a fired timer only once across a restart', async () => {
   ]);
 });
 
-test('it backs off a handler that returns a malformed result, and still delivers others in the same work', async () => {
+test('it backs off a handler that returns a malformed result, and still delivers others in the same round', async () => {
   const ctx = await setupTest({
     broken: async (tx, due) => {
       await recordDelivery(tx, due);
@@ -758,7 +758,7 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   });
 });
 
-test('it backs off a handler that awaits a fetch while it writes, still delivers others in the same work, and reports the refused write', async () => {
+test('it backs off a handler that awaits a fetch while it writes, still delivers others in the same round, and reports the refused write', async () => {
   const server = Bun.serve({ port: 0, routes: { '/': new Response('ok') } });
 
   onTestFinished(() => server.stop(true));
@@ -791,7 +791,7 @@ test('it backs off a handler that awaits a fetch while it writes, still delivers
   });
 });
 
-test('it backs off a handler that awaits a timer while it writes, still delivers others in the same work, and reports the refused write', async () => {
+test('it backs off a handler that awaits a timer while it writes, still delivers others in the same round, and reports the refused write', async () => {
   const ctx = await setupTest({
     garden: async (tx, due) => {
       await new Promise((resolve) => {

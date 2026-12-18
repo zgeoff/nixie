@@ -7,7 +7,7 @@ type EncoderState =
   | { readonly kind: 'opening'; readonly attempts: number }
   | { readonly kind: 'ready'; readonly session: EncoderSession }
 
-  // retryAtMs is null until the first work after the failure, so a slow failing load still waits.
+  // retryAtMs is null until the first round after the failure, so a slow failing load still waits.
   | { readonly kind: 'failed'; readonly attempts: number; readonly retryAtMs: number | null }
   | { readonly kind: 'closed' };
 

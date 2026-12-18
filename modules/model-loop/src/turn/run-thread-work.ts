@@ -26,7 +26,7 @@ import { writeLoopEvent } from './write-loop-event.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 import { writeTurnEnd } from './write-turn-end.ts';
 
-const MAX_STEPS_PER_WORK = 100;
+const MAX_STEPS_PER_ROUND = 100;
 
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
@@ -49,7 +49,7 @@ export async function runThreadWork(
 ): Promise<ThreadNextWake> {
   const surface = runtime.tools(thread);
 
-  for (let count = 0; count < MAX_STEPS_PER_WORK && !ctx.signal.aborted; count += 1) {
+  for (let count = 0; count < MAX_STEPS_PER_ROUND && !ctx.signal.aborted; count += 1) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
       nowMs: tx.nowMs,

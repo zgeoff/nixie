@@ -1188,7 +1188,7 @@ test('it edits a memory to come from your message and a note together, citing bo
   ]);
 });
 
-test('it runs a one-time job and a reminder due at the same moment on the one scheduler, and later work runs neither again', async () => {
+test('it runs a one-time job and a reminder due at the same moment on the one scheduler, and later rounds run neither again', async () => {
   const ctx = await setupTest([
     {
       text: 'The gutters are clear.',
@@ -1205,7 +1205,7 @@ test('it runs a one-time job and a reminder due at the same moment on the one sc
   await ctx.scheduleJob('Check the gutters', 'Check the gutters, and say what you find.', dueAtMs);
   await ctx.setReminder('Call the plumber', dueAtMs);
 
-  // Due only once the clock moves again, so its delivery shows that later work ran over both.
+  // Due only once the clock moves again, so its delivery shows that a later round ran over both.
   await ctx.setReminder('Feed the cat', dueAtMs + 60_000);
 
   ctx.advanceClock(60_000);

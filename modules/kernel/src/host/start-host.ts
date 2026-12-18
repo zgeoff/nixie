@@ -32,7 +32,7 @@ export interface StartOptions {
   // Gets each worker's work that failed; the worker keeps running.
   readonly onWorkerFailure?: (failure: WorkerFailure) => void;
 
-  // How long stop waits on the plan's clock for running worker work before it abandons them.
+  // How long stop waits on the plan's clock for a running worker's work before it abandons it.
   readonly stopTimeoutMs?: number;
 
   // start by default. install creates the installation on an empty store, and conversion starts a

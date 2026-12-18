@@ -374,12 +374,12 @@ export interface Worker<S extends Scope> {
   readonly backOffMs?: number;
 
   // Does the worker's work again once any transaction that appended an event commits, except one
-  // its own work wrote. A commit during the work makes it do one more round straight after. Failed
-  // work still waits its back-off.
+  // its own work wrote. A commit during a round makes it do one more round straight after. A failed
+  // round still waits its back-off.
   readonly wakesOnCommit?: boolean;
 
-  // Wakes the other workers once, when the work ends, for all the transactions it wrote. Set it on
-  // a worker whose short work delivers a batch, so its reader sees the whole batch at once.
+  // Wakes the other workers once, when a round ends, for all the transactions it wrote. Set it on
+  // a worker whose short rounds deliver a batch, so its reader sees the whole batch at once.
   readonly batchesWakes?: boolean;
 
   // Work that returns its next due time runs again then, or after everyMs when that comes first.
@@ -388,7 +388,7 @@ export interface Worker<S extends Scope> {
 
 export interface NextWake {
   // The clock time of the worker's next timed work, or null when it has none. Read it after the
-  // work's last write, because the work's own commits don't wake the worker.
+  // round's last write, because the round's own commits don't wake the worker.
   readonly nextAtMs: number | null;
 }
 
