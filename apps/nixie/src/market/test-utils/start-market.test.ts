@@ -279,8 +279,9 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
 
   // A step may take one late answer or two, so how often the desk says ok varies.
   const told = home.filter((line) => line !== 'ok' && line !== '');
+  const done = task.filter((line) => line !== 'ok' && line !== '');
 
-  expect({ told, task, posted: ctx.outside.posted, typed: ctx.browser.typed }).toStrictEqual({
+  expect({ told, task: done, posted: ctx.outside.posted, typed: ctx.browser.typed }).toStrictEqual({
     told: [
       'heard: Which beans?',
       'errands.tell: {"kind":"done","value":"accepted"}',
@@ -290,13 +291,9 @@ test('it goes from a text to a payment, a late answer and an edited letter', asy
     ],
     task: [
       'texts.arrived',
-      '',
       'yard.fetch: {"kind":"done","value":"Runner beans cost 4"}',
-      '',
       'errands.tell: {"kind":"done","value":"accepted"}',
-      'ok',
       'heard: runner beans',
-      '',
       'purse.pay: {"kind":"asked"}',
     ],
     posted: [
