@@ -4,7 +4,7 @@ import type { ActionID, ActionResult, JournalKey } from '../types.ts';
 import { readActionResult } from './read-action-result.ts';
 import type { ActDeps } from './types.ts';
 
-// What the one call under the key became, or null when none began. A call still under way, or cut off
+// What the one action under the key became, or null when none began. One still under way, or cut off
 // in its prepare, has begun and has no result. Other input under the key is diverged; a caller that
 // only asks passes a null digest.
 export async function readOnceReplay(

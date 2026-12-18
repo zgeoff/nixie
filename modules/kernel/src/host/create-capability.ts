@@ -116,8 +116,8 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         inputDigest: buildInputDigest(entry.name, parsed.plain, deps.env.fingerprint),
       };
     },
-    recall: (name, once) =>
-      reach.has(name) ? deps.actions.recall(toOnceKey(name, once)) : Promise.resolve(null),
+    findAction: (name, once) =>
+      reach.has(name) ? deps.actions.findAction(toOnceKey(name, once)) : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
     list: () => installed.map((entry) => buildListing(entry)),
     narrowUnchecked: (narrower, cause, onlyUses = []) => {

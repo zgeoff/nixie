@@ -27,8 +27,8 @@ interface CheckRequest {
   readonly value: unknown;
 }
 
-// Asks the operation whether the call can work at all, from the store as it stands. Null lets the
-// call go on to the policy.
+// Asks the operation whether the action can work at all, from the store as it stands. Null lets the
+// action go on to the policy.
 export async function runCheck(
   deps: ActDeps,
   tx: ReadTransaction,

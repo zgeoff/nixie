@@ -100,7 +100,7 @@ export function buildCrew(
         // A stopped run starts nothing new, and still has to know what it had begun.
         if (current === null) {
           const spawned = isStopped
-            ? await step.recall(message.id, 'crew.spawn')
+            ? await step.findAction(message.id, 'crew.spawn')
             : await step.act(message.id, 'crew.spawn', { brief: words });
 
           current = spawned?.kind === 'done' ? z.string().parse(spawned.value) : null;

@@ -289,8 +289,8 @@ export interface UntypedCapability {
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
   readonly list: () => readonly Listing[];
 
-  // What an earlier call under the key became, or null when none began. It never acts.
-  readonly recall: (name: string, once: string) => Promise<ActionResult | null>;
+  // What an earlier action under the key became, or null when none began. It never acts.
+  readonly findAction: (name: string, once: string) => Promise<ActionResult | null>;
 
   // Aborts once a subject of the capability's cause is stopped, so work in its name can end.
   readonly stopped: AbortSignal;

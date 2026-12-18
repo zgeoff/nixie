@@ -5,7 +5,7 @@ import type { ActDeps } from './types.ts';
 import { writeStarted } from './write-new-action.ts';
 import type { ClaimedStart, NewAction } from './write-new-action.ts';
 
-// Records the start of a call that must act once before its prepare reaches outside, so a crash in
+// Records the start of an action that must run once before its prepare reaches outside, so a crash in
 // the prepare leaves proof that it began, and nothing runs it again.
 export function writeClaim(
   deps: ActDeps,

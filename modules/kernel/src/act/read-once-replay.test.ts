@@ -62,11 +62,11 @@ test('it never repeats a prepare that a restart cut off, and says that part may 
   expect({ kind: repeat.kind, digs: ctx.outside.digs }).toStrictEqual({ kind: 'failed', digs: 1 });
 });
 
-test('it recalls what a call became without acting', async () => {
+test('it finds what an action became without acting', async () => {
   const ctx = await setupTest();
-  const before = await ctx.you.recall('shed.dig', 'thread-1/call-1');
+  const before = await ctx.you.findAction('shed.dig', 'thread-1/call-1');
   const acted = await ctx.you.act('shed.dig', { bed: 'north' }, { once: 'thread-1/call-1' });
-  const after = await ctx.you.recall('shed.dig', 'thread-1/call-1');
+  const after = await ctx.you.findAction('shed.dig', 'thread-1/call-1');
 
   expect({ before, after, digs: ctx.outside.digs }).toStrictEqual({
     before: null,
@@ -111,7 +111,7 @@ test.each([{ once: 'thread-1/call-1' }, {}])(
   },
 );
 
-test('it records a call its caller gave up on as called off, so no repeat runs it', async () => {
+test('it records an action its caller gave up on as called off, so no repeat runs it', async () => {
   const ctx = await setupTest();
 
   const started = Promise.withResolvers<undefined>();

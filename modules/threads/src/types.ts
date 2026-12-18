@@ -128,11 +128,11 @@ export interface Step<S extends Scope = AnyScope> {
   readonly unread: () => Promise<readonly Message[]>;
 
   // Acts as the thread. One key acts once with one operation, however often the step runs: after a
-  // crash it returns what the first call became.
+  // crash it returns what the first action became.
   readonly act: (key: string, operation: string, input: unknown) => Promise<ActionResult>;
 
-  // What an earlier call under the key became, or null when none began. It never acts.
-  readonly recall: (key: string, operation: string) => Promise<ActionResult | null>;
+  // What an earlier action under the key became, or null when none began. It never acts.
+  readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
 
   // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
   // thread's run has ended or changed.

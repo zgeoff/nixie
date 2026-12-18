@@ -75,6 +75,10 @@ function findSubjectIssue(feature: AnyFeature, prefixes: Map<string, string>): s
       return `name the subject ${type} as ${feature.name}.<subject>, in lowercase words joined by hyphens`;
     }
 
+    if (declaration.shortIDPrefix === undefined) {
+      continue;
+    }
+
     if (!PREFIX.test(declaration.shortIDPrefix)) {
       return `give the subject ${type} a short ID prefix of one lowercase letter`;
     }

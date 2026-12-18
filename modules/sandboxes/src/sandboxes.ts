@@ -31,7 +31,7 @@ const CLEAN_UP_BACK_OFF_MS = 10_000;
 export function sandboxes(options: SandboxesOptions): Service<typeof SANDBOXES_SERVICE> {
   const kit = defineFeature<SandboxesTables>()({
     name: SANDBOXES_SERVICE,
-    subjects: { sandbox: { shortIDPrefix: 'x' } },
+    subjects: { sandbox: {} },
     migrations: SANDBOXES_MIGRATIONS,
   });
 

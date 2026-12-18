@@ -1,7 +1,7 @@
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { Effect } from '../types.ts';
 
-// What is wrong with the effects one call reports, or null. Its own feature's effects must be among
+// What is wrong with the effects one action reports, or null. Its own feature's effects must be among
 // those the operation declares, and another feature's must be one that feature declares somewhere, so
 // a rule never meets a name nobody can look up.
 export function findEffectIssue(

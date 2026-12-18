@@ -106,7 +106,7 @@ export async function runStep(
 
       return result;
     },
-    recall: (key, operation) => capability.recall(operation, `${threadID}/${key}`),
+    findAction: (key, operation) => capability.findAction(operation, `${threadID}/${key}`),
     commit: async (work) => {
       const actionIDs = [...waiting];
 

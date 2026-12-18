@@ -32,7 +32,7 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     actUnchecked: (name, input, options) =>
       read()?.actUnchecked(name, input, options) ??
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
-    recall: (name, once) => bound().recall(name, once),
+    findAction: (name, once) => bound().findAction(name, once),
     get stopped() {
       return bound().stopped;
     },

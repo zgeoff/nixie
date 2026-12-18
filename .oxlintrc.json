@@ -10,6 +10,7 @@
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery", "search"] }],
+    "zgeoff/verb-contract": ["error", { "exemptNames": ["findAction"] }],
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",
     // Each outside system has one package that may import it. turbo boundaries holds the rules

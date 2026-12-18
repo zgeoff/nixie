@@ -77,7 +77,7 @@ export function tasks(options: TasksOptions) {
       task: { shortIDPrefix: 't' },
       job: { shortIDPrefix: 'j' },
       run: { shortIDPrefix: 'k' },
-      settings: { shortIDPrefix: 'h' },
+      settings: {},
     },
     migrations: TASKS_MIGRATIONS,
   });

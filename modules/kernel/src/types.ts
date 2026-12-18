@@ -69,7 +69,7 @@ export interface Impact {
   // things it uses gave. Left out, the call counts as doing everything the operation declares.
   readonly effects?: readonly Effect[];
 
-  // The things this call uses, such as one connected account, which a rule can name.
+  // The things this action uses, such as one connected account, which a rule can name.
   readonly uses?: readonly SubjectRef[];
 }
 
@@ -468,7 +468,9 @@ export interface OwnSubject<S extends Scope> {
 }
 
 export interface SubjectDecl {
-  readonly shortIDPrefix: string;
+  // One letter, and no two subjects of a host share one. Leave it out for a subject that nobody names,
+  // such as a feature's settings: it then gets no short ID.
+  readonly shortIDPrefix?: string;
 }
 
 export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;

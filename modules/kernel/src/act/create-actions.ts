@@ -24,13 +24,13 @@ export interface KernelActions extends Actions {
   readonly act: (request: ActRequest) => ReturnType<typeof runAct>;
 
   // What the call under the key became, without acting.
-  readonly recall: (key: JournalKey) => ReturnType<typeof readOnceReplay>;
+  readonly findAction: (key: JournalKey) => ReturnType<typeof readOnceReplay>;
 }
 
 export function createActions(deps: ActDeps): KernelActions {
   return {
     act: (request) => runAct(deps, request),
-    recall: (key) => deps.context.read((ktx) => readOnceReplay(deps, ktx, key, null)),
+    findAction: (key) => deps.context.read((ktx) => readOnceReplay(deps, ktx, key, null)),
     resume: (request) => resumeAction(deps, request),
     redraw: async (ktx, actionID, input) => {
       const view = await readActionView(deps, ktx, actionID);

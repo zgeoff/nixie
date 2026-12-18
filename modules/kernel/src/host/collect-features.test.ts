@@ -115,6 +115,22 @@ test("it accepts a projection that reads the log's record of each erasure", () =
   expect(collectFeatures(features)).toMatchObject({ kind: 'collected' });
 });
 
+test('it gives no short ID to a subject that declares no prefix', () => {
+  const ctx = setupTest();
+
+  const features = [
+    ctx.buildFeature('garden', { bed: { shortIDPrefix: 'b' }, settings: {} }, { operations: {} }),
+  ];
+
+  expect(collectFeatures(features)).toMatchObject({
+    shortIDPrefixes: new Map([
+      ['kernel.action', 'a'],
+      ['kernel.question', 'q'],
+      ['garden.bed', 'b'],
+    ]),
+  });
+});
+
 test.each([
   [
     'an uppercase feature name',
