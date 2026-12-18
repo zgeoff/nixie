@@ -1,4 +1,4 @@
-import type { InstructionGate } from '@heynixie/agent';
+import type { InstructionGate, OfferTools } from '@heynixie/agent';
 import type { ShortIDs } from '@heynixie/kernel';
 
 export interface ToolSurfaceOptions {
@@ -7,6 +7,13 @@ export interface ToolSurfaceOptions {
 
   // The IANA zone times read and print in, such as Australia/Sydney.
   readonly zone: () => string;
+
+  // The operations that reach the model as tools of another shape, by operation.
+  readonly offers?: Readonly<Record<string, OfferTools>>;
+
+  // The operations whose tools every thread gets in full. The rest go by name until a search loads
+  // them. Left out, every tool is sent in full.
+  readonly loaded?: readonly string[];
 
   // The marks of the items a result delivers, such as a skill a read returned, from the result's
   // value with full IDs. null for a distribution with nothing to mark.

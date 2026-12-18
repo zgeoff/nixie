@@ -1,4 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
@@ -69,6 +70,7 @@ export interface CreatedHost<Ops extends OperationMap> {
     actorID: string,
     reach: readonly string[],
     cause: readonly SubjectRef[],
+    onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
 }
 
@@ -124,6 +126,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     actor: Parameters<Host<Ops>['capability']>[0],
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
+    onlyUses: readonly UseLimit[] = [],
   ) => {
     if (!actorIDs.has(actor.id)) {
       throw new Error(`the actor ${actor.id} is not installed in this host`);
@@ -135,6 +138,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         actor,
         reach,
         cause: cause?.cause ?? [],
+        onlyUses,
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
       },
@@ -229,14 +233,14 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   return {
     host,
-    capability: (actorID, reach, cause) => {
+    capability: (actorID, reach, cause, onlyUses) => {
       const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
 
       if (actor === undefined) {
         throw new Error(`the actor ${actorID} is not installed in this host`);
       }
 
-      return grant(actor, reach, { cause });
+      return grant(actor, reach, { cause }, onlyUses);
     },
     begin: () => {
       if (parts.sends === 'running') {

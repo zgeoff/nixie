@@ -1,0 +1,28 @@
+import type { ThreadRow } from '../state/read-thread-row.ts';
+import { OPERATION_LIST, USE_LIMIT_LIST } from '../state/thread-schemas.ts';
+import type { ThreadReach } from '../types.ts';
+
+// The operations in a kind's column of the capabilities table.
+export type OperationsFor = (kind: string) => readonly string[];
+
+// The kind's column is the most a thread may do. Its run narrows that, and so does what its starter
+// was not given.
+export function pickReach(
+  thread: Pick<ThreadRow, 'kind' | 'operations' | 'withheld' | 'only_uses' | 'inherited_uses'>,
+  operationsFor: OperationsFor,
+): ThreadReach {
+  const withheld = new Set(OPERATION_LIST.parse(JSON.parse(thread.withheld)));
+
+  const given =
+    thread.operations === null ? null : OPERATION_LIST.parse(JSON.parse(thread.operations));
+
+  return {
+    operations: operationsFor(thread.kind).filter(
+      (name) => !withheld.has(name) && (given === null || given.includes(name)),
+    ),
+    onlyUses: [
+      ...USE_LIMIT_LIST.parse(JSON.parse(thread.inherited_uses)),
+      ...USE_LIMIT_LIST.parse(JSON.parse(thread.only_uses)),
+    ],
+  };
+}

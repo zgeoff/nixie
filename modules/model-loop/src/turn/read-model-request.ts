@@ -14,7 +14,7 @@ export async function readModelRequest(run: StepRun): Promise<ModelRequest> {
     threadID: run.thread.threadID,
     system: run.thread.system ?? run.runtime.system,
     tools: [
-      ...run.surface.specs(),
+      ...(await run.surface.specs()),
       ...(run.thread.canEndSilently === true ? [SILENT_END_TOOL] : []),
     ],
     settings: run.runtime.settings,

@@ -1,6 +1,10 @@
-import type { GateDecision, ToolOutcome, ToolUse } from '@heynixie/agent';
-import type { ActionResult, UntypedCapability } from '@heynixie/kernel';
+import type { GateDecision, OfferedTool, ToolHolder, ToolOutcome, ToolUse } from '@heynixie/agent';
+import type { ActionResult } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
+import { readSurfaceTools } from './listing/read-surface-tools.ts';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';
+import { TOOL_SEARCH_NAME } from './search/constants.ts';
+import { runToolSearch } from './search/run-tool-search.ts';
 import { resolveToolInput } from './translate/resolve-tool-input.ts';
 import type { ToolSurfaceOptions } from './types.ts';
 
@@ -8,12 +12,23 @@ import type { ToolSurfaceOptions } from './types.ts';
 // short IDs and times to exact values, the action, and back to short IDs and times in the zone.
 export async function runToolUse(
   options: ToolSurfaceOptions,
-  capability: UntypedCapability,
+  capability: ToolHolder['capability'],
   use: ToolUse,
 ): Promise<ToolOutcome> {
-  const listing = capability.list().find((candidate) => candidate.toolName === use.name);
+  const tools = await readSurfaceTools(options, capability);
 
-  if (listing === undefined) {
+  const isSearching = use.listing?.canLoad === true;
+
+  if (isSearching && use.name === TOOL_SEARCH_NAME) {
+    return runToolSearch(
+      tools.map((tool) => tool.spec),
+      use.input,
+    );
+  }
+
+  const tool = tools.find((candidate) => candidate.spec.name === use.name);
+
+  if (tool === undefined) {
     return {
       kind: 'invalid',
       text: `You have no tool named ${use.name}.`,
@@ -22,6 +37,22 @@ export async function runToolUse(
       isPrivate: false,
     };
   }
+
+  if (
+    isSearching &&
+    tool.spec.isDeferred === true &&
+    use.listing?.loaded.includes(use.name) !== true
+  ) {
+    return {
+      kind: 'invalid',
+      text: `${use.name} is a deferred tool that no search has loaded, so it did not run. Call ${TOOL_SEARCH_NAME} to load it, then call it again.`,
+      isError: true,
+      sources: [],
+      isPrivate: false,
+    };
+  }
+
+  const listing = tool.listing;
 
   const decision: GateDecision =
     options.gate === null
@@ -49,7 +80,7 @@ export async function runToolUse(
   }
 
   const translated = await resolveToolInput(
-    listing.input,
+    tool.offered?.inputSchema ?? listing.input,
     use.input,
     options.shortIDs,
     options.zone(),
@@ -58,7 +89,40 @@ export async function runToolUse(
   const result: ActionResult =
     translated.kind === 'invalid'
       ? translated
-      : await capability.actUnchecked(listing.operation, translated.value, { signal: use.signal });
+      : await capability.actUnchecked(
+          listing.operation,
+          buildOfferedInput(tool.offered, translated.value),
+          { signal: use.signal },
+        );
 
-  return resolveToolOutcome(listing, result, options);
+  const shown = tool.offered === null ? listing : { ...listing, input: tool.offered.inputSchema };
+
+  return resolveToolOutcome(shown, pickShownIssues(tool.offered, result), options);
+}
+
+// The operation's input from the model's arguments: those the tool fixes win.
+function buildOfferedInput(offered: OfferedTool | null, given: unknown): unknown {
+  if (offered === null) {
+    return given;
+  }
+
+  return offered.under === undefined
+    ? { ...(isRecord(given) ? given : {}), ...offered.fixed }
+    : { [offered.under]: given, ...offered.fixed };
+}
+
+// An issue names the field as the model has it, without the one its arguments went under.
+function pickShownIssues(offered: OfferedTool | null, result: ActionResult): ActionResult {
+  const under = offered?.under;
+
+  if (result.kind !== 'invalid' || under === undefined) {
+    return result;
+  }
+
+  return {
+    ...result,
+    issues: result.issues.map((issue) =>
+      issue.path[0] === under ? { ...issue, path: issue.path.slice(1) } : issue,
+    ),
+  };
 }

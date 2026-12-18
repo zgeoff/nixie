@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { WaitMarks } from './act/types.ts';
+import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -206,6 +207,7 @@ export interface ActionView {
   readonly once: string | null;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly input:

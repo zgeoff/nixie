@@ -48,6 +48,7 @@ export function runner<S extends Scope>(
     },
     interrupt: (wired, threadID) => attachment.readPorts().interrupt(wired, threadID),
     readAsking: (wired, threadID) => attachment.readPorts().readAsking(wired, threadID),
+    readReach: (wired, threadID) => attachment.readPorts().readReach(wired, threadID),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [runnerKey]: { options, readBinding: attachment.readBinding },

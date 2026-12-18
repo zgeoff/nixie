@@ -221,10 +221,10 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     name: service.key,
     running: service.start(uses.get(service.key) ?? [], {
       clock: plan.clock,
-      capability: (actorID, reach, cause) => {
+      capability: (actorID, reach, cause, onlyUses) => {
         invariant(host.created !== null, 'a service made a capability before the host started');
 
-        return host.created.capability(actorID, reach, cause);
+        return host.created.capability(actorID, reach, cause, onlyUses);
       },
     }),
   }));

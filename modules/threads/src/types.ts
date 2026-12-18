@@ -5,6 +5,7 @@ import type {
   Scope,
   SubjectRef,
   UntypedCapability,
+  UseLimit,
   WiredRead,
   WiredTx,
   WriteTx,
@@ -118,6 +119,10 @@ export interface Step<S extends Scope = AnyScope> {
     readonly run: SubjectRef | null;
   };
 
+  // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
+  // crash repeats nothing.
+  readonly capability: Pick<UntypedCapability, 'list' | 'onlyUses'>;
+
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;
 
@@ -164,7 +169,8 @@ export interface NewThread {
   // What the thread is for, such as a task. It is in the cause of each action, after a stop too.
   readonly cause: readonly SubjectRef[];
 
-  // The thread that started it, which hears the late answers once this one has ended.
+  // The thread that started it, which hears the late answers once this one has ended. What the
+  // starter was not given, this thread can't have either.
   readonly startedBy?: string;
 }
 
@@ -173,6 +179,16 @@ export interface NewRun {
 
   // Narrows the run inside its kind's operations.
   readonly operations?: readonly string[];
+
+  // The only things of a type that the run may use, such as two of the user's skills. The feature
+  // that owns the things gives the limit, so this one needn't know what it names.
+  readonly onlyUses?: readonly UseLimit[];
+}
+
+// What a thread may do now: its kind's operations, less what its run or its starter was not given.
+export interface ThreadReach {
+  readonly operations: readonly string[];
+  readonly onlyUses: readonly UseLimit[];
 }
 
 export interface Leave {
@@ -196,11 +212,15 @@ export interface OwnThreads {
 
   // The thread's questions to other threads that nobody has answered.
   readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
+
+  // What any thread may do now, such as the one that asks to start another. null when it is unknown.
+  readonly readReach: (wired: WiredRead, threadID: string) => Promise<ThreadReach | null>;
 }
 
 export type MakeCapability = (
   reach: readonly string[],
   cause: readonly SubjectRef[],
+  onlyUses: readonly UseLimit[],
 ) => UntypedCapability;
 
 // ---------------------------------------------------------------------------------------------
@@ -215,12 +235,19 @@ export interface ThreadsTables {
     // JSON: the thread's own cause, without its run.
     cause: string;
     started_by: string | null;
+
+    // JSON: the operations its starter was not given, and the limits its starter was under.
+    withheld: string;
+    inherited_uses: string;
     state: ThreadState;
     run_type: string | null;
     run_id: string | null;
 
     // JSON: the operations the run is narrowed to, or null for all of the kind's.
     operations: string | null;
+
+    // JSON: the run's own limits on what it uses.
+    only_uses: string;
 
     // Changes whenever a run begins or ends, so a step can tell that its run is still the one.
     epoch: number;

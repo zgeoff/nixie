@@ -20,7 +20,7 @@ import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { useKey } from './feature-kit/use-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
-import type { OperationMap, Policy, PolicyInput, Ruling, UntypedCapability } from './host/types.ts';
+import type { GrantCapability, OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
 
 export type * from './host/types.ts';
 
@@ -532,11 +532,7 @@ export interface ServiceContext {
   readonly clock: Clock;
 
   // A capability for an installed actor, made when work starts, never in the service's start.
-  readonly capability: (
-    actorID: string,
-    reach: readonly string[],
-    cause: readonly SubjectRef[],
-  ) => UntypedCapability;
+  readonly capability: GrantCapability;
 }
 
 export interface Service<Key extends string = string> {

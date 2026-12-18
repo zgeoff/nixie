@@ -1,3 +1,4 @@
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, JsonValue, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
@@ -317,6 +318,9 @@ export interface UntypedCapability {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly reach: readonly string[];
+
+  // What its actions may use, beside what they may do. Narrowing only adds limits.
+  readonly onlyUses: readonly UseLimit[];
   readonly actUnchecked: (
     name: string,
     input: unknown,
@@ -338,6 +342,7 @@ export interface UntypedCapability {
   readonly narrowUnchecked: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
+    onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
   readonly journal: {
     readonly script: (toolUseID: string, script: string) => Promise<'new' | 'same' | 'changed'>;
@@ -346,6 +351,14 @@ export interface UntypedCapability {
   };
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
+
+// Grants an installed actor a capability by its ID.
+export type GrantCapability = (
+  actorID: string,
+  reach: readonly string[],
+  cause: readonly SubjectRef[],
+  onlyUses?: readonly UseLimit[],
+) => UntypedCapability;
 
 export interface Capability<Ops extends OperationMap> extends UntypedCapability {
   readonly reach: readonly (keyof Ops & string)[];

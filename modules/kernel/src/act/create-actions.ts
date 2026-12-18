@@ -205,6 +205,7 @@ async function readCheckRuling(
     installed,
     actor: view.actor,
     cause: view.cause,
+    onlyUses: view.onlyUses,
     presence: null,
     value: parsed.value,
     inputDigest: buildInputDigest(installed.name, parsed.plain, deps.env.fingerprint),
