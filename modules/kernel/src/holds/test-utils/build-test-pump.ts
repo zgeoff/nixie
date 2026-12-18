@@ -33,7 +33,16 @@ export function buildTestPump(outside: PumpOutside) {
   });
 
   return kit.feature({
-    projections: [],
+    projections: [
+      kit.projection({
+        name: 'jobs',
+        version: '1',
+        kinds: ['pump.job-opened'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
     workers: [
       kit.worker({
         name: 'tick',

@@ -163,8 +163,18 @@ export type KernelOperations = {
     { readonly code: 'unknown-action' }
   >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
-  readonly 'kernel.pause': Operation<KernelScope, Readonly<Record<string, never>>, null>;
-  readonly 'kernel.resume': Operation<KernelScope, { readonly only?: SubjectRef }, null>;
+  readonly 'kernel.pause': Operation<
+    KernelScope,
+    { readonly only?: SubjectRef },
+    null,
+    { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
+  >;
+  readonly 'kernel.resume': Operation<
+    KernelScope,
+    { readonly only?: SubjectRef },
+    null,
+    { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
+  >;
   readonly 'kernel.holds': Operation<KernelScope, Readonly<Record<string, never>>, readonly Hold[]>;
   readonly 'kernel.health': Operation<KernelScope, Readonly<Record<string, never>>, Health>;
   readonly 'kernel.actors': Operation<

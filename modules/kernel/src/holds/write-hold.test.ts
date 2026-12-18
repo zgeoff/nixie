@@ -40,6 +40,11 @@ async function setupTest() {
   const inPump = (work: (tx: WriteTx<PumpScope>) => Promise<void>) =>
     running.host.write(pump, work);
 
+  // As any feature records the work it starts.
+  await inPump(async (tx) => {
+    await tx.append({ kind: 'pump.job-opened', subject: job });
+  });
+
   const readCard = async () => {
     const asked = await running.host.capability().act('kernel.questions', { state: 'open' });
 

@@ -9,7 +9,6 @@ import { OWN_TYPES } from './messages/own-types.ts';
 import { writeDelivery } from './messages/write-delivery.ts';
 import type { DeliveryRules } from './messages/write-delivery.ts';
 import { writeLateResult } from './messages/write-late-result.ts';
-import { buildPauseOperations } from './operations/build-pause-operations.ts';
 import { buildReadRecord } from './operations/build-read-record.ts';
 import { THREADS_SEARCHABLE } from './record/threads-searchable.ts';
 import { writeSaid } from './record/write-said.ts';
@@ -53,7 +52,7 @@ export interface ThreadsOptions {
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
-export type ThreadsOperations = ReturnType<typeof buildPauseOperations> & {
+export type ThreadsOperations = {
   // Only when the record is searchable. A capability that asks for it without that can't be made.
   readonly 'threads.read'?: ReturnType<typeof buildReadRecord>;
 };
@@ -211,10 +210,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
   const say = kit.port(writeSaid);
 
   const owner = kit.feature({
-    operations: {
-      ...buildPauseOperations(),
-      ...(record === null ? {} : { 'threads.read': kit.operation(buildReadRecord(record)) }),
-    },
+    operations: record === null ? {} : { 'threads.read': kit.operation(buildReadRecord(record)) },
     projections: [kit.projection(THREADS_PROJECTION), kit.projection(WAKE_RULES_PROJECTION)],
   });
 

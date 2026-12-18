@@ -1230,12 +1230,23 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Pauses nixie: no new turn starts, nothing more is sent and no timer fires until it is resumed. Messages still arrive, and what has begun ends on its own.
+  // Pauses nixie: no new turn starts, nothing more is sent and no timer fires until it is resumed. Messages still arrive, and what has begun ends on its own. Name one subject, such as a thread, to pause only its work.
   // effects: kernel.pause
   readonly 'kernel.pause': {
-    readonly input: Readonly<Record<string, never>>;
+    readonly input: {
+      readonly only?: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
     readonly output: null;
-    readonly refusal: never;
+    readonly refusal: {
+      readonly code: 'unknown-subject';
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
   };
 
   // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause. To answer one, use kernel.answer with the description version you saw.
@@ -1561,7 +1572,7 @@ export interface Operations {
     };
   };
 
-  // Resumes nixie after a pause or a restored backup. Name one subject, such as a thread, to let only its work go on while the rest stays paused.
+  // Resumes nixie after a pause or a restored backup. Name one subject, such as a thread, to resume only its work. A limit on it still stands.
   // effects: kernel.resume
   readonly 'kernel.resume': {
     readonly input: {
@@ -1571,7 +1582,13 @@ export interface Operations {
       };
     };
     readonly output: null;
-    readonly refusal: never;
+    readonly refusal: {
+      readonly code: 'unknown-subject';
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
   };
 
   // Withdraws an open question of yours, so it leaves the list, and returns withdrawn, or closed when it was already answered, expired or withdrawn. Use it when an action no longer fits, such as after the plan changed. You cannot withdraw a question that other work asked.
@@ -4156,30 +4173,6 @@ export interface Operations {
         };
     readonly refusal: {
       readonly kind: 'not-found';
-    };
-  };
-
-  // Pauses one thread after the turn it is in. It keeps its messages, questions and sends.
-  // effects: threads.pause
-  readonly 'threads.pause': {
-    readonly input: {
-      readonly threadID: string;
-    };
-    readonly output: null;
-    readonly refusal: {
-      readonly kind: 'unknown-thread';
-    };
-  };
-
-  // Resumes a paused thread. A limit or a pause of all of nixie still stands.
-  // effects: threads.resume
-  readonly 'threads.resume': {
-    readonly input: {
-      readonly threadID: string;
-    };
-    readonly output: null;
-    readonly refusal: {
-      readonly kind: 'unknown-thread';
     };
   };
 

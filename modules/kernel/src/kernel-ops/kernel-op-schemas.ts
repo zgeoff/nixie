@@ -251,7 +251,8 @@ const failingWorker = z.object({
 
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
-  resumeRequest: z.strictObject({ only: subjectRef.exactOptional() }),
+  onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
+  unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
   holds: z.array(hold),
   answer: z.strictObject({
     questionID,

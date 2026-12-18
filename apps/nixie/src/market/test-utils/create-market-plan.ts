@@ -124,8 +124,6 @@ export async function createMarketPlan(start: MarketStart, outside: MarketOutsid
     'yard.plant': ['you'],
     'yard.dig': ['you'],
     'threads.read': ['you', 'desk'],
-    'threads.pause': ['you'],
-    'threads.resume': ['you'],
     'files.upload': ['you'],
     'files.open': ['you'],
     'rules.list': ['you'],

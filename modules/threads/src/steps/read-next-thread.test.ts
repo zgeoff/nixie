@@ -70,6 +70,8 @@ async function setupTest() {
 
       return result.kind;
     },
+    actWhole: (operation: string, input: object) =>
+      host.capability().actUnchecked(operation, input),
     runDesk: () => host.runWorker('threads.desk-1'),
     readTranscript: (threadID: string) =>
       host.read(desk.feature, (tx) => desk.readTranscript(tx, threadID)),
@@ -79,13 +81,13 @@ async function setupTest() {
 test('it takes messages for a paused thread and hears them once it is resumed', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('threads.pause', { threadID: 'home' });
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'home' } });
   await ctx.tell('home', 'water the peas');
   await ctx.runDesk();
 
   const before = await ctx.readTranscript('home');
 
-  await ctx.act('threads.resume', { threadID: 'home' });
+  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: 'home' } });
   await ctx.runDesk();
 
   const after = await ctx.readTranscript('home');
@@ -96,7 +98,7 @@ test('it takes messages for a paused thread and hears them once it is resumed', 
 test('it runs other threads while one is paused', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('threads.pause', { threadID: 'home' });
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'home' } });
   await ctx.tell('home', 'water the peas');
   await ctx.tell('greenhouse', 'open the vents');
   await ctx.runDesk();
@@ -112,7 +114,7 @@ test('it ends the turn that was running when the pause landed, and starts no oth
   await ctx.tell('home', 'water the peas');
 
   ctx.script.model = async () => {
-    await ctx.act('threads.pause', { threadID: 'home' });
+    await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'home' } });
     await ctx.tell('greenhouse', 'open the vents');
 
     ctx.script.model = buildScript({});
@@ -140,9 +142,9 @@ test('it keeps a limit on a run standing when the user resumes the thread', asyn
 
   await ctx.begin('home', 'run-1');
   await ctx.inDesk((tx) => tx.hold({ type: 'desk.run', id: 'run-1' }, 'limit'));
-  await ctx.act('threads.pause', { threadID: 'home' });
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'home' } });
   await ctx.tell('home', 'water the peas');
-  await ctx.act('threads.resume', { threadID: 'home' });
+  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: 'home' } });
   await ctx.runDesk();
 
   const before = await ctx.readTranscript('home');
@@ -172,3 +174,30 @@ test('it steps only the thread let through while nixie is paused', async () => {
     heard: 'heard: open the vents',
   });
 });
+
+test('it keeps no pass for a resumed thread, so the next pause of everything holds it too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'home' } });
+  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: 'home' } });
+  await ctx.act('kernel.pause', {});
+  await ctx.tell('home', 'water the peas');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('home');
+
+  expect(transcript).toStrictEqual([]);
+});
+
+test.each(['kernel.pause', 'kernel.resume'])(
+  'it refuses %s for a thread that nixie does not know',
+  async (operation) => {
+    const ctx = await setupTest();
+    const refused = await ctx.actWhole(operation, { only: { type: 'threads.thread', id: 'hom' } });
+
+    expect(refused).toMatchObject({
+      kind: 'refused',
+      sentence: "Nixie knows no threads.thread hom, so it can't pause or resume it.",
+    });
+  },
+);

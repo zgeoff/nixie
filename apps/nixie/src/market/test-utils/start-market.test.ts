@@ -347,13 +347,13 @@ test('it waits out a pause of the task, keeps an approval given meanwhile, and p
 
   const payment = await ctx.waitForCard(ctx, 'purse.pay');
 
-  await ctx.you.act('threads.pause', { threadID: 'task' });
+  await ctx.you.act('kernel.pause', { only: { type: 'threads.thread', id: 'task' } });
 
   const given = await ctx.answer(payment, { choice: 'approve' });
 
   const typedWhileHeld = ctx.browser.typed.length;
 
-  await ctx.you.act('threads.resume', { threadID: 'task' });
+  await ctx.you.act('kernel.resume', { only: { type: 'threads.thread', id: 'task' } });
 
   // The kept approval came with no tap, so the payment asks for one, and then goes out.
   const again = await waitFor(async () => {
