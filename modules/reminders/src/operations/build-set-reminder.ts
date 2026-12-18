@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
@@ -9,12 +9,12 @@ import { isInThePast } from './is-in-the-past.ts';
 
 const setReminderOutput = z.object({
   kind: z.literal('set'),
-  reminderID: meaning.id('reminders.reminder'),
+  reminderID: field.id('reminders.reminder'),
   occurrenceID: z.string(),
-  dueAtMs: meaning.time(),
+  dueAtMs: field.time(),
 });
 
-const inThePast = z.object({ kind: z.literal('in-the-past'), nowMs: meaning.time() });
+const inThePast = z.object({ kind: z.literal('in-the-past'), nowMs: field.time() });
 
 // An approval that lands after the due time is refused as in-the-past, never set in the past.
 export function buildSetReminder(

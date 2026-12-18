@@ -1,4 +1,4 @@
-import { defineFeature, done, meaning, refuse } from '@heynixie/kernel';
+import { defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Effect, ReadTx, SubjectRef, WiredRead } from '@heynixie/kernel';
 import { z } from 'zod';
 
@@ -97,7 +97,7 @@ export function buildWalletFeature(ports: WalletPorts) {
   const savePage = kit.operation({
     description: 'Saves what a checkout shows.',
     input: z.object({ host: z.string(), total: z.string() }),
-    output: z.object({ page: meaning.id('wallet.page') }),
+    output: z.object({ page: field.id('wallet.page') }),
     impact: () => INSIDE,
     describe: () => ({ sentence: 'Save a checkout', fields: [] }),
     apply: async (tx, input) => {

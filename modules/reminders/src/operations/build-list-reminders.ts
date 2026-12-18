@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { OPEN_STATES, READS_REMINDERS } from '../constants.ts';
@@ -8,17 +8,17 @@ import type { ReminderOptions, RemindersScope } from '../types.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
 const reminderViewOutput = z.object({
-  reminderID: meaning.id('reminders.reminder'),
+  reminderID: field.id('reminders.reminder'),
   occurrenceID: z.string(),
   ownerID: z.string(),
-  text: meaning.ownerText(),
-  dueAtMs: meaning.time(),
+  text: field.ownerText(),
+  dueAtMs: field.time(),
   state: z.enum(['scheduled', 'waiting', 'failing', 'delivered', 'cancelled']),
   attempts: z.int(),
   lastReason: z.string().nullable(),
   receipt: z.string().nullable(),
-  createdAtMs: meaning.time(),
-  settledAtMs: meaning.time().nullable(),
+  createdAtMs: field.time(),
+  settledAtMs: field.time().nullable(),
 });
 
 const listRemindersOutput = z.array(reminderViewOutput);

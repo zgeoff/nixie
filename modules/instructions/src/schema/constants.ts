@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { PROMPT_IDS } from '../prompt/prompt-registry.ts';
 
@@ -10,11 +10,11 @@ const baseSchema = z
 
 const personaChangeSchema = z.strictObject({
   kind: z.literal('persona'),
-  text: meaning.ownerText().describe("The persona's whole text, or empty for none."),
+  text: field.ownerText().describe("The persona's whole text, or empty for none."),
   base: baseSchema,
 });
 
-const partTextSchema = meaning.ownerText();
+const partTextSchema = field.ownerText();
 
 const overrideChangeSchema = z.strictObject({
   kind: z.literal('override'),

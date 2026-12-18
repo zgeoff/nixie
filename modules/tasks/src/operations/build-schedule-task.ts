@@ -1,5 +1,5 @@
 import { collectCauseThreads } from '@heynixie/agent';
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx, SubjectID, WriteTx } from '@heynixie/kernel';
 import { parseTrigger } from '@heynixie/scheduling';
 import type { Trigger } from '@heynixie/scheduling';
@@ -23,9 +23,9 @@ import { pickTaskTools } from './pick-task-tools.ts';
 
 const scheduled = z.object({
   kind: z.literal('scheduled'),
-  jobID: meaning.id('tasks.job'),
+  jobID: field.id('tasks.job'),
   tools: z.array(z.string()),
-  nextFireAtMs: meaning.time().nullable(),
+  nextFireAtMs: field.time().nullable(),
   isRepeat: z.boolean(),
 });
 
@@ -34,7 +34,7 @@ const meterName = z.enum(['turns', 'dollars']);
 
 const scheduleRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unknown-tools'), unknown: toolNames, available: toolNames }),
-  z.object({ kind: z.literal('in-the-past'), nowMs: meaning.time() }),
+  z.object({ kind: z.literal('in-the-past'), nowMs: field.time() }),
   z.object({
     kind: z.literal('refused'),
     code: z.string(),

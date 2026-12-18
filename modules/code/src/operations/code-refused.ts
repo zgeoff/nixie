@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { FILE_SUBJECT_TYPE, RUN_SUBJECT_TYPE } from '../constants.ts';
 
@@ -6,5 +6,5 @@ import { FILE_SUBJECT_TYPE, RUN_SUBJECT_TYPE } from '../constants.ts';
 export const codeRefused = z.object({ kind: z.literal('refused'), message: z.string() });
 export const notFound = z.object({ kind: z.literal('not-found') });
 export const damaged = z.object({ kind: z.literal('damaged'), message: z.string() });
-export const runID = meaning.id(RUN_SUBJECT_TYPE);
-export const fileID = meaning.id(FILE_SUBJECT_TYPE);
+export const runID = field.id(RUN_SUBJECT_TYPE);
+export const fileID = field.id(FILE_SUBJECT_TYPE);

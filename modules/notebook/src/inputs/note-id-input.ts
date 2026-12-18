@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
   LINK_TYPES,
@@ -27,7 +27,7 @@ const PAGE_FIELDS = 'include, limit and after';
 const CURSOR_ISSUE = 'set after to the editedAtMs and noteID of the last note on the page before';
 
 const pageCursor = z.strictObject(
-  { editedAtMs: meaning.time(), noteID: buildNoteIDField(CURSOR_ISSUE) },
+  { editedAtMs: field.time(), noteID: buildNoteIDField(CURSOR_ISSUE) },
   { error: CURSOR_ISSUE },
 );
 

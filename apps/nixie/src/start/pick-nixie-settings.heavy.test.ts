@@ -109,7 +109,7 @@ test("it shows the model the owner name and wakes the idle conversation with the
   }).toStrictEqual({
     heard: [
       expect.stringMatching(
-        /^<owner-message id="\w+" from="Robin Ashgrove" sent="[^"]+">\nHi\.\n<\/owner-message>$/u,
+        /^<owner-message id="\w+" from="Robin Ashgrove" sent="[^"]+" session="Laptop">\nHi\.\n<\/owner-message>$/u,
       ),
     ],
     namesOwner: true,

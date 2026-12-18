@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { SESSION_IMPACT } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
@@ -6,7 +6,7 @@ import type { DeviceKit, DevicesOptions } from '../types.ts';
 import { writeRevocation } from './write-revocation.ts';
 
 const output = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('signed-out'), signedOutAtMs: meaning.time() }),
+  z.object({ kind: z.literal('signed-out'), signedOutAtMs: field.time() }),
   z.object({ kind: z.literal('not-found') }),
 ]);
 

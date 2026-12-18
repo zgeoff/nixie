@@ -1,8 +1,8 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { LINK_TYPES } from '../constants.ts';
 
-export const noteIDSchema = meaning.id('notebook.note');
+export const noteIDSchema = field.id('notebook.note');
 
 const linkTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('note'), noteID: noteIDSchema }),
@@ -18,7 +18,7 @@ const linkViewSchema = z.strictObject({
   toNoteID: noteIDSchema.nullable(),
   type: z.enum(LINK_TYPES),
   reason: z.string().nullable(),
-  atMs: meaning.time(),
+  atMs: field.time(),
 });
 
 export const noteViewSchema = z.strictObject({
@@ -30,9 +30,9 @@ export const noteViewSchema = z.strictObject({
   body: z.string(),
   tags: z.array(z.string()),
   isPrivate: z.boolean(),
-  createdAtMs: meaning.time(),
-  editedAtMs: meaning.time(),
-  retiredAtMs: meaning.time().nullable(),
+  createdAtMs: field.time(),
+  editedAtMs: field.time(),
+  retiredAtMs: field.time().nullable(),
   links: z.array(linkViewSchema),
   linkedFrom: z.array(linkViewSchema),
 });
@@ -43,11 +43,11 @@ export const forgottenNoteViewSchema = z.strictObject({
   shortID: z.string(),
   state: z.literal('forgotten'),
   version: z.int(),
-  createdAtMs: meaning.time(),
-  editedAtMs: meaning.time(),
+  createdAtMs: field.time(),
+  editedAtMs: field.time(),
 
   // null when the note was forgotten before an import, at a time the source did not keep
-  forgottenAtMs: meaning.time().nullable(),
+  forgottenAtMs: field.time().nullable(),
 });
 
 export const noteSummarySchema = z.strictObject({
@@ -58,7 +58,7 @@ export const noteSummarySchema = z.strictObject({
   title: z.string().nullable(),
   tags: z.array(z.string()),
   isPrivate: z.boolean(),
-  editedAtMs: meaning.time(),
+  editedAtMs: field.time(),
 });
 
 // A version whose text the reader may see, or one of a forgotten note, which keeps its number, time
@@ -66,7 +66,7 @@ export const noteSummarySchema = z.strictObject({
 export const versionViewSchema = z.strictObject({
   version: z.int(),
   eventID: z.string(),
-  atMs: meaning.time(),
+  atMs: field.time(),
   actorID: z.string(),
   isPrivate: z.boolean(),
   title: z.string().nullable(),
@@ -78,7 +78,7 @@ export const versionViewSchema = z.strictObject({
 // and author only.
 export const hiddenVersionViewSchema = z.strictObject({
   version: z.int(),
-  atMs: meaning.time(),
+  atMs: field.time(),
   actorID: z.string(),
 });
 

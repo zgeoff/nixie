@@ -1,4 +1,4 @@
-import { defineFeature, done, meaning } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 
@@ -57,7 +57,7 @@ export function createVaultFeature() {
   const add = kit.operation({
     description: 'Adds a card.',
     input: z.object({ group: z.string(), locked: z.boolean() }),
-    output: z.object({ card: meaning.id('vault.card') }),
+    output: z.object({ card: field.id('vault.card') }),
     impact: () => INSIDE,
     describe: () => ({ sentence: 'Add a card', fields: [] }),
     apply: async (tx, input) => {

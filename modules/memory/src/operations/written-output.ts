@@ -1,9 +1,9 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 export const writtenOutput = z.object({
   kind: z.literal('written'),
-  itemID: meaning.id('memory.item'),
+  itemID: field.id('memory.item'),
   shortID: z.string(),
   version: z.int(),
 });

@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
   DEFAULT_RECALL_LIMIT,
@@ -21,7 +21,7 @@ export const recallInput = z
         'What to look for, such as "when the library closes". Leave it out to list the newest items.',
       ),
     items: z
-      .array(meaning.id('memory.item'))
+      .array(field.id('memory.item'))
       .min(1)
       .max(MAX_NAMED_ITEMS, {
         error: `set items to a list of at most ${MAX_NAMED_ITEMS} item IDs or short IDs`,

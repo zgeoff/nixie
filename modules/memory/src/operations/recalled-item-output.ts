@@ -1,12 +1,12 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-export const shownSourceOutput = z.object({ source: meaning.subject(), isForgotten: z.boolean() });
+export const shownSourceOutput = z.object({ source: field.subject(), isForgotten: z.boolean() });
 
 const keptVersion = z.object({
   version: z.int(),
   isRemoved: z.literal(false),
-  atMs: meaning.time(),
+  atMs: field.time(),
   actorID: z.string(),
   text: z.string().nullable(),
 });
@@ -16,7 +16,7 @@ const itemSearch = z.object({ score: z.number().optional(), similarity: z.number
 const historyOutput = z.array(z.union([keptVersion, removedVersion]));
 
 export const recalledItemOutput = z.object({
-  itemID: meaning.id('memory.item'),
+  itemID: field.id('memory.item'),
   shortID: z.string(),
   version: z.int(),
   state: z.enum(['active', 'retired']),
@@ -27,9 +27,9 @@ export const recalledItemOutput = z.object({
   topic: z.string(),
   triggers: z.array(z.string()),
   isPinned: z.boolean(),
-  untilMs: meaning.time().nullable(),
-  createdAtMs: meaning.time(),
-  editedAtMs: meaning.time(),
+  untilMs: field.time().nullable(),
+  createdAtMs: field.time(),
+  editedAtMs: field.time(),
   sources: z.array(shownSourceOutput),
   search: itemSearch.optional(),
   history: historyOutput.optional(),

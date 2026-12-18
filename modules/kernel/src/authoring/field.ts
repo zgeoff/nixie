@@ -5,7 +5,7 @@ export type SubjectType = `${string}.${string}`;
 
 export type SubjectID<Type extends string> = string & z.$brand<Type>;
 
-export const meaning = {
+export const field = {
   id: <const Type extends SubjectType>(subjectType: Type) =>
     z.string().meta({ meaning: 'id', subjectType }).brand<Type>(),
 

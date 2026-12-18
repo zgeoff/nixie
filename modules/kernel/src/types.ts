@@ -1,7 +1,7 @@
 // The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
-import type { SubjectID } from './authoring/meaning.ts';
+import type { SubjectID } from './authoring/field.ts';
 import type {
   DerivedAttachments,
   EventEnvelope,

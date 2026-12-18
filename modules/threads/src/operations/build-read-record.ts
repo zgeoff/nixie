@@ -1,4 +1,4 @@
-import { done, invalid, meaning, refuse } from '@heynixie/kernel';
+import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { QueryVector, Searchable } from '@heynixie/search';
 import { z } from 'zod';
@@ -8,12 +8,12 @@ import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 
 const input = z.strictObject({
-  thread: meaning
+  thread: field
     .id(THREAD_SUBJECT_TYPE)
     .exactOptional()
     .describe('The thread to read. Leave it out to read your own.'),
-  from: meaning.time().exactOptional().describe('The time to read from.'),
-  to: meaning.time().exactOptional().describe('The time to read up to, without it.'),
+  from: field.time().exactOptional().describe('The time to read from.'),
+  to: field.time().exactOptional().describe('The time to read up to, without it.'),
   query: z
     .string()
     .max(200)
@@ -36,17 +36,17 @@ const input = z.strictObject({
     .exactOptional()
     .describe("The page before's next value."),
   limit: z.int().min(1).max(50).exactOptional(),
-  message: meaning
+  message: field
     .id(MESSAGE_SUBJECT_TYPE)
     .exactOptional()
     .describe('One message to read whole, from any thread. Pass it alone.'),
 });
 
 const entry = z.strictObject({
-  messageID: meaning.id(MESSAGE_SUBJECT_TYPE),
+  messageID: field.id(MESSAGE_SUBJECT_TYPE),
   who: z.enum(['user', 'assistant', 'others']),
-  atMs: meaning.time(),
-  text: meaning.outsideText().nullable(),
+  atMs: field.time(),
+  text: field.outsideText().nullable(),
   files: z.array(z.string()),
   isCut: z.boolean(),
 });

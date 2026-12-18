@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 const messageFileSchema = z.object({
@@ -11,7 +11,7 @@ const messageFileSchema = z.object({
 const actorAuthorSchema = z.object({ kind: z.literal('actor'), actorID: z.string() });
 const senderAuthorSchema = z.object({ kind: z.literal('sender'), sender: z.string() });
 const authorSchema = z.discriminatedUnion('kind', [actorAuthorSchema, senderAuthorSchema]);
-const head = { messageID: z.string(), atMs: meaning.time() };
+const head = { messageID: z.string(), atMs: field.time() };
 
 // An actor's text is the words that actor wrote. A sender's text comes from another feature, so it
 // carries no meaning that would present it as the owner's words.
@@ -21,7 +21,7 @@ export const messageSchema = z.union([
     ...head,
     author: actorAuthorSchema,
     state: z.literal('present'),
-    text: meaning.ownerText(),
+    text: field.ownerText(),
     file: messageFileSchema.optional(),
   }),
   z.object({

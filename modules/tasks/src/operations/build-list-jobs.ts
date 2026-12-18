@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS } from '../constants.ts';
@@ -11,16 +11,16 @@ import { toSubjectID } from '../to-subject-id.ts';
 import type { JobRow, TasksScope } from '../types.ts';
 
 const jobView = z.object({
-  jobID: meaning.id('tasks.job'),
+  jobID: field.id('tasks.job'),
   name: z.string().nullable(),
   trigger: z.record(z.string(), z.unknown()),
   tools: z.array(z.string()),
   state: z.enum(['scheduled', 'unscheduled', 'spent']),
-  nextFireAtMs: meaning.time().nullable(),
+  nextFireAtMs: field.time().nullable(),
   fires: z.int(),
   skips: z.int(),
-  taskID: meaning.id('tasks.task'),
-  createdAtMs: meaning.time(),
+  taskID: field.id('tasks.task'),
+  createdAtMs: field.time(),
 });
 
 const listJobsOutput = z.object({ jobs: z.array(jobView) });

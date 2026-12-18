@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
-import { meaning } from '../../authoring/meaning.ts';
+import { field } from '../../authoring/field.ts';
 import { refuse } from '../../authoring/refuse.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 
@@ -70,7 +70,7 @@ export function buildTestPost(outside: Outside) {
   const fetchPage = kit.operation({
     description: 'Opens a web page and returns its text.',
     input: z.object({ url: z.string() }),
-    output: z.object({ page: meaning.id('post.item'), text: meaning.outsideText() }),
+    output: z.object({ page: field.id('post.item'), text: field.outsideText() }),
     refusal,
     describeRefusal: () => 'The page could not be opened.',
     impact: (input) => goesTo(new URL(input.url).host),
@@ -115,8 +115,8 @@ export function buildTestPost(outside: Outside) {
   // Names the saved mail, so the rules read who it goes to from the store.
   const reply = kit.operation({
     description: 'Replies to a saved mail.',
-    input: z.object({ to: meaning.id('post.item'), text: z.string() }),
-    output: z.object({ sent: meaning.id('post.sent') }),
+    input: z.object({ to: field.id('post.item'), text: z.string() }),
+    output: z.object({ sent: field.id('post.sent') }),
     impact: async (input, tx) => {
       const row = await tx.db
         .selectFrom('post_items')

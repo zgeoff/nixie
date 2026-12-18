@@ -1,9 +1,9 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
 const missingID = 'set reminderID to the ID that reminders.set or reminders.list returned';
-const idMeta = meaning.id('reminders.reminder').meta();
+const idMeta = field.id('reminders.reminder').meta();
 
 invariant(idMeta !== undefined, 'a meaning ID carries its metadata');
 

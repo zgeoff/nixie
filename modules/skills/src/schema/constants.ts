@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 const listedNameSchema = z
@@ -22,8 +22,8 @@ const instructionsReadSchema = z.strictObject({
   kind: z.literal('skill'),
   skill: z.string(),
   version: z.string(),
-  text: meaning.outsideText(),
-  files: z.array(meaning.outsideText()),
+  text: field.outsideText(),
+  files: z.array(field.outsideText()),
 });
 
 export const readOutputSchema = z.discriminatedUnion('kind', [
@@ -33,7 +33,7 @@ export const readOutputSchema = z.discriminatedUnion('kind', [
     skill: z.string(),
     version: z.string(),
     path: z.string(),
-    text: meaning.outsideText(),
+    text: field.outsideText(),
   }),
   z.strictObject({ kind: z.literal('not-listed'), skill: z.string() }),
   z.strictObject({ kind: z.literal('no-file'), skill: z.string(), path: z.string() }),

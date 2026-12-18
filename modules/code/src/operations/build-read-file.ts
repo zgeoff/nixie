@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_FILE } from '../constants.ts';
@@ -10,7 +10,7 @@ import { damaged, notFound } from './code-refused.ts';
 
 const readFileOutput = z.object({
   kind: z.literal('file'),
-  name: meaning.outsideText(),
+  name: field.outsideText(),
   mediaType: z.string(),
 
   // the file's bytes, base64

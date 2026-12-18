@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { meaning } from '../authoring/meaning.ts';
+import { field } from '../authoring/field.ts';
 import type {
   ActionID,
   ActionRecord,
@@ -114,7 +114,7 @@ const fieldEdit = z.union([
 const label = z.string();
 const point = z.object({ x: z.number(), y: z.number() }).exactOptional();
 
-const field = z.union([
+const cardLine = z.union([
   z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
   z.object({ label, html: z.string() }),
   z.object({ label, file: subjectRef, point }),
@@ -122,7 +122,7 @@ const field = z.union([
 
 const description = z.object({
   sentence: z.string(),
-  fields: z.array(field),
+  fields: z.array(cardLine),
   approveLabel: z.string().exactOptional(),
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
@@ -281,8 +281,8 @@ export const KERNEL_OP_SCHEMAS = {
       newestFirst: z.literal(true).exactOptional(),
       beforeSeq: cursor,
       limit,
-      fromMs: meaning.time().exactOptional(),
-      toMs: meaning.time().exactOptional(),
+      fromMs: field.time().exactOptional(),
+      toMs: field.time().exactOptional(),
       about: subjectRef.exactOptional(),
     })
     .refine((request) => request.newestFirst === true || request.beforeSeq === undefined, {

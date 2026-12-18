@@ -1,4 +1,4 @@
-import { defineFeature, done, meaning, refuse } from '@heynixie/kernel';
+import { defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Impact, SubjectRef, WiredPort } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { ConnectionSocket, FramePage, LiveConnection } from '../types.ts';
@@ -26,7 +26,7 @@ const viewOutput = z.object({ sessionID: z.string(), text: z.string() });
 const viewInput = z.object({ width: z.int() });
 const tapInput = z.object({ button: z.string() });
 const errorInput = z.object({ message: z.string() });
-const tapOutput = z.object({ tapID: meaning.id('screens.tap'), sessionID: z.string() });
+const tapOutput = z.object({ tapID: field.id('screens.tap'), sessionID: z.string() });
 const listOutput = z.object({ screens: z.array(z.string()) });
 const openedPayload = z.object({ width: z.int(), text: z.string() });
 const noScreen = z.object({ kind: z.literal('no-screen') });

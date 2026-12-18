@@ -1,11 +1,11 @@
-import { meaning, useKey } from '@heynixie/kernel';
+import { field, useKey } from '@heynixie/kernel';
 import { z } from 'zod';
 import { attachKey } from './attach-key.ts';
 import type { Attachable, WakesPorts } from './attach-key.ts';
 import { WAKES_SERVICE } from './constants.ts';
 import type { WakeRules } from './types.ts';
 
-const RULE_ID = meaning.id('wakes.rule');
+const RULE_ID = field.id('wakes.rule');
 
 interface WakeRulesOptions<Match> {
   readonly match: z.ZodType<Match>;

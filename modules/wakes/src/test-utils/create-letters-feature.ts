@@ -1,4 +1,4 @@
-import { defineFeature, done, meaning } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { messageType, messages } from '@heynixie/threads';
 import { sql } from 'kysely';
@@ -34,13 +34,13 @@ interface LettersScope {
   readonly subjects: 'letters.letter' | 'letters.source';
 }
 
-const ruleID = meaning.id('wakes.rule');
+const ruleID = field.id('wakes.rule');
 
 const arrivedLetter = z.object({
-  letter: meaning.id('letters.letter'),
+  letter: field.id('letters.letter'),
   ruleIDs: z.array(ruleID),
-  sender: meaning.outsideText(),
-  subject: meaning.outsideText(),
+  sender: field.outsideText(),
+  subject: field.outsideText(),
 });
 
 export const letterArrived = messageType({ value: arrivedLetter });

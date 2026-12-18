@@ -1,4 +1,4 @@
-import { defineFeature, meaning } from '@heynixie/kernel';
+import { defineFeature, field } from '@heynixie/kernel';
 import { messageType, messages } from '@heynixie/threads';
 import { z } from 'zod';
 import { wakeRules } from '../wake-rules.ts';
@@ -12,8 +12,8 @@ export interface HeardText {
 
 const arrivedText = z.object({
   ruleIDs: z.array(z.string()),
-  number: meaning.outsideText(),
-  words: meaning.outsideText(),
+  number: field.outsideText(),
+  words: field.outsideText(),
 });
 
 const textMatch = z.object({ words: z.string() });

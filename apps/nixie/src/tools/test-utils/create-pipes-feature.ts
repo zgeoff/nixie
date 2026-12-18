@@ -3,9 +3,9 @@ import {
   SendRefusedError,
   defineFeature,
   done,
+  field,
   invalid,
   isUseAllowed,
-  meaning,
   refuse,
 } from '@heynixie/kernel';
 import type { ReadTx, Scope, SubjectRef, UseLimit } from '@heynixie/kernel';
@@ -56,11 +56,11 @@ export function createPipesFeature(send: SendToServer) {
   const run = kit.operation({
     description: "Runs a tool of one of the user's servers.",
     input: z.object({
-      tool: meaning.id('pipes.tool'),
+      tool: field.id('pipes.tool'),
       input: jsonObject,
     }),
     content: [],
-    output: z.object({ text: meaning.outsideText() }),
+    output: z.object({ text: field.outsideText() }),
     refusal: z.object({ message: z.string() }),
     describeRefusal: (refused) => refused.message,
     effects: ['pipes.read', 'pipes.write'],

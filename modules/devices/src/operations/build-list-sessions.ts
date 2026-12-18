@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT, SESSION_IDLE_MS } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
@@ -9,9 +9,9 @@ const sessionView = z.object({
   sessionID: z.string(),
 
   // null when the sealed name would not open.
-  deviceName: meaning.ownerText().nullable(),
-  createdAtMs: meaning.time(),
-  lastUsedAtMs: meaning.time(),
+  deviceName: field.ownerText().nullable(),
+  createdAtMs: field.time(),
+  lastUsedAtMs: field.time(),
 });
 
 // The live sessions, oldest first, or the one session a caller names, ended or not, so activity can

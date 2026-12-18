@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_KINDS, FILE_SUBJECT_TYPE, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
@@ -10,7 +10,7 @@ import { codeRefused, fileID, runID } from './code-refused.ts';
 
 const codeFileView = z.object({
   file: fileID,
-  path: meaning.outsideText(),
+  path: field.outsideText(),
   bytes: z.int(),
   mediaType: z.string(),
 });
@@ -20,8 +20,8 @@ const codeRunOutput = z.object({
   run: runID,
   exitCode: z.int().nullable(),
   signal: z.string().nullable(),
-  stdout: meaning.outsideText(),
-  stderr: meaning.outsideText(),
+  stdout: field.outsideText(),
+  stderr: field.outsideText(),
 
   // the first limit the program reached, as a sentence, or null
   limit: z.string().nullable(),
