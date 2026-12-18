@@ -1,0 +1,62 @@
+import type { RuntimeSpec } from '@heynixie/sandbox';
+import type { OneOffKind, OneOffSandboxes, OpenSandbox } from '../types.ts';
+import { createSandbox } from './create-sandbox.ts';
+import { createSlots } from './create-slots.ts';
+import { removeSandbox } from './remove-sandbox.ts';
+import type { SandboxLife } from './types.ts';
+
+// Each open makes a sandbox of its own, which goes when it closes, however its use ended.
+export function makeOneOffSandboxes(
+  life: SandboxLife,
+  kind: OneOffKind,
+  name: string,
+  spec: RuntimeSpec,
+): OneOffSandboxes {
+  const slots = createSlots(kind.slots ?? Number.POSITIVE_INFINITY);
+
+  return {
+    open: async (options = {}): Promise<OpenSandbox> => {
+      const signal = options.signal;
+
+      const release = await slots.take(signal);
+
+      try {
+        const created = await createSandbox(
+          life,
+          { kind: name, key: null, spec, matters: false },
+          kind.route?.(null) ?? null,
+          signal,
+        );
+
+        const closing: { done: Promise<void> | null } = { done: null };
+
+        const remove = async (): Promise<void> => {
+          await removeSandbox(life, created.id);
+
+          signal?.removeEventListener('abort', close);
+          release();
+        };
+
+        const close = (): Promise<void> => {
+          closing.done ??= remove();
+
+          return closing.done;
+        };
+
+        signal?.addEventListener('abort', close, { once: true });
+
+        // It may have aborted as the sandbox arrived.
+        if (signal?.aborted === true) {
+          await close();
+
+          throw new Error('the wait for a sandbox was called off');
+        }
+
+        return { ...created.guest, isNew: true, close, [Symbol.asyncDispose]: close };
+      } catch (error) {
+        release();
+        throw error;
+      }
+    },
+  };
+}

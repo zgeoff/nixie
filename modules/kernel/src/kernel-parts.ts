@@ -331,6 +331,9 @@ export interface QuestionDraft {
   readonly choices: readonly ChoiceSpec<string>[];
   readonly description: Question['description'];
   readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
+
+  // The subjects the held action uses, as its impact named them.
+  readonly uses?: readonly SubjectRef[];
 }
 
 interface ClaimRequest {

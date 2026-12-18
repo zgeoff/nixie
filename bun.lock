@@ -110,6 +110,7 @@
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/sandbox-imp": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
         "@heynixie/scheduling": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/skills": "workspace:*",
@@ -559,6 +560,20 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/sandboxes": {
+      "name": "@heynixie/sandboxes",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/scheduling": {
       "name": "@heynixie/scheduling",
       "version": "0.0.0",
@@ -915,6 +930,8 @@
     "@heynixie/sandbox-docker": ["@heynixie/sandbox-docker@workspace:adapters/sandbox-docker"],
 
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
+
+    "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
 
     "@heynixie/scheduling": ["@heynixie/scheduling@workspace:modules/scheduling"],
 

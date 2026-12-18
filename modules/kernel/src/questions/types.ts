@@ -22,6 +22,9 @@ export interface QuestionsTables {
     withdrawn_by_json: string | null;
     closed_at_ms: number | null;
     raised_event_id: string;
+
+    // The subjects the held action uses, as JSON, or null when it named none.
+    uses: string | null;
   };
 }
 

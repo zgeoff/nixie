@@ -1,7 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import type { EventEnvelope, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, Ruling } from '../types.ts';
+import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED } from './constants.ts';
@@ -36,7 +36,12 @@ export interface NewAction {
   readonly claimed: ClaimedStart | null;
   readonly before:
     | { readonly kind: 'revoked'; readonly cause: SubjectRef }
-    | { readonly kind: 'ruled'; readonly ruling: Ruling; readonly prepared: Prepared | null }
+    | {
+        readonly kind: 'ruled';
+        readonly ruling: Ruling;
+        readonly uses: Impact['uses'];
+        readonly prepared: Prepared | null;
+      }
     | Exclude<Checked, { kind: 'invalid' }>;
 }
 
@@ -159,6 +164,7 @@ async function writeAfterStart(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
+      uses: before.uses,
     });
   }
 
@@ -245,6 +251,7 @@ async function writeAtCommit(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, judged.ruling),
+      uses: judged.impact.uses,
     });
   }
 

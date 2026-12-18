@@ -22,6 +22,7 @@ export async function createQuestionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('withdrawn_by_json', 'text')
     .addColumn('closed_at_ms', 'integer')
     .addColumn('raised_event_id', 'text', (column) => column.notNull())
+    .addColumn('uses', 'text')
     .execute();
 
   await db.schema

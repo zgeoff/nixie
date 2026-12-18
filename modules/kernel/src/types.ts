@@ -220,8 +220,8 @@ export interface ReadTx<S extends Scope> {
   // Pass it to another feature's read port, which reads in this same transaction.
   readonly wired: WiredRead;
 
-  // How many questions are open on actions whose cause names the subject, which must be one of
-  // this feature's own.
+  // How many questions are open on actions whose cause names the subject or that use it. The subject
+  // must be one of this feature's own.
   readonly readOpenQuestionCount: (cause: SubjectRef) => Promise<number>;
 
   // What keeps work of these subjects from going on, a pause of all of nixie included. Pass the
@@ -513,6 +513,10 @@ export interface RunningService {
 }
 
 export interface ServiceContext {
+  // Short transactions of the service's own, as its owner, for work that no action or worker makes,
+  // such as noting a sandbox before the runtime makes it. Needs an owner.
+  readonly read: <T>(work: (tx: ReadTx<AnyScope>) => Promise<T>) => Promise<T>;
+  readonly write: <T>(work: (tx: WriteTx<AnyScope>) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
 
   // A capability for an installed actor, made when work starts, never in the service's start.

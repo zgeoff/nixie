@@ -101,6 +101,9 @@ async function raiseQuestion(
       expiresAtMs: expiry?.atMs ?? null,
       expirySource: expiry?.source ?? null,
       descriptionVersion: description.kind === 'drawn' ? description.version : null,
+      ...(draft.uses === undefined
+        ? {}
+        : { uses: draft.uses.map((used) => ({ type: used.type, id: used.id })) }),
     },
     payload: {
       ...(description.kind === 'drawn'
