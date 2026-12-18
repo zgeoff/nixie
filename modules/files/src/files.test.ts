@@ -37,7 +37,7 @@ async function setupTest() {
       },
       userID: user.id,
       threadType: 'threads.thread',
-      uploads: [{ types: ['image/png'], maxBytes: 64 }],
+      uploads: [{ types: ['image/png'], maxBytes: 64, maxPerMessage: 2 }],
     }),
   });
 
@@ -182,7 +182,7 @@ test('it will not let a thread that only learned the ID hand the file to itself'
   const fileID = await ctx.paint('home');
   const refused = await ctx.give('task', 'task', [fileID]);
 
-  expect(refused).toBe(fileID);
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID });
 
   const looked = await ctx.inThread('task', 'shed.look', { file: fileID });
 
@@ -205,7 +205,10 @@ test('it gives none of a message when the sender may not open one of its files',
   const refused = await ctx.give('home', 'other', [mine, theirs]);
   const looked = await ctx.inThread('other', 'shed.look', { file: mine });
 
-  expect({ refused, kind: looked.kind }).toStrictEqual({ refused: theirs, kind: 'invalid' });
+  expect({ refused, kind: looked.kind }).toStrictEqual({
+    refused: { kind: 'no-file', fileID: theirs },
+    kind: 'invalid',
+  });
 });
 
 test('it opens any file to the user', async () => {

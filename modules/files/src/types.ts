@@ -112,13 +112,23 @@ export type FileGiver =
   | { readonly kind: 'thread'; readonly threadID: string }
   | { readonly kind: 'feature'; readonly name: string };
 
-// Returns the first file the giver may not open, having given none, or null.
-export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<string | null>;
+// The first file that kept the message from going: the giver may not open it, or it is one more than
+// a message takes.
+export interface GiveRefusal {
+  readonly kind: 'no-file' | 'too-many-files';
+  readonly fileID: string;
+}
+
+// Returns why nothing was given, or null.
+export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRefusal | null>;
 
 // What a client may upload: each media type by name, and how big.
 export interface UploadRule {
   readonly types: readonly string[];
   readonly maxBytes: number;
+
+  // How many of these types one message takes from whoever sends it. No limit when left out.
+  readonly maxPerMessage?: number;
 }
 
 // What the web route does beside the two operations.

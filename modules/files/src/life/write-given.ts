@@ -2,41 +2,55 @@ import type { WriteTx } from '@heynixie/kernel';
 import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS } from '../constants.ts';
 import { probeCanOpen } from '../state/probe-can-open.ts';
 import type { OpenRules } from '../state/probe-can-open.ts';
-import type { FilesScope, GiveRequest } from '../types.ts';
+import type { FilesScope, GiveRefusal, GiveRequest, UploadRule } from '../types.ts';
 import type { HeldFiles } from './create-held-files.ts';
 import { isOwnUpload } from './is-own-upload.ts';
 import { writeKept } from './write-kept.ts';
 
+interface GiveRules extends OpenRules {
+  readonly uploads: readonly UploadRule[];
+}
+
 // Opens each file to the thread that gets the message. A fresh upload becomes a file here, held by
-// the message. Every file is checked before any is given.
+// the message. Every file is checked before any is given, and only a person's message has a count.
 export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
-  openRules: OpenRules,
+  rules: GiveRules,
   request: GiveRequest,
-): Promise<string | null> {
+): Promise<GiveRefusal | null> {
   const fileIDs = [...new Set(request.fileIDs)];
   const from = request.from;
 
   const uploads = new Set<string>();
+  const types = new Map<string, string>();
 
   for (const fileID of fileIDs) {
     const held = heldFiles.get(fileID);
 
     if (held !== undefined && from.kind === 'action' && isOwnUpload(held, from.action)) {
       uploads.add(fileID);
+      types.set(fileID, held.mediaType);
       continue;
     }
 
     const row = await tx.db
       .selectFrom('files_files')
-      .select('state')
+      .select(['state', 'media_type'])
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
-    if (row?.state !== 'kept' || !(await probeCanOpen(tx, openRules, fileID, from))) {
-      return fileID;
+    if (row?.state !== 'kept' || !(await probeCanOpen(tx, rules, fileID, from))) {
+      return { kind: 'no-file', fileID };
     }
+
+    types.set(fileID, row.media_type ?? '');
+  }
+
+  const extra = from.kind === 'action' ? findExtra(rules.uploads, types) : null;
+
+  if (extra !== null) {
+    return { kind: 'too-many-files', fileID: extra };
   }
 
   for (const fileID of fileIDs) {
@@ -52,20 +66,35 @@ export async function writeGiven(
       });
 
       if (kept === null) {
-        return fileID;
+        return { kind: 'no-file', fileID };
       }
 
       continue;
     }
 
-    if (
-      !(await probeCanOpen(tx, openRules, fileID, { kind: 'thread', threadID: request.threadID }))
-    ) {
+    if (!(await probeCanOpen(tx, rules, fileID, { kind: 'thread', threadID: request.threadID }))) {
       await tx.append({
         kind: FILE_KINDS.opened,
         subject: { type: BYTES_SUBJECT_TYPE, id: fileID },
         clear: { threadID: request.threadID },
       });
+    }
+  }
+
+  return null;
+}
+
+// The first file past what its rule takes in one message.
+function findExtra(
+  uploads: readonly UploadRule[],
+  types: ReadonlyMap<string, string>,
+): string | null {
+  for (const rule of uploads) {
+    const ofRule = [...types].filter(([, type]) => rule.types.includes(type));
+    const extra = ofRule[rule.maxPerMessage ?? ofRule.length];
+
+    if (extra !== undefined) {
+      return extra[0];
     }
   }
 

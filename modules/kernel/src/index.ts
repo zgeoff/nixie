@@ -21,8 +21,17 @@ export {
   type StageRefusal,
 } from './installation/stage-import.ts';
 
+export {
+  openInstallation,
+  type InstallationOptions,
+  type InstallationRefused,
+  type OpenedInstallation,
+} from './installation/open-installation.ts';
+
+export { defineCapabilities, type Capabilities } from './authoring/define-capabilities.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { RULING_MEANING } from './constants.ts';
+export { RESTORED_REASON } from './holds/constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';

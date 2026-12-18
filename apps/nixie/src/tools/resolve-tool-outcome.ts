@@ -10,7 +10,7 @@ import { buildReplacedValue } from './translate/build-replaced-value.ts';
 import type { Replacement } from './translate/build-replaced-value.ts';
 import { collectMeaningSlots } from './translate/collect-meaning-slots.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
-import type { ToolSurfaceOptions } from './types.ts';
+import type { MeaningSlot, ToolSurfaceOptions } from './types.ts';
 
 // An action result as the model reads it, with short IDs and times in the zone. A late notice of
 // the same action reads the same way through this.
@@ -41,7 +41,15 @@ export async function resolveToolOutcome(
 
   const outsideSlots = isOutside
     ? []
-    : collectMeaningSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MEANING, 'any-branch');
+    : [
+        ...collectMeaningSlots(
+          shownSchema,
+          pickShownValue(shown),
+          OUTSIDE_TEXT_MEANING,
+          'any-branch',
+        ),
+        ...shownFiles.names,
+      ];
 
   const rendered = renderToolResult(shown, {
     names: collectSchemaNames(listing.input),
@@ -91,6 +99,9 @@ interface Resolved {
 interface ShownFiles {
   readonly shown: ActionResult;
   readonly pictures: readonly string[];
+
+  // Whoever sent a file named it, so each name is text from outside nixie.
+  readonly names: readonly MeaningSlot[];
 }
 
 // Each file of a done result reads as its ID, name, type and size. Only a picture its operation marks
@@ -105,11 +116,12 @@ async function resolveShownFiles(
   const translated = resolved.translated;
 
   if (result.kind !== 'done' || translated.kind !== 'done' || files === null) {
-    return { shown: translated, pictures: [] };
+    return { shown: translated, pictures: [], names: [] };
   }
 
   const replacements: Replacement[] = [];
   const pictures: string[] = [];
+  const names: MeaningSlot[] = [];
 
   for (const found of collectFileFields(resolved.listing.output, result.value)) {
     const info = await files.readInfo(threadID, found.fileID);
@@ -129,6 +141,10 @@ async function resolveShownFiles(
           : { file, name: info.name, mediaType: info.mediaType, bytes: info.bytes },
     });
 
+    if (info !== null) {
+      names.push({ path: [...found.path, 'name'], value: info.name, subjectTypes: [] });
+    }
+
     if (found.isShown && info?.mediaType.startsWith('image/') === true) {
       pictures.push(found.fileID);
     }
@@ -137,6 +153,7 @@ async function resolveShownFiles(
   return {
     shown: { ...translated, value: buildReplacedValue(translated.value, replacements) },
     pictures,
+    names,
   };
 }
 

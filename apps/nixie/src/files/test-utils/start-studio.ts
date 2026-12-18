@@ -55,8 +55,12 @@ export async function startStudio(options: StudioOptions) {
     userID: YOU.id,
     threadType: 'threads.thread',
     uploads: [
-      { types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], maxBytes: 5 * 1024 * 1024 },
-      { types: ['audio/mpeg', 'audio/wav'], maxBytes: 50 * 1024 * 1024 },
+      {
+        types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+        maxBytes: 5 * 1024 * 1024,
+        maxPerMessage: 4,
+      },
+      { types: ['audio/mpeg', 'audio/wav'], maxBytes: 50 * 1024 * 1024, maxPerMessage: 1 },
     ],
   });
 

@@ -66,9 +66,11 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
         : undefined;
     },
     impact: () => WRITES,
+
+    // Without the name, which would outlive the file here.
     describe: (input) => ({
       sentence: 'Upload a file',
-      fields: [{ label: 'File', value: input.name }],
+      fields: [{ label: 'Type', value: input.mediaType }],
     }),
     apply: async (tx, input) => {
       const fileID = tx.newID();

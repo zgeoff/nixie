@@ -82,8 +82,8 @@ export type Delivered =
   | { readonly kind: 'ended' }
   | { readonly kind: 'unknown' }
 
-  // The sender may not open this file, so nothing was delivered.
-  | { readonly kind: 'no-file'; readonly fileID: string };
+  // The sender may not open this file, or it is one more than a message takes. Nothing was delivered.
+  | { readonly kind: 'no-file' | 'too-many-files'; readonly fileID: string };
 
 export type ThreadState = 'open' | 'resting' | 'ended';
 
@@ -116,9 +116,11 @@ export interface Threads<Types extends MessageTypes> {
 // ---------------------------------------------------------------------------------------------
 // Running a thread.
 
-// Opens files to the thread that gets a message, or returns the first that the sender may not open,
-// having opened none. The files service's give fits it.
-export type GiveFiles = (wired: WiredTx, request: GivenFiles) => Promise<string | null>;
+// Opens files to the thread that gets a message, or returns why it opened none. The files service's
+// give fits it.
+export type GiveFiles = (wired: WiredTx, request: GivenFiles) => Promise<FilesRefused | null>;
+
+export type FilesRefused = Extract<Delivered, { readonly fileID: string }>;
 
 export interface GivenFiles {
   readonly fileIDs: readonly string[];

@@ -150,6 +150,102 @@ test('it turns an upload into a file once the message that names it is delivered
   expect(shown).toMatchObject({ kind: 'read', bytes: PNG });
 });
 
+test('it takes four pictures in a message, and delivers nothing with a fifth', async () => {
+  const ctx = setupTest();
+
+  const studio = await ctx.start('nixie.db');
+
+  const web = ctx.openWeb(studio, { phone: ['files.upload', 'files.open'] });
+  const phone = [{ type: 'shed.sitting', id: 'phone' }];
+
+  const pictures = await Promise.all(Array.from({ length: 5 }, () => ctx.sendPicture(web)));
+  const five = await studio.tell('home', phone, 'five', pictures);
+  const four = await studio.tell('home', phone, 'four', pictures.slice(0, 4));
+
+  expect({ five, four: four.kind }).toStrictEqual({
+    five: { kind: 'too-many-files', fileID: pictures[4] ?? '' },
+    four: 'accepted',
+  });
+});
+
+test('it forgets one picture of a message, with its name, and keeps the rest', async () => {
+  const ctx = setupTest();
+
+  const studio = await ctx.start('nixie.db', true);
+
+  const web = ctx.openWeb(studio, { phone: ['files.upload', 'files.open'] });
+  const phone = [{ type: 'shed.sitting', id: 'phone' }];
+
+  const kept = await ctx.sendPicture(web);
+  const forgotten = await ctx.sendPicture(web);
+
+  await studio.tell('home', phone, 'two beans', [kept, forgotten]);
+
+  const forgot = await studio.you().act('files.forget', { file: forgotten });
+  const again = await studio.you().act('files.forget', { file: forgotten });
+
+  await waitFor(() => {
+    ctx.clock.advance(60_000);
+
+    expect(ctx.readFolder()).toStrictEqual([kept]);
+  });
+
+  const keptPage = await web('phone', kept);
+  const forgottenPage = await web('phone', forgotten);
+  const day = await studio.you().act('kernel.activity', {});
+
+  expect({
+    forgot: forgot.kind,
+    again: again.kind,
+    kept: keptPage.status,
+    forgotten: forgottenPage.status,
+    dayNamesIt: JSON.stringify(day).includes('bean.png'),
+  }).toStrictEqual({
+    forgot: 'done',
+    again: 'refused',
+    kept: 200,
+    forgotten: 404,
+    dayNamesIt: false,
+  });
+});
+
+test('it leaves the bytes of an upload that the original kept after the copy was taken', async () => {
+  const ctx = setupTest();
+
+  const studio = await ctx.start('nixie.db', true);
+
+  const web = ctx.openWeb(studio, { phone: ['files.upload', 'files.open'] });
+
+  const fileID = await ctx.sendPicture(web);
+
+  await ctx.copy(studio, 'during', 1000);
+  await studio.tell('home', [{ type: 'shed.sitting', id: 'phone' }], 'look', [fileID]);
+  await ctx.copy(studio, 'after', 2000);
+  await studio.host.stop();
+  await ctx.restore('during', 'after');
+
+  // Started twice before the user lets it go on, as a machine that restarts would.
+  const restored = await ctx.start('restored.db', true);
+
+  await restored.host.stop();
+
+  const again = await ctx.start('restored.db', true);
+
+  await waitFor(async () => {
+    const noted = await again.readFileIDs();
+
+    expect(noted).toStrictEqual([]);
+  });
+
+  await again.you().act('kernel.resume', {});
+
+  ctx.clock.advance(2 * 60 * 60 * 1000);
+
+  await again.host.stop();
+
+  expect(ctx.readFolder()).toStrictEqual([fileID]);
+});
+
 test('it will not let another session claim an upload', async () => {
   const ctx = setupTest();
 
@@ -281,13 +377,27 @@ test('it shows the model a picture its operation marks, and only describes any o
   const shortID = await studio.host.shortIDs.readShortID({ type: 'files.file', id: pictureID });
   const looked = await runUse('shed_look', { file: shortID });
 
-  expect(JSON.parse(painted.text)).toStrictEqual({
-    picture: { file: shortID, name: 'beans.png', mediaType: 'image/png', bytes: 8 },
+  const [shown = '', ...name] = painted.text.split('\n');
+
+  expect(JSON.parse(shown)).toStrictEqual({
+    picture: {
+      file: shortID,
+      name: expect.stringContaining('text from outside nixie'),
+      mediaType: 'image/png',
+      bytes: 8,
+    },
   });
+
+  // Whoever sent a file named it, so its name is fenced as outside text.
+  expect(name).toStrictEqual([
+    expect.stringContaining('source="untrusted" field="picture.name"'),
+    'beans.png',
+    expect.stringContaining('</tool-result'),
+  ]);
 
   expect({ pictures: ran.pictures, text: ran.text }).toStrictEqual({
     pictures: undefined,
-    text: expect.stringContaining('"name":"flour.txt","mediaType":"text/plain","bytes":12'),
+    text: expect.stringContaining('"mediaType":"text/plain","bytes":12'),
   });
 
   expect(looked.text).toContain('beans.png');

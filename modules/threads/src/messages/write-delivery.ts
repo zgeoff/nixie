@@ -5,6 +5,7 @@ import type {
   CollectFileIDs,
   Delivered,
   Delivery,
+  FilesRefused,
   GiveFiles,
   GivenFiles,
   Sender,
@@ -85,10 +86,10 @@ export async function writeDelivery(
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const from = toFrom(request, deliveryRules.userID);
 
-  const refusedFileID = await writeGivenFiles(tx, deliveryRules, request, message);
+  const refused = await writeGivenFiles(tx, deliveryRules, request, message);
 
-  if (refusedFileID !== null) {
-    return { kind: 'no-file', fileID: refusedFileID };
+  if (refused !== null) {
+    return refused;
   }
 
   await tx.append({
@@ -166,13 +167,13 @@ function toFrom(request: DeliveryRequest, userID: string): StoredFrom {
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
 }
 
-// Opens the message's files to the thread. Returns the first the sender may not open, or null.
+// Opens the message's files to the thread, or returns why not.
 function writeGivenFiles(
   tx: WriteTx<ThreadsScope>,
   deliveryRules: DeliveryRules,
   request: DeliveryRequest,
   message: SubjectRef,
-): Promise<string | null> {
+): Promise<FilesRefused | null> {
   const fileIDs = deliveryRules.collectFileIDs(request.type, request.delivery.value);
   const [first] = fileIDs;
 
@@ -181,7 +182,7 @@ function writeGivenFiles(
   }
 
   return deliveryRules.giveFiles === null
-    ? Promise.resolve(first)
+    ? Promise.resolve({ kind: 'no-file', fileID: first })
     : deliveryRules.giveFiles(tx.wired, {
         fileIDs,
         threadID: request.threadID,

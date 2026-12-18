@@ -11,11 +11,11 @@ export function findFileIssue(
   }
 
   if (field.mediaTypes !== null && !field.mediaTypes.some((type) => isOfType(info, type))) {
-    return `${info.name} is ${info.mediaType}; give ${field.mediaTypes.join(' or ')}`;
+    return `the file is ${info.mediaType}; give ${field.mediaTypes.join(' or ')}`;
   }
 
   return field.maxBytes !== null && info.bytes > field.maxBytes
-    ? `${info.name} is ${String(info.bytes)} bytes, over the limit of ${String(field.maxBytes)}`
+    ? `the file is ${String(info.bytes)} bytes, over the limit of ${String(field.maxBytes)}`
     : null;
 }
 

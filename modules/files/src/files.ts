@@ -1,6 +1,6 @@
 import { createContentKey, sealBytes, unsealBytes } from '@heynixie/events';
 import { declined, defineFeature } from '@heynixie/kernel';
-import type { InvalidInput, Service, ServiceContext, SubjectRef } from '@heynixie/kernel';
+import type { Feature, InvalidInput, Service, ServiceContext, SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
@@ -12,9 +12,11 @@ import { createHeldFiles } from './life/create-held-files.ts';
 import type { HeldFile } from './life/create-held-files.ts';
 import { isOwnUpload } from './life/is-own-upload.ts';
 import { isPictureType } from './life/is-picture-type.ts';
+import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
 import { writeKept } from './life/write-kept.ts';
+import { buildForgetFile } from './operations/build-forget-file.ts';
 import { buildOpenFile } from './operations/build-open-file.ts';
 import { buildUploadFile } from './operations/build-upload-file.ts';
 import { collectThreads } from './state/collect-threads.ts';
@@ -28,9 +30,11 @@ import type {
   FileInfo,
   FileRead,
   FileStorage,
+  FilesScope,
   FilesTables,
   FilesWeb,
   GiveFiles,
+  GiveRefusal,
   ThreadFiles,
   UploadRule,
 } from './types.ts';
@@ -42,7 +46,18 @@ export interface FilesOptions extends OpenRules {
   readonly uploads: readonly UploadRule[];
 }
 
-export interface FilesService extends Service<typeof FILES_SERVICE> {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
+export type FilesOperations = {
+  readonly 'files.upload': ReturnType<typeof buildUploadFile>;
+  readonly 'files.open': ReturnType<typeof buildOpenFile>;
+  readonly 'files.forget': ReturnType<typeof buildForgetFile>;
+};
+
+type FilesOwner = Feature<FilesScope, FilesOperations>;
+
+export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> {
+  readonly owner: FilesOwner;
+
   // For the threads service, which hands files on with a message.
   readonly give: GiveFiles;
 
@@ -160,7 +175,7 @@ export function files(options: FilesOptions): FilesService {
       const held: HeldFile = {
         key,
         name: file.name,
-        mediaType: file.mediaType,
+        mediaType: pickMediaType(file.mediaType),
         bytes: file.bytes.byteLength,
         durationMs: file.durationMs ?? null,
         action: asker === undefined ? null : asker.action,
@@ -264,6 +279,7 @@ export function files(options: FilesOptions): FilesService {
           buildUploadFile({ uploads: options.uploads, expect: expectFile }),
         ),
         'files.open': kit.operation(buildOpenFile(options)),
+        'files.forget': kit.operation(buildForgetFile(options)),
       },
       projections: [kit.projection(FILES_PROJECTION)],
     }),
@@ -271,7 +287,7 @@ export function files(options: FilesOptions): FilesService {
       const refused = await writeGiven(tx, heldFiles, options, request);
 
       // Nothing was given, even when an earlier file of the same message was.
-      return refused === null ? null : declined<string | null>(refused);
+      return refused === null ? null : declined<GiveRefusal | null>(refused);
     }),
     ofThread: {
       readInfo: async (threadID, fileID) => {
@@ -321,8 +337,9 @@ export function files(options: FilesOptions): FilesService {
         everyMs: CLEAN_UP_EVERY_MS,
         backOffMs: CLEAN_UP_BACK_OFF_MS,
 
-        // A forget commits the note, and the bytes go soon after.
+        // A forget commits the note, and the bytes go soon after, even while nixie is paused.
         wakesOnCommit: true,
+        runsWhileHeld: true,
         work: async (ctx) => {
           const nextAtMs = await runCleanUp({
             storage,

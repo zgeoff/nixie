@@ -1,3 +1,4 @@
+import { RESTORED_REASON } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { BYTES_SUBJECT_TYPE, FILE_KINDS } from '../constants.ts';
 import type { FileStorage, FilesScope } from '../types.ts';
@@ -18,6 +19,8 @@ export const STAGED_MS = 60 * 60 * 1000;
 // nixie's own notes, and never asks the storage what it holds. Returns when the next staged file has
 // waited long enough.
 export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
+  await writeLeftToOriginal(deps);
+
   const rows = await deps.read((tx) =>
     tx.db
       .selectFrom('files_files')
@@ -66,6 +69,32 @@ export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
   }
 
   return waitingAtMs.length === 0 ? null : Math.min(...waitingAtMs);
+}
+
+// A store that came from a copy may note a staged file that the original kept after the copy was taken.
+// The bytes are the original's, so only the note goes. nixie is held from such a start until the user
+// lets it go on, which is how this knows.
+async function writeLeftToOriginal(deps: CleanUpDeps): Promise<void> {
+  const notes = await deps.read(async (tx) => {
+    const holds = await tx.readHolds([]);
+
+    return holds.some((hold) => hold.reason === RESTORED_REASON)
+      ? tx.db.selectFrom('files_files').select('file_id').where('state', '=', 'staged').execute()
+      : [];
+  });
+
+  const left = notes.filter((row) => !deps.heldFiles.has(row.file_id));
+
+  if (left.length > 0) {
+    await deps.write(async (tx) => {
+      for (const row of left) {
+        await tx.append({
+          kind: FILE_KINDS.removed,
+          subject: { type: BYTES_SUBJECT_TYPE, id: row.file_id },
+        });
+      }
+    });
+  }
 }
 
 async function writeDropped(deps: CleanUpDeps, fileID: string): Promise<boolean> {
