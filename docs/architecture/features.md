@@ -60,8 +60,10 @@ field is optional.
   and `-` turned into `_`, so `water.log` becomes `water_log`.
 - List in `content` the input fields that hold content, such as a message's text, which a rule must
   not read. Leave `content` out, and the policy treats every field as content.
-- Read a record's content from its sealed event with `tx.readPayload`. The kernel counts a subject
-  as a source of a result when the operation wrote it, opened one of its payloads or attachments, or
+- Read a record's content from its sealed event with `tx.readPayload`. To read several records, pass
+  all their event IDs to one `tx.readPayloads`, never `tx.readPayload` in a loop, for the reason in
+  [the event log](./event-log.md#what-the-root-key-protects). The kernel counts a subject as a
+  source of a result when the operation wrote it, opened one of its payloads or attachments, or
   wrote or opened an event that copies it, and a forget of the subject also erases the results drawn
   from it. A result read only from the feature's tables escapes that forget.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again

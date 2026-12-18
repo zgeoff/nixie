@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { seedDamagedAttachment, seedDamagedPayload } from '@heynixie/events/test-utils';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -17,8 +19,23 @@ async function setupTest() {
     migrations: [],
   });
 
+  const surveyed = z.array(z.string());
+
+  const survey = gardenKit.operation({
+    description: 'Opens the payloads of the events it is given, in one batch.',
+    input: z.strictObject({ eventIDs: surveyed }),
+    output: z.number(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Survey the beds', fields: [] }),
+    apply: async (tx, input) => {
+      const opened = await tx.readPayloads(input.eventIDs);
+
+      return done(opened.size);
+    },
+  });
+
   const garden = gardenKit.feature({
-    operations: {},
+    operations: { 'garden.survey': survey },
     projections: [
       gardenKit.projection({
         name: 'beds',
@@ -92,7 +109,22 @@ async function setupTest() {
       }),
     forgetBed: (bedID: string) =>
       testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
+    sowFrom: (crop: string, source: SubjectRef) =>
+      testHost.write(garden, async (tx) => {
+        const subject = tx.newSubject('garden.bed');
+
+        const envelope = await tx.append({
+          kind: 'garden.sown',
+          subject,
+          payload: { crop },
+          references: [{ role: 'copies', target: source }],
+        });
+
+        return { bedID: subject.id, eventID: envelope.eventID };
+      }),
+    survey: (eventIDs: string[]) => testHost.capability().act('garden.survey', { eventIDs }),
     readPayload: (eventID: string) => testHost.read(garden, (tx) => tx.readPayload(eventID)),
+    readPayloads: (eventIDs: string[]) => testHost.read(garden, (tx) => tx.readPayloads(eventIDs)),
     readKernelEventID: async () => {
       await testHost.capability().act('kernel.actors', {});
 
@@ -166,6 +198,83 @@ test('#readPayload refuses an event the log does not hold', async () => {
   expect(opening).rejects.toThrow(
     'garden read the event no-such-event, which the log does not hold',
   );
+});
+
+test('#readPayloads gives each event of a mixed batch what reading it alone gives', async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+  const dill = await ctx.sow('dill');
+  const kale = await ctx.sow('kale');
+
+  await ctx.forgetBed(dill.bedID);
+
+  await seedDamagedPayload(ctx.store, kale.eventID);
+
+  const damaged = await ctx.readPayload(kale.eventID);
+  const opened = await ctx.readPayloads([kale.eventID, bean.eventID, dill.eventID, bean.eventID]);
+
+  expect([...opened]).toStrictEqual([
+    [kale.eventID, damaged],
+    [bean.eventID, { kind: 'present', payload: { crop: 'bean' } }],
+    [dill.eventID, { kind: 'erased' }],
+  ]);
+});
+
+test('#readPayloads opens nothing for an empty list', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.readPayloads([]);
+
+  expect([...opened]).toStrictEqual([]);
+});
+
+test('#readPayloads freezes each payload', async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+  const dill = await ctx.sow('dill');
+  const opened = await ctx.readPayloads([bean.eventID, dill.eventID]);
+
+  const payloads = [...opened.values()].map((read) =>
+    read.kind === 'present' ? read.payload : null,
+  );
+
+  expect(payloads).toSatisfyAll((payload) => payload !== null && Object.isFrozen(payload));
+});
+
+test("#readPayloads refuses a batch that holds another feature's event", async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+  const eventID = await ctx.writeTool('trowel');
+
+  expect(ctx.readPayloads([bean.eventID, eventID])).rejects.toThrow(
+    `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});
+
+test('#readPayloads refuses a batch that holds an event the log does not hold', async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+
+  expect(ctx.readPayloads([bean.eventID, 'no-such-event'])).rejects.toThrow(
+    'garden read the event no-such-event, which the log does not hold',
+  );
+});
+
+test('#readPayloads counts each subject and what it copies as a source, in the order of the events given', async () => {
+  const ctx = await setupTest();
+  const bean = await ctx.sow('bean');
+  const dill = await ctx.sowFrom('dill', { type: 'garden.bed', id: 'seed-tray' });
+  const surveyed = await ctx.survey([dill.eventID, bean.eventID]);
+
+  expect(surveyed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: 2,
+    sources: [
+      { type: 'garden.bed', id: dill.bedID },
+      { type: 'garden.bed', id: 'seed-tray' },
+      { type: 'garden.bed', id: bean.bedID },
+    ],
+  });
 });
 
 test('#readAttachment opens an attachment of its own event', async () => {

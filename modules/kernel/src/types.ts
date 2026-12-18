@@ -168,6 +168,12 @@ export type AttachmentOpened =
 export interface ReadTx<S extends Scope> {
   readonly db: ReadDb<S['tables']>;
   readonly readPayload: (eventID: EventID) => Promise<PayloadOpened>;
+
+  // What readPayload gives for each ID, under that ID, in a few statements for the whole batch. It
+  // throws, and opens nothing, when readPayload would throw for any of them.
+  readonly readPayloads: (
+    eventIDs: readonly EventID[],
+  ) => Promise<ReadonlyMap<EventID, PayloadOpened>>;
   readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
   readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
 
