@@ -115,12 +115,12 @@ the keyword index, may hold text, because it never writes to the store.
 
 To show text, read the event's payload when an authorised read asks for it. Filter first by indexed
 structural fields, such as the subject, then page with `afterSeq` and `limit`, and open only the
-payloads that page needs. Open several with one `log.readPayloads(tx, eventIDs)`, because each
-SQLite statement is a round trip to the store's worker thread, and a batch takes a few statements
-where one `readPayload` per event takes a few for each. Both give each event as `present`, `erased`,
-`missing` or `damaged`. A damaged record is one that no write could have left, such as a payload
-that fails to open. Report it, and never treat it as erased. `readEnvelope`, `readEnvelopes` and
-`read` throw on a damaged record.
+payloads that page needs. Open several with one `log.readPayloads(tx, eventIDs)`. Each SQLite
+statement is a round trip to the store's worker thread, so a batch takes a few statements in all,
+and one `readPayload` per event takes a few for each event. Both calls give each event as `present`,
+`erased`, `missing` or `damaged`. A damaged record is one that no write could have left, such as a
+payload that fails to open. Report it, and never treat it as erased. `readEnvelope`, `readEnvelopes`
+and `read` throw on a damaged record.
 
 The envelope stays unsealed and survives erasure, so keep user text out of it too, as
 [What an event holds](#what-an-event-holds) says.
