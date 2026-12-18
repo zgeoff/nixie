@@ -11,7 +11,7 @@ export type StoredReason =
   | { readonly kind: 'erased' }
   | { readonly kind: 'unreadable' };
 
-export interface RulingFact {
+interface RulingFact {
   readonly check: Check['kind'];
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Ruling['kind'];
