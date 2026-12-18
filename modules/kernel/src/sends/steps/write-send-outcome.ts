@@ -5,6 +5,7 @@ import { checkApplied } from '../../act/apply-action.ts';
 import { collectSources, collectTouched } from '../../act/collect-sources.ts';
 import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
+import { scrubOutcome } from '../../act/scrub-result.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
 import type {
   ActionView,
@@ -58,6 +59,7 @@ export async function writeSendOutcome(
         deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
         intent.value,
         kept,
+        { queuedAtMs: row.queued_at_ms, startedAtMs: row.last_attempt_at_ms },
       );
 
       // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
@@ -81,7 +83,7 @@ export async function writeSendOutcome(
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
     },
-    payload: ended.answer === null ? pickOutcomePayload(kept) : {},
+    payload: ended.answer === null ? pickOutcomePayload(scrubOutcome(kept, ktx.scrubText)) : {},
   });
 
   await writeEndedResult(ktx, deps, row, { outcome: kept, ...ended });
@@ -108,11 +110,11 @@ function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unkn
     .exhaustive();
 }
 
-function pickOutcomePayload(outcome: FinalOutcome<unknown>): JsonObject {
+function pickOutcomePayload(outcome: Outcome<unknown>): JsonObject {
   return match(outcome)
     .with({ kind: 'done' }, (done) => ({ sent: toJSONOrNull(done.sent) }))
     .with({ kind: 'failed' }, (failed) => ({ reason: failed.reason }))
-    .with({ kind: 'abandoned' }, () => ({}))
+    .with({ kind: 'abandoned' }, { kind: 'unknown' }, () => ({}))
     .exhaustive();
 }
 

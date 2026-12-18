@@ -1,7 +1,7 @@
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { open, signedIn } from './signed-in.ts';
-import { digestResult, wireActionResult } from './wire-action-result.ts';
+import { challengeResult, digestResult, wireActionResult } from './wire-action-result.ts';
 import { wireListing } from './wire-listing.ts';
 import { wireLiveEvent } from './wire-live-event.ts';
 
@@ -53,6 +53,10 @@ export const contract = {
           input: z.unknown(),
           presence: presenceSchema.optional(),
           waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
+
+          // A client names an action that it may ask for again after a lost reply. The same ID from
+          // the same session acts once, and a repeat answers what the first became.
+          clientActionID: clientActionIDSchema.optional(),
         }),
       )
       .output(wireActionResult),
@@ -60,6 +64,12 @@ export const contract = {
     digest: signedIn
       .input(z.object({ operation: operationSchema, input: z.unknown() }))
       .output(digestResult),
+
+    // What the user's passkey signs to act with presence: good for this one action, from this
+    // session, for a few minutes. unavailable means the user has no passkey here.
+    challenge: signedIn
+      .input(z.object({ operation: operationSchema, input: z.unknown() }))
+      .output(challengeResult),
 
     // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
     // application/octet-stream with its stored name, so a client downloads it and never opens it in

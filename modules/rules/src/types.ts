@@ -28,6 +28,13 @@ export interface StoredRule {
   readonly issues: readonly string[];
 }
 
+// A place an action reaches. lists names each of the distribution's lists that holds it, such as @known.
+export interface RuledPlace {
+  readonly kind: string;
+  readonly id: string;
+  readonly lists?: readonly string[];
+}
+
 // One action as the rules read it.
 export interface RuledAction {
   readonly operation: string;
@@ -38,7 +45,7 @@ export interface RuledAction {
     readonly changesData: boolean;
     readonly undoable: boolean;
     readonly widensAccess: boolean;
-    readonly destinations: readonly { readonly kind: string; readonly id: string }[];
+    readonly destinations: readonly RuledPlace[];
     readonly uses?: readonly SubjectRef[] | undefined;
   };
   readonly input: unknown;

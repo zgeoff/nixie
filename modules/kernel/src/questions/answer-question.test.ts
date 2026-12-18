@@ -232,9 +232,9 @@ async function setupTest() {
 
       return answered.value;
     },
-    answerFromScript: (answer: Answer) =>
+    answerOnce: (answer: Answer) =>
       capability.act('kernel.answer', answer, {
-        journal: { toolUseID: 'tool-1', operation: 'kernel.answer', count: 1 },
+        once: 'tool-1',
       }),
     readQuestions,
     readVersion: async (questionID: string) => {
@@ -640,7 +640,7 @@ test('#answer applies an approval the policy asks about at the answer check', as
   });
 });
 
-test('#answer replays an answer still running as failed, naming why', async () => {
+test('#answer tells a repeat of an answer still running that it has begun', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask('rose');
   const version = await ctx.readVersion(asked.questionID);
@@ -653,19 +653,15 @@ test('#answer replays an answer still running as failed, naming why', async () =
     seenDescriptionVersion: version,
   };
 
-  const answering = ctx.answerFromScript(answer);
+  const answering = ctx.answerOnce(answer);
 
   await held.started;
 
-  const replay = await ctx.answerFromScript(answer);
+  const replay = await ctx.answerOnce(answer);
 
   held.release();
 
   await answering;
 
-  expect(replay).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'the call this step made is still running; run the script again once it ends',
-  });
+  expect(replay).toStrictEqual({ kind: 'stopped', hasBegun: true });
 });

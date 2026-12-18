@@ -5,7 +5,6 @@ import type {
   ActionResult,
   Clock,
   Host,
-  JournalKey,
   LateNotice,
   OperationsOf,
   PolicyInput,
@@ -36,7 +35,7 @@ export interface JournalHostPlan {
 export interface StartedJournalHost {
   readonly host: Host<OperationsOf<readonly [ReturnType<typeof buildPostFeature>]>>;
   readonly store: Store;
-  readonly act: (operation: string, input: unknown, journal?: JournalKey) => Promise<ActionResult>;
+  readonly act: (operation: string, input: unknown, once?: string) => Promise<ActionResult>;
 }
 
 // What a test reads back of the kernel's actions, sends and questions.
@@ -45,8 +44,7 @@ export interface JournalRows {
     readonly action_id: string;
     readonly operation: string;
     readonly state: string;
-    readonly tool_use_id: string | null;
-    readonly journal_count: number | null;
+    readonly once_key: string | null;
   }[];
   readonly reads: readonly { readonly action_id: string; readonly subject_type: string }[];
   readonly sends: readonly {
@@ -130,8 +128,8 @@ export async function startJournalHost(plan: JournalHostPlan): Promise<StartedJo
   return {
     host: started.host,
     store: opened.store,
-    act: (operation, input, journal) => {
-      const options = journal === undefined ? {} : { journal };
+    act: (operation, input, once) => {
+      const options = once === undefined ? {} : { once };
 
       return owner.actUnchecked(operation, input, options);
     },
@@ -151,7 +149,7 @@ export async function readJournalRows(store: Store): Promise<JournalRows> {
 
     const actions = await tables
       .selectFrom('kernel_actions')
-      .select(['action_id', 'operation', 'state', 'tool_use_id', 'journal_count'])
+      .select(['action_id', 'operation', 'state', 'once_key'])
       .orderBy('asked_at_ms')
       .orderBy('started_event_id')
       .execute();

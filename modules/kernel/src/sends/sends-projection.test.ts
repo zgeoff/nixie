@@ -75,6 +75,7 @@ test('it queues a send, due when its intent was committed', async () => {
     action_id: 'a-1',
     operation: 'garden.water',
     state: 'queued',
+    queued_at_ms: 1000,
     attempts: 0,
     refused_count: 0,
     unknown_streak: 0,

@@ -8,10 +8,6 @@ function setupTest() {
 
 test.each([
   [
-    'sending',
-    'Your call to garden.prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
-  ],
-  [
     'failed',
     'Your call to garden.prune that waited for the owner was approved, but it failed when it ran.',
   ],
@@ -64,7 +60,7 @@ test.each(['done', 'sent', 'refused', 'unreachable', 'revoked', 'diverged'] as c
   },
 );
 
-test.each(['asked', 'stopped'] as const)(
+test.each(['asked', 'sending', 'stopped'] as const)(
   'it waits on an action whose result is still %s',
   (kind) => {
     expect(
@@ -87,10 +83,13 @@ test('it gives the words the owner wrote beside a no', () => {
 
 test.each([
   [
-    { untilMs: 5, isBack: false, note: 'Ask me then.' },
+    { shortID: 'q7', untilMs: 5, isBack: false, note: 'Ask me then.' },
     'Deferred `q7` until 9 May at 09:00. It is not answered yet. Ask me then.',
   ],
-  [{ untilMs: 5, isBack: true }, 'The deferred proposal `q7` is waiting for an answer again.'],
+  [
+    { shortID: 'q7', untilMs: 5, isBack: true },
+    'The deferred proposal `q7` is waiting for an answer again.',
+  ],
 ] as const)('it words a question the owner put off, as %p', (later, expected) => {
   const result = buildLateResult('asked');
 

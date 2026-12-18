@@ -9,7 +9,6 @@ async function setupTest() {
   const options = {
     readAssistantActorID: () => 'assistant',
     conversationThreadID: 'conversation',
-    readContextWindow: () => 200_000,
     renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };
 
@@ -600,7 +599,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   const fresh = await ctx.restart();
 
   const blocks = await fresh.catalog(
-    { threadID: 'conversation', givenMarks: [] },
+    { threadID: 'conversation', givenMarks: [], contextWindow: 200_000 },
     new AbortController().signal,
   );
 

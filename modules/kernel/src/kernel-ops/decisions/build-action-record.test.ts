@@ -75,7 +75,6 @@ test('it builds the whole record of a settled action', () => {
     account: { sentence: 'Add a note', fields: [] },
     reads: [{ type: 'notes.note', id: 'n-1' }],
     sources: [{ type: 'notes.note', id: 'n-1' }],
-    journal: { toolUseID: 'tu-1', operation: 'notes.add', count: 1 },
   });
 
   const record: unknown = buildActionRecord(facts);
@@ -93,7 +92,6 @@ test('it builds the whole record of a settled action', () => {
     sources: [{ type: 'notes.note', id: 'n-1' }],
     result: 'done',
     sends: [],
-    journal: { toolUseID: 'tu-1', operation: 'notes.add', count: 1 },
   });
 });
 

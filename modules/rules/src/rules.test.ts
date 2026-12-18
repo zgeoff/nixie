@@ -89,6 +89,9 @@ async function setupTest() {
   const moves = new Map<string, string>();
 
   const contacted: string[] = [];
+
+  const knownHosts = new Set<string>();
+
   const web = buildTestFetch({ moves, contacted });
   const ruling = rules();
 
@@ -106,6 +109,9 @@ async function setupTest() {
       you: 'owner',
       readZone: () => 'UTC',
       isFreshTap: () => false,
+      placeLists: {
+        '@known': (_wired, place) => Promise.resolve(knownHosts.has(place.id)),
+      },
       widensAccess: 'ask',
       alwaysAsk: [],
       widenByRule: [
@@ -171,6 +177,7 @@ async function setupTest() {
     assistant,
     moves,
     contacted,
+    knownHosts,
     notices: testHost.notices,
     writeHostRule: (name: string, kind: 'allow' | 'ask' | 'deny', hosts: readonly string[]) =>
       owner.act('rules.change', {
@@ -1289,4 +1296,34 @@ test('it records the ruling on a redirect with the action, beside the others', a
     ['attempt', 'allow'],
     ['attempt', 'deny'],
   ]);
+});
+
+test('it allows a place once it is on the list a rule names', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.writeHostRule('known sites', 'allow', ['@known']);
+
+  const before = await ctx.assistant.act('web.open', { url: 'https://garden.example/beds' });
+
+  ctx.knownHosts.add('garden.example');
+
+  const after = await ctx.assistant.act('web.open', { url: 'https://garden.example/beds' });
+
+  expect([before.kind, after.kind]).toStrictEqual(['asked', 'done']);
+});
+
+test('it flags a rule that names a list this nixie does not have', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.writeHostRule('team sites', 'allow', ['@team', '@known']);
+
+  const listed = await ctx.owner.act('rules.list', {});
+
+  expect(listed).toMatchObject({
+    value: [{ issues: [expect.stringContaining('it names the list @team')] }],
+  });
 });

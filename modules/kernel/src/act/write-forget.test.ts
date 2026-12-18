@@ -164,13 +164,7 @@ async function setupTest() {
       return listed.kind === 'done' ? listed.value.map((question) => question.id) : listed.kind;
     },
     look: (eventID: string, count: number) =>
-      testHost
-        .capability()
-        .act(
-          'garden.look',
-          { eventID },
-          { journal: { toolUseID: 'tool-1', operation: 'garden.look', count } },
-        ),
+      testHost.capability().act('garden.look', { eventID }, { once: `tool-1/${String(count)}` }),
   };
 }
 
@@ -294,7 +288,7 @@ test('#forget erases the record of an action whose result came from the subject'
     replay: {
       kind: 'failed',
       actionID: expect.any(String),
-      reason: 'a record this step read has since been forgotten, so the script stops here',
+      reason: 'the record of this action was forgotten',
     },
   });
 });

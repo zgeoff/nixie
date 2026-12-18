@@ -2,6 +2,7 @@ import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, POSTED_KIND } from '../constants.ts';
+import { pastedSpans } from '../messages/pasted-spans.ts';
 import type { ConversationKit, ConversationOptions, ConversationScope } from '../types.ts';
 
 const TEXT_ISSUE = 'set text to the words of the message';
@@ -12,6 +13,9 @@ const postInput = z.object(
     text: z
       .string({ error: TEXT_ISSUE })
       .refine((text) => text.trim() !== '', { error: TEXT_ISSUE }),
+
+    // The parts the author pasted or dropped in, so the model never takes them for their own words.
+    pasted: pastedSpans.optional(),
 
     // Names this one message for its author, such as a client's message ID, so a retry posts once.
     key: z.string({ error: KEY_ISSUE }).min(1, { error: KEY_ISSUE }).optional(),
@@ -50,6 +54,7 @@ export function buildPostMessage(
       const words = {
         text: input.text,
         ...(label === undefined || label === null ? {} : { sessionLabel: label }),
+        ...(input.pasted === undefined ? {} : { pasted: input.pasted }),
       };
 
       if (input.key === undefined) {
@@ -77,6 +82,7 @@ type PostTx = ApplyTx<ConversationScope, NoIntent>;
 interface PostedWords {
   readonly text: string;
   readonly sessionLabel?: string;
+  readonly pasted?: z.infer<typeof pastedSpans>;
 }
 
 async function appendPosted(
@@ -89,7 +95,10 @@ async function appendPosted(
   await tx.append({
     kind: POSTED_KIND,
     subject,
-    payload: { ...words },
+    payload: {
+      ...words,
+      ...(words.pasted === undefined ? {} : { pasted: words.pasted.map((span) => ({ ...span })) }),
+    },
     ...(keyDigest === null ? {} : { clear: { keyDigest } }),
   });
 

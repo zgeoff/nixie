@@ -80,6 +80,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           action_id: queued.actionID,
           operation: queued.operation,
           state: 'queued',
+          queued_at_ms: event.atMs,
           attempts: 0,
           refused_count: 0,
           unknown_streak: 0,

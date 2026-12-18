@@ -70,7 +70,6 @@ test.each(['after-act', 'after-commit'])(
           'heard: go',
           'yard.fetch: {"kind":"done","value":"The page beans"}',
           'till.pay: {"kind":"asked"}',
-          'late pay: {"kind":"sending"}',
           'late pay: {"kind":"done","value":{"page":"Paid with [secret removed]"}}',
         ],
         cards: [],

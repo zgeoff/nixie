@@ -31,9 +31,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     input_digest: string;
     asked_at_ms: number;
     state: ActionState;
-    tool_use_id: string | null;
-    journal_operation: string | null;
-    journal_count: number | null;
+
+    // The key its caller gave it, so a repeat finds it, or null.
+    once_key: string | null;
     started_event_id: string;
     settled_event_id: string | null;
     settled_at_ms: number | null;
@@ -52,6 +52,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
 
     // 1 when only the actor who asked may read that account.
     is_account_private: 0 | 1;
+
+    // 1 while the log still holds what the action returned, so old results are found by age.
+    keeps_result: 0 | 1;
   };
   readonly kernel_action_causes: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_rulings: {
@@ -90,13 +93,5 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     actor_id: string;
     label: string;
     created_at_ms: number;
-  };
-  readonly kernel_journal_values: {
-    tool_use_id: string;
-    kind: 'script' | 'clock' | 'random';
-    count: number;
-    digest: string | null;
-    value: string | null;
-    event_id: string;
   };
 }

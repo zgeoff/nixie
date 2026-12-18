@@ -35,3 +35,15 @@ test.each([
 ] as const)('it %s the device name %p', (_outcome, sessionLabel, expected) => {
   expect(parseMessagePayload({ text: 'Hi', sessionLabel }, 'e-1')).toStrictEqual(expected);
 });
+
+test('it keeps which parts were pasted, and drops marks of another shape', () => {
+  const pasted = [{ start: 0, end: 2, source: 'pasted' }];
+
+  expect([
+    parseMessagePayload({ text: 'Hi', pasted }, 'e-1'),
+    parseMessagePayload({ text: 'Hi', pasted: 'all' }, 'e-1'),
+  ]).toStrictEqual([
+    { kind: 'present', text: 'Hi', pasted: [{ start: 0, end: 2, source: 'pasted' }] },
+    { kind: 'present', text: 'Hi' },
+  ]);
+});

@@ -245,14 +245,14 @@ test('it checks the input again when the user edits it, and leaves the question 
 test('it returns a replayed step as recorded, with no new check', async () => {
   const ctx = await setupTest();
 
-  const journal = { toolUseID: 'tool-1', operation: 'garden.dig', count: 1 };
+  const once = 'tool-1';
   const input = { effects: [], soil: 'soft' as const };
 
-  const first = await ctx.capability.act('garden.dig', input, { journal });
+  const first = await ctx.capability.act('garden.dig', input, { once });
 
   ctx.freezeGround();
 
-  const replayed = await ctx.capability.act('garden.dig', input, { journal });
+  const replayed = await ctx.capability.act('garden.dig', input, { once });
 
   expect([first.kind, replayed.kind]).toStrictEqual(['done', 'done']);
 });

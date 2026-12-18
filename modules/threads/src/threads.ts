@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { InstalledUse, Outbox, Service, Worker } from '@heynixie/kernel';
+import type { Feature, InstalledUse, Outbox, Service, Worker } from '@heynixie/kernel';
 import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
@@ -48,7 +48,17 @@ export interface ThreadsOptions {
   readonly isRecordSearchable?: true;
 }
 
-export interface ThreadsService extends Service<typeof THREADS_SERVICE> {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
+export type ThreadsOperations = ReturnType<typeof buildPauseOperations> & {
+  // Only when the record is searchable. A capability that asks for it without that can't be made.
+  readonly 'threads.read'?: ReturnType<typeof buildReadRecord>;
+};
+
+type ThreadsOwner = Feature<ThreadsScope, ThreadsOperations>;
+
+export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsOwner> {
+  readonly owner: ThreadsOwner;
+
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
 }

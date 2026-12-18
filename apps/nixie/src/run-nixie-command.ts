@@ -373,7 +373,7 @@ function openServer(
     framePages: [],
     files: null,
     previewOperation: 'conversation.read',
-    verifyPresence: null,
+    presence: null,
     clock: io.clock,
     sessionRecheckMs: SESSION_RECHECK_MS,
     printFailure: (line) => {
@@ -382,7 +382,7 @@ function openServer(
   });
 
   try {
-    const server = serveNixie({ api, ...serve });
+    const server = serveNixie({ api, readHealth: () => nixie.host.readHealth(), ...serve });
 
     io.previews.connect(api.writePreview);
 

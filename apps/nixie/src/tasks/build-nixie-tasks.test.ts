@@ -3,10 +3,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { KEY_TABLES, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/model-loop/test-utils';
 import type { RuleBody } from '@heynixie/rules';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -262,14 +267,41 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         expect([readTaskRequests().length, questions.length]).toStrictEqual([2, 1]);
       });
     },
-    restart: async (atMs: number = testHost.clock.now()) => {
+    copyStore: async () => {
+      await nixie.stop();
+
+      const opened = await openSqliteStore(join(testHost.folder, 'nixie.db'), {
+        onCommitHookError: () => {},
+      });
+
+      invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
+
+      await writeStoreCopy(opened.store, {
+        folder: join(testHost.folder, 'copy'),
+        copyID: 'copy',
+        takenAtMs: testHost.clock.now(),
+        apart: KEY_TABLES,
+      });
+
+      await opened.store.close();
+
+      await restoreStoreCopy({
+        dataPath: join(testHost.folder, 'copy', COPY_FILES.data),
+        apartPath: join(testHost.folder, 'copy', COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath: join(testHost.folder, 'restored.db'),
+      });
+    },
+    readHolds: () => readYou().act('kernel.holds', {}),
+    readRunningTasks: () => readYou().act('tasks.list', {}),
+    restart: async (atMs: number = testHost.clock.now(), storeName = 'nixie.db') => {
       await nixie.stop();
 
       testHost.advanceClock(atMs - testHost.clock.now());
 
       const started = await startNixieHost(
         {
-          dataPath: join(testHost.folder, 'nixie.db'),
+          dataPath: join(testHost.folder, storeName),
           rootKeyPath: join(testHost.folder, 'root.key'),
           zone: 'UTC',
         },
@@ -1122,6 +1154,28 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
   }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+});
+
+test('it holds a restored nixie and lists the tasks that were at work in the copy', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.holdTask();
+
+  const before = ctx.readTaskRequests().length;
+
+  await ctx.copyStore();
+  await ctx.restart(undefined, 'restored.db');
+
+  const holds = await ctx.readHolds();
+  const listed = await ctx.readRunningTasks();
+
+  expect(holds).toMatchObject({ value: [{ reason: 'kernel.restored' }] });
+
+  expect(listed).toMatchObject({
+    value: { tasks: [{ name: 'Compare kettles', state: 'running' }] },
+  });
+
+  expect(ctx.readTaskRequests()).toHaveLength(before);
 });
 
 test('it withdraws the question of a task you stop while its call waits for you', async () => {

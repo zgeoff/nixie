@@ -61,6 +61,9 @@ export interface NixieHostPlan {
 
 const POLICY_TIMEOUT_MS = 5000;
 
+// A year, as v1 kept them.
+const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
+
 // The standard distribution's host plan on a store that is open and locked, under the policy the
 // rules build. Install, start and the one-time import each start a host from it.
 export function buildNixieHostPlan(
@@ -112,6 +115,7 @@ export function buildNixieHostPlan(
         ),
       ),
       policyTimeoutMs: POLICY_TIMEOUT_MS,
+      resultsKeptMs: RESULTS_KEPT_MS,
       actors: NIXIE_ACTOR_ROLES,
       outbox: { get: () => built.assistant.outbox },
       coreSubjects: [AGENT_SUBJECTS],

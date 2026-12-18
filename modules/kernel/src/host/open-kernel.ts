@@ -5,7 +5,7 @@ import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
-import type { EventLog, KeyRing, Store } from '../core-tier/types.ts';
+import type { EventLog, KeyRing, Store, WriteTransaction } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import { writeHold } from '../holds/write-hold.ts';
 import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
@@ -14,6 +14,7 @@ import type {
   KernelContext,
   KernelOpsKit,
   KernelParts,
+  KernelWriteTx,
 } from '../kernel-parts.ts';
 import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
@@ -35,6 +36,7 @@ export interface KernelOpening {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+  readonly scrubText: (text: string) => string;
   readonly outbox: Deferred<Outbox>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly owners: ActionsEnv['owners'];
@@ -63,6 +65,18 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   // the workers that opted in.
   const log = wakes.watchLog(opening.log);
 
+  const enterWrite = (tx: WriteTransaction, actorID: string, nowMs: number): KernelWriteTx =>
+    buildKernelWriteTx(tx, {
+      owner: KERNEL_OWNER,
+      log,
+      ids: opening.ids,
+      actorID,
+      nowMs,
+      shortIDPrefixes: opening.shortIDPrefixes,
+      wire: opening.wired.wireWrite,
+      scrubText: opening.scrubText,
+    });
+
   const context: KernelContext = {
     store: opening.store,
     log,
@@ -76,19 +90,10 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
+    failing: new Map(),
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>
-        work(
-          buildKernelWriteTx(tx, {
-            owner: KERNEL_OWNER,
-            log,
-            ids: opening.ids,
-            actorID: 'kernel',
-            nowMs: opening.clock.now(),
-            shortIDPrefixes: opening.shortIDPrefixes,
-            wire: opening.wired.wireWrite,
-          }),
-        ),
+        work(enterWrite(tx, 'kernel', opening.clock.now())),
       ),
     read: (work) =>
       opening.store.withReadTransaction((tx) =>
@@ -110,61 +115,22 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     wired: opening.wired,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
     forget: (tx, request) =>
-      parts().actions.forget(
-        buildKernelWriteTx(tx, {
-          owner: KERNEL_OWNER,
-          log,
-          ids: opening.ids,
-          actorID: request.actorID,
-          nowMs: request.atMs,
-          shortIDPrefixes: opening.shortIDPrefixes,
-          wire: opening.wired.wireWrite,
-        }),
-        request,
-      ),
+      parts().actions.forget(enterWrite(tx, request.actorID, request.atMs), request),
     stopCause: (tx, request) =>
       writeStopCause(
         { context, parts, env },
-        buildKernelWriteTx(tx, {
-          owner: KERNEL_OWNER,
-          log,
-          ids: opening.ids,
-          actorID: request.actorID,
-          nowMs: request.atMs,
-          shortIDPrefixes: opening.shortIDPrefixes,
-          wire: opening.wired.wireWrite,
-        }),
+        enterWrite(tx, request.actorID, request.atMs),
         request.cause,
       ),
     withdrawQuestions: (tx, request) =>
       parts().questions.withdrawUsing(
-        buildKernelWriteTx(tx, {
-          owner: KERNEL_OWNER,
-          log,
-          ids: opening.ids,
-          actorID: request.actorID,
-          nowMs: request.atMs,
-          shortIDPrefixes: opening.shortIDPrefixes,
-          wire: opening.wired.wireWrite,
-        }),
+        enterWrite(tx, request.actorID, request.atMs),
         request.subject,
       ),
     writeHold: async (tx, request) => {
       tx.queueCommitHook(parts().sends.wake);
 
-      await writeHold(
-        context,
-        buildKernelWriteTx(tx, {
-          owner: KERNEL_OWNER,
-          log,
-          ids: opening.ids,
-          actorID: request.actorID,
-          nowMs: request.atMs,
-          shortIDPrefixes: opening.shortIDPrefixes,
-          wire: opening.wired.wireWrite,
-        }),
-        request.change,
-      );
+      await writeHold(context, enterWrite(tx, request.actorID, request.atMs), request.change);
     },
     readHolds: (tx, subjects) =>
       readHolds(
@@ -190,16 +156,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   const kit: KernelOpsKit = {
     context,
     parts,
-    enter: (tx) =>
-      buildKernelWriteTx(opening.wired.readWrite(tx.wired), {
-        owner: KERNEL_OWNER,
-        log,
-        ids: opening.ids,
-        actorID: 'kernel',
-        nowMs: tx.nowMs,
-        shortIDPrefixes: opening.shortIDPrefixes,
-        wire: opening.wired.wireWrite,
-      }),
+    enter: (tx) => enterWrite(opening.wired.readWrite(tx.wired), 'kernel', tx.nowMs),
     featureRead: (ktx, feature) =>
       buildFeatureReadTx(
         ktx.tx,

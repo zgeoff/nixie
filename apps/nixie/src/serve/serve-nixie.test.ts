@@ -21,7 +21,16 @@ function setupTest(hasWebDir = true) {
     websocket: { message: () => {} },
   };
 
-  const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });
+  const health: { read: NixieServePlan['readHealth'] } = {
+    read: () => Promise.resolve({ failing: [] }),
+  };
+
+  const server = serveNixie({
+    api,
+    port: 0,
+    readHealth: () => health.read(),
+    ...(hasWebDir ? { webDir } : {}),
+  });
 
   onTestFinished(async () => {
     await server.stop();
@@ -39,7 +48,7 @@ function setupTest(hasWebDir = true) {
     };
   };
 
-  return { server, read };
+  return { server, read, health };
 }
 
 test('it listens on loopback only', () => {
@@ -85,4 +94,31 @@ test('it answers the API alone, and says how to serve the client, when it has no
       body: 'this nixie serves no web client; set NIXIE_WEB_DIR to its build folder',
     },
   });
+});
+
+test.each([
+  ['ready', 2, 200],
+  ['degraded', 3, 200],
+])(
+  'it answers %s at /health once a worker failed %i times in a row',
+  async (status, times, code) => {
+    const ctx = setupTest();
+
+    ctx.health.read = () =>
+      Promise.resolve({ failing: [{ worker: 'mail.poll', times, sinceMs: 0, reason: 'refused' }] });
+
+    const answer = await ctx.read('/health');
+
+    expect(answer).toStrictEqual({ status: code, body: JSON.stringify({ status }), cache: null });
+  },
+);
+
+test('it answers unready with 503 at /health when the store can not be read', async () => {
+  const ctx = setupTest();
+
+  ctx.health.read = () => Promise.reject(new Error('the store is closed'));
+
+  const answer = await ctx.read('/health');
+
+  expect(answer).toStrictEqual({ status: 503, body: '{"status":"unready"}', cache: null });
 });

@@ -45,3 +45,23 @@ test.each([
     detail: row.detail,
   });
 });
+
+test.each([
+  ['a new store', 0, 0],
+  ['a store that ran the first of two', 1, 1],
+  ['a store that ran every migration', 2, 0],
+])('#readPendingCount counts what %s still has to run', async (_name, ranCount, pending) => {
+  const migrations = ['one', 'two'].map((name) => ({
+    name,
+    up: (db: Kysely<unknown>) =>
+      db.schema.createTable(`alpha_${name}`).addColumn('id', 'text').execute(),
+  }));
+
+  const store = await createTestStore([]);
+
+  await store.runMigrations([{ name: 'alpha', migrations: migrations.slice(0, ranCount) }], 1000);
+
+  const count = await store.readPendingMigrations([{ name: 'alpha', migrations }]);
+
+  expect(count).toBe(pending);
+});

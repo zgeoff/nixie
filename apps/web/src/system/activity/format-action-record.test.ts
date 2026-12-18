@@ -63,15 +63,13 @@ test.each([
   );
 });
 
-test('it marks an action from a script whose sources nixie could not trace', () => {
+test('it marks an action whose sources nixie could not trace', () => {
   const record = buildMockActionRecord({
     sources: 'untraced',
-    journal: { toolUseID: 'tool-1', operation: 'garden.water', count: 1 },
   });
 
   expect(formatActionRecord(record, 'actor-owner', new Map()).marks).toStrictEqual([
     'sources untraced',
-    'from a script',
   ]);
 });
 

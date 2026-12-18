@@ -5,9 +5,7 @@ import { buildInputDigest } from './build-input-digest.ts';
 import { isRoutine } from './is-routine.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
-import { pickJournalRefusal } from './pick-journal-refusal.ts';
 import { readActionResult } from './read-action-result.ts';
-import { readJournalReplay } from './read-journal-replay.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { runCheck } from './run-check.ts';
@@ -18,20 +16,13 @@ import { writeClaim } from './write-claim.ts';
 import { ActionStoppedError, writeNewAction } from './write-new-action.ts';
 import type { NewAction, RunOutside } from './write-new-action.ts';
 
-// One action, start to end: parse, a journal replay, the operation's own check, impact and policy before prepare, prepare
+// One action, start to end: parse, what the caller's key already did, the operation's own check, impact and policy before prepare, prepare
 // outside any transaction, then the commit. A deny or ask never prepares.
 export async function runAct(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
   const installed = deps.context.operations.get(request.operation);
 
   if (installed === undefined) {
     return { kind: 'unreachable', operation: request.operation };
-  }
-
-  const journalRefusal =
-    request.journal === null || request.isOnce ? null : pickJournalRefusal(installed);
-
-  if (journalRefusal !== null) {
-    return { kind: 'invalid', issues: [{ path: [], message: journalRefusal }] };
   }
 
   const input = parseActInput(installed.operation, request.input);
@@ -51,19 +42,15 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   }
 
   const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
-  const journal = request.journal;
+  const once = request.once;
 
-  if (journal !== null) {
+  if (once !== null) {
     const replay = await deps.context.read((ktx) =>
-      request.isOnce
-        ? readOnceReplay(deps, ktx, journal, inputDigest)
-        : readJournalReplay(deps, ktx, journal, inputDigest),
+      readOnceReplay(deps, ktx, { operation: installed.name, once }, inputDigest),
     );
 
     if (replay !== null) {
-      return request.isOnce
-        ? readLatest(deps, replay, pickWaitMs(request, installed), signal)
-        : replay;
+      return readLatest(deps, replay, pickWaitMs(request, installed), signal);
     }
   }
 
@@ -136,7 +123,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   }
 
   const claimed =
-    request.isOnce && installed.operation.prepare !== undefined
+    once !== null && installed.operation.prepare !== undefined
       ? await writeClaim(deps, action)
       : null;
 

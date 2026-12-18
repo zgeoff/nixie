@@ -321,6 +321,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 30000
+          },
+          "clientActionID": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": ["operation", "input"],
@@ -803,6 +808,105 @@
               }
             },
             "required": ["kind", "hasBegun"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STOPPED": {
+        "status": null,
+        "data": null
+      },
+      "UNAUTHORIZED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
+  "operations.challenge": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "input": {}
+        },
+        "required": ["operation", "input"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "issued"
+              },
+              "challenge": {
+                "type": "string"
+              },
+              "rpID": {
+                "type": "string"
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["kind", "challenge", "rpID", "timeoutMs"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unavailable"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "invalid"
+              },
+              "issues": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": ["string", "number"]
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["path", "message"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "issues"],
             "additionalProperties": false
           }
         ]

@@ -1,3 +1,4 @@
+import type { PastedSpan } from '@heynixie/agent';
 import type { ReadTx } from '@heynixie/kernel';
 import type { MessageRow } from '../collect-messages.ts';
 import { collectMessages } from '../collect-messages.ts';
@@ -21,6 +22,9 @@ export interface PageEntry {
 
   // the device an actor's message came from, when it had a name
   readonly sessionLabel?: string;
+
+  // the parts of an actor's message that they pasted or dropped in
+  readonly pasted?: readonly PastedSpan[];
 }
 
 interface OpenedRow {
@@ -125,8 +129,14 @@ async function openText(tx: ReadTx<ConversationScope>, row: MessageRow): Promise
 
 function toPageEntry(message: ConversationMessage, entry: OpenedRow): PageEntry {
   const shortID = entry.row.short_id;
+  const opened = entry.opened?.kind === 'present' ? entry.opened : null;
+  const sessionLabel = opened?.sessionLabel;
+  const pasted = opened?.pasted;
 
-  return entry.opened?.kind === 'present' && entry.opened.sessionLabel !== undefined
-    ? { message, shortID, sessionLabel: entry.opened.sessionLabel }
-    : { message, shortID };
+  return {
+    message,
+    shortID,
+    ...(sessionLabel === undefined ? {} : { sessionLabel }),
+    ...(pasted === undefined ? {} : { pasted }),
+  };
 }

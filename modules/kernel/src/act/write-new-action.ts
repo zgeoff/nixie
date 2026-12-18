@@ -6,7 +6,6 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED } from './constants.ts';
 import { judgeAction } from './judge-action.ts';
-import { readJournalReplay } from './read-journal-replay.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
@@ -51,27 +50,21 @@ export interface RunOutside {
   readonly actionID: ActionID;
 }
 
-// Commits a new action in one transaction under the writer: the journal key checked again, the
+// Commits a new action in one transaction under the writer: the caller's key checked again, the
 // policy asked again against the store as it now stands, then apply. Both rulings are kept.
 export function writeNewAction(
   deps: ActDeps,
   action: NewAction,
 ): Promise<ActionResult | RunOutside> {
   return withWriteSkippingWait(deps, async (ktx, marks) => {
-    const journal = action.request.journal;
-
     if (action.claimed !== null) {
       return writeAfterStart(deps, ktx, { ...action.claimed, marks }, action);
     }
 
-    if (journal !== null) {
-      const replay = action.request.isOnce
-        ? await readOnceReplay(deps, ktx, journal, action.inputDigest)
-        : await readJournalReplay(deps, ktx, journal, action.inputDigest);
+    const replay = await readEarlier(deps, ktx, action);
 
-      if (replay !== null) {
-        return replay;
-      }
+    if (replay !== null) {
+      return replay;
     }
 
     const actionID = toTagged<ActionID>(ktx.newID());
@@ -82,13 +75,26 @@ export function writeNewAction(
   });
 }
 
+// What an action under the same key already became, or null for a key that never acted or no key.
+export function readEarlier(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  action: Omit<NewAction, 'before'>,
+): Promise<ActionResult | null> {
+  const once = action.request.once;
+
+  return once === null
+    ? Promise.resolve(null)
+    : readOnceReplay(deps, ktx, { operation: action.installed.name, once }, action.inputDigest);
+}
+
 export function writeStarted(
   deps: ActDeps,
   ktx: KernelWriteTx,
   actionID: ActionID,
   action: Omit<NewAction, 'before'>,
 ): Promise<EventEnvelope> {
-  const journal = action.request.journal;
+  const once = action.request.once;
   const input = buildStoredInput(deps, action.installed, action.plain);
 
   return ktx.append({
@@ -108,10 +114,7 @@ export function writeStarted(
           }),
       inputDigest: action.inputDigest,
       askedAtMs: action.askedAtMs,
-      journal:
-        journal === null
-          ? null
-          : { toolUseID: journal.toolUseID, operation: journal.operation, count: journal.count },
+      ...(once === null ? {} : { once }),
       ...(action.routine ? { routine: true } : {}),
     },
     payload: {

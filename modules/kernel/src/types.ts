@@ -309,16 +309,27 @@ export type RetryRule =
   | { readonly kind: 'with-key'; readonly windowMs: number }
   | { readonly kind: 'repeatable' };
 
+// When the action queued the send, and when its latest attempt began, or null when none did.
+export interface SendTimes {
+  readonly queuedAtMs: number;
+  readonly startedAtMs: number | null;
+}
+
 export interface AttemptContext<S extends Scope = AnyScope> {
   // Who asked for the send, and what led to it.
   readonly action: ActionOrigin;
   readonly key: string;
   readonly attempt: number;
+  readonly times: SendTimes;
   readonly signal: AbortSignal;
 
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
   // transaction. Read before the request, never across it: a read after the attempt ends is refused.
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+
+  // Keeps a note in the feature's own tables while the attempt is out, such as that it is about to
+  // pay, so a probe after a crash can tell whether it got that far. Wait for it before you go on.
+  readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
 
   // Asks the policy about a place the attempt found, such as where a redirect leads, and records the
   // ruling. An approval of the action never covers it. Contact the place only on an allow. On a deny,
@@ -326,8 +337,11 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   readonly checkDestination: (destination: Destination) => Promise<DestinationRuling>;
 }
 
-// A probe looks only where the attempt went.
-export type ProbeContext<S extends Scope = AnyScope> = Omit<AttemptContext<S>, 'checkDestination'>;
+// A probe looks only where the attempt went, and changes nothing.
+export type ProbeContext<S extends Scope = AnyScope> = Omit<
+  AttemptContext<S>,
+  'checkDestination' | 'write'
+>;
 
 export interface DestinationRuling {
   readonly kind: 'allow' | 'ask' | 'deny';
@@ -355,6 +369,10 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
   readonly probe?: (intent: Intent, context: ProbeContext<S>) => Promise<ProbeResult<Sent>>;
   readonly retry: RetryRule;
 
+  // How long after an attempt began the service may take to show what it did, so a probe that finds
+  // nothing before then isn't believed. A minute when left out.
+  readonly settlesWithinMs?: number;
+
   // How long a caller waits for the answer before it hears that the answer comes later. Left out, a
   // caller doesn't wait unless it asks to.
   readonly waitMs?: number;
@@ -365,6 +383,7 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
     tx: WriteTx<S>,
     intent: Intent,
     outcome: FinalOutcome<Sent>,
+    times: SendTimes,
   ) => Promise<Applied<Output, Refusal> | void>;
 }
 

@@ -32,7 +32,16 @@ test("it hands the model loop a pinned block whose mark matches the loop's mark 
   );
 
   const blocks = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
+      given: [],
+      givenMarks: [],
+      cause: [],
+    },
     new AbortController().signal,
   );
 
@@ -60,7 +69,16 @@ test('it sends a pinned item once while the loop says the next request still car
   const signal = new AbortController().signal;
 
   const first = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
+      given: [],
+      givenMarks: [],
+      cause: [],
+    },
     signal,
   );
 
@@ -69,6 +87,8 @@ test('it sends a pinned item once while the loop says the next request still car
       threadID: 'thread-1',
       text: 'and again',
       epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
       given: [],
       cause: [],
       givenMarks: first.flatMap((block) => block.marks ?? []),
@@ -91,12 +111,30 @@ test('it sends every pinned item again once the loop carries none of them', asyn
   const signal = new AbortController().signal;
 
   await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
+      given: [],
+      givenMarks: [],
+      cause: [],
+    },
     signal,
   );
 
   const afterCompaction = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-2', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-2',
+      opened: null,
+      contextWindow: 1000,
+      given: [],
+      givenMarks: [],
+      cause: [],
+    },
     signal,
   );
 
@@ -119,6 +157,8 @@ test("it passes on only memory's own marks", async () => {
       threadID: 'thread-1',
       text: 'hello',
       epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
       given: [],
       cause: [],
       givenMarks: [
@@ -146,6 +186,8 @@ test('it reads no memory for a thread that has not opted in', async () => {
       threadID: 'task-thread',
       text: 'hello',
       epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
       given: [],
       givenMarks: [],
       cause: [],
@@ -170,6 +212,8 @@ test('it keeps reading memory for a thread that carries more marks than the cap,
       threadID: 'thread-1',
       text: 'hello',
       epoch: 'epoch-1',
+      opened: null,
+      contextWindow: 1000,
       given: [],
       cause: [],
       givenMarks: [...carried, `memory:${pinned.itemID}@1`],

@@ -11,7 +11,7 @@ export async function writeWorkerFailure(
       kind: 'kernel.worker-failed',
       subject: { type: 'kernel.worker', id: ktx.newID() },
       clear: { worker: failure.worker },
-      payload: { reason: failure.reason },
+      payload: { reason: ktx.scrubText(failure.reason) },
     }),
   );
 }

@@ -111,6 +111,7 @@ async function setupTest() {
     },
     wired: registry.wireWrite(tx),
     wire: registry.wireWrite,
+    scrubText: (text) => text,
   });
 
   const write = <T>(work: (ktx: KernelWriteTx) => Promise<T>) =>
@@ -132,6 +133,7 @@ async function setupTest() {
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
+      failing: new Map(),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>

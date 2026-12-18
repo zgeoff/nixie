@@ -28,6 +28,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [garden],
+    scrubText: (text) => text.replaceAll('turnip-7', '[cut]'),
     policy: (_wired, input) => {
       if (input.operation === 'garden.pair' && JSON.stringify(input.input).includes('held')) {
         return Promise.resolve({
@@ -44,14 +45,6 @@ async function setupTest() {
     ...testHost,
     pair: (code: string, timer: string) =>
       testHost.capability().act('garden.pair', { code, timer }),
-    pairFromScript: (code: string, timer: string) =>
-      testHost
-        .capability()
-        .act(
-          'garden.pair',
-          { code, timer },
-          { journal: { toolUseID: 'tool-1', operation: 'garden.pair', count: 1 } },
-        ),
     readDigest: (text: string) =>
       testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(text))),
     readPayloads: (result: ActionResult) => {
@@ -59,14 +52,8 @@ async function setupTest() {
 
       return testHost.readActionPayloads(result.actionID);
     },
-    listQuestionsFromScript: () =>
-      testHost
-        .capability()
-        .act(
-          'kernel.questions',
-          { state: 'open' },
-          { journal: { toolUseID: 'tool-2', operation: 'kernel.questions', count: 1 } },
-        ),
+    listQuestionsOnce: () =>
+      testHost.capability().act('kernel.questions', { state: 'open' }, { once: 'tool-2' }),
     listQuestions: () => testHost.capability().act('kernel.questions', { state: 'open' }),
     listQuestionsInspecting: () =>
       testHost
@@ -113,16 +100,6 @@ test('it keeps only the digest of a secret input field', async () => {
   });
 });
 
-test('it refuses a script call to an operation with secret output', async () => {
-  const ctx = await setupTest();
-  const result = await ctx.pairFromScript('4417', 'north');
-
-  expect(result).toStrictEqual({
-    kind: 'invalid',
-    issues: [{ path: [], message: 'garden.pair keeps secret output, so a script cannot call it' }],
-  });
-});
-
 test('it keeps only the kind of a kernel.questions result', async () => {
   const ctx = await setupTest();
   const result = await ctx.listQuestions();
@@ -161,12 +138,27 @@ test('it refuses to hold an operation with secret input for an answer, and raise
   });
 });
 
-test('it refuses a script call to an operation that keeps no result', async () => {
+test('it answers a repeat of an operation that keeps no result by saying so', async () => {
   const ctx = await setupTest();
-  const result = await ctx.listQuestionsFromScript();
 
-  expect(result).toStrictEqual({
-    kind: 'invalid',
-    issues: [{ path: [], message: 'kernel.questions keeps no result, so a script cannot call it' }],
+  await ctx.listQuestionsOnce();
+
+  const repeat = await ctx.listQuestionsOnce();
+
+  expect(repeat).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'nixie keeps no result of this action',
+  });
+});
+
+test('it cuts a known secret out of a result, for the caller and in the log', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.pair('4417', 'north by turnip-7');
+  const payloads = await ctx.readPayloads(result);
+
+  expect({ result, settled: JSON.stringify(payloads.settled) }).toMatchObject({
+    result: { kind: 'done', value: { timer: 'north by turnip-7' } },
+    settled: expect.not.stringContaining('turnip-7'),
   });
 });

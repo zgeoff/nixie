@@ -227,6 +227,8 @@ test('it puts a question off, tells the asker now and when it is back, across a 
     expect(ctx.readNotices()).toHaveLength(2);
   });
 
+  const shortID = waiting[0]?.shortID ?? '';
+
   expect({
     answered,
     laterUntilMs: waiting[0]?.laterUntilMs,
@@ -237,8 +239,8 @@ test('it puts a question off, tells the asker now and when it is back, across a 
     laterUntilMs: untilMs,
     expiry: { atMs: untilMs + 24 * 3_600_000, source: 'policy' },
     heard: [
-      { untilMs, isBack: false, note: 'Ask me Friday.' },
-      { untilMs, isBack: true, note: 'Ask me Friday.' },
+      { shortID, untilMs, isBack: false, note: 'Ask me Friday.' },
+      { shortID, untilMs, isBack: true, note: 'Ask me Friday.' },
     ],
   });
 });
@@ -397,6 +399,74 @@ test('it withdraws the question of a letter that came back to the user, when wha
     left: [],
     posted: [],
   });
+});
+
+test('it puts off a letter that came back to the user, and sends it once they approve', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.needsUser = true;
+
+  await ctx.helper('desk').act('post.mail', { to: 'rosa', text: 'One.', paper: 'plain' });
+  await ctx.answer({ choice: 'approve' });
+
+  const back = await waitFor(async () => {
+    const open = await ctx.readOpen();
+
+    expect(open).toHaveLength(1);
+
+    return open;
+  });
+
+  const untilMs = 1_000_000 + 3_600_000;
+
+  const answered = await ctx.answer({ choice: 'later', laterUntilMs: untilMs });
+
+  await waitFor(() => {
+    expect(ctx.readNotices()).toHaveLength(1);
+  });
+
+  ctx.readClock().advance(3_600_000);
+
+  await waitFor(() => {
+    expect(ctx.readNotices()).toHaveLength(2);
+  });
+
+  ctx.outside.needsUser = false;
+
+  await ctx.answer({ choice: 'approve' });
+
+  await waitFor(() => {
+    expect(ctx.readNotices()).toHaveLength(3);
+  });
+
+  const shortID = back[0]?.shortID ?? '';
+
+  expect({
+    answered,
+    heard: ctx.readNotices().map((notice) => ({ kind: notice.result.kind, later: notice.later })),
+    posted: ctx.posted.length,
+  }).toStrictEqual({
+    answered: { kind: 'later', untilMs },
+    heard: [
+      { kind: 'sending', later: { shortID, untilMs, isBack: false } },
+      { kind: 'sending', later: { shortID, untilMs, isBack: true } },
+      { kind: 'done', later: undefined },
+    ],
+    posted: 1,
+  });
+});
+
+test('it tells the asker once of an approved letter, when it has gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.helper('desk').act('post.mail', { to: 'rosa', text: 'One.', paper: 'plain' });
+  await ctx.answer({ choice: 'approve' });
+
+  await waitFor(() => {
+    expect(ctx.readNotices().at(-1)?.result.kind).toBe('done');
+  });
+
+  expect(ctx.readNotices()).toHaveLength(1);
 });
 
 test('it withdraws a question when the picture on its card is forgotten', async () => {

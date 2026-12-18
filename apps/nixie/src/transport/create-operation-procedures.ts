@@ -2,7 +2,6 @@
 import { renderSessionCookie } from '@heynixie/contract';
 import type { WireActionResult } from '@heynixie/contract';
 import { isRecord } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { pickServedType } from './files/pick-served-type.ts';
 import { servedFileSchema } from './files/served-file-schema.ts';
 import type { LiveHub } from './live/create-live-hub.ts';
@@ -19,7 +18,7 @@ import type {
   TransportPorts,
 } from './types.ts';
 
-// list, act, digest and download over the capability of the session that asks. Adding an operation changes none of them.
+// list, act, digest, challenge and download over the capability of the session that asks. Adding an operation changes none of them.
 export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
   return {
     list: transportImplementer.operations.list.handler((options) => {
@@ -44,6 +43,26 @@ export function createOperationProcedures(ports: TransportPorts, hub: LiveHub) {
       const caller = requireCaller(options.context.signIn, options.errors);
 
       return caller.capability.digest(options.input.operation, options.input.input);
+    }),
+
+    challenge: transportImplementer.operations.challenge.handler(async (options) => {
+      const caller = requireCaller(options.context.signIn, options.errors);
+      const request = options.input;
+      const digest = caller.capability.digest(request.operation, request.input);
+
+      if (digest.kind === 'invalid') {
+        return digest;
+      }
+
+      const issued = await ports.presence?.issue({
+        sessionID: caller.sessionID,
+        operation: request.operation,
+        inputDigest: digest.inputDigest,
+      });
+
+      return issued === undefined || issued === null
+        ? { kind: 'unavailable' as const }
+        : { kind: 'issued' as const, ...issued };
     }),
 
     download: transportImplementer.operations.download.handler(async (options) => {
@@ -91,6 +110,7 @@ interface ActRequest {
   readonly input: unknown;
   readonly presence?: { readonly evidence?: unknown } | undefined;
   readonly waitForOutcomeMs?: number | undefined;
+  readonly clientActionID?: string | undefined;
 }
 
 // Runs the action, then checks every open session again: an action can end a session, such as a
@@ -113,6 +133,11 @@ async function writeAction(
     ...(request.waitForOutcomeMs === undefined
       ? {}
       : { waitForOutcomeMs: request.waitForOutcomeMs }),
+
+    // Two sessions may pick one ID, so each key is the session's own.
+    ...(request.clientActionID === undefined
+      ? {}
+      : { once: `session/${scope.caller.sessionID}/${request.clientActionID}` }),
     ...(signal === undefined ? {} : { signal }),
   };
 
@@ -128,9 +153,17 @@ async function writeAction(
     scope.context.resHeaders?.append('set-cookie', renderSessionCookie(null));
   }
 
-  invariant(result.kind !== 'diverged', 'an act with no journal key came back diverged');
-
-  return result;
+  return result.kind === 'diverged'
+    ? {
+        kind: 'invalid',
+        issues: [
+          {
+            path: ['clientActionID'],
+            message: 'this client action ID was used for a different action',
+          },
+        ],
+      }
+    : result;
 }
 
 type PresenceRead =
@@ -140,7 +173,7 @@ type PresenceRead =
 async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceRead> {
   const ports = scope.ports;
 
-  if (act.presence === undefined || ports.verifyPresence === null) {
+  if (act.presence === undefined || ports.presence === null) {
     return { kind: 'read', value: null };
   }
 
@@ -150,7 +183,8 @@ async function readPresence(scope: ActScope, act: ActRequest): Promise<PresenceR
     return digest;
   }
 
-  const value = await ports.verifyPresence(scope.context.request, {
+  const value = await ports.presence.verify({
+    sessionID: scope.caller.sessionID,
     operation: act.operation,
     inputDigest: digest.inputDigest,
     evidence: act.presence.evidence,

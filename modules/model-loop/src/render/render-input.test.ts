@@ -140,3 +140,22 @@ test("it names the device the owner's message came from", () => {
     '<owner-message from="Robin" sent="Tue 13 Oct, 14:05, Sydney" session="phone">\nBook the dentist.\n</owner-message>',
   );
 });
+
+test('it marks the part of the owner message that they pasted', () => {
+  const ctx = setupTest();
+
+  const rendered = renderInput(
+    ctx.message,
+    {
+      kind: 'present',
+      payload: {
+        text: 'Is this right? Sow in May.',
+        from: 'owner',
+        pasted: [{ start: 15, end: 26, source: 'pasted' }],
+      },
+    },
+    ctx.frame,
+  );
+
+  expect(rendered).toMatch(/Is this right\? <pasted id="[^"]+">Sow in May\.<\/pasted id="[^"]+">/u);
+});

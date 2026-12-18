@@ -7,6 +7,7 @@ import type {
   Operation,
   OperationsOf,
   OutputOf,
+  Service,
   WiredTx,
 } from '../types.ts';
 import { defineFeature } from './define-feature.ts';
@@ -117,6 +118,29 @@ test('#feature gives the host the operations it declares, beside the kernel oper
   >();
 
   expect(Object.keys(garden.operations)).toStrictEqual(['garden.lock']);
+});
+
+test('#feature gives the host the operations a service declares, and none for one typed loosely', () => {
+  const ctx = setupTest();
+
+  const lock = ctx.kit.operation({
+    description: 'Locks the garden gate.',
+    input: z.object({ gate: z.string() }),
+    output: z.boolean(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Lock the gate.', fields: [] }),
+    apply: () => done(true),
+  });
+
+  const garden = ctx.kit.feature({ operations: { 'garden.lock': lock } });
+
+  type Locking = Service<'garden', typeof garden>;
+
+  expectTypeOf<OperationsOf<[], [Locking, Service<'shed'>]>['garden.lock']>().toEqualTypeOf<
+    typeof lock
+  >();
+
+  expectTypeOf<'shed.sweep'>().not.toExtend<keyof OperationsOf<[], [Locking, Service<'shed'>]>>();
 });
 
 interface GardenScope {

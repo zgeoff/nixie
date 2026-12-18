@@ -108,6 +108,15 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       return;
     }
 
+    const earlier = context.failing.get(failure.worker);
+
+    context.failing.set(failure.worker, {
+      worker: failure.worker,
+      times: (earlier?.times ?? 0) + 1,
+      sinceMs: earlier?.sinceMs ?? plan.clock.now(),
+      reason: plan.scrubText?.(failure.reason) ?? failure.reason,
+    });
+
     await writeWorkerFailure(context, failure).catch(() => {});
 
     parts.onWorkerFailure(failure);
@@ -118,6 +127,9 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     fence,
     wakes: parts.opened.wakes,
     onFailure: recordFailure,
+    onSuccess: (worker: string) => {
+      context.failing.delete(worker);
+    },
   };
 
   const running = { workers: startWorkerLoops([], loopsDeps) };
@@ -224,6 +236,11 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
     actors: parts.actors,
+    readHealth: async () => {
+      await context.read((ktx) => context.log.readHeadSeq(ktx.tx));
+
+      return { failing: [...context.failing.values()] };
+    },
     stop: () => {
       stopping ??= runStop();
 

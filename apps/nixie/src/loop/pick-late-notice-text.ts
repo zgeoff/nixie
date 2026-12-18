@@ -27,9 +27,6 @@ export function pickLateNoticeText(
 
   return match(notice.result)
     .returnType<LateNoticeText>()
-    .with({ kind: 'sending' }, () =>
-      text(`${call} was approved. It is still being sent. You hear how it went when it ends.`),
-    )
     .with({ kind: 'failed' }, () => text(`${call} was approved, but it failed when it ran.`))
     .with({ kind: 'invalid' }, () =>
       text(`${call} was approved, but its input was refused when it ran.`),
@@ -50,7 +47,7 @@ export function pickLateNoticeText(
         `Your call to ${operation} expired before ${words.ownerName ?? 'the owner'} decided, so it did not run.`,
       ),
     )
-    .with({ kind: 'asked' }, (asked) => pickLaterText(asked.shortID, notice.later, words))
+    .with({ kind: 'asked' }, { kind: 'sending' }, () => pickLaterText(notice.later, words))
     .with({ kind: 'stopped' }, () => WAIT)
     .with(
       { kind: 'done' },
@@ -73,20 +70,16 @@ function withNote(sentence: string, note: string | undefined): string {
 }
 
 // v1's words for a proposal the owner deferred, and for its return.
-function pickLaterText(
-  shortID: string,
-  later: LateNotice['later'],
-  words: LateNoticeWords,
-): LateNoticeText {
+function pickLaterText(later: LateNotice['later'], words: LateNoticeWords): LateNoticeText {
   if (later === undefined) {
     return WAIT;
   }
 
   return later.isBack
-    ? text(`The deferred proposal \`${shortID}\` is waiting for an answer again.`)
+    ? text(`The deferred proposal \`${later.shortID}\` is waiting for an answer again.`)
     : text(
         withNote(
-          `Deferred \`${shortID}\` until ${words.formatTime(later.untilMs)}. It is not answered yet.`,
+          `Deferred \`${later.shortID}\` until ${words.formatTime(later.untilMs)}. It is not answered yet.`,
           later.note,
         ),
       );

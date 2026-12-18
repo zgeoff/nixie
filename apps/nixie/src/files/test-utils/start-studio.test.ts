@@ -61,7 +61,7 @@ function setupTest() {
       files: studio.files.web,
       previewOperation: 'none',
       readHeadSeq: () => studio.host.readHeadSeq(),
-      verifyPresence: null,
+      presence: null,
       clock,
       sessionRecheckMs: 60_000,
       printFailure: () => {},

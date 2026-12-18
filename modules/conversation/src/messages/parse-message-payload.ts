@@ -1,5 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import type { MessageFile, OpenedText } from '../types.ts';
+import { pastedSpans } from './pasted-spans.ts';
 
 // A message's opened payload: its text, and the file it refers to when it has one. A payload of
 // another shape is damaged, never dropped.
@@ -11,7 +12,13 @@ export function parseMessagePayload(payload: JsonObject, eventID: string): Opene
   }
 
   const sessionLabel = pickSessionLabel(payload['sessionLabel']);
-  const words = { text, ...(sessionLabel === null ? {} : { sessionLabel }) };
+  const pasted = pastedSpans.safeParse(payload['pasted']);
+
+  const words = {
+    text,
+    ...(sessionLabel === null ? {} : { sessionLabel }),
+    ...(pasted.success ? { pasted: pasted.data } : {}),
+  };
 
   if (!('file' in payload)) {
     return { kind: 'present', ...words };

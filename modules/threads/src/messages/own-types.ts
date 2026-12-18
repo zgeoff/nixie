@@ -4,9 +4,13 @@ import { z } from 'zod';
 import { messageType } from './message-type.ts';
 
 const files = z.array(field.file());
+const span = z.object({ start: z.int(), end: z.int(), source: z.enum(['pasted', 'dropped']) });
 
-// Words and files, from the user, a feature or another thread.
-export const text = messageType({ value: z.object({ text: z.string(), files }) });
+// Words and files, from the user, a feature or another thread. pasted marks the parts of the user's
+// text that they pasted or dropped in, and so aren't their own words.
+export const text = messageType({
+  value: z.object({ text: z.string(), files, pasted: z.array(span).exactOptional() }),
+});
 
 const actionResult = z.custom<ActionResult>(
   (value) => typeof value === 'object' && value !== null && 'kind' in value,
@@ -16,7 +20,7 @@ const key = z.string().nullable();
 const pathPart = z.union([z.string(), z.number()]);
 const edit = z.object({ path: z.array(pathPart), value: z.json() });
 const note = z.string().exactOptional();
-const later = z.object({ untilMs: z.number(), isBack: z.boolean(), note });
+const later = z.object({ shortID: z.string(), untilMs: z.number(), isBack: z.boolean(), note });
 
 // The result of an action that came after its step moved on. key is what the step acted under, or
 // null for an action of a thread that has since ended. edits is what the user changed before approving,

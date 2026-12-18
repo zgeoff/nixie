@@ -25,7 +25,7 @@ function setupTest() {
     files: null,
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
-    verifyPresence: null,
+    presence: null,
     clock: createFakeClock({ startMs: 1000 }),
     sessionRecheckMs: 60_000,
     printFailure: () => {},

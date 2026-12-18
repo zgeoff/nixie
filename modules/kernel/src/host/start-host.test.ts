@@ -334,3 +334,43 @@ test.each([
     });
   },
 );
+
+test('#startHost runs the upgrade step before new migrations, and not on a start with none', async () => {
+  const seen: string[] = [];
+
+  const buildShed = (migrations: readonly string[]) =>
+    defineFeature<Record<string, never>>()({
+      name: 'shed',
+      subjects: {},
+      migrations: migrations.map((name) => ({
+        name,
+        up: (db) => {
+          seen.push(name);
+
+          return db.schema.createTable(`shed_${name}`).addColumn('id', 'text').execute();
+        },
+      })),
+    }).feature({ operations: {} });
+
+  const first = await startTestHost({
+    features: [buildShed(['tools'])],
+    beforeUpgrade: () => {
+      seen.push('copied');
+
+      return Promise.resolve();
+    },
+  });
+
+  const same = await first.restart([buildShed(['tools'])]);
+
+  const before = [...new Set(seen)];
+
+  seen.length = 0;
+
+  await same.restart([buildShed(['tools', 'pots'])]);
+
+  expect({ before, isCopied: seen.includes('copied') }).toStrictEqual({
+    before: ['tools'],
+    isCopied: true,
+  });
+});

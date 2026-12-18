@@ -28,7 +28,7 @@ const RESULTS: ResultKinds = {
   revoked: { kind: 'revoked', cause: subject },
   failed: { kind: 'failed', actionID, reason: 'frost' },
   stopped: { kind: 'stopped', hasBegun: false },
-  diverged: { kind: 'diverged', key: { toolUseID: 't-1', operation: 'garden.prune', count: 0 } },
+  diverged: { kind: 'diverged', operation: 'garden.prune', once: 't-1' },
 };
 
 // One result of each kind, for a test that cares only which kind it is.

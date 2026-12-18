@@ -26,9 +26,6 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     get onlyUses() {
       return bound().onlyUses;
     },
-    get journal() {
-      return bound().journal;
-    },
     actUnchecked: (name, input, options) =>
       read()?.actUnchecked(name, input, options) ??
       Promise.resolve({ kind: 'stopped', hasBegun: false }),

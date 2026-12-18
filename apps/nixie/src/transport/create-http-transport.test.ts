@@ -93,11 +93,19 @@ function setupTest() {
     files: null,
     previewOperation: 'example.write',
     readHeadSeq: you.readHeadSeq,
-    verifyPresence: (_request, check) => {
-      const verified = check.evidence === `tap-for-${check.inputDigest}`;
-      const presence = verified ? { transport: 'test', evidence: check.evidence } : null;
+    presence: {
+      issue: (asked) =>
+        Promise.resolve({
+          challenge: `tap-${asked.sessionID}-${asked.inputDigest}`,
+          rpID: 'nixie.example.org',
+          timeoutMs: 60_000,
+        }),
+      verify: (check) => {
+        const verified = check.evidence === `tap-for-${check.inputDigest}`;
+        const presence = verified ? { transport: 'test', evidence: check.evidence } : null;
 
-      return Promise.resolve(presence);
+        return Promise.resolve(presence);
+      },
     },
     clock,
     sessionRecheckMs: 60_000,
@@ -762,6 +770,24 @@ test('#operations.act passes on the presence the transport verified against the 
       presence: { transport: 'test', evidence: 'tap-for-digest-of-example.write' },
     },
   ]);
+});
+
+test('#operations.challenge issues what the user signs for one action of their session', async () => {
+  const ctx = setupTest();
+
+  const signedIn = await ctx.signIn('code-1');
+
+  const challenged = await signedIn.client.operations.challenge({
+    operation: 'example.write',
+    input: { text: 'Buy milk' },
+  });
+
+  expect(challenged).toStrictEqual({
+    kind: 'issued',
+    challenge: expect.stringMatching(/^tap-.+-digest-of-example\.write$/u),
+    rpID: 'nixie.example.org',
+    timeoutMs: 60_000,
+  });
 });
 
 test('#operations.act acts without presence when the evidence does not verify', async () => {

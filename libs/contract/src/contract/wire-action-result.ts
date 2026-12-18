@@ -31,7 +31,7 @@ const outcomeSchema = z.discriminatedUnion('kind', [
 ]);
 
 // Every way an action can end, as a value: a ruling, a question and a feature's refusal are never
-// transport errors. diverged never comes back here, because this transport passes no journal key.
+// transport errors. diverged comes back as invalid, naming the client action ID.
 export const wireActionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), actionID, value: z.unknown() }),
   z.object({
@@ -78,5 +78,16 @@ export const wireActionResult = z.discriminatedUnion('kind', [
 
 export const digestResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('parsed'), inputDigest: z.string() }),
+  z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
+]);
+
+export const challengeResult = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('issued'),
+    challenge: z.string(),
+    rpID: z.string(),
+    timeoutMs: z.int(),
+  }),
+  z.object({ kind: z.literal('unavailable') }),
   z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
 ]);

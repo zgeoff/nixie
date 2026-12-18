@@ -8,6 +8,7 @@ import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { formatRestoreNote } from './format-restore-note.ts';
 import { formatTaskState, isStoppable } from './format-task-state.ts';
 
 // The tasks the assistant started, oldest first. Their names and reports were written by the
@@ -18,6 +19,8 @@ export function TasksPage(): ReactNode {
   const include = isAll ? 'all' : 'running';
   const listed = useQuery(buildActQuery(nixie, 'tasks.list', { include }));
   const tasks = listed.data?.tasks ?? [];
+  const holds = useQuery(buildActQuery(nixie, 'kernel.holds', {}));
+  const restoreNote = formatRestoreNote(holds.data ?? []);
 
   return (
     <main className={pageStyles.page}>
@@ -32,6 +35,7 @@ export function TasksPage(): ReactNode {
         />
         Show tasks that ended
       </label>
+      {restoreNote === null ? null : <p role="status">{restoreNote}</p>}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the tasks…</p> : null}
       {listed.isError ? (
         <p role="alert">

@@ -153,6 +153,7 @@ function startKernel(
         },
         wired,
         wire: () => wired,
+        scrubText: (text) => text,
       };
 
       try {
@@ -241,6 +242,7 @@ function startKernel(
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
+    failing: new Map(),
     write,
     read,
   };

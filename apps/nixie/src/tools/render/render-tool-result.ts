@@ -31,7 +31,7 @@ export interface RenderedResult {
 export function renderToolResult(result: ActionResult, view: ResultView): RenderedResult {
   invariant(
     result.kind !== 'diverged',
-    'a regular tool use passes no journal key, so it never diverges',
+    'a tool use never gives one key two inputs, so it never diverges',
   );
 
   return match(result)

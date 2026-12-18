@@ -114,14 +114,6 @@ async function readRecordFacts(
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
     askedAtMs: row.asked_at_ms,
     state: row.state,
-    journal:
-      row.tool_use_id === null || row.journal_operation === null || row.journal_count === null
-        ? null
-        : {
-            toolUseID: row.tool_use_id,
-            operation: row.journal_operation,
-            count: row.journal_count,
-          },
     rulings: await readRulingFacts(context, ktx, actionID),
     reads: await readActionReads(ktx, actionID),
     sources: await readSettledSources(context, ktx, row.settled_event_id),

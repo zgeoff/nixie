@@ -371,6 +371,26 @@ test.each<[string, PlacesRow]>([
       credited: 1,
     },
   ],
+  [
+    'an allow rule covers a place on a list it names',
+    {
+      ruling: 'allow',
+      listed: [{ kind: 'email', in: ['@known'] }],
+      places: [{ kind: 'email', id: 'sam@school.example', lists: ['@known'] }],
+      kind: 'allow',
+      credited: 1,
+    },
+  ],
+  [
+    'an allow rule does not cover a place off the list it names',
+    {
+      ruling: 'allow',
+      listed: [{ kind: 'email', in: ['@known'] }],
+      places: [{ kind: 'email', id: 'sam@school.example', lists: ['@task'] }],
+      kind: 'ask',
+      credited: 0,
+    },
+  ],
 ])('it reads places so that %s', (_title, row) => {
   const ctx = setupTest();
 

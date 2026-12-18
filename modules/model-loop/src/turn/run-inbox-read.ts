@@ -1,6 +1,7 @@
 import type { ThreadMessage } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
+import { toPlainSpans } from '../render/render-typed-text.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -110,6 +111,7 @@ async function writeMessageTurn(
         from: message.from,
         ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
+        ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
       },
       references: [{ role: 'copies', target: message.source }],
     });

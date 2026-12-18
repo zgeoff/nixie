@@ -10,6 +10,9 @@ export const tasksModule: WebModule = {
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/tasks', component: TasksPage }),
   ],
-  watches: [{ eventKindPrefix: 'tasks.', operations: ['tasks.list'] }],
+  watches: [
+    { eventKindPrefix: 'tasks.', operations: ['tasks.list'] },
+    { eventKindPrefix: 'kernel.released', operations: ['kernel.holds'] },
+  ],
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
 };

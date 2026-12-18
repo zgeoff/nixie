@@ -3,7 +3,7 @@ import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier
 import type { HoldChange } from '../holds/write-hold.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
-import type { Actor, CauseStopped, ForgetResult, Hold, JournalKey, Presence } from '../types.ts';
+import type { Actor, CauseStopped, ForgetResult, Hold, Presence } from '../types.ts';
 
 export interface ActRequest {
   readonly actor: Actor;
@@ -13,11 +13,9 @@ export interface ActRequest {
   readonly input: unknown;
   readonly inspection: boolean;
   readonly presence: Presence | null;
-  readonly journal: JournalKey | null;
 
-  // The key names one call of a thread, not a step of a script, so it also covers work that began
-  // before a crash and operations whose result nixie keeps no copy of.
-  readonly isOnce: boolean;
+  // The caller's key for this action, or null when it gave none.
+  readonly once: string | null;
   readonly waitForOutcomeMs: number | null;
   readonly signal: AbortSignal | null;
 }

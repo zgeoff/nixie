@@ -149,6 +149,11 @@ export interface Operations {
   readonly 'conversation.post': {
     readonly input: {
       readonly text: string;
+      readonly pasted?: readonly {
+        readonly start: number;
+        readonly end: number;
+        readonly source: 'pasted' | 'dropped';
+      }[];
       readonly key?: string;
     };
     readonly output: {
@@ -505,11 +510,6 @@ export interface Operations {
             readonly id: string;
           }[];
         }[];
-        readonly journal: {
-          readonly toolUseID: string;
-          readonly operation: string;
-          readonly count: number;
-        } | null;
       }[];
       readonly nextAfterSeq: number;
       readonly nextBeforeSeq: number | null;
@@ -703,11 +703,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               };
         }
       | {
@@ -868,11 +865,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               };
         }
       | {
@@ -1134,11 +1128,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               }
             | null;
         }
@@ -1171,6 +1162,21 @@ export interface Operations {
       readonly erasedResults: number;
       readonly withdrawnQuestions: number;
       readonly abandonedSends: number;
+    };
+    readonly refusal: never;
+  };
+
+  // Lists the background work that keeps failing, such as a mailbox that can not be read, with how often, since when and why. Work that succeeds again leaves the list.
+  // effects: kernel.health
+  readonly 'kernel.health': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly failing: readonly {
+        readonly worker: string;
+        readonly times: number;
+        readonly sinceMs: number;
+        readonly reason: string;
+      }[];
     };
     readonly refusal: never;
   };
@@ -1346,6 +1352,179 @@ export interface Operations {
           };
     }[];
     readonly refusal: never;
+  };
+
+  // Reads what one past action returned, by the ID that kernel.activity lists. result is null while the action has not ended. A forgotten or expired result reads as failed, and says so. A private result reads only to whoever asked for it.
+  // effects: kernel.result
+  readonly 'kernel.result': {
+    readonly input: {
+      readonly actionID: string;
+    };
+    readonly output: {
+      readonly result:
+        | {
+            readonly kind: 'done';
+            readonly actionID: string;
+            readonly value: unknown;
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'refused';
+            readonly actionID: string;
+            readonly refusal: unknown;
+            readonly sentence?: string;
+          }
+        | {
+            readonly kind: 'denied';
+            readonly actionID: string;
+            readonly reason: {
+              readonly text: string;
+              readonly credits: readonly {
+                readonly item: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly version: number;
+              }[];
+              readonly detail?: unknown;
+            };
+          }
+        | {
+            readonly kind: 'rejected';
+            readonly actionID: string;
+            readonly byActorID: string;
+            readonly note?: string;
+          }
+        | {
+            readonly kind: 'asked';
+            readonly actionID: string;
+            readonly questionID: string;
+            readonly shortID: string;
+            readonly reason?: {
+              readonly text: string;
+              readonly credits: readonly {
+                readonly item: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly version: number;
+              }[];
+              readonly detail?: unknown;
+            };
+          }
+        | {
+            readonly kind: 'withdrawn';
+            readonly actionID: string;
+            readonly by:
+              | {
+                  readonly kind: 'stop';
+                  readonly cause: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'forget';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'asker';
+                }
+              | {
+                  readonly kind: 'changed';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                };
+          }
+        | {
+            readonly kind: 'expired';
+            readonly actionID: string;
+            readonly source: 'operation' | 'policy';
+          }
+        | {
+            readonly kind: 'sending';
+            readonly actionID: string;
+            readonly sendID: string;
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'sent';
+            readonly actionID: string;
+            readonly outcome:
+              | {
+                  readonly kind: 'done';
+                  readonly sent: unknown;
+                  readonly confirmedBy: string | null;
+                }
+              | {
+                  readonly kind: 'failed';
+                  readonly reason: string;
+                }
+              | {
+                  readonly kind: 'unknown';
+                  readonly attempts: number;
+                }
+              | {
+                  readonly kind: 'abandoned';
+                  readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                };
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'invalid';
+            readonly issues: readonly {
+              readonly path: readonly (string | number)[];
+              readonly message: string;
+              readonly code?: string;
+            }[];
+          }
+        | {
+            readonly kind: 'unreachable';
+            readonly operation: string;
+          }
+        | {
+            readonly kind: 'revoked';
+            readonly cause: {
+              readonly type: string;
+              readonly id: string;
+            };
+          }
+        | {
+            readonly kind: 'failed';
+            readonly actionID: string;
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'stopped';
+            readonly hasBegun: boolean;
+          }
+        | {
+            readonly kind: 'diverged';
+            readonly operation: string;
+            readonly once: string;
+          }
+        | null;
+    };
+    readonly refusal: {
+      readonly code: 'unknown-action';
+    };
   };
 
   // Resumes nixie after a pause or a restored backup. Name one subject, such as a thread, to let only its work go on while the rest stays paused.

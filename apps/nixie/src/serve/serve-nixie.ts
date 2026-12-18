@@ -1,4 +1,5 @@
 import { join, normalize, sep } from 'node:path';
+import type { Health } from '@heynixie/kernel';
 import { CONNECT_PATH } from '../transport/connections/create-connection-route.ts';
 import type { ConnectionData, HTTPTransport } from '../transport/types.ts';
 
@@ -7,6 +8,8 @@ export interface NixieServePlan {
 
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;
+
+  readonly readHealth: () => Promise<Health>;
 
   // 0 picks a free port.
   readonly port: number;
@@ -46,6 +49,10 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
     return plan.api.answerRequest(request);
   }
 
+  if (pathname === '/health') {
+    return answerHealth(plan);
+  }
+
   const webDir = plan.webDir;
 
   if (webDir === undefined) {
@@ -67,4 +74,20 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
   return new Response(Bun.file(join(webDir, 'index.html')), {
     headers: { 'cache-control': 'no-store' },
   });
+}
+
+const FAILS_IN_A_ROW = 3;
+
+// Says no more than whether nixie works, because anyone on this machine may ask. Work that keeps failing
+// answers 200 as degraded: a restart wouldn't mend an outside service.
+async function answerHealth(plan: NixieServePlan): Promise<Response> {
+  try {
+    const health = await plan.readHealth();
+
+    const isDegraded = health.failing.some((worker) => worker.times >= FAILS_IN_A_ROW);
+
+    return Response.json({ status: isDegraded ? 'degraded' : 'ready' });
+  } catch {
+    return Response.json({ status: 'unready' }, { status: 503 });
+  }
 }

@@ -246,7 +246,6 @@ export function skills(options: SkillsOptions) {
     }),
     catalog: skillsContext({
       conversationThreadID: options.conversationThreadID,
-      readContextWindow: options.readContextWindow,
       list: listAssistantSkills,
     }),
   };

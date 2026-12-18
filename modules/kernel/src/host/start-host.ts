@@ -17,6 +17,7 @@ import type {
   ImportedActor,
   InstalledUse,
   OperationsOf,
+  Service,
   StartMode,
   StartResult,
 } from '../types.ts';
@@ -48,6 +49,10 @@ export interface StartOptions {
   // staged import with no worker, no send and no operation that declares one.
   readonly mode?: StartMode;
 
+  // Runs before an upgrade changes a store that holds anything, such as to copy it, because nothing
+  // undoes a migration. A throw refuses the start and leaves the store as it was.
+  readonly beforeUpgrade?: () => Promise<void>;
+
   // Actors to keep with these IDs: written for a role with no row yet, refused for a role whose
   // stored ID differs.
   readonly importedActors?: readonly ImportedActor[];
@@ -60,17 +65,23 @@ type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 // Checks every feature, migrates, checks the installation and its actors, opens the event log under
 // its key, rebuilds what is stale, then binds each feature's ports and starts its workers. A
 // refusal closes the store and changes nothing past the step that refused.
-export async function startHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+export async function startHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: StartOptions = {},
-): Promise<StartResult<OperationsOf<Features>>> {
+): Promise<StartResult<OperationsOf<Features, Services>>> {
   const started = await startKernelHost(plan, { ...options, workers: 'running' });
 
   return started.result;
 }
 
-export interface KernelHostStart<Features extends readonly AnyFeature[]> {
-  readonly result: StartResult<OperationsOf<Features>>;
+export interface KernelHostStart<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly [],
+> {
+  readonly result: StartResult<OperationsOf<Features, Services>>;
 
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
@@ -82,10 +93,13 @@ export interface KernelStartOptions extends StartOptions {
   readonly workers: 'running' | 'manual';
 }
 
-export async function startKernelHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+export async function startKernelHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: KernelStartOptions,
-): Promise<KernelHostStart<Features>> {
+): Promise<KernelHostStart<Features, Services>> {
   const mode = options.mode ?? 'start';
   const services = collectServices(plan.services ?? [], plan.features);
 
@@ -107,7 +121,10 @@ export async function startKernelHost<const Features extends readonly AnyFeature
     bind: () => {},
   };
 
-  const refusal = await openStoreClosingOnThrow(installed, {
+  const points =
+    options.beforeUpgrade === undefined ? {} : { beforeUpgrade: options.beforeUpgrade };
+
+  const refusal = await openStoreClosingOnThrow(installed, points, {
     step: mode,
     declared: plan.actors,
     imported: options.importedActors ?? [],
@@ -138,10 +155,11 @@ export async function startKernelHost<const Features extends readonly AnyFeature
 
 async function openStoreClosingOnThrow(
   plan: HostPlan<readonly AnyFeature[]>,
-  request: Parameters<typeof openStore>[1],
+  points: OpenPoints,
+  request: InstallationRequest,
 ): ReturnType<typeof openStore> {
   try {
-    return await openStore(plan, request);
+    return await openStore(plan, points, request);
   } catch (error) {
     await plan.store.close().catch(() => {});
 
@@ -157,18 +175,24 @@ interface StartCleanup {
 
 // Opens the kernel, binds each kit and the plan, runs the start sweeps, then starts the workers, so
 // no feature hook runs before bind.
-interface StartServices<Features extends readonly AnyFeature[]> {
-  readonly bind: HostPlan<Features>['bind'];
+interface StartServices<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[],
+> {
+  readonly bind: HostPlan<Features, Services>['bind'];
   readonly cleanup: StartCleanup;
   readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
 }
 
-async function runStart<const Features extends readonly AnyFeature[]>(
+async function runStart<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[],
+>(
   plan: HostPlan<readonly AnyFeature[]>,
   options: KernelStartOptions,
   refusal: OpenedStore,
-  services: StartServices<Features>,
-): Promise<KernelHostStart<Features>> {
+  services: StartServices<Features, Services>,
+): Promise<KernelHostStart<Features, Services>> {
   const cleanup = services.cleanup;
   const uses = services.uses;
   const conversion = options.mode === 'conversion';
@@ -192,6 +216,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     ids: plan.ids,
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
+    scrubText: plan.scrubText ?? ((text) => text),
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
     owners: refusal.owners,
@@ -220,7 +245,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
   releases.push(...bindUses(plan.features, bindingDeps));
 
   // Each service starts once, after every use is bound and before any worker runs.
-  const host: { created: CreatedHost<OperationsOf<Features>> | null } = { created: null };
+  const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
 
   const running = (plan.services ?? []).map((service) => ({
     name: service.key,
@@ -242,7 +267,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     }),
   }));
 
-  const created = createHost<OperationsOf<Features>>({
+  const created = createHost<OperationsOf<Features, Services>>({
     plan,
     opened,
     releases,
@@ -302,6 +327,7 @@ interface OpenedStore extends LoggedStore {
 
 async function openStore(
   plan: HostPlan<readonly AnyFeature[]>,
+  points: OpenPoints,
   request: InstallationRequest,
 ): Promise<OpenedStore | Refusal> {
   if (typeof plan.policy !== 'function') {
@@ -320,7 +346,7 @@ async function openStore(
     return { kind: 'refused', reason: 'core-subjects', detail: coreIssue };
   }
 
-  const logged = await openLoggedStore(plan, request, {});
+  const logged = await openLoggedStore(plan, request, points);
 
   if (logged.kind === 'refused') {
     return logged;
@@ -344,6 +370,9 @@ export interface LoggedStore {
 }
 
 export interface OpenPoints {
+  // Runs on a store with migrations to run, before any of them.
+  readonly beforeUpgrade?: () => Promise<void>;
+
   // Test-only: runs after the migrations commit and before the installation's transaction.
   readonly afterMigrations?: () => Promise<void>;
 }
@@ -356,11 +385,13 @@ export async function openLoggedStore(
   points: OpenPoints,
 ): Promise<LoggedStore | Refusal> {
   const owners = buildFeatureOwners(plan.features);
+  const schemas = listOwnerSchemas(plan.features);
 
-  const migrated = await plan.store.runMigrations(
-    listOwnerSchemas(plan.features),
-    plan.clock.now(),
-  );
+  if (points.beforeUpgrade !== undefined && (await plan.store.readPendingMigrations(schemas)) > 0) {
+    await points.beforeUpgrade();
+  }
+
+  const migrated = await plan.store.runMigrations(schemas, plan.clock.now());
 
   if (migrated.kind === 'refused') {
     return {

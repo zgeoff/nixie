@@ -1,6 +1,7 @@
 import type { ThreadMessage } from '@heynixie/agent';
 import type { JsonObject } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
+import { toPlainSpans } from '../render/render-typed-text.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import type { RenewalReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -85,6 +86,9 @@ function toHistoryItem(message: ThreadMessage, newID: () => string): JsonObject 
     text: message.text ?? '',
     ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...(message.sessionLabel === undefined ? {} : { sessionLabel: message.sessionLabel }),
+    ...(message.pasted === undefined
+      ? {}
+      : { pasted: toPlainSpans(message.pasted), spanID: toBlockID(newID()) }),
     ...pickMessageTags(message),
     ...(message.from === 'sender' ? { blockID: toBlockID(newID()) } : {}),
   };

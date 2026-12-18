@@ -9,6 +9,7 @@ import type {
   Answer,
   AnswerResult,
   ForgetResult,
+  Health,
   Question,
   QuestionID,
   QuestionsFilter,
@@ -54,7 +55,6 @@ const outcome = z.discriminatedUnion('kind', [
 ]);
 
 const optionalReason = rulingReason.exactOptional();
-const journalKey = z.object({ toolUseID: z.string(), operation: z.string(), count: z.number() });
 
 const actionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, isPrivate }),
@@ -99,7 +99,7 @@ const actionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),
   z.object({ kind: z.literal('failed'), actionID, reason: z.string() }),
   z.object({ kind: z.literal('stopped'), hasBegun: z.boolean() }),
-  z.object({ kind: z.literal('diverged'), key: journalKey }),
+  z.object({ kind: z.literal('diverged'), operation: z.string(), once: z.string() }),
 ]) satisfies z.ZodType<ActionResult>;
 
 const editKind = z.enum(['text', 'time', 'list']);
@@ -233,7 +233,6 @@ const actionRecord = z.object({
   sources: z.union([subjectRefs, z.literal('untraced')]),
   result: resultKind,
   sends: z.array(recordSend),
-  journal: journalKey.nullable(),
 }) satisfies z.ZodType<ActionRecord>;
 
 const edit = z.object({ path, value: z.json() });
@@ -242,6 +241,13 @@ const limit = z.int().min(1).max(200).exactOptional();
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
+
+const failingWorker = z.object({
+  worker: z.string(),
+  times: z.int(),
+  sinceMs: atMs,
+  reason: z.string(),
+});
 
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
@@ -275,6 +281,7 @@ export const KERNEL_OP_SCHEMAS = {
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
   actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
+  health: z.object({ failing: z.array(failingWorker) }) satisfies z.ZodType<Health>,
   activityRequest: z
     .strictObject({
       afterSeq: cursor,
@@ -297,6 +304,9 @@ export const KERNEL_OP_SCHEMAS = {
     nextBeforeSeq: z.int().min(0).nullable(),
     hasMore: z.boolean(),
   }) satisfies z.ZodType<ActivityPage>,
+  resultRequest: z.strictObject({ actionID }),
+  resultRead: z.object({ result: actionResult.nullable() }),
+  resultRefusal: z.object({ code: z.literal('unknown-action') }),
   forgetRequest: z.strictObject({ subject: subjectRef }) satisfies z.ZodType<ForgetRequest>,
   forgetResult: z.object({
     erasedEvents: z.int(),

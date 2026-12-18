@@ -17,6 +17,7 @@ import type {
 } from './core-tier/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
+import type { PutOff } from './questions/read-later.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -37,6 +38,7 @@ import type {
   Destination,
   Edit,
   Effect,
+  FailingWorker,
   ForgetResult,
   Hold,
   IDSource,
@@ -78,6 +80,9 @@ export interface KernelWriteTx {
 
   // Wires a savepoint's handle, so a port called inside the savepoint writes through it.
   readonly wire: (tx: WriteTransaction) => WiredTx;
+
+  // Cuts every secret value this host knows out of what came back, before anyone reads or keeps it.
+  readonly scrubText: (text: string) => string;
 }
 
 export interface KernelReadTx {
@@ -199,6 +204,9 @@ export interface KernelContext {
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
+
+  // The workers whose last round failed, by name. Only this process runs them, so memory is enough.
+  readonly failing: Map<string, FailingWorker>;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
 }
@@ -211,7 +219,7 @@ export type KernelParts = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// act/ (kernel lead): the action path, the record, the journal, policy calls.
+// act/ (kernel lead): the action path, the record, keyed actions, policy calls.
 export interface ActionView {
   readonly id: ActionID;
   readonly shortID: string;
@@ -388,10 +396,7 @@ export interface Questions {
   ) => Promise<'withdrawn' | 'closed' | 'not-yours'>;
 
   // When and why the user put the action's open question off, or null.
-  readonly readLater: (
-    ktx: KernelReadTx,
-    actionID: ActionID,
-  ) => Promise<{ readonly untilMs: number; readonly note?: string } | null>;
+  readonly readLater: (ktx: KernelReadTx, actionID: ActionID) => Promise<PutOff | null>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
 

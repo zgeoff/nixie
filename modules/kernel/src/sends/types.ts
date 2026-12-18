@@ -19,6 +19,7 @@ export interface SendsTables {
     action_id: string;
     operation: string;
     state: SendState;
+    queued_at_ms: number;
     attempts: number;
     refused_count: number;
     unknown_streak: number;

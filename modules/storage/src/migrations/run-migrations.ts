@@ -20,6 +20,43 @@ interface LedgerTables {
   readonly storage_revisions: LedgerRow & { readonly applied_at_ms: number };
 }
 
+// How many migrations a store that already ran some has still to run. A new store has none to lose by.
+// A refusal reads as none, because running them names it.
+export async function readPendingCount(
+  db: Kysely<unknown>,
+  owners: readonly OwnerSchema[],
+): Promise<number> {
+  const declared = await readDeclaredOwners(owners);
+
+  if (declared.kind === 'refused') {
+    return 0;
+  }
+
+  return db.transaction().execute(async (transaction) => {
+    const ledgers = await sql`
+      select name from sqlite_schema where name = 'storage_revisions'`.execute(transaction);
+
+    if (ledgers.rows.length === 0) {
+      return 0;
+    }
+
+    const ledger = await toTypedTables<LedgerTables>(transaction)
+      .selectFrom('storage_revisions')
+      .select(['owner', 'position', 'name', 'checksum'])
+      .execute();
+
+    const catalog = await readCatalog(transaction);
+
+    const plan = pickMigrationSteps(
+      ledger,
+      declared.owners,
+      catalog.map((entry) => entry.name),
+    );
+
+    return plan.kind === 'refused' || ledger.length === 0 ? 0 : plan.steps.length;
+  });
+}
+
 // Runs every owner's pending migrations as one transaction. Foreign keys are off around it, so a
 // table rebuild's drop can't cascade, and a foreign key check runs before the commit.
 export async function runMigrations(

@@ -52,12 +52,14 @@ export interface ServiceContext {
   readonly capability: GrantCapability;
 }
 
-export interface Service<Key extends string = string> {
+// Owner types the operations a service declares of its own, so a host offers them as it does a
+// feature's.
+export interface Service<Key extends string = string, Owner extends AnyFeature = AnyFeature> {
   readonly key: Key;
 
   // The service's own tables, events, projections and workers, built with defineFeature under the
   // service's key, with any operations of its own. The kernel installs it as an owner, as it does a feature.
-  readonly owner?: AnyFeature;
+  readonly owner?: Owner;
 
   // Why the service refuses these uses, or null. Runs before anything migrates.
   readonly check?: (uses: readonly InstalledUse[]) => string | null;

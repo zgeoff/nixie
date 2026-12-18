@@ -198,13 +198,13 @@ interface KillPoint {
 test('it replays a send that committed before nixie was killed as the same action at its current state, sending nothing new', async () => {
   const ctx = setupTest();
   const retry = { kind: 'with-key', windowMs: 3_600_000 } as const;
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'use-1/0';
 
   const replay = {
     kind: 'act',
     operation: 'post.deliver',
     input: { text: 'north' },
-    journal,
+    once,
   } as const;
 
   ctx.holdRequest(0);
@@ -241,10 +241,10 @@ test('it replays a send that committed before nixie was killed as the same actio
 
 test('it replays a held call the owner approved before nixie was killed as its approved result, asking nothing new', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.held', count: 0 };
+  const once = 'use-1/0';
 
   const asked = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
@@ -260,7 +260,7 @@ test('it replays a held call the owner approved before nixie was killed as its a
   );
 
   const replayed = await ctx.runNixie(2000, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   expect({
@@ -276,20 +276,20 @@ test('it replays a held call the owner approved before nixie was killed as its a
 
 test('it replays a send whose attempt a kill cut with an unknown outcome, never done', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'use-1/0';
 
   ctx.holdRequest(0);
 
   const killed = await ctx.killNixieAfter(
     0,
     { kind: 'never' },
-    [{ kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal }],
+    [{ kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once }],
     { results: 1, requests: 1 },
   );
 
   const replayed = await ctx.runNixie(0, { kind: 'never' }, [
     { kind: 'settle' },
-    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once },
   ]);
 
   const actionID = z.string().parse(killed.results[0]?.actionID);
@@ -311,16 +311,16 @@ test('it replays a send whose attempt a kill cut with an unknown outcome, never 
   });
 });
 
-test('it answers still running for a replay while its journalled approval runs, and the settled result after a kill and restart', async () => {
+test('it answers that it has begun for a repeat while an approval runs, and the settled result after a kill and restart', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'kernel.answer', count: 0 };
+  const once = 'use-1/0';
 
   const asked = await ctx.runNixie(0, { kind: 'never' }, [
     { kind: 'act', operation: 'post.held', input: { text: 'hang' } },
   ]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
-  const answer = { kind: 'answer', questionID, choice: 'approve', journal } as const;
+  const answer = { kind: 'answer', questionID, choice: 'approve', once } as const;
 
   const running = await ctx.killNixieAfter(
     1000,
@@ -331,24 +331,16 @@ test('it answers still running for a replay while its journalled approval runs, 
 
   const replayed = await ctx.runNixie(2000, { kind: 'never' }, [{ kind: 'settle' }, answer]);
 
-  const actionID = z.string().parse(running.results[0]?.actionID);
-
   expect({
     running: running.results,
     replayed: replayed.results,
     questions: replayed.rows[0]?.questions.map((question) => question.state),
   }).toStrictEqual({
-    running: [
-      {
-        kind: 'failed',
-        actionID,
-        reason: 'the call this step made is still running; run the script again once it ends',
-      },
-    ],
+    running: [{ kind: 'stopped', hasBegun: true }],
     replayed: [
       {
         kind: 'failed',
-        actionID,
+        actionID: expect.any(String),
         reason:
           'The host stopped before this answer was recorded. The question shows what happened.',
       },

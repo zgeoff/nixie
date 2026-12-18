@@ -17,7 +17,7 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: '8',
+  version: '9',
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -27,7 +27,17 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
     await db.deleteFrom('kernel_actions').execute();
   },
   apply: (db, event) => writeActionEvent(db, event),
-  forget: (db, envelope) => writeActionEvent(db, envelope),
+  forget: async (db, envelope) => {
+    await writeActionEvent(db, envelope);
+
+    if (envelope.kind === ACTION_SETTLED) {
+      await db
+        .updateTable('kernel_actions')
+        .set({ keeps_result: 0 })
+        .where('settled_event_id', '=', envelope.eventID)
+        .execute();
+    }
+  },
 };
 
 async function writeActionEvent(
@@ -48,9 +58,7 @@ async function writeActionEvent(
         input_digest: clear.inputDigest,
         asked_at_ms: clear.askedAtMs,
         state: 'preparing',
-        tool_use_id: clear.journal?.toolUseID ?? null,
-        journal_operation: clear.journal?.operation ?? null,
-        journal_count: clear.journal?.count ?? null,
+        once_key: clear.once ?? null,
         started_event_id: event.eventID,
         settled_event_id: null,
         settled_at_ms: null,
@@ -59,6 +67,7 @@ async function writeActionEvent(
         input_event_id: null,
         described_event_id: null,
         is_account_private: 0,
+        keeps_result: 0,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
       .execute();
@@ -135,6 +144,7 @@ async function writeActionEvent(
       settled_at_ms: event.atMs,
       settled_seq: event.seq,
       routine: clear.routine === true ? 1 : 0,
+      keeps_result: clear.routine === true ? 0 : 1,
     })
     .where('action_id', '=', event.subject.id)
     .execute();

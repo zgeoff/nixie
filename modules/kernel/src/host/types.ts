@@ -114,7 +114,7 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   // The host stopped the action before it committed. hasBegun is true once prepare had started,
   // so work it did outside the store may have run; false means nothing of the action ran.
   | { readonly kind: 'stopped'; readonly hasBegun: boolean }
-  | { readonly kind: 'diverged'; readonly key: JournalKey };
+  | { readonly kind: 'diverged'; readonly operation: string; readonly once: string };
 
 export type ResultOf<O> = ActionResult<OutputOf<O>, RefusalOf<O>, SentOf<O>>;
 
@@ -156,16 +156,36 @@ export type KernelOperations = {
   >;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
+  readonly 'kernel.result': Operation<
+    KernelScope,
+    { readonly actionID: ActionID },
+    { readonly result: ActionResult | null },
+    { readonly code: 'unknown-action' }
+  >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
   readonly 'kernel.pause': Operation<KernelScope, Readonly<Record<string, never>>, null>;
   readonly 'kernel.resume': Operation<KernelScope, { readonly only?: SubjectRef }, null>;
   readonly 'kernel.holds': Operation<KernelScope, Readonly<Record<string, never>>, readonly Hold[]>;
+  readonly 'kernel.health': Operation<KernelScope, Readonly<Record<string, never>>, Health>;
   readonly 'kernel.actors': Operation<
     KernelScope,
     Readonly<Record<string, never>>,
     readonly InstalledActor[]
   >;
 };
+
+// Background work that failed on its last rounds, with the latest reason. A round that succeeds takes it
+// off the list.
+export interface FailingWorker {
+  readonly worker: string;
+  readonly times: number;
+  readonly sinceMs: number;
+  readonly reason: string;
+}
+
+export interface Health {
+  readonly failing: readonly FailingWorker[];
+}
 
 export interface InstalledActor {
   readonly id: string;
@@ -235,13 +255,6 @@ export interface ActionRecord {
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
     readonly sources: readonly SubjectRef[];
   }[];
-  readonly journal: JournalKey | null;
-}
-
-export interface JournalKey {
-  readonly toolUseID: string;
-  readonly operation: string;
-  readonly count: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -249,11 +262,11 @@ export interface JournalKey {
 export interface ActOptions {
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
-  readonly journal?: JournalKey;
   readonly signal?: AbortSignal;
 
-  // Names this call for good. The same key with the same operation acts once: a repeat, after a
-  // crash included, returns what the first call became. Any operation takes it.
+  // Names this action for good, such as a thread's message or the nth use of an operation in a
+  // script. The same key with the same operation acts once: a repeat, after a crash included, returns
+  // what the first became, as it stands now.
   readonly once?: string;
 }
 
@@ -299,11 +312,6 @@ export interface UntypedCapability {
     cause: readonly SubjectRef[],
     onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
-  readonly journal: {
-    readonly script: (toolUseID: string, script: string) => Promise<'new' | 'same' | 'changed'>;
-    readonly clock: (toolUseID: string, count: number) => Promise<number>;
-    readonly random: (toolUseID: string, count: number, bytes: number) => Promise<Uint8Array>;
-  };
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
 
@@ -345,7 +353,12 @@ export interface LateNotice {
   readonly edits?: readonly Edit[];
 
   // The user put the question off. isBack says that the time came, and it waits for an answer again.
-  readonly later?: { readonly untilMs: number; readonly isBack: boolean; readonly note?: string };
+  readonly later?: {
+    readonly shortID: string;
+    readonly untilMs: number;
+    readonly isBack: boolean;
+    readonly note?: string;
+  };
 }
 
 export type OutboxReceipt =
@@ -361,16 +374,29 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   ? I
   : never;
 
-export type OperationsOf<Features extends readonly AnyFeature[]> = UnionToIntersection<
-  Features[number]['operations']
-> &
+export type OperationsOf<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly [],
+> = UnionToIntersection<Features[number]['operations']> &
+  UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
+
+// What a service's owner declares. A service typed loosely names none, so it can't make every name fit.
+type OwnOperationsOf<One> =
+  One extends Service<string, infer Owner>
+    ? string extends keyof Owner['operations']
+      ? never
+      : Owner['operations']
+    : never;
 
 export interface Deferred<T> {
   readonly get: () => T;
 }
 
-export interface HostPlan<Features extends readonly AnyFeature[]> {
+export interface HostPlan<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly Service[],
+> {
   readonly store: Store;
   readonly keyRing: KeyRing;
   readonly clock: Clock;
@@ -378,9 +404,17 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   readonly features: Features;
 
   // The services this distribution turns on. A feature's use of a service left out refuses start.
-  readonly services?: readonly Service[];
+  readonly services?: Services;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // How long the log keeps what each action returned. After it, the action's record stays and its
+  // result reads as forgotten. Left out, results stay until the user forgets them.
+  readonly resultsKeptMs?: number;
+
+  // Cuts every secret value the host knows out of each result, before a caller reads it or the log
+  // keeps it. Left out, nothing is cut. An operation's declared secret output still reaches its caller.
+  readonly scrubText?: (text: string) => string;
 
   // The roles this distribution acts as. The installation keeps one stable actor ID for each.
   readonly actors: readonly ActorRole[];
@@ -389,7 +423,7 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   // The subject types of core-tier packages, such as the agent's thread, each declared by its own
   // package. A feature's types come from the feature, so they never appear here.
   readonly coreSubjects: readonly CoreSubjects[];
-  readonly bind: (host: Host<OperationsOf<Features>>) => void;
+  readonly bind: (host: Host<OperationsOf<Features, Services>>) => void;
 }
 
 // A core-tier package's subject types, such as namespace agent with subjects ['thread'] for
@@ -463,6 +497,9 @@ export interface Host<Ops extends OperationMap> {
   // such as a step's model role, open no action and can't write. The store has one connection, so
   // a read still waits for a write in progress.
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+
+  // What the server's health route reads. It opens the store, so a store that can't be read rejects.
+  readonly readHealth: () => Promise<Health>;
 
   // Returns within twice the stop timeout. When a transaction still holds the store by then, the
   // store closes once it ends, and the next stop resolves with that close's report.
