@@ -10,6 +10,9 @@ interface ScreenTables {
 interface ScreenOptions {
   // The session an action came from. The distribution passes it, so this feature names no sign-in.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
+
+  // Runs while a tap prepares, so a test can change the world before the tap commits.
+  readonly beforeTap: () => Promise<void>;
 }
 
 const WRITES: Impact = {
@@ -22,6 +25,7 @@ const WRITES: Impact = {
 const viewOutput = z.object({ sessionID: z.string(), text: z.string() });
 const viewInput = z.object({ width: z.int() });
 const tapInput = z.object({ button: z.string() });
+const errorInput = z.object({ message: z.string() });
 const tapOutput = z.object({ tapID: meaning.id('screens.tap'), sessionID: z.string() });
 const listOutput = z.object({ screens: z.array(z.string()) });
 const openedPayload = z.object({ width: z.int(), text: z.string() });
@@ -183,6 +187,7 @@ export function createScreensFeature(options: ScreenOptions) {
           refusal: noScreen,
           impact: () => WRITES,
           describe: () => ({ sentence: 'Tap a screen', fields: [] }),
+          prepare: () => options.beforeTap(),
           apply: async (tx, input) => {
             const sessionID = options.pickSessionID(tx.action.cause);
 
@@ -200,6 +205,22 @@ export function createScreensFeature(options: ScreenOptions) {
 
             return done({ tapID: tap.id, sessionID: `${screen.session_id}:${input.button}` });
           },
+        }),
+        'screens.report-error': kit.operation({
+          description: 'Reports that a page failed on the screen of the session that asks.',
+          input: errorInput,
+          output: z.null(),
+          impact: () => WRITES,
+          describe: () => ({ sentence: 'Report a page error', fields: [] }),
+          apply: () => done(null),
+        }),
+        'screens.reset': kit.operation({
+          description: 'Clears every screen for good.',
+          input: z.object({}),
+          output: z.null(),
+          impact: () => ({ ...WRITES, undoable: false }),
+          describe: () => ({ sentence: 'Clear every screen', fields: [] }),
+          apply: () => done(null),
         }),
         'screens.list': kit.operation({
           description: 'Lists every screen.',

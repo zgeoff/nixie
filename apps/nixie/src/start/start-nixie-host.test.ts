@@ -221,6 +221,37 @@ test('it checks a signed-in session as live and leaves the check out of your act
   });
 });
 
+test('it records the device each message you send came from in activity', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+  const issued = await nixie.hostCodes.act('devices.issue-operator-code', {});
+
+  invariant(issued.kind === 'done' && issued.value.kind === 'issued', 'no code');
+
+  const enrolled = await nixie.sessions.enrol({
+    clientActionID: 'd4e5f607-1829-4b3a-8c4d-5e6f70819203',
+    code: issued.value.code,
+    deviceName: 'kitchen tablet',
+  });
+
+  invariant(enrolled.kind === 'enrolled', 'the browser did not enrol');
+
+  const checked = await nixie.sessions.check(enrolled.token);
+
+  invariant(checked.kind === 'live', 'the session is not live');
+
+  await checked.capability.actUnchecked('conversation.post', { text: 'Water the ferns.' });
+
+  const activity = await nixie.you.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', 'activity did not answer');
+
+  const posted = activity.value.records.find((record) => record.operation === 'conversation.post');
+
+  expect(posted?.cause).toStrictEqual([{ type: 'devices.session', id: enrolled.sessionID }]);
+});
+
 test.each(['allow', 'ask', 'deny'] as const)(
   'it keeps a session live and issues host codes after you save a rule that says %s and names only an absent effect',
   async (ruling) => {

@@ -266,10 +266,12 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.
+  // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out, unless you name it with sessionID, which lists that one alone.
   // effects: devices.list
   readonly 'devices.list': {
-    readonly input: Readonly<Record<string, never>>;
+    readonly input: {
+      readonly sessionID?: string;
+    };
     readonly output: readonly {
       readonly sessionID: string;
       readonly deviceName: string | null;

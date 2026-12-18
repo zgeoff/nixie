@@ -25,6 +25,10 @@ const signOutInput = buildStrictInput({
   sessionID: buildTextField(200, 'set sessionID to the session that signs out'),
 });
 
+const listInput = buildStrictInput({
+  sessionID: buildTextField(200, 'set sessionID to a session that an action came from').optional(),
+});
+
 const noInput = buildStrictInput({});
 
 export const deviceInputs = {
@@ -32,5 +36,6 @@ export const deviceInputs = {
   checkToken: checkTokenInput,
   revoke: revokeInput,
   signOut: signOutInput,
+  list: listInput,
   none: noInput,
 };

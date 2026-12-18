@@ -8,35 +8,81 @@ import {
 import type { ContractClient } from '@heynixie/contract';
 import { devices, pickSessionID } from '@heynixie/devices';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { rules } from '@heynixie/rules';
 import { createORPCClient } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { buildNixieStarterRules } from '../../rules/build-nixie-starter-rules.ts';
 import { serveNixie } from '../../serve/serve-nixie.ts';
+import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
+import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
+import type { NixieActors } from '../../start/pick-nixie-actors.ts';
 import { createHTTPTransport } from '../create-http-transport.ts';
 import { buildSessionPort } from '../sessions/build-session-port.ts';
 import { createScreensFeature } from '../test-utils/create-screens-feature.ts';
 
 async function setupTest() {
-  const screens = createScreensFeature({ pickSessionID });
+  const tapping = { before: () => Promise.resolve() };
+  const screens = createScreensFeature({ pickSessionID, beforeTap: () => tapping.before() });
   const device = devices({ kinds: ['app', 'screen'], ended: [screens.sessionEnded] });
-  const owner = { id: 'owner', label: 'you' };
-  const wall = { id: 'screen', label: 'a screen' };
-  const signInActor = { id: 'system/sign-in', label: 'sign-in' };
+  const ruling = rules();
+  const features = [ruling.feature, device.feature, screens.feature] as const;
+  let bound: NixieActors | null = null;
+
+  const config = buildNixieConsent(
+    () => bound,
+    () => 'UTC',
+  );
+
+  const consent = ruling.policy(config);
 
   const testHost = await startTestHost({
-    features: [device.feature, screens.feature],
-    actors: [owner, wall, signInActor],
+    features,
+    policy: device.policy(consent),
+    actors: [
+      { id: 'owner', label: 'you' },
+      { id: 'assistant', label: 'the assistant' },
+      { id: 'host', label: 'the host' },
+      { id: 'sign-in', label: 'sign-in' },
+      { id: 'screen', label: 'a screen' },
+    ],
   });
 
   const host = testHost.host;
+  const actors = pickNixieActors(host.actors);
+
+  bound = actors;
+
+  ruling.bind(host, features);
+
+  const owner = actors.owner;
+  const signInActor = actors.signIn;
+
+  for (const body of buildNixieStarterRules(actors)) {
+    await host.capability(owner, ['rules.change']).act('rules.change', { kind: 'write', body });
+  }
 
   const app = host.capability(
     owner,
-    ['devices.issue-code', 'devices.list', 'devices.revoke', 'screens.list', 'screens.tap'],
+    [
+      'devices.issue-code',
+      'devices.list',
+      'devices.revoke',
+      'screens.list',
+      'screens.tap',
+      'screens.reset',
+      'kernel.activity',
+      'kernel.questions',
+    ],
     { transport: 'http', inspection: true },
   );
 
-  const screen = host.capability(wall, ['screens.view', 'screens.tap'], { transport: 'http' });
+  const screen = host.capability(
+    { id: 'screen', label: 'a screen' },
+    ['screens.view', 'screens.tap', 'screens.report-error', 'screens.reset'],
+    { transport: 'http' },
+  );
+
   const clock = createFakeClock({ startMs: 1000 });
 
   const api = createHTTPTransport({
@@ -147,7 +193,18 @@ async function setupTest() {
     return { socket, state };
   };
 
-  return { screens, server, clock, device, host: testHost, signInApp, signInScreen, connect };
+  return {
+    app,
+    tapping,
+    screens,
+    server,
+    clock,
+    device,
+    host: testHost,
+    signInApp,
+    signInScreen,
+    connect,
+  };
 }
 
 test('it gives each kind of session its own operations', async () => {
@@ -166,8 +223,17 @@ test('it gives each kind of session its own operations', async () => {
     reached[1].operations.map((listing) => listing.operation),
     reached[2],
   ]).toStrictEqual([
-    ['devices.issue-code', 'devices.list', 'devices.revoke', 'screens.list', 'screens.tap'],
-    ['screens.view', 'screens.tap'],
+    [
+      'devices.issue-code',
+      'devices.list',
+      'devices.revoke',
+      'screens.list',
+      'screens.tap',
+      'screens.reset',
+      'kernel.activity',
+      'kernel.questions',
+    ],
+    ['screens.view', 'screens.tap', 'screens.report-error', 'screens.reset'],
     { kind: 'unreachable', operation: 'devices.list' },
   ]);
 });
@@ -365,22 +431,103 @@ test('it closes a connection at its next check when a revoke came from elsewhere
   });
 });
 
-test('it refuses an act that began before its session was revoked', async () => {
+test('it refuses an act whose session was revoked while it prepared', async () => {
+  const ctx = await setupTest();
+  const app = await ctx.signInApp();
+  const screen = await ctx.signInScreen('Kitchen');
+
+  await screen.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
+
+  ctx.tapping.before = async () => {
+    await app.client.operations.act({
+      operation: 'devices.revoke',
+      input: { clientActionID: 'revoke-1', sessionID: screen.sessionID },
+    });
+  };
+
+  const tapped = await screen.client.operations.act({
+    operation: 'screens.tap',
+    input: { button: 'lights' },
+  });
+
+  expect(tapped).toStrictEqual({
+    kind: 'denied',
+    actionID: expect.any(String),
+    reason: { text: 'the device that asked is signed out', credits: [] },
+  });
+});
+
+test.each([
+  ['sizes itself', 'screens.view', { width: 1024 }],
+  ['is tapped', 'screens.tap', { button: 'lights' }],
+  ['reports a page error', 'screens.report-error', { message: 'no image' }],
+])('it asks nothing under the starter rules when a screen %s', async (_name, operation, input) => {
   const ctx = await setupTest();
   const screen = await ctx.signInScreen('Kitchen');
 
-  const held = ctx.host.host
-    .capability({ id: 'screen', label: 'a screen' }, ['screens.tap'])
-    .narrowUnchecked(['screens.tap'], [{ type: 'devices.session', id: screen.sessionID }]);
+  await screen.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
 
-  await ctx.host.host
-    .capability({ id: 'owner', label: 'you' }, ['devices.revoke'])
-    .act('devices.revoke', { clientActionID: 'revoke-1', sessionID: screen.sessionID });
+  const acted = await screen.client.operations.act({ operation, input });
 
-  const result = await held.actUnchecked('screens.tap', { button: 'lights' });
+  expect(acted.kind).toBe('done');
+});
 
-  expect(result).toStrictEqual({
-    kind: 'revoked',
-    cause: { type: 'devices.session', id: screen.sessionID },
+test('it asks you before a screen does what you may do without a question', async () => {
+  const ctx = await setupTest();
+  const app = await ctx.signInApp();
+  const screen = await ctx.signInScreen('Kitchen');
+
+  const reset = { operation: 'screens.reset', input: {} };
+
+  const yours = await app.client.operations.act(reset);
+  const theirs = await screen.client.operations.act(reset);
+
+  expect([yours.kind, theirs.kind]).toStrictEqual(['done', 'asked']);
+});
+
+test('it keeps a question open when the device that raised it is revoked', async () => {
+  const ctx = await setupTest();
+  const app = await ctx.signInApp();
+  const screen = await ctx.signInScreen('Kitchen');
+
+  await screen.client.operations.act({ operation: 'screens.reset', input: {} });
+
+  await app.client.operations.act({
+    operation: 'devices.revoke',
+    input: { clientActionID: 'revoke-1', sessionID: screen.sessionID },
+  });
+
+  const questions = await app.client.operations.act({
+    operation: 'kernel.questions',
+    input: { state: 'open' },
+  });
+
+  expect(questions).toMatchObject({ kind: 'done', value: [{ operation: 'screens.reset' }] });
+});
+
+test('it lists the session each action came from in activity, and still names a revoked one', async () => {
+  const ctx = await setupTest();
+  const app = await ctx.signInApp();
+  const screen = await ctx.signInScreen('Kitchen');
+
+  await screen.client.operations.act({ operation: 'screens.view', input: { width: 800 } });
+
+  await app.client.operations.act({
+    operation: 'devices.revoke',
+    input: { clientActionID: 'revoke-1', sessionID: screen.sessionID },
+  });
+
+  const activity = await ctx.app.act('kernel.activity', {});
+
+  const viewed =
+    activity.kind === 'done'
+      ? activity.value.records.find((record) => record.operation === 'screens.view')
+      : undefined;
+
+  const named = await ctx.app.act('devices.list', { sessionID: screen.sessionID });
+
+  expect({ cause: viewed?.cause, named }).toMatchObject({
+    cause: [{ type: 'devices.session', id: screen.sessionID }],
+    named: { kind: 'done', value: [{ deviceName: 'Kitchen' }] },
   });
 });

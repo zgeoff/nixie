@@ -25,7 +25,6 @@ export function buildSignOut(kit: DeviceKit, ended: DevicesOptions['ended']) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest: null,
-        isCalledOff: false,
         ended,
       });
 

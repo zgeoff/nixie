@@ -1,4 +1,4 @@
-import type { Feature, FeatureKit, WiredPort } from '@heynixie/kernel';
+import type { Feature, FeatureKit, Policy, WiredPort } from '@heynixie/kernel';
 import type { buildCheckToken } from './operations/build-check-token.ts';
 import type { buildEnrol } from './operations/build-enrol.ts';
 import type { buildIssueCode } from './operations/build-issue-code.ts';
@@ -79,6 +79,8 @@ export interface DevicesOptions {
 }
 
 export interface Devices {
+  // The distribution's policy, with every new action of an ended session refused first.
+  readonly policy: (inner: Policy) => Policy;
   readonly feature: Feature<DeviceScope, DeviceOperations>;
 
   // Records a live session's use, at most once an hour, in the caller's transaction.

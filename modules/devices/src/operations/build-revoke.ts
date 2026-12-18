@@ -42,7 +42,6 @@ export function buildRevoke(kit: DeviceKit, ended: DevicesOptions['ended']) {
         sessionID: input.sessionID,
         revokedBy: tx.action.actor.id,
         actionDigest,
-        isCalledOff: true,
         ended,
       });
 

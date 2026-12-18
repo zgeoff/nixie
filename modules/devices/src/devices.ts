@@ -7,6 +7,7 @@ import { buildListSessions } from './operations/build-list-sessions.ts';
 import { buildRevoke } from './operations/build-revoke.ts';
 import { buildSignOut } from './operations/build-sign-out.ts';
 import { buildDeviceProjection } from './state/build-device-projection.ts';
+import { makeSessionPolicy } from './state/make-session-policy.ts';
 import { writeSessionUse } from './state/write-session-use.ts';
 import type { Devices, DevicesOptions } from './types.ts';
 
@@ -19,6 +20,7 @@ export function devices(options: DevicesOptions = ONE_KIND): Devices {
   const kit = defineDevicesKit();
 
   return {
+    policy: (inner) => makeSessionPolicy(kit, inner),
     recordUse: kit.port((tx, sessionID: string) => writeSessionUse(tx, sessionID)),
     feature: kit.feature({
       operations: {
