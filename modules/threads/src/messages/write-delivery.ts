@@ -37,7 +37,7 @@ export interface DeliveryRules {
 // new, and a thread that has ended takes nothing.
 export async function writeDelivery(
   tx: WriteTx<ThreadsScope>,
-  rules: DeliveryRules,
+  deliveryRules: DeliveryRules,
   request: DeliveryRequest,
 ): Promise<Delivered> {
   const thread = await readThreadRow(tx, request.threadID);
@@ -67,10 +67,10 @@ export async function writeDelivery(
   const exchange =
     request.exchange === undefined ? await readNextExchange(tx, delivery) : request.exchange;
 
-  const isPastLimit = exchange > rules.limit;
+  const isPastLimit = exchange > deliveryRules.limit;
   const wakes = delivery.wake !== false && !isPastLimit;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
-  const from = toFrom(request, rules.userID);
+  const from = toFrom(request, deliveryRules.userID);
 
   await tx.append({
     kind: THREAD_KINDS.delivered,
@@ -94,7 +94,7 @@ export async function writeDelivery(
   });
 
   if (delivery.wake !== false && isPastLimit) {
-    await writeLimitNotice(tx, rules, request);
+    await writeLimitNotice(tx, deliveryRules, request);
   }
 
   return { kind: 'accepted', messageID: message.id, wakes };
@@ -151,10 +151,10 @@ function toFrom(request: DeliveryRequest, userID: string): StoredFrom {
 // wakes can't start the same exchange again.
 async function writeLimitNotice(
   tx: WriteTx<ThreadsScope>,
-  rules: DeliveryRules,
+  deliveryRules: DeliveryRules,
   request: DeliveryRequest,
 ): Promise<void> {
-  const from = toFrom(request, rules.userID).id;
+  const from = toFrom(request, deliveryRules.userID).id;
 
   const acted = await tx.db
     .selectFrom('threads_messages')
@@ -163,14 +163,14 @@ async function writeLimitNotice(
     .where('state', '=', 'taken')
     .executeTakeFirst();
 
-  await writeDelivery(tx, rules, {
-    threadID: rules.tells,
+  await writeDelivery(tx, deliveryRules, {
+    threadID: deliveryRules.tells,
     sender: 'threads',
     type: 'threads.exchangeLimit',
-    exchange: rules.limit,
+    exchange: deliveryRules.limit,
     delivery: {
       key: `exchange:${from}:${request.threadID}:${String(acted?.seq ?? 0)}`,
-      value: { from, to: request.threadID, limit: rules.limit },
+      value: { from, to: request.threadID, limit: deliveryRules.limit },
       copies: [],
       wake: true,
     },

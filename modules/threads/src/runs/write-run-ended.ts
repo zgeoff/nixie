@@ -8,7 +8,7 @@ import type { ThreadState, ThreadsScope } from '../types.ts';
 // thread tells each thread that still waits for its answer.
 export async function writeRunEnded(
   tx: WriteTx<ThreadsScope>,
-  rules: DeliveryRules,
+  deliveryRules: DeliveryRules,
   threadID: string,
   leave: ThreadState,
 ): Promise<void> {
@@ -32,7 +32,7 @@ export async function writeRunEnded(
     .execute();
 
   for (const question of questions) {
-    await writeDelivery(tx, rules, {
+    await writeDelivery(tx, deliveryRules, {
       threadID: question.from_id,
       sender: 'threads',
       type: 'threads.unanswered',

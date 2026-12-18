@@ -55,9 +55,9 @@ export function wakeRules<Match>(
     readRules: async (wired) => {
       const use = read();
 
-      const rules = await use.ports.readRules(wired, use.source);
+      const live = await use.ports.readRules(wired, use.source);
 
-      return rules.map((rule) => ({
+      return live.map((rule) => ({
         ruleID: rule.ruleID,
         match: options.match.parse(rule.match),
         threadID: rule.threadID,

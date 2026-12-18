@@ -18,7 +18,7 @@ import type { WakesTables } from './types.ts';
 export function wakes(): Service<typeof WAKES_SERVICE> {
   const kit = defineFeature<WakesTables>()({
     name: WAKES_SERVICE,
-    subjects: { rule: { shortIDPrefix: 'k' } },
+    subjects: { rule: { shortIDPrefix: 'z' } },
     migrations: WAKES_MIGRATIONS,
   });
 

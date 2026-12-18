@@ -13,7 +13,7 @@ import type { DeliveryRules } from './write-delivery.ts';
 // anyone is left to hear it.
 export async function writeLateResult(
   tx: WriteTx<ThreadsScope>,
-  rules: DeliveryRules,
+  deliveryRules: DeliveryRules,
   notice: LateNotice,
 ): Promise<OutboxReceipt> {
   const actedID = notice.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;
@@ -45,7 +45,7 @@ export async function writeLateResult(
   const outcome = result.kind === 'sent' ? `:${result.outcome.kind}` : '';
   const sources = 'sources' in result ? (result.sources ?? []) : [];
 
-  await writeDelivery(tx, rules, {
+  await writeDelivery(tx, deliveryRules, {
     threadID,
     sender: 'threads',
     type: 'threads.lateResult',

@@ -55,11 +55,11 @@ export function threads(options: ThreadsOptions): ThreadsService {
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
   const steps = new Map<string, RunningStep>();
 
-  const rules = { ...options.exchange, userID: options.userID };
+  const deliveryRules = { ...options.exchange, userID: options.userID };
 
   // An ended run's step hears at once, once the end has committed.
   const ports: ThreadsPorts = {
-    deliver: kit.port((tx, request) => writeDelivery(tx, rules, request)),
+    deliver: kit.port((tx, request) => writeDelivery(tx, deliveryRules, request)),
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -78,10 +78,10 @@ export function threads(options: ThreadsOptions): ThreadsService {
     end: kit.port(async (tx, request) => {
       const thread = await readOwnThread(tx, request.feature, request.threadID);
 
-      await writeRunEnded(tx, rules, request.threadID, request.leave);
+      await writeRunEnded(tx, deliveryRules, request.threadID, request.leave);
 
       if (request.isStop && request.leave === 'open' && thread.run_id !== null) {
-        await writeDelivery(tx, rules, {
+        await writeDelivery(tx, deliveryRules, {
           threadID: request.threadID,
           sender: THREADS_SERVICE,
           type: 'threads.runStopped',
@@ -134,7 +134,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
   return {
     key: THREADS_SERVICE,
     owner,
-    outbox: kit.port((tx, notice) => writeLateResult(tx, rules, notice)),
+    outbox: kit.port((tx, notice) => writeLateResult(tx, deliveryRules, notice)),
     check: checkUses,
     start: (uses, context) => {
       const attached = uses.map((installed) => ({

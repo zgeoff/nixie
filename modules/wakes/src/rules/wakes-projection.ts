@@ -15,7 +15,7 @@ const wokeSchema = z.object({ atMs: z.int() });
 
 // The live rules. What a rule matches stays sealed in its event, because it can hold an address.
 export const WAKES_PROJECTION: Projection<WakesTables> = {
-  name: 'rules',
+  name: 'wake-rules',
   version: '1',
   kinds: Object.values(WAKE_KINDS),
   reset: async (db) => {

@@ -12,11 +12,11 @@ export interface PickedWake {
 }
 
 // One wake for each thread: at once when a rule of it is ready, and otherwise when the first one is.
-export function pickWakes(rules: readonly FittingRule[], nowMs: number): PickedWake[] {
-  const threadIDs = [...new Set(rules.map((rule) => rule.threadID))];
+export function pickWakes(fitting: readonly FittingRule[], nowMs: number): PickedWake[] {
+  const threadIDs = [...new Set(fitting.map((rule) => rule.threadID))];
 
   return threadIDs.map((threadID) => {
-    const own = rules.filter((rule) => rule.threadID === threadID);
+    const own = fitting.filter((rule) => rule.threadID === threadID);
 
     return {
       threadID,

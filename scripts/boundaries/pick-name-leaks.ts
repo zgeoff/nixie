@@ -12,6 +12,7 @@ const ignoredIdentifiers = [
   'MemoryProjection',
   'MemoryReplay',
   'timeMs',
+  'timeZone',
 ];
 
 const exceptions = [

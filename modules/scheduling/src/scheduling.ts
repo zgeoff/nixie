@@ -46,7 +46,7 @@ export function scheduling(options: SchedulingOptions) {
 
   const kit = defineFeature<SchedulingTables>()({
     name: 'scheduling',
-    subjects: { timer: { shortIDPrefix: 'w' }, repeat: { shortIDPrefix: 'v' } },
+    subjects: { timer: { shortIDPrefix: 'w' }, repeat: { shortIDPrefix: 'b' } },
     migrations: SCHEDULING_MIGRATIONS,
   });
 
