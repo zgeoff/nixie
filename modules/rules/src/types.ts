@@ -39,6 +39,7 @@ export interface RuledAction {
     readonly undoable: boolean;
     readonly widensAccess: boolean;
     readonly destinations: readonly { readonly kind: string; readonly id: string }[];
+    readonly uses?: readonly SubjectRef[] | undefined;
   };
   readonly input: unknown;
   readonly contentArgs: ReadonlySet<string> | 'all';

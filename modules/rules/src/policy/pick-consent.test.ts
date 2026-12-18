@@ -16,6 +16,7 @@ function setupTest() {
         {
           you: 'owner',
           widensAccess: 'ask',
+          alwaysAsk: [],
           widenByRule: [],
           presence: 'tap-to-widen',
           latestWordWins: true,

@@ -20,6 +20,9 @@ export interface RulesPolicyConfig {
   // ask: an action of the assistant's that widens access always becomes a question
   readonly widensAccess: 'ask' | 'by-rule';
 
+  // an action with any of these effects becomes a question, whatever an allow rule says
+  readonly alwaysAsk: readonly string[];
+
   // the operations each actor may widen access with by rule alone, past the ask above
   readonly widenByRule: readonly WidenByRule[];
 

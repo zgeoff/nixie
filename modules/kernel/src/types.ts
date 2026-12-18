@@ -61,6 +61,13 @@ export interface Impact {
   readonly undoable: boolean;
   readonly destinations: readonly Destination[];
   readonly widensAccess: boolean;
+
+  // What this one call does, out of the operation's declared effects and any the owners of the
+  // things it uses gave. Left out, the call counts as doing everything the operation declares.
+  readonly effects?: readonly Effect[];
+
+  // The things this call uses, such as one connected account, which a rule can name.
+  readonly uses?: readonly SubjectRef[];
 }
 
 export type Effect = `${string}.${string}`;
@@ -322,6 +329,13 @@ interface OperationFields<
   // The sentence a client shows the user for a refusal. The model never reads it.
   readonly describeRefusal?: DescribeRefusal<Refusal>;
   readonly check?: (input: Input) => readonly Issue[];
+
+  // Runs once, before the policy is asked. A refusal ends the action there, so nobody is asked to
+  // approve a call that can't work. Apply still refuses for what changed while a question waited.
+  readonly precheck?: (
+    input: Input,
+    tx: ReadTx<S>,
+  ) => Awaitable<{ readonly kind: 'refused'; readonly refusal: Refusal } | undefined>;
   readonly impact: (input: Input, tx: ReadTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;

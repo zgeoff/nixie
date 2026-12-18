@@ -4,8 +4,9 @@ import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { Actor, Check, Impact, Presence, Ruling, WiredRead } from '../types.ts';
+import type { Actor, Check, Effect, Impact, Presence, Ruling, WiredRead } from '../types.ts';
 import { describeError } from './describe-error.ts';
+import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
@@ -108,6 +109,17 @@ export async function judgeAction(
     };
   }
 
+  // A borrowed impact says what the other action does, not what this one does.
+  const effects: readonly Effect[] = borrowsImpact
+    ? installed.effects
+    : (impact.effects ?? installed.effects);
+
+  const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
+
+  if (effectIssue !== null) {
+    return { kind: 'failed', reason: effectIssue };
+  }
+
   if (marks?.waited === 'policy') {
     return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
   }
@@ -125,7 +137,7 @@ export async function judgeAction(
       inputDigest: request.inputDigest,
       contentArgs: installed.operation.content ?? null,
       impact,
-      effects: installed.effects,
+      effects,
       cause: request.cause,
       presence: request.presence,
       atMs,

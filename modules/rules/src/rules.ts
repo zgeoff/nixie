@@ -298,7 +298,7 @@ export function rules() {
           });
         }
 
-        const effects = readEffects(input.operation);
+        const effects = input.effects ?? readEffects(input.operation);
         const contentArgs = marked === null ? ('unmarked' as const) : new Set(marked);
 
         return done(buildAlwaysAllowRule({ ...input, effects, contentArgs }));
@@ -379,7 +379,7 @@ export function rules() {
         const action: RuledAction = {
           operation: input.action.operation,
           actorID: input.action.actorID,
-          effects: readEffects(input.action.operation),
+          effects: input.action.impact.effects ?? readEffects(input.action.operation),
           cause: input.action.cause ?? [],
           impact: input.action.impact,
           input: input.action.input,

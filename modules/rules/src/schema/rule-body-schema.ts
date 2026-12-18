@@ -71,6 +71,15 @@ const impactSchema = z
 
 const subjectSchema = z.strictObject({ type: subjectTypeSchema, id: z.string().min(1) });
 
+const usedThingSchema = z.strictObject({
+  type: subjectTypeSchema.describe('The type of thing, such as vault.group.'),
+  in: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe('The IDs of the things. Leave it out for any thing of that type.'),
+});
+
 // The fields that say which actions a rule matches. An except block holds only these.
 const matchFields = {
   effects: listOf(effectPatternSchema),
@@ -80,6 +89,9 @@ const matchFields = {
   ),
   subjects: listOf(subjectSchema).describe(
     "Exact subjects in the action's cause, such as one job. Leave it out for any.",
+  ),
+  uses: listOf(usedThingSchema).describe(
+    'Things the action uses, such as a group of saved cards. An allow rule covers an action only when it uses a thing of a listed type, and each one of that type is listed.',
   ),
   actors: listOf(z.string().min(1)),
   checks: listOf(checkSchema),

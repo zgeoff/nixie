@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@heynixie/kernel';
 import type { RuleBody, RuleCheck } from '../types.ts';
 
 export interface AlwaysAllowFacts {
@@ -10,6 +11,9 @@ export interface AlwaysAllowFacts {
   // the operation marks none, so every argument may be free text
   readonly contentArgs: ReadonlySet<string> | 'unmarked';
   readonly destinations: readonly { readonly kind: string; readonly id: string }[];
+
+  // the things this action used, which the rule then names
+  readonly uses?: readonly SubjectRef[] | undefined;
 }
 
 export type AlwaysAllowProposal =
@@ -55,6 +59,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     return { kind: 'none', reason: `the place ${unpinnable.id} can't be named exactly` };
   }
 
+  const uses = facts.uses ?? [];
   const kinds = [...new Set(facts.destinations.map((place) => place.kind))];
 
   return {
@@ -65,6 +70,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
       effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
       actors: [facts.actorID],
       ...(checks.length === 0 ? {} : { checks }),
+      ...(uses.length === 0 ? {} : { uses: uses.map((ref) => ({ type: ref.type, in: [ref.id] })) }),
       impact: {
         destinations:
           kinds.length === 0

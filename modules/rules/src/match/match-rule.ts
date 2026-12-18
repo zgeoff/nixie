@@ -57,6 +57,7 @@ function isFieldsMatch(fields: MatchFields, action: RuledAction, isCovering: boo
           fields.subjects?.some((subject) => subject.type === ref.type && subject.id === ref.id) ===
           true,
       )) &&
+    (fields.uses === undefined || isUsesMatch(fields.uses, action.impact.uses ?? [], isCovering)) &&
     (fields.actors === undefined || fields.actors.includes(action.actorID)) &&
     (fields.checks === undefined ||
       fields.checks.every((check) => isCheckMet(check, action.input, isCovering)))
@@ -111,6 +112,25 @@ function isDestinationsMatch(
     );
 
   return isCovering ? held.every((place) => isFit(place)) : held.some((place) => isFit(place));
+}
+
+// A list speaks only for the types it names, so an allow for one group of cards doesn't have to name
+// every other thing the action uses.
+function isUsesMatch(
+  listed: NonNullable<MatchFields['uses']>,
+  held: NonNullable<RuledAction['impact']['uses']>,
+  isCovering: boolean,
+): boolean {
+  const named = held.filter((ref) => listed.some((entry) => entry.type === ref.type));
+
+  const isFit = (ref: (typeof named)[number]) =>
+    listed.some(
+      (entry) => entry.type === ref.type && (entry.in === undefined || entry.in.includes(ref.id)),
+    );
+
+  return isCovering
+    ? named.length > 0 && named.every((ref) => isFit(ref))
+    : named.some((ref) => isFit(ref));
 }
 
 function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {

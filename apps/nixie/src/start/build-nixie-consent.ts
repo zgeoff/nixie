@@ -18,6 +18,7 @@ export function buildNixieConsent(
     readZone,
     isFreshTap: () => false,
     widensAccess: 'ask',
+    alwaysAsk: [],
     get widenByRule() {
       const actors = boundActors();
 

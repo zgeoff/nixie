@@ -5,7 +5,13 @@ import type { RulesPolicyConfig } from './types.ts';
 
 export type ConsentConfig = Pick<
   RulesPolicyConfig,
-  'you' | 'widensAccess' | 'widenByRule' | 'presence' | 'latestWordWins' | 'questionLimitMs'
+  | 'you'
+  | 'widensAccess'
+  | 'alwaysAsk'
+  | 'widenByRule'
+  | 'presence'
+  | 'latestWordWins'
+  | 'questionLimitMs'
 >;
 
 export interface ConsentFacts {
@@ -95,6 +101,12 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
 
   if (input.impact.widensAccess && !isByRule && input.check.kind === 'new') {
     return buildAsk(config, input.atMs, 'it widens access, so it always asks', []);
+  }
+
+  const asking = input.effects.find((effect) => config.alwaysAsk.includes(effect));
+
+  if (asking !== undefined) {
+    return buildAsk(config, input.atMs, `it does ${asking}, which always asks`, []);
   }
 
   if (ruled === null) {

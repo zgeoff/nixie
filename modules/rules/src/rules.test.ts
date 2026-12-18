@@ -99,6 +99,7 @@ async function setupTest() {
       readZone: () => 'UTC',
       isFreshTap: () => false,
       widensAccess: 'ask',
+      alwaysAsk: [],
       widenByRule: [
         {
           actorID: 'system/host',
