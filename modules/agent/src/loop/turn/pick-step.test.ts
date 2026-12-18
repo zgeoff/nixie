@@ -742,6 +742,24 @@ test('it renews again after a later clear', () => {
   });
 });
 
+test.each([
+  [
+    'goes on with a transcript younger than the kept results',
+    1_000_000,
+    { kind: 'request', turnID: 't-1', cutBy: null },
+  ],
+  [
+    'opens a transcript as old as the kept results again',
+    999_999,
+    { kind: 'renew', turnID: 't-1', reason: 'age' },
+  ],
+] as const)('#pickStep %s', (_name, resultsKeptMs, step) => {
+  const ctx = setupTest();
+  const records = ctx.build(ctx.input());
+
+  expect(pickStep(records, { ...ctx.facts, resultsKeptMs })).toStrictEqual(step);
+});
+
 test('it renews for a forget when a message the next request would send was erased', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.turnEnded('t-0'), ctx.input());

@@ -69,6 +69,10 @@ export interface StepFacts {
   // key returns what it became.
   readonly actsOnce?: boolean;
 
+  // How long nixie keeps what a tool returned. A transcript older than that opens again, since it may
+  // quote a result that expired. Left out, none does.
+  readonly resultsKeptMs?: number;
+
   // How many requests a turn may send, or null for no limit.
   readonly requestLimit: number | null;
 
@@ -318,7 +322,7 @@ function pickRequestStep(
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
-  const renewal = pickRenewalReason(records);
+  const renewal = pickRenewalReason(records, facts);
 
   if (renewal !== null) {
     return { kind: 'renew', turnID, reason: renewal };
@@ -418,12 +422,22 @@ function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | nu
 // Forget is narrow: it erases only the records that copy what was forgotten. When one of them sits
 // in the transcript the next request would send, that request renews instead, with the newest
 // summary and the thread's messages as they stand. An import asks for the same with a clear.
-function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
+function pickRenewalReason(
+  records: readonly LoopRecord[],
+  facts: Pick<StepFacts, 'resultsKeptMs' | 'nowMs'>,
+): RenewalReason | null {
   const index = records.findLastIndex(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
   );
 
   const opening = records[index];
+  const openedAtMs = (opening ?? records[0])?.atMs ?? facts.nowMs;
+
+  // Before the erased ones, since a result that expired is no forget.
+  if (facts.resultsKeptMs !== undefined && facts.nowMs - openedAtMs >= facts.resultsKeptMs) {
+    return 'age';
+  }
+
   const windowStart = opening?.kind === 'renewed' && opening.erased ? index : index + 1;
   const window = records.slice(windowStart);
   const cleared = window.findLast((record) => record.kind === 'cleared');

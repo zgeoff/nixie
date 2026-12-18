@@ -303,7 +303,9 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readSubjectState: (tx, subject) => readSubjectState(tx, subject),
 
-    readCopies: (tx, subject) => readCopies(tx, subject),
+    readCopies: (tx, subject) => readCopies(tx, subject, 'copies'),
+
+    readQuotes: (tx, subject) => readCopies(tx, subject, 'quotes'),
 
     resolveShortID: async (tx, shortID) => {
       const row = await EVENTS_OWNER.toTables(tx)

@@ -68,6 +68,7 @@ export async function runThreadWork(
       keepsRetrying: thread.keepsRetrying === true,
       newMessageID: thread.inbox === undefined ? null : findNewInput(read.records),
       actsOnce: runtime.toolsFor !== undefined,
+      ...(runtime.resultsKeptMs === undefined ? {} : { resultsKeptMs: runtime.resultsKeptMs }),
       requestLimit:
         thread.requestLimit === undefined
           ? stepRuntime.settings.maxRequestsPerTurn

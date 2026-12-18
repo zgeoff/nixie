@@ -12,11 +12,18 @@ import type {
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { CopyLimits } from '../copies/types.ts';
+import { readTranscript } from '../operations/read-transcript.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { ThreadRoundEnd } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
-import type { LoopModel, LoopOperations, WriteUpdate } from '../types.ts';
+import type {
+  LoopModel,
+  LoopOperations,
+  TranscriptEntry,
+  TranscriptInput,
+  WriteUpdate,
+} from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, Attachable } from './attach-key.ts';
 import { buildStepThread } from './build-step-thread.ts';
@@ -71,6 +78,9 @@ export interface AgentOptions<Profile> {
   // The operations a context source may run. None when left out.
   readonly contextOperations?: readonly string[];
 
+  // How long the host keeps what an action returned, as its own plan says. Left out, for good.
+  readonly resultsKeptMs?: number;
+
   // What a thread may open: files().ofThread. Left out, the model sees no file and no picture.
   readonly files?: ThreadFiles;
   readonly zone: string;
@@ -85,6 +95,9 @@ type AgentOwner = ReturnType<typeof buildLoopFeature>['feature'];
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, AgentOwner> {
   readonly owner: AgentOwner;
+
+  // What agent.transcript reads, for a feature that keeps a part of one, such as a moment.
+  readonly readTranscript: WiredReadPort<[input: TranscriptInput], readonly TranscriptEntry[]>;
 }
 
 export type AgentOperations = LoopOperations;
@@ -106,6 +119,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
   return {
     key: AGENT_SERVICE,
     owner: loop.feature,
+    readTranscript: (wired, input) => loop.readPort(wired, (tx) => readTranscript(tx, input)),
     access: 'handlers',
     start: (uses, context) => {
       const attached = uses.flatMap((installed) => {
@@ -128,6 +142,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
         active,
         ...(loop.copies === undefined ? {} : { copies: loop.copies }),
         ...(options.files === undefined ? {} : { files: options.files }),
+        ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
       };
 
       const read = <T>(work: (wired: WiredRead) => Promise<T>) =>

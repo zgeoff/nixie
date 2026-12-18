@@ -4,7 +4,8 @@ import type { CallOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-export type RenewalReason = 'forget' | 'import';
+// age: the transcript is older than nixie keeps what its tools returned.
+export type RenewalReason = 'forget' | 'import' | 'age';
 
 export interface CallRef {
   readonly id: string;

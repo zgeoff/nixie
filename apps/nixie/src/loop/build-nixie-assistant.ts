@@ -23,6 +23,7 @@ import invariant from 'tiny-invariant';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieReminders } from '../reminders/build-nixie-reminders.ts';
+import { RESULTS_KEPT_MS } from '../start/constants.ts';
 import type { NixieActors } from '../start/pick-nixie-actors.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
@@ -188,6 +189,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ...(options.copies === undefined ? {} : { copies: options.copies }),
     context: [skilling.catalog, readMemoryContext],
     contextOperations: options.operationsFor('context'),
+    resultsKeptMs: RESULTS_KEPT_MS,
     zone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),

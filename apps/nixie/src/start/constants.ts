@@ -6,3 +6,6 @@ export const NIXIE_ROLES = {
   host: 'the host',
   'sign-in': 'sign-in',
 } as const;
+
+// A year, as v1 kept them.
+export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

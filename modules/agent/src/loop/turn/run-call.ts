@@ -173,6 +173,7 @@ function buildCallEnd(
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const marks = outcome.marks ?? [];
   const fileIDs = pictures.map((picture) => String(picture['id']));
+  const copied = [...sources, ...fileIDs.map((id) => ({ type: FILE_SUBJECT_TYPE, id }))];
   const issue = pickMarkIssue(marks);
 
   if (issue !== null) {
@@ -195,8 +196,11 @@ function buildCallEnd(
       isError: outcome.isError,
       ...(pictures.length === 0 ? {} : { pictures: [...pictures] }),
     },
-    references: [...sources, ...fileIDs.map((id) => ({ type: FILE_SUBJECT_TYPE, id }))].map(
-      (target) => ({ role: 'copies', target }),
-    ),
+    references: [
+      ...copied.map((target) => ({ role: 'copies', target })),
+      ...(outcome.actionID === undefined
+        ? []
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: outcome.actionID } }]),
+    ],
   };
 }

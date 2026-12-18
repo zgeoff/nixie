@@ -24,6 +24,8 @@ export interface DeliveryRequest {
 
   // Set for a message of the service's own that carries on an exchange.
   readonly exchange?: number;
+
+  // The action whose late result the message quotes, so the message expires with it.
   readonly actionID?: string;
 
   // Keeps the message from the thread until the step that acted says it waits, or the run ends.
@@ -104,7 +106,12 @@ export async function writeDelivery(
   await tx.append({
     kind: THREAD_KINDS.delivered,
     subject: message,
-    references: delivery.copies.map((target) => ({ role: 'copies', target })),
+    references: [
+      ...delivery.copies.map((target) => ({ role: 'copies', target })),
+      ...(request.actionID === undefined
+        ? []
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }]),
+    ],
     clear: {
       threadID: request.threadID,
       type: request.type,

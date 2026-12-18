@@ -641,6 +641,7 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
     isError: false,
     sources: [{ type: 'garden.plant', id: plantID }],
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -757,6 +758,7 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
     isError: false,
     sources: 'untraced',
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -814,6 +816,7 @@ test('it marks the result of a private operation private', async () => {
     isError: false,
     sources: [],
     isPrivate: true,
+    actionID: expect.any(String),
   });
 });
 
@@ -830,6 +833,7 @@ test('it tells the model the rules refused a call, copying no subject', async ()
     isError: true,
     sources: [],
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -846,6 +850,7 @@ test('it tells the model a call waits for the owner, and why', async () => {
     isError: false,
     sources: [],
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -885,6 +890,7 @@ test('it tells the model a send is under way, keeping the result private', async
     isError: false,
     sources: [],
     isPrivate: true,
+    actionID: expect.any(String),
   });
 });
 
@@ -934,6 +940,7 @@ test('it reads the late notice of a held call the owner approved as done', async
     isError: false,
     sources: [],
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -953,6 +960,7 @@ test('it reads the late notice of a held call the owner rejected as not run', as
     isError: true,
     sources: [],
     isPrivate: false,
+    actionID: expect.any(String),
   });
 });
 
@@ -972,6 +980,7 @@ test('it keeps the late notice of an approved private call private', async () =>
     isError: false,
     sources: [],
     isPrivate: true,
+    actionID: expect.any(String),
   });
 });
 

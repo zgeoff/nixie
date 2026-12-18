@@ -34,6 +34,9 @@ export interface LoopRuntime {
   readonly zone: string;
   readonly ownerName: string;
 
+  // How long nixie keeps what a tool returned. Left out, for good.
+  readonly resultsKeptMs?: number;
+
   // The files a thread may open. Left out, no message or result shows the model any.
   readonly files?: ThreadFiles;
 

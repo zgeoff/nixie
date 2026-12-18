@@ -3,7 +3,13 @@ import { ERASED_KIND } from '../constants.ts';
 import type { SubjectRef } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 
-export async function readCopies(tx: ReadTransaction, subject: SubjectRef): Promise<string[]> {
+// The events not yet erased that hold the subject's words: a forget follows copies, and expiry
+// follows quotes.
+export async function readCopies(
+  tx: ReadTransaction,
+  subject: SubjectRef,
+  role: 'copies' | 'quotes',
+): Promise<string[]> {
   const rows = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_log')
     .select('event_id')
@@ -16,7 +22,7 @@ export async function readCopies(tx: ReadTransaction, subject: SubjectRef): Prom
         eb
           .selectFrom('events_references')
           .select('event_id')
-          .where('role', '=', 'copies')
+          .where('role', '=', role)
           .where('target_type', '=', subject.type)
           .where('target_id', '=', subject.id),
       ),

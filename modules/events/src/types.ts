@@ -17,7 +17,8 @@ export interface SubjectRef {
 export type SubjectState = 'present' | 'erased' | 'unknown';
 
 // An explicit link from one event to something else, kept as its own row. Its target need not
-// exist in the log. Erasure of a subject follows the 'copies' role.
+// exist in the log. Erasure of a subject follows the 'copies' role. The 'quotes' role names an action
+// whose result the event repeats, or an event's subject that does, and expiry alone follows it.
 export interface Reference {
   readonly role: string;
   readonly target: SubjectRef;
@@ -262,6 +263,9 @@ export interface EventLog {
 
   // The events not yet erased that record a copy of the subject, in seq order.
   readCopies: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
+
+  // The events not yet erased that quote the subject, in seq order.
+  readQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 
   // The subject a short ID names, or null when none does or the subject is erased.
   resolveShortID: (tx: ReadTransaction, shortID: string) => Promise<SubjectRef | null>;

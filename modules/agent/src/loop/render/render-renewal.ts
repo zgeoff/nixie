@@ -19,6 +19,12 @@ const RENEWAL_LEADS = {
     reason: 'nixie moved to a new version and kept this thread.',
     messages: 'These are its recent messages, oldest first:',
   },
+
+  // v1 told the model nothing of this one.
+  age: {
+    reason: null,
+    messages: 'These are the recent messages of this thread, oldest first:',
+  },
 } as const;
 
 // The renewal's body: why the transcript reopened, then each message it holds, framed as the live
@@ -44,9 +50,13 @@ export function renderRenewal(
 
   const lead = RENEWAL_LEADS[record.reason];
 
-  return lines.length === 0
-    ? lead.reason
-    : [`${lead.reason} ${lead.messages}`, ...lines].join('\n\n');
+  if (lines.length === 0) {
+    return lead.reason;
+  }
+
+  const opening = lead.reason === null ? lead.messages : `${lead.reason} ${lead.messages}`;
+
+  return [opening, ...lines].join('\n\n');
 }
 
 function renderHistoryLine(

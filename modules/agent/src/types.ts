@@ -373,6 +373,9 @@ export interface ToolOutcome {
   // The loop stores them with the result and gives them back while the next request carries it.
   readonly marks?: readonly string[];
 
+  // The action whose result the text quotes, so the copy in the transcript expires with it.
+  readonly actionID?: string;
+
   // The pictures the model sees with the words, by file ID. The loop keeps the IDs, and reads the
   // bytes for each request.
   readonly pictures?: readonly string[];

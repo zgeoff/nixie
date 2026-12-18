@@ -185,9 +185,13 @@ async function writeInputs(
         ...(message.zone === undefined ? {} : { zone: message.zone }),
         ...(message.pasted === undefined ? {} : { pasted: toPlainSpans(message.pasted) }),
       },
-      references: [message.source, ...fileIDs.map((id) => ({ type: FILE_SUBJECT_TYPE, id }))].map(
-        (target) => ({ role: 'copies', target }),
-      ),
+      references: [
+        { role: 'copies', target: message.source },
+
+        // A late result expires, and the transcript's copy of its message with it.
+        { role: 'quotes', target: message.source },
+        ...fileIDs.map((id) => ({ role: 'copies', target: { type: FILE_SUBJECT_TYPE, id } })),
+      ],
     });
   }
 }

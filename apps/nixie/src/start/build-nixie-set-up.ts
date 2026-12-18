@@ -8,6 +8,7 @@ import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import type { NixieFeatures, NixieModelDeps } from './build-nixie-features.ts';
+import { RESULTS_KEPT_MS } from './constants.ts';
 import { pickNixieActors } from './pick-nixie-actors.ts';
 import type { NixieRole } from './pick-nixie-actors.ts';
 
@@ -46,9 +47,6 @@ export interface NixieSetUpOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 }
-
-// A year, as v1 kept them.
-const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
 // What the standard distribution starts on an opened installation. Start, install and the one-time
 // import each build it, so all three make the same tables and follow the same rules.
