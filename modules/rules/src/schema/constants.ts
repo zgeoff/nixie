@@ -49,22 +49,6 @@ export const changeRefusalSchema = z.discriminatedUnion('code', [
 const placeSchema = z.object({ kind: z.string(), id: z.string() });
 const subjectSchema = z.object({ type: z.string(), id: z.string() });
 
-export const proposeAlwaysInputSchema = z.object({
-  operation: z.string(),
-  actorID: z.string(),
-  input: z.record(z.string(), z.unknown()),
-  destinations: z.array(placeSchema),
-
-  // what the one action did and used; left out, the rule covers all the operation declares
-  effects: z.array(z.string()).optional(),
-  uses: z.array(subjectSchema).optional(),
-});
-
-export const proposeAlwaysOutputSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('rule'), body: ruleBodySchema }),
-  z.object({ kind: z.literal('none'), reason: z.string() }),
-]);
-
 export const proposeJobInputSchema = z.object({
   job: subjectSchema,
   runType: z.string(),

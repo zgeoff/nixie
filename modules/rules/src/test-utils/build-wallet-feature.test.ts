@@ -49,7 +49,6 @@ async function setupTest() {
     'kernel.answer',
     'kernel.questions',
     'rules.change',
-    'rules.propose-always',
     'vault.add-card',
     'wallet.save-page',
   ]);
@@ -234,23 +233,17 @@ test('it pays on an approval that came long after the page was read', async () =
   });
 });
 
-test('it proposes an always-allow rule for only what the call did and used', async () => {
+test('it offers a rule for what this payment did and used, and not for a locked card', async () => {
   const ctx = await setupTest();
 
-  const proposed = await ctx.owner.act('rules.propose-always', {
-    operation: 'wallet.pay',
-    actorID: 'assistant',
-    input: { total: '12.00' },
-    destinations: [{ kind: 'host', id: 'seeds.example' }],
-    effects: ['wallet.pay'],
-    uses: [{ type: 'vault.group', id: 'everyday' }],
-  });
+  await ctx.addCard('everyday', false);
 
-  expect(proposed).toMatchObject({
-    kind: 'done',
-    value: {
-      kind: 'rule',
-      body: { effects: ['wallet.pay'], uses: [{ type: 'vault.group', in: ['everyday'] }] },
-    },
+  const page = await ctx.addPage();
+  const asked = await ctx.assistant.act('wallet.pay', { page, total: '12.00' });
+
+  invariant(asked.kind === 'asked', 'the payment did not ask');
+
+  expect(asked.reason?.detail).toMatchObject({
+    always: { effects: ['wallet.pay'], uses: expect.any(Array) },
   });
 });

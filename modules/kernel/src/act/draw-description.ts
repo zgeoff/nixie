@@ -50,6 +50,9 @@ export async function drawDescription(
       return { description: { kind: 'failed' }, expiresAtMs, reads };
     }
 
+    // A card shows its files, so a forget of one takes the card with it, as for anything it read.
+    reads.push(...description.fields.flatMap((field) => ('file' in field ? [field.file] : [])));
+
     const version = buildInputDigest(
       `${installed.name}#describe`,
       plain.input,

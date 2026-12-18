@@ -22,6 +22,9 @@ export interface QuestionsTables {
     withdrawn_by_json: string | null;
     closed_at_ms: number | null;
     raised_event_id: string;
+    deadline_ms: number | null;
+    later_until_ms: number | null;
+    later_event_id: string | null;
   };
 }
 
@@ -42,7 +45,7 @@ export type ClosedState = Extract<Claim, { kind: 'closed' }>['state'];
 
 type RouteStep = Extract<
   AnswerStep,
-  { kind: 'approve-action' | 'reject-action' | 'attempt' | 'unknown-send' }
+  { kind: 'approve-action' | 'reject-action' | 'later' | 'attempt' | 'unknown-send' }
 >;
 
 export type WriterClaim =

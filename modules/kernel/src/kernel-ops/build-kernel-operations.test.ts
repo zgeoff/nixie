@@ -19,6 +19,7 @@ test('it lists the kernel operations with their tool names and input schemas', a
 
   expect(listed).toStrictEqual([
     ['kernel.answer', 'kernel_answer', 'object'],
+    ['kernel.withdraw', 'kernel_withdraw', 'object'],
     ['kernel.questions', 'kernel_questions', 'object'],
     ['kernel.activity', 'kernel_activity', 'object'],
     ['kernel.forget', 'kernel_forget', 'object'],

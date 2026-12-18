@@ -66,7 +66,7 @@ export async function answerQuestion(
         keptAtMs,
       });
 
-      return runClaim(ktx, area.parts, claimed, answerer);
+      return runClaim(ktx, area.parts, claimed, { answerer, note: answer.note });
     });
   }
 
@@ -123,11 +123,16 @@ export async function answerQuestion(
   return { kind: 'answered', result: resumed };
 }
 
+interface GivenAnswer {
+  readonly answerer: Answerer;
+  readonly note: string | undefined;
+}
+
 async function runClaim(
   ktx: KernelWriteTx,
   parts: KernelParts,
   claimed: WriterClaim,
-  answerer: Answerer,
+  given: GivenAnswer,
 ): Promise<AnswerResult> {
   if (claimed.kind === 'unknown' || claimed.kind === 'invalid' || claimed.kind === 'stale') {
     invariant(claimed.kind !== 'unknown', 'a question read before the claim is still recorded');
@@ -146,13 +151,19 @@ async function runClaim(
   }
 
   const sendID = claimed.row.send_id;
+  const step = claimed.step;
 
-  await match(claimed.step)
+  if (step.kind === 'later') {
+    return { kind: 'later', untilMs: step.untilMs };
+  }
+
+  await match(step)
     .with({ kind: 'reject-action' }, async () => {
       await parts().actions.settle(ktx, actionID, {
         kind: 'rejected',
         actionID,
-        byActorID: answerer.actor.id,
+        byActorID: given.answerer.actor.id,
+        ...(given.note === undefined ? {} : { note: given.note }),
       });
 
       await parts().notices.notifyLate(ktx, actionID);
@@ -166,7 +177,7 @@ async function runClaim(
     .with({ kind: 'unknown-send' }, async (unknown) => {
       await parts().sends.onUnknownAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: unknown.choice,
-        by: answerer.actor,
+        by: given.answerer.actor,
         atMs: ktx.nowMs,
       });
     })

@@ -15,6 +15,11 @@ export function formatAnswer(answer: AnswerResult): string {
         : `${formatResult(notRun.result)} It still waits for your answer.`,
     )
     .with({ kind: 'kept' }, () => 'Approved. nixie runs it once the pause or the limit is lifted.')
+    .with(
+      { kind: 'later' },
+      (later) =>
+        `Put off until ${new Date(later.untilMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`,
+    )
     .with({ kind: 'closed', result: P.not(null) }, (closed) =>
       closed.state.kind === 'answered'
         ? `It was already answered. ${formatResult(closed.result)}`
@@ -26,6 +31,10 @@ export function formatAnswer(answer: AnswerResult): string {
           state.choice === 'reject'
             ? 'It was already answered: rejected.'
             : `It was already answered: ${state.choice === 'approve' ? 'approved' : state.choice}.`,
+        )
+        .with(
+          { kind: 'withdrawn', by: { kind: 'changed' } },
+          () => 'What it asked about changed, so nixie withdrew it.',
         )
         .with({ kind: 'withdrawn' }, () => 'It was withdrawn before anyone answered.')
         .with({ kind: 'expired' }, () => 'Nobody answered it in time, so nothing ran.')

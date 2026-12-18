@@ -98,7 +98,13 @@ function pickAskChoices(
     return [reject];
   }
 
-  const takesEdits = description.value.fields.some((field) => field.edit !== undefined);
+  const takesEdits = description.value.fields.some(
+    (field) => 'edit' in field && field.edit !== undefined,
+  );
 
-  return [{ choice: 'approve', label: 'Approve', ...(takesEdits ? { takesEdits } : {}) }, reject];
+  return [
+    { choice: 'approve', label: 'Approve', ...(takesEdits ? { takesEdits } : {}) },
+    reject,
+    { choice: 'later', label: 'Ask me later' },
+  ];
 }

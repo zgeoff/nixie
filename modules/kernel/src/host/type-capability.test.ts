@@ -94,6 +94,7 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     | 'garden.weed'
     | 'kernel.answer'
     | 'kernel.questions'
+    | 'kernel.withdraw'
     | 'kernel.pause'
     | 'kernel.resume'
     | 'kernel.holds'

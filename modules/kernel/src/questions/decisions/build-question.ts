@@ -36,6 +36,7 @@ export function buildQuestion(
       row.expires_at_ms === null || row.expiry_source === null
         ? null
         : { atMs: row.expires_at_ms, source: row.expiry_source },
+    laterUntilMs: row.later_until_ms,
     state: buildQuestionState(row),
   };
 }

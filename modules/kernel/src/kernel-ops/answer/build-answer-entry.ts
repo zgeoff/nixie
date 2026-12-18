@@ -16,6 +16,7 @@ const DESCRIPTION = [
   'Approve or reject a held action, or choose retry, happened or drop for a send whose outcome is unknown.',
   'Pass the description version you saw; when the question changed since, the answer comes back stale with the current description and runs nothing.',
   'Edits change only the fields the description marks editable.',
+  'Choose later with a time to be asked again then. A reject and a later take a note, which the asker reads.',
   'To list the open questions, use kernel.questions.',
 ].join(' ');
 
@@ -25,7 +26,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: Operation<KernelScope, Answer, AnswerResult> = {
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.answer,
-    content: ['edits'],
+    content: ['edits', 'note'],
     output: KERNEL_OP_SCHEMAS.answerResult,
     impact: () => ANSWER_ONLY_IMPACT,
     describe: (answer, tx) => describeAnswer(answer, tx),

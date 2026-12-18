@@ -78,7 +78,7 @@ export type Policy = WiredReadPort<[input: PolicyInput], Ruling>;
 
 // ---------------------------------------------------------------------------------------------
 // Questions and answers.
-export type AskChoice = 'approve' | 'reject';
+export type AskChoice = 'approve' | 'reject' | 'later';
 
 export type UnknownSendChoice = 'retry' | 'happened' | 'drop';
 
@@ -94,7 +94,13 @@ export type QuestionReason =
 
 export type WithdrawnBy =
   | { readonly kind: 'stop'; readonly cause: SubjectRef }
-  | { readonly kind: 'forget'; readonly subject: SubjectRef };
+  | { readonly kind: 'forget'; readonly subject: SubjectRef }
+
+  // Whoever asked took it back.
+  | { readonly kind: 'asker' }
+
+  // The subject, which the action uses, changed.
+  | { readonly kind: 'changed'; readonly subject: SubjectRef };
 
 export type QuestionState<Choice extends string> =
   | { readonly kind: 'open' }
@@ -122,6 +128,9 @@ export interface Question<Choice extends string = string> {
     | { readonly kind: 'failed' };
   readonly raisedAtMs: number;
   readonly expiry: { readonly atMs: number; readonly source: 'operation' | 'policy' } | null;
+
+  // When the user asked to see it again, or null. It can be answered before then.
+  readonly laterUntilMs: number | null;
   readonly state: QuestionState<Choice>;
 }
 
@@ -135,6 +144,12 @@ export interface Answer<Choice extends string = string> {
   readonly choice: Choice;
   readonly seenDescriptionVersion: string | null;
   readonly edits?: readonly Edit[];
+
+  // What the user wrote beside a reject or a later, which the asker reads.
+  readonly note?: string;
+
+  // When to ask again. Only a later takes it, and it must have one.
+  readonly laterUntilMs?: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -154,7 +169,12 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sentence?: string;
     }
   | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
-  | { readonly kind: 'rejected'; readonly actionID: ActionID; readonly byActorID: string }
+  | {
+      readonly kind: 'rejected';
+      readonly actionID: ActionID;
+      readonly byActorID: string;
+      readonly note?: string;
+    }
   | {
       readonly kind: 'asked';
       readonly actionID: ActionID;
@@ -200,6 +220,9 @@ export type AnswerResult =
   // The work is held, so the approval is kept, and the action runs once nothing holds it.
   | { readonly kind: 'kept'; readonly by: readonly Hold[] }
 
+  // The question stays open, and comes back at that time.
+  | { readonly kind: 'later'; readonly untilMs: number }
+
   // The approval did not run, as when the host stopped. The question stays open when nothing began;
   // after a stop that began a prepare it reads approved, and the next start settles the action.
   | { readonly kind: 'not-run'; readonly result: ActionResult }
@@ -221,6 +244,12 @@ export interface KernelScope {
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type KernelOperations = {
   readonly 'kernel.answer': Operation<KernelScope, Answer, AnswerResult>;
+  readonly 'kernel.withdraw': Operation<
+    KernelScope,
+    { readonly questionID: QuestionID },
+    { readonly state: 'withdrawn' | 'closed' },
+    { readonly code: 'not-yours' }
+  >;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
@@ -379,6 +408,12 @@ export interface LateNotice {
   readonly once: string | null;
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
+
+  // What the user changed on the card before approving.
+  readonly edits?: readonly Edit[];
+
+  // The user put the question off. isBack says that the time came, and it waits for an answer again.
+  readonly later?: { readonly untilMs: number; readonly isBack: boolean; readonly note?: string };
 }
 
 export type OutboxReceipt =

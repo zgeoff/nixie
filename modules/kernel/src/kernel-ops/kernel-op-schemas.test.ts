@@ -19,7 +19,7 @@ test('it refuses an answer with a field it does not know', () => {
     questionID: 'q-1',
     choice: 'approve',
     seenDescriptionVersion: null,
-    note: 'extra',
+    remark: 'extra',
   });
 
   expect(parsed.success).toBe(false);

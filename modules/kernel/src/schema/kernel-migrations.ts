@@ -4,7 +4,7 @@ import type { Migration } from '../core-tier/types.ts';
 import { createHoldTables } from '../holds/create-hold-tables.ts';
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
-import { createQuestionTables } from '../questions/create-question-tables.ts';
+import { addQuestionLater, createQuestionTables } from '../questions/create-question-tables.ts';
 import { createSendTables } from '../sends/create-send-tables.ts';
 
 export const KERNEL_MIGRATIONS: readonly Migration[] = [
@@ -19,6 +19,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-action-input-event', up: addActionInputEvent },
   { name: 'drop-question-description', up: dropQuestionDescription },
   { name: 'create-holds', up: createHoldTables },
+  { name: 'add-question-later', up: addQuestionLater },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

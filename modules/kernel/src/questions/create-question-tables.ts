@@ -36,3 +36,9 @@ export async function createQuestionTables(db: Kysely<unknown>): Promise<void> {
     .columns(['action_id'])
     .execute();
 }
+
+export async function addQuestionLater(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('kernel_questions').addColumn('deadline_ms', 'integer').execute();
+  await db.schema.alterTable('kernel_questions').addColumn('later_until_ms', 'integer').execute();
+  await db.schema.alterTable('kernel_questions').addColumn('later_event_id', 'text').execute();
+}

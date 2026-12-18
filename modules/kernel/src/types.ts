@@ -75,19 +75,30 @@ export interface Impact {
 
 export type Effect = `${string}.${string}`;
 
-export type FieldEdit =
-  | { readonly path: readonly (string | number)[]; readonly kind: 'text' | 'time' | 'list' }
-  | {
-      readonly path: readonly (string | number)[];
-      readonly kind: 'schema';
-      readonly schema: Record<string, unknown>;
-    };
+interface FieldEditFacts {
+  readonly path: readonly (string | number)[];
 
-export interface DescriptionField {
-  readonly label: string;
-  readonly value: string;
-  readonly edit?: FieldEdit;
+  // Inputs that an edit of this field makes wrong, such as the HTML of a mail whose text changed. The
+  // kernel takes them out of the edited input.
+  readonly clears?: readonly (readonly (string | number)[])[];
 }
+
+export type FieldEdit =
+  | (FieldEditFacts & { readonly kind: 'text' | 'time' | 'list' })
+  | (FieldEditFacts & { readonly kind: 'schema'; readonly schema: Record<string, unknown> });
+
+// A point on a picture, from 0 to 1 across and down, so it holds at any size.
+export interface PicturePoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+// One line of a card: words, HTML as it will look, or a stored file, which a client shows as a
+// picture or a download. A forget of the file withdraws the question.
+export type DescriptionField =
+  | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
+  | { readonly label: string; readonly html: string }
+  | { readonly label: string; readonly file: SubjectRef; readonly point?: PicturePoint };
 
 export interface Description {
   readonly sentence: string;
@@ -260,6 +271,10 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
   readonly stopCause: (cause: OwnSubject<S>) => Promise<CauseStopped>;
+
+  // Withdraws each open question whose action uses the subject, because it changed and what the
+  // card shows no longer holds. It returns how many it withdrew.
+  readonly withdrawQuestions: (subject: OwnSubject<S>) => Promise<number>;
 }
 
 export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {

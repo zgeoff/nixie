@@ -375,6 +375,12 @@ async function writeEditedInput(
     kind: ACTION_EDITED,
     subject: { type: 'kernel.action', id: approved.request.actionID },
     clear: { inputDigest: approved.inputDigest },
-    payload: { input: buildStoredInput(deps, approved.installed, approved.plain) },
+    payload: {
+      input: buildStoredInput(deps, approved.installed, approved.plain),
+      edits: (approved.request.answer.edits ?? []).map((edit) => ({
+        path: [...edit.path],
+        value: edit.value,
+      })),
+    },
   });
 }

@@ -60,6 +60,11 @@ export function buildFeatureWriteTx(
 
       return scope.stopCause(tx, cause);
     },
+    withdrawQuestions: (subject) => {
+      refuseForeign(scope.feature, 'subject type', subject.type);
+
+      return scope.withdrawQuestions(tx, subject);
+    },
     hold: async (subject, reason) => {
       refuseForeign(scope.feature, 'subject type', subject.type);
 

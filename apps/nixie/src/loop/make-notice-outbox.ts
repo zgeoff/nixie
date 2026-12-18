@@ -1,6 +1,7 @@
 import { findThreadInbox } from '@heynixie/agent';
 import type { ResolveNoticeThread, ThreadInbox } from '@heynixie/agent';
 import type {
+  Edit,
   LateNotice,
   Outbox,
   OutboxReceipt,
@@ -9,6 +10,7 @@ import type {
 } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
+import { renderZonedTime } from '../tools/time/render-zoned-time.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
 import { pickLateNoticeText } from './pick-late-notice-text.ts';
 
@@ -44,17 +46,26 @@ export function makeNoticeOutbox(options: NoticeOutboxOptions): Outbox {
       return { kind: 'wait', reason: `no inbox owns the thread ${threadID}` };
     }
 
-    const picked = pickLateNoticeText(notice.operation, notice.result.kind, options.ownerName);
+    const picked = pickLateNoticeText(notice, {
+      ownerName: options.ownerName,
+      formatTime: (atMs) => renderZonedTime(atMs, options.surface.zone()),
+    });
 
     if (picked.kind === 'wait') {
       return picked;
     }
 
-    const text =
+    const settled =
       picked.kind === 'text' ? picked.text : await resolveLateResult(options, tx, notice);
 
+    const text = `${settled}${formatEdits(notice.edits)}`;
+    const later = notice.later;
+
+    // Put off, back again and put off once more are each news of the same question.
+    const turn = later === undefined ? '' : `:${String(later.untilMs)}:${String(later.isBack)}`;
+
     const received = await inbox.deliver(tx, threadID, {
-      key: `notice:${notice.actionID}:${notice.result.kind}`,
+      key: `notice:${notice.actionID}:${notice.result.kind}${turn}`,
       text,
       source: { type: 'kernel.action', id: notice.actionID },
     });
@@ -113,4 +124,13 @@ async function resolveLateResult(
   return outcome.isPrivate
     ? `${call}. Its result is private, so this message leaves it out.`
     : `${call}:\n${outcome.text}`;
+}
+
+// The words that ran in place of the assistant's own, as v1 gave them back beside a sent mail.
+function formatEdits(edits: readonly Edit[] | undefined): string {
+  return edits === undefined
+    ? ''
+    : `\nThe owner changed it before approving: ${JSON.stringify(
+        Object.fromEntries(edits.map((edit) => [edit.path.join('.'), edit.value])),
+      )}`;
 }

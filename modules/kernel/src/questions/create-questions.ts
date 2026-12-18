@@ -28,8 +28,11 @@ import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readLater } from './read-later.ts';
 import { readOpenQuestionCount } from './read-open-question-count.ts';
 import type { QuestionRow } from './types.ts';
+import { withdrawAsked } from './withdraw-asked.ts';
+import { withdrawUsing } from './withdraw-using.ts';
 
 export function createQuestions(context: KernelContext, parts: KernelParts): Questions {
   return {
@@ -61,6 +64,9 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     },
     answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
+    withdrawUsing: (ktx, subject) => withdrawUsing(ktx, parts, subject),
+    withdrawAsked: (ktx, questionID, asker) => withdrawAsked(ktx, parts, questionID, asker),
+    readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
     runKept: (write) => runKeptAnswers(context, parts, write),
@@ -101,6 +107,7 @@ async function raiseQuestion(
       expiresAtMs: expiry?.atMs ?? null,
       expirySource: expiry?.source ?? null,
       descriptionVersion: description.kind === 'drawn' ? description.version : null,
+      deadlineMs: draft.expiry.operationAtMs,
     },
     payload: {
       ...(description.kind === 'drawn'

@@ -6,6 +6,7 @@ function setupTest() {
   const question: AnswerSnapshot = {
     state: 'open',
     expiry: { atMs: 10_000, source: 'operation' },
+    deadlineMs: 10_000,
     target: 'action',
     choices: [
       { choice: 'approve', label: 'Approve', takesEdits: true },
