@@ -49,7 +49,7 @@ const destinationSchema = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      'The places of that kind, exact or with *, such as *@example.org. Leave it out for any.',
+      'The places of that kind, exact or with *, such as *@example.org, or a list by its name, such as @known. Leave it out for any.',
     ),
 });
 

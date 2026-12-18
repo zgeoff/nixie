@@ -1,7 +1,15 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition.ts';
 import type { ConditionInput } from '../condition/types.ts';
-import type { MatchFields, RuleBody, RuleCheck, RuleMatch, RuledAction } from '../types.ts';
+import { PLACE_LIST_NAME } from '../constants.ts';
+import type {
+  MatchFields,
+  RuleBody,
+  RuleCheck,
+  RuleMatch,
+  RuledAction,
+  RuledPlace,
+} from '../types.ts';
 import { findArgument } from './find-argument.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 
@@ -108,10 +116,18 @@ function isDestinationsMatch(
     listed.some(
       (entry) =>
         entry.kind === place.kind &&
-        (entry.in === undefined || entry.in.some((pattern) => isPatternMatch(pattern, place.id))),
+        (entry.in === undefined || entry.in.some((pattern) => isPlaceListed(pattern, place))),
     );
 
   return isCovering ? held.every((place) => isFit(place)) : held.some((place) => isFit(place));
+}
+
+// A name such as @known stands for a list that another feature keeps. One the distribution doesn't have
+// holds nothing, and the editor flags it.
+function isPlaceListed(pattern: string, place: RuledPlace): boolean {
+  return PLACE_LIST_NAME.test(pattern)
+    ? place.lists?.includes(pattern) === true
+    : isPatternMatch(pattern, place.id);
 }
 
 // A list speaks only for the types it names, so an allow for one group of cards doesn't have to name

@@ -13,6 +13,7 @@ import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
+import { readPlaces } from './policy/read-places.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { RulesPolicyConfig } from './policy/types.ts';
 import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
@@ -78,6 +79,8 @@ export function rules() {
   let readZone: (() => string) | null = null;
   let readYouID: (() => string) | null = null;
 
+  let placeLists: ReadonlySet<string> = new Set();
+
   const readKnown = (): ReadonlySet<string> | null => {
     if (installed === null) {
       return null;
@@ -115,7 +118,7 @@ export function rules() {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, known);
+        const issues = collectRuleIssues(read.item.body, known, placeLists);
 
         stored.push({
           ...base,
@@ -336,7 +339,7 @@ export function rules() {
         const stored = await readStoredRules(tx, 'active');
 
         const known = readKnown();
-        const issues = collectRuleIssues(input.draft.body, known);
+        const issues = collectRuleIssues(input.draft.body, known, placeLists);
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -430,10 +433,15 @@ export function rules() {
     readZone = config.readZone;
     readYouID = () => config.you;
 
+    placeLists = new Set(Object.keys(config.placeLists ?? {}));
+
     return kit.policy(async (input, tx) => {
       const stored = input.actor.id === config.you ? [] : await readStoredRules(tx, 'active');
       const known = readKnown();
-      const action = toRuledAction(input, config.readZone());
+
+      const places = await readPlaces(tx.wired, input, config.placeLists ?? {});
+
+      const action = toRuledAction(input, config.readZone(), places);
       const condition = toConditionInput(action);
 
       const ruleRuling = (latestAfterMs: number | null) => {

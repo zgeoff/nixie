@@ -1,4 +1,5 @@
 import { checkCondition } from '../condition/check-condition.ts';
+import { PLACE_LIST_NAME } from '../constants.ts';
 import type { RuleBody } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 
@@ -8,6 +9,7 @@ import { isPatternMatch } from './is-pattern-match.ts';
 export function collectRuleIssues(
   body: RuleBody,
   known: ReadonlySet<string> | null,
+  placeLists: ReadonlySet<string> = new Set(),
 ): readonly string[] {
   const patterns = [
     ...(body.effects ?? []),
@@ -24,6 +26,25 @@ export function collectRuleIssues(
   const issues = unknownEffects.map(
     (pattern) =>
       `it names ${pattern}, which no installed feature has, so that name matches no action until a feature that has it is installed`,
+  );
+
+  const places = [body, ...(body.except ?? [])].flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.flatMap((entry) => entry.in ?? []);
+  });
+
+  const unknownLists = [...new Set(places)].filter(
+    (place) => PLACE_LIST_NAME.test(place) && !placeLists.has(place),
+  );
+
+  issues.push(
+    ...unknownLists.map(
+      (name) =>
+        `it names the list ${name}, which this nixie doesn't have, so that name matches no place`,
+    ),
   );
 
   if (body.condition !== undefined) {
