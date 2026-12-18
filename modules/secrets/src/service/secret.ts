@@ -2,7 +2,7 @@ import { useKey } from '@heynixie/kernel';
 import { SECRETS_SERVICE, attachKey } from './attach-key.ts';
 import type { Attachable, SecretOptions, SecretsPorts } from './attach-key.ts';
 
-export type { SecretOptions } from './attach-key.ts';
+export type { Ending, NewSecret, OwnGrant, SecretOptions } from './attach-key.ts';
 
 // A feature's secrets of one type. No method gives a value back.
 export type HeldSecret = SecretsPorts;
@@ -33,6 +33,10 @@ export function secret(options: SecretOptions): HeldSecret & SecretUse {
     connect: (ref, url, signal) => getPorts().connect(ref, url, signal),
     fillPage: (fill) => getPorts().fillPage(fill),
     end: (wired, ref) => getPorts().end(wired, ref),
+    readEnding: (wired, ref) => getPorts().readEnding(wired, ref),
+    rebind: (tx, ref, binding) => getPorts().rebind(tx, ref, binding),
+    turnOff: (wired, ref) => getPorts().turnOff(wired, ref),
+    turnOn: (wired, ref) => getPorts().turnOn(wired, ref),
     [useKey]: { bind: () => () => {} },
     [attachKey]: {
       options,

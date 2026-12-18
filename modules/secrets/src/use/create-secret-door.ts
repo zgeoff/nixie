@@ -46,6 +46,9 @@ export interface SecretUses {
     writeWithdrawal: (tx: Tx, ref: SecretRef) => Promise<SecretReplace>,
   ) => Promise<SecretReplace>;
 
+  // Ends the uses that run now, once the change that calls for it commits. Later ones are fine.
+  readonly interrupt: (tx: CommitHooks, ref: SecretRef) => void;
+
   // Tells the provider to end a withdrawn grant. It never throws, because nothing waits on it.
   readonly revoke: (
     use: SecretUse,
@@ -68,7 +71,12 @@ export interface SecretDoor {
 export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
   const requests = createRequestsInFlight();
   const keys = createHeldKeys(plan.clock);
-  const renewals = createTokenRenewals({ ...plan, requests });
+
+  const renewals = createTokenRenewals({
+    ...plan,
+    requests: { ...requests, start: (key, signal) => requests.start(key, signal, 'renewal') },
+  });
+
   const typed = createTypedValues(plan.scrub);
   const browser = plan.openBrowser(typed.checks);
 
@@ -153,6 +161,12 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
         }
 
         return written;
+      },
+
+      interrupt: (tx, ref) => {
+        tx.afterCommit(() => {
+          requests.interrupt(toSecretKey(owner, ref));
+        });
       },
 
       revoke: async (use, last, signal) => {

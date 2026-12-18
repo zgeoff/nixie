@@ -405,6 +405,10 @@ export interface HostPlan<
 
   // The services this distribution turns on. A feature's use of a service left out refuses start.
   readonly services?: Services;
+
+  // The table defineCapabilities returned. Start refuses when its rows and the installed operations
+  // differ, which the types can't see for a service whose operations nobody joined to them.
+  readonly capabilities?: { readonly rows: readonly string[] };
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
@@ -520,6 +524,7 @@ export type StartResult<Ops extends OperationMap> =
         | 'projection'
         | 'prefix-clash'
         | 'core-subjects'
+        | 'capabilities'
         | 'duplicate-feature'
         | 'not-installed'
         | 'partial'

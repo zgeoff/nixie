@@ -7,6 +7,9 @@ type OperationsFor<Table extends Rows, Caller extends string> = {
 }[keyof Table & string];
 
 export interface Capabilities<Table extends Rows> {
+  // Every operation the table has, which startHost compares with what is installed.
+  readonly rows: readonly string[];
+
   // What one caller may ask for, in the order of the rows.
   readonly for: <Caller extends CallerOf<Table>>(
     caller: Caller,
@@ -29,6 +32,7 @@ export function defineCapabilities<Operations extends object>() {
       Object.keys(table).filter((name) => table[name]?.includes(caller) === true);
 
     return {
+      rows: Object.keys(table),
       for: <Caller extends CallerOf<Table>>(caller: Caller) =>
         listFor(caller).filter((name): name is OperationsFor<Table, Caller> => name in table),
       forKind: listFor,

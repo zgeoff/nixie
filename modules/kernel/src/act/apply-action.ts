@@ -287,6 +287,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       actor: request.actor,
       cause: request.cause,
       askedAtMs: request.askedAtMs,
+      widensAccess: request.impact.widensAccess,
       appliedAtMs: ktx.nowMs,
       startedSeq: request.startedSeq,
     },

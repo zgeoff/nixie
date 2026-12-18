@@ -2,7 +2,7 @@ import type { Capability, Host, KeyRing, OperationsOf } from '@heynixie/kernel';
 import { readInstallation, startHost } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
+import { endUpgrade, writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
 import { TASK_ONLY_OPERATIONS } from '../loop/build-nixie-assistant.ts';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
@@ -77,6 +77,11 @@ export async function openNixieHost(
 
   if (started.kind === 'refused') {
     return started;
+  }
+
+  // This version works on the store, so the next upgrade may replace the copy.
+  if (storePath !== undefined) {
+    endUpgrade(storePath);
   }
 
   const host = started.host;

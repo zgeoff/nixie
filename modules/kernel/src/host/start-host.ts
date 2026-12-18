@@ -10,6 +10,7 @@ import type {
   ResolvedInstallation,
 } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
+import { KERNEL_OPERATION_NAMES } from '../kernel-ops/build-kernel-operations.ts';
 import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type {
   AnyFeature,
@@ -31,6 +32,7 @@ import { collectServices } from './collect-services.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
+import { findRowsIssue } from './find-rows-issue.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
@@ -344,6 +346,15 @@ async function openStore(
 
   if (coreIssue !== null) {
     return { kind: 'refused', reason: 'core-subjects', detail: coreIssue };
+  }
+
+  const rowsIssue = findRowsIssue(plan.capabilities?.rows, [
+    ...collected.operations.keys(),
+    ...KERNEL_OPERATION_NAMES,
+  ]);
+
+  if (rowsIssue !== null) {
+    return { kind: 'refused', reason: 'capabilities', detail: rowsIssue };
   }
 
   const logged = await openLoggedStore(plan, request, points);

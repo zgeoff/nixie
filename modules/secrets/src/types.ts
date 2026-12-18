@@ -33,6 +33,10 @@ export type Placement =
 // at a slash.
 export interface Binding {
   readonly origins: readonly string[];
+
+  // https hosts by a suffix that starts with a dot, such as .api.example.com, for a service that names
+  // its hosts as it goes. A typed secret uses only origins.
+  readonly hostSuffixes?: readonly string[];
   readonly paths?: readonly string[];
   readonly methods: readonly HttpMethod[];
   readonly placement: Placement;

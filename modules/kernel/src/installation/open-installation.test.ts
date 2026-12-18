@@ -3,6 +3,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
 import { startHost } from '../host/start-host.ts';
+import { KERNEL_OPERATION_NAMES } from '../kernel-ops/build-kernel-operations.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import type { ActorRole } from '../types.ts';
@@ -23,7 +24,11 @@ async function setupTest() {
     platform,
 
     // An orchard built after its installation, as a distribution builds its features.
-    startOrchard: async (actors: readonly ActorRole[], beforeUpgrade?: () => Promise<void>) => {
+    startOrchard: async (
+      actors: readonly ActorRole[],
+      beforeUpgrade?: () => Promise<void>,
+      rows?: readonly string[],
+    ) => {
       const options = beforeUpgrade === undefined ? {} : { beforeUpgrade };
 
       const started = await startHost(
@@ -34,6 +39,7 @@ async function setupTest() {
           policy: allowAll,
           policyTimeoutMs: 5000,
           actors,
+          ...(rows === undefined ? {} : { capabilities: { rows } }),
           outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
           coreSubjects: [],
           bind: () => {},
@@ -185,5 +191,47 @@ test('it leaves the copy to the start when only a feature changes the store', as
   expect({ beforeStart, afterStart: copies.length }).toStrictEqual({
     beforeStart: 0,
     afterStart: 1,
+  });
+});
+
+test('it refuses to start, and changes nothing, when the table lacks an installed operation', async () => {
+  const ctx = await setupTest();
+
+  const opened = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    mode: 'install',
+  });
+
+  if (opened.kind !== 'opened') {
+    throw new Error(opened.detail);
+  }
+
+  const rows = [...KERNEL_OPERATION_NAMES, 'orchard.plant', 'orchard.prune'];
+  const copies: string[] = [];
+
+  const copy = () => {
+    copies.push('copied');
+
+    return Promise.resolve();
+  };
+
+  const refused = await ctx.startOrchard(opened.roles, copy, rows);
+
+  const fixed = await ctx.startOrchard(opened.roles, copy, [
+    ...KERNEL_OPERATION_NAMES,
+    'orchard.plant',
+    'orchard.post',
+  ]);
+
+  expect({ refused, fixed: fixed.kind, copies: copies.length }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      reason: 'capabilities',
+      detail:
+        'the capabilities table has no row for orchard.post; it has a row for orchard.prune, which nothing installs',
+    },
+    fixed: 'started',
+    copies: 1,
   });
 });

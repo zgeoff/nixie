@@ -1,16 +1,27 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { InstalledUse, Service, ServiceContext } from '@heynixie/kernel';
+import type { InstalledUse, Service, ServiceContext, WiredRead } from '@heynixie/kernel';
+import { parseBinding } from '../binding/parse-binding.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
-import type { SecretRef, SecretsScope, SecretsTables, SlotAccess } from '../stored/types.ts';
+import type {
+  SecretHead,
+  SecretRef,
+  SecretReplace,
+  SecretsScope,
+  SlotAccess,
+} from '../stored/types.ts';
+import type { Binding } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { Network, OpenBrowser, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachKey, readAttachable } from './attach-key.ts';
-import type { SecretOptions, SecretsPorts } from './attach-key.ts';
+import type { GrantOptions, HeldSecretHead, OwnGrant, SecretsPorts } from './attach-key.ts';
+import { HOLDINGS_MIGRATION, HOLDINGS_PROJECTION, HOLDING_KINDS } from './holdings-projection.ts';
+import type { EndingOutcome, ServiceTables } from './holdings-projection.ts';
+import { readPlacing, writePlacing } from './placing.ts';
 
-type Tables = SecretsTables<'secrets', 'secret'>;
+type Tables = ServiceTables;
 
 export interface SecretsOptions {
   // What every secret leaves through. It checks each address, and connects to the one it checked.
@@ -42,13 +53,9 @@ const END_BACK_OFF_MS = 5000;
 
 // How long a provider has to answer that it ended a secret.
 const TELL_TIMEOUT_MS = 30_000;
-const ENDED_KIND = 'secrets.ended';
 
-// Uses a withdrawn secret for the last time, to tell its provider. none: it has no provider.
-type TellProvider = (
-  ref: SecretRef,
-  signal: AbortSignal,
-) => Promise<'ended' | 'refused' | 'unknown' | 'none'>;
+// Uses a withdrawn secret for the last time, to tell its provider.
+type TellProvider = (ref: SecretRef, signal: AbortSignal) => Promise<EndingOutcome>;
 
 // The secrets service: it keeps every feature's secrets, and is the one place they leave by. Each
 // feature reaches only its own, because the service names the holder in each ref.
@@ -59,7 +66,7 @@ export function secrets(options: SecretsOptions): SecretsService {
   const kit = defineFeature<Tables>()({
     name: SECRETS_SERVICE,
     subjects: { secret: {} },
-    migrations: stored.migrations,
+    migrations: [...stored.migrations, HOLDINGS_MIGRATION],
   });
 
   const create = kit.port(stored.create);
@@ -70,18 +77,95 @@ export function secrets(options: SecretsOptions): SecretsService {
   // By each use's prefix.
   const tellers = new Map<string, TellProvider>();
 
-  // The last step, with what the provider answered, in one commit.
-  const writeEnded = kit.port(
-    async (tx, ref: SecretRef, provider: Awaited<ReturnType<TellProvider>>) => {
-      await stored.erase(tx, ref);
+  const readPlaced = kit.readPort(readPlacing);
+  const place = kit.port(writePlacing);
+
+  const writeSwitch = kit.port(
+    async (tx, ref: SecretRef, isOff: boolean): Promise<SecretReplace> => {
+      const found = await stored.source(ref, (work) => work(tx)).read(new AbortController().signal);
+
+      if (found.kind === 'missing') {
+        return { kind: 'missing' };
+      }
 
       await tx.append({
-        kind: ENDED_KIND,
+        kind: isOff ? HOLDING_KINDS.turnedOff : HOLDING_KINDS.turnedOn,
         subject: tx.newSubject('secrets.secret'),
-        clear: { ref, provider },
+        clear: { ref },
       });
+
+      return { kind: 'applied', version: 0 };
     },
   );
+
+  // Keeps the secret's own sign-in, and changes only where it may go.
+  const writeRebound = kit.port(
+    async (tx, ref: SecretRef, binding: Binding): Promise<SecretReplace> => {
+      const found = await stored.source(ref, (work) => work(tx)).read(new AbortController().signal);
+
+      if (found.kind === 'missing') {
+        return { kind: 'missing' };
+      }
+
+      const placing = await readPlacing(tx, ref);
+
+      const grant = placing.kind === 'own' ? placing.grant : undefined;
+
+      await writePlacing(tx, ref, { binding, ...(grant === undefined ? {} : { grant }) });
+
+      return { kind: 'applied', version: 0 };
+    },
+  );
+
+  const readOutcome = kit.readPort(async (tx, ref: SecretRef) => {
+    const row = await tx.db
+      .selectFrom('secrets_endings')
+      .select('outcome')
+      .where('ref', '=', ref)
+      .executeTakeFirst();
+
+    if (row !== undefined) {
+      return row.outcome;
+    }
+
+    const withdrawn = await stored.listWithdrawn(tx);
+
+    return withdrawn.includes(ref) ? ('pending' as const) : null;
+  });
+
+  // Every value the service seals itself, so it is cut from texts like any other.
+  const readOwnClients = kit.readPort(async (tx) => {
+    const rows = await tx.db.selectFrom('secrets_bindings').select('ref').execute();
+
+    for (const row of rows) {
+      const placing = await readPlacing(tx, parseSecretRef(row.ref));
+
+      if (placing.kind === 'own' && placing.grant !== undefined) {
+        scrub.add(placing.grant.clientSecret);
+      }
+    }
+  });
+
+  // The last step, with what the provider answered, in one commit.
+  const writeEnded = kit.port(async (tx, ref: SecretRef, outcome: EndingOutcome) => {
+    const row = await tx.db
+      .selectFrom('secrets_bindings')
+      .select('subject_id')
+      .where('ref', '=', ref)
+      .executeTakeFirst();
+
+    await stored.erase(tx, ref);
+
+    if (row !== undefined) {
+      await tx.forget({ type: 'secrets.secret', id: row.subject_id });
+    }
+
+    await tx.append({
+      kind: HOLDING_KINDS.ended,
+      subject: tx.newSubject('secrets.secret'),
+      clear: { ref, outcome },
+    });
+  });
 
   const running: { door: SecretDoor | null; context: ServiceContext | null } = {
     door: null,
@@ -119,68 +203,192 @@ export function secrets(options: SecretsOptions): SecretsService {
       write: (work) => context.write(work),
     };
 
-    const toUse = (ref: SecretRef, given: SecretOptions): SecretUse => ({
-      ref,
-      source: stored.source(ref, access.read),
-      binding: given.binding,
-      ...(given.grant === undefined
-        ? {}
-        : { grant: { ...given.grant, slot: stored.slot(ref, access) } }),
+    // Where the secret may go now. Its value is read later, in a transaction of its own, which checks
+    // that nothing changed since.
+    const readUse = async (ref: SecretRef, isLast = false): Promise<SecretUse> => {
+      const placing = await context.read((tx) => readPlaced(tx.wired, ref));
+
+      if (placing.isOff && !isLast) {
+        throw new SecretRefusedError(`the user turned this ${type} off`);
+      }
+
+      const own = placing.kind === 'own' ? placing : undefined;
+      const binding = own?.binding ?? use.options.binding;
+
+      if (placing.kind === 'lost' || binding === undefined) {
+        throw new SecretRefusedError(
+          `nixie can't tell where this ${type} may go, so it goes nowhere`,
+        );
+      }
+
+      const grant = own?.grant === undefined ? use.options.grant : toGrant(own.grant);
+
+      const readCurrent: SlotAccess<SecretsScope<'secrets', 'secret', Tables>> = {
+        read: (work) =>
+          context.read(async (tx) => {
+            const now = await readPlaced(tx.wired, ref);
+
+            if (!isLast && (now.isOff || now.seq !== placing.seq)) {
+              throw new SecretRefusedError(
+                `where this ${type} may go changed, so nixie sent nothing`,
+              );
+            }
+
+            return work(tx);
+          }),
+        write: access.write,
+      };
+
+      return {
+        ref,
+        source: stored.source(ref, readCurrent.read),
+        binding,
+        ...(grant === undefined
+          ? {}
+          : { grant: { ...grant, slot: stored.slot(ref, readCurrent) } }),
+      };
+    };
+
+    const readHead = async (wired: WiredRead, head: SecretHead): Promise<HeldSecretHead> => {
+      const placing = await readPlaced(wired, head.ref);
+
+      const own = placing.kind === 'own' ? placing.binding : undefined;
+
+      return {
+        ...head,
+        binding: placing.kind === 'lost' ? null : (own ?? use.options.binding ?? null),
+        isOff: placing.isOff,
+      };
+    };
+
+    const interrupt = kit.port((tx, ref: SecretRef) => {
+      uses.interrupt(tx, ref);
+
+      return Promise.resolve();
     });
 
     const withdraw = kit.port((tx, ref: SecretRef) => uses.withdraw(tx, ref, stored.withdraw));
 
     const ports: SecretsPorts = {
-      add: (wired, added) => create(wired, added.value, { label: added.label, prefix }),
+      add: async (wired, added) => {
+        if (added.binding === undefined && use.options.binding === undefined) {
+          throw new SecretRefusedError(`say where this ${type} may go`);
+        }
+
+        const head = await create(wired, added.value, { label: added.label, prefix });
+
+        if (added.binding !== undefined || added.grant !== undefined) {
+          if (added.grant !== undefined) {
+            scrub.add(added.grant.clientSecret);
+          }
+
+          await place(wired, head.ref, {
+            ...(added.binding === undefined ? {} : { binding: parseBinding(added.binding) }),
+            ...(added.grant === undefined ? {} : { grant: added.grant }),
+          });
+        }
+
+        return readHead(wired, head);
+      },
       list: async (wired) => {
         const heads = await list(wired);
         const ended = await listWithdrawn(wired);
 
-        return heads.filter((head) => head.ref.startsWith(prefix) && !ended.includes(head.ref));
+        const own = heads.filter(
+          (head) => head.ref.startsWith(prefix) && !ended.includes(head.ref),
+        );
+
+        return Promise.all(own.map((head) => readHead(wired, head)));
       },
       replace: (wired, ref, value, base) => replace(wired, parseOwnRef(ref), value, { base }),
       fetch: async (ref, url, init) => {
         await known;
 
-        return uses.fetch(toUse(parseOwnRef(ref), use.options), url, init);
+        const held = await readUse(parseOwnRef(ref));
+
+        return uses.fetch(held, url, init);
       },
       connect: async (ref, url, signal) => {
         await known;
 
-        return uses.connect(toUse(parseOwnRef(ref), use.options), url, signal);
+        const held = await readUse(parseOwnRef(ref));
+
+        return uses.connect(held, url, signal);
       },
       fillPage: async (fill) => {
         await known;
 
-        const binding = use.options.binding;
+        const fields = await Promise.all(
+          fill.fields.map(async (field) => {
+            const held = await readUse(parseOwnRef(field.ref));
 
-        return uses.fillPage({
-          ...fill,
-          fields: fill.fields.map((field) => ({
-            control: field.control,
-            use: toUse(parseOwnRef(field.ref), {
-              ...use.options,
-              binding:
-                field.cardPart === undefined
-                  ? binding
-                  : { ...binding, placement: { kind: 'typed', cardPart: field.cardPart } },
-            }),
-          })),
-        });
+            const placement = held.binding.placement;
+            const cardPart = field.cardPart;
+
+            return {
+              control: field.control,
+              use:
+                cardPart === undefined || placement.kind !== 'typed'
+                  ? held
+                  : {
+                      ...held,
+                      binding: { ...held.binding, placement: { ...placement, cardPart } },
+                    },
+            };
+          }),
+        );
+
+        return uses.fillPage({ ...fill, fields });
       },
       end: async (wired, ref) => {
         const withdrawn = await withdraw(wired, parseOwnRef(ref));
 
         return withdrawn.kind === 'applied';
       },
+      readEnding: (wired, ref) => readOutcome(wired, parseOwnRef(ref)),
+      rebind: async (tx, ref, binding) => {
+        if (!tx.action.widensAccess) {
+          throw new SecretRefusedError(
+            `an action that changes where a ${type} may go says that it widens access`,
+          );
+        }
+
+        const own = parseOwnRef(ref);
+
+        const changed = await writeRebound(tx.wired, own, parseBinding(binding));
+
+        await interrupt(tx.wired, own);
+
+        return changed.kind === 'applied';
+      },
+      turnOff: async (wired, ref) => {
+        const own = parseOwnRef(ref);
+
+        const changed = await writeSwitch(wired, own, true);
+
+        await interrupt(wired, own);
+
+        return changed.kind === 'applied';
+      },
+      turnOn: async (wired, ref) => {
+        const changed = await writeSwitch(wired, parseOwnRef(ref), false);
+
+        return changed.kind === 'applied';
+      },
     };
 
     tellers.set(prefix, async (ref, signal) => {
       await known;
 
-      return use.options.grant === undefined
-        ? 'none'
-        : uses.revoke(toUse(ref, use.options), stored.lastSource(ref, access.read), signal);
+      const held = await readUse(ref, true);
+
+      if (held.grant === undefined) {
+        return 'not-attempted';
+      }
+
+      const told = await uses.revoke(held, stored.lastSource(ref, access.read), signal);
+
+      return told === 'ended' ? 'confirmed' : told;
     });
 
     const release = use.attach(ports);
@@ -209,9 +417,9 @@ export function secrets(options: SecretsOptions): SecretsService {
 
         const signal = AbortSignal.any([context.signal, late.signal]);
 
-        const provider =
+        const outcome: EndingOutcome =
           tell === undefined
-            ? 'none'
+            ? 'not-attempted'
             : await Promise.race([tell(ref, signal), waitForTimeout(signal)]);
 
         late.abort();
@@ -221,7 +429,7 @@ export function secrets(options: SecretsOptions): SecretsService {
           return;
         }
 
-        await context.write((tx) => writeEnded(tx.wired, ref, provider));
+        await context.write((tx) => writeEnded(tx.wired, ref, outcome));
       }
     },
   });
@@ -231,17 +439,7 @@ export function secrets(options: SecretsOptions): SecretsService {
     owner: kit.feature({
       operations: {},
       workers: [endSecrets],
-      projections: [
-        kit.projection(stored.projection),
-        kit.projection({
-          name: 'ended',
-          version: '1',
-          kinds: [ENDED_KIND],
-          reset: () => Promise.resolve(),
-          apply: () => Promise.resolve(),
-          forget: () => Promise.resolve(),
-        }),
-      ],
+      projections: [kit.projection(stored.projection), kit.projection(HOLDINGS_PROJECTION)],
     }),
     check: readRepeatedType,
     scrubText: scrub.scrubText,
@@ -267,7 +465,11 @@ export function secrets(options: SecretsOptions): SecretsService {
 
       // Every kept value is known before one is used, so an answer that echoes another is cut too.
       // Each use waits for it and fails with it, so a failure here is not lost.
-      const known = context.read((tx) => stored.readIntoScrub(tx));
+      const known = context.read(async (tx) => {
+        await stored.readIntoScrub(tx);
+
+        await readOwnClients(tx.wired);
+      });
 
       void Promise.allSettled([known]);
       const releases = uses.map((installed) => attachUse(installed, door, context, known));
@@ -285,6 +487,13 @@ export function secrets(options: SecretsOptions): SecretsService {
         },
       };
     },
+  };
+}
+
+function toGrant(own: OwnGrant): GrantOptions {
+  return {
+    ...own,
+    clientSecret: { read: () => Promise.resolve({ kind: 'present', value: own.clientSecret }) },
   };
 }
 

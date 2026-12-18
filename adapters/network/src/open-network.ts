@@ -3,12 +3,13 @@ import { request as requestHTTP } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
 import type { Readable } from 'node:stream';
-import { makeAddressCheck } from './make-address-check.ts';
-import type { AddressCheck } from './make-address-check.ts';
+import { makeAddressCheck } from './address/make-address-check.ts';
+import type { AddressCheck } from './address/make-address-check.ts';
+import { makeRangeCheck } from './address/make-range-check.ts';
+import { pickConnectAddress } from './address/pick-connect-address.ts';
+import { toBareHost } from './address/to-bare-host.ts';
 import { makePinnedLookup } from './make-pinned-lookup.ts';
-import { makeRangeCheck } from './make-range-check.ts';
-import { pickConnectAddress } from './pick-connect-address.ts';
-import { toBareHost } from './to-bare-host.ts';
+import { openPinnedSocket } from './open-pinned-socket.ts';
 
 export interface NetworkOptions {
   readonly resolveHost: (host: string) => Promise<readonly string[]>;
@@ -22,11 +23,30 @@ export type ReadRange = (host: string) => Promise<string | null>;
 
 export type NetworkFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-export interface Network {
+export interface SocketRequest {
+  readonly headers: Headers;
+  readonly signal: AbortSignal;
+}
+
+// A message that is no text ends the messages with an error.
+export interface NetworkSocket {
+  readonly send: (text: string) => void;
+  readonly messages: AsyncIterable<string>;
+  readonly close: () => void;
+}
+
+export type NetworkConnect = (url: string, request: SocketRequest) => Promise<NetworkSocket>;
+
+export interface WaysOut {
   readonly fetch: NetworkFetch;
 
-  // A fetch that also reaches the private hosts the user named, each inside its own range.
-  readonly allowing: (readRange: ReadRange) => NetworkFetch;
+  // Opens a WebSocket by the same checks.
+  readonly connect: NetworkConnect;
+}
+
+export interface Network extends WaysOut {
+  // The same, and also to the private hosts the user named, each inside its own range.
+  readonly allowing: (readRange: ReadRange) => WaysOut;
 }
 
 // A request refused before it connected to anything.
@@ -68,10 +88,38 @@ export function openNetwork(options: NetworkOptions): Network {
     return toResponse(answer);
   };
 
-  return {
-    fetch: (url, init) => send(() => Promise.resolve(null), url, init),
-    allowing: (readRange) => (url, init) => send(readRange, url, init),
+  const connect = async (
+    readRange: ReadRange,
+    url: string,
+    request: SocketRequest,
+  ): Promise<NetworkSocket> => {
+    const target = new URL(url);
+
+    if (target.protocol !== 'wss:' && target.protocol !== 'ws:') {
+      throw new AddressRefusedError(
+        `nixie opens sockets only to wss and ws, not ${target.protocol}`,
+      );
+    }
+
+    const host = toBareHost(target.hostname);
+
+    const range = await readRange(host);
+
+    const check = range === null ? checkPublic : makeRangeCheck(range);
+
+    const address = await readCheckedAddress(options, host, check);
+
+    request.signal.throwIfAborted();
+
+    return openPinnedSocket({ target, host, address, ...request });
   };
+
+  const buildWaysOut = (readRange: ReadRange): WaysOut => ({
+    fetch: (url, init) => send(readRange, url, init),
+    connect: (url, request) => connect(readRange, url, request),
+  });
+
+  return { ...buildWaysOut(() => Promise.resolve(null)), allowing: buildWaysOut };
 }
 
 async function readBody(request: Request): Promise<Buffer> {

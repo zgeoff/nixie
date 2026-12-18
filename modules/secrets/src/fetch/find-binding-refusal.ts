@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { isBoundSite } from '../binding/is-bound-site.ts';
 import type { Binding, Placement } from '../types.ts';
 
 export interface OutgoingRequest {
@@ -17,7 +18,7 @@ export function findBindingRefusal(binding: Binding, request: OutgoingRequest): 
     return 'the bound fetch refused a request whose URL holds a user name or password';
   }
 
-  if (!binding.origins.includes(url.origin) || !isUnderPaths(url.pathname, binding.paths)) {
+  if (!isBoundSite(binding, url) || !isUnderPaths(url.pathname, binding.paths)) {
     return `the bound fetch refused a request to ${target}, outside the binding's origins and paths`;
   }
 

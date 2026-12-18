@@ -303,6 +303,9 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     readonly askedAtMs: number;
     readonly appliedAtMs: number;
 
+    // What the action's impact said, so a port that widens access can refuse one that hid it.
+    readonly widensAccess: boolean;
+
     // The log seq of the action's own start, the same when it applies after an answer, so a
     // feature can order a change made while the action waited, even within one millisecond.
     readonly startedSeq: number;

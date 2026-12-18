@@ -55,4 +55,5 @@ export type {
 } from './use/types.ts';
 
 export { secret, type HeldSecret, type SecretOptions } from './service/secret.ts';
+export type { Ending, NewSecret, OwnGrant } from './service/secret.ts';
 export { secrets, type SecretsOptions, type SecretsService } from './service/secrets.ts';
