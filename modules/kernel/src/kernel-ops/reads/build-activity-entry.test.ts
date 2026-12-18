@@ -213,6 +213,7 @@ test('it lists 4 actions in as many reads as 1, each with its own rulings and so
   const four = await ctx.viewCounted();
 
   const allowed = ['ruled on shelf.lend', 'ruled on shelf.lend'];
+  const unreadable = 'The reason for this ruling is missing from the store or damaged.';
 
   expect(
     four.records.map((record) => ({
@@ -223,7 +224,7 @@ test('it lists 4 actions in as many reads as 1, each with its own rulings and so
   ).toStrictEqual([
     { reasons: allowed, sources: [{ type: 'shelf.book', id: first.bookID }], result: 'done' },
     {
-      reasons: [expect.not.stringContaining('ruled on'), expect.not.stringContaining('ruled on')],
+      reasons: [unreadable, unreadable],
       sources: [{ type: 'shelf.book', id: second.bookID }],
       result: 'done',
     },

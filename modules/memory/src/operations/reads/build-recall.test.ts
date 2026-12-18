@@ -78,6 +78,46 @@ test('it reads named items in the order named, and lists a name it cannot find a
   }).toStrictEqual({ texts: ['Likes snow', 'Likes rain'], missing: [unknown] });
 });
 
+test('it recalls the best match first, with each match under its own score', async () => {
+  const ctx = await setupTest();
+
+  const remember = (text: string) => ctx.owner.act('memory.remember', { text, subject: 'owner' });
+
+  await remember('The library sells old maps');
+  await remember('The Elm Street library closes at six');
+
+  const recalled = await ctx.owner.act('memory.recall', { query: 'Elm Street library' });
+
+  const [best, weak] = readDone(recalled).items;
+
+  expect([best?.text, weak?.text]).toStrictEqual([
+    'The Elm Street library closes at six',
+    'The library sells old maps',
+  ]);
+
+  expect(best?.search?.score).toBeGreaterThan(weak?.search?.score ?? Number.POSITIVE_INFINITY);
+});
+
+test("it gives an edited item its current version's provenance", async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await ctx.assistant.act('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Likes heavy rain',
+  });
+
+  const recalled = await ctx.owner.act('memory.recall', { items: [written.itemID] });
+
+  expect(readDone(recalled).items).toMatchObject([
+    { version: 2, text: 'Likes heavy rain', provenance: 'untrusted' },
+  ]);
+});
+
 test('it reads 3 named items in as many reads as 1', async () => {
   const ctx = await setupTest();
 

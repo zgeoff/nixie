@@ -72,6 +72,27 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
   ]);
 });
 
+test('it gives each notice the short ID and the state of its own item', async () => {
+  const ctx = await setupTest();
+
+  const rain = await readDoneValue(
+    ctx.assistant.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const snow = await readDoneValue(
+    ctx.assistant.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
+  );
+
+  await ctx.owner.act('memory.retire', { item: rain.itemID, version: 1 });
+
+  const listed = await ctx.owner.act('memory.notices', {});
+
+  expect(readDone(listed).notices).toMatchObject([
+    { text: 'Likes snow', shortID: snow.shortID, state: 'active' },
+    { text: 'Likes rain', shortID: rain.shortID, state: 'retired' },
+  ]);
+});
+
 test('it gives no notice for the pin an assistant sets with its remember', async () => {
   const ctx = await setupTest();
 
