@@ -26,7 +26,7 @@ const inside = { changesData: true, undoable: false, destinations: [], widensAcc
 export function buildGarden(deliver: Deliver) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { note: { shortIDPrefix: 'g' } },
+    subjects: { note: { shortIDPrefix: 'n' } },
     migrations: [
       {
         name: 'create-notes',
