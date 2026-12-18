@@ -12,8 +12,8 @@ export interface CleanupPorts {
 const CLEANUP_BATCH = 20;
 
 // Erases the transcript of each ended task, and records that it did in the same transaction, so a
-// kill leaves the cleanup for the worker's next round and never half done. The task's own record, its report
-// included, stays until the owner forgets the task.
+// kill leaves the cleanup for the worker's next round and never half done. The task's own record,
+// its report included, stays until the owner forgets the task.
 export async function runTaskCleanup(
   context: WorkerContext<TasksScope>,
   ports: CleanupPorts,

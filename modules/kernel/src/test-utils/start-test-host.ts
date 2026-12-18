@@ -99,8 +99,8 @@ export interface TestHost<Ops extends OperationMap> {
 }
 
 // Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
-// unless the test asks for them, so a test does each worker's work with runWorker. The test's end stops the
-// host and closes the store.
+// unless the test asks for them, so a test does each worker's work with runWorker. The test's end
+// stops the host and closes the store.
 export async function startTestHost<const Features extends readonly AnyFeature[]>(
   options: TestHostOptions<Features>,
 ): Promise<TestHost<OperationsOf<Features>>> {

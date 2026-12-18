@@ -46,8 +46,9 @@ export function createSearch(options: SearchOptions): Search {
   const handle = encoder === null ? null : createEncoderHandle(encoder, options.report);
   const producer = encoder === null ? '' : `${encoder.id}#${VECTOR_FORMAT}`;
 
-  // Close aborts each round in flight and waits for it. An aborted round stops waiting on the encoder
-  // and writes nothing, so close never waits on a stalled encode, and a late answer reaches no store.
+  // Close aborts each round in flight and waits for it. An aborted round stops waiting on the
+  // encoder and writes nothing, so close never waits on a stalled encode, and a late answer reaches
+  // no store.
   const rounds = new Set<Promise<void>>();
   const closing = new AbortController();
 

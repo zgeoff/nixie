@@ -213,7 +213,7 @@ test.each(['shedPut', 'shedRead'] as const)(
   },
 );
 
-test('#derived lets a worker read what is missing and put it in its own work', async () => {
+test('#derived lets a worker read what is missing and put it in its own rounds', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed();
 

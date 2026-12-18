@@ -48,8 +48,8 @@ export interface TaskThreadPorts {
   readonly meter: WiredPort<[run: TurnRun, end: RequestEnded], RequestVerdict>;
   readonly turns: LiveTurns;
 
-  // How far each task's live run has read. The loop lists threads again on every round of its work, so a turn can
-  // read on one thread object and end on another.
+  // How far each task's live run has read. The loop lists threads again on every round of its work,
+  // so a turn can read on one thread object and end on another.
   readonly readMarks: Map<string, ReadMark>;
 }
 

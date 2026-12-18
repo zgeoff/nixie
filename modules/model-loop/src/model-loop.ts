@@ -7,7 +7,7 @@ import { runThreadWork } from './turn/run-thread-work.ts';
 import type { LoopRuntime } from './turn/types.ts';
 import type { LoopScope, ModelFor, ModelLoop, ModelLoopOptions } from './types.ts';
 
-// The transcript lives in the event log, so a restart picks up a turn where the last work left it.
+// The transcript lives in the event log, so a restart picks up a turn where the last round left it.
 // Each fixed thread has a worker of its own, so a long turn on one never holds up another.
 export function modelLoop(options: ModelLoopOptions): ModelLoop {
   const fixedIDs = new Set(options.threads.map((thread) => thread.threadID));

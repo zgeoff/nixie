@@ -147,7 +147,7 @@ export interface OwnerSearch {
   readonly feed: MemoryProjection;
 
   // On its first round it loads the vectors stored for the owner's current sources, without
-  // opening the encoder. Each later round encodes a batch outside any transaction, and stores it in
+  // opening the encoder. Each round then encodes a batch outside any transaction, and stores it in
   // one short write.
   readonly encodeWorker: EncodeWorker;
 

@@ -166,7 +166,7 @@ test('it reads the context once before the first request when a reader is wired'
   ]);
 });
 
-test('it ends a request killed work left open as interrupted before anything else, with its start time', () => {
+test('it ends a request that a killed round left open as interrupted before anything else, with its start time', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.input(), ctx.started());
 

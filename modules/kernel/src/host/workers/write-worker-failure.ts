@@ -1,7 +1,7 @@
 import type { KernelContext } from '../../kernel-parts.ts';
 import type { WorkerFailure } from '../start-worker-loops.ts';
 
-// Records each failed work as its own subject: the worker's name in clear, the reason sealed.
+// Records each failed round as its own subject: the worker's name in clear, the reason sealed.
 export async function writeWorkerFailure(
   context: KernelContext,
   failure: WorkerFailure,

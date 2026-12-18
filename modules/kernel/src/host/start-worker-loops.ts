@@ -28,7 +28,7 @@ interface StoppedLoops {
 export interface WorkerLoops {
   // Stops every loop and waits up to timeoutMs on the clock for the work still running. Then it
   // closes the fence, so no work starts another transaction, and waits up to timeoutMs more for the
-  // transactions still open. Returns the workers still running, and whether one still holds the store.
+  // open transactions. Returns the workers still running, and whether one holds the store.
   readonly stop: (timeoutMs: number) => Promise<StoppedLoops>;
 }
 
@@ -88,11 +88,11 @@ interface LoopDeps extends WorkerLoopsDeps {
 async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const waker = createWaker();
   const backOffMs = loop.backOffMs ?? loop.everyMs;
-  const own = { hasAppended: false };
+  const round = { hasAppended: false };
 
   const endListening = deps.wakes.listen((writer) => {
     if (writer === loop.name) {
-      own.hasAppended = true;
+      round.hasAppended = true;
     } else if (loop.wakesOnCommit === true) {
       waker.wake();
     }
@@ -104,7 +104,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     // Drops the wakes so far: this work reads what those transactions committed.
     waker.arm();
 
-    own.hasAppended = false;
+    round.hasAppended = false;
 
     deps.running.add(loop.name);
 
@@ -127,7 +127,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
       atMs,
       nowMs: deps.clock.now(),
       nextAtMs: ended.nextAtMs,
-      hasAppended: own.hasAppended,
+      hasAppended: round.hasAppended,
     });
 
     if (sleepMs > 0) {

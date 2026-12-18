@@ -31,7 +31,7 @@ const MAX_STEPS_PER_ROUND = 100;
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
 
-export interface ThreadNextWake {
+export interface ThreadRoundEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
 
@@ -46,7 +46,7 @@ export async function runThreadWork(
   ctx: WorkContext,
   runtime: LoopRuntime,
   thread: Thread,
-): Promise<ThreadNextWake> {
+): Promise<ThreadRoundEnd> {
   const surface = runtime.tools(thread);
 
   for (let count = 0; count < MAX_STEPS_PER_ROUND && !ctx.signal.aborted; count += 1) {
@@ -159,7 +159,7 @@ async function readNewestMessageID(
   }
 }
 
-async function endForRecheck(ctx: WorkContext, runtime: LoopRuntime): Promise<ThreadNextWake> {
+async function endForRecheck(ctx: WorkContext, runtime: LoopRuntime): Promise<ThreadRoundEnd> {
   const nextAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
 
   return { nextAtMs, hasMoved: false };
