@@ -2053,7 +2053,7 @@ export interface Operations {
     };
   };
 
-  // Reads the model profiles, the profile each role runs on, and their prices.
+  // Reads the model profiles, the profile each role runs on, their prices, and the sign-in to the model plan.
   // effects: models.read
   readonly 'models.read': {
     readonly input: Readonly<Record<string, never>>;
@@ -2126,6 +2126,17 @@ export interface Operations {
         readonly actorID: string;
         readonly keys: readonly string[];
       }[];
+      readonly signIn: {
+        readonly state: 'signed-out' | 'signed-in' | 'ended';
+        readonly account: string | null;
+        readonly isStarting: boolean;
+        readonly waiting: {
+          readonly address: string;
+          readonly code: string;
+          readonly expiresAtMs: number;
+        } | null;
+        readonly problem: string | null;
+      } | null;
     };
     readonly refusal: never;
   };
@@ -2218,6 +2229,16 @@ export interface Operations {
           readonly kind: 'stale';
           readonly current: number;
         };
+  };
+
+  // Starts a sign-in to the model plan, such as a ChatGPT plan. models.read then shows the address and the code to enter there.
+  // effects: models.sign-in
+  readonly 'models.sign-in': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: null;
+    readonly refusal: {
+      readonly code: 'no-plan';
+    };
   };
 
   // Edits a note as a new version, and keeps every older version, which the owner can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note cannot be edited.

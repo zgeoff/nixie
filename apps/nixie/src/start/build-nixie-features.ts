@@ -3,6 +3,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { devices } from '@heynixie/devices';
 import type { WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
+import type { PlanLogin } from '@heynixie/models';
 import { rules } from '@heynixie/rules';
 import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
@@ -20,6 +21,9 @@ export interface NixieModelDeps {
   // Sends with a profile's credential on the request, or null while it can't. Left out, the harness
   // has a way of its own.
   readonly sendFor?: (wired: WiredRead, profile: ProviderProfile) => Promise<SendOut | null>;
+
+  // A plan the user signs in to from the web app. It needs the secrets service in the plan.
+  readonly plan?: PlanLogin;
 }
 
 export interface NixieFeatureOptions extends Omit<
@@ -47,7 +51,11 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
   const options = given ?? NO_MODEL;
   const ruling = rules();
   const signIn = devices();
-  const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
+
+  const modelChoice = buildNixieModels(
+    options.model?.bootstrap ?? null,
+    options.model?.plan ?? null,
+  );
 
   const assistant = buildNixieAssistant({
     ...options,

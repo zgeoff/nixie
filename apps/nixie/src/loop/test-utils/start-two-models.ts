@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { CopyLimits, SendOut } from '@heynixie/agent';
 import { createStoreStorage, files } from '@heynixie/files';
 import { defineFeature, startHostPlan } from '@heynixie/kernel';
-import { CREDENTIAL_STAND_IN, inProcessHarness } from '@heynixie/model-provider';
+import { CREDENTIAL_STAND_IN, chatGPTPlan, inProcessHarness } from '@heynixie/model-provider';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
@@ -13,6 +13,7 @@ import { secret, secrets, withKeys } from '@heynixie/secrets';
 import type { Network } from '@heynixie/secrets';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildNixieHostPlan } from '../../start/build-nixie-host-plan.ts';
 import { openNixieKeyRing } from '../../start/open-nixie-key-ring.ts';
@@ -42,7 +43,7 @@ const CLAUDE: ProviderProfile = {
 const CHATGPT: ProviderProfile = {
   api: 'openai-responses',
   model: 'gpt-6.2-sol',
-  baseURL: 'https://chatgpt.test/backend-api',
+  baseURL: 'https://chatgpt.com/backend-api',
   credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
   effort: 'medium',
   cacheLifetime: 'short',
@@ -66,13 +67,26 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
   const claude = buildScriptedFetch(options.claude);
   const chatgpt = buildScriptedFetch(options.chatgpt);
+
+  // What the stand-in gives the next sign-in. It accepts each code at once.
+  const openAI = { refreshToken: 'refresh-marrow-1' };
   const renewals: { readonly type: string | null; readonly body: unknown }[] = [];
 
   const sendOutside: SendOut = async (url, init) => {
     const origin = new URL(url).origin;
 
-    if (origin === 'https://auth.test') {
+    if (origin === 'https://auth.openai.com') {
       const request = new Request(url, init);
+
+      if (request.headers.get('content-type') !== 'application/json') {
+        return Response.json(buildTokens(openAI.refreshToken));
+      }
+
+      if (url.includes('/deviceauth/')) {
+        return url.endsWith('/usercode')
+          ? Response.json({ device_auth_id: 'device-1', user_code: 'BEAN-1', interval: 1 })
+          : Response.json({ authorization_code: 'approval-1', code_verifier: 'verifier-1' });
+      }
 
       const body: unknown = await request.json();
 
@@ -95,8 +109,6 @@ export async function startTwoModels(options: TwoModelsOptions) {
   const web = withKeys(network, vault.keys);
   const holder = buildHolder();
 
-  const refs = new Map<string, string>();
-
   const nixie = buildNixieHostPlan(opened.store, key.keyRing, config, {
     clock: systemClock,
     ids: systemIDs,
@@ -104,19 +116,22 @@ export async function startTwoModels(options: TwoModelsOptions) {
     model: {
       bootstrap: { profile: CLAUDE, contextWindow: 200_000 },
 
+      plan: { ...chatGPTPlan(network.fetch), fetch: web.fetch },
+
       // models.set-profile keeps every profile on one provider today, so the name stands for each.
       makeProvider: (profile, send) => inProcessHarness(pickProfile(profile), send),
       sendFor: async (wired, profile) => {
-        const picked = pickProfile(profile);
-        const held = picked === CLAUDE ? holder.claude : holder.chatgpt;
-        const ref = refs.get(picked.model) ?? '';
+        if (pickProfile(profile) === CHATGPT) {
+          return nixie.built.modelChoice.readPlanSend(wired);
+        }
 
-        const listed = await held.list({ wired });
+        const listed = await holder.claude.list({ wired });
 
-        // A sign-in that its provider ended sends nothing until the user signs in again.
-        return listed.kept.some((entry) => entry.ref === ref && !entry.isEnded)
-          ? (url, init) => web.fetch(url, { ...init, key: held.key(ref) })
-          : null;
+        const ref = listed.kept[0]?.ref;
+
+        return ref === undefined
+          ? null
+          : (url, init) => web.fetch(url, { ...init, key: holder.claude.key(ref) });
       },
     },
   });
@@ -149,13 +164,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
   });
 
   await started.host.writePorts(async (wired) => {
-    const tx = { wired };
-
-    const api = await holder.claude.put(tx, { value: 'claude-key-leek', label: 'Claude' });
-    const plan = await holder.chatgpt.put(tx, { value: 'refresh-marrow-1', label: 'ChatGPT' });
-
-    refs.set(CLAUDE.model, api);
-    refs.set(CHATGPT.model, plan);
+    await holder.claude.put({ wired }, { value: 'claude-key-leek', label: 'Claude' });
   });
 
   const you = started.host.capability(pickNixieActors(started.host.actors).owner, [
@@ -163,8 +172,10 @@ export async function startTwoModels(options: TwoModelsOptions) {
     'conversation.read',
     'conversation.forget',
     'agent.transcript',
+    'models.read',
     'models.set-profile',
     'models.set-roles',
+    'models.sign-in',
     'tasks.start',
   ]);
 
@@ -177,6 +188,24 @@ export async function startTwoModels(options: TwoModelsOptions) {
   });
 
   await you.act('models.set-roles', { task: 'plan' });
+
+  // Presses the button, as the page does, and waits until it shows who signed in.
+  const signIn = async (refreshToken: string) => {
+    openAI.refreshToken = refreshToken;
+
+    await you.act('models.sign-in', {});
+
+    await waitFor(async () => {
+      const read = await you.act('models.read', {});
+
+      invariant(
+        read.kind === 'done' && read.value.signIn?.state === 'signed-in',
+        'the page shows the sign-in',
+      );
+    });
+  };
+
+  await signIn('refresh-marrow-1');
 
   return {
     you,
@@ -206,12 +235,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
     chatgpt: chatgpt.requests,
     renewals,
     readFile: keeping.web.readOpened,
-
-    // What signing in again comes to: a new refresh token in the place of the old one.
-    signInAgain: (value: string) =>
-      started.host.writePorts((wired) =>
-        holder.chatgpt.put({ wired }, { ref: refs.get(CHATGPT.model) ?? '', value }),
-      ),
+    signIn,
   };
 }
 
@@ -219,7 +243,20 @@ function logError(error: unknown): void {
   console.error(error);
 }
 
-// The feature that owns the model profiles would hold these.
+// Who signed in, as OpenAI's own token says it.
+function buildTokens(refreshToken: string) {
+  const claims = {
+    email: 'ada@orchard.test',
+    'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' },
+  };
+
+  return {
+    id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`,
+    refresh_token: refreshToken,
+  };
+}
+
+// Holds the API key, which no page asks for yet.
 function buildHolder() {
   const kit = defineFeature<object>()({
     name: 'holder',
@@ -234,31 +271,11 @@ function buildHolder() {
           placement: { kind: 'stand-in', header: 'x-api-key', standIn: CREDENTIAL_STAND_IN },
         },
       }),
-      chatgpt: secret({
-        type: 'chatgpt',
-        sites: {
-          origins: ['https://chatgpt.test'],
-          methods: ['POST'],
-          placement: {
-            kind: 'stand-in',
-            header: 'authorization',
-            standIn: CREDENTIAL_STAND_IN,
-            scheme: 'bearer',
-          },
-        },
-        signIn: {
-          tokenURL: 'https://auth.test/oauth/token',
-          origins: ['https://auth.test'],
-          clientID: 'app-garden',
-          format: 'json',
-        },
-      }),
     },
   });
 
   return {
     claude: kit.uses.claude,
-    chatgpt: kit.uses.chatgpt,
     feature: kit.feature({ operations: {} }),
   };
 }

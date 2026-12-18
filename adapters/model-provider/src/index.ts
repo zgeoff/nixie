@@ -1,4 +1,5 @@
 export { CREDENTIAL_STAND_IN } from './constants.ts';
+export { chatGPTPlan } from './host/chatgpt-plan.ts';
 export { streamModelAnswer } from './guest/stream-model-answer.ts';
 export { makeBrokerSend } from './host/make-broker-send.ts';
 export { inProcessHarness, inProcessModelProvider } from './host/in-process-model-provider.ts';

@@ -13,7 +13,9 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
+    "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   }

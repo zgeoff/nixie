@@ -46,6 +46,7 @@
         "@heynixie/wire": "workspace:*",
         "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -532,7 +533,9 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
         "@heynixie/settings": "workspace:*",
+        "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },

@@ -41,7 +41,7 @@ test("it sends each thread's request to its own provider, with that provider's c
   }).toStrictEqual({
     claude: ['https://claude.test/v1/messages?beta=true', 'claude-key-leek'],
     chatgpt: [
-      'https://chatgpt.test/backend-api/codex/responses',
+      'https://chatgpt.com/backend-api/codex/responses',
       'Bearer access-turnip-1',
       undefined,
     ],
@@ -51,7 +51,7 @@ test("it sends each thread's request to its own provider, with that provider's c
         body: {
           grant_type: 'refresh_token',
           refresh_token: 'refresh-marrow-1',
-          client_id: 'app-garden',
+          client_id: 'app_EMoamEEZ73f0CkXaXp7hrann',
         },
       },
     ],
@@ -115,7 +115,7 @@ test.each([
 
     login.isEnded = false;
 
-    await ctx.signInAgain('refresh-marrow-2');
+    await ctx.signIn('refresh-marrow-2');
 
     await waitFor(async () => {
       const entries = await ctx.readTranscript(threadID);

@@ -1181,6 +1181,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.remove-profile',
     'models.set-profile',
     'models.set-roles',
+    'models.sign-in',
     'reminders.forget',
     'rules.change',
     'rules.history',

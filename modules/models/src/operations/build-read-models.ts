@@ -1,8 +1,10 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import type { SecretHandle } from '@heynixie/secrets';
 import { z } from 'zod';
 import { READS_MODELS } from '../constants.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
+import { readSignIn, signInOutput } from '../sign-in/read-sign-in.ts';
 import { readModelsState } from '../state/read-models-state.ts';
 import type { EffectiveProfile, ModelsOptions, ModelsScope, RouteProfile } from '../types.ts';
 
@@ -57,6 +59,9 @@ const readModelsOutput = z.object({
   effective: z.object({ conversation: effectiveOutput, task: effectiveOutput }),
   issues: z.array(issueOutput),
   changes: z.array(changeOutput),
+
+  // null when this nixie has no plan to sign in to.
+  signIn: signInOutput.nullable(),
 });
 
 type ReadModelsOutput = z.infer<typeof readModelsOutput>;
@@ -65,9 +70,11 @@ type ReadModelsOutput = z.infer<typeof readModelsOutput>;
 // names its route only.
 export function buildReadModels<Profile extends RouteProfile, Prices>(
   options: ModelsOptions<Profile, Prices>,
+  logins: SecretHandle | null,
 ): Operation<ModelsScope, Record<string, never>, ReadModelsOutput> {
   return {
-    description: 'Reads the model profiles, the profile each role runs on, and their prices.',
+    description:
+      'Reads the model profiles, the profile each role runs on, their prices, and the sign-in to the model plan.',
     input: z.strictObject({}),
     output: readModelsOutput,
     impact: () => READS_MODELS,
@@ -112,6 +119,7 @@ export function buildReadModels<Profile extends RouteProfile, Prices>(
           task: toEffectiveSummary(state.effective('task')),
         },
         issues: [...state.issues],
+        signIn: logins === null ? null : await readSignIn(tx, logins),
         changes: changes.map((line) => ({
           version: line.version,
           atMs: line.atMs,

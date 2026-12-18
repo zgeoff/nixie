@@ -6,6 +6,7 @@ export type {
   ModelRole,
   ModelsOptions,
   Parsed,
+  PlanLogin,
   PricedAnswer,
   RoleProfile,
   RouteProfile,
