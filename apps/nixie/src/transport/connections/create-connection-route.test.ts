@@ -109,7 +109,7 @@ async function setupTest() {
     printFailure: () => {},
   });
 
-  const server = serveNixie({ api, port: 0 });
+  const server = serveNixie({ api, port: 0, readHealth: () => host.readHealth() });
 
   onTestFinished(() => server.stop());
 

@@ -7,6 +7,7 @@ import { buildPauseEntry } from './holds/build-pause-entry.ts';
 import { buildResumeEntry } from './holds/build-resume-entry.ts';
 import { buildActivityEntry } from './reads/build-activity-entry.ts';
 import { buildActorsEntry } from './reads/build-actors-entry.ts';
+import { buildHealthEntry } from './reads/build-health-entry.ts';
 import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
 import { buildResultEntry } from './reads/build-result-entry.ts';
 
@@ -21,6 +22,7 @@ export function buildKernelOperations(
     ['kernel.activity', buildActivityEntry(kit)],
     ['kernel.result', buildResultEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],
+    ['kernel.health', buildHealthEntry(kit)],
     ['kernel.actors', buildActorsEntry()],
     ['kernel.pause', buildPauseEntry(kit)],
     ['kernel.resume', buildResumeEntry(kit)],

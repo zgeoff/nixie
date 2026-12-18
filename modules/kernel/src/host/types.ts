@@ -166,12 +166,26 @@ export type KernelOperations = {
   readonly 'kernel.pause': Operation<KernelScope, Readonly<Record<string, never>>, null>;
   readonly 'kernel.resume': Operation<KernelScope, { readonly only?: SubjectRef }, null>;
   readonly 'kernel.holds': Operation<KernelScope, Readonly<Record<string, never>>, readonly Hold[]>;
+  readonly 'kernel.health': Operation<KernelScope, Readonly<Record<string, never>>, Health>;
   readonly 'kernel.actors': Operation<
     KernelScope,
     Readonly<Record<string, never>>,
     readonly InstalledActor[]
   >;
 };
+
+// Background work that failed on its last rounds, with the latest reason. A round that succeeds takes it
+// off the list.
+export interface FailingWorker {
+  readonly worker: string;
+  readonly times: number;
+  readonly sinceMs: number;
+  readonly reason: string;
+}
+
+export interface Health {
+  readonly failing: readonly FailingWorker[];
+}
 
 export interface InstalledActor {
   readonly id: string;
@@ -479,6 +493,9 @@ export interface Host<Ops extends OperationMap> {
   // such as a step's model role, open no action and can't write. The store has one connection, so
   // a read still waits for a write in progress.
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+
+  // What the server's health route reads. It opens the store, so a store that can't be read rejects.
+  readonly readHealth: () => Promise<Health>;
 
   // Returns within twice the stop timeout. When a transaction still holds the store by then, the
   // store closes once it ends, and the next stop resolves with that close's report.

@@ -90,6 +90,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
+    failing: new Map(),
     write: (work) =>
       opening.store.withWriteTransaction((tx) =>
         work(enterWrite(tx, 'kernel', opening.clock.now())),

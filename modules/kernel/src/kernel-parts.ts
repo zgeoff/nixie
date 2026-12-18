@@ -38,6 +38,7 @@ import type {
   Destination,
   Edit,
   Effect,
+  FailingWorker,
   ForgetResult,
   Hold,
   IDSource,
@@ -203,6 +204,9 @@ export interface KernelContext {
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
+
+  // The workers whose last round failed, by name. Only this process runs them, so memory is enough.
+  readonly failing: Map<string, FailingWorker>;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
 }

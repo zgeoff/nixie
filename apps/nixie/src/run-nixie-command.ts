@@ -381,7 +381,7 @@ function openServer(
   });
 
   try {
-    const server = serveNixie({ api, ...serve });
+    const server = serveNixie({ api, readHealth: () => nixie.host.readHealth(), ...serve });
 
     io.previews.connect(api.writePreview);
 

@@ -9,6 +9,7 @@ import type {
   Answer,
   AnswerResult,
   ForgetResult,
+  Health,
   Question,
   QuestionID,
   QuestionsFilter,
@@ -241,6 +242,13 @@ const limit = z.int().min(1).max(200).exactOptional();
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
 
+const failingWorker = z.object({
+  worker: z.string(),
+  times: z.int(),
+  sinceMs: atMs,
+  reason: z.string(),
+});
+
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
   resumeRequest: z.strictObject({ only: subjectRef.exactOptional() }),
@@ -273,6 +281,7 @@ export const KERNEL_OP_SCHEMAS = {
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
   actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
+  health: z.object({ failing: z.array(failingWorker) }) satisfies z.ZodType<Health>,
   activityRequest: z
     .strictObject({
       afterSeq: cursor,

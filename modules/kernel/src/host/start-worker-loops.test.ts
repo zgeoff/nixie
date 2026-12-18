@@ -294,3 +294,40 @@ test("#start writes a worker's events as the feature's system actor", async () =
 
   expect(actors).toStrictEqual(['system/garden']);
 });
+
+test('#start lists a worker that keeps failing in the health, until it succeeds', async () => {
+  const ctx = setupTest();
+  const state = { fails: true, rounds: 0 };
+
+  const started = await ctx.start(() => {
+    state.rounds += 1;
+
+    return state.fails ? Promise.reject(new Error('the hose is cut')) : Promise.resolve();
+  });
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(2);
+  });
+
+  const failing = await started.host.readHealth();
+
+  state.fails = false;
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(async () => {
+    const health = await started.host.readHealth();
+
+    expect(health).toStrictEqual({ failing: [] });
+  });
+
+  expect(failing).toStrictEqual({
+    failing: [{ worker: 'garden.weeder', times: 2, sinceMs: 0, reason: 'the hose is cut' }],
+  });
+});

@@ -1161,6 +1161,21 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Lists the background work that keeps failing, such as a mailbox that can not be read, with how often, since when and why. Work that succeeds again leaves the list.
+  // effects: kernel.health
+  readonly 'kernel.health': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly failing: readonly {
+        readonly worker: string;
+        readonly times: number;
+        readonly sinceMs: number;
+        readonly reason: string;
+      }[];
+    };
+    readonly refusal: never;
+  };
+
   // Lists what is paused or held, why, and since when.
   // effects: kernel.holds
   readonly 'kernel.holds': {

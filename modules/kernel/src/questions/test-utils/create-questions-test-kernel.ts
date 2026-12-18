@@ -242,6 +242,7 @@ function startKernel(
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
+    failing: new Map(),
     write,
     read,
   };
