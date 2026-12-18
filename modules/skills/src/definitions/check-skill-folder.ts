@@ -20,7 +20,11 @@ export interface SkillCheck {
 
 // The checks v1 made of a skill's folder. The hash covers the bytes with CRLF line ends turned to
 // LF, so a checkout that rewrote them hashes as the commit does.
-export function checkSkillFolder(name: string, folder: SkillFolder): SkillCheck {
+export function checkSkillFolder(
+  name: string,
+  folder: SkillFolder,
+  sources: ReadonlyMap<string, string>,
+): SkillCheck {
   const skillPath = `skills/${name}/SKILL.md`;
 
   const bytes = new Map([...folder].map(([path, raw]) => [path, normalizeLineEndings(raw)]));
@@ -28,7 +32,21 @@ export function checkSkillFolder(name: string, folder: SkillFolder): SkillCheck 
   // The UTF-8 decoder drops a leading byte order mark unless told not to, and the hidden-character
   // check needs to see it.
   const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-  const texts = new Map([...bytes].map(([path, content]) => [path, decoder.decode(content)]));
+
+  // A source decodes to itself unless its line ends changed or it held a lone surrogate, and
+  // decoding a second copy of 10 MiB of files nearly doubles what the check holds.
+  const texts = new Map(
+    [...bytes].map(([path, content]) => {
+      const source = sources.get(path);
+
+      return [
+        path,
+        source !== undefined && content === folder.get(path) && source.isWellFormed()
+          ? source
+          : decoder.decode(content),
+      ];
+    }),
+  );
 
   const text = texts.get('SKILL.md');
   const document = text === undefined ? null : parseSkillFrontmatter(text);

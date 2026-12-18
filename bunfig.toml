@@ -33,6 +33,8 @@ minimumReleaseAgeExcludes = [
 # refuses a bare `bun test` over a folder or the suite outside CI, before the others start.
 preload = [
   "./scripts/test-run/refuse-wide-test-run.ts",
+  "./scripts/test-run/set-test-tmpdir.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
+  "./scripts/test-run/refuse-outside-request.ts",
 ]
