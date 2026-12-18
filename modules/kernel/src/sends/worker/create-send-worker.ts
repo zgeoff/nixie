@@ -53,6 +53,11 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
     try {
       await writeEnded(result);
     } catch (error) {
+      // A stopped host writes no more; the next start finds the cut attempt.
+      if (signal.aborted) {
+        throw error;
+      }
+
       // The service answered and nixie could not record it, so the outcome is unknown, not lost.
       await writeEnded({ kind: 'unknown', reason: describeError(error) });
     }
