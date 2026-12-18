@@ -73,6 +73,7 @@
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "schema:revisions": "bun apps/nixie/src/schema/print-revision-lines.ts > apps/nixie/src/schema/revisions.txt",
     "test": "rig unit",
+    "test:boundary-proofs": "rig heavy turbo.heavy.test.ts scripts/boundaries/test-utils/start-boundary-workspace.heavy.test.ts",
     "test:heavy": "rig heavy",
     "test:related": "rig related",
     "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck"

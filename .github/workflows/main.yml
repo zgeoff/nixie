@@ -1,21 +1,23 @@
-# Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main, each
-# day and on dispatch. It releases, publishes and deploys nothing: the images job pushes only to a
-# registry that lives and dies with the job. An agent runs it on its own branch with
-# `gh workflow run main.yml --ref <branch>`.
+# Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main or
+# v2/standard, each day and on dispatch. It releases, publishes and deploys nothing: the images job
+# pushes only to a registry that lives and dies with the job. An agent runs it on its own branch
+# with `gh workflow run main.yml --ref <branch>`.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2/standard]
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
 
-# Pushes queue in one group and never cancel. The schedule and each dispatch get a group of their
-# own, so neither replaces a waiting push run.
+# The pushes to one branch queue in one group and never cancel. The schedule and each dispatch get
+# a group of their own, so neither replaces a waiting push run.
+# chex-allow main-run-concurrency: a push to v2/standard would replace a waiting release run of main in the shared group
 concurrency:
   group:
-    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+    ${{ github.event_name == 'push' && format('main-run-push-{0}', github.ref) ||
+    format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -30,6 +32,33 @@ jobs:
 
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
+
+  # the tests that spawn a process, run Docker or drive a browser
+  test-heavy:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-heavy'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Heavy tests
+        run: bun run test:heavy
+
   # The nixie image, built once and pushed by digest to the job's own registry, then sized, installed,
   # restarted and refused a wrong key against throwaway data. Nothing leaves the runner.
   images:
