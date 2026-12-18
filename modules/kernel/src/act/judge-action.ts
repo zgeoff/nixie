@@ -1,3 +1,5 @@
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
+import { isUseAllowed } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
@@ -24,6 +26,7 @@ export interface JudgeRequest {
   readonly installed: InstalledOperation;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly presence: Presence | null;
   readonly value: unknown;
   readonly inputDigest: string;
@@ -132,6 +135,13 @@ export async function judgeAction(
     return { kind: 'failed', reason: effectIssue };
   }
 
+  // The capability decides this, so no rule is asked.
+  const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
+
+  if (refused !== undefined) {
+    return { kind: 'ruled', ruling: buildUseDenial(refused), atMs, impact };
+  }
+
   if (marks?.waited === 'policy') {
     return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
   }
@@ -170,4 +180,11 @@ export async function judgeAction(
   }
 
   return { kind: 'ruled', ruling, atMs, impact };
+}
+
+function buildUseDenial(used: SubjectRef): Ruling {
+  return {
+    kind: 'deny',
+    reason: { text: `this work was not given that ${used.type}`, credits: [] },
+  };
 }

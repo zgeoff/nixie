@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
+const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
+const useLimits = z.array(useLimit);
 const threadState = z.enum(['open', 'resting', 'ended']);
 
 // What each event keeps in the clear: IDs, names of kinds, and counts, never anyone's words.
@@ -10,8 +12,14 @@ export const THREAD_SCHEMAS = {
     kind: z.string(),
     cause: z.array(subjectRef),
     startedBy: z.string().nullable(),
+    withheld: z.array(z.string()),
+    inheritedUses: useLimits,
   }),
-  runBegan: z.object({ run: subjectRef, operations: z.array(z.string()).nullable() }),
+  runBegan: z.object({
+    run: subjectRef,
+    operations: z.array(z.string()).nullable(),
+    onlyUses: useLimits,
+  }),
   runEnded: z.object({ state: threadState }),
   said: z.object({ threadID: z.string(), sender: z.string() }),
   delivered: z.object({
@@ -39,3 +47,4 @@ export const THREAD_SCHEMAS = {
 
 export const SUBJECT_LIST = z.array(subjectRef);
 export const OPERATION_LIST = z.array(z.string());
+export const USE_LIMIT_LIST = useLimits;

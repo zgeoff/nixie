@@ -4,6 +4,7 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { ActOptions, Actor, JournalKey, Listing, UntypedCapability } from '../types.ts';
@@ -21,6 +22,7 @@ export interface CapabilityGrant {
   readonly actor: Actor;
   readonly reach: readonly string[];
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly inspection: boolean;
 
   // The transport a presence must come through, such as a client's push; null accepts none.
@@ -74,6 +76,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     return deps.actions.act({
       actor: grant.actor,
       cause: grant.cause,
+      onlyUses: grant.onlyUses,
       operation: name,
       input,
       inspection: grant.inspection,
@@ -90,6 +93,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     actor: grant.actor,
     cause: grant.cause,
     reach: grant.reach,
+    onlyUses: grant.onlyUses,
     actUnchecked,
     digest: (name, input) => {
       const entry = reach.has(name) ? deps.context.operations.get(name) : undefined;
@@ -116,7 +120,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       reach.has(name) ? deps.actions.recall(toOnceKey(name, once)) : Promise.resolve(null),
     stopped: deps.context.grants.signalFor(grant.cause),
     list: () => installed.map((entry) => buildListing(entry)),
-    narrowUnchecked: (narrower, cause) => {
+    narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
       if (wider.length > 0) {
@@ -127,6 +131,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         actor: grant.actor,
         reach: narrower,
         cause: [...grant.cause, ...cause],
+        onlyUses: [...grant.onlyUses, ...onlyUses],
         inspection: grant.inspection,
         transport: grant.transport,
       });

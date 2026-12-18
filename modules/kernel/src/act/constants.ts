@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
+const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
+const useLimits = z.array(useLimit);
 
 export const ACTION_STARTED = 'kernel.action-started';
 export const ACTION_RULED = 'kernel.action-ruled';
@@ -14,6 +16,7 @@ export const ACTION_STARTED_CLEAR = z.object({
   operation: z.string(),
   actorID: z.string(),
   cause: z.array(subjectRef),
+  onlyUses: useLimits.optional(),
   inputDigest: z.string(),
   askedAtMs: z.int(),
   journal: z.object({ toolUseID: z.string(), operation: z.string(), count: z.int() }).nullable(),

@@ -47,11 +47,13 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
 
       return {
         specs: () =>
-          offered.map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            inputSchema: tool.inputSchema,
-          })),
+          Promise.resolve(
+            offered.map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              inputSchema: tool.inputSchema,
+            })),
+          ),
         use: answerToolUse,
       };
     },

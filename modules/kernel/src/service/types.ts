@@ -1,6 +1,5 @@
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
-import type { UntypedCapability } from '../host/types.ts';
+import type { GrantCapability } from '../host/types.ts';
 import type { Worker } from '../host/workers/types.ts';
 import type { AnyFeature, AnyScope, Clock, KitBinding, ReadTx, Scope, WriteTx } from '../types.ts';
 
@@ -44,11 +43,7 @@ export interface ServiceContext {
   readonly clock: Clock;
 
   // A capability for an installed actor, made when work starts, never in the service's start.
-  readonly capability: (
-    actorID: string,
-    reach: readonly string[],
-    cause: readonly SubjectRef[],
-  ) => UntypedCapability;
+  readonly capability: GrantCapability;
 }
 
 export interface Service<Key extends string = string> {

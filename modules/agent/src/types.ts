@@ -4,6 +4,7 @@ import type {
   LateNotice,
   SubjectRef,
   UntypedCapability,
+  UseLimit,
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
@@ -282,6 +283,18 @@ export interface ToolSpec {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;
+
+  // true for a tool the model knows by name alone until a result loads it.
+  readonly isDeferred?: true;
+}
+
+// What the model's thread brings to its tool list.
+export interface ToolListing {
+  // The deferred tools that a result still in the transcript loaded, by the model's names.
+  readonly loaded: readonly string[];
+
+  // false for a model that can't load a tool part way, which then gets every tool in full.
+  readonly canLoad: boolean;
 }
 
 export interface ToolUse {
@@ -291,6 +304,9 @@ export interface ToolUse {
   readonly input: unknown;
   readonly seen: readonly SubjectRef[];
   readonly seenMarks: readonly string[];
+
+  // As the tool list the model answered had it. Left out, every tool is loaded.
+  readonly listing?: ToolListing;
   readonly signal: AbortSignal;
 }
 
@@ -313,14 +329,40 @@ export interface ToolOutcome {
   // On a stopped use: false only when nothing of the action ran, so the use may run again. When it
   // is true or missing, work outside the store may have run.
   readonly hasBegun?: boolean;
+
+  // The deferred tools this result loads, for as long as it stays in the transcript.
+  readonly loads?: readonly string[];
 }
 
+// One operation offered to the model as a tool of its own shape, such as each tool of an MCP server,
+// or a mail tool without its account when the thread has only one.
+export interface OfferedTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: JsonObject;
+
+  // What the operation's input holds beside the model's arguments.
+  readonly fixed: JsonObject;
+
+  // The input field that takes the model's arguments. Left out, they join the fixed ones.
+  readonly under?: string;
+}
+
+// The tools an operation stands for now, for work under these limits. Read again for each request.
+export type OfferTools = (onlyUses: readonly UseLimit[]) => Promise<readonly OfferedTool[]>;
+
 export interface ToolSurface {
-  readonly specs: () => readonly ToolSpec[];
+  readonly specs: (listing?: ToolListing) => Promise<readonly ToolSpec[]>;
   readonly use: (use: ToolUse) => Promise<ToolOutcome>;
 }
 
-export type ToolSurfaceFor = (thread: Thread) => ToolSurface;
+// What a surface needs of a thread: what it may do, and a way to do it. A thread that must act once
+// across a crash passes its own actUnchecked, which adds the key.
+export interface ToolHolder {
+  readonly capability: Pick<UntypedCapability, 'actUnchecked' | 'list' | 'onlyUses'>;
+}
+
+export type ToolSurfaceFor<Holder extends ToolHolder = Thread> = (thread: Holder) => ToolSurface;
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.
 
@@ -356,6 +398,7 @@ export type ModelMessage =
       readonly name: string;
       readonly isError: boolean;
       readonly text: string;
+      readonly loads?: readonly string[];
     };
 
 export interface ModelRequest {
@@ -364,6 +407,9 @@ export interface ModelRequest {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
   readonly messages: readonly ModelMessage[];
+
+  // The most the answer may hold, for a request that needs only a line.
+  readonly maxTokens?: number;
 }
 
 export type Stop = 'end' | 'calls' | 'output_cap' | 'refusal';
@@ -411,11 +457,22 @@ export interface ModelProvider {
   readonly stream: (request: ModelRequest, signal: AbortSignal) => AsyncIterable<ModelEvent>;
 }
 
+export interface ModelTakes {
+  readonly contextWindow: number;
+
+  // The most pictures one request carries, or null for a model that sees none.
+  readonly images: { readonly count: number; readonly bytes: number } | null;
+  readonly canLoadTools: boolean;
+}
+
 export type HarnessCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 // One adapter per harness; model APIs are settings of a harness.
-export interface Harness {
-  readonly provider: () => ModelProvider;
+export interface Harness<Profile> {
+  readonly provider: (profile: Profile) => ModelProvider;
+
+  // What the profile's model can take, so nothing offers it more.
+  readonly takes: (profile: Profile) => ModelTakes;
   readonly check: () => Promise<HarnessCheck>;
   readonly stop: () => Promise<void>;
 }

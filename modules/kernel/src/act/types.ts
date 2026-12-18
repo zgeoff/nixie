@@ -1,3 +1,4 @@
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
@@ -7,6 +8,7 @@ import type { Actor, CauseStopped, ForgetResult, Hold, JournalKey, Presence } fr
 export interface ActRequest {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly operation: string;
   readonly input: unknown;
   readonly inspection: boolean;

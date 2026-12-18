@@ -12,6 +12,7 @@ import { buildPauseOperations } from './operations/build-pause-operations.ts';
 import { buildReadRecord } from './operations/build-read-record.ts';
 import { writeSaid } from './record/write-said.ts';
 import { isRunnable, runnerKey } from './runner-key.ts';
+import { pickReach } from './runs/pick-reach.ts';
 import { readOwnThread } from './runs/read-own-thread.ts';
 import { writeRunBegan } from './runs/write-run-began.ts';
 import { writeRunEnded } from './runs/write-run-ended.ts';
@@ -71,8 +72,17 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
       return thread === null ? null : { kind: thread.kind, state: thread.state };
     }),
-    open: kit.port(writeThreadOpened),
-    begin: kit.port(writeRunBegan),
+    open: kit.port((tx, owner, thread) =>
+      writeThreadOpened(tx, owner, thread, options.operationsFor),
+    ),
+    begin: kit.port((tx, feature, threadID, run) =>
+      writeRunBegan(tx, { feature, threadID, run }, options.operationsFor),
+    ),
+    readReach: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread === null ? null : pickReach(thread, options.operationsFor);
+    }),
     readRun: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -201,9 +211,9 @@ export function threads(options: ThreadsOptions): ThreadsService {
                       types,
                       take,
                       say,
-                      operations: options.operationsFor(run.options.kind),
-                      makeCapability: (reach, cause) =>
-                        context.capability(options.actorID, reach, cause),
+                      operationsFor: options.operationsFor,
+                      makeCapability: (reach, cause, onlyUses) =>
+                        context.capability(options.actorID, reach, cause, onlyUses),
                     },
                     ctx,
                     threadID,

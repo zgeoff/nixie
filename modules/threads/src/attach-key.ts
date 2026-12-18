@@ -5,6 +5,7 @@ import type {
   MessageTypes,
   NewRun,
   NewThread,
+  ThreadReach,
   ThreadState,
   ThreadView,
 } from './types.ts';
@@ -26,6 +27,7 @@ export interface ThreadsPorts {
   readonly readRun: (wired: WiredRead, threadID: string) => Promise<SubjectRef | null>;
   readonly end: (wired: WiredTx, request: EndRequest) => Promise<void>;
   readonly readAsking: (wired: WiredRead, threadID: string) => Promise<readonly string[]>;
+  readonly readReach: (wired: WiredRead, threadID: string) => Promise<ThreadReach | null>;
   readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
 }
 

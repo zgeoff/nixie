@@ -9,10 +9,11 @@ import type {
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readUnread } from '../messages/read-unread.ts';
 import type { Saying } from '../record/write-said.ts';
+import { pickReach } from '../runs/pick-reach.ts';
+import type { OperationsFor } from '../runs/pick-reach.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
-import { OPERATION_LIST } from '../state/thread-schemas.ts';
 import type { MakeCapability, MessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Taking } from './write-taken.ts';
@@ -33,8 +34,7 @@ export interface StepDeps {
   readonly take: WiredPort<[taking: Taking], number | null>;
   readonly say: WiredPort<[saying: Saying], void>;
 
-  // What any thread of the runner's kind may do.
-  readonly operations: readonly string[];
+  readonly operationsFor: OperationsFor;
 }
 
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the run it
@@ -57,12 +57,14 @@ export async function runStep(
       ? null
       : { type: thread.run_type, id: thread.run_id };
 
-  const operations =
-    thread.operations === null
-      ? deps.operations
-      : OPERATION_LIST.parse(JSON.parse(thread.operations));
+  const reach = pickReach(thread, deps.operationsFor);
 
-  const capability = deps.makeCapability(operations, collectThreadSubjects(thread));
+  const capability = deps.makeCapability(
+    reach.operations,
+    collectThreadSubjects(thread),
+    reach.onlyUses,
+  );
+
   const stopped = AbortSignal.any([ctx.signal, capability.stopped, running.over.signal]);
 
   const commit = <T>(work: (tx: WriteTx<ThreadsScope>) => Promise<T>): Promise<T> =>
@@ -84,6 +86,7 @@ export async function runStep(
 
   const step: Step = {
     thread: { id: threadID, run },
+    capability,
     unread: () => ctx.read((tx) => readUnread(tx, threadID, deps.types)),
     act: async (key, operation, input) => {
       const result = await capability.actUnchecked(operation, input, {

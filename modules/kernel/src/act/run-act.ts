@@ -103,6 +103,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
       installed,
       actor: request.actor,
       cause: request.cause,
+      onlyUses: request.onlyUses,
       presence: request.presence,
       value: input.value,
       inputDigest,

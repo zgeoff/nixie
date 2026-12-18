@@ -31,6 +31,7 @@ export { done } from './authoring/done.ts';
 export type { KernelSubjectType } from './schema/kernel-tables.ts';
 export { meaning, type SubjectID, type SubjectType } from './authoring/meaning.ts';
 export { invalid } from './authoring/invalid.ts';
+export { isUseAllowed, type UseLimit } from './authoring/is-use-allowed.ts';
 export { refuse } from './authoring/refuse.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
 export { systemActor } from './authoring/system-actor.ts';

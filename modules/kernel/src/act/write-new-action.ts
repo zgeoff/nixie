@@ -98,6 +98,14 @@ export function writeStarted(
       operation: action.installed.name,
       actorID: action.request.actor.id,
       cause: action.request.cause.map((ref) => ({ type: ref.type, id: ref.id })),
+      ...(action.request.onlyUses.length === 0
+        ? {}
+        : {
+            onlyUses: action.request.onlyUses.map((limit) => ({
+              type: limit.type,
+              in: [...limit.in],
+            })),
+          }),
       inputDigest: action.inputDigest,
       askedAtMs: action.askedAtMs,
       journal:
@@ -215,6 +223,7 @@ async function writeAtCommit(
     installed: action.installed,
     actor: action.request.actor,
     cause: action.request.cause,
+    onlyUses: action.request.onlyUses,
     presence: action.request.presence,
     value: action.value,
     inputDigest: action.inputDigest,

@@ -428,7 +428,7 @@ async function setupTest() {
 test('it lists each reached operation under its tool name, with its description and schema as the model reads them', async () => {
   const ctx = await setupTest();
 
-  const specs = ctx
+  const specs = await ctx
     .makeSurface(null)(ctx.openThread(['garden.plant', 'garden.read-label']))
     .specs();
 
@@ -463,14 +463,10 @@ test('it offers an operation as soon as the reach adds it, with no change to the
 
   const surfaceFor = ctx.makeSurface(null);
 
-  const names = [
-    surfaceFor(ctx.openThread(['garden.plant']))
-      .specs()
-      .map((spec) => spec.name),
-    surfaceFor(ctx.openThread(['garden.plant', 'garden.water']))
-      .specs()
-      .map((spec) => spec.name),
-  ];
+  const before = await surfaceFor(ctx.openThread(['garden.plant'])).specs();
+  const after = await surfaceFor(ctx.openThread(['garden.plant', 'garden.water'])).specs();
+
+  const names = [before, after].map((specs) => specs.map((spec) => spec.name));
 
   expect(names).toStrictEqual([['garden_plant'], ['garden_plant', 'garden_water']]);
 });
@@ -651,7 +647,7 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
 test('it shows a subject field to the model as text that takes a short ID', async () => {
   const ctx = await setupTest();
 
-  const specs = ctx
+  const specs = await ctx
     .makeSurface(null)(ctx.openThread(['garden.cite']))
     .specs();
 
