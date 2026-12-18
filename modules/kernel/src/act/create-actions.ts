@@ -182,6 +182,7 @@ async function readCheckRuling(
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,
+    ...(request.destination === undefined ? {} : { destination: request.destination }),
   });
 
   if (judged.kind === 'stopped') {

@@ -4,7 +4,7 @@ import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { Actor, Check, Impact, Presence, Ruling, WiredRead } from '../types.ts';
+import type { Actor, Check, Destination, Impact, Presence, Ruling, WiredRead } from '../types.ts';
 import { describeError } from './describe-error.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
@@ -19,6 +19,9 @@ export interface JudgeRequest {
   readonly inputDigest: string;
   readonly check: Check;
   readonly signal: AbortSignal;
+
+  // Judged in place of the destinations the impact names, for a place an attempt found.
+  readonly destination?: Destination;
 
   // Null for a judgement in a read, which the store does not watch.
   readonly marks: WaitMarks | null;
@@ -110,6 +113,10 @@ export async function judgeAction(
 
   if (marks?.waited === 'policy') {
     return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
+  }
+
+  if (request.destination !== undefined) {
+    impact = { ...impact, destinations: [request.destination] };
   }
 
   markWaitStage(marks, 'policy');

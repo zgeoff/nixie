@@ -15,6 +15,8 @@ import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeUnknownForOwner } from './write-send-unknown.ts';
 
 export interface ClaimedAttempt {
+  readonly actionID: ActionID;
+  readonly sendID: SendID;
   readonly feature: string;
   readonly send: NonNullable<AnyOperation['send']>;
   readonly intent: unknown;
@@ -127,5 +129,13 @@ export async function writeClaim(
     clear: { attempt, key: sendID },
   });
 
-  return { feature: installed.feature, send, intent: intent.value, key: sendID, attempt };
+  return {
+    actionID,
+    sendID: toTagged<SendID>(sendID),
+    feature: installed.feature,
+    send,
+    intent: intent.value,
+    key: sendID,
+    attempt,
+  };
 }

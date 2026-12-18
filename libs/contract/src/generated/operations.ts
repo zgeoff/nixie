@@ -607,7 +607,6 @@ export interface Operations {
                 readonly kind: 'sending';
                 readonly actionID: string;
                 readonly sendID: string;
-                readonly value: unknown;
                 readonly sources?: readonly {
                   readonly type: string;
                   readonly id: string;
@@ -617,7 +616,6 @@ export interface Operations {
             | {
                 readonly kind: 'sent';
                 readonly actionID: string;
-                readonly value: unknown;
                 readonly outcome:
                   | {
                       readonly kind: 'done';
@@ -763,7 +761,6 @@ export interface Operations {
                 readonly kind: 'sending';
                 readonly actionID: string;
                 readonly sendID: string;
-                readonly value: unknown;
                 readonly sources?: readonly {
                   readonly type: string;
                   readonly id: string;
@@ -773,7 +770,6 @@ export interface Operations {
             | {
                 readonly kind: 'sent';
                 readonly actionID: string;
-                readonly value: unknown;
                 readonly outcome:
                   | {
                       readonly kind: 'done';
@@ -976,7 +972,6 @@ export interface Operations {
                 readonly kind: 'sending';
                 readonly actionID: string;
                 readonly sendID: string;
-                readonly value: unknown;
                 readonly sources?: readonly {
                   readonly type: string;
                   readonly id: string;
@@ -986,7 +981,6 @@ export interface Operations {
             | {
                 readonly kind: 'sent';
                 readonly actionID: string;
-                readonly value: unknown;
                 readonly outcome:
                   | {
                       readonly kind: 'done';

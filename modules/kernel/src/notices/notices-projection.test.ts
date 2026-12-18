@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { done } from '../authoring/done.ts';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -33,9 +32,7 @@ async function setupTest() {
     apply: async (tx, input) => {
       await tx.readPayload(input.boardEventID);
 
-      tx.send({ board: input.boardEventID });
-
-      return done(null);
+      return tx.send({ board: input.boardEventID });
     },
     send: {
       intent: z.object({ board: z.string() }),

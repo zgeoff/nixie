@@ -22,6 +22,7 @@ test('it returns what the service sent', async () => {
       attempt: 1,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -47,6 +48,7 @@ test('it maps a refusal error to refused, with when to try again', async () => {
       attempt: 1,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -74,6 +76,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
       attempt: 1,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -102,6 +105,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
       attempt: 1,
       signal: controller.signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -130,6 +134,7 @@ test('it passes the key it is given to the service', async () => {
       attempt: 2,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 

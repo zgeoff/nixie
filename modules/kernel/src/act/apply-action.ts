@@ -1,8 +1,9 @@
+import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact } from '../types.ts';
+import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact, SendID } from '../types.ts';
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
@@ -34,6 +35,14 @@ export interface ApplyRequest {
 interface Done {
   readonly kind: 'done';
   readonly value: unknown;
+  readonly sources: readonly SubjectRef[];
+  readonly privacy: { readonly isPrivate?: true };
+}
+
+// An apply that returned its send. Its value comes with the answer. Until the output can say whether
+// it is private, an operation that may be private counts as private.
+interface Waiting {
+  readonly kind: 'waiting';
   readonly sources: readonly SubjectRef[];
   readonly privacy: { readonly isPrivate?: true };
 }
@@ -114,6 +123,12 @@ export async function applyAction(
         throw new Error(`${request.installed.name} sends, but its impact names no destination`);
       }
 
+      if (intents.length > 0 && outcome.kind === 'done') {
+        throw new Error(
+          `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
+        );
+      }
+
       return outcome;
     });
   } catch (error) {
@@ -145,13 +160,7 @@ export async function applyAction(
 
   const [sendID] = await sends.flush(ktx, request.actionID);
 
-  const value = applied.kind === 'waiting' ? {} : { value: applied.value, ...applied.privacy };
-  const common = { actionID: request.actionID, sources: applied.sources, ...value };
-
-  const result: SettledResult =
-    sendID === undefined
-      ? { kind: 'done', value: null, ...common }
-      : { kind: 'sending', sendID, ...common };
+  const result = buildAppliedResult(request.actionID, applied, sendID);
 
   const digest = (text: string) =>
     buildTextDigest(deps.env.fingerprint, request.installed.feature, text);
@@ -162,12 +171,6 @@ export async function applyAction(
     reads,
     stored: pickStoredForm(request.installed, result, digest),
   });
-}
-
-// An apply that returned its send. Its value, and whether that is private, come with the answer.
-interface Waiting {
-  readonly kind: 'waiting';
-  readonly sources: readonly SubjectRef[];
 }
 
 type Outcome = Done | Waiting | { readonly kind: 'refused'; readonly refusal: unknown };
@@ -187,7 +190,11 @@ async function runApply(
   const returned = await operation.apply(tx, request.value, request.prepared);
 
   if (returned.kind === 'sending') {
-    return { kind: 'waiting', sources: collectTouched(touched) };
+    return {
+      kind: 'waiting',
+      sources: collectTouched(touched),
+      privacy: operation.isPrivate === undefined ? {} : { isPrivate: true },
+    };
   }
 
   const applied = checkApplied(installed, returned);
@@ -297,5 +304,31 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
 
       return { kind: 'sending', sendID };
     },
+  };
+}
+
+function buildAppliedResult(
+  actionID: ActionID,
+  applied: Done | Waiting,
+  sendID: SendID | undefined,
+): SettledResult {
+  if (applied.kind === 'done') {
+    return {
+      kind: 'done',
+      actionID,
+      value: applied.value,
+      sources: applied.sources,
+      ...applied.privacy,
+    };
+  }
+
+  invariant(sendID !== undefined, 'only tx.send gives an apply what it returns for a send');
+
+  return {
+    kind: 'sending',
+    actionID,
+    sendID,
+    sources: applied.sources,
+    ...applied.privacy,
   };
 }

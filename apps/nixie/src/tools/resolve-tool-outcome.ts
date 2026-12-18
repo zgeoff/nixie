@@ -52,9 +52,9 @@ function resolveShownResult(
 ): Promise<ActionResult> {
   return match(result)
     .returnType<Promise<ActionResult>>()
-    .with({ kind: 'done' }, { kind: 'sending' }, { kind: 'sent' }, async (valued) => ({
-      ...valued,
-      value: await resolveToolOutput(listing.output, valued.value, shortIDs, zone),
+    .with({ kind: 'done' }, async (done) => ({
+      ...done,
+      value: await resolveToolOutput(listing.output, done.value, shortIDs, zone),
     }))
     .with({ kind: 'refused' }, async (refused) => ({
       ...refused,
@@ -66,7 +66,7 @@ function resolveShownResult(
 function pickShownValue(shown: ActionResult): unknown {
   return match(shown)
     .returnType<unknown>()
-    .with({ kind: 'done' }, { kind: 'sending' }, { kind: 'sent' }, (valued) => valued.value)
+    .with({ kind: 'done' }, (done) => done.value)
     .with({ kind: 'refused' }, (refused) => refused.refusal)
     .otherwise(() => null);
 }
@@ -84,9 +84,7 @@ function collectMarks(
 
   return match(result)
     .returnType<readonly string[]>()
-    .with({ kind: 'done' }, { kind: 'sending' }, { kind: 'sent' }, (valued) =>
-      collect(operation, valued.value),
-    )
+    .with({ kind: 'done' }, (done) => collect(operation, done.value))
     .otherwise(() => []);
 }
 

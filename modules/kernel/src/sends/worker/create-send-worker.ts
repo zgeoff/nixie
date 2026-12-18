@@ -6,6 +6,7 @@ import { failedWorkBackoffMs, idleSleepMs, maxRunningSends } from '../constants.
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
+import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
@@ -42,6 +43,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
         attempt: claim.attempt,
         signal,
         read,
+        checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),
       }),
     );
 

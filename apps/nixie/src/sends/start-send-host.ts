@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, done, listOwnerSchemas, startHost } from '@heynixie/kernel';
+import { allowAll, defineFeature, listOwnerSchemas, startHost } from '@heynixie/kernel';
 import type {
   AttemptContext,
   Clock,
@@ -165,11 +165,7 @@ function buildPostFeature(plan: SendHostPlan) {
       widensAccess: false,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return Promise.resolve(done(null));
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.object({ text: z.string() }),
       retry: plan.retry,

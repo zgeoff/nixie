@@ -217,11 +217,7 @@ async function setupTest() {
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
     isPrivate: () => true,
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done({ queued: true });
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.strictObject({ text: z.string() }),
       attempt: (intent) =>
@@ -889,7 +885,7 @@ test('it tells the model a send is under way, keeping the result private', async
 
   expect(outcome).toStrictEqual({
     kind: 'sending',
-    text: '{"queued":true}\nIt is still being sent. You hear how it went when it ends.',
+    text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
     isError: false,
     sources: [],
     isPrivate: true,
@@ -905,11 +901,7 @@ test('it reads the late notice of a send that went through as done', async () =>
 
   const notice = await ctx.readLateNotice('garden.post');
 
-  expect([notice.kind, notice.text, notice.isError]).toStrictEqual([
-    'sent',
-    '{"queued":true}',
-    false,
-  ]);
+  expect([notice.kind, notice.text, notice.isError]).toStrictEqual(['sent', 'Done.', false]);
 });
 
 test('it reads the late notice of a send the far side refused as failed, fencing the reason', async () => {
@@ -991,6 +983,7 @@ test('it shows the model what came back from outside, fenced, with the ID of wha
   const ctx = await setupTest();
 
   const surface = ctx.makeSurface(null)(ctx.openThread(['garden.look-up']));
+
   const outcome = await surface.use(ctx.buildUse('garden_look_up', { name: 'Basil' }));
 
   const [plant] = outcome.sources;
