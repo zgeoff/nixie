@@ -14,8 +14,8 @@ import { readModelToolResult } from './read-model-tool-result.ts';
 import { readV1JourneyReachable } from './read-v1-journey-reachable.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
-import type { JourneyStore } from './write-fresh-journey-store.ts';
 import { writeImportedJourneyStore } from './write-imported-journey-store.ts';
+import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 import { writeV1JourneySource } from './write-v1-journey-source.ts';
@@ -61,7 +61,7 @@ async function setupTest() {
 
       return owner.id;
     },
-    startHost: async (store: JourneyStore) => {
+    startHost: async (store: InstalledStore) => {
       const started = await startNixieHost(
         { ...store, zone: 'UTC' },
         {
@@ -81,7 +81,7 @@ async function setupTest() {
     },
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
-    start: async (store: JourneyStore, port: number, options: ServedJourneyOptions = {}) => {
+    start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
       running.push(served);

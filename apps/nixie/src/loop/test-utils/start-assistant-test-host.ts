@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/kernel';
@@ -9,10 +9,10 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
 import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
-import { installNixieHost } from '../../start/install-nixie-host.ts';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface AssistantTestHost {
   readonly nixie: NixieHost;
@@ -42,9 +42,9 @@ export interface AssistantTestHostOptions {
   readonly codeRunner?: NixieCodeRunner;
 }
 
-// Installs the standard distribution in a fresh temp folder and starts it with a model that answers
-// from the script, for tests that drive the assistant through the real start. The host stops and the
-// folder goes when the test ends.
+// Copies an installed store into a fresh temp folder and starts the standard distribution on it with
+// a model that answers from the script, for tests that drive the assistant through the real start.
+// The host stops and the folder goes when the test ends.
 export async function startAssistantTestHost(
   replies: readonly ScriptedReply[] = [],
   options: AssistantTestHostOptions = {},
@@ -55,11 +55,9 @@ export async function startAssistantTestHost(
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const rootKeyPath = join(folder, 'root.key');
+  const store = await writeInstalledStore(folder);
 
-  writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
-
-  const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath, zone: 'UTC' };
+  const config = { ...store, zone: 'UTC' };
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
   const moved = { durationMs: 0 };
@@ -89,10 +87,6 @@ export async function startAssistantTestHost(
       throw error;
     },
   };
-
-  const installed = await installNixieHost(config, deps);
-
-  invariant(installed.kind === 'installed', `install refused: ${JSON.stringify(installed)}`);
 
   const model: NixieModelDeps = {
     bootstrap: {

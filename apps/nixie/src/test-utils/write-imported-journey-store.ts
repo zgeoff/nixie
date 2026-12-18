@@ -1,16 +1,16 @@
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { JourneyStore } from './write-fresh-journey-store.ts';
+import type { InstalledStore } from './write-installed-store.ts';
 import type { V1JourneySource } from './write-v1-journey-source.ts';
 
 export type ImportedJourneyStore =
-  | { readonly kind: 'imported'; readonly store: JourneyStore; readonly report: unknown }
+  | { readonly kind: 'imported'; readonly store: InstalledStore; readonly report: unknown }
   | {
       readonly kind: 'refused';
       readonly exitCode: number;
 
       // Where the refused import was told to write, which a start must refuse.
-      readonly store: JourneyStore;
+      readonly store: InstalledStore;
       readonly report: unknown;
     };
 

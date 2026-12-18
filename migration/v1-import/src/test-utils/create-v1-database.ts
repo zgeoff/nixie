@@ -20,6 +20,9 @@ export interface V1DatabaseContents {
 export function createV1Database(directory: string, contents: V1DatabaseContents): void {
   const nixie = new Database(join(directory, 'nixie.db'), { create: true, strict: true });
 
+  // Each statement commits on its own, and a commit that waits for a disk took about 10 ms. The
+  // file doesn't keep this setting.
+  nixie.run('pragma synchronous = off');
   nixie.run(`pragma journal_mode = ${contents.journalMode ?? 'delete'}`);
   nixie.run('create table schema_version (id integer primary key, version integer not null)');
 
@@ -85,6 +88,7 @@ export function createV1Database(directory: string, contents: V1DatabaseContents
 
   const keys = new Database(join(directory, 'keys.db'), { create: true, strict: true });
 
+  keys.run('pragma synchronous = off');
   keys.run('pragma journal_mode = delete');
   keys.run('create table record_keys (key_id text primary key, wrapped blob not null)');
 

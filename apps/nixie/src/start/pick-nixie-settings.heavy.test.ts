@@ -8,7 +8,7 @@ import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { readModelRequestTexts } from '../test-utils/read-model-request-texts.ts';
 import { startServedJourney } from '../test-utils/start-served-journey.ts';
 import type { ServedJourney } from '../test-utils/start-served-journey.ts';
-import { writeFreshJourneyStore } from '../test-utils/write-fresh-journey-store.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { writeJourneyModel } from '../test-utils/write-journey-model.ts';
 import type { JourneyTurn } from '../test-utils/write-journey-model.ts';
 
@@ -26,7 +26,7 @@ async function setupTest() {
   // 12:00 UTC is 23:00 in Sydney, so a wake in the owner's zone reads 23:xx.
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
-  const store = await writeFreshJourneyStore(folder, clock);
+  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
 
   return {
     clock,

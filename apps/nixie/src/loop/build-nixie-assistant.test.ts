@@ -69,6 +69,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     });
 
   return {
+    // A store read runs on the thread the host's own work waits for, so a test waits on these in
+    // memory before it polls the store. The context of a request is stored by the time it is here.
     requests: testHost.scripted.requests,
     usedModels: testHost.usedModels,
     chooseConversationModel: async (model: string, contextWindow: number) => {
@@ -328,6 +330,10 @@ test('it answers a message you post in the conversation with the model reply', a
 
   await ctx.post('What needs doing in the garden?');
 
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
   const texts = await waitFor(async () => {
     const read = await ctx.readTexts();
 
@@ -547,6 +553,10 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   await ctx.post('Thanks.');
 
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
   await waitFor(async () => {
     const texts = await ctx.readTexts();
 
@@ -663,13 +673,13 @@ test('it reads an empty skill catalog, and no failure, while the conversation ha
   await ctx.restart(ctx.withoutBootstrap());
   await ctx.post('When do the peas go in?');
 
-  await waitFor(async () => {
-    const texts = await ctx.readContextTexts();
+  const texts = await waitFor(async () => {
+    const read = await ctx.readContextTexts();
 
-    expect(texts).toHaveLength(1);
+    expect(read).toHaveLength(1);
+
+    return read;
   });
-
-  const texts = await ctx.readContextTexts();
 
   expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
 });
@@ -688,6 +698,10 @@ test('it keeps retrying an overloaded model for the conversation, past three tri
   await ctx.post('When do the peas go in?');
 
   for (const [index, waitMs] of [30_000, 60_000, 120_000, 240_000].entries()) {
+    await waitFor(() => {
+      expect(ctx.requests).toHaveLength(index + 1);
+    });
+
     await waitFor(async () => {
       const ended = await ctx.readEndedRequestCount();
 
@@ -696,6 +710,10 @@ test('it keeps retrying an overloaded model for the conversation, past three tri
 
     ctx.advanceClock(waitMs);
   }
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(5);
+  });
 
   await waitFor(async () => {
     const texts = await ctx.readTexts();
@@ -847,10 +865,8 @@ test('it brings a pinned memory into a conversation turn', async () => {
   await ctx.remember('Allergic to hazelnuts');
   await ctx.post('Good morning!');
 
-  await waitFor(async () => {
-    const texts = await ctx.readContextTexts();
-
-    expect(texts).toHaveLength(1);
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
   });
 
   const texts = await ctx.readContextTexts();
@@ -864,10 +880,8 @@ test('it leaves out an unpinned memory that shares only one word with your messa
   await ctx.rememberUnpinned('Takes the early train to Leeds');
   await ctx.post('Any news from Leeds?');
 
-  await waitFor(async () => {
-    const texts = await ctx.readContextTexts();
-
-    expect(texts).toHaveLength(1);
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
   });
 
   const texts = await ctx.readContextTexts();
@@ -906,10 +920,8 @@ test('it brings an unpinned memory that matches your message into the conversati
   await ctx.rememberUnpinned('Takes the early train to Leeds');
   await ctx.post('Is the early train to Leeds running?');
 
-  await waitFor(async () => {
-    const texts = await ctx.readContextTexts();
-
-    expect(texts).toHaveLength(1);
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
   });
 
   const texts = await ctx.readContextTexts();

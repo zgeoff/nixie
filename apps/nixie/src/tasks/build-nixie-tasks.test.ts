@@ -43,6 +43,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const taskName = 'Compare kettles';
   const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
+  // A store read runs on the thread the host's own work waits for, so a test waits on these in
+  // memory before it polls the store.
+  const readTaskRequests = () =>
+    testHost.scripted.requests.filter((request) => isTaskRequest(request));
+
   return {
     startTask: async (name: string, brief: string) => {
       const started = await readYou().act('tasks.start', { name, brief });
@@ -247,12 +252,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       await readYou().act('tasks.start', { name: 'Compare kettles', brief: 'Compare kettles.' });
 
+      await waitFor(() => {
+        expect(readTaskRequests()).toHaveLength(2);
+      });
+
       await waitFor(async () => {
         const questions = await readOpenQuestions();
 
-        const requests = testHost.scripted.requests.filter((request) => isTaskRequest(request));
-
-        expect([requests.length, questions.length]).toStrictEqual([2, 1]);
+        expect([readTaskRequests().length, questions.length]).toStrictEqual([2, 1]);
       });
     },
     restart: async (atMs: number = testHost.clock.now()) => {
@@ -337,7 +344,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value;
     },
-    readTaskRequests: () => testHost.scripted.requests.filter((request) => isTaskRequest(request)),
+    readTaskRequests,
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -369,6 +376,9 @@ test("it sends a task's requests to the task role's profile, and the conversatio
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
+
+      // Holds the task open, because its end would start another turn of the conversation.
+      gate: Promise.withResolvers<void>().promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'Hello.', when: (request) => !request.system.includes('Compare kettles') },
@@ -394,6 +404,9 @@ test("it sends a task's requests to the conversation's profile while you have ch
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
+
+      // Holds the task open, because its end would start a turn of the conversation.
+      gate: Promise.withResolvers<void>().promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
   ]);
@@ -442,6 +455,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   const ctx = await setupTest([
     {
       text: 'The kettles are compared.',
+
+      // Holds the task open, because its end would start another turn of the conversation.
+      gate: Promise.withResolvers<void>().promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'Hello.', when: (request) => !request.system.includes('Compare kettles') },
@@ -733,6 +749,9 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     },
     {
       text: 'Tried to note the kettles.',
+
+      // Holds the task open, because its end would start another turn of the conversation.
+      gate: Promise.withResolvers<void>().promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
@@ -842,7 +861,13 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
       gate: sendGate.promise,
       when: (request) => request.system.includes('Compare kettles'),
     },
-    { text: 'Sent the kettles.', when: (request) => request.system.includes('Compare kettles') },
+    {
+      text: 'Sent the kettles.',
+
+      // Holds the task open, because its end would post its report beside the file.
+      gate: Promise.withResolvers<void>().promise,
+      when: (request) => request.system.includes('Compare kettles'),
+    },
   ]);
 
   await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
@@ -867,6 +892,10 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
   });
 
   sendGate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
 
   const after = await waitFor(async () => {
     const read = await ctx.readConversationMessages();
@@ -924,6 +953,10 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
   sendCalls.push({ name: 'code_send_file', input: { file: fileID, caption: 'The bed count' } });
   sendGate.resolve();
 
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(3);
+  });
+
   await waitFor(async () => {
     const read = await ctx.readConversationMessages();
 
@@ -931,6 +964,10 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
   });
 
   await ctx.post('Thanks.');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(4);
+  });
 
   const texts = await waitFor(async () => {
     const read = await ctx.readConversationMessages();
@@ -1022,6 +1059,10 @@ test.each([
     await ctx.holdTask();
     await ctx.answerOpenQuestion(row.choice);
 
+    await waitFor(() => {
+      expect(ctx.readTaskRequests()).toHaveLength(3);
+    });
+
     await waitFor(async () => {
       const ended = await ctx.readTask('Compare kettles');
 
@@ -1060,6 +1101,10 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
 
   await ctx.answerOpenQuestion('approve');
 
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
   await waitFor(async () => {
     const ended = await ctx.readTask('Compare kettles');
 
@@ -1095,6 +1140,10 @@ test('it tells a task once that its waiting call expired, and ends its run, when
   await ctx.holdTask();
 
   ctx.advanceClock(25 * 60 * 60_000);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
 
   await waitFor(async () => {
     const ended = await ctx.readTask('Compare kettles');
@@ -1137,6 +1186,10 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
 
   ctx.advanceClock(firstAtMs - Date.now() + 1000);
 
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
   await waitFor(async () => {
     const openQuestions = await ctx.readOpenQuestionCount();
 
@@ -1145,13 +1198,15 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
 
   ctx.advanceClock(60 * 60_000);
 
-  await waitFor(async () => {
+  const heldJob = await waitFor(async () => {
     const job = await ctx.readJob();
 
     expect(job.nextFireAtMs).toBe(firstAtMs + 2 * 60 * 60_000);
+
+    return job;
   });
 
-  const whileHeld = { job: await ctx.readJob(), requests: ctx.readTaskRequests().length };
+  const whileHeld = { job: heldJob, requests: ctx.readTaskRequests().length };
 
   await ctx.answerOpenQuestion('approve');
 
@@ -1192,13 +1247,15 @@ test('it runs a quiet-time job only once your conversation has been quiet for it
 
   ctx.advanceClockTo(slotAtMs + 60_000);
 
-  await waitFor(async () => {
+  const waitingJob = await waitFor(async () => {
     const job = await ctx.readJob();
 
     expect(job.nextFireAtMs).toBe(postedAtMs + 30 * 60_000);
+
+    return job;
   });
 
-  const whileTalking = { job: await ctx.readJob(), requests: ctx.readTaskRequests().length };
+  const whileTalking = { job: waitingJob, requests: ctx.readTaskRequests().length };
 
   ctx.advanceClockTo(postedAtMs + 30 * 60_000 + 1000);
 
@@ -1272,13 +1329,15 @@ test('it keeps a quiet-time job waiting across a restart while your conversation
 
   await ctx.restart(slotAtMs + 60_000);
 
-  await waitFor(async () => {
+  const waitingJob = await waitFor(async () => {
     const job = await ctx.readJob();
 
     expect(job.nextFireAtMs).toBe(postedAtMs + 30 * 60_000);
+
+    return job;
   });
 
-  const afterRestart = { job: await ctx.readJob(), requests: ctx.readTaskRequests().length };
+  const afterRestart = { job: waitingJob, requests: ctx.readTaskRequests().length };
 
   ctx.advanceClockTo(postedAtMs + 30 * 60_000 + 1000);
 
@@ -1331,13 +1390,15 @@ test("it skips a quiet-time job's slot when its hours end before your conversati
 
   ctx.advanceClockTo(slotAtMs + 8 * 60 * 60_000 + 60_000);
 
-  await waitFor(async () => {
+  const skippedJob = await waitFor(async () => {
     const job = await ctx.readJob();
 
     expect(job.skips).toBe(1);
+
+    return job;
   });
 
-  const skipped = { job: await ctx.readJob(), requests: ctx.readTaskRequests().length };
+  const skipped = { job: skippedJob, requests: ctx.readTaskRequests().length };
 
   ctx.advanceClockTo(slotAtMs + 86_400_000 + 1000);
 

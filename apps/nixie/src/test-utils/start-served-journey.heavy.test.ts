@@ -12,7 +12,7 @@ import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readWebClientBuild } from './read-web-client-build.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
-import { writeFreshJourneyStore } from './write-fresh-journey-store.ts';
+import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyModelOptions, JourneyTurn } from './write-journey-model.ts';
 
@@ -30,7 +30,7 @@ async function setupTest() {
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
-  const store = await writeFreshJourneyStore(folder, clock);
+  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
 
   return {
     writeModel: (turns: readonly JourneyTurn[], options: JourneyModelOptions = {}) =>
