@@ -235,18 +235,15 @@ async function readQuestions(
           ? { kind: 'unreadable' }
           : await readRaisedText(ktx, context, row);
 
-      const description =
-        row.state === 'open'
-          ? await readOpenDescription(ktx, parts, row)
-          : buildStoredDescription(row, raised);
-
+      const opened = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
+      const description = opened?.description ?? buildStoredDescription(row, raised);
       const question = buildQuestion(row, action, description, raised);
-      const isGone = row.state === 'open' && context.operations.get(action.operation) === undefined;
 
       // Nothing of a gone operation can run, so the card offers only what still works.
-      const choices = isGone
-        ? question.choices.filter((spec) => !CHOICES_THAT_START.has(spec.choice))
-        : question.choices;
+      const choices =
+        opened?.isGone === true
+          ? question.choices.filter((spec) => !CHOICES_THAT_START.has(spec.choice))
+          : question.choices;
 
       questions.push({ ...question, choices });
     }
@@ -280,25 +277,31 @@ async function readRaisedText(
     .exhaustive();
 }
 
+interface OpenCard {
+  readonly description: Question['description'];
+  readonly isGone: boolean;
+}
+
 // An open question shows the description as it would be drawn now, so its version is the one an
-// approval must name.
-async function readOpenDescription(
+// approval must name. One whose operation has gone shows the words it began with.
+async function readOpenCard(
   ktx: KernelReadTx,
   parts: KernelParts,
   row: QuestionRow,
-): Promise<Question['description']> {
-  const stored = await parts().actions.readInput(
-    ktx,
-    QUESTION_SCHEMAS.actionID.parse(row.action_id),
-  );
+): Promise<OpenCard> {
+  const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
-  if (stored.kind === 'gone') {
-    return readCurrentDescription(ktx, parts, row, null);
+  const stored = await parts().actions.readInput(ktx, actionID);
+
+  if (stored.kind !== 'present' && stored.kind !== 'gone') {
+    return { description: { kind: 'failed' }, isGone: false };
   }
 
-  return stored.kind === 'present'
-    ? readCurrentDescription(ktx, parts, row, stored.input)
-    : { kind: 'failed' };
+  const input = stored.kind === 'present' ? stored.input : null;
+
+  const description = await readCurrentDescription(ktx, parts, row, input);
+
+  return { description, isGone: stored.kind === 'gone' };
 }
 
 // Each expiry commits on its own, so one that fails leaves the others expired; the first failure is

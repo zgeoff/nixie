@@ -417,6 +417,29 @@ test('it asks whether a cut call happened, by name, once its tool has gone', asy
   });
 });
 
+test('it sends nothing for a call that still waited when its server was disconnected', async () => {
+  const ctx = await startMcpHost();
+
+  await ctx.list([DIG]);
+
+  const owner = ctx.getOwner();
+
+  await owner.act('kernel.pause', {});
+  await owner.actUnchecked('garden.dig', { bed: 'north' }, { waitForOutcomeMs: 0 });
+  await owner.act('mcp.disconnect', { server: 'garden' });
+  await owner.act('kernel.resume', {});
+
+  await waitFor(async () => {
+    const records = await ctx.readActivity();
+
+    const record = records.find((entry) => entry.operation === 'garden.dig');
+
+    expect(record?.sends.map((send) => send.outcome)).toStrictEqual(['failed']);
+  });
+
+  expect(ctx.calls).toStrictEqual([]);
+});
+
 test('it takes everything of a server away at once when the user disconnects it', async () => {
   const ctx = await startMcpHost();
 

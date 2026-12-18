@@ -557,7 +557,7 @@ test('#kernel.answer shows the attempt check of an approved send the edited dest
   expect(attempts).toStrictEqual([['bo@example.test']]);
 });
 
-test('#kernel.questions lists a held action whose operation the host no longer installs, with no description', async () => {
+test('#kernel.questions lists a held action whose operation has gone, with the words it began with, to reject', async () => {
   const ctx = await setupTest();
   const held = await ctx.askToPlant('herbs');
   const restarted = await ctx.restartWithoutGarden();
@@ -565,7 +565,14 @@ test('#kernel.questions lists a held action whose operation the host no longer i
 
   expect(listed).toMatchObject({
     kind: 'done',
-    value: [{ id: held.question.id, operation: 'garden.plant', description: { kind: 'failed' } }],
+    value: [
+      {
+        id: held.question.id,
+        operation: 'garden.plant',
+        description: { kind: 'drawn', value: { sentence: expect.stringContaining('herbs') } },
+        choices: [{ choice: 'reject' }],
+      },
+    ],
   });
 });
 
@@ -587,8 +594,7 @@ test('#kernel.answer refuses to approve a held action whose operation the host n
       issues: [
         {
           path: ['choice'],
-          message:
-            'garden.plant is not installed in this host, so the action can only be rejected or dropped',
+          message: 'garden.plant has gone, so the action can only be rejected or dropped',
         },
       ],
     },
