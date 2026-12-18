@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "tiny-invariant": "catalog:"
   }
 }

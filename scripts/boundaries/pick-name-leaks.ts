@@ -41,12 +41,12 @@ const exceptions = [
     reason: 'Intl names its option timeZone',
   },
   {
-    where: 'modules/scheduling/src/zone/build-zone-parts.ts',
+    where: 'modules/timers/src/zone/build-zone-parts.ts',
     names: ['time'],
     reason: 'Intl names its option timeZone',
   },
   {
-    where: 'modules/scheduling/src/zone/is-time-zone.ts',
+    where: 'modules/timers/src/zone/is-time-zone.ts',
     names: ['time'],
     reason: 'Intl names its option timeZone',
   },

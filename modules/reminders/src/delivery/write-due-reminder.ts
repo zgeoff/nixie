@@ -1,7 +1,8 @@
 import type { WriteTx } from '@heynixie/kernel';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
-import type { Due, DueResult, RemindersScope } from '../types.ts';
+import type { RemindersScope } from '../types.ts';
 import { pickDeliveryEvent } from './pick-delivery-event.ts';
 import type { DeliveryOutcome, DeliveryStep } from './pick-delivery-event.ts';
 import { pickDueStep } from './pick-due-step.ts';
@@ -21,11 +22,11 @@ export type DeliverReminder = (
   item: DueReminder,
 ) => Promise<Exclude<DeliveryOutcome, { kind: 'threw' }>>;
 
-// Runs in scheduling's transaction for the timer. The thread's port has its own savepoint, so a throw
-// rolls back only what it wrote, and this transaction still records the outcome.
+// Runs in the timer's own transaction. The thread's port has its own savepoint, so a throw rolls
+// back only what it wrote, and this transaction still records the outcome.
 export async function writeDueReminder(
   tx: WriteTx<RemindersScope>,
-  due: Due,
+  due: DueTime,
   deliver: DeliverReminder,
 ): Promise<DueResult> {
   const reminderID = due.payload['reminderID'];

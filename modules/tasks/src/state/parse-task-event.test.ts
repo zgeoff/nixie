@@ -166,18 +166,3 @@ test("it reads a run's metered use", () => {
     input: { kind: 'tasks.metered', clear: { runID: 'run-1', turns: 0, dollars: 0.25 } },
   });
 });
-
-test('it reads a queued slot judged again at its run end', () => {
-  const clear = {
-    slotMs: 1000,
-    missedCount: 0,
-    reason: 'not-a-slot',
-    armed: { key: null, dueAtMs: null, zone: null },
-    queued: true,
-  } as const;
-
-  expect(parseTaskEvent('tasks.skipped', clear)).toStrictEqual({
-    kind: 'valid',
-    input: { kind: 'tasks.skipped', clear },
-  });
-});

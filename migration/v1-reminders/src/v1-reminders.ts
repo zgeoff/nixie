@@ -1,8 +1,8 @@
 import type { EventLog, SubjectRef } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from '@heynixie/reminders';
-import { timerSubjectType } from '@heynixie/scheduling';
 import type { ReadTransaction } from '@heynixie/storage';
+import { timerSubjectType } from '@heynixie/timers';
 import type { FeatureImporter, StagedStore, V1Source } from '@heynixie/v1-import/extension';
 import { claimedTables, collectReminderAccounts } from './accounts/collect-reminder-accounts.ts';
 import { buildHistoryCopies } from './build-history-copies.ts';
@@ -13,7 +13,7 @@ import { collectReminderPlan } from './collect-reminder-plan.ts';
 import { readV1ReminderSource } from './read-v1-reminder-source.ts';
 import type { ReminderPlan, V1ReminderSource } from './types.ts';
 
-// Imports v1 one-time reminders into the reminders and scheduling features. It reads only the
+// Imports v1 one-time reminders into the reminders feature and the timers service. It reads only the
 // stopped source and writes only events, so nothing in the runtime knows v1 existed.
 export function v1Reminders(): FeatureImporter {
   return {

@@ -47,7 +47,36 @@ function setupTest() {
     return child;
   };
 
+  const readLine = async (child: ReturnType<typeof spawnChild>): Promise<unknown> => {
+    const output = await new Response(child.stdout).text();
+
+    return JSON.parse(output.split('\n').find((line) => line.startsWith('{')) ?? '');
+  };
+
   return {
+    // Installs nixie and schedules a repeating job. The process kills itself inside the write that
+    // starts the job's first run, before the commit.
+    runJobThenDie: async () => {
+      const child = spawnChild(['act-job', dataPath]);
+
+      const line = await readLine(child);
+
+      const died = z.object({ diedAtMs: z.number(), timers: z.array(timerSchema) }).parse(line);
+
+      return { exitCode: await child.exited, ...died };
+    },
+    restartJob: async (diedAtMs: number) => {
+      const child = spawnChild(['resume-job', dataPath, String(diedAtMs)]);
+
+      const line = await readLine(child);
+
+      const state = z
+        .object({ jobs: z.array(jobSchema), timers: z.array(timerSchema), runs: z.number() })
+        .parse(line);
+
+      return { exitCode: await child.exited, ...state };
+    },
+
     // Installs nixie, schedules a job and sets three reminders. Once the first reminder commits, the
     // process kills itself inside the write that fires the second, before the commit, and prints the
     // timers as that write saw them and whether the third reminder was still waiting.
@@ -141,6 +170,39 @@ test('it delivers a reminder whose delivery died before its commit once, as atte
         ]),
         jobs: [{ name: 'Check the gutters', state: 'spent', fires: 1 }],
       },
+    },
+  });
+});
+
+test('it starts a job whose run died before its commit once, at the same time of its schedule', async () => {
+  const ctx = setupTest();
+
+  const died = await ctx.runJobThenDie();
+  const restarted = await ctx.restartJob(died.diedAtMs);
+
+  const jobKey = expect.stringMatching(/^tasks\//u);
+
+  expect({ died, restarted }).toStrictEqual({
+    died: {
+      exitCode: 137,
+      diedAtMs: expect.any(Number),
+      timers: expect.toIncludeSameMembers([
+        { key: jobKey, state: 'fired', attempts: 1 },
+        { key: jobKey, state: 'pending', attempts: 0 },
+      ]),
+    },
+    restarted: {
+      exitCode: 0,
+      jobs: [{ name: 'Check the gutters', state: 'scheduled', fires: 1 }],
+      timers: expect.toIncludeSameMembers([
+        {
+          key: died.timers.find((timer) => timer.state === 'fired')?.key,
+          state: 'fired',
+          attempts: 1,
+        },
+        { key: jobKey, state: 'pending', attempts: 0 },
+      ]),
+      runs: 1,
     },
   });
 });

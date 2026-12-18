@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { reminders } from '../reminders.ts';
 import { HOME, buildBenchFeature } from '../test-utils/build-bench-feature.ts';
 
 async function setupTest() {
   const bench = buildBenchFeature();
+  const timing = buildTimerBench(() => testHost);
 
   const remind = reminders({
-    timers: bench.timers,
     homeThreadID: HOME,
     seesAll: () => true,
   });
@@ -17,7 +18,7 @@ async function setupTest() {
   // action goes through.
   const testHost = await startTestHost({
     features: [remind.feature, bench.feature],
-    services: [bench.service],
+    services: [timing.service, bench.service],
     policy: (_wired, input) => {
       const ruling =
         input.operation === 'reminders.reschedule' && input.check.kind === 'new'
@@ -51,7 +52,7 @@ async function setupTest() {
       });
     },
     runDue: () => testHost.runWorker('kernel.due'),
-    readTimers: () => testHost.read(bench.feature, (tx) => bench.readTimers(tx)),
+    readTimers: () => timing.readTimers(),
   };
 }
 
@@ -89,7 +90,10 @@ test('it lets an asked reschedule expire at the new time and keeps the old one',
   ]);
 
   expect(timers).toStrictEqual([
-    expect.objectContaining({ due_at_ms: Date.parse('2026-12-16T12:00:00.000Z'), state: 'set' }),
+    expect.objectContaining({
+      dueAtMs: Date.parse('2026-12-16T12:00:00.000Z'),
+      state: 'pending',
+    }),
   ]);
 });
 
@@ -115,7 +119,10 @@ test('it moves the timer when the owner approves a reschedule before the new tim
   const timers = await ctx.readTimers();
 
   expect(timers).toStrictEqual([
-    expect.objectContaining({ due_at_ms: Date.parse('2026-12-16T09:05:00.000Z'), state: 'set' }),
+    expect.objectContaining({
+      dueAtMs: Date.parse('2026-12-16T09:05:00.000Z'),
+      state: 'pending',
+    }),
   ]);
 });
 
@@ -151,6 +158,9 @@ test('it refuses a late approval of a reschedule and keeps the old time', async 
   });
 
   expect(timers).toStrictEqual([
-    expect.objectContaining({ due_at_ms: Date.parse('2026-12-16T12:00:00.000Z'), state: 'set' }),
+    expect.objectContaining({
+      dueAtMs: Date.parse('2026-12-16T12:00:00.000Z'),
+      state: 'pending',
+    }),
   ]);
 });

@@ -1,19 +1,19 @@
 import type { Deliver, ModelUsage } from '@heynixie/agent';
 import type {
   Deferred,
-  JsonObject,
   SubjectRef,
   UntypedCapability,
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
+import type { FeatureTimers } from '@heynixie/timers';
 
 export type Parsed<T> =
   | { readonly kind: 'valid'; readonly input: T }
   | { readonly kind: 'invalid'; readonly issue: string };
 
-// Ports. Tasks declares each shape it needs; the distribution passes scheduling's timers, the
+// Ports. Tasks declares each shape it needs; the distribution passes the
 // conversation's receiver and reads, the loop's runtime and a capability maker over the host.
 
 // Makes a capability for the assistant that reaches only the operations named, for the cause given.
@@ -23,38 +23,8 @@ export type MakeCapability = (
   cause: readonly SubjectRef[],
 ) => UntypedCapability;
 
-// Scheduling's timers, as the scheduling feature declares them. A key starts with the topic.
-export interface TimerDraft {
-  readonly key: string;
-  readonly topic: string;
-  readonly dueAtMs: number;
-  readonly payload: JsonObject;
-}
-
-// After a key fires, setting it again changes nothing.
-type SetTimer =
-  | { readonly kind: 'set' }
-  | { readonly kind: 'replaced' }
-  | { readonly kind: 'already-fired' };
-
-export interface Timers {
-  readonly at: WiredPort<[timer: TimerDraft], SetTimer>;
-  readonly cancel: WiredPort<[key: string], unknown>;
-}
-
-export interface Due {
-  readonly key: string;
-  readonly topic: string;
-  readonly dueAtMs: number;
-  readonly attempt: number;
-  readonly payload: JsonObject;
-}
-
-export type DueResult =
-  | { readonly kind: 'done' }
-  | { readonly kind: 'retry'; readonly reason: string };
-
-export type DueHandler = WiredPort<[due: Due], DueResult>;
+// What a job needs of the timers service: a time it can set, and take back.
+export type JobTimers = Pick<FeatureTimers, 'at' | 'cancel'>;
 
 // The loop's erase of one thread's transcript.
 export interface TranscriptEraser {
@@ -151,7 +121,6 @@ export interface TasksOptions {
   // Renders each task's system prompt from its name and brief. Leave it out to give tasks the
   // loop's own.
   readonly system?: RenderTaskSystem;
-  readonly timers: Timers;
 
   // The owner's IANA zone, read on each use, so a schedule in the owner's zone follows a change.
   readonly readZone: () => string;
@@ -253,9 +222,6 @@ interface TaskJobsTable {
   fires: number;
   skips: number;
   task_id: string;
-
-  // The newest slot that came due while a run worked, which runs when that run ends.
-  queued_slot_ms: number | null;
 
   // The limits the job named; each null meter takes the owner's default when a run opens.
   limit_turns: number | null;

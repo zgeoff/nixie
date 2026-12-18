@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { reminders } from '../reminders.ts';
 import { HOME, buildBenchFeature } from '../test-utils/build-bench-feature.ts';
-import { buildSetReminder } from './build-set-reminder.ts';
 
 async function setupTest() {
   const bench = buildBenchFeature();
+  const timing = buildTimerBench(() => testHost);
 
   const remind = reminders({
-    timers: bench.timers,
     homeThreadID: HOME,
     seesAll: () => true,
   });
@@ -18,7 +18,7 @@ async function setupTest() {
   // moves past it; the answer and the answered action go through.
   const testHost = await startTestHost({
     features: [remind.feature, bench.feature],
-    services: [bench.service],
+    services: [timing.service, bench.service],
     policy: (_wired, input) => {
       const ruling =
         input.operation.startsWith('reminders.') && input.check.kind === 'new'
@@ -31,7 +31,7 @@ async function setupTest() {
   });
 
   const owner = testHost.capability();
-  const operation = buildSetReminder(bench.timers);
+  const operation = remind.feature.operations['reminders.set'];
 
   return {
     clock: testHost.clock,
@@ -54,7 +54,7 @@ async function setupTest() {
       });
     },
     runDue: () => testHost.runWorker('kernel.due'),
-    readTimers: () => testHost.read(bench.feature, (tx) => bench.readTimers(tx)),
+    readTimers: () => timing.readTimers(),
     describe: (text: string, dueAtMs: number) =>
       testHost.read(remind.feature, (tx) =>
         Promise.resolve(operation.describe({ text, dueAtMs }, tx)),
@@ -144,7 +144,7 @@ test('it sets the reminder and arms its timer when the owner approves before the
     },
   });
 
-  expect(timers).toMatchObject([{ due_at_ms: Date.parse('2026-12-16T09:05:00.000Z') }]);
+  expect(timers).toMatchObject([{ dueAtMs: Date.parse('2026-12-16T09:05:00.000Z') }]);
 });
 
 test('it arms no timer when the owner approves after the due time has passed', async () => {

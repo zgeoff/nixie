@@ -77,3 +77,55 @@ if (mode === 'resume') {
 
   console.log(JSON.stringify(state));
 }
+
+const JOB_EVERY_MS = 5 * 60_000;
+
+// Installs nixie, schedules a repeating job, and dies inside the write that starts its run.
+if (mode === 'act-job') {
+  // The clock starts just before one of the job's times, so the test waits for none.
+  const nowMs = Date.now();
+  const slotAtMs = Math.ceil(nowMs / JOB_EVERY_MS) * JOB_EVERY_MS;
+  const offsetMs = slotAtMs - 1500 - nowMs;
+  const clock: Clock = { ...systemClock, now: () => Date.now() + offsetMs };
+
+  const started = await startReminderHost(
+    dataPath,
+    clock,
+    (timers) => {
+      writeSync(1, `${JSON.stringify({ diedAtMs: clock.now(), timers })}\n`);
+
+      process.kill(process.pid, 'SIGKILL');
+    },
+    'tasks',
+  );
+
+  await started.scheduleRepeatingJob('Check the gutters');
+  await Bun.sleep(checkMs * checks);
+
+  throw new Error('the job never ran, so the fault point never did');
+}
+
+// Starts again a second after that death, and prints the job once its run started.
+if (mode === 'resume-job') {
+  const offsetMs = Number(laterDueAtText) + 1000 - Date.now();
+  const clock: Clock = { ...systemClock, now: () => Date.now() + offsetMs };
+
+  const started = await startReminderHost(dataPath, clock, null);
+  let state = await started.readState();
+
+  for (let checked = 0; state.jobs[0]?.fires !== 1; checked += 1) {
+    if (checked > checks) {
+      throw new Error(`the job never ran again: ${JSON.stringify(state)}`);
+    }
+
+    await Bun.sleep(checkMs);
+
+    state = await started.readState();
+  }
+
+  const runs = await started.countRuns();
+
+  await started.stop();
+
+  console.log(JSON.stringify({ jobs: state.jobs, timers: state.timers, runs }));
+}

@@ -2,20 +2,19 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { JsonObject, JsonValue } from '@heynixie/events';
 import { createDeferred } from '@heynixie/kernel';
 import type { UntypedCapability } from '@heynixie/kernel';
 import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
 import { tasks } from '@heynixie/tasks';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
 import { buildBenchFeature } from '@heynixie/tasks/test-utils';
+import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type {
   ConversionReport,
   ConversionResult,
   ConversionSession,
   StagedStore,
 } from '@heynixie/v1-import/extension';
-import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildMockV1TaskRow } from './test-utils/build-mock-v1-task-row';
 import { buildMockV1TaskSource } from './test-utils/build-mock-v1-task-source';
@@ -52,6 +51,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const owner = { id: 'owner', label: 'Owner' };
   const bench = buildBenchFeature();
+  const timing = buildTimerBench(() => testHost);
   const carried: { job: CarriedJob | null } = { job: null };
   const makeCapability = createDeferred<MakeCapability>();
   const runtime = createDeferred<TranscriptEraser>();
@@ -65,7 +65,6 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     ids: createTestIDs(),
     deliver: (wired, item) => bench.receive(wired, bench.reply, item),
     taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
-    timers: bench.timers,
     readZone: () => 'Australia/Sydney',
     readCarriedJob: () => carried.job,
     readLastOwnerMessageAtMs: () => Promise.resolve(null),
@@ -75,7 +74,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const testHost = await startTestHost({
     features: [delegating.feature, bench.feature],
-    services: [buildSubjectsService('threads', ['thread'])],
+    services: [timing.service, buildSubjectsService('threads', ['thread'])],
     policy: () => Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } }),
     startMs: nowMs,
   });
@@ -148,28 +147,6 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     actors: { ownerID: 'owner', assistantID: 'assistant', systemID: 'system' },
   };
 
-  const readTimers = () => testHost.read(bench.feature, (tx) => bench.readTimers(tx));
-
-  const isJsonValue = (value: unknown): value is JsonValue =>
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    (Array.isArray(value) && value.every((item: unknown) => isJsonValue(item))) ||
-    isJsonObject(value);
-
-  const isJsonObject = (value: unknown): value is JsonObject =>
-    isRecord(value) && Object.values(value).every((item) => isJsonValue(item));
-
-  // A timer's stored payload, which the bench writes as a JSON object.
-  const parsePayload = (text: string): JsonObject => {
-    const parsed: unknown = JSON.parse(text);
-
-    invariant(isJsonObject(parsed), 'a timer payload is a JSON object');
-
-    return parsed;
-  };
-
   return {
     source: seeded.source,
     acts,
@@ -192,25 +169,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
       delegating.feature.operations['tasks.schedule'].input.safeParse(input).success,
 
     // Fires each armed timer that is due, as the scheduler does when nixie starts.
-    fireDueTimers: async () => {
-      const timers = await readTimers();
-
-      const due = timers.filter((timer) => timer.state === 'set' && timer.due_at_ms <= nowMs);
-
-      for (const timer of due) {
-        await testHost.write(bench.feature, async (tx) => {
-          await bench.markFired(tx.wired, timer.key);
-
-          return delegating.onDue(tx.wired, {
-            key: timer.key,
-            topic: timer.topic,
-            dueAtMs: timer.due_at_ms,
-            attempt: 1,
-            payload: parsePayload(timer.payload_json),
-          });
-        });
-      }
-    },
+    fireDueTimers: () => timing.run(),
     readJobs: async () => {
       const result = await ownerCapability.act('tasks.jobs', { include: 'all' });
 

@@ -13,6 +13,7 @@
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
     "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

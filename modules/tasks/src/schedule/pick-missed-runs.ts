@@ -1,5 +1,5 @@
-import { parseTrigger, pickDueFire } from '@heynixie/scheduling';
-import type { SkipReason } from '@heynixie/scheduling';
+import { parseTrigger, pickDueFire } from '@heynixie/timers';
+import type { SkipReason } from '@heynixie/timers';
 import { resolveZone } from '../jobs/resolve-zone.ts';
 import { pickCheckedTrigger } from './pick-checked-trigger.ts';
 

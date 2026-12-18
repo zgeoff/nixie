@@ -5,7 +5,7 @@ import { CHANGES_TASKS, JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants
 import { jobIDInput } from '../inputs/job-id-input.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
-import type { TasksScope, Timers } from '../types.ts';
+import type { JobTimers, TasksScope } from '../types.ts';
 import { readJobFields } from './read-job-fields.ts';
 
 const unscheduleOutput = z.discriminatedUnion('kind', [
@@ -19,7 +19,7 @@ const notFound = z.object({ kind: z.literal('not-found') });
 // goes on and ends the job's task when it ends; stop it on its own. An idle task ends now, so
 // cleanup erases its transcript.
 export function buildUnscheduleJob(
-  timers: Timers,
+  timers: JobTimers,
 ): Operation<
   TasksScope,
   z.infer<typeof jobIDInput>,

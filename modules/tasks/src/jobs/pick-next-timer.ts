@@ -1,6 +1,5 @@
-import { pickNextFire } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
-import { TASKS_TIMER_TOPIC } from '../constants.ts';
+import { pickNextFire } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 
 export interface NextTimer {
   readonly jobID: string;
@@ -25,5 +24,5 @@ export function pickNextTimer(next: NextTimer): ArmedSlot | null {
     return null;
   }
 
-  return { key: `${TASKS_TIMER_TOPIC}/${fire.dedupeKey}`, dueAtMs: fire.scheduledFor };
+  return { key: fire.dedupeKey, dueAtMs: fire.scheduledFor };
 }

@@ -2,7 +2,6 @@ import type { Deliver, TurnEnded } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
-import type { QueuedSlotPorts } from '../jobs/write-queued-slot.ts';
 import { renderLimitNotice } from '../limits/render-limit-notice.ts';
 import { readTaskHop } from '../messages/read-task-hop.ts';
 import { writeDelivery } from '../messages/write-task-message.ts';
@@ -12,8 +11,9 @@ import type { TaskRow, TasksScope } from '../types.ts';
 import { pickTaskEnd } from './pick-task-end.ts';
 import type { TurnRun } from './types.ts';
 import { writeRunEnd } from './write-run-end.ts';
+import type { RunEndPorts } from './write-run-end.ts';
 
-export interface TaskEndPorts extends QueuedSlotPorts {
+export interface TaskEndPorts extends RunEndPorts {
   readonly deliver: Deliver;
 }
 

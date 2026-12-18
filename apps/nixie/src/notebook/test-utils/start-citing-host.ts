@@ -5,6 +5,7 @@ import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { notebook } from '@heynixie/notebook';
 import { rules } from '@heynixie/rules';
+import { timers } from '@heynixie/timers';
 import { buildNixieReminders } from '../../reminders/build-nixie-reminders.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 
@@ -21,7 +22,6 @@ export async function startCitingHost(options: CitingHostOptions) {
   const wired = buildNixieReminders({
     homeThreadID: CONVERSATION_THREAD_ID,
     seesAll: (actor) => actor.id === 'owner',
-    handlers: {},
   });
 
   const ruling = rules();
@@ -43,7 +43,7 @@ export async function startCitingHost(options: CitingHostOptions) {
 
   const testHost = await startTestHost({
     features,
-    services: idle.services,
+    services: [...idle.services, timers()],
     policy: ruling.policy(consent),
     actors: [
       { id: 'owner', label: 'you' },
@@ -57,7 +57,7 @@ export async function startCitingHost(options: CitingHostOptions) {
   return {
     clock: testHost.clock,
     you: testHost.capability(),
-    runScheduler: () => testHost.runWorker('scheduling.due-timers'),
+    runScheduler: () => testHost.runWorker('timers.due-timers'),
 
     // The ID of each event of one kind, oldest first.
     readEventIDs: async (kind: string) => {

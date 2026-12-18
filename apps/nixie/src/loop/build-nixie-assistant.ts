@@ -16,10 +16,8 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { notebook } from '@heynixie/notebook';
 import { skills } from '@heynixie/skills';
-import { TASKS_TIMER_TOPIC } from '@heynixie/tasks';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
-import invariant from 'tiny-invariant';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieReminders } from '../reminders/build-nixie-reminders.ts';
@@ -99,7 +97,7 @@ export interface NixieAssistantOptions {
 const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
 
 // The assistant half of the standard distribution: the conversation and each task as threads that
-// a model runs, their tools, and one scheduler for reminders and jobs.
+// a model runs, and their tools.
 export function buildNixieAssistant(options: NixieAssistantOptions) {
   const actors = options.actors;
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
@@ -118,18 +116,9 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ...(idleWake === undefined ? {} : { idleWake }),
   });
 
-  let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
-
   const reminding = buildNixieReminders({
     homeThreadID: CONVERSATION_THREAD_ID,
     seesAll: (actor) => actor.id === actors.owner.id,
-    handlers: {
-      [TASKS_TIMER_TOPIC]: (tx, due) => {
-        invariant(onTaskDue !== null, 'a job timer came due before tasks was built');
-
-        return onTaskDue(tx, due);
-      },
-    },
   });
 
   const skilling = skills({
@@ -158,7 +147,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ...keeping.operations,
     ...skilling.feature.operations,
     ...telling.operations,
-    ...reminding.features[1].operations,
+    ...reminding.features[0].operations,
     ...coding.operations,
     ...remembering.operations,
   };
@@ -172,15 +161,12 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     taskTools: usableTools,
     grantableTools,
     system: (task) => instructing.renderTask({ owner: { name: ownerName }, task }),
-    timers: reminding.timers,
     readZone: options.zone,
     readLastOwnerMessageAtMs: inbox.readLastUserMessageAtMs,
     prices: options.prices,
     ids: options.ids,
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
   });
-
-  onTaskDue = tasked.onDue;
 
   const source = options.model;
 

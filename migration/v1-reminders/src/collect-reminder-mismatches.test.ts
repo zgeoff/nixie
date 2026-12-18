@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { REMINDER_SUBJECT_TYPE } from '@heynixie/reminders';
-import { timerSubjectType } from '@heynixie/scheduling';
+import { timerSubjectType } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { buildReminderEvents } from './build-reminder-events.ts';
 import type { StagedReminders } from './collect-reminder-mismatches.ts';
@@ -170,14 +170,14 @@ test('it reports a reminders.set under another short ID', () => {
   ]);
 });
 
-test('it reports a pending reminder whose timer has no scheduling.set event', () => {
+test('it reports a pending reminder whose timer has no timers.set event', () => {
   const ctx = setupTest({ kind: 'pending', isOverdue: false });
   const staged = { ...ctx.staged, timerEvents: new Map() };
 
   expect(ctx.collect(staged)).toStrictEqual([
     {
       what: 'reminder 00000000-0000-4000-8000-000000000001',
-      detail: 'has 0 timer events [], expected 1 [scheduling.set]',
+      detail: 'has 0 timer events [], expected 1 [timers.set]',
     },
   ]);
 });
@@ -204,7 +204,7 @@ test.each([
   const ctx = setupTest({ kind: 'pending', isOverdue: false });
   const [timerSet] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
 
-  invariant(timerSet !== undefined, 'the arrangement stages a scheduling.set');
+  invariant(timerSet !== undefined, 'the arrangement stages a timers.set');
 
   const staged = {
     ...ctx.staged,
@@ -214,7 +214,7 @@ test.each([
   expect(ctx.collect(staged)).toStrictEqual([
     {
       what: 'reminder 00000000-0000-4000-8000-000000000001',
-      detail: `its scheduling.set differs from v1 in ${row.field}`,
+      detail: `its timers.set differs from v1 in ${row.field}`,
     },
   ]);
 });
@@ -227,7 +227,7 @@ test('it reports a delivered reminder that still has a timer', () => {
   expect(ctx.collect(staged)).toStrictEqual([
     {
       what: 'reminder 00000000-0000-4000-8000-000000000001',
-      detail: 'has 1 timer events [scheduling.set], expected 0 []',
+      detail: 'has 1 timer events [timers.set], expected 0 []',
     },
   ]);
 });
@@ -245,8 +245,8 @@ test.each([
   },
   {
     stray: 'about a timer no imported reminder set',
-    kind: 'scheduling.set',
-    subject: { type: 'scheduling.timer', id: 'reminders/o-9' },
+    kind: 'timers.set',
+    subject: { type: 'timers.timer', id: 'reminders/o-9' },
   },
 ])('it reports a staged event $stray', (row) => {
   const ctx = setupTest({ kind: 'pending', isOverdue: false });

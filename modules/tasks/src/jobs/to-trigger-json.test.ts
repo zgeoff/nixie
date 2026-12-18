@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import { toTriggerJson } from './to-trigger-json.ts';
 
 test.each<[string, Trigger]>([

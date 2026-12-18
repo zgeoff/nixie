@@ -61,7 +61,6 @@ export const TASKS_MIGRATIONS: readonly Migration[] = [
         fires INTEGER NOT NULL,
         skips INTEGER NOT NULL,
         task_id TEXT NOT NULL,
-        queued_slot_ms INTEGER,
         limit_turns INTEGER,
         limit_dollars REAL,
         created_at_ms INTEGER NOT NULL

@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { reminderIDInput } from '../inputs/reminder-id-input.ts';
-import type { ReminderOptions, RemindersScope, Timers } from '../types.ts';
+import type { ReminderOptions, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
@@ -18,7 +18,7 @@ const cancelRefusal = z.discriminatedUnion('kind', [
 
 // Stops delivery and keeps the reminder, its text and its history. reminders.forget erases them.
 export function buildCancelReminder(
-  timers: Timers,
+  timers: ReminderTimers,
   seesAll: ReminderOptions['seesAll'],
 ): Operation<
   RemindersScope,

@@ -9,6 +9,7 @@ import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
+import { timers } from '@heynixie/timers';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
@@ -90,7 +91,7 @@ export function buildNixieFeatures(options: NixieFeatureOptions) {
     outbox: threading.outbox,
     taskTools: assistant.taskTools,
     taskToolNames: assistant.taskToolNames,
-    services: [threading, assistant.agent, searching] as const,
+    services: [timers(), threading, assistant.agent, searching] as const,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };
 }

@@ -1,7 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { TASKS_TIMER_TOPIC } from '../constants.ts';
-import type { ArmedTimer, TasksScope, Timers } from '../types.ts';
+import type { ArmedTimer, JobTimers, TasksScope } from '../types.ts';
 import { pickNextTimer } from './pick-next-timer.ts';
 import type { NextTimer } from './pick-next-timer.ts';
 
@@ -18,7 +17,7 @@ const MAX_FIRED_SLOTS = 300;
 // arms the slot after it.
 export async function writeNextTimer(
   tx: WriteTx<TasksScope>,
-  timers: Timers,
+  timers: JobTimers,
   next: ZonedNextTimer,
 ): Promise<ArmedTimer> {
   let afterMs = next.afterMs;
@@ -37,7 +36,6 @@ export async function writeNextTimer(
 
     const result = await timers.at(tx.wired, {
       key: slot.key,
-      topic: TASKS_TIMER_TOPIC,
       dueAtMs: slot.dueAtMs,
       payload: { jobID: next.jobID },
     });

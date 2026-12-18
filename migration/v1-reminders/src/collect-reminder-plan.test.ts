@@ -515,7 +515,7 @@ test('it refuses an armed conversation wake, counts a withdrawn one, other keys 
       },
       {
         table: 'trigger_sources',
-        reason: 'a source cursor that v2 scheduling does not use',
+        reason: 'a source cursor that v2 timers do not use',
         rows: 1,
       },
     ],

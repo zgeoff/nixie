@@ -1,6 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import { z } from 'zod';
 import type { Parsed } from '../types.ts';
 
@@ -29,7 +29,16 @@ const ended = z.object({ state: runEndState, reportHop: hop.optional() });
 const slot = { slotMs: z.number(), missedCount: z.int().nonnegative(), armed };
 const optionalLimits = limits.optional();
 const fired = z.object({ ...slot, taskID: id, limits: optionalLimits });
-const skipReason = z.enum(['too-late', 'catch-up-off', 'window-closed', 'not-a-slot', 'unpriced']);
+
+const skipReason = z.enum([
+  'too-late',
+  'catch-up-off',
+  'window-closed',
+  'not-a-slot',
+  'still-running',
+  'task-held',
+]);
+
 const messageState = z.enum(['sent', 'held', 'next-run']);
 const deliveredState = z.enum(['sent', 'next-run']);
 
@@ -56,8 +65,8 @@ const scheduled = z.object({
   armed,
 });
 
-const skipped = z.object({ ...slot, reason: skipReason, queued: z.boolean().optional() });
-const waited = z.object({ slotMs: z.number(), armed, queued: z.boolean().optional() });
+const skipped = z.object({ ...slot, reason: skipReason });
+const waited = z.object({ slotMs: z.number(), armed });
 const messaged = z.object({ from: id, to: id, hop, state: messageState, wakes: z.boolean() });
 const delivered = z.object({ key: id, sender: id, source: subject, state: deliveredState });
 
@@ -86,7 +95,6 @@ const taskEventSchema = z.discriminatedUnion('kind', [
   buildEventSchema('tasks.scheduled', scheduled),
   buildEventSchema('tasks.fired', fired),
   buildEventSchema('tasks.skipped', skipped),
-  buildEventSchema('tasks.queued', z.object(slot)),
   buildEventSchema('tasks.waited', waited),
   buildEventSchema('tasks.rearmed', z.object({ armed })),
   buildBareEventSchema('tasks.unscheduled'),

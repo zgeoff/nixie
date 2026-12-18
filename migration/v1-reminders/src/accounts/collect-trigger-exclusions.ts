@@ -45,7 +45,7 @@ export function collectTriggerExclusions(
   if (source.sourcesCount > 0) {
     excluded.push({
       table: 'trigger_sources',
-      reason: 'a source cursor that v2 scheduling does not use',
+      reason: 'a source cursor that v2 timers do not use',
       rows: source.sourcesCount,
     });
   }

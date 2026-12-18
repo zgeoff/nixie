@@ -1,8 +1,8 @@
 import { collectCauseThreads } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx, SubjectID, WriteTx } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/scheduling';
-import type { Trigger } from '@heynixie/scheduling';
+import { parseTrigger } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_TASKS, JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -16,7 +16,7 @@ import { pickCheckedTrigger } from '../schedule/pick-checked-trigger.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { CarriedJob, TaskTool, TasksScope, Timers } from '../types.ts';
+import type { CarriedJob, JobTimers, TaskTool, TasksScope } from '../types.ts';
 import { pickReach } from './build-start-task.ts';
 import type { StartPorts } from './build-start-task.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
@@ -48,7 +48,7 @@ const scheduleRefusal = z.discriminatedUnion('kind', [
 type ScheduleRefusal = z.infer<typeof scheduleRefusal>;
 
 export interface SchedulePorts extends Omit<StartPorts, 'hopLimit' | 'readLastOwnerMessageAtMs'> {
-  readonly timers: Timers;
+  readonly timers: JobTimers;
   readonly readZone: () => string;
 
   readonly readCarriedJob: () => CarriedJob | null;

@@ -1,7 +1,7 @@
 import type { WiredReadPort } from '@heynixie/kernel';
 import type { ModelRole, PricedAnswer } from '@heynixie/models';
 import { tasks } from '@heynixie/tasks';
-import type { CarriedJob, RenderTaskSystem, TaskIDs, TaskTool, Timers } from '@heynixie/tasks';
+import type { CarriedJob, RenderTaskSystem, TaskIDs, TaskTool } from '@heynixie/tasks';
 
 // The models feature's prices, read for a role inside the caller's transaction.
 export interface NixieTaskPrices {
@@ -19,7 +19,6 @@ export interface NixieTasksOptions {
   // Every regular tool a job may be granted, such as one whose runner this deployment lacks.
   readonly grantableTools: readonly TaskTool[];
   readonly system: RenderTaskSystem;
-  readonly timers: Timers;
   readonly readZone: () => string;
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
   readonly prices: NixieTaskPrices;
