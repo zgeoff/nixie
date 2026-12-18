@@ -58,6 +58,7 @@ export async function writeSendOutcome(
         deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
         intent.value,
         kept,
+        { queuedAtMs: row.queued_at_ms, startedAtMs: row.last_attempt_at_ms },
       );
 
       // The action's record was forgotten while the attempt was out, so nothing keeps the answer.

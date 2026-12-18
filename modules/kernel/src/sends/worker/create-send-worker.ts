@@ -13,7 +13,7 @@ import { writeProbeResult } from '../steps/write-probe-result.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
-import { runWithAttemptRead } from './run-with-attempt-read.ts';
+import { runWithStoreAccess } from './run-with-store-access.ts';
 
 export interface SendWorker {
   readonly start: () => void;
@@ -39,12 +39,13 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const result = await runWithAttemptRead(deps, claim.feature, (read) =>
+    const result = await runWithStoreAccess(deps, claim.feature, (access) =>
       runSendAttempt(claim.send, claim.intent, {
         key: claim.key,
         attempt: claim.attempt,
+        times: claim.times,
         signal,
-        read,
+        ...access,
         checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),
       }),
     );
@@ -90,8 +91,14 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return { kind: 'unknown' };
     }
 
-    return runWithAttemptRead(deps, installed.feature, (read) =>
-      runSendProbe(send, intent.value, { key: due.send_id, attempt: due.attempts, signal, read }),
+    return runWithStoreAccess(deps, installed.feature, (access) =>
+      runSendProbe(send, intent.value, {
+        key: due.send_id,
+        attempt: due.attempts,
+        times: { queuedAtMs: due.queued_at_ms, startedAtMs: due.last_attempt_at_ms },
+        signal,
+        read: access.read,
+      }),
     );
   };
 

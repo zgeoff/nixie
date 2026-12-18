@@ -3,7 +3,7 @@ import type { WaitMarks } from '../../act/types.ts';
 import { readHoldFacts } from '../../holds/read-holds.ts';
 import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, AnyOperation, SendID } from '../../types.ts';
+import type { ActionID, AnyOperation, SendID, SendTimes } from '../../types.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
@@ -23,6 +23,7 @@ export interface ClaimedAttempt {
   readonly intent: unknown;
   readonly key: string;
   readonly attempt: number;
+  readonly times: SendTimes;
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
@@ -137,5 +138,6 @@ export async function writeClaim(
     intent: intent.value,
     key: sendID,
     attempt,
+    times: { queuedAtMs: row.queued_at_ms, startedAtMs: ktx.nowMs },
   };
 }

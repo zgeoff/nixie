@@ -15,6 +15,7 @@ export async function seedStartedSend(
       action_id: `action-of-${sendID}`,
       operation,
       state: 'attempting',
+      queued_at_ms: 0,
       attempts: 1,
       refused_count: 0,
       unknown_streak: 0,

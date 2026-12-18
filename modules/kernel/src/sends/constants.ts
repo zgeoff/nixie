@@ -4,8 +4,9 @@ import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
 // failed attempt is final.
 export const retryDelaysMs: readonly number[] = [30_000, 120_000, 480_000, 1_800_000];
 
-// v1 trusts a probe that finds nothing only once this long has passed since the attempt started.
-export const trustMissingAfterMs = 60_000;
+// A probe that finds nothing is trusted only once this long has passed since the attempt started,
+// unless the send says how long its service takes.
+export const defaultSettlesWithinMs = 60_000;
 
 // v1 brings the 3rd unknown outcome in a row to the owner.
 export const unknownStreakLimit = 3;
