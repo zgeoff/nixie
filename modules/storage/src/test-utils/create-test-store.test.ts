@@ -53,6 +53,28 @@ async function setupTest() {
   };
 }
 
+test('#createTestStore records the statements run since the newest recording started', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeItem('item-1', null);
+
+  const first = ctx.store.recordStatements();
+
+  await ctx.writeItem('item-2', 'spade');
+
+  const second = ctx.store.recordStatements();
+
+  await ctx.writeItem('item-3', 'rake');
+
+  const inserts = [first, second].map((statements) =>
+    statements
+      .filter((statement) => statement.sql.startsWith('insert'))
+      .map((statement) => statement.parameters),
+  );
+
+  expect(inserts).toStrictEqual([[['item-2', 'spade']], [['item-3', 'rake']]]);
+});
+
 test('#createTestStore returns the result of a write whose hook threw, and runs the later hooks', async () => {
   const errors: unknown[] = [];
   const ran: string[] = [];
