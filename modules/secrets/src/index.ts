@@ -53,3 +53,6 @@ export type {
   TypeReport,
   TypeRequest,
 } from './use/types.ts';
+
+export { secret, type HeldSecret, type SecretOptions } from './service/secret.ts';
+export { secrets, type SecretsOptions, type SecretsService } from './service/secrets.ts';

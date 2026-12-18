@@ -106,6 +106,9 @@ export interface SecretAuditLine {
 
 interface SecretMeta {
   readonly label: string;
+
+  // Starts the ref, for a store that holds the secrets of several holders.
+  readonly prefix?: string;
 }
 
 interface SecretReplaceOptions {

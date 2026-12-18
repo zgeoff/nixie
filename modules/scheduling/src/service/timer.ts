@@ -1,0 +1,108 @@
+import { useKey } from '@heynixie/kernel';
+import type { Scope, ServiceUse, UseBinding, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
+import type {
+  CancelTimer,
+  Due,
+  DueResult,
+  NextTime,
+  PostponeResult,
+  RepeatDraft,
+  SetTimer,
+  SkipResult,
+  TimerDraft,
+  Timers,
+} from '../types.ts';
+import { TIMERS_SERVICE, attachKey } from './attach-key.ts';
+import type { Attachable } from './attach-key.ts';
+
+// A feature's own times. Each key is the feature's own: another feature's same key is another timer.
+export interface FeatureTimers {
+  readonly at: (wired: WiredTx, timer: Omit<TimerDraft, 'topic'>) => Promise<SetTimer>;
+  readonly cancel: (wired: WiredTx, key: string) => Promise<CancelTimer>;
+  readonly repeat: (wired: WiredTx, repeat: Omit<RepeatDraft, 'topic'>) => Promise<NextTime>;
+  readonly skip: (wired: WiredTx, key: string) => Promise<SkipResult>;
+  readonly postpone: (wired: WiredTx, key: string, untilMs: number) => Promise<PostponeResult>;
+  readonly readNext: (wired: WiredRead, key: string, count: number) => Promise<readonly number[]>;
+}
+
+// The time has come, under the feature's own key.
+export type DueTime = Omit<Due, 'topic'>;
+
+// Runs as the feature, in the transaction that marks the time as come. A throw undoes its writes, and
+// the time is tried again later.
+export type OnDue<S extends Scope> = (tx: WriteTx<S>, due: DueTime) => Promise<DueResult | void>;
+
+// Times a feature sets, and what it does when one comes. One for each feature: tell times apart by
+// their keys.
+export function timer<S extends Scope>(
+  onDue: OnDue<S>,
+): FeatureTimers & ServiceUse<typeof TIMERS_SERVICE, S> & Attachable {
+  const installed: { binding: UseBinding<S> | null; ports: Timers | null } = {
+    binding: null,
+    ports: null,
+  };
+
+  const getInstalled = () => {
+    if (installed.binding === null || installed.ports === null) {
+      throw new Error('these timers are not installed: turn on timers() in the plan');
+    }
+
+    return { binding: installed.binding, topic: installed.binding.feature, ports: installed.ports };
+  };
+
+  const toKey = (key: string) => `${getInstalled().topic}/${key}`;
+
+  return {
+    service: TIMERS_SERVICE,
+    at: (wired, draft) =>
+      getInstalled().ports.at(wired, {
+        ...draft,
+        key: toKey(draft.key),
+        topic: getInstalled().topic,
+      }),
+    cancel: (wired, key) => getInstalled().ports.cancel(wired, toKey(key)),
+    repeat: (wired, draft) =>
+      getInstalled().ports.repeat(wired, {
+        ...draft,
+        key: toKey(draft.key),
+        topic: getInstalled().topic,
+      }),
+    skip: (wired, key) => getInstalled().ports.skip(wired, toKey(key)),
+    postpone: (wired, key, untilMs) => getInstalled().ports.postpone(wired, toKey(key), untilMs),
+    readNext: (wired, key, count) => getInstalled().ports.readNext(wired, toKey(key), count),
+    [useKey]: {
+      bind: (binding) => {
+        installed.binding = binding;
+
+        return () => {
+          installed.binding = null;
+        };
+      },
+    },
+    [attachKey]: {
+      handler: (wired, due) => {
+        const use = getInstalled();
+        const key = due.key.slice(use.topic.length + 1);
+
+        return use.binding.runPort(wired, async (tx): Promise<DueResult> => {
+          const result = await onDue(tx, {
+            key,
+            dueAtMs: due.dueAtMs,
+            attempt: due.attempt,
+            payload: due.payload,
+            missed: due.missed,
+          });
+
+          return result ?? { kind: 'done' };
+        });
+      },
+      attach: (ports) => {
+        installed.ports = ports;
+
+        return () => {
+          installed.ports = null;
+        };
+      },
+    },
+  };
+}

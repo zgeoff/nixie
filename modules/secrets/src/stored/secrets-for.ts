@@ -59,7 +59,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         names,
       ),
       create: async (tx, value, meta) => {
-        const ref = parseSecretRef(tx.newID());
+        const ref = parseSecretRef(`${meta.prefix ?? ''}${tx.newID()}`);
 
         await writeSecretVersion(
           tx,

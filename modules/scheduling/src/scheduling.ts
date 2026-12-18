@@ -33,8 +33,6 @@ const BACK_OFF_MS = 1000;
 // Each call builds its own kit, so every host installs a fresh scheduling feature.
 export function scheduling(options: SchedulingOptions) {
   const handlers = { ...options.handlers };
-  const everyMs = options.everyMs ?? DEFAULT_EVERY_MS;
-  const readZone = options.readZone ?? (() => Promise.resolve('UTC'));
 
   for (const topic of Object.keys(handlers)) {
     if (!topicPattern.test(topic)) {
@@ -43,6 +41,17 @@ export function scheduling(options: SchedulingOptions) {
       );
     }
   }
+
+  return createSchedulingParts(handlers, options);
+}
+
+// handlers may fill up after this, and before the worker runs.
+export function createSchedulingParts(
+  handlers: Readonly<Record<string, DueHandler>>,
+  options: Omit<SchedulingOptions, 'handlers'>,
+) {
+  const everyMs = options.everyMs ?? DEFAULT_EVERY_MS;
+  const readZone = options.readZone ?? (() => Promise.resolve('UTC'));
 
   const kit = defineFeature<SchedulingTables>()({
     name: 'scheduling',

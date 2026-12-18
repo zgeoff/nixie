@@ -46,3 +46,5 @@ export type {
 } from './schedule/types.ts';
 
 export { isTimeZone } from './zone/is-time-zone.ts';
+export { timer, type DueTime, type FeatureTimers, type OnDue } from './service/timer.ts';
+export { timers, type TimersOptions } from './service/timers.ts';
