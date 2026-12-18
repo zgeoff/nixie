@@ -29,7 +29,8 @@ export function collectSources(
     throw new Error(`a source the action neither read nor wrote: ${stray.type} ${stray.id}`);
   }
 
-  return named.map((subject) => ({ type: subject.type, id: subject.id }));
+  // Once each. A read of activity names the sources of earlier reads, so repeats would double each time.
+  return collectTouched({ reads: named, writes: [] });
 }
 
 // Every subject read or written, once each.

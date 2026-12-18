@@ -406,3 +406,21 @@ test.each([
 
   expect(page.kind).toBe('invalid');
 });
+
+test('it names each source once, however often activity is read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.capability.act('shelf.lend', { title: 'Dune' });
+
+  const counts: number[] = [];
+
+  for (let read = 0; read < 12; read += 1) {
+    const activity = await ctx.capability.act('kernel.activity', {});
+
+    const sources = activity.kind === 'done' ? (activity.sources ?? []) : [];
+
+    counts.push(sources.length);
+  }
+
+  expect(counts.at(-1)).toBe(1);
+});
