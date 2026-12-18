@@ -3,7 +3,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import type { TaskRuns } from '../thread/create-task-runs.ts';
-import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
+import type { ArmedTimer, JobRow, JobTimers, TasksScope } from '../types.ts';
 import { pickQueuedSlot } from './pick-queued-slot.ts';
 import { readJobRunLimits } from './read-job-run-limits.ts';
 import type { RunLimitPorts } from './read-job-run-limits.ts';
@@ -19,7 +19,7 @@ export interface QueuedSlotPorts extends RunLimitPorts, QuietPorts {
   readonly runs: TaskRuns | null;
   readonly readZone: () => string;
   readonly deliver: Deliver;
-  readonly timers: Timers;
+  readonly timers: JobTimers;
 }
 
 // A slot queued while the job's run worked runs once that run ends, if the schedule and zone in

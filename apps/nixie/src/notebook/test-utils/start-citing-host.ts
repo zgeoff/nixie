@@ -2,6 +2,7 @@ import { conversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
+import { timers } from '@heynixie/scheduling';
 import { buildNixieReminders } from '../../reminders/build-nixie-reminders.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
@@ -21,7 +22,6 @@ export async function startCitingHost(options: CitingHostOptions) {
   const wired = buildNixieReminders({
     deliver: inbox.deliverFrom('reminders'),
     seesAll: (actor) => actor.id === 'owner',
-    handlers: {},
   });
 
   const ruling = rules();
@@ -37,6 +37,7 @@ export async function startCitingHost(options: CitingHostOptions) {
 
   const testHost = await startTestHost({
     features,
+    services: [timers()],
     policy: ruling.policy(
       buildNixieConsent(
         () => bound,

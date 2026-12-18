@@ -7,7 +7,6 @@ export {
   TASK_EVENT_KINDS,
   TASK_SENDER,
   TASK_SUBJECT_TYPE,
-  TASKS_TIMER_TOPIC,
 } from './constants.ts';
 
 export { pickMissedRuns } from './schedule/pick-missed-runs.ts';
@@ -21,9 +20,6 @@ export { isTimeZone } from '@heynixie/scheduling';
 export type {
   AnswerSource,
   CarriedJob,
-  Due,
-  DueHandler,
-  DueResult,
   JobState,
   LimitSettings,
   MakeCapability,
@@ -36,8 +32,7 @@ export type {
   TasksOptions,
   TaskState,
   TaskTool,
-  TimerDraft,
-  Timers,
+  JobTimers,
   TranscriptEraser,
 } from './types.ts';
 

@@ -26,7 +26,7 @@ import type { MemoryContextOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { skills } from '@heynixie/skills';
-import { TASKS_TIMER_TOPIC, TASK_SENDER } from '@heynixie/tasks';
+import { TASK_SENDER } from '@heynixie/tasks';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
 import invariant from 'tiny-invariant';
@@ -166,8 +166,6 @@ export const ASSISTANT_REACH = [...REGULAR_REACH, ...CODE_REACH, ...TASKS_REACH]
 // tasks.send shares its tool name with tasks.message, so only a task's own capability holds it.
 export const TASK_ONLY_OPERATIONS = ['tasks.send'] as const;
 
-// The scheduling topic of the tasks feature's job timers.
-
 // The sender name a late notice carries in the conversation.
 const NOTICE_SENDER = 'notices';
 
@@ -176,7 +174,7 @@ const NOTICE_SENDER = 'notices';
 const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
 
 // The assistant half of the standard distribution: the conversation and each task as the loop's
-// threads, their tools, one scheduler for reminders and jobs, and the outbox for late results. The
+// threads, their tools, and the outbox for late results. The
 // capabilities and the short IDs arrive at bind, once the host exists.
 export function buildNixieAssistant(options: NixieAssistantOptions) {
   let binding: AssistantBinding | null = null;
@@ -212,18 +210,9 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
         }),
   });
 
-  let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
-
   const reminding = buildNixieReminders({
     deliver: inbox.deliverFrom('reminders'),
     seesAll: (actor: Actor) => actor.id === readBinding(binding).ownerActorID,
-    handlers: {
-      [TASKS_TIMER_TOPIC]: (tx, due) => {
-        invariant(onTaskDue !== null, 'a job timer came due before tasks was built');
-
-        return onTaskDue(tx, due);
-      },
-    },
   });
 
   const skilling = skills({
@@ -274,7 +263,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ...keeping.operations,
     ...skilling.feature.operations,
     ...telling.operations,
-    ...reminding.features[1].operations,
+    ...reminding.features[0].operations,
     ...coding.operations,
     ...remembering.operations,
   };
@@ -287,7 +276,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     taskTools: usableTools,
     grantableTools,
     system: (task) => instructing.renderTask({ owner: { name: ownerName }, task }),
-    timers: reminding.timers,
     ...(isPolled ? {} : { isOnThreads: true }),
     readZone: options.zone,
     readLastOwnerMessageAtMs: (wired) =>
@@ -296,8 +284,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ids: options.ids,
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
   });
-
-  onTaskDue = tasked.onDue;
 
   const source = options.model;
 

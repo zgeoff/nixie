@@ -1,8 +1,8 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { NextFire } from '@heynixie/scheduling';
 import invariant from 'tiny-invariant';
-import { JOB_SUBJECT_TYPE, TASKS_TIMER_TOPIC } from '../constants.ts';
-import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
+import { JOB_SUBJECT_TYPE } from '../constants.ts';
+import type { ArmedTimer, JobRow, JobTimers, TasksScope } from '../types.ts';
 
 export interface SlotWait {
   readonly slot: NextFire;
@@ -19,15 +19,14 @@ export const WAIT_KEY_PART = '/idle/';
 // slot gives up the next slot's timer until it fires or is skipped, which arms that one again.
 export async function writeSlotWait(
   tx: WriteTx<TasksScope>,
-  timers: Timers,
+  timers: JobTimers,
   row: JobRow,
   wait: SlotWait,
 ): Promise<ArmedTimer> {
-  const key = `${TASKS_TIMER_TOPIC}/${wait.slot.dedupeKey}${WAIT_KEY_PART}${String(wait.retryAtMs)}`;
+  const key = `${wait.slot.dedupeKey}${WAIT_KEY_PART}${String(wait.retryAtMs)}`;
 
   const result = await timers.at(tx.wired, {
     key,
-    topic: TASKS_TIMER_TOPIC,
     dueAtMs: wait.retryAtMs,
     payload: { jobID: row.job_id, slotMs: wait.slot.scheduledFor },
   });

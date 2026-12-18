@@ -35,9 +35,6 @@ export const RUN_SUBJECT_TYPE = 'tasks.run';
 // Why a run that reached its limit is held.
 export const LIMIT_HOLD = 'limit';
 
-// The scheduling topic of a job's timers, and the start of each timer key.
-export const TASKS_TIMER_TOPIC = 'tasks';
-
 // v1's shortest gap between 2 fires of a task's schedule.
 export const MIN_GAP_MINUTES = 5;
 

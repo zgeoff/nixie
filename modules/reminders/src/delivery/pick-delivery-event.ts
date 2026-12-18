@@ -1,5 +1,6 @@
+import type { DueResult } from '@heynixie/scheduling';
 import { match } from 'ts-pattern';
-import type { DueResult, ReminderEvent } from '../types.ts';
+import type { ReminderEvent } from '../types.ts';
 
 export type DeliveryOutcome =
   | { readonly kind: 'accepted'; readonly receipt: string }

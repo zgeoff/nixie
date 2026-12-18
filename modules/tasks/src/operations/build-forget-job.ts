@@ -7,11 +7,11 @@ import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import { writeTaskForget } from '../thread/write-task-forget.ts';
 import type { TaskForgetPorts } from '../thread/write-task-forget.ts';
-import type { TasksScope, Timers } from '../types.ts';
+import type { JobTimers, TasksScope } from '../types.ts';
 import { readJobFields } from './read-job-fields.ts';
 
 export interface ForgetJobPorts extends TaskForgetPorts {
-  readonly timers: Timers;
+  readonly timers: JobTimers;
 }
 
 const forgotten = z.object({ kind: z.literal('forgotten') });

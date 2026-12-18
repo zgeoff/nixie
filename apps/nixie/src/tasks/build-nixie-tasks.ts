@@ -9,7 +9,6 @@ import type {
   RenderTaskSystem,
   TaskIDs,
   TaskTool,
-  Timers,
   TranscriptEraser,
 } from '@heynixie/tasks';
 
@@ -29,7 +28,6 @@ export interface NixieTasksOptions {
   // Every regular tool a job may be granted, such as one whose runner this deployment lacks.
   readonly grantableTools: readonly TaskTool[];
   readonly system: RenderTaskSystem;
-  readonly timers: Timers;
   readonly readZone: () => string;
   readonly readLastOwnerMessageAtMs: WiredReadPort<[], number | null>;
   readonly prices: NixieTaskPrices;
@@ -58,7 +56,6 @@ export function buildNixieTasks(options: NixieTasksOptions) {
     taskTools: options.taskTools,
     grantableTools: options.grantableTools,
     system: options.system,
-    timers: options.timers,
     readZone: options.readZone,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
     ids: options.ids,

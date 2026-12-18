@@ -1,18 +1,19 @@
 import type { Deliver, DeliveryItem } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
+import type { DueResult, DueTime } from '@heynixie/scheduling';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
-import type { Due, DueResult, RemindersScope } from '../types.ts';
+import type { RemindersScope } from '../types.ts';
 import { pickDeliveryEvent } from './pick-delivery-event.ts';
 import type { DeliveryOutcome, DeliveryStep } from './pick-delivery-event.ts';
 import { pickDueStep } from './pick-due-step.ts';
 
-// Runs in scheduling's transaction for the timer. The receiver is a port with its own savepoint: a
+// Runs in the timer's own transaction. The receiver is a port with its own savepoint: a
 // wait or a throw rolls back only the receiver's writes, so a message never posts while the
 // reminder waits, and this transaction still records the outcome.
 export async function writeDueReminder(
   tx: WriteTx<RemindersScope>,
-  due: Due,
+  due: DueTime,
   deliver: Deliver,
 ): Promise<DueResult> {
   const reminderID = due.payload['reminderID'];

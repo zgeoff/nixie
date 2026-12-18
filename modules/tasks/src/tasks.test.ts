@@ -11,18 +11,12 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildTimerBench } from '@heynixie/scheduling/test-utils';
+import type { TimerLine } from '@heynixie/scheduling/test-utils';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { tasks } from './tasks.ts';
 import { buildBenchFeature } from './test-utils/build-bench-feature.ts';
-import type { CarriedJob, Due, MakeCapability, TranscriptEraser } from './types.ts';
-
-interface BenchTimer {
-  readonly key: string;
-  readonly topic: string;
-  readonly due_at_ms: number;
-  readonly payload_json: string;
-}
+import type { CarriedJob, MakeCapability, TranscriptEraser } from './types.ts';
 
 interface StartInput {
   readonly name: string;
@@ -74,6 +68,7 @@ async function setupTest() {
 
   const buildParts = () => {
     const bench = buildBenchFeature();
+    const timing = buildTimerBench(() => live.testHost);
     const makeCapability = createDeferred<MakeCapability>();
     const runtime = createDeferred<TranscriptEraser>();
 
@@ -93,7 +88,6 @@ async function setupTest() {
         { name: 'bench_post', operation: 'bench.post' },
         { name: 'bench_code', operation: 'bench.code' },
       ],
-      timers: bench.timers,
       readZone: () => zone.current,
       readCarriedJob: () => carried.job,
       readLastOwnerMessageAtMs: () => Promise.resolve(ownerSpoke.atMs),
@@ -110,7 +104,7 @@ async function setupTest() {
         `${task.name}: ${task.restsBetweenRuns ? 'rests between runs' : 'runs once'}`,
     });
 
-    return { bench, makeCapability, delegating };
+    return { bench, makeCapability, delegating, timing };
   };
 
   const firstParts = buildParts();
@@ -118,6 +112,7 @@ async function setupTest() {
   const firstHost = await startTestHost({
     coreSubjects: [AGENT_SUBJECTS],
     features: [firstParts.delegating.feature, firstParts.bench.feature],
+    services: [firstParts.timing.service],
     policy,
     startMs: Date.parse('2026-03-02T08:00:00+11:00'),
   });
@@ -177,7 +172,10 @@ async function setupTest() {
     restart: async () => {
       const parts = buildParts();
 
-      const next = await live.testHost.restart([parts.delegating.feature, parts.bench.feature]);
+      const next = await live.testHost.restart(
+        [parts.delegating.feature, parts.bench.feature],
+        [parts.timing.service],
+      );
 
       live = wire(next, parts);
     },
@@ -270,38 +268,32 @@ async function setupTest() {
       }),
     readActionPayloads: (actionID: string) => live.testHost.readActionPayloads(actionID),
     readMessages: () => live.testHost.read(live.bench.feature, (tx) => live.bench.readMessages(tx)),
-    readTimers: () => live.testHost.read(live.bench.feature, (tx) => live.bench.readTimers(tx)),
+    readTimers: () => live.timing.readTimers(),
     readErased: () => live.testHost.read(live.bench.feature, (tx) => live.bench.readErased(tx)),
     act: (name: string, input: Record<string, unknown>) =>
       live.ownerCapability.actUnchecked(name, input),
-    fireTimer: (timer: BenchTimer) =>
-      live.testHost.write(live.bench.feature, async (tx) => {
-        await live.bench.markFired(tx.wired, timer.key);
 
-        const payload = z.record(z.string(), z.json()).parse(JSON.parse(timer.payload_json));
+    // Runs the timers worker at the clock's time, and says what the job did with the timer.
+    fireTimer: async (timer: TimerLine) => {
+      await live.timing.run();
 
-        return live.delegating.onDue(tx.wired, {
-          key: timer.key,
-          topic: timer.topic,
-          dueAtMs: timer.due_at_ms,
-          attempt: 1,
-          payload,
-        });
-      }),
-    retryTimer: (timer: BenchTimer, attempt: number) =>
-      live.testHost.write(live.bench.feature, (tx) => {
-        const payload = z.record(z.string(), z.json()).parse(JSON.parse(timer.payload_json));
+      const timers = await live.timing.readTimers();
 
-        return live.delegating.onDue(tx.wired, {
-          key: timer.key,
-          topic: timer.topic,
-          dueAtMs: timer.due_at_ms,
-          attempt,
-          payload,
-        });
-      }),
-    fire: (due: Due) =>
-      live.testHost.write(live.bench.feature, (tx) => live.delegating.onDue(tx.wired, due)),
+      const after = timers.find((line) => line.key === timer.key);
+
+      if (after?.state !== 'pending') {
+        return { kind: 'done' };
+      }
+
+      const reason = await live.testHost.readKindPayloads('scheduling.deferred');
+
+      const last = reason.at(-1);
+
+      return {
+        kind: 'retry',
+        reason: last?.kind === 'present' ? last.payload['reason'] : null,
+      };
+    },
     resolveNotice: (notice: LateNotice) =>
       live.testHost.write(live.bench.feature, (tx) =>
         live.delegating.resolveNoticeThread(tx.wired, notice),
@@ -635,15 +627,7 @@ test("it runs a job's task when its timer is due, on a thread whose cause names 
 
   ctx.advance(Date.parse('2026-03-02T09:00:00+11:00') - Date.parse('2026-03-02T08:00:00+11:00'));
 
-  const payload = z.record(z.string(), z.json()).parse(JSON.parse(timer.payload_json));
-
-  await ctx.fire({
-    key: timer.key,
-    topic: timer.topic,
-    dueAtMs: timer.due_at_ms,
-    attempt: 1,
-    payload,
-  });
+  await ctx.fireTimer(timer);
 
   const threads = await ctx.listThreads();
 
@@ -831,7 +815,7 @@ test('it runs a daily job when it comes due, rests its task, and arms the next d
 
   expect({
     states: tasksAfter.map((task) => task.state),
-    armed: timers.filter((armed) => armed.state === 'set').map((armed) => armed.due_at_ms),
+    armed: timers.filter((armed) => armed.state === 'pending').map((armed) => armed.dueAtMs),
   }).toStrictEqual({
     states: ['idle'],
     armed: [Date.parse('2026-03-03T09:00:00+11:00')],
@@ -862,7 +846,7 @@ test('it runs a slot that came due while the last run worked, once that run ends
   const thread = await ctx.readThread(listed.taskID);
   const armedTimers = await ctx.readTimers();
 
-  const second = armedTimers.find((armed) => armed.state === 'set');
+  const second = armedTimers.find((armed) => armed.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -907,7 +891,7 @@ test("it gives each run of a job's task its own thread scope", async () => {
 
   const armedTimers = await ctx.readTimers();
 
-  const second = armedTimers.find((armed) => armed.state === 'set');
+  const second = armedTimers.find((armed) => armed.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -1063,7 +1047,7 @@ test("it re-arms a job that follows the owner's zone when the owner moves", asyn
   const timers = await ctx.readTimers();
 
   expect(
-    timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   ).toStrictEqual([Date.parse('2026-03-02T09:00:00Z')]);
 });
 
@@ -1219,7 +1203,7 @@ test("it gives each run of a job the job's ID and a run ID of its own", async ()
 
   const armed = await ctx.readTimers();
 
-  const second = armed.find((timer) => timer.state === 'set');
+  const second = armed.find((timer) => timer.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -1273,7 +1257,7 @@ test('it skips a queued slot that is no longer a slot once the owner moves, and 
   const thread = await ctx.readThread(job.taskID);
   const armed = await ctx.readTimers();
 
-  const second = armed.find((timer) => timer.state === 'set');
+  const second = armed.find((timer) => timer.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -1457,7 +1441,7 @@ test('it keeps a fired owner-zone job firing when the owner moves to an earlier 
   const timers = await ctx.readTimers();
 
   expect(
-    timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   ).toStrictEqual([Date.parse('2026-03-03T09:00:00Z')]);
 });
 
@@ -1509,12 +1493,12 @@ test.each([
 
     ctx.advance(3_600_000);
 
-    await ctx.retryTimer(timer, 1);
+    await ctx.fireTimer(timer);
     await ctx.restart();
 
     ctx.advance(60_000);
 
-    const result = await ctx.retryTimer(timer, 2);
+    const result = await ctx.fireTimer(timer);
     const threads = await ctx.listThreads();
     const messages = await ctx.readMessages();
     const jobs = await ctx.readJobs();
@@ -1564,12 +1548,12 @@ test("it runs a held job with its dollar limit once prices are set, at the timer
 
   ctx.advance(3_600_000);
 
-  await ctx.retryTimer(timer, 1);
+  await ctx.fireTimer(timer);
 
   ctx.restorePrices();
   ctx.advance(60_000);
 
-  await ctx.retryTimer(timer, 2);
+  await ctx.fireTimer(timer);
 
   const thread = await ctx.readThread(job.taskID);
 
@@ -1808,7 +1792,7 @@ test('it runs a one-shot once that fell due since the time new jobs count from',
 
   expect({
     scheduled: scheduled.kind,
-    dueAtMs: timer.due_at_ms,
+    dueAtMs: timer.dueAtMs,
     fires: job?.fires,
     skips: job?.skips,
     runs: threads.length,
@@ -1844,10 +1828,10 @@ test('it runs a repeating job once for the slots that fell due since the time ne
   const timers = await ctx.readTimers();
 
   expect({
-    firstDueAtMs: first.due_at_ms,
+    firstDueAtMs: first.dueAtMs,
     fires: job?.fires,
     runs: threads.length,
-    nextDueAtMs: timers.find((timer) => timer.state === 'set')?.due_at_ms,
+    nextDueAtMs: timers.find((timer) => timer.state === 'pending')?.dueAtMs,
   }).toStrictEqual({
     firstDueAtMs: Date.parse('2026-02-28T07:00:00+11:00'),
     fires: 1,
@@ -2310,7 +2294,6 @@ test('it refuses to build the tasks feature when a task tool is missing from the
       deliver: (wired, item) => bench.receive(wired, bench.reply, item),
       taskTools: [{ name: 'bench_note', operation: 'bench.note' }],
       grantableTools: [{ name: 'bench_post', operation: 'bench.post' }],
-      timers: bench.timers,
       readZone: () => 'Australia/Sydney',
       readLastOwnerMessageAtMs: () => Promise.resolve(null),
       priceAnswer: () => Promise.resolve(null),
@@ -2477,9 +2460,9 @@ test('it holds a quiet-time job while the owner talks, and arms its timer for th
     fires: job?.fires,
     skips: job?.skips,
     armed: timers
-      .filter((timer) => timer.state === 'set')
+      .filter((timer) => timer.state === 'pending')
       .map((timer) => ({
-        dueAt: new Date(timer.due_at_ms).toISOString(),
+        dueAt: new Date(timer.dueAtMs).toISOString(),
         isWait: timer.key.includes('/idle/'),
       })),
   }).toStrictEqual({
@@ -2516,7 +2499,7 @@ test("it runs a quiet-time job once the owner's conversation has been quiet long
 
   const waiting = await ctx.readTimers();
 
-  const wait = waiting.find((timer) => timer.state === 'set');
+  const wait = waiting.find((timer) => timer.state === 'pending');
 
   invariant(wait !== undefined, 'the slot waits on its own timer');
 
@@ -2531,7 +2514,7 @@ test("it runs a quiet-time job once the owner's conversation has been quiet long
   expect({
     fires: job?.fires,
     threads: threads.length,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({
     fires: 1,
     threads: 1,
@@ -2590,11 +2573,11 @@ test('it skips a quiet-time job whose hours end before the conversation goes qui
 
   const waiting = await ctx.readTimers();
 
-  const wait = waiting.find((timer) => timer.state === 'set');
+  const wait = waiting.find((timer) => timer.state === 'pending');
 
   invariant(wait !== undefined, 'the slot waits until the hours end');
 
-  ctx.advance(wait.due_at_ms - Date.parse('2026-03-02T16:45:00+11:00'));
+  ctx.advance(wait.dueAtMs - Date.parse('2026-03-02T16:45:00+11:00'));
 
   await ctx.fireTimer(wait);
 
@@ -2603,11 +2586,11 @@ test('it skips a quiet-time job whose hours end before the conversation goes qui
   const timers = await ctx.readTimers();
 
   expect({
-    waitDue: wait.due_at_ms,
+    waitDue: wait.dueAtMs,
     fires: job?.fires,
     skips: job?.skips,
     threads,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({
     waitDue: Date.parse('2026-03-02T17:00:00+11:00') + 1,
     fires: 0,
@@ -2648,7 +2631,7 @@ test('it holds a due quiet-time job after a restart, by when the owner last spok
 
   expect({
     fires: job?.fires,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({ fires: 0, armed: [Date.parse('2026-03-02T09:28:00+11:00')] });
 });
 
@@ -2682,7 +2665,7 @@ test("it keeps a quiet-time job's waiting slot when the owner moves zone", async
   const timers = await ctx.readTimers();
 
   expect(
-    timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   ).toStrictEqual([Date.parse('2026-03-02T09:25:00+11:00')]);
 });
 
@@ -2711,7 +2694,7 @@ test('it holds a queued quiet-time slot while the owner talks when its run ends,
   const thread = await ctx.readThread(job.taskID);
   const armed = await ctx.readTimers();
 
-  const second = armed.find((timer) => timer.state === 'set');
+  const second = armed.find((timer) => timer.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -2726,7 +2709,7 @@ test('it holds a queued quiet-time slot while the owner talks when its run ends,
 
   const held = await ctx.readTimers();
 
-  const wait = held.find((timer) => timer.state === 'set');
+  const wait = held.find((timer) => timer.state === 'pending');
 
   invariant(wait !== undefined, 'the queued slot waits on its own timer');
 
@@ -2739,11 +2722,11 @@ test('it holds a queued quiet-time slot while the owner talks when its run ends,
   const timers = await ctx.readTimers();
 
   expect({
-    waitDue: wait.due_at_ms,
-    heldTimers: held.filter((timer) => timer.state === 'set').length,
+    waitDue: wait.dueAtMs,
+    heldTimers: held.filter((timer) => timer.state === 'pending').length,
     fires: after?.fires,
     threads: threads.length,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({
     waitDue: Date.parse('2026-03-03T09:30:00+11:00'),
     heldTimers: 1,
@@ -2793,7 +2776,7 @@ test("it counts a quiet-time job's waiting slot as skipped when a zone move leav
 
   const waiting = await ctx.readTimers();
 
-  const wait = waiting.find((timer) => timer.state === 'set');
+  const wait = waiting.find((timer) => timer.state === 'pending');
 
   invariant(wait !== undefined, 'the slot waits on its own timer');
 
@@ -2807,7 +2790,7 @@ test("it counts a quiet-time job's waiting slot as skipped when a zone move leav
   expect({
     result,
     skips: job?.skips,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({
     result: { kind: 'done' },
     skips: 1,
@@ -2840,7 +2823,7 @@ test('it holds a quiet-time job again when the owner speaks during its wait, the
 
   const firstWaits = await ctx.readTimers();
 
-  const firstWait = firstWaits.find((timer) => timer.state === 'set');
+  const firstWait = firstWaits.find((timer) => timer.state === 'pending');
 
   invariant(firstWait !== undefined, 'the slot waits until 09:25');
 
@@ -2852,7 +2835,7 @@ test('it holds a quiet-time job again when the owner speaks during its wait, the
 
   const secondWaits = await ctx.readTimers();
 
-  const secondWait = secondWaits.find((timer) => timer.state === 'set');
+  const secondWait = secondWaits.find((timer) => timer.state === 'pending');
 
   invariant(secondWait !== undefined, 'the slot waits again');
 
@@ -2862,7 +2845,7 @@ test('it holds a quiet-time job again when the owner speaks during its wait, the
 
   const [job] = await ctx.readJobs();
 
-  expect({ secondWaitDue: secondWait.due_at_ms, fires: job?.fires }).toStrictEqual({
+  expect({ secondWaitDue: secondWait.dueAtMs, fires: job?.fires }).toStrictEqual({
     secondWaitDue: Date.parse('2026-03-02T09:50:00+11:00'),
     fires: 1,
   });
@@ -2981,7 +2964,7 @@ test('it skips a queued quiet-time slot with a dollar limit and no prices at onc
   const run = await ctx.readThread(job.taskID);
   const armed = await ctx.readTimers();
 
-  const second = armed.find((timer) => timer.state === 'set');
+  const second = armed.find((timer) => timer.state === 'pending');
 
   invariant(second !== undefined, 'the job armed its next day');
 
@@ -3031,7 +3014,7 @@ test('it holds a due quiet-time slot with a dollar limit while prices are missin
 
   ctx.advance(Date.parse('2026-03-02T17:00:01+11:00') - Date.parse('2026-03-02T09:00:00+11:00'));
 
-  const late = await ctx.retryTimer(slot, 2);
+  const late = await ctx.fireTimer(slot);
   const [job] = await ctx.readJobs();
   const timers = await ctx.readTimers();
 
@@ -3040,7 +3023,7 @@ test('it holds a due quiet-time slot with a dollar limit while prices are missin
     late,
     fires: job?.fires,
     skips: job?.skips,
-    armed: timers.filter((timer) => timer.state === 'set').map((timer) => timer.due_at_ms),
+    armed: timers.filter((timer) => timer.state === 'pending').map((timer) => timer.dueAtMs),
   }).toStrictEqual({
     held: 'retry',
     late: { kind: 'done' },

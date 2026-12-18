@@ -5,7 +5,12 @@ import type {
   ReminderDeliveredPayload,
   ReminderSetPayload,
 } from '@heynixie/reminders';
-import { REMINDER_SUBJECT_TYPE, buildReminderTimer, parseReminderEvent } from '@heynixie/reminders';
+import {
+  REMINDER_SUBJECT_TYPE,
+  REMINDER_TIMER_TOPIC,
+  buildReminderTimer,
+  parseReminderEvent,
+} from '@heynixie/reminders';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { match } from 'ts-pattern';
 import type { ImportedReminder } from './types.ts';
@@ -72,13 +77,17 @@ export function buildReminderEvents(
 
   const ending = match(reminder.occurrence)
     .with({ kind: 'pending' }, () => {
-      const draft = buildTimerSetDraft(
-        buildReminderTimer({
-          reminderID: reminder.reminderID,
-          occurrenceID,
-          dueAtMs: reminder.dueAtMs,
-        }),
-      );
+      const timer = buildReminderTimer({
+        reminderID: reminder.reminderID,
+        occurrenceID,
+        dueAtMs: reminder.dueAtMs,
+      });
+
+      const draft = buildTimerSetDraft({
+        ...timer,
+        key: `${REMINDER_TIMER_TOPIC}/${timer.key}`,
+        topic: REMINDER_TIMER_TOPIC,
+      });
 
       return {
         eventID: identity.newID(),

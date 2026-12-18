@@ -4,9 +4,6 @@ export { parseReminderEvent } from './state/parse-reminder-event.ts';
 export { reminders } from './reminders.ts';
 
 export type {
-  Due,
-  DueHandler,
-  DueResult,
   ReminderCancelledPayload,
   ReminderDeliveredPayload,
   ReminderDeliveryFailedPayload,
@@ -19,6 +16,4 @@ export type {
   ReminderState,
   ReminderView,
   ReminderWaitingPayload,
-  TimerDraft,
-  Timers,
 } from './types.ts';

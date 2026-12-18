@@ -5,7 +5,7 @@ import { importEvents } from '@heynixie/events/import';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { reminders } from '@heynixie/reminders';
-import { scheduling } from '@heynixie/scheduling';
+import { timers } from '@heynixie/scheduling';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
@@ -19,10 +19,14 @@ type TablesOf<Projections> = Projections extends readonly Projection<infer Table
 // staged surface an importer gets. An import folds each event into these projections, and
 // syncProjections replays the log into them again, as a start does after a projection changes.
 export async function createStagedStore() {
-  const timing = scheduling({ handlers: {} });
+  const service = timers();
+  const timerOwner = service.owner;
+
+  invariant(timerOwner !== undefined, 'the timers service owns its tables');
+
+  const timing = { feature: timerOwner };
 
   const reminding = reminders({
-    timers: timing.timers,
     deliver: () => Promise.resolve({ kind: 'accepted', receipt: 'unused' }),
     seesAll: () => true,
   });

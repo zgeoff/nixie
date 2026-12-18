@@ -16,7 +16,7 @@ import { pickCheckedTrigger } from '../schedule/pick-checked-trigger.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { CarriedJob, TaskTool, TasksScope, Timers } from '../types.ts';
+import type { CarriedJob, JobTimers, TaskTool, TasksScope } from '../types.ts';
 import { pickReach } from './build-start-task.ts';
 import type { StartPorts } from './build-start-task.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
@@ -48,7 +48,7 @@ const scheduleRefusal = z.discriminatedUnion('kind', [
 type ScheduleRefusal = z.infer<typeof scheduleRefusal>;
 
 export interface SchedulePorts extends Omit<StartPorts, 'hopLimit' | 'readLastOwnerMessageAtMs'> {
-  readonly timers: Timers;
+  readonly timers: JobTimers;
   readonly readZone: () => string;
 
   readonly readCarriedJob: () => CarriedJob | null;

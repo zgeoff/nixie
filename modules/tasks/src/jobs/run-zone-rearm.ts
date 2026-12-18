@@ -1,11 +1,11 @@
 import type { WorkerContext } from '@heynixie/kernel';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
-import type { TasksScope, Timers } from '../types.ts';
+import type { JobTimers, TasksScope } from '../types.ts';
 import { readZonedNext } from './read-zoned-next.ts';
 import { writeNextTimer } from './write-next-timer.ts';
 
 export interface ZoneRearmPorts {
-  readonly timers: Timers;
+  readonly timers: JobTimers;
   readonly readZone: () => string;
 }
 

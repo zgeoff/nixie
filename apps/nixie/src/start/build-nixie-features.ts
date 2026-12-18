@@ -5,6 +5,7 @@ import type { WiredRead } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { PlanLogin } from '@heynixie/models';
 import { rules } from '@heynixie/rules';
+import { timers } from '@heynixie/scheduling';
 import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
@@ -88,7 +89,10 @@ export function buildNixieFeatures(given?: NixieFeatureOptions) {
           exchange: { limit: 20, tells: CONVERSATION_THREAD_ID },
         });
 
-  const services = running === null || threading === null ? [] : [threading, running.agent];
+  const services = [
+    timers(),
+    ...(running === null || threading === null ? [] : [threading, running.agent]),
+  ];
 
   return {
     threading,

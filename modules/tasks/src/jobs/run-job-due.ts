@@ -1,14 +1,14 @@
 import type { Deliver } from '@heynixie/agent';
 import type { JsonObject, WriteTx } from '@heynixie/kernel';
 import { pickDueFire, pickNextFire } from '@heynixie/scheduling';
-import type { DueFire, DueSlots, SkipReason } from '@heynixie/scheduling';
+import type { DueFire, DueResult, DueSlots, DueTime, SkipReason } from '@heynixie/scheduling';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import type { TaskRuns } from '../thread/create-task-runs.ts';
-import type { ArmedTimer, Due, DueResult, JobRow, TasksScope, Timers } from '../types.ts';
+import type { ArmedTimer, JobRow, JobTimers, TasksScope } from '../types.ts';
 import { readJobRunLimits } from './read-job-run-limits.ts';
 import type { RunLimitPorts } from './read-job-run-limits.ts';
 import { readLastMessageAtMs } from './read-last-message-at-ms.ts';
@@ -23,19 +23,19 @@ import { writeUnpricedNotice } from './write-unpriced-notice.ts';
 
 export interface JobDuePorts extends RunLimitPorts, QuietPorts {
   readonly runs: TaskRuns | null;
-  readonly timers: Timers;
+  readonly timers: JobTimers;
   readonly readZone: () => string;
   readonly deliver: Deliver;
 }
 
 const DONE: DueResult = { kind: 'done' };
 
-// Runs in scheduling's transaction for the timer, so the run it opens, its record and the next
+// Runs in the timer's own transaction, so the run it opens, its record and the next
 // timer commit with the timer's own fired mark, or none of them do.
 export async function runJobDue(
   ports: JobDuePorts,
   tx: WriteTx<TasksScope>,
-  due: Due,
+  due: DueTime,
 ): Promise<DueResult> {
   const jobID = due.payload['jobID'];
   const row = typeof jobID === 'string' ? await readJobRow(tx, jobID) : null;
@@ -60,7 +60,7 @@ export async function runJobDue(
 interface DueStep {
   readonly row: JobRow;
   readonly next: Omit<ZonedNextTimer, 'afterMs'>;
-  readonly due: Due;
+  readonly due: DueTime;
   readonly step: DueFire;
 }
 
@@ -112,7 +112,7 @@ interface LostWait extends Pick<SlotStep, 'row' | 'next'> {
 // local time of one that fired.
 async function writeLostWait(
   tx: WriteTx<TasksScope>,
-  timers: Timers,
+  timers: JobTimers,
   lost: LostWait,
 ): Promise<DueResult> {
   const row = lost.row;
@@ -140,7 +140,7 @@ async function writeLostWait(
 // A schedule with no slot left arms nothing, so the job is spent.
 async function writeLostRearm(
   tx: WriteTx<TasksScope>,
-  timers: Timers,
+  timers: JobTimers,
   lost: LostWait,
 ): Promise<ArmedTimer> {
   const armed = await writeNextTimer(tx, timers, { ...lost.next, afterMs: lost.row.after_ms });
@@ -174,7 +174,7 @@ async function appendJobEvent(
 }
 
 // The slot a wait timer waits for, which its payload carries.
-function readWaitSlotMs(due: Due): number {
+function readWaitSlotMs(due: DueTime): number {
   const slotMs = due.payload['slotMs'];
 
   invariant(typeof slotMs === 'number', `wait timer ${due.key} names no slot`);
@@ -184,7 +184,7 @@ function readWaitSlotMs(due: Due): number {
 
 async function writeSkip(
   tx: WriteTx<TasksScope>,
-  timers: Timers,
+  timers: JobTimers,
   step: SlotStep & { readonly reason: SkipReason },
 ): Promise<void> {
   const armed = await writeNextTimer(tx, timers, {

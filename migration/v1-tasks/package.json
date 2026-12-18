@@ -21,6 +21,7 @@
   "devDependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
     "tiny-invariant": "catalog:"
   }
 }

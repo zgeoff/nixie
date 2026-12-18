@@ -8,7 +8,9 @@ import type {
   TurnEnded,
 } from '@heynixie/agent';
 import { createDeferred, defineFeature } from '@heynixie/kernel';
-import type { Deferred, FeatureKit } from '@heynixie/kernel';
+import type { Deferred, FeatureKit, WriteTx } from '@heynixie/kernel';
+import { timer } from '@heynixie/scheduling';
+import type { DueResult, DueTime } from '@heynixie/scheduling';
 import invariant from 'tiny-invariant';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
 import {
@@ -53,7 +55,6 @@ import { writeReply } from './thread/write-reply.ts';
 import { writeRequestMeter } from './thread/write-request-meter.ts';
 import { writeTaskEnd } from './thread/write-task-end.ts';
 import type {
-  DueHandler,
   MakeCapability,
   TasksOptions,
   TasksScope,
@@ -103,6 +104,12 @@ export function tasks(options: TasksOptions) {
       ? (options.runtime ?? createDeferred<TranscriptEraser>())
       : { get: () => uses.work };
 
+  // Each job's timers. The handler reads slotPorts only when a timer comes due, after start.
+  const handleDue = (tx: WriteTx<TasksScope>, due: DueTime): Promise<DueResult> =>
+    runJobDue(slotPorts, tx, due);
+
+  const jobTimers = timer<TasksScope>(handleDue);
+
   const kit: FeatureKit<TasksScope> = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
@@ -112,7 +119,7 @@ export function tasks(options: TasksOptions) {
       settings: {},
     },
     migrations: TASKS_MIGRATIONS,
-    uses: uses ?? {},
+    uses: { ...uses, due: jobTimers },
   });
 
   const readMarks = new Map<string, ReadMark>();
@@ -132,7 +139,7 @@ export function tasks(options: TasksOptions) {
     hasPrices: options.hasPrices,
     deliver: options.deliver,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
-    timers: options.timers,
+    timers: jobTimers,
   };
 
   const startPorts = {
@@ -154,15 +161,15 @@ export function tasks(options: TasksOptions) {
       'tasks.schedule': kit.operation(
         buildScheduleTask({
           ...startPorts,
-          timers: options.timers,
+          timers: jobTimers,
           readZone: options.readZone,
           readCarriedJob: options.readCarriedJob ?? readNoCarriedJob,
           grantableTools,
         }),
       ),
       'tasks.jobs': kit.operation(buildListJobs()),
-      'tasks.unschedule': kit.operation(buildUnscheduleJob(options.timers)),
-      'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: options.timers })),
+      'tasks.unschedule': kit.operation(buildUnscheduleJob(jobTimers)),
+      'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: jobTimers })),
       'tasks.message': kit.operation(buildMessageTask(messagePorts)),
       'tasks.send': kit.operation(buildSendTaskMessage(messagePorts)),
       'tasks.raise-limits': kit.operation(buildRaiseLimits(runs)),
@@ -179,8 +186,7 @@ export function tasks(options: TasksOptions) {
       kit.worker({
         name: 'zone-rearm',
         everyMs: ZONE_CHECK_EVERY_MS,
-        work: (context) =>
-          runZoneRearm(context, { timers: options.timers, readZone: options.readZone }),
+        work: (context) => runZoneRearm(context, { timers: jobTimers, readZone: options.readZone }),
       }),
     ],
   });
@@ -278,9 +284,6 @@ export function tasks(options: TasksOptions) {
     }),
   };
 
-  // The distribution passes it to scheduling as the handler for topic 'tasks'.
-  const onDue: DueHandler = kit.port((tx, due) => runJobDue(slotPorts, tx, due));
-
   const deliverItem = kit.port((tx, sender: string, threadID: string, item: DeliveryItem) =>
     writeDeliveredItem(tx, { sender, taskID: threadID.slice('tasks/'.length), item }),
   );
@@ -295,7 +298,7 @@ export function tasks(options: TasksOptions) {
     readNoticeThread(tx, notice),
   );
 
-  return { feature, pool, onDue, threadInbox, resolveNoticeThread };
+  return { feature, pool, threadInbox, resolveNoticeThread };
 }
 
 // A running system carries no job over.
