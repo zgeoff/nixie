@@ -9,7 +9,7 @@ export function buildLapseWorker(items: MemoryItems): Worker<MemoryScope> {
   return {
     name: 'lapse',
     everyMs: LAPSE_EVERY_MS,
-    pass: async (ctx) => {
+    work: async (ctx) => {
       await ctx.write(async (tx) => {
         const due = await tx.db
           .selectFrom('memory_item_items as item')

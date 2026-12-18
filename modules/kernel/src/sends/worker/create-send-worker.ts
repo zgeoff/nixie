@@ -1,7 +1,7 @@
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import type { ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
-import { failedPassBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
+import { failedWorkBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
@@ -83,7 +83,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
 
       backoffUntilMs.delete(row.send_id);
     } catch {
-      backoffUntilMs.set(row.send_id, deps.context.clock.now() + failedPassBackoffMs);
+      backoffUntilMs.set(row.send_id, deps.context.clock.now() + failedWorkBackoffMs);
     } finally {
       running.delete(row.send_id);
       deps.wake();
@@ -91,7 +91,7 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   };
 
   // Starts each due send not already running, and returns when the next one falls due.
-  const runPass = async (): Promise<number | null> => {
+  const runWork = async (): Promise<number | null> => {
     const rows = await deps.context.read((ktx) =>
       ktx.db
         .selectFrom('kernel_sends')
@@ -134,9 +134,9 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       let nextAtMs: number | null;
 
       try {
-        nextAtMs = await runPass();
+        nextAtMs = await runWork();
       } catch {
-        nextAtMs = deps.context.clock.now() + failedPassBackoffMs;
+        nextAtMs = deps.context.clock.now() + failedWorkBackoffMs;
       }
 
       const sleepMs =

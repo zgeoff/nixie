@@ -152,7 +152,7 @@ function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
-  type Pass = Parameters<typeof kit.worker>[0]['pass'];
+  type Work = Parameters<typeof kit.worker>[0]['work'];
 
   const weedBed = kit.port(async (tx) => {
     const bed = tx.newSubject('garden.bed');
@@ -175,12 +175,12 @@ function setupTest() {
   // Write transactions that have settled, by the mode of the host that ran them.
   const settledWrites = { install: 0, start: 0 };
 
-  // When the plan is bound, beside what a test's own worker pass records.
+  // When the plan is bound, beside what a test's own worker records.
   const order: string[] = [];
 
-  const start = async (pass: Pass, options: StartOptions = {}) => {
+  const start = async (doWork: Work, options: StartOptions = {}) => {
     const scrubFailures = [...(options.scrubFailures ?? [])];
-    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, pass });
+    const weeder = kit.worker({ name: 'weeder', everyMs: 60_000, work: doWork });
 
     const garden = kit.feature({
       operations: {
@@ -328,17 +328,17 @@ function setupTest() {
   };
 }
 
-test('#stop waits for a running worker pass and lets it write before it closes the store', async () => {
+test("#stop waits for a running worker's work and lets it write before it closes the store", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const finish = Promise.withResolvers<undefined>();
 
-  const started = await ctx.start(async (pass) => {
+  const started = await ctx.start(async (context) => {
     entered.resolve(undefined);
 
     await finish.promise;
 
-    await pass.write((tx) =>
+    await context.write((tx) =>
       tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
     );
 
@@ -359,7 +359,7 @@ test('#stop waits for a running worker pass and lets it write before it closes t
   });
 });
 
-test('#stop abandons a worker pass that outlives the stop timeout, and still closes the store', async () => {
+test("#stop abandons a worker's work that outlives the stop timeout, and still closes the store", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
 
@@ -386,7 +386,7 @@ test('#stop abandons a worker pass that outlives the stop timeout, and still clo
   });
 });
 
-test('#stop keeps a worker pass that ends before the stop timeout has passed', async () => {
+test("#stop keeps a worker's work that ends before the stop timeout has passed", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const finish = Promise.withResolvers<undefined>();
@@ -421,19 +421,19 @@ test('#stop keeps a worker pass that ends before the stop timeout has passed', a
   expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
-test('#stop refuses a write from a worker pass that outlived the stop timeout, and reports no failure for it', async () => {
+test("#stop refuses a write from a worker's work that outlived the stop timeout, and reports no failure for it", async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const gate = Promise.withResolvers<undefined>();
   const wrote = Promise.withResolvers<unknown>();
 
   const started = await ctx.start(
-    async (pass) => {
+    async (context) => {
       entered.resolve(undefined);
 
       await gate.promise;
 
-      const write = pass.write((tx) =>
+      const write = context.write((tx) =>
         tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
       );
 
@@ -461,7 +461,7 @@ test('#stop refuses a write from a worker pass that outlived the stop timeout, a
   });
 
   expect({ refusal, failures: ctx.failures }).toStrictEqual({
-    refusal: new Error('the host stopped, so a pass that outlived the stop timeout cannot write'),
+    refusal: new Error('the host stopped, so work that outlived the stop timeout cannot write'),
     failures: [],
   });
 });
@@ -578,7 +578,7 @@ test('#stop answers a call still waiting on its policy with stopped, with nothin
   expect(result).toStrictEqual({ kind: 'stopped', hasBegun: false });
 });
 
-test('#stop returns after the stop timeout when an abandoned pass holds its read open', async () => {
+test('#stop returns after the stop timeout when an abandoned worker holds its read open', async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
@@ -588,8 +588,8 @@ test('#stop returns after the stop timeout when an abandoned pass holds its read
   });
 
   const started = await ctx.start(
-    (pass) =>
-      pass.read(async () => {
+    (context) =>
+      context.read(async () => {
         entered.resolve(undefined);
 
         await release.promise;
@@ -622,7 +622,7 @@ test('#stop returns after the stop timeout when an abandoned pass holds its read
   });
 });
 
-test('#stop closes the store once an abandoned pass lets go, and refuses the write queued behind it', async () => {
+test('#stop closes the store once an abandoned worker lets go, and refuses the write queued behind it', async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
@@ -633,15 +633,15 @@ test('#stop closes the store once an abandoned pass lets go, and refuses the wri
   });
 
   const started = await ctx.start(
-    async (pass) => {
-      const held = pass.read(async () => {
+    async (context) => {
+      const held = context.read(async () => {
         entered.resolve(undefined);
 
         await release.promise;
       });
 
       queued.resolve(
-        pass.write((tx) =>
+        context.write((tx) =>
           tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
         ),
       );
@@ -680,7 +680,7 @@ test('#stop closes the store once an abandoned pass lets go, and refuses the wri
   });
 });
 
-test('#stop reports a close that fails after an abandoned pass lets go, to the next stop', async () => {
+test('#stop reports a close that fails after an abandoned worker lets go, to the next stop', async () => {
   const ctx = setupTest();
   const entered = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
@@ -690,8 +690,8 @@ test('#stop reports a close that fails after an abandoned pass lets go, to the n
   });
 
   const started = await ctx.start(
-    (pass) =>
-      pass.read(async () => {
+    (context) =>
+      context.read(async () => {
         entered.resolve(undefined);
 
         await release.promise;
@@ -729,8 +729,8 @@ test('#stop lets a read still open at the stop timeout finish within one more, t
   const finish = Promise.withResolvers<undefined>();
 
   const started = await ctx.start(
-    (pass) =>
-      pass.read(async () => {
+    (context) =>
+      context.read(async () => {
         entered.resolve(undefined);
 
         await finish.promise;
@@ -876,18 +876,18 @@ test('#stop returns within twice the stop timeout while an impact holds the stor
   });
 });
 
-test('#start binds the plan before the first worker pass runs', async () => {
+test('#start binds the plan before the first worker does its work', async () => {
   const ctx = setupTest();
 
   await ctx.start(() => {
-    ctx.order.push('pass');
+    ctx.order.push('work');
 
     return Promise.resolve();
   });
 
-  await waitFor(() => ctx.order.includes('pass'));
+  await waitFor(() => ctx.order.includes('work'));
 
-  expect(ctx.order).toStrictEqual(['bound', 'pass']);
+  expect(ctx.order).toStrictEqual(['bound', 'work']);
 });
 
 test('#start closes the store and releases each feature when the plan cannot bind, so a later start works', async () => {

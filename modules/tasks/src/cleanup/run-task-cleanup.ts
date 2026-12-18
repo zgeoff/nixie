@@ -1,4 +1,4 @@
-import type { Deferred, WorkerPassContext, WriteTx } from '@heynixie/kernel';
+import type { Deferred, WorkerContext, WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import type { LiveTurns } from '../thread/build-live-turns.ts';
 import { toThreadID } from '../to-thread-id.ts';
@@ -12,10 +12,10 @@ export interface CleanupPorts {
 const CLEANUP_BATCH = 20;
 
 // Erases the transcript of each ended task, and records that it did in the same transaction, so a
-// kill leaves the work for the next pass and never half done. The task's own record, its report
-// included, stays until the owner forgets the task.
+// kill leaves the cleanup for the worker's next round and never half done. The task's own record,
+// its report included, stays until the owner forgets the task.
 export async function runTaskCleanup(
-  context: WorkerPassContext<TasksScope>,
+  context: WorkerContext<TasksScope>,
   ports: CleanupPorts,
 ): Promise<void> {
   await context.write(async (tx) => {

@@ -6,7 +6,7 @@ function setupTest() {
   return startMemoryHost({ startMs: 1_000_000 });
 }
 
-test('it leaves an item out of search once its end time passes, before the lapse pass runs', async () => {
+test('it leaves an item out of search once its end time passes, before the lapse worker does its work', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('memory.remember', {

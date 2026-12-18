@@ -23,7 +23,7 @@ export const attemptChoices: readonly ChoiceSpec<AskChoice>[] = [
 ];
 
 export const maxRunningSends = 8;
-export const failedPassBackoffMs = 30_000;
+export const failedWorkBackoffMs = 30_000;
 
 // The worker wakes on every commit that makes a send due; this bounds a lost wake.
 export const idleSleepMs = 60_000;

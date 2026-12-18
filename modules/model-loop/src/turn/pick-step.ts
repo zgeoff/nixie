@@ -19,7 +19,7 @@ export type TurnEnd =
 // What stops a turn before its next request: the owner's interrupt, or the thread's limit.
 export type TurnStop = 'interrupt' | 'limit';
 
-// What one pass does next on a thread, read from its records alone.
+// What one round of work does next on a thread, read from its records alone.
 export type Step =
   | { readonly kind: 'idle' }
   | {
@@ -73,7 +73,7 @@ export interface StepFacts {
   readonly nowMs: number;
 }
 
-// Takes every record of one thread in seq order. A pass recovers what a killed pass left before it
+// Takes every record of one thread in seq order. Work recovers what killed work left before it
 // sends anything new: an open request ends as interrupted, and a call with an intent and no result
 // ends as unknown and is never sent again.
 export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step {

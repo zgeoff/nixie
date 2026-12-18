@@ -1,4 +1,4 @@
-import type { WorkerPassContext } from '@heynixie/kernel';
+import type { WorkerContext } from '@heynixie/kernel';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
 import type { TasksScope, Timers } from '../types.ts';
 import { readZonedNext } from './read-zoned-next.ts';
@@ -12,7 +12,7 @@ export interface ZoneRearmPorts {
 // A job that follows the owner's zone arms its next slot again once the zone changes, so a daily
 // 09:00 stays at 09:00 where the owner is now. The old timer is cancelled in the same commit.
 export async function runZoneRearm(
-  context: WorkerPassContext<TasksScope>,
+  context: WorkerContext<TasksScope>,
   ports: ZoneRearmPorts,
 ): Promise<void> {
   const ownerZone = ports.readZone();

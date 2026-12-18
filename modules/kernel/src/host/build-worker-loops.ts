@@ -48,7 +48,7 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
     everyMs: KERNEL_DUE_EVERY_MS,
     backOffMs: KERNEL_DUE_BACK_OFF_MS,
     wakesOnCommit: true,
-    pass: async (atMs) => {
+    work: async (atMs) => {
       const areas = opened.parts();
 
       refuseFenced(fence);
@@ -71,7 +71,7 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
   };
 }
 
-const FENCE_CLOSED = 'the host stopped, so a pass that outlived the stop timeout cannot write';
+const FENCE_CLOSED = 'the host stopped, so work that outlived the stop timeout cannot write';
 
 function refuseFenced(fence: WorkerFence): void {
   if (fence.isClosed()) {
@@ -102,11 +102,9 @@ function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): Worker
       everyMs: worker.everyMs,
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
-      ...(worker.wakesOthersAtEnd === undefined
-        ? {}
-        : { wakesOthersAtEnd: worker.wakesOthersAtEnd }),
-      pass: (atMs, signal) =>
-        worker.pass({
+      ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
+      work: (atMs, signal) =>
+        worker.work({
           atMs,
           signal,
           write: (work) =>

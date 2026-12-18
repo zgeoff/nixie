@@ -422,7 +422,7 @@ export function rules() {
   const lapses = kit.worker({
     name: 'rule-lapses',
     everyMs: LAPSE_EVERY_MS,
-    pass: async (context) => {
+    work: async (context) => {
       await context.write(async (tx) => {
         const lapsed = await tx.db.selectFrom('rules_lapses').selectAll().execute();
 

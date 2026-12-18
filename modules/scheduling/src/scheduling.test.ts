@@ -103,7 +103,7 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
     },
     forget: (subject: SubjectRef) => started.capability().act('kernel.forget', { subject }),
     readStoreText: () => Buffer.from(started.store.readBytes()).toString('latin1'),
-    runPass: async () => {
+    runWork: async () => {
       live.testHost.clock.advance(1000);
 
       await live.testHost.runWorker('scheduling.due-timers');
@@ -120,7 +120,7 @@ test('it leaves a timer pending before its due time', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_005_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -137,8 +137,8 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
     payload: { bedID: 'a1' },
   });
 
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -151,11 +151,11 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
   expect(timer?.state).toBe('fired');
 });
 
-test('it delivers an overdue timer on the first pass with its original due time', async () => {
+test('it delivers an overdue timer in its first round with its original due time', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_799_913_600_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -169,7 +169,7 @@ test('it never delivers a cancelled timer', async () => {
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
   await ctx.cancel('garden/a1');
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -180,7 +180,7 @@ test('it reports not-pending when cancelling a fired or unknown timer', async ()
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const results = [await ctx.cancel('garden/a1'), await ctx.cancel('garden/unknown')];
 
@@ -214,9 +214,9 @@ test('it replaces a pending timer set again under the same key, so only the new 
     payload: { version: 'second' },
   });
 
-  await ctx.runPass();
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
+  await ctx.runWork();
 
   expect(replaced).toStrictEqual({ kind: 'replaced' });
 
@@ -231,11 +231,11 @@ test('it refuses to re-arm a key that already fired, so a delivery never recurs'
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const again = await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
 
-  await ctx.runPass();
+  await ctx.runWork();
 
   expect(again).toStrictEqual({ kind: 'already-fired' });
 
@@ -255,7 +255,7 @@ test('it defers a timer whose handler asks to retry, then delivers it on a later
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deferred = await ctx.readTimer('garden/a1');
 
@@ -263,7 +263,7 @@ test('it defers a timer whose handler asks to retry, then delivers it on a later
 
   ctx.clock.advance(59_000);
 
-  await ctx.runPass();
+  await ctx.runWork();
 
   expect(deferred).toMatchObject({ state: 'pending', attempts: 1, nextTryAtMs: 1_800_000_061_000 });
 
@@ -285,8 +285,8 @@ test('it keeps delivering other timers while one recipient keeps waiting', async
   }
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_500 });
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -299,7 +299,7 @@ test('it keeps delivering other timers while one recipient keeps waiting', async
   expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
 });
 
-test('it rolls back a throwing handler and records the failure, and other timers in the pass still deliver', async () => {
+test('it rolls back a throwing handler and records the failure, and other timers in the same round still deliver', async () => {
   const ctx = await setupTest({
     broken: async (tx, due) => {
       await recordDelivery(tx, due);
@@ -311,7 +311,7 @@ test('it rolls back a throwing handler and records the failure, and other timers
 
   await ctx.arm({ key: 'broken/b1', topic: 'broken', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -349,12 +349,12 @@ test('it delivers once on the retry after a handler threw', async () => {
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   ctx.clock.advance(59_000);
 
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -367,8 +367,8 @@ test('it leaves a timer whose topic has no handler pending and untried', async (
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'orchard/o1', topic: 'orchard', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const timer = await ctx.readTimer('orchard/o1');
 
@@ -403,12 +403,12 @@ test('it keeps the new timer when a handler re-arms its own key, and delivers th
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   ctx.clock.advance(9000);
 
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -427,14 +427,14 @@ test('it appends no fired event when a handler cancels its own timer', async () 
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const kinds = await ctx.readKinds();
 
   expect(kinds).toStrictEqual(['scheduling.set', 'scheduling.cancelled']);
 });
 
-test('it backs off a timer whose set event cannot be opened, and still delivers others in the pass', async () => {
+test('it backs off a timer whose set event cannot be opened, and still delivers others in the same round', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
@@ -446,7 +446,7 @@ test('it backs off a timer whose set event cannot be opened, and still delivers 
 
   await ctx.damage(damaged.eventID);
 
-  await expect(ctx.runPass()).toReject();
+  await expect(ctx.runWork()).toReject();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -478,7 +478,7 @@ test.each([
   await ctx.arm({ key: 'orchard/o1', topic: 'orchard', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'garden/a2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_799_999_999_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -506,7 +506,7 @@ test('it keeps a pending timer and its retry state across a restart', async () =
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   gate.open = true;
 
@@ -514,7 +514,7 @@ test('it keeps a pending timer and its retry state across a restart', async () =
 
   ctx.clock.advance(59_000);
 
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -527,9 +527,9 @@ test('it delivers a fired timer only once across a restart', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
   await ctx.restart();
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -538,7 +538,7 @@ test('it delivers a fired timer only once across a restart', async () => {
   ]);
 });
 
-test('it backs off a handler that returns a malformed result, and still delivers others in the pass', async () => {
+test('it backs off a handler that returns a malformed result, and still delivers others in the same round', async () => {
   const ctx = await setupTest({
     broken: async (tx, due) => {
       await recordDelivery(tx, due);
@@ -554,7 +554,7 @@ test('it backs off a handler that returns a malformed result, and still delivers
 
   await ctx.arm({ key: 'broken/b1', topic: 'broken', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -596,7 +596,7 @@ test('it wakes a reader once all the timers due together are delivered, never be
         name: 'reader',
         everyMs: 60_000,
         wakesOnCommit: true,
-        pass: () => {
+        work: () => {
           seen.push(delivered.length);
 
           return Promise.resolve();
@@ -644,7 +644,7 @@ test('it names the subject a timer serves as a copy on each of its events', asyn
     copies: { type: 'garden.delivery', id: 'a1' },
   });
 
-  await ctx.runPass();
+  await ctx.runWork();
   await ctx.cancel('garden/a1');
 
   const copies = await ctx.readCopies();
@@ -668,7 +668,7 @@ test('it keeps a timer payload out of the store bytes, and delivery still opens 
 
   const storeText = ctx.readStoreText();
 
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -697,8 +697,8 @@ test('it never fires a timer whose events were erased with the subject it copies
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });
   await ctx.forget({ type: 'garden.delivery', id: 'a1' });
-  await ctx.runPass();
-  await ctx.runPass();
+  await ctx.runWork();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -719,7 +719,7 @@ test('it never fires an erased timer after a restart', async () => {
 
   await ctx.forget({ type: 'garden.delivery', id: 'a1' });
   await ctx.restart();
-  await ctx.runPass();
+  await ctx.runWork();
 
   const deliveries = await ctx.readDeliveries();
 
@@ -739,7 +739,7 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runPass();
+  await ctx.runWork();
 
   const forgotten = await ctx.forget({ type: 'garden.delivery', id: 'a1' });
 
@@ -758,7 +758,7 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   });
 });
 
-test('it backs off a handler that awaits a fetch while it writes, still delivers others in the pass, and reports the refused write', async () => {
+test('it backs off a handler that awaits a fetch while it writes, still delivers others in the same round, and reports the refused write', async () => {
   const server = Bun.serve({ port: 0, routes: { '/': new Response('ok') } });
 
   onTestFinished(() => server.stop(true));
@@ -775,7 +775,7 @@ test('it backs off a handler that awaits a fetch while it writes, still delivers
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'lawn/b2', topic: 'lawn', dueAtMs: 1_800_000_000_000 });
 
-  const [pass] = await Promise.allSettled([ctx.runPass()]);
+  const [work] = await Promise.allSettled([ctx.runWork()]);
   const deliveries = await ctx.readDeliveries();
   const timer = await ctx.readTimer('garden/a1');
 
@@ -785,13 +785,13 @@ test('it backs off a handler that awaits a fetch while it writes, still delivers
 
   expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
 
-  expect(pass).toMatchObject({
+  expect(work).toMatchObject({
     status: 'rejected',
     reason: { errors: [expect.any(OutsideWaitError)] },
   });
 });
 
-test('it backs off a handler that awaits a timer while it writes, still delivers others in the pass, and reports the refused write', async () => {
+test('it backs off a handler that awaits a timer while it writes, still delivers others in the same round, and reports the refused write', async () => {
   const ctx = await setupTest({
     garden: async (tx, due) => {
       await new Promise((resolve) => {
@@ -806,7 +806,7 @@ test('it backs off a handler that awaits a timer while it writes, still delivers
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'lawn/b2', topic: 'lawn', dueAtMs: 1_800_000_000_000 });
 
-  const [pass] = await Promise.allSettled([ctx.runPass()]);
+  const [work] = await Promise.allSettled([ctx.runWork()]);
   const deliveries = await ctx.readDeliveries();
   const timer = await ctx.readTimer('garden/a1');
 
@@ -816,7 +816,7 @@ test('it backs off a handler that awaits a timer while it writes, still delivers
 
   expect(timer).toMatchObject({ state: 'pending', attempts: 1 });
 
-  expect(pass).toMatchObject({
+  expect(work).toMatchObject({
     status: 'rejected',
     reason: { errors: [expect.any(OutsideWaitError)] },
   });

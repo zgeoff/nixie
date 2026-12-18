@@ -20,36 +20,36 @@ import { runInboxRead } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { sendUpdate } from './send-update.ts';
-import type { LoopRuntime, Moved, PassContext, StepRun, StepRuntime } from './types.ts';
+import type { LoopRuntime, Moved, StepRun, StepRuntime, WorkContext } from './types.ts';
 import { writeAnswer } from './write-answer.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 import { writeTurnEnd } from './write-turn-end.ts';
 
-const MAX_STEPS_PER_PASS = 100;
+const MAX_STEPS_PER_ROUND = 100;
 
 // The steps that send a request, or that the context window decides, wait for the thread's model.
 const MODEL_STEPS: ReadonlySet<Step['kind']> = new Set(['request', 'compact', 'heads-up']);
 
-export interface ThreadPassEnd {
+export interface ThreadRoundEnd {
   // When the thread may next go on with no commit, or null when only a commit lets it.
   readonly nextAtMs: number | null;
 
-  // Whether the pass moved the thread on, so what it committed may let another thread go on. False
+  // Whether the work moved the thread on, so what it committed may let another thread go on. False
   // when an open turn needs a recheck, so a stopped tool use never runs again before its back-off.
   readonly hasMoved: boolean;
 }
 
 // Runs steps on one thread until it waits: for a new message, for a retry, or for the host to stop.
 // Each step reads the records again, so it goes on from whatever the step before it committed.
-export async function runThreadPass(
-  ctx: PassContext,
+export async function runThreadWork(
+  ctx: WorkContext,
   runtime: LoopRuntime,
   thread: Thread,
-): Promise<ThreadPassEnd> {
+): Promise<ThreadRoundEnd> {
   const surface = runtime.tools(thread);
 
-  for (let count = 0; count < MAX_STEPS_PER_PASS && !ctx.signal.aborted; count += 1) {
+  for (let count = 0; count < MAX_STEPS_PER_ROUND && !ctx.signal.aborted; count += 1) {
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID),
       nowMs: tx.nowMs,
@@ -74,7 +74,7 @@ export async function runThreadPass(
 
     const first = pickStep(read.records, facts);
 
-    // Only a wait in an open turn asks whether a message waits, so an idle pass reads nothing more.
+    // Only a wait in an open turn asks whether a message waits, so idle work reads nothing more.
     const step =
       first.kind === 'wait' && facts.keepsRetrying && model !== null
         ? pickStep(read.records, {
@@ -127,7 +127,7 @@ const NEW_MESSAGE_PAGE = 100;
 // Pages the thread's messages past the turn's cursor for the newest one the turn can answer, in
 // the thread's own order. The assistant's own replies sit past the cursor too, and count for none.
 async function readNewestMessageID(
-  ctx: PassContext,
+  ctx: WorkContext,
   thread: Thread,
   records: readonly LoopRecord[],
 ): Promise<string | null> {
@@ -159,7 +159,7 @@ async function readNewestMessageID(
   }
 }
 
-async function endForRecheck(ctx: PassContext, runtime: LoopRuntime): Promise<ThreadPassEnd> {
+async function endForRecheck(ctx: WorkContext, runtime: LoopRuntime): Promise<ThreadRoundEnd> {
   const nextAtMs = await readRecheckAtMs(ctx, runtime.settings.backOffMs);
 
   return { nextAtMs, hasMoved: false };
