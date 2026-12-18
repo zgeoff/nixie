@@ -1,5 +1,6 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
 import type { SecretScrub, SecretSource } from '../types.ts';
+import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
 
@@ -9,6 +10,9 @@ export interface SecretRow {
   readonly version: number;
   readonly event_id: string;
   readonly seq: number;
+
+  // 1 while a renewal was sent and nixie doesn't know what the provider made of it
+  readonly is_unsure: number;
 }
 
 export interface SecretAuditRow {
@@ -16,7 +20,7 @@ export interface SecretAuditRow {
   readonly ref: string;
   readonly subject_id: string;
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
   readonly at_ms: number;
   readonly actor_id: string;
 }
@@ -28,6 +32,11 @@ export type SecretsTables<Owner extends string, Type extends string> = Readonly<
 export interface SecretTableNames {
   readonly current: string;
   readonly audit: string;
+}
+
+export interface SecretKinds {
+  readonly stored: string;
+  readonly renewal: string;
 }
 
 export type TableShape<Tables> = { readonly [K in keyof Tables]: object };
@@ -56,6 +65,16 @@ export type ReadWork<S extends Scope> = <T>(
   work: (tx: SecretsReadTx<S>) => Promise<T>,
 ) => Promise<T>;
 
+// The write a worker gets, which opens a write transaction.
+export type WriteWork<S extends Scope> = <T>(
+  work: (tx: SecretsWriteTx<S>) => Promise<T>,
+) => Promise<T>;
+
+export interface SlotAccess<S extends Scope> {
+  readonly read: ReadWork<S>;
+  readonly write: WriteWork<S>;
+}
+
 export interface SecretsSpec<Owner extends string, Type extends string> {
   readonly owner: Owner;
   readonly type: Type;
@@ -80,7 +99,7 @@ export interface SecretHead {
 
 export interface SecretAuditLine {
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
   readonly atMs: number;
   readonly actorID: string;
 }
@@ -127,4 +146,25 @@ export interface StoredSecrets<
     ref: SecretRef,
     read: ReadWork<SecretsScope<Owner, Type, Tables>>,
   ) => SecretSource;
+
+  // Ends the secret's use: from this commit every source reads it as missing. Its value stays sealed
+  // for one last use, such as revoking it, until erase.
+  readonly withdraw: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<SecretReplace>;
+  readonly erase: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<void>;
+
+  // Reads a withdrawn secret, and only that, for its last use.
+  readonly lastSource: (
+    ref: SecretRef,
+    read: ReadWork<SecretsScope<Owner, Type, Tables>>,
+  ) => LastSource;
+  readonly slot: (
+    ref: SecretRef,
+    access: SlotAccess<SecretsScope<Owner, Type, Tables>>,
+  ) => SecretSlot;
 }

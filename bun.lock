@@ -51,6 +51,13 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/network": {
+      "name": "@heynixie/network",
+      "version": "0.0.0",
+      "devDependencies": {
+        "zod": "catalog:",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -608,6 +615,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -616,6 +624,7 @@
       "devDependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/settings": {
@@ -934,6 +943,8 @@
     "@heynixie/model-provider": ["@heynixie/model-provider@workspace:adapters/model-provider"],
 
     "@heynixie/models": ["@heynixie/models@workspace:modules/models"],
+
+    "@heynixie/network": ["@heynixie/network@workspace:adapters/network"],
 
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 

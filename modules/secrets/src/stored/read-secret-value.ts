@@ -1,7 +1,13 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretRead } from '../types.ts';
-import type { SecretRow, SecretTableNames, SecretsScope, TableShape } from './types.ts';
+import type {
+  SecretAuditRow,
+  SecretRow,
+  SecretTableNames,
+  SecretsScope,
+  TableShape,
+} from './types.ts';
 
 type SecretReader<
   Owner extends string,
@@ -19,13 +25,70 @@ export async function readSecretValue<
   names: SecretTableNames,
   ref: string,
 ): Promise<SecretRead> {
+  const read = await readSecretVersion(tx, names, ref);
+
+  return read.kind === 'present' && !read.isWithdrawn
+    ? { kind: 'present', value: read.value }
+    : { kind: 'missing' };
+}
+
+export type SecretVersionRead =
+  | {
+      readonly kind: 'present';
+      readonly value: string;
+      readonly version: number;
+      readonly isWithdrawn: boolean;
+      readonly isUnsure: boolean;
+    }
+  | { readonly kind: 'missing' };
+
+// The current version, a withdrawn one included, which only a last use may send.
+export async function readSecretVersion<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+>(
+  tx: SecretReader<Owner, Type, Tables>,
+  names: SecretTableNames,
+  ref: string,
+): Promise<SecretVersionRead> {
+  const row = await toTableReader<SecretRow>(tx.db)
+    .selectFrom(names.current)
+    .select(['event_id', 'version', 'is_unsure'])
+    .where('ref', '=', ref)
+    .executeTakeFirst();
+
   const sealed = await readSecretPayload(tx, names, ref);
 
-  if (sealed.kind === 'missing') {
-    return sealed;
+  if (row === undefined || sealed.kind === 'missing') {
+    return { kind: 'missing' };
   }
 
-  return { kind: 'present', value: sealed.value };
+  return {
+    kind: 'present',
+    value: sealed.value,
+    version: row.version,
+    isWithdrawn: await readIsWithdrawn(tx, names, row.event_id),
+    isUnsure: row.is_unsure === 1,
+  };
+}
+
+interface DbHolder {
+  readonly db: object;
+}
+
+export async function readIsWithdrawn(
+  tx: DbHolder,
+  names: SecretTableNames,
+  eventID: string,
+): Promise<boolean> {
+  const line = await toTableReader<SecretAuditRow>(tx.db)
+    .selectFrom(names.audit)
+    .select('change')
+    .where('event_id', '=', eventID)
+    .executeTakeFirst();
+
+  return line?.change === 'withdrawn';
 }
 
 type SecretPayloadRead =

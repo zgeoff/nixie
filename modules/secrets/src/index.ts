@@ -6,6 +6,7 @@ export { parseSecretRef, secretsFor, type SecretsFactory } from './stored/secret
 export type {
   Binding,
   BoundFetch,
+  CardPart,
   HttpMethod,
   HttpSend,
   Placement,
@@ -24,3 +25,31 @@ export type {
   SecretsTables,
   StoredSecrets,
 } from './stored/types.ts';
+
+export {
+  createSecretDoor,
+  type SecretDoor,
+  type SecretDoorPlan,
+  type SecretUses,
+} from './use/create-secret-door.ts';
+
+export type { Tap } from './use/create-held-keys.ts';
+export { lockValue } from './use/lock-value.ts';
+
+export type {
+  Browser,
+  BrowserPage,
+  FillRequest,
+  LastSource,
+  LeavingRequest,
+  Network,
+  OAuthGrant,
+  OpenBrowser,
+  PageChecks,
+  SecretOwner,
+  SecretSlot,
+  SecretSocket,
+  SecretUse,
+  TypeReport,
+  TypeRequest,
+} from './use/types.ts';

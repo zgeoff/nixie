@@ -234,3 +234,38 @@ test('it reads the current value after a replace, a restart and a rebuild', asyn
     list: [{ ref: head.ref, label: 'seed shop', version: 2 }],
   });
 });
+
+test('it keeps an unsure mark through a withdrawal, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.mark(head.ref, 1, true);
+  await ctx.withdraw(head.ref);
+
+  const live = await ctx.readLast(head.ref);
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readLast(head.ref);
+
+  const unsure = { kind: 'present' as const, value: 'trowel-token-1', isUnsure: true };
+
+  expect([live, rebuilt]).toStrictEqual([unsure, unsure]);
+});
+
+test('it lets no mark for an older version land on the one that replaced it', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.mark(head.ref, 1, true);
+  await ctx.replace(head.ref, 'trowel-token-2', 1);
+
+  const isMarked = await ctx.mark(head.ref, 1, true);
+
+  await ctx.withdraw(head.ref);
+
+  const last = await ctx.readLast(head.ref);
+
+  expect(isMarked).toBe(false);
+  expect(last).toStrictEqual({ kind: 'present', value: 'trowel-token-2', isUnsure: false });
+});

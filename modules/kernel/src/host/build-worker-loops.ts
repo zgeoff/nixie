@@ -1,5 +1,6 @@
+import { systemActor } from '../authoring/system-actor.ts';
 import type { KernelContext } from '../kernel-parts.ts';
-import type { AnyFeature, HostPlan } from '../types.ts';
+import type { ActionResult, AnyFeature, HostPlan } from '../types.ts';
 import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
@@ -133,6 +134,8 @@ function buildFeatureLoops(
         return worker.work({
           atMs,
           signal,
+          act: (operation, input) =>
+            runOwnAction(feature.name, parts, { operation, input, signal }),
           write: (work) =>
             holdFenced(parts.fence, () =>
               parts.opened.context.store.withWriteTransaction((tx) => {
@@ -150,6 +153,39 @@ function buildFeatureLoops(
         });
       },
     };
+  });
+}
+
+interface OwnAction {
+  readonly operation: string;
+  readonly input: unknown;
+  readonly signal: AbortSignal;
+}
+
+// Acts as the feature, only through its own operations. The rules judge it as they judge any actor.
+function runOwnAction(
+  feature: string,
+  parts: FeatureLoopParts,
+  own: OwnAction,
+): Promise<ActionResult> {
+  refuseFenced(parts.fence);
+
+  if (parts.opened.context.operations.get(own.operation)?.feature !== feature) {
+    return Promise.resolve({ kind: 'unreachable', operation: own.operation });
+  }
+
+  return parts.opened.actions.act({
+    actor: systemActor(feature),
+    cause: [],
+    operation: own.operation,
+    input: own.input,
+    inspection: false,
+    presence: null,
+    journal: null,
+    isOnce: false,
+    onlyUses: [],
+    waitForOutcomeMs: null,
+    signal: own.signal,
   });
 }
 

@@ -108,6 +108,19 @@ export async function createSecretsScope<
       secrets
         .source(ref, (work) => store.withReadTransaction((tx) => work(toReadTx(tx))))
         .read(new AbortController().signal),
+    mark: (ref: SecretRef, base: number, isUnsure: boolean) =>
+      secrets
+        .slot(ref, {
+          read: (work) => store.withReadTransaction((tx) => work(toReadTx(tx))),
+          write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
+        })
+        .mark(base, isUnsure),
+    withdraw: (ref: SecretRef) =>
+      store.withWriteTransaction((tx) => secrets.withdraw(toWriteTx(tx), ref)),
+    readLast: (ref: SecretRef) =>
+      secrets
+        .lastSource(ref, (work) => store.withReadTransaction((tx) => work(toReadTx(tx))))
+        .read(new AbortController().signal),
     readEventIDs: () =>
       store.withReadTransaction(async (tx) => {
         const events = await log.read(tx, { limit: 100 });

@@ -48,6 +48,7 @@ export type AttemptResult<Sent> =
       readonly canClear: boolean;
       readonly retryAfterMs: number | null;
     }
+  | { readonly kind: 'held'; readonly reason: string }
   | { readonly kind: 'unknown'; readonly reason: string };
 
 export type UnknownReason =
@@ -70,7 +71,12 @@ export interface SendClears {
     readonly uses?: SubjectRef[];
   };
   readonly 'kernel.send-restored': { readonly takenAtMs: number };
-  readonly 'kernel.send-held': { readonly attempt: number };
+  readonly 'kernel.send-held': {
+    readonly attempt: number;
+
+    // whether an attempt had started, and stopped before it contacted anyone
+    readonly isRefusal: boolean;
+  };
   readonly 'kernel.send-answered': { readonly choice: 'approve' | 'retry' };
   readonly 'kernel.send-attempt-started': { readonly attempt: number; readonly key: string };
   readonly 'kernel.send-retry-scheduled': {

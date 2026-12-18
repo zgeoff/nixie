@@ -1,3 +1,4 @@
+import { SendHeldError } from '../../authoring/send-held-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { AnyOperation, AttemptContext } from '../../types.ts';
 import type { AttemptResult } from '../types.ts';
@@ -12,6 +13,10 @@ export async function runSendAttempt(
   try {
     return { kind: 'sent', sent: await send.attempt(intent, context) };
   } catch (error) {
+    if (error instanceof SendHeldError) {
+      return { kind: 'held', reason: error.message };
+    }
+
     if (error instanceof SendRefusedError) {
       return {
         kind: 'refused',

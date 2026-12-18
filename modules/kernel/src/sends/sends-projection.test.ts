@@ -140,7 +140,11 @@ test('it holds a send for an attempt question, then queues it once the owner app
     payload: { intent: { bed: 'north' } },
   });
 
-  await ctx.appendSendEvent('s-1', { kind: 'kernel.send-held', atMs: 1000, clear: { attempt: 1 } });
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 1000,
+    clear: { attempt: 1, isRefusal: false },
+  });
 
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',

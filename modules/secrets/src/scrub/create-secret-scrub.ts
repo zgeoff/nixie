@@ -15,6 +15,8 @@ export function createSecretScrub(options: SecretScrubOptions): SecretScrub {
 
   let forms: readonly ValueForm[] = [];
 
+  const held = new Map<symbol, readonly ValueForm[]>();
+
   return {
     add: (value) => {
       if (value.length < options.minChars || value === '' || values.has(value)) {
@@ -25,6 +27,28 @@ export function createSecretScrub(options: SecretScrubOptions): SecretScrub {
 
       forms = [...forms, ...buildValueForms(value)];
     },
-    scrubText: (text) => scrubText(text, forms),
+    hold: (value, cardPart) => {
+      // a short text would cut most of any other, and a card's code is bounded by its own form
+      if (value.length < options.minChars && cardPart !== 'security-code') {
+        return () => {};
+      }
+
+      const id = Symbol('held');
+
+      held.set(id, buildValueForms(value, cardPart));
+
+      return () => {
+        held.delete(id);
+      };
+    },
+    scrubText: (text) => {
+      let cut = scrubText(text, forms);
+
+      for (const heldForms of held.values()) {
+        cut = scrubText(cut, heldForms);
+      }
+
+      return cut;
+    },
   };
 }

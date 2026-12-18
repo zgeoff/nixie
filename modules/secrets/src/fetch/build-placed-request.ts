@@ -26,6 +26,14 @@ export function buildPlacedRequest(
 
       headers.set(header.header, placed);
     })
+    .with({ kind: 'basic' }, (basic) => {
+      const pair = Buffer.from(`${basic.user}:${value}`, 'utf8').toString('base64');
+
+      headers.set('authorization', `Basic ${pair}`);
+    })
+    .with({ kind: 'typed' }, () => {
+      throw new Error('a secret that is typed into a page never goes in a request');
+    })
     .exhaustive();
 
   return { url, headers };
