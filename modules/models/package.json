@@ -18,5 +18,8 @@
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
   }
 }

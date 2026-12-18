@@ -1,3 +1,4 @@
+export { buildDeploymentModel } from './start/build-deployment-model.ts';
 export { buildIdleNixie } from './start/build-idle-nixie.ts';
 export type { NixieFeatures, NixieOperations } from './start/build-nixie-features.ts';
 export { buildNixieSetUp, type NixieHostDeps } from './start/build-nixie-set-up.ts';

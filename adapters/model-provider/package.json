@@ -10,6 +10,7 @@
     "./guest-main": "./src/guest/main.ts"
   },
   "scripts": {
+    "models:list": "bun src/guest/write-model-list.ts && oxfmt src/providers/models.json",
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {

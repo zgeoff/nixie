@@ -8,6 +8,7 @@ import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildDeploymentModel } from '../../start/build-deployment-model.ts';
 import { buildNixieSetUp } from '../../start/build-nixie-set-up.ts';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
 import { openNixieInstallation } from '../../start/open-nixie-installation.ts';
@@ -90,7 +91,7 @@ export async function startCallHost(plan: CallHostPlan) {
   const nixie = buildNixieSetUp(installation, config, {
     ...DEPS,
     model: {
-      bootstrap: {
+      ...buildDeploymentModel({
         profile: {
           api: 'anthropic-messages',
           model: 'orchard-large',
@@ -100,7 +101,7 @@ export async function startCallHost(plan: CallHostPlan) {
           cacheLifetime: 'short',
         },
         contextWindow: 200_000,
-      },
+      }),
       makeProvider: () => plan.provider,
     },
   });

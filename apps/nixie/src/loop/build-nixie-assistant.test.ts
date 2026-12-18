@@ -94,19 +94,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     // memory before it polls the store. The context of a request is stored by the time it is here.
     requests: testHost.scripted.requests,
     usedModels: testHost.usedModels,
-    chooseConversationModel: async (model: string, contextWindow: number) => {
-      const profile = await readYou().act('models.set-profile', {
-        profileID: 'chosen',
-        model,
-        effort: 'low',
-        contextWindow,
-        prices: null,
-      });
-
-      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
-
-      return readYou().act('models.set-roles', { conversation: 'chosen' });
-    },
+    chooseConversationModel: (model: string) =>
+      readYou().act('models.choose', { conversation: { provider: 'deployment', model } }),
     askToWriteSkill: async (text: string) => {
       const asked = await assistant().act('skills.write', {
         name: 'garden',
@@ -299,7 +288,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value.filter((entry) => entry.kind === 'request-ended').length;
     },
-    withoutBootstrap: (): NixieModelDeps => ({ ...testHost.model, bootstrap: null }),
+    withoutBootstrap: (): NixieModelDeps => ({
+      providers: [],
+      makeProvider: testHost.model.makeProvider,
+    }),
     readContextTexts: async () => {
       const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
@@ -667,7 +659,7 @@ test('it tells the model a call it made waits for the owner, without running it'
   });
 });
 
-test('it sends the conversation to the profile you choose for it, from the next request on', async () => {
+test('it sends the conversation to the model you choose for it, from the next request on', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted again.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -676,7 +668,7 @@ test('it sends the conversation to the profile you choose for it, from the next 
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const chosen = await ctx.chooseConversationModel('orchard-small', 50_000);
+  const chosen = await ctx.chooseConversationModel('claude-haiku-5-5');
 
   invariant(chosen.kind === 'done', `the role choice ended ${chosen.kind}`);
 
@@ -686,7 +678,7 @@ test('it sends the conversation to the profile you choose for it, from the next 
     expect(ctx.requests).toHaveLength(2);
   });
 
-  expect(ctx.usedModels).toStrictEqual(['orchard-large', 'orchard-small']);
+  expect(ctx.usedModels).toStrictEqual(['orchard-large', 'claude-haiku-5-5']);
 });
 
 test('it lets the model list your notes and shows each note by its short ID', async () => {

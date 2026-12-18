@@ -1,31 +1,10 @@
-import type { AnswerMessage, ModelUsage } from '@heynixie/agent';
-import type { KeyedFetch, SecretOptions } from '@heynixie/secrets';
+import type { AnswerMessage, ModelUsage, SendOut } from '@heynixie/agent';
+import type { SecretOptions } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
-import type {
-  modelsValuesSchema,
-  storedProfileSchema,
-  storedRolesSchema,
-} from './settings/models-values-schema.ts';
+import type { choiceSchema, modelsValuesSchema } from './settings/models-values-schema.ts';
 
 export type ModelRole = 'conversation' | 'task';
-
-// The part of a provider profile that the deployment's credential binding fixes, and that a stored
-// profile can never change.
-export interface RouteProfile {
-  readonly api: string;
-  readonly baseURL: string;
-  readonly model: string;
-  readonly credential: {
-    readonly kind: string;
-    readonly accountID?: string;
-    readonly planType?: string;
-  };
-}
-
-export type Parsed<Value> =
-  | { readonly kind: 'valid'; readonly value: Value }
-  | { readonly kind: 'invalid'; readonly issue: string };
 
 export type AnswerSource = AnswerMessage['source'];
 
@@ -36,91 +15,46 @@ export interface PricedAnswer {
   readonly startedAtMs: number;
 }
 
-export type AnswerPricer = (usage: ModelUsage, source: AnswerSource) => number | null;
+// Somewhere a model runs, such as a Claude plan or OpenRouter. The distribution lists them, and this
+// feature knows none. Each one is an adapter that holds its own address.
+export interface Provider<Profile> {
+  // Kept with the user's choice, so it never changes, such as claude-plan.
+  readonly id: string;
+  readonly name: string;
+  readonly connect: PastedKey | CodeSignIn | { readonly kind: 'none' };
+  readonly models: readonly OfferedModel[];
+  readonly buildProfile: (model: string, effort: string) => Profile;
 
-// The model provider's own rules, which the distribution passes in, so this feature holds no copy
-// of them and imports no adapter.
-export interface ModelsOptions<Profile extends RouteProfile, Prices> {
-  // the profile the deployment's NIXIE_MODEL_* settings give, whose route is the one credential
-  // binding; null when the deployment sets none
-  readonly bootstrap: { readonly profile: Profile; readonly contextWindow: number } | null;
-  readonly parseProfile: (input: unknown) => Parsed<Profile>;
-  readonly parsePrices: (input: unknown) => Parsed<Prices>;
-  readonly makePricer: (profile: Profile, prices: Prices | null) => AnswerPricer | null;
-
-  // Left out, nobody signs in to a plan.
-  readonly plan?: PlanLogin;
+  // A request's price in dollars, or null when the model has none.
+  readonly price: (model: string, usage: ModelUsage) => number | null;
 }
 
-// stored: the role's own choice. bootstrap: no choice was made, so the deployment's profile runs.
-// fallback: the stored choice is damaged, so the deployment's profile runs unpriced, and issue says
-// why until the owner chooses again.
-type ProfileOrigin = 'stored' | 'bootstrap' | 'fallback';
+// Where the credential may go, and how it is placed there. The provider's own address and no other.
+type Sites = NonNullable<SecretOptions['sites']>;
 
-export type RoleProfile<Profile> =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'invalid'; readonly issue: string }
-  | {
-      readonly kind: 'set';
-      readonly from: ProfileOrigin;
-      readonly profileID: string | null;
-      readonly profile: Profile;
-      readonly contextWindow: number;
-      readonly isPriced: boolean;
-      readonly issue: string | null;
+interface PastedKey {
+  readonly kind: 'paste';
+  readonly sites: Sites;
 
-      // when the role's choice or its profile last changed; null when neither ever did
-      readonly changedAtMs: number | null;
-    };
+  // What to paste and where to get it, for the page.
+  readonly asks: string;
+}
 
-// The profile a role runs on, with its prices and when what decides them last changed: the role's
-// choice or the profile's own fields, whichever is later; null when neither ever changed.
-export type EffectiveProfile<Profile, Prices> =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'invalid'; readonly issue: string }
-  | {
-      readonly kind: 'set';
-      readonly from: ProfileOrigin;
-      readonly profileID: string | null;
-      readonly profile: Profile;
-      readonly contextWindow: number;
-      readonly prices: Prices | null;
-      readonly changedAtMs: number | null;
-      readonly issue: string | null;
-    };
-
-// A stored profile holds only what the binding leaves free; prices stay in the operator's
-// snake_case form, and both parse again on every read.
-export type StoredProfile = z.infer<typeof storedProfileSchema>;
-
-export type StoredRoles = z.infer<typeof storedRolesSchema>;
-
-export type ModelsValues = z.infer<typeof modelsValuesSchema>;
-
-export type ReadProfile<Profile, Prices> =
-  | {
-      readonly kind: 'valid';
-      readonly profile: Profile;
-      readonly contextWindow: number;
-      readonly prices: Prices | null;
-      readonly changedAtMs: number;
-    }
-  | { readonly kind: 'invalid'; readonly issue: string };
-
-// A provider's plan that the user signs in to with a code, such as a ChatGPT plan. The distribution
-// passes it in, so this feature knows no provider.
-export interface PlanLogin extends Required<Pick<SecretOptions, 'sites' | 'signIn'>> {
-  // Sends with a key, for requests on the plan.
-  readonly fetch: KeyedFetch;
+export interface CodeSignIn {
+  readonly kind: 'code';
+  readonly sites: Sites;
+  readonly renewal: NonNullable<SecretOptions['signIn']>;
 
   // Asks the provider for a code. off: the account can't sign in this way, and reason says what to do.
   readonly start: (
+    send: SendOut,
     signal: AbortSignal,
   ) => Promise<StartedSignIn | { readonly kind: 'off'; readonly reason: string }>;
 
   // Asks once whether the user entered the code. It throws when the provider can't say.
   readonly check: (
     handle: string,
+    send: SendOut,
     signal: AbortSignal,
   ) => Promise<
     | { readonly kind: 'waiting' }
@@ -140,18 +74,62 @@ export interface StartedSignIn {
   readonly lastsMs: number;
 }
 
-export interface SignInTables {
-  // The last sign-in, until it is accepted. asked: the user pressed the button, and no code came yet.
+export interface OfferedModel {
+  readonly id: string;
+  readonly name: string;
+  readonly contextWindow: number;
+
+  // Those it takes, the usual one first.
+  readonly efforts: readonly string[];
+
+  // Dollars per million tokens, for the page. null: no price is known, so no dollar limit can run.
+  readonly prices: { readonly input: number; readonly output: number } | null;
+}
+
+export type Choice = z.infer<typeof choiceSchema>;
+
+export type ModelsValues = z.infer<typeof modelsValuesSchema>;
+
+// What the deployment sets nixie up with, until the user chooses.
+export interface FirstModel {
+  readonly choice: Choice;
+
+  // Reads the key from where the deployment keeps it. A new key there is taken, also later.
+  readonly readKey?: () => Promise<string>;
+}
+
+// waiting: no request can go out, and reason says why, in words for the user.
+export type RoleModel<Profile> =
+  | { readonly kind: 'waiting'; readonly reason: string }
+  | {
+      readonly kind: 'set';
+      readonly choice: Choice;
+      readonly profile: Profile;
+      readonly contextWindow: number;
+      readonly isPriced: boolean;
+      readonly send: SendOut;
+
+      // when the user last changed what this role runs on; null while they never did
+      readonly changedAtMs: number | null;
+    };
+
+export interface ConnectTables {
+  // Each provider's last sign-in, until it is accepted. asked: the user pressed the button, and no code
+  // came yet.
   readonly models_sign_in: {
+    provider: string;
     state: 'asked' | 'waiting' | 'failed';
     subject_id: string;
     event_id: string;
     every_ms: number;
     expires_at_ms: number;
   };
+
+  // The digest of the deployment's key as it was last taken.
+  readonly models_taken_key: { provider: string; digest: string };
 }
 
-export type ModelsTables = SettingsTables<'models', 'settings'> & SignInTables;
+export type ModelsTables = SettingsTables<'models', 'settings'> & ConnectTables;
 
 export interface ModelsScope {
   readonly name: 'models';

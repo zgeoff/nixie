@@ -119,19 +119,8 @@ async function setupTest() {
   return {
     api,
     post: (text: string) => you.act('conversation.post', { text }),
-    chooseConversationModel: async (model: string) => {
-      const profile = await you.act('models.set-profile', {
-        profileID: 'chosen',
-        model,
-        effort: 'low',
-        contextWindow: 200_000,
-        prices: null,
-      });
-
-      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
-
-      return you.act('models.set-roles', { conversation: 'chosen' });
-    },
+    chooseConversationModel: (model: string) =>
+      you.act('models.choose', { conversation: { provider: 'deployment', model } }),
     readTexts: async () => {
       const read = await you.act('conversation.read', {});
 

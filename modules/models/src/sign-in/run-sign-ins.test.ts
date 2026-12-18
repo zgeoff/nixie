@@ -3,16 +3,16 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets, withKeys } from '@heynixie/secrets';
 import type { Network } from '@heynixie/secrets';
 import { models } from '../models.ts';
-import { buildTestModelsOptions } from '../test-utils/build-test-models-options.ts';
-import type { PlanLogin } from '../types.ts';
+import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import type { CodeSignIn } from '../types.ts';
 
 async function setupTest() {
   const provider: {
     started: number;
     checked: string[];
     sent: (string | null)[];
-    start: () => ReturnType<PlanLogin['start']>;
-    check: () => ReturnType<PlanLogin['check']>;
+    start: () => ReturnType<CodeSignIn['start']>;
+    check: () => ReturnType<CodeSignIn['check']>;
     isEnded: boolean;
   } = {
     started: 0,
@@ -52,31 +52,37 @@ async function setupTest() {
     const vault = secrets({ send: network.fetch });
 
     const built = models({
-      ...buildTestModelsOptions(null),
-      plan: {
-        fetch: withKeys(network, vault.keys).fetch,
-        sites: {
-          origins: ['https://plan.test'],
-          methods: ['POST'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-        signIn: {
-          tokenURL: 'https://login.test/token',
-          origins: ['https://login.test'],
-          clientID: 'app-fern',
-          format: 'json',
-        },
-        start: () => {
-          provider.started += 1;
+      fetch: withKeys(network, vault.keys).fetch,
+      first: { choice: { provider: 'plan', model: 'pear-1', effort: 'medium' } },
+      providers: [
+        buildTestProvider({
+          id: 'plan',
+          connect: {
+            kind: 'code',
+            sites: {
+              origins: ['https://plan.test'],
+              methods: ['POST'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+            },
+            renewal: {
+              tokenURL: 'https://login.test/token',
+              origins: ['https://login.test'],
+              clientID: 'app-fern',
+              format: 'json',
+            },
+            start: () => {
+              provider.started += 1;
 
-          return provider.start();
-        },
-        check: (handle) => {
-          provider.checked.push(handle);
+              return provider.start();
+            },
+            check: (handle) => {
+              provider.checked.push(handle);
 
-          return provider.check();
-        },
-      },
+              return provider.check();
+            },
+          },
+        }),
+      ],
     });
 
     return { vault, built };
@@ -95,20 +101,27 @@ async function setupTest() {
   const readModels = async () => {
     const read = await running.host.capability().act('models.read', {});
 
-    return read.kind === 'done' ? read.value.signIn : null;
+    const plan = read.kind === 'done' ? read.value.providers[0] : undefined;
+
+    return plan === undefined ? null : { state: plan.state, account: plan.account, ...plan.signIn };
   };
 
-  const readSend = () =>
-    running.host.host.readPorts((wired) => current.parts.built.readPlanSend(wired));
+  const readSend = async () => {
+    const model = await running.host.host.readPorts((wired) =>
+      current.parts.built.readRole(wired, 'conversation'),
+    );
+
+    return model.kind === 'set' ? model.send : null;
+  };
 
   return {
     provider,
     clock: first.clock,
-    press: () => running.host.capability().act('models.sign-in', {}),
+    press: () => running.host.capability().act('models.connect', { provider: 'plan' }),
 
     // Presses the button, and lets the worker get a code.
     start: async () => {
-      await running.host.capability().act('models.sign-in', {});
+      await running.host.capability().act('models.connect', { provider: 'plan' });
       await running.host.runWorker('models.sign-in');
     },
     read: readModels,
@@ -166,14 +179,14 @@ test('it shows the code, and signs in once the provider accepts it', async () =>
 
   expect({ waiting, signedIn, sent: ctx.provider.sent }).toStrictEqual({
     waiting: {
-      state: 'signed-out',
+      state: 'not-connected',
       account: null,
       isStarting: false,
       waiting: { address: 'https://login.test/device', code: 'FERN-1', expiresAtMs: 1_900_000 },
       problem: null,
     },
     signedIn: {
-      state: 'signed-in',
+      state: 'connected',
       account: 'ada@orchard.test, plan plus',
       isStarting: false,
       waiting: null,
@@ -230,11 +243,11 @@ test('it says that a code expired, and gives a new one at the next press', async
 
   expect({ expired, code: again?.waiting?.code, problem: again?.problem }).toStrictEqual({
     expired: {
-      state: 'signed-out',
+      state: 'not-connected',
       account: null,
       isStarting: false,
       waiting: null,
-      problem: 'The code expired before anyone approved it. Press Sign in again.',
+      problem: 'The code expired before anyone approved it. Connect it again.',
     },
     code: 'FERN-2',
     problem: null,
@@ -254,7 +267,7 @@ test('it says why the provider refused, and keeps nothing', async () => {
 
   expect({ read, send }).toStrictEqual({
     read: {
-      state: 'signed-out',
+      state: 'not-connected',
       account: null,
       isStarting: false,
       waiting: null,
@@ -284,7 +297,7 @@ test('it keeps the first code when the button is pressed twice, even at once', a
 
   const signedIn = await ctx.read();
 
-  expect(signedIn?.state).toBe('signed-in');
+  expect(signedIn?.state).toBe('connected');
 });
 
 test('it goes on waiting for the same code after a restart', async () => {
@@ -305,7 +318,7 @@ test('it goes on waiting for the same code after a restart', async () => {
     code: waiting?.waiting?.code,
     checked: ctx.provider.checked,
     state: signedIn?.state,
-  }).toStrictEqual({ code: 'FERN-1', checked: ['handle-1'], state: 'signed-in' });
+  }).toStrictEqual({ code: 'FERN-1', checked: ['handle-1'], state: 'connected' });
 });
 
 test('it shows that the provider ended the sign-in, and takes a new one in its place', async () => {
@@ -339,7 +352,7 @@ test('it shows that the provider ended the sign-in, and takes a new one in its p
   expect({ ended: ended?.state, whileEnded, signedIn: signedIn?.state }).toStrictEqual({
     ended: 'ended',
     whileEnded: null,
-    signedIn: 'signed-in',
+    signedIn: 'connected',
   });
 });
 
@@ -371,6 +384,6 @@ test('it says that a code is on its way, and gives up when none comes', async ()
   expect([starting?.isStarting, failed?.isStarting, failed?.problem]).toStrictEqual([
     true,
     false,
-    'No code came. Press Sign in again.',
+    'No code came. Connect it again.',
   ]);
 });

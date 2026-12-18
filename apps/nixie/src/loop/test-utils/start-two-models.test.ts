@@ -39,7 +39,7 @@ test("it sends each thread's request to its own provider, with that provider's c
     ],
     renewals: ctx.renewals,
   }).toStrictEqual({
-    claude: ['https://claude.test/v1/messages?beta=true', 'claude-key-leek'],
+    claude: ['https://api.anthropic.com/v1/messages?beta=true', 'claude-key-leek'],
     chatgpt: [
       'https://chatgpt.com/backend-api/codex/responses',
       'Bearer access-turnip-1',
@@ -80,7 +80,9 @@ test.each([
           : { status: 200, body: { access_token: 'access-turnip-2' } },
     });
 
-    await ctx.you.act('models.set-roles', { [row.role]: 'plan' });
+    await ctx.you.act('models.choose', {
+      [row.role]: { provider: 'chatgpt-plan', model: 'gpt-6.2-sol' },
+    });
 
     const threadID = await ctx.ask(row.role, 'How many beans?');
 
@@ -175,4 +177,136 @@ test('it keeps a copy of each request as it left, and a forget erases the copies
     body: new TextDecoder().decode(copy.bytes),
     gone: gone.kind,
   }).toStrictEqual({ copies: [1, 0], body: ctx.claude[0]?.body ?? '', gone: 'missing' });
+});
+
+test('it sends on every provider with its own address, header and model', async () => {
+  const ctx = await startTwoModels({
+    claude: [
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+      buildResponsesStream({
+        items: [{ type: 'message', id: 'msg_1', text: 'Noted.' }],
+        status: 'completed',
+      }),
+    ],
+    chatgpt: [],
+    renewal: () => ({ status: 200, body: {} }),
+  });
+
+  const choices = [
+    { provider: 'claude-plan', model: 'claude-haiku-5-5' },
+    { provider: 'openrouter', model: 'openai/gpt-6.2-sol' },
+    { provider: 'openai-key', model: 'gpt-6.2-sol' },
+  ];
+
+  for (const [index, choice] of choices.entries()) {
+    await ctx.you.act('models.connect', {
+      provider: choice.provider,
+      key: `key-for-${choice.provider}`,
+    });
+
+    await ctx.you.act('models.choose', { conversation: choice });
+    await ctx.you.act('conversation.post', { text: `Message ${String(index)}` });
+
+    await waitFor(async () => {
+      const entries = await ctx.readTranscript('conversation');
+
+      expect(entries.filter((entry) => entry.kind === 'turn-ended')).toHaveLength(index + 1);
+    });
+  }
+
+  expect(
+    ctx.claude.map((request) => ({
+      url: request.url,
+      bearer: request.headers['authorization'],
+      key: request.headers['x-api-key'],
+      model: JSON.parse(request.body).model,
+    })),
+  ).toStrictEqual([
+    {
+      url: 'https://api.anthropic.com/v1/messages?beta=true',
+      bearer: 'Bearer key-for-claude-plan',
+      key: undefined,
+      model: 'claude-haiku-5-5',
+    },
+    {
+      url: 'https://openrouter.ai/api/v1/messages?beta=true',
+      bearer: 'Bearer key-for-openrouter',
+      key: undefined,
+      model: 'openai/gpt-6.2-sol',
+    },
+    {
+      url: 'https://api.openai.com/v1/responses',
+      bearer: 'Bearer key-for-openai-key',
+      key: undefined,
+      model: 'gpt-6.2-sol',
+    },
+  ]);
+});
+
+test('it waits for the provider you disconnect, and goes on when you choose another model', async () => {
+  const ctx = await startTwoModels({
+    claude: [
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+    ],
+    chatgpt: [
+      buildResponsesStream({
+        items: [{ type: 'message', id: 'msg_1', text: 'On the plan.' }],
+        status: 'completed',
+      }),
+    ],
+    renewal: () => ({ status: 200, body: { access_token: 'access-turnip-1' } }),
+  });
+
+  await ctx.you.act('models.disconnect', { provider: 'anthropic-key' });
+  await ctx.you.act('conversation.post', { text: 'Are you there?' });
+
+  await waitFor(async () => {
+    const entries = await ctx.readTranscript('conversation');
+
+    expect(entries.map((entry) => entry.kind)).toContain('input');
+  });
+
+  const read = await ctx.you.act('models.read', {});
+  const waiting = await ctx.readTranscript('conversation');
+
+  await ctx.you.act('models.choose', {
+    conversation: { provider: 'chatgpt-plan', model: 'gpt-6.2-sol' },
+  });
+
+  await waitFor(async () => {
+    const entries = await ctx.readTranscript('conversation');
+
+    expect(entries.at(-1)?.kind).toBe('turn-ended');
+  });
+
+  expect(read).toMatchObject({
+    value: { conversation: { waitsFor: "Anthropic API isn't connected." } },
+  });
+
+  expect(waiting.some((entry) => entry.kind === 'turn-ended')).toBe(false);
+  expect([ctx.claude.length, ctx.chatgpt.length]).toStrictEqual([0, 1]);
+});
+
+test('it starts on the model and the key in the settings of the deployment', async () => {
+  const ctx = await startTwoModels({
+    claude: [
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+    ],
+    chatgpt: [],
+    renewal: () => ({ status: 200, body: {} }),
+    readKey: () => Promise.resolve('key-from-file\n'),
+  });
+
+  await ctx.you.act('conversation.post', { text: 'Plant the garlic.' });
+
+  await waitFor(() => {
+    expect(ctx.claude.map((request) => request.headers['x-api-key'])).toStrictEqual([
+      'key-from-file',
+    ]);
+  });
+
+  const activity = await ctx.you.act('kernel.activity', {});
+
+  expect(JSON.stringify(activity)).not.toContain('key-from-file');
 });

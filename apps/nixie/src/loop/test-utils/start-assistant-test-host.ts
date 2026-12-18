@@ -8,6 +8,7 @@ import type { Clock } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieCodeRunner } from '../../code/build-code-feature.ts';
+import { buildDeploymentModel } from '../../start/build-deployment-model.ts';
 import type { NixieModelDeps } from '../../start/build-nixie-features.ts';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
@@ -89,7 +90,7 @@ export async function startAssistantTestHost(
   };
 
   const model: NixieModelDeps = {
-    bootstrap: {
+    ...buildDeploymentModel({
       profile: {
         api: 'anthropic-messages',
         model: 'orchard-large',
@@ -99,7 +100,7 @@ export async function startAssistantTestHost(
         cacheLifetime: 'short',
       },
       contextWindow: 200_000,
-    },
+    }),
     makeProvider: (profile) => ({
       stream: (request, signal) => {
         usedModels.push(profile.model);

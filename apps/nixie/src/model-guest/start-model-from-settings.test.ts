@@ -82,7 +82,7 @@ test("it pins the guest image, removes nothing until it claims its installation,
 
   expect({
     adds: ctx.imp.imageAdds.map((image) => [image.name, image.ref]),
-    bootstrap: running.model.bootstrap?.profile.model,
+    bootstrap: running.model.first?.choice.model,
     beforeClaim,
     removed,
     afterClaim,

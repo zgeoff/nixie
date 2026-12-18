@@ -1,11 +1,4 @@
-import type {
-  CopyLimits,
-  Harness,
-  IdleWake,
-  ModelProvider,
-  SendOut,
-  WriteUpdate,
-} from '@heynixie/agent';
+import type { CopyLimits, Harness, IdleWake, ModelProvider, WriteUpdate } from '@heynixie/agent';
 import { agent, formatClockText } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
@@ -13,7 +6,7 @@ import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type { Clock, IDSource, WiredRead } from '@heynixie/kernel';
 import { memory, readMemoryContext } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelRole, RoleProfile } from '@heynixie/models';
+import type { ModelRole, RoleModel } from '@heynixie/models';
 import { notebook } from '@heynixie/notebook';
 import { skills } from '@heynixie/skills';
 import type { CarriedJob } from '@heynixie/tasks';
@@ -33,14 +26,11 @@ import { makeMessageWording } from './make-message-wording.ts';
 import { pickWiredPlaces } from './pick-wired-places.ts';
 import { readRoleModel } from './read-role-model.ts';
 
-// Where each request's model comes from: the role's effective profile in the models feature, and
-// a provider built for that profile.
+// Where each request's model comes from: what the role runs on in the models feature, and a provider
+// built for that profile.
 interface NixieModelSource {
-  readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleProfile<ProviderProfile>>;
+  readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleModel<ProviderProfile>>;
   readonly makeProvider: Harness<ProviderProfile>;
-
-  // Sends with the profile's credential on the request, or null while it can't.
-  readonly sendFor: (wired: WiredRead, profile: ProviderProfile) => Promise<SendOut | null>;
 }
 
 export interface NixieAssistantOptions {
@@ -186,10 +176,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
 
       const role = feature === 'tasks' ? 'task' : 'conversation';
 
-      return readRoleModel(wired, {
-        readRole: (at) => source.readRole(at, role),
-        sendFor: source.sendFor,
-      });
+      return readRoleModel(wired, (at) => source.readRole(at, role));
     },
     surface: (shortIDs) => {
       const surface: ToolSurfaceOptions = {

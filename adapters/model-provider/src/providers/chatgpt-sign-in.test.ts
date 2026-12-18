@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { chatGPTPlan } from './chatgpt-plan.ts';
+import type { SendOut } from '@heynixie/agent';
+import { chatGPTSignIn } from './chatgpt-sign-in.ts';
 
 interface Answers {
   readonly usercode?: () => Response;
@@ -12,7 +13,7 @@ function setupTest(answers: Answers) {
 
   const never = new AbortController().signal;
 
-  const plan = chatGPTPlan(async (url, init) => {
+  const send: SendOut = async (url, init) => {
     const request = new Request(url, init);
     const path = new URL(url).pathname;
 
@@ -29,13 +30,17 @@ function setupTest(answers: Answers) {
       ? (answers.token?.() ??
           Response.json({ authorization_code: 'approval-fern', code_verifier: 'verifier-fern' }))
       : (answers.trade?.() ?? new Response('', { status: 500 }));
-  });
+  };
 
   return {
     sent,
-    start: () => plan.start(never),
+    start: () => chatGPTSignIn.start(send, never),
     check: () =>
-      plan.check(JSON.stringify({ deviceAuthID: 'device-fern', userCode: 'FERN-1234' }), never),
+      chatGPTSignIn.check(
+        JSON.stringify({ deviceAuthID: 'device-fern', userCode: 'FERN-1234' }),
+        send,
+        never,
+      ),
   };
 }
 
@@ -62,7 +67,7 @@ test('it says where to turn device code login on when the account has it off', a
   expect(started).toStrictEqual({
     kind: 'off',
     reason:
-      "Device code login is off for this account. Turn it on in ChatGPT's security settings, then press Sign in again.",
+      "Device code login is off for this account. Turn it on in ChatGPT's security settings, then connect it again.",
   });
 });
 
@@ -112,12 +117,12 @@ test.each([
   {
     name: 'a refused approval',
     answers: { token: () => new Response('', { status: 400 }) },
-    reason: 'OpenAI refused the sign-in. Press Sign in to try again.',
+    reason: 'OpenAI refused the sign-in. Connect it again.',
   },
   {
     name: 'a refused trade',
     answers: { trade: () => new Response('', { status: 400 }) },
-    reason: 'OpenAI refused the sign-in. Press Sign in to try again.',
+    reason: 'OpenAI refused the sign-in. Connect it again.',
   },
 ])('it ends the sign-in at $name', async (row) => {
   const ctx = setupTest(row.answers);

@@ -2,6 +2,7 @@ import type { ProviderProfile, SendRequest } from '@heynixie/model-provider';
 import { sandboxModelProvider } from '@heynixie/model-provider';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { Clock } from '@zgeoff/std';
+import { buildDeploymentModel } from '../start/build-deployment-model.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { serveModelBroker } from './serve-model-broker.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
@@ -65,7 +66,7 @@ export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelR
 
     return {
       model: {
-        bootstrap: { profile: plan.profile, contextWindow: plan.contextWindow },
+        ...buildDeploymentModel({ profile: plan.profile, contextWindow: plan.contextWindow }),
         makeProvider: (profile) => {
           const guestProfile = toGuestProfile(profile);
 

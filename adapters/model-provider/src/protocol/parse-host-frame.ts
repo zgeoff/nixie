@@ -90,6 +90,11 @@ function parseCredential(value: unknown): ProviderCredential | null {
   const kind = value['kind'];
   const accountID = value['accountID'];
   const planType = value['planType'];
+  const endpoint = value['endpoint'];
+
+  if (kind === 'openrouter_key') {
+    return { kind, ...(typeof endpoint === 'string' ? { endpoint } : {}) };
+  }
 
   if (kind === 'api_key' || kind === 'claude_plan') {
     return { kind };

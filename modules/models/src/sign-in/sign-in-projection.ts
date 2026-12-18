@@ -9,7 +9,11 @@ const states = new Map([
   [SIGN_IN_KINDS.failed, 'failed'],
 ] as const);
 
-const times = z.object({ everyMs: z.int().default(0), expiresAtMs: z.int().default(0) });
+const clearShape = z.object({
+  provider: z.string(),
+  everyMs: z.int().default(0),
+  expiresAtMs: z.int().default(0),
+});
 
 export const SIGN_IN_PROJECTION: Projection<ModelsTables> = {
   name: 'sign-in',
@@ -19,7 +23,9 @@ export const SIGN_IN_PROJECTION: Projection<ModelsTables> = {
     await db.deleteFrom('models_sign_in').execute();
   },
   apply: async (db, event) => {
-    await db.deleteFrom('models_sign_in').execute();
+    const clear = clearShape.parse(event.clear);
+
+    await db.deleteFrom('models_sign_in').where('provider', '=', clear.provider).execute();
 
     const state = [...states].find(([kind]) => kind === event.kind)?.[1];
 
@@ -28,11 +34,10 @@ export const SIGN_IN_PROJECTION: Projection<ModelsTables> = {
       return;
     }
 
-    const clear = times.parse(event.clear);
-
     await db
       .insertInto('models_sign_in')
       .values({
+        provider: clear.provider,
         state,
         subject_id: event.subject.id,
         event_id: event.eventID,

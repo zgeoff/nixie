@@ -1,801 +1,375 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { secrets, withKeys } from '@heynixie/secrets';
+import type { Network } from '@heynixie/secrets';
+import invariant from 'tiny-invariant';
 import { models } from './models.ts';
-import { buildTestModelsOptions } from './test-utils/build-test-models-options.ts';
-import type { TestProfile } from './test-utils/build-test-models-options.ts';
-import type { ModelRole } from './types.ts';
+import { buildTestProvider } from './test-utils/build-test-provider.ts';
+import type { TestProfile } from './test-utils/build-test-provider.ts';
+import type { FirstModel, ModelRole, Provider } from './types.ts';
 
-async function setupTest(bootstrap: { profile: TestProfile; contextWindow: number } | null) {
-  const built = models(buildTestModelsOptions(bootstrap));
+interface SetupOptions {
+  readonly providers?: readonly Provider<TestProfile>[];
+  readonly first?: FirstModel;
+}
 
-  const testHost = await startTestHost({ features: [built.feature], startMs: 1_000_000 });
+async function setupTest(options: SetupOptions = {}) {
+  const sent: { readonly url: string; readonly key: string | null }[] = [];
 
-  const owner = testHost.capability();
+  const network: Network = {
+    fetch: (url, init) => {
+      sent.push({ url, key: new Headers(init.headers).get('authorization') });
+
+      return Promise.resolve(new Response('ok'));
+    },
+    connect: () => Promise.reject(new Error('the test opens no socket')),
+  };
+
+  const build = (providers: readonly Provider<TestProfile>[]) => {
+    const vault = secrets({ send: network.fetch });
+
+    const built = models({
+      providers,
+      fetch: withKeys(network, vault.keys).fetch,
+      ...(options.first === undefined ? {} : { first: options.first }),
+    });
+
+    return { vault, built };
+  };
+
+  const providers = options.providers ?? [
+    buildTestProvider({ id: 'orchard' }),
+    buildTestProvider({ id: 'hedge' }),
+  ];
+
+  const current = { parts: build(providers) };
+
+  const first = await startTestHost({
+    features: [current.parts.built.feature],
+    services: [current.parts.vault],
+    startMs: 1_000_000,
+  });
+
+  const running = { host: first };
+
+  const readRole = (role: ModelRole) =>
+    running.host.host.readPorts((wired) => current.parts.built.readRole(wired, role));
+
+  const you = () => running.host.capability();
 
   return {
-    clock: testHost.clock,
-    owner,
-    readRole: (role: ModelRole) => testHost.host.writePorts((wired) => built.readRole(wired, role)),
-    readHasPrices: (role: ModelRole) =>
-      testHost.host.writePorts((wired) => built.hasPrices(wired, role)),
-    readAnswerPrice: (role: ModelRole, model: string, startedAtMs: number) =>
-      testHost.host.writePorts((wired) =>
-        built.priceAnswer(wired, role, {
+    sent,
+    clock: first.clock,
+    connect: (provider: string, key?: string) =>
+      you().act('models.connect', { provider, ...(key === undefined ? {} : { key }) }),
+    disconnect: (provider: string) => you().act('models.disconnect', { provider }),
+    choose: (input: object) => you().actUnchecked('models.choose', input),
+    read: async (modelsOf?: string) => {
+      const input = modelsOf === undefined ? {} : { modelsOf };
+
+      const read = await you().act('models.read', input);
+
+      invariant(read.kind === 'done', 'the settings read');
+
+      return read.value;
+    },
+    readRole,
+    send: async (role: ModelRole) => {
+      const model = await readRole(role);
+
+      invariant(model.kind === 'set', 'the role runs');
+
+      await model.send(`https://${model.choice.provider}.test/messages`, { method: 'POST' });
+    },
+    takeKey: () => running.host.runWorker('models.take-key'),
+    readPrice: (role: ModelRole, startedAtMs: number) =>
+      running.host.host.readPorts((wired) =>
+        current.parts.built.priceAnswer(wired, role, {
           usage: {
             inputTokens: 1_000_000,
             cacheReadTokens: 0,
             cacheWriteTokens: 0,
             outputTokens: 100_000,
           },
-          source: { provider: 'orchard', api: 'orchard-messages', model },
+          source: { provider: 'orchard', api: 'test', model: 'pear-1' },
           startedAtMs,
         }),
       ),
-    restart: async () => {
-      const next = await testHost.restart([built.feature]);
 
-      return (role: ModelRole) => next.host.writePorts((wired) => built.readRole(wired, role));
+    // All that nixie keeps in the clear or shows, apart from the secret itself.
+    readKept: async () => {
+      const activity = await you().act('kernel.activity', {});
+      const read = await you().act('models.read', {});
+
+      return JSON.stringify([activity, read]);
+    },
+    restart: async (changed?: readonly Provider<TestProfile>[]) => {
+      current.parts = build(changed ?? providers);
+
+      running.host = await running.host.restart(
+        [current.parts.built.feature],
+        [current.parts.vault],
+      );
     },
   };
 }
 
-test('it starts with nothing configured and gives each role no profile', async () => {
-  const ctx = await setupTest(null);
+test('it runs each role on its own provider, each with its own key', async () => {
+  const ctx = await setupTest();
 
-  const roles = {
-    conversation: await ctx.readRole('conversation'),
-    task: await ctx.readRole('task'),
-  };
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.connect('hedge', 'key-marrow');
 
-  expect(roles).toStrictEqual({ conversation: { kind: 'none' }, task: { kind: 'none' } });
-});
-
-test('it runs both roles on the deployment profile when nothing is stored, unpriced', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
+  await ctx.choose({
+    conversation: { provider: 'orchard', model: 'pear-1' },
+    task: { provider: 'hedge', model: 'pear-1', effort: 'high' },
   });
 
-  const roles = {
-    conversation: await ctx.readRole('conversation'),
-    task: await ctx.readRole('task'),
-    hasPrices: await ctx.readHasPrices('task'),
-  };
+  await ctx.send('conversation');
+  await ctx.send('task');
 
-  expect(roles).toStrictEqual({
-    conversation: {
-      kind: 'set',
-      from: 'bootstrap',
-      profileID: null,
-      profile: expect.objectContaining({ model: 'orchard-large' }),
-      contextWindow: 100_000,
-      isPriced: false,
-      issue: null,
-      changedAtMs: null,
-    },
-    task: {
-      kind: 'set',
-      from: 'bootstrap',
-      profileID: null,
-      profile: expect.objectContaining({ model: 'orchard-large' }),
-      contextWindow: 100_000,
-      isPriced: false,
-      issue: null,
-      changedAtMs: null,
-    },
-    hasPrices: false,
-  });
-});
-
-test('it runs the conversation and tasks on different models of the one binding', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'quick',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: { input: 1, output: 5 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily', task: 'quick' });
-
-  const roles = {
-    conversation: await ctx.readRole('conversation'),
-    task: await ctx.readRole('task'),
-  };
-
-  expect(roles).toStrictEqual({
-    conversation: {
-      kind: 'set',
-      from: 'stored',
-      profileID: 'daily',
-      profile: {
-        api: 'orchard-messages',
-        baseURL: 'https://models.orchard.test/v1',
-        model: 'orchard-large',
-        credential: { kind: 'api_key' },
-        effort: 'high',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 200_000,
-      isPriced: true,
-      issue: null,
-      changedAtMs: expect.any(Number),
-    },
-    task: {
-      kind: 'set',
-      from: 'stored',
-      profileID: 'quick',
-      profile: {
-        api: 'orchard-messages',
-        baseURL: 'https://models.orchard.test/v1',
-        model: 'orchard-small',
-        credential: { kind: 'api_key' },
-        effort: 'low',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 50_000,
-      isPriced: true,
-      issue: null,
-      changedAtMs: expect.any(Number),
-    },
-  });
-});
-
-test('it moves tasks back to the conversation profile when the task role is cleared', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: null,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'quick',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: null,
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily', task: 'quick' });
-
-  const cleared = await ctx.owner.act('models.set-roles', { task: null });
   const task = await ctx.readRole('task');
 
-  expect(cleared).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { kind: 'applied', version: 4 },
-    sources: [],
-  });
+  expect(ctx.sent).toStrictEqual([
+    { url: 'https://orchard.test/messages', key: 'Bearer key-leek' },
+    { url: 'https://hedge.test/messages', key: 'Bearer key-marrow' },
+  ]);
 
-  expect(task).toStrictEqual(expect.objectContaining({ kind: 'set', profileID: 'daily' }));
+  expect(task).toMatchObject({
+    kind: 'set',
+    profile: { provider: 'hedge', model: 'pear-1', effort: 'high' },
+    contextWindow: 100_000,
+    isPriced: true,
+  });
 });
 
-test('it keeps the stored roles across a restart', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
+test('it shows what is connected, what each role runs on, and the models of the provider you ask for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
+
+  const read = await ctx.read('hedge');
+
+  expect(read).toStrictEqual({
+    providers: [
+      {
+        id: 'orchard',
+        name: 'The orchard',
+        state: 'connected',
+        connect: 'paste',
+        asks: 'a key from the test.',
+        account: 'a key you pasted',
+        signIn: null,
+      },
+      {
+        id: 'hedge',
+        name: 'The hedge',
+        state: 'not-connected',
+        connect: 'paste',
+        asks: 'a key from the test.',
+        account: null,
+        signIn: null,
+      },
+    ],
+    conversation: {
+      provider: 'orchard',
+      model: 'pear-1',
       effort: 'medium',
-      cacheLifetime: 'short',
+      isChosen: true,
+      waitsFor: null,
     },
-    contextWindow: 100_000,
+    task: {
+      provider: 'orchard',
+      model: 'pear-1',
+      effort: 'medium',
+      isChosen: false,
+      waitsFor: null,
+    },
+    models: [
+      {
+        id: 'pear-1',
+        name: 'Pear 1',
+        contextWindow: 100_000,
+        efforts: ['medium', 'high'],
+        prices: { input: 2, output: 10 },
+      },
+    ],
+    issues: [],
+  });
+});
+
+test('it keeps a pasted key out of every record and result', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect('orchard', 'key-leek');
+  const kept = await ctx.readKept();
+
+  expect(connected.kind).toBe('done');
+  expect(kept).not.toContain('key-leek');
+});
+
+test('it waits for a provider you disconnect, says so, and goes on with the new key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
+  await ctx.disconnect('orchard');
+  await ctx.restart();
+
+  const waiting = await ctx.readRole('conversation');
+  const read = await ctx.read();
+
+  await ctx.connect('orchard', 'key-turnip');
+  await ctx.send('conversation');
+
+  expect(waiting).toStrictEqual({ kind: 'waiting', reason: "The orchard isn't connected." });
+
+  expect(read.conversation).toStrictEqual({
+    provider: 'orchard',
+    model: 'pear-1',
+    effort: 'medium',
+    isChosen: true,
+    waitsFor: "The orchard isn't connected.",
   });
 
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'quick',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: null,
+  expect(ctx.sent.map((request) => request.key)).toStrictEqual(['Bearer key-turnip']);
+});
+
+test('it waits for a model that its provider no longer offers, and keeps your choice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
+  await ctx.restart([buildTestProvider({ id: 'orchard', models: [] })]);
+
+  const gone = await ctx.readRole('conversation');
+
+  await ctx.restart([]);
+
+  const without = await ctx.readRole('conversation');
+
+  await ctx.restart();
+
+  const back = await ctx.readRole('conversation');
+
+  expect([gone, without, back.kind]).toStrictEqual([
+    { kind: 'waiting', reason: 'The orchard no longer offers pear-1.' },
+    { kind: 'waiting', reason: 'This nixie no longer has orchard.' },
+    'set',
+  ]);
+});
+
+test('it changes a model and leaves the key alone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' } });
+  await ctx.send('conversation');
+
+  const model = await ctx.readRole('conversation');
+
+  expect(model).toMatchObject({ profile: { effort: 'high' } });
+  expect(ctx.sent.map((request) => request.key)).toStrictEqual(['Bearer key-leek']);
+});
+
+test('it takes the key of the deployment once, and leaves yours and your disconnecting alone', async () => {
+  const file = { key: 'key-from-file\n' };
+
+  const ctx = await setupTest({
+    first: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      readKey: () => Promise.resolve(file.key),
+    },
   });
 
-  await ctx.owner.act('models.set-roles', { task: 'quick' });
+  const before = await ctx.readRole('conversation');
 
-  const readRole = await ctx.restart();
-  const task = await readRole('task');
+  await ctx.takeKey();
+  await ctx.send('conversation');
+  await ctx.connect('orchard', 'key-leek');
+  await ctx.restart();
+  await ctx.takeKey();
+  await ctx.send('conversation');
+  await ctx.disconnect('orchard');
+  await ctx.takeKey();
 
-  expect(task).toStrictEqual(expect.objectContaining({ kind: 'set', profileID: 'quick' }));
+  const disconnected = await ctx.readRole('conversation');
+
+  file.key = 'key-rotated';
+
+  await ctx.takeKey();
+  await ctx.send('conversation');
+
+  expect([before.kind, disconnected.kind]).toStrictEqual(['waiting', 'waiting']);
+
+  expect(ctx.sent.map((request) => request.key)).toStrictEqual([
+    'Bearer key-from-file',
+    'Bearer key-leek',
+    'Bearer key-rotated',
+  ]);
+});
+
+test('it runs a provider with nothing to connect, with no key', async () => {
+  const ctx = await setupTest({
+    providers: [buildTestProvider({ id: 'shed', connect: { kind: 'none' } })],
+  });
+
+  await ctx.choose({ conversation: { provider: 'shed', model: 'pear-1' } });
+  await ctx.send('conversation');
+
+  const connected = await ctx.connect('shed', 'key-leek');
+
+  expect(ctx.sent).toStrictEqual([{ url: 'https://shed.test/messages', key: null }]);
+  expect(connected.kind).toBe('refused');
 });
 
 test.each([
-  ['another api', { api: 'orchard-plan' }, 'api'],
-  ['another origin', { baseURL: 'https://models.elsewhere.test/v1' }, 'baseURL'],
-  ['another credential', { credential: 'claude_plan' }, 'credential'],
-] as const)('it refuses a profile on %s, and stores nothing', async (_name, route, field) => {
-  const sentence = `A profile runs only on the deployment's model binding, and its ${field} differs. Leave ${field} out, or set it to the binding's.`;
+  [{ conversation: { provider: 'moat', model: 'pear-1' } }, 'no-provider'],
+  [{ conversation: { provider: 'orchard', model: 'plum-9' } }, 'no-model'],
+  [{ task: { provider: 'orchard', model: 'pear-1', effort: 'xhigh' } }, 'no-effort'],
+])('it refuses the choice %j', async (input, kind) => {
+  const ctx = await setupTest();
+  const chosen = await ctx.choose(input);
 
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  const refused = await ctx.owner.act('models.set-profile', {
-    profileID: 'elsewhere',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: null,
-    ...route,
-  });
-
-  const read = await ctx.owner.act('models.read', {});
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'other-route', field },
-    sentence,
-  });
-
-  expect(read).toStrictEqual(
-    expect.objectContaining({ value: expect.objectContaining({ profiles: [], version: 0 }) }),
-  );
+  expect(chosen).toMatchObject({ kind: 'refused', refusal: { kind } });
 });
 
-test('it refuses every stored profile when the deployment has no model binding', async () => {
-  const ctx = await setupTest(null);
+test('it moves tasks back to the model of the conversation', async () => {
+  const ctx = await setupTest();
 
-  const refused = await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: null,
+  await ctx.choose({
+    conversation: { provider: 'orchard', model: 'pear-1' },
+    task: { provider: 'hedge', model: 'pear-1' },
   });
 
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'no-binding' },
-    sentence:
-      'No model binding is configured, so no profile can run: set NIXIE_MODEL_API and the other NIXIE_MODEL_* settings first.',
-  });
+  await ctx.choose({ task: null });
+
+  const read = await ctx.read();
+
+  expect([read.task.provider, read.task.isChosen]).toStrictEqual(['orchard', false]);
 });
 
-test('it refuses a profile the provider rules refuse, naming the field', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
+test('it prices a request, and gives no price when the choice changed while it ran', async () => {
+  const ctx = await setupTest();
 
-  const refused = await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'max',
-    contextWindow: 200_000,
-    prices: null,
-  });
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'invalid', issue: 'set effort to low, medium, high or xhigh' },
-    sentence: "The profile can't be saved: set effort to low, medium, high or xhigh.",
-  });
-});
-
-test('it refuses a change made from an older version', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: null,
-  });
-
-  const refused = await ctx.owner.act('models.set-roles', { conversation: 'daily', base: 0 });
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'stale', current: 1 },
-    sentence: 'The model settings changed since you opened them. Reload them and try again.',
-  });
-});
-
-test('it refuses to remove a profile a role runs on', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: null,
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-
-  const refused = await ctx.owner.act('models.remove-profile', { profileID: 'daily' });
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'in-use', roles: ['conversation'] },
-    sentence: 'The conversation role runs on this profile. Choose another profile for it first.',
-  });
-});
-
-test('it refuses a role naming a profile that is not defined', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  const refused = await ctx.owner.act('models.set-roles', { task: 'nowhere' });
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'not-defined', profileID: 'nowhere' },
-    sentence: 'No profile has the ID nowhere.',
-  });
-});
-
-test('it prices a task request at its profile rates, and an unpriced task profile at null', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'quick',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: null,
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily', task: 'quick' });
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
 
   ctx.clock.advance(1000);
 
-  const startedAtMs = ctx.clock.now();
+  const startedAtMs = 1_001_000;
 
-  const prices = {
-    conversation: await ctx.readAnswerPrice('conversation', 'orchard-large', startedAtMs),
-    task: await ctx.readAnswerPrice('task', 'orchard-small', startedAtMs),
-    conversationHasPrices: await ctx.readHasPrices('conversation'),
-    taskHasPrices: await ctx.readHasPrices('task'),
-  };
+  const priced = await ctx.readPrice('conversation', startedAtMs);
 
-  expect(prices).toStrictEqual({
-    conversation: 4.5,
-    task: null,
-    conversationHasPrices: true,
-    taskHasPrices: false,
-  });
-});
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1' } });
 
-test('it gives no price to a request that started before its rates changed', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
+  const same = await ctx.readPrice('conversation', startedAtMs);
 
   ctx.clock.advance(1000);
 
-  const startedAtMs = ctx.clock.now();
+  await ctx.choose({ conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' } });
 
-  ctx.clock.advance(1000);
+  const changed = await ctx.readPrice('conversation', startedAtMs);
 
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 30, output: 150 },
-  });
-
-  const price = await ctx.readAnswerPrice('task', 'orchard-large', startedAtMs);
-
-  expect(price).toBeNull();
-});
-
-test('it keeps the price of a running request when another profile changes', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-
-  ctx.clock.advance(1000);
-
-  const startedAtMs = ctx.clock.now();
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'spare',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: { input: 1, output: 5 },
-  });
-
-  const price = await ctx.readAnswerPrice('task', 'orchard-large', startedAtMs);
-
-  expect(price).toBe(4.5);
-});
-
-test('it prices a request at the rates in force when it started, not when its model was chosen', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-  await ctx.readRole('task');
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 6, output: 30 },
-  });
-
-  ctx.clock.advance(1000);
-
-  const startedAtMs = ctx.clock.now();
-
-  const price = await ctx.readAnswerPrice('task', 'orchard-large', startedAtMs);
-
-  expect(price).toBe(9);
-});
-
-test('it gives no price when the role moved to another profile of the same model during the request', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'dear',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 30, output: 150 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-
-  ctx.clock.advance(1000);
-
-  const startedAtMs = ctx.clock.now();
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-roles', { conversation: 'dear' });
-
-  const price = await ctx.readAnswerPrice('task', 'orchard-large', startedAtMs);
-
-  expect(price).toBeNull();
-});
-
-test('it keeps the price of a running request when its profile is saved again unchanged', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-
-  ctx.clock.advance(1000);
-
-  const startedAtMs = ctx.clock.now();
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  const price = await ctx.readAnswerPrice('task', 'orchard-large', startedAtMs);
-
-  expect(price).toBe(4.5);
-});
-
-test('it reports when the role or its profile last changed, and ignores other profiles', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-roles', { conversation: 'daily' });
-
-  const roleChangedAtMs = ctx.clock.now();
-
-  ctx.clock.advance(1000);
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'spare',
-    model: 'orchard-small',
-    effort: 'low',
-    contextWindow: 50_000,
-    prices: null,
-  });
-
-  const role = await ctx.readRole('task');
-
-  expect(role).toStrictEqual(
-    expect.objectContaining({ kind: 'set', changedAtMs: roleChangedAtMs }),
-  );
-});
-
-test('it shows the owner the binding, profiles, roles and changes, with no key', async () => {
-  const ctx = await setupTest({
-    profile: {
-      api: 'orchard-messages',
-      baseURL: 'https://models.orchard.test/v1',
-      model: 'orchard-large',
-      credential: { kind: 'api_key' },
-      effort: 'medium',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 100_000,
-  });
-
-  await ctx.owner.act('models.set-profile', {
-    profileID: 'daily',
-    model: 'orchard-large',
-    effort: 'high',
-    contextWindow: 200_000,
-    prices: { input: 3, output: 15 },
-  });
-
-  const read = await ctx.owner.act('models.read', {});
-
-  expect(read).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: {
-      version: 1,
-      binding: {
-        api: 'orchard-messages',
-        baseURL: 'https://models.orchard.test/v1',
-        credential: 'api_key',
-      },
-      profiles: [
-        {
-          profileID: 'daily',
-          model: 'orchard-large',
-          effort: 'high',
-          cacheLifetime: null,
-          maxTokens: null,
-          contextWindow: 200_000,
-          prices: { input: 3, output: 15 },
-          issue: null,
-        },
-      ],
-      roles: { conversation: null, task: null },
-      effective: {
-        conversation: {
-          kind: 'set',
-          from: 'bootstrap',
-          profileID: null,
-          model: 'orchard-large',
-          contextWindow: 100_000,
-          isPriced: false,
-          issue: null,
-        },
-        task: {
-          kind: 'set',
-          from: 'bootstrap',
-          profileID: null,
-          model: 'orchard-large',
-          contextWindow: 100_000,
-          isPriced: false,
-          issue: null,
-        },
-      },
-      issues: [],
-      signIn: null,
-      changes: [{ version: 1, atMs: 1_000_000, actorID: 'owner', keys: ['profiles'] }],
-    },
-    sources: [],
-  });
+  expect([priced, same, changed]).toStrictEqual([3, 3, null]);
 });

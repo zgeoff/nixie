@@ -1,120 +1,87 @@
 import { expect, test } from 'bun:test';
 import { collectModelsConversion } from './collect-models-conversion.ts';
 
-test('it turns a v1 profile into a set-profile input on its v1 route, with no credential reference', () => {
+function setupTest() {
+  const daily = {
+    api: 'anthropic-messages',
+    base_url: 'https://api.anthropic.com',
+    credential: 'deployment:orchard',
+    model: 'orchard-large',
+    effort: 'high',
+    context_window: 200_000,
+  };
+
+  return { daily };
+}
+
+test('it turns a v1 profile into a choice, with no credential reference and no price', () => {
+  const ctx = setupTest();
+
   const conversion = collectModelsConversion({
     profiles: {
       daily: {
-        api: 'anthropic-messages',
-        base_url: 'https://models.orchard.test/v1',
-        credential: 'deployment:orchard',
-        model: 'orchard-large',
-        effort: 'high',
-        context_window: 200_000,
-        cache_ttl: '1h',
+        ...ctx.daily,
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
       },
     },
     roles: { conversation: 'daily' },
   });
 
-  expect(conversion).toStrictEqual({
+  expect(conversion).toMatchObject({
     profiles: [
       {
         profileID: 'daily',
-        input: {
-          profileID: 'daily',
-          model: 'orchard-large',
-          effort: 'high',
-          cacheLifetime: 'long',
-          contextWindow: 200_000,
-          prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-          api: 'anthropic-messages',
-          baseURL: 'https://models.orchard.test/v1',
-          credential: 'api_key',
-        },
+        choice: { provider: 'anthropic-key', model: 'orchard-large', effort: 'high' },
         dropped: [],
-        isUnpriced: false,
       },
     ],
     roles: { conversation: 'daily', task: null },
-    unrepresentable: [
-      {
-        what: 'models.limits',
-        detail:
-          "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-      },
-    ],
   });
+
+  expect(JSON.stringify(conversion)).not.toContain('deployment:orchard');
 });
 
 test.each([
   [
-    'a provider pin',
-    { provider_pin: 'orchard-eu' },
-    'v2 has no provider pin, which routes requests through one provider',
+    'an address that v2 has no provider for',
+    { base_url: 'https://models.orchard.test' },
+    "v2 knows no provider at this profile's base_url",
   ],
   [
     'effort max',
     { effort: 'max' },
     'v2 takes the effort low, medium, high or xhigh, and this profile sets another',
   ],
-] as const)(
-  'it lists a profile with %s as unrepresentable, naming no value',
-  (_name, overrides, detail) => {
-    const conversion = collectModelsConversion({
-      profiles: {
-        daily: {
-          api: 'anthropic-messages',
-          base_url: 'https://models.orchard.test/v1',
-          credential: 'deployment:orchard',
-          model: 'orchard-large',
-          effort: 'high',
-          context_window: 200_000,
-          ...overrides,
-        },
-      },
-      roles: {},
-    });
+] as const)('it lists a profile with %s, naming no value', (_name, overrides, detail) => {
+  const ctx = setupTest();
 
-    expect(conversion).toStrictEqual({
-      profiles: [],
-      roles: { conversation: null, task: null },
-      unrepresentable: [
-        { what: 'models.profiles.daily', detail },
-        {
-          what: 'models.limits',
-          detail:
-            "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-        },
-      ],
-    });
-  },
-);
-
-test.each([
-  ['anthropic-messages', true, 'claude_plan'],
-  ['openai-responses', true, 'chatgpt_plan'],
-  ['openai-responses', false, 'api_key'],
-] as const)('it takes %s with plan_login %p as the %s credential', (api, planLogin, kind) => {
   const conversion = collectModelsConversion({
-    profiles: {
-      plan: {
-        api,
-        base_url: 'https://models.orchard.test',
-        credential: 'stored:plan',
-        model: 'orchard-large',
-        effort: 'medium',
-        context_window: 200_000,
-        plan_login: planLogin,
-      },
-    },
+    profiles: { daily: { ...ctx.daily, ...overrides } },
+    roles: {},
   });
 
-  expect(conversion.profiles).toStrictEqual([
-    expect.objectContaining({ input: expect.objectContaining({ credential: kind }) }),
-  ]);
+  expect(conversion.profiles).toStrictEqual([]);
+  expect(conversion.unrepresentable).toContainEqual({ what: 'models.profiles.daily', detail });
 });
+
+test.each([
+  ['anthropic-messages', 'https://api.anthropic.com', true, 'claude-plan'],
+  ['anthropic-messages', 'https://api.anthropic.com', false, 'anthropic-key'],
+  ['openai-responses', 'https://chatgpt.com', true, 'chatgpt-plan'],
+  ['openai-responses', 'https://api.openai.com/v1', false, 'openai-key'],
+  ['anthropic-messages', 'https://openrouter.ai/api', false, 'openrouter'],
+] as const)(
+  'it takes %s at %s with plan_login %p as the provider %s',
+  (api, baseURL, planLogin, provider) => {
+    const ctx = setupTest();
+
+    const conversion = collectModelsConversion({
+      profiles: { daily: { ...ctx.daily, api, base_url: baseURL, plan_login: planLogin } },
+    });
+
+    expect(conversion.profiles.map((profile) => profile.choice.provider)).toStrictEqual([provider]);
+  },
+);
 
 test('it lists the activity role, each selectable model and the limits as not imported, with limits written', () => {
   const conversion = collectModelsConversion({
@@ -142,24 +109,23 @@ test('it lists the activity role, each selectable model and the limits as not im
   });
 });
 
-test('it applies a profile without images and tool search, and lists both', () => {
+test('it names the settings that a choice leaves behind', () => {
+  const ctx = setupTest();
+
   const conversion = collectModelsConversion({
     profiles: {
       daily: {
-        api: 'anthropic-messages',
-        base_url: 'https://models.orchard.test/v1',
-        credential: 'deployment:orchard',
-        model: 'orchard-large',
-        effort: 'high',
-        context_window: 200_000,
+        ...ctx.daily,
         images: { count: 10, bytes: 1_000_000 },
         tool_search: false,
+        cache_ttl: '1h',
+        provider_pin: 'greenhouse',
       },
     },
   });
 
-  expect(conversion.profiles).toStrictEqual([
-    expect.objectContaining({ profileID: 'daily', dropped: ['images', 'tool_search'] }),
+  expect(conversion.profiles.map((profile) => profile.dropped)).toStrictEqual([
+    ['images', 'tool_search', 'cache_ttl', 'provider_pin'],
   ]);
 });
 

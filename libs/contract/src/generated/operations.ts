@@ -2054,192 +2054,125 @@ export interface Operations {
     };
   };
 
-  // Reads the model profiles, the profile each role runs on, their prices, and the sign-in to the model plan.
-  // effects: models.read
-  readonly 'models.read': {
-    readonly input: Readonly<Record<string, never>>;
-    readonly output: {
-      readonly version: number;
-      readonly binding: {
-        readonly api: string;
-        readonly baseURL: string;
-        readonly credential: string;
-      } | null;
-      readonly profiles: readonly {
-        readonly profileID: string;
+  // Chooses the models that the conversation and tasks run on.
+  // effects: models.choose
+  readonly 'models.choose': {
+    readonly input: {
+      readonly conversation?: {
+        readonly provider: string;
         readonly model: string;
-        readonly effort: string;
-        readonly cacheLifetime: string | null;
-        readonly maxTokens: number | null;
-        readonly contextWindow: number;
-        readonly prices: Readonly<Record<string, unknown>> | null;
-        readonly issue: string | null;
-      }[];
-      readonly roles: {
-        readonly conversation: string | null;
-        readonly task: string | null;
+        readonly effort?: string;
       };
-      readonly effective: {
-        readonly conversation:
-          | {
-              readonly kind: 'none';
-            }
-          | {
-              readonly kind: 'invalid';
-              readonly issue: string;
-            }
-          | {
-              readonly kind: 'set';
-              readonly from: 'stored' | 'bootstrap' | 'fallback';
-              readonly profileID: string | null;
-              readonly model: string;
-              readonly contextWindow: number;
-              readonly isPriced: boolean;
-              readonly issue: string | null;
-            };
-        readonly task:
-          | {
-              readonly kind: 'none';
-            }
-          | {
-              readonly kind: 'invalid';
-              readonly issue: string;
-            }
-          | {
-              readonly kind: 'set';
-              readonly from: 'stored' | 'bootstrap' | 'fallback';
-              readonly profileID: string | null;
-              readonly model: string;
-              readonly contextWindow: number;
-              readonly isPriced: boolean;
-              readonly issue: string | null;
-            };
-      };
-      readonly issues: readonly {
-        readonly key: string;
-        readonly message: string;
-      }[];
-      readonly changes: readonly {
-        readonly version: number;
-
-        // meaning: time
-        readonly atMs: number;
-        readonly actorID: string;
-        readonly keys: readonly string[];
-      }[];
-      readonly signIn: {
-        readonly state: 'signed-out' | 'signed-in' | 'ended';
-        readonly account: string | null;
-        readonly isStarting: boolean;
-        readonly waiting: {
-          readonly address: string;
-          readonly code: string;
-          readonly expiresAtMs: number;
-        } | null;
-        readonly problem: string | null;
+      readonly task?: {
+        readonly provider: string;
+        readonly model: string;
+        readonly effort?: string;
       } | null;
     };
+    readonly output: null;
+    readonly refusal:
+      | {
+          readonly kind: 'no-provider';
+          readonly provider: string;
+        }
+      | {
+          readonly kind: 'no-model';
+          readonly name: string;
+          readonly model: string;
+        }
+      | {
+          readonly kind: 'no-effort';
+          readonly model: string;
+          readonly effort: string;
+          readonly efforts: readonly string[];
+        };
+  };
+
+  // Connects a model provider, with a pasted key or by starting a sign-in. models.read then shows how it stands.
+  // effects: models.connect
+  readonly 'models.connect': {
+    readonly input: {
+      readonly provider: string;
+      readonly key?: string;
+    };
+    readonly output: null;
+    readonly refusal:
+      | {
+          readonly kind: 'no-provider';
+          readonly provider: string;
+        }
+      | {
+          readonly kind: 'needs-key';
+          readonly name: string;
+          readonly asks: string;
+        }
+      | {
+          readonly kind: 'takes-no-key';
+          readonly name: string;
+        };
+  };
+
+  // Disconnects a model provider. Whatever runs on it waits until it is connected again or another model is chosen.
+  // effects: models.disconnect
+  readonly 'models.disconnect': {
+    readonly input: {
+      readonly provider: string;
+    };
+    readonly output: boolean;
     readonly refusal: never;
   };
 
-  // Removes a model profile that no role runs on.
-  // effects: models.remove-profile
-  readonly 'models.remove-profile': {
+  // Reads the model providers and whether each is connected, and what the conversation and tasks run on.
+  // effects: models.read
+  readonly 'models.read': {
     readonly input: {
-      readonly profileID: string;
-      readonly base?: number;
+      readonly modelsOf?: string;
     };
     readonly output: {
-      readonly kind: 'applied';
-      readonly version: number;
+      readonly providers: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly state: 'connected' | 'not-connected' | 'ended';
+        readonly connect: 'paste' | 'code' | 'none';
+        readonly asks: string | null;
+        readonly account: string | null;
+        readonly signIn: {
+          readonly isStarting: boolean;
+          readonly waiting: {
+            readonly address: string;
+            readonly code: string;
+            readonly expiresAtMs: number;
+          } | null;
+          readonly problem: string | null;
+        } | null;
+      }[];
+      readonly conversation: {
+        readonly provider: string | null;
+        readonly model: string | null;
+        readonly effort: string | null;
+        readonly isChosen: boolean;
+        readonly waitsFor: string | null;
+      };
+      readonly task: {
+        readonly provider: string | null;
+        readonly model: string | null;
+        readonly effort: string | null;
+        readonly isChosen: boolean;
+        readonly waitsFor: string | null;
+      };
+      readonly models: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly contextWindow: number;
+        readonly efforts: readonly string[];
+        readonly prices: {
+          readonly input: number;
+          readonly output: number;
+        } | null;
+      }[];
+      readonly issues: readonly string[];
     };
-    readonly refusal:
-      | {
-          readonly kind: 'not-found';
-        }
-      | {
-          readonly kind: 'in-use';
-          readonly roles: readonly ('conversation' | 'task')[];
-        }
-      | {
-          readonly kind: 'stale';
-          readonly current: number;
-        };
-  };
-
-  // Adds or replaces a model profile on the deployment's model binding.
-  // effects: models.set-profile
-  readonly 'models.set-profile': {
-    readonly input: {
-      readonly profileID: string;
-      readonly model: string;
-      readonly effort: string;
-      readonly cacheLifetime?: string;
-      readonly maxTokens?: number;
-      readonly contextWindow: number;
-      readonly prices: Readonly<Record<string, unknown>> | null;
-      readonly api?: string;
-      readonly baseURL?: string;
-      readonly credential?: string;
-      readonly base?: number;
-    };
-    readonly output: {
-      readonly kind: 'applied' | 'unchanged';
-      readonly version: number;
-    };
-    readonly refusal:
-      | {
-          readonly kind: 'no-binding';
-        }
-      | {
-          readonly kind: 'other-route';
-          readonly field: 'api' | 'baseURL' | 'credential';
-        }
-      | {
-          readonly kind: 'invalid';
-          readonly issue: string;
-        }
-      | {
-          readonly kind: 'stale';
-          readonly current: number;
-        };
-  };
-
-  // Chooses the model profile the conversation and tasks run on.
-  // effects: models.set-roles
-  readonly 'models.set-roles': {
-    readonly input: {
-      readonly conversation?: string | null;
-      readonly task?: string | null;
-      readonly base?: number;
-    };
-    readonly output: {
-      readonly kind: 'applied' | 'unchanged';
-      readonly version: number;
-    };
-    readonly refusal:
-      | {
-          readonly kind: 'not-defined';
-          readonly profileID: string;
-        }
-      | {
-          readonly kind: 'invalid';
-          readonly issue: string;
-        }
-      | {
-          readonly kind: 'stale';
-          readonly current: number;
-        };
-  };
-
-  // Starts a sign-in to the model plan, such as a ChatGPT plan. models.read then shows the address and the code to enter there.
-  // effects: models.sign-in
-  readonly 'models.sign-in': {
-    readonly input: Readonly<Record<string, never>>;
-    readonly output: null;
-    readonly refusal: {
-      readonly code: 'no-plan';
-    };
+    readonly refusal: never;
   };
 
   // Edits a note as a new version, and keeps every older version, which the owner can read. Use it to correct, extend or retitle a note you read. Pass the version you read, so an edit never overwrites a version you have not seen: an edit from an older version comes back stale with the current version, and changes nothing. A retired note cannot be edited.

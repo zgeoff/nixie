@@ -1,81 +1,72 @@
-import { done, field } from '@heynixie/kernel';
+import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
-import type { SecretHandle } from '@heynixie/secrets';
 import { z } from 'zod';
 import { READS_MODELS } from '../constants.ts';
+import { readConnection } from '../providers/read-connection.ts';
+import { readChoice, readRoleModel } from '../roles/read-role-model.ts';
+import type { RoleModelDeps } from '../roles/read-role-model.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import { readSignIn, signInOutput } from '../sign-in/read-sign-in.ts';
-import { readModelsState } from '../state/read-models-state.ts';
-import type { EffectiveProfile, ModelsOptions, ModelsScope, RouteProfile } from '../types.ts';
+import type { ModelRole, ModelsScope } from '../types.ts';
 
-const setEffectiveOutput = z.object({
-  kind: z.literal('set'),
-  from: z.enum(['stored', 'bootstrap', 'fallback']),
-  profileID: z.string().nullable(),
-  model: z.string(),
-  contextWindow: z.int(),
-  isPriced: z.boolean(),
-  issue: z.string().nullable(),
-});
+const providerOutput = z.object({
+  id: z.string(),
+  name: z.string(),
 
-const invalidEffectiveOutput = z.object({ kind: z.literal('invalid'), issue: z.string() });
+  // ended: the provider takes it no more, so whatever runs on it waits until the user connects it again.
+  state: z.enum(['connected', 'not-connected', 'ended']),
 
-const effectiveOutput = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('none') }),
-  invalidEffectiveOutput,
-  setEffectiveOutput,
-]);
-
-const bindingOutput = z.object({ api: z.string(), baseURL: z.string(), credential: z.string() });
-const pricesOutput = z.record(z.string(), z.json()).nullable();
-
-const profileOutput = z.object({
-  profileID: z.string(),
-  model: z.string(),
-  effort: z.string(),
-  cacheLifetime: z.string().nullable(),
-  maxTokens: z.int().nullable(),
-  contextWindow: z.int(),
-  prices: pricesOutput,
-  issue: z.string().nullable(),
-});
-
-const rolesOutput = z.object({ conversation: z.string().nullable(), task: z.string().nullable() });
-const issueOutput = z.object({ key: z.string(), message: z.string() });
-const keysOutput = z.array(z.string());
-
-const changeOutput = z.object({
-  version: z.int(),
-  atMs: field.time(),
-  actorID: z.string(),
-  keys: keysOutput,
-});
-
-const readModelsOutput = z.object({
-  version: z.int(),
-  binding: bindingOutput.nullable(),
-  profiles: z.array(profileOutput),
-  roles: rolesOutput,
-  effective: z.object({ conversation: effectiveOutput, task: effectiveOutput }),
-  issues: z.array(issueOutput),
-  changes: z.array(changeOutput),
-
-  // null when this nixie has no plan to sign in to.
+  // How the user connects it. paste: asks says what to paste. none: there is nothing to do.
+  connect: z.enum(['paste', 'code', 'none']),
+  asks: z.string().nullable(),
+  account: z.string().nullable(),
   signIn: signInOutput.nullable(),
 });
 
-type ReadModelsOutput = z.infer<typeof readModelsOutput>;
+const roleOutput = z.object({
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  effort: z.string().nullable(),
 
-// Everything the owner's model settings page shows. It holds no key and no key path: the binding
-// names its route only.
-export function buildReadModels<Profile extends RouteProfile, Prices>(
-  options: ModelsOptions<Profile, Prices>,
-  logins: SecretHandle | null,
-): Operation<ModelsScope, Record<string, never>, ReadModelsOutput> {
+  // false: nobody chose for this role, so it runs on the conversation's or the deployment's.
+  isChosen: z.boolean(),
+
+  // Why nothing can go out for this role, in words for the user. null while it runs.
+  waitsFor: z.string().nullable(),
+});
+
+const efforts = z.array(z.string());
+
+const offeredOutput = z.object({
+  id: z.string(),
+  name: z.string(),
+  contextWindow: z.int(),
+  efforts,
+  prices: z.object({ input: z.number(), output: z.number() }).nullable(),
+});
+
+const readModelsInput = z.strictObject({
+  modelsOf: z.string().optional().describe("Also lists this provider's models."),
+});
+
+const readModelsOutput = z.object({
+  providers: z.array(providerOutput),
+  conversation: roleOutput,
+  task: roleOutput,
+  models: z.array(offeredOutput),
+
+  // Stored choices that can't be read any more, so nixie ignores them.
+  issues: z.array(z.string()),
+});
+
+// Everything the model settings page shows. It holds no key, and nothing that came from one.
+export function buildReadModels<Profile>(
+  deps: RoleModelDeps<Profile>,
+): Operation<ModelsScope, z.infer<typeof readModelsInput>, z.infer<typeof readModelsOutput>> {
   return {
     description:
-      'Reads the model profiles, the profile each role runs on, their prices, and the sign-in to the model plan.',
-    input: z.strictObject({}),
+      'Reads the model providers and whether each is connected, and what the conversation and tasks run on.',
+    input: readModelsInput,
     output: readModelsOutput,
     impact: () => READS_MODELS,
     describe: () => ({
@@ -84,67 +75,53 @@ export function buildReadModels<Profile extends RouteProfile, Prices>(
       approvingChangesNothing: true,
     }),
     sources: () => [],
-    apply: async (tx) => {
-      const state = await readModelsState(tx, options);
-      const changes = await modelsSettings.audit(tx);
+    apply: async (tx, input) => {
+      const stored = await modelsSettings.read(tx);
 
-      const route = options.bootstrap?.profile ?? null;
+      const readRole = async (role: ModelRole) => {
+        const picked = await readChoice(tx, deps.first, role);
+        const model = await readRoleModel(tx, deps, role);
+
+        return {
+          provider: picked.choice?.provider ?? null,
+          model: picked.choice?.model ?? null,
+          effort: picked.choice?.effort ?? null,
+          isChosen: stored.values[role] !== null,
+          waitsFor: model.kind === 'waiting' ? model.reason : null,
+        };
+      };
+
+      const providers = [];
+
+      for (const provider of deps.providers) {
+        const connection = await readConnection(tx, deps.keyrings[provider.id]);
+
+        providers.push({
+          id: provider.id,
+          name: provider.name,
+          state: connection.state,
+          connect: provider.connect.kind,
+          asks: provider.connect.kind === 'paste' ? provider.connect.asks : null,
+          account: connection.account,
+          signIn: provider.connect.kind === 'code' ? await readSignIn(tx, provider.id) : null,
+        });
+      }
+
+      const listed = deps.providers.find((provider) => provider.id === input.modelsOf);
 
       return done({
-        version: state.version,
-        binding:
-          route === null
-            ? null
-            : { api: route.api, baseURL: route.baseURL, credential: route.credential.kind },
-        profiles: Object.entries(state.values.profiles).map(([profileID, stored]) => {
-          const read = state.profiles.get(profileID);
-
-          return {
-            profileID,
-            model: stored.model,
-            effort: stored.effort,
-            cacheLifetime: stored.cacheLifetime,
-            maxTokens: stored.maxTokens,
-            contextWindow: stored.contextWindow,
-            prices: stored.prices,
-            issue: read?.kind === 'invalid' ? read.issue : null,
-          };
-        }),
-        roles: {
-          conversation: state.values.roles.conversation,
-          task: state.values.roles.task,
-        },
-        effective: {
-          conversation: toEffectiveSummary(state.effective('conversation')),
-          task: toEffectiveSummary(state.effective('task')),
-        },
-        issues: [...state.issues],
-        signIn: logins === null ? null : await readSignIn(tx, logins),
-        changes: changes.map((line) => ({
-          version: line.version,
-          atMs: line.atMs,
-          actorID: line.actorID,
-          keys: [...line.keys],
+        providers,
+        conversation: await readRole('conversation'),
+        task: await readRole('task'),
+        models: (listed?.models ?? []).map((model) => ({
+          id: model.id,
+          name: model.name,
+          contextWindow: model.contextWindow,
+          efforts: [...model.efforts],
+          prices: model.prices,
         })),
+        issues: stored.issues.map((issue) => issue.message),
       });
     },
-  };
-}
-
-function toEffectiveSummary<Profile extends RouteProfile, Prices>(
-  effective: EffectiveProfile<Profile, Prices>,
-): z.infer<typeof effectiveOutput> {
-  if (effective.kind !== 'set') {
-    return effective;
-  }
-
-  return {
-    kind: 'set',
-    from: effective.from,
-    profileID: effective.profileID,
-    model: effective.profile.model,
-    contextWindow: effective.contextWindow,
-    isPriced: effective.prices !== null,
-    issue: effective.issue,
   };
 }

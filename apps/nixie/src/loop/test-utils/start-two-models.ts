@@ -4,12 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CopyLimits, SendOut } from '@heynixie/agent';
 import { createStoreStorage, files } from '@heynixie/files';
-import { defineFeature, startHost } from '@heynixie/kernel';
-import { CREDENTIAL_STAND_IN, chatGPTPlan, inProcessHarness } from '@heynixie/model-provider';
-import type { ProviderProfile } from '@heynixie/model-provider';
+import { startHost } from '@heynixie/kernel';
+import {
+  anthropicKey,
+  chatgptPlan,
+  claudePlan,
+  inProcessHarness,
+  openRouter,
+  openaiKey,
+} from '@heynixie/model-provider';
 import { buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
-import { secret, secrets, withKeys } from '@heynixie/secrets';
+import { secrets, withKeys } from '@heynixie/secrets';
 import type { Network } from '@heynixie/secrets';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
@@ -22,35 +28,21 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface TwoModelsOptions {
-  // What each provider answers, in order.
+  // What each provider answers, in order. claude stands for every address but OpenAI's plan.
   readonly claude: readonly ScriptedAnswer[];
   readonly chatgpt: readonly ScriptedAnswer[];
 
   // What the plan's sign-in service answers a renewal.
   readonly renewal: () => { readonly status: number; readonly body: object };
   readonly copies?: CopyLimits;
+
+  // The key that the deployment's settings hold for the Anthropic API. Left out, the test's user pastes
+  // one.
+  readonly readKey?: () => Promise<string>;
 }
 
-const CLAUDE: ProviderProfile = {
-  api: 'anthropic-messages',
-  model: 'claude-haiku-5-5',
-  baseURL: 'https://claude.test',
-  credential: { kind: 'api_key' },
-  effort: 'medium',
-  cacheLifetime: 'short',
-};
-
-const CHATGPT: ProviderProfile = {
-  api: 'openai-responses',
-  model: 'gpt-6.2-sol',
-  baseURL: 'https://chatgpt.com/backend-api',
-  credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
-  effort: 'medium',
-  cacheLifetime: 'short',
-};
-
-// The standard distribution with the conversation on one provider's API key and tasks on another
-// provider's plan. One feature holds both credentials, and the harness gets a way out, never a key.
+// The standard distribution with the five providers, the conversation on one's API key and tasks on another's
+// plan. The harness gets a way out, never a key, and every address is the real one, answered here.
 export async function startTwoModels(options: TwoModelsOptions) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-models-'));
 
@@ -97,7 +89,7 @@ export async function startTwoModels(options: TwoModelsOptions) {
       return Response.json(answer.body, { status: answer.status });
     }
 
-    return origin === 'https://claude.test' ? claude.send(url, init) : chatgpt.send(url, init);
+    return origin === 'https://chatgpt.com' ? chatgpt.send(url, init) : claude.send(url, init);
   };
 
   const network: Network = {
@@ -107,7 +99,6 @@ export async function startTwoModels(options: TwoModelsOptions) {
 
   const vault = secrets({ send: network.fetch });
   const web = withKeys(network, vault.keys);
-  const holder = buildHolder();
   const deps = { clock: systemClock, ids: systemIDs };
 
   const installation = await openNixieInstallation(
@@ -123,25 +114,21 @@ export async function startTwoModels(options: TwoModelsOptions) {
     ...deps,
     ...(options.copies === undefined ? {} : { copies: options.copies }),
     model: {
-      bootstrap: { profile: CLAUDE, contextWindow: 200_000 },
-
-      plan: { ...chatGPTPlan(network.fetch), fetch: web.fetch },
-
-      // models.set-profile keeps every profile on one provider today, so the name stands for each.
-      makeProvider: (profile, send) => inProcessHarness(pickProfile(profile), send),
-      sendFor: async (wired, profile) => {
-        if (pickProfile(profile) === CHATGPT) {
-          return nixie.built.modelChoice.readPlanSend(wired);
-        }
-
-        const listed = await holder.claude.list({ wired });
-
-        const ref = listed.kept[0]?.ref;
-
-        return ref === undefined
-          ? null
-          : (url, init) => web.fetch(url, { ...init, key: holder.claude.key(ref) });
-      },
+      providers: [claudePlan(), chatgptPlan(), openRouter(), anthropicKey(), openaiKey()],
+      fetch: web.fetch,
+      makeProvider: inProcessHarness,
+      ...(options.readKey === undefined
+        ? {}
+        : {
+            first: {
+              choice: {
+                provider: 'anthropic-key',
+                model: 'claude-haiku-5-5',
+                effort: 'medium',
+              },
+              readKey: options.readKey,
+            },
+          }),
     },
   });
 
@@ -155,7 +142,6 @@ export async function startTwoModels(options: TwoModelsOptions) {
   const started = await startHost(installation, {
     ...nixie.setUp,
     services: [...nixie.setUp.services, vault, keeping],
-    features: [...nixie.setUp.features, holder.feature],
     capabilities: {
       rows: [...nixie.capabilities.rows, ...Object.keys(keeping.owner.operations)],
     },
@@ -168,43 +154,42 @@ export async function startTwoModels(options: TwoModelsOptions) {
     await started.host.stop();
   });
 
-  await started.host.writePorts(async (wired) => {
-    await holder.claude.put({ wired }, { value: 'claude-key-leek', label: 'Claude' });
-  });
-
   const you = started.host.capability(nixie.actors.owner, [
     'conversation.post',
     'conversation.read',
     'conversation.forget',
     'agent.transcript',
+    'kernel.activity',
+    'models.choose',
+    'models.connect',
+    'models.disconnect',
     'models.read',
-    'models.set-profile',
-    'models.set-roles',
-    'models.sign-in',
     'tasks.start',
   ]);
 
-  await you.act('models.set-profile', {
-    profileID: 'plan',
-    model: CHATGPT.model,
-    effort: 'medium',
-    contextWindow: 200_000,
-    prices: null,
-  });
+  if (options.readKey === undefined) {
+    await you.act('models.connect', { provider: 'anthropic-key', key: 'claude-key-leek' });
 
-  await you.act('models.set-roles', { task: 'plan' });
+    await you.act('models.choose', {
+      conversation: { provider: 'anthropic-key', model: 'claude-haiku-5-5' },
+    });
+  }
+
+  await you.act('models.choose', { task: { provider: 'chatgpt-plan', model: 'gpt-6.2-sol' } });
 
   // Presses the button, as the page does, and waits until it shows who signed in.
   const signIn = async (refreshToken: string) => {
     openAI.refreshToken = refreshToken;
 
-    await you.act('models.sign-in', {});
+    await you.act('models.connect', { provider: 'chatgpt-plan' });
 
     await waitFor(async () => {
       const read = await you.act('models.read', {});
 
       invariant(
-        read.kind === 'done' && read.value.signIn?.state === 'signed-in',
+        read.kind === 'done' &&
+          read.value.providers.find((provider) => provider.id === 'chatgpt-plan')?.state ===
+            'connected',
         'the page shows the sign-in',
       );
     });
@@ -259,32 +244,4 @@ function buildTokens(refreshToken: string) {
     id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`,
     refresh_token: refreshToken,
   };
-}
-
-// Holds the API key, which no page asks for yet.
-function buildHolder() {
-  const kit = defineFeature<object>()({
-    name: 'holder',
-    subjects: {},
-    migrations: [],
-    uses: {
-      claude: secret({
-        type: 'claude',
-        sites: {
-          origins: ['https://claude.test'],
-          methods: ['POST'],
-          placement: { kind: 'stand-in', header: 'x-api-key', standIn: CREDENTIAL_STAND_IN },
-        },
-      }),
-    },
-  });
-
-  return {
-    claude: kit.uses.claude,
-    feature: kit.feature({ operations: {} }),
-  };
-}
-
-function pickProfile(profile: ProviderProfile): ProviderProfile {
-  return profile.model === CHATGPT.model ? CHATGPT : CLAUDE;
 }

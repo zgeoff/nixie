@@ -15,6 +15,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildModelGuest } from '../release/build-model-guest.ts';
+import { buildDeploymentModel } from '../start/build-deployment-model.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -88,7 +89,7 @@ async function setupTest(answers: readonly ScriptedAnswer[]) {
         throw error;
       },
       model: {
-        bootstrap: {
+        ...buildDeploymentModel({
           profile: {
             api: 'anthropic-messages',
             model: 'claude-haiku-5-5',
@@ -98,7 +99,7 @@ async function setupTest(answers: readonly ScriptedAnswer[]) {
             cacheLifetime: 'short',
           },
           contextWindow: 200_000,
-        },
+        }),
         makeProvider,
       },
     },

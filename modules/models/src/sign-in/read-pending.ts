@@ -15,11 +15,15 @@ export type Pending =
   | (PendingBase &
       z.infer<typeof startedPayload> & { readonly state: 'waiting'; readonly everyMs: number });
 
-// The sign-in under way, one whose time ran out too, or null.
-export async function readPending(tx: ReadTx<ModelsScope>): Promise<Pending | null> {
+// The provider's sign-in under way, one whose time ran out too, or null.
+export async function readPending(
+  tx: ReadTx<ModelsScope>,
+  provider: string,
+): Promise<Pending | null> {
   const row = await tx.db
     .selectFrom('models_sign_in')
     .selectAll()
+    .where('provider', '=', provider)
     .where('state', '<>', 'failed')
     .executeTakeFirst();
 

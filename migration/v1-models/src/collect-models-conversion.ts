@@ -1,12 +1,12 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import type { ModelsConversion, ProfileChange } from './types.ts';
+import type { ModelsConversion, ProfileChoice } from './types.ts';
 
 const PHASE_ONE_GAP = 'v2 has no per-task model choice yet';
 
 // What of v1's models section v2 can hold, as models operations, and what it can't, each named by
-// its v1 key and never by its value. No credential reference is read: every v2 profile runs on the
-// deployment's own model binding.
+// its v1 key and never by its value. No credential reference is read: the user connects each provider in
+// the app.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
@@ -19,11 +19,11 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
   }
 
   const unrepresentable: ConversionItem[] = [];
-  const profiles: ProfileChange[] = [];
+  const profiles: ProfileChoice[] = [];
   const v1Profiles = isRecord(models['profiles']) ? models['profiles'] : {};
 
   for (const [profileID, profile] of Object.entries(v1Profiles)) {
-    const change = pickProfileChange(profileID, profile);
+    const change = pickProfileChoice(profileID, profile);
 
     if ('detail' in change) {
       unrepresentable.push(change);
@@ -63,16 +63,20 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
 
 const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh']);
 
-// One v1 profile as the input of models.set-profile, or why v2 can't hold it.
-function pickProfileChange(profileID: string, profile: unknown): ProfileChange | ConversionItem {
+const DROPPED = ['images', 'tool_search', 'cache_ttl', 'provider_pin'];
+
+// One v1 profile as a choice of models.choose, or why v2 can't hold it.
+function pickProfileChoice(profileID: string, profile: unknown): ProfileChoice | ConversionItem {
   const what = `models.profiles.${profileID}`;
 
   if (!isRecord(profile)) {
     return { what, detail: 'the profile is not a map of settings' };
   }
 
-  if (profile['provider_pin'] !== undefined) {
-    return { what, detail: 'v2 has no provider pin, which routes requests through one provider' };
+  const provider = pickProvider(profile);
+
+  if (provider === null) {
+    return { what, detail: "v2 knows no provider at this profile's base_url" };
   }
 
   const effort = profile['effort'];
@@ -84,35 +88,29 @@ function pickProfileChange(profileID: string, profile: unknown): ProfileChange |
     };
   }
 
-  const dropped = ['images', 'tool_search'].filter((key) => profile[key] !== undefined);
-  const cacheLifetime = profile['cache_ttl'] === '1h' ? 'long' : 'short';
-
   return {
     profileID,
-    input: {
-      profileID,
-      model: profile['model'],
-      effort,
-      cacheLifetime,
-      contextWindow: profile['context_window'],
-      prices: isRecord(profile['prices']) ? profile['prices'] : null,
-      api: profile['api'],
-      baseURL: profile['base_url'],
-      credential: pickCredentialKind(profile),
-    },
-    dropped,
-    isUnpriced: !isRecord(profile['prices']),
+    choice: { provider, model: profile['model'], effort },
+    dropped: DROPPED.filter((key) => profile[key] !== undefined),
   };
 }
 
-// A plan login is the plan of the profile's API; anything else is an API key. The account a ChatGPT
-// plan signs in with comes from the deployment's binding.
-function pickCredentialKind(profile: Readonly<Record<string, unknown>>): string {
-  if (profile['plan_login'] !== true) {
-    return 'api_key';
+const PROVIDERS: ReadonlyMap<string, string> = new Map([
+  ['api.anthropic.com', 'anthropic-key'],
+  ['api.openai.com', 'openai-key'],
+  ['openrouter.ai', 'openrouter'],
+]);
+
+// The provider a v1 profile ran on, by its address and whether it signed in to a plan.
+function pickProvider(profile: Readonly<Record<string, unknown>>): string | null {
+  const baseURL = profile['base_url'];
+  const host = typeof baseURL === 'string' ? (URL.parse(baseURL)?.hostname ?? null) : null;
+
+  if (profile['plan_login'] === true) {
+    return profile['api'] === 'anthropic-messages' ? 'claude-plan' : 'chatgpt-plan';
   }
 
-  return profile['api'] === 'anthropic-messages' ? 'claude_plan' : 'chatgpt_plan';
+  return PROVIDERS.get(host ?? '') ?? null;
 }
 
 function pickRoleName(value: unknown): string | null {

@@ -5,12 +5,14 @@ import type { Provider } from '@earendil-works/pi-ai/models';
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { openaiCodexProvider } from '@earendil-works/pi-ai/providers/openai-codex';
+import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { match } from 'ts-pattern';
 import { CREDENTIAL_STAND_IN } from '../constants.ts';
 import type { ProviderProfile, SendRequest } from '../types.ts';
 import { buildPlanToken } from './build-plan-token.ts';
 import type { PlanLogin } from './build-plan-token.ts';
 import { defineAnthropicModel } from './define-anthropic-model.ts';
+import { toOpenRouterRequest } from './to-openrouter-request.ts';
 import { toPlanRequest } from './to-plan-request.ts';
 
 // The package reads a plan token through a login module that it imports by a path it builds at run
@@ -50,6 +52,17 @@ export function createRoute(profile: ProviderProfile, send: SendRequest): Promis
           defineModel: defineAnthropicModel,
           send,
           apiKey: `sk-ant-oat-${CREDENTIAL_STAND_IN}`,
+        }),
+      )
+      .with(['anthropic-messages', { kind: 'openrouter_key' }], ([, credential]) =>
+        Promise.resolve({
+          provider: openrouterProvider(),
+          defineModel: (listed, baseURL) => ({
+            ...defineAnthropicModel(listed, baseURL),
+            api: 'anthropic-messages',
+          }),
+          send: (url, init) => send(url, toOpenRouterRequest(init, credential.endpoint)),
+          apiKey: CREDENTIAL_STAND_IN,
         }),
       )
       .with(['openai-responses', { kind: 'api_key' }], () =>

@@ -27,6 +27,9 @@ export type ProviderAPI = 'anthropic-messages' | 'openai-responses';
 export type ProviderCredential =
   | { readonly kind: 'api_key' }
   | { readonly kind: 'claude_plan' }
+
+  // endpoint: the one host behind OpenRouter that may answer, with no other to fall back on.
+  | { readonly kind: 'openrouter_key'; readonly endpoint?: string }
   | { readonly kind: 'chatgpt_plan'; readonly accountID: string; readonly planType: string };
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh';
@@ -59,6 +62,19 @@ export interface PriceRates {
 // prompt passes overTokens.
 export interface ModelPrices extends PriceRates {
   readonly longPrompt?: PriceRates & { readonly overTokens: number };
+}
+
+// A model that a provider offers, as models.json holds it.
+export interface ListedModel {
+  readonly id: string;
+  readonly name: string;
+  readonly contextWindow: number;
+
+  // Those it takes, the usual one first.
+  readonly efforts: readonly Effort[];
+
+  // null: the provider gives no fixed price, so nothing on it is priced.
+  readonly rates: ModelPrices | null;
 }
 
 export type { MemoryKillRead } from '@heynixie/sandbox';

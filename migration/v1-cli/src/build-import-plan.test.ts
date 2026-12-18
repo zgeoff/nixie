@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { collectNixieOperationEffects, startNixieHost, systemIDs } from '@heynixie/nixie';
+import {
+  buildDeploymentModel,
+  collectNixieOperationEffects,
+  startNixieHost,
+  systemIDs,
+} from '@heynixie/nixie';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -32,7 +37,7 @@ async function setupTest() {
   const scripted = buildScriptedProvider();
 
   const model: NixieModel = {
-    bootstrap: {
+    ...buildDeploymentModel({
       profile: {
         api: 'anthropic-messages',
         model: 'orchard-large',
@@ -42,7 +47,7 @@ async function setupTest() {
         cacheLifetime: 'short',
       },
       contextWindow: 200_000,
-    },
+    }),
     makeProvider: () => scripted.provider,
   };
 
@@ -99,21 +104,12 @@ async function setupTest() {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('reminders.set', { text, dueAtMs }),
-    setPrices: async () => {
-      const owner = nixie.host.capability(nixie.actors.owner, [
-        'models.set-profile',
-        'models.set-roles',
-      ]);
+    setPrices: () => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['models.choose']);
 
-      await owner.act('models.set-profile', {
-        profileID: 'quick',
-        model: 'orchard-small',
-        effort: 'low',
-        contextWindow: 50_000,
-        prices: { input: 1, output: 5, cached_input: 0.1, cache_write: 1.25, cache_write_1h: 2 },
+      return owner.act('models.choose', {
+        task: { provider: 'deployment', model: 'claude-haiku-5-5' },
       });
-
-      return owner.act('models.set-roles', { task: 'quick' });
     },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
@@ -1187,11 +1183,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'memory.forget',
     'memory.notices',
     'memory.undo',
+    'models.choose',
+    'models.connect',
+    'models.disconnect',
     'models.read',
-    'models.remove-profile',
-    'models.set-profile',
-    'models.set-roles',
-    'models.sign-in',
     'reminders.forget',
     'rules.change',
     'rules.history',

@@ -545,6 +545,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
     },
     "modules/notebook": {
       "name": "@heynixie/notebook",

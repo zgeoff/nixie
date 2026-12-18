@@ -73,19 +73,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(set.kind === 'done', `the limits change ended ${set.kind}`);
     },
     chooseTaskModel: async (model: string) => {
-      const profile = await readYou().act('models.set-profile', {
-        profileID: 'tasked',
-        model,
-        effort: 'low',
-        contextWindow: 100_000,
-        prices: null,
+      const chosen = await readYou().act('models.choose', {
+        task: { provider: 'deployment', model },
       });
 
-      invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
-
-      const roles = await readYou().act('models.set-roles', { task: 'tasked' });
-
-      invariant(roles.kind === 'done', `the role choice ended ${roles.kind}`);
+      invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);
     },
     post: (text: string) => readYou().act('conversation.post', { text }),
     scheduleInOneHour: async () => {
@@ -416,7 +408,7 @@ test("it sends a task's requests to the task role's profile, and the conversatio
     { text: 'Hello.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.chooseTaskModel('orchard-small');
+  await ctx.chooseTaskModel('claude-haiku-5-5');
   await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
   await ctx.post('Hello?');
 
@@ -428,7 +420,7 @@ test("it sends a task's requests to the task role's profile, and the conversatio
     ctx.readModelsBySender().toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
   ).toStrictEqual([
     ['conversation', 'orchard-large'],
-    ['task', 'orchard-small'],
+    ['task', 'claude-haiku-5-5'],
   ]);
 });
 
