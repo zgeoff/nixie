@@ -7,8 +7,7 @@ import type { ImportSummary } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { buildNixieFeatures } from '../start/build-nixie-features.ts';
-import { NIXIE_ACTOR_ROLES } from '../start/constants.ts';
+import { buildNixieHostPlan } from '../start/build-nixie-host-plan.ts';
 import { openNixieKeyRing } from '../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
@@ -40,20 +39,18 @@ async function setupTest() {
 
     invariant(opened.kind === 'opened', 'the store did not open');
 
-    const plan = {
-      store: opened.store,
-      keyRing: key.keyRing,
-      clock: systemClock,
-      ids: systemIDs,
-      features: buildNixieFeatures().features,
-      actors: NIXIE_ACTOR_ROLES,
-    };
+    const built = buildNixieHostPlan(
+      opened.store,
+      key.keyRing,
+      { zone: 'UTC' },
+      { clock: systemClock, ids: systemIDs },
+    );
 
-    const staged = await stageImport(plan, []);
+    const staged = await stageImport(built.plan, []);
 
     invariant(staged.kind === 'staged', `the import did not stage: ${JSON.stringify(staged)}`);
 
-    const activated = summary === null ? null : await activateImport(plan, summary);
+    const activated = summary === null ? null : await activateImport(built.plan, summary);
 
     await opened.store.close();
 
