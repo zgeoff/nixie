@@ -1,11 +1,11 @@
 // The heavy test preloads this into a child nixie, so the process dies inside the transaction that
-// records a turn's end, after every write and before the commit. It writes each event kind the
+// records the event kind the test names, after every write and before the commit. It writes each event kind the
 // transaction held to the mark file first, so the test can show what the kill rolled back.
 import { writeFileSync } from 'node:fs';
 import invariant from 'tiny-invariant';
 
 const markPath = process.env['NIXIE_KILL_MARK'] ?? '';
-const killedKind = 'loop.turn-ended';
+const killedKind = process.env['NIXIE_KILL_KIND'] ?? '';
 const held: string[] = [];
 let isArmed = false;
 const nativePostMessage: unknown = Reflect.get(Worker.prototype, 'postMessage');

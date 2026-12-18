@@ -44,6 +44,7 @@ function setupTest() {
   const childPath = join(import.meta.dir, 'run-call-child.ts');
   const requests: string[] = [];
   const arrived = Promise.withResolvers<undefined>();
+  const service = { isHeld: true };
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
@@ -55,7 +56,7 @@ function setupTest() {
     requests.push(new URL(request.url).pathname);
     arrived.resolve(undefined);
 
-    if (requests.length === 1) {
+    if (service.isHeld && requests.length === 1) {
       await new Promise<never>(() => {});
     }
 
@@ -71,11 +72,14 @@ function setupTest() {
   const markPath = join(folder, 'killed-commit.json');
   const preloadPath = join(import.meta.dir, 'kill-before-commit-preload.ts');
 
-  const spawnChild = (mode: string, preload: readonly string[] = []) => {
+  // With a kind, the child dies inside the commit that keeps the first event of that kind.
+  const spawnChild = (mode: string, killedKind: string | null = null) => {
+    const preload = killedKind === null ? [] : ['--preload', preloadPath];
+
     const child = Bun.spawn(['bun', ...preload, childPath, mode, dataPath, server.url.href], {
       stdout: 'pipe',
       stderr: 'inherit',
-      env: { ...Bun.env, NIXIE_KILL_MARK: markPath },
+      env: { ...Bun.env, NIXIE_KILL_MARK: markPath, NIXIE_KILL_KIND: killedKind ?? '' },
     });
 
     onTestFinished(() => {
@@ -98,6 +102,18 @@ function setupTest() {
       child.kill('SIGKILL');
 
       return child.exited;
+    },
+
+    // Starts nixie and posts a message whose turn calls the probe, which answers. The process dies
+    // after the action finished, inside the commit that would give the loop its result.
+    postThenKillBeforeResult: async () => {
+      service.isHeld = false;
+
+      const child = spawnChild('act', 'loop.call-ended');
+
+      await child.exited;
+
+      return child.signalCode;
     },
 
     // Starts nixie, starts a task, and kills the process once the task's final request reaches the
@@ -127,7 +143,7 @@ function setupTest() {
     // process dies inside the commit of the task's final reply and turn end. Returns the event kinds
     // that commit held, as the preload wrote them.
     startTaskThenKillInCommit: async () => {
-      const child = spawnChild('task-commit-act', ['--preload', preloadPath]);
+      const child = spawnChild('task-commit-act', 'loop.turn-ended');
 
       await child.exited;
 
@@ -194,6 +210,39 @@ test('it ends a tool use a kill cut off as unknown, runs it no more, and answers
         name: 'probe_wait',
         isError: true,
         text: 'This call was cut off before its result was recorded, so it may or may not have run. Check before you call it again.',
+      },
+    ],
+  });
+});
+
+test('it gives the model the real result of an action that finished just before a kill, and runs it no more', async () => {
+  const ctx = setupTest();
+
+  const signal = await ctx.postThenKillBeforeResult();
+  const restarted = await ctx.restart();
+
+  expect({
+    signal,
+    exitCode: restarted.exitCode,
+    requests: ctx.requests,
+    calls: restarted.state.entries.flatMap((entry) =>
+      entry.kind === 'call-ended' ? [entry.detail.outcome] : [],
+    ),
+    results: restarted.state.requests.flatMap((request) =>
+      request.messages.filter((message) => message.role === 'result'),
+    ),
+  }).toStrictEqual({
+    signal: 'SIGKILL',
+    exitCode: 0,
+    requests: ['/words/north'],
+    calls: ['done'],
+    results: [
+      {
+        role: 'result',
+        callID: 'call-1',
+        name: 'probe_wait',
+        isError: false,
+        text: '{"answer":"north is cold"}',
       },
     ],
   });
