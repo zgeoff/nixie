@@ -5,7 +5,6 @@ import type {
   ReadTx,
   Scope,
   SubjectRef,
-  WiredRead,
   WiredTx,
 } from '@heynixie/kernel';
 import type { z } from 'zod';
@@ -69,19 +68,6 @@ export interface Files {
 
   // Makes it a file, with everything else the transaction writes.
   readonly keep: (wired: WiredTx, staged: StagedFile, options: KeepOptions) => Promise<FileInfo>;
-
-  // Keeps a file that the same session uploaded, or returns null when it has none by that ID.
-  readonly keepUpload: (
-    tx: FileAsker & { readonly wired: WiredTx },
-    fileID: string,
-    options: KeepOptions,
-  ) => Promise<FileInfo | null>;
-
-  // What a file is, for a card or a result, or null when the asker may not open it.
-  readonly readInfo: (
-    tx: FileAsker & { readonly wired: WiredRead },
-    fileID: string,
-  ) => Promise<FileInfo | null>;
 
   // Outside a transaction, with the context of a prepare or an attempt.
   readonly readBytes: <S extends Scope>(

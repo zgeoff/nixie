@@ -68,7 +68,6 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
   };
 
   return {
-    name: definition.name,
     uses,
     operation: (operation) => operation,
     projection: (projection) => projection,

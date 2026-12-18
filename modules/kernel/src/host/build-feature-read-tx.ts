@@ -21,7 +21,6 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readPayload: (eventID) => openPayload(tx, scope, eventID),
     readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
-    readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
     readOpenQuestionCount: (cause) => {

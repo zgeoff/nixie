@@ -10,9 +10,9 @@ export async function readShownSources(
   const shown: ShownSource[] = [];
 
   for (const source of sources) {
-    const isForgotten = await tx.readIsErased(source);
+    const state = await tx.readSubjectState(source);
 
-    shown.push({ source: sourceField.parse(source), isForgotten });
+    shown.push({ source: sourceField.parse(source), isForgotten: state === 'erased' });
   }
 
   return shown;

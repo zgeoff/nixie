@@ -101,9 +101,9 @@ export async function startBarnHost(plan: BarnPlan) {
         impact: () => ({ ...inside, changesData: false }),
         describe: () => ({ sentence: 'Read a note', fields: [] }),
         apply: async (tx, input) => {
-          const isErased = await tx.readIsErased({ type: 'barn.note', id: input.note });
+          const state = await tx.readSubjectState({ type: 'barn.note', id: input.note });
 
-          return done(isErased);
+          return done(state === 'erased');
         },
       }),
     },

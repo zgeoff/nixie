@@ -4,7 +4,7 @@ import type { FileAsker, FileInfo, Files, KeepOptions, NewFile, StagedFile } fro
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.files.attach');
 
-export type FilesPorts = Pick<Files, 'readInfo' | 'readBytes' | 'readIssues'> & {
+export type FilesPorts = Pick<Files, 'readBytes' | 'readIssues'> & {
   readonly stage: (file: NewFile, asker: FileAsker | undefined) => Promise<StagedFile>;
   readonly keep: (
     wired: WiredTx,
@@ -12,12 +12,6 @@ export type FilesPorts = Pick<Files, 'readInfo' | 'readBytes' | 'readIssues'> & 
     staged: StagedFile,
     options: KeepOptions,
   ) => Promise<FileInfo>;
-  readonly keepUpload: (
-    tx: FileAsker & { readonly wired: WiredTx },
-    feature: string,
-    fileID: string,
-    options: KeepOptions,
-  ) => Promise<FileInfo | null>;
 };
 
 export interface Attachable {

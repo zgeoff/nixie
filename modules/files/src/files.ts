@@ -1,6 +1,6 @@
 import { createContentKey, sealBytes, unsealBytes } from '@heynixie/events';
 import { declined, defineFeature } from '@heynixie/kernel';
-import type { Feature, InvalidInput, Service, ServiceContext, SubjectRef } from '@heynixie/kernel';
+import type { Feature, InvalidInput, Service, ServiceContext } from '@heynixie/kernel';
 import { z } from 'zod';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
@@ -68,13 +68,6 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
 
 const CLEAN_UP_EVERY_MS = 10 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
-
-interface ClaimedUpload {
-  readonly feature: string;
-  readonly fileID: string;
-  readonly action: FileAsker['action'];
-  readonly copies: readonly SubjectRef[];
-}
 
 // The files service: it seals each file under a key of its own, notes it before its bytes are
 // stored, opens it only to whom it belongs, and removes what was forgotten or never kept.
@@ -214,18 +207,6 @@ export function files(options: FilesOptions): FilesService {
 
       return kept;
     }),
-    keepUpload: (from, feature, fileID, keepOptions) =>
-      keepUploaded(from.wired, {
-        feature,
-        fileID,
-        action: from.action,
-        copies: keepOptions.copies,
-      }),
-    readInfo: async (tx, fileID) => {
-      const kept = await readForAsker(tx.wired, fileID, tx);
-
-      return kept?.info ?? null;
-    },
     readBytes: async (context, fileID) => {
       const kept = await context.read((tx) => readForAsker(tx.wired, fileID, context));
 
@@ -254,20 +235,6 @@ export function files(options: FilesOptions): FilesService {
       return issues;
     },
   };
-
-  const keepUploaded = kit.port((tx, upload: ClaimedUpload) => {
-    const held = heldFiles.get(upload.fileID);
-
-    return held !== undefined && isOwnUpload(held, upload.action)
-      ? writeKept(tx, heldFiles, {
-          fileID: upload.fileID,
-          held,
-          feature: upload.feature,
-          copies: upload.copies,
-          threadIDs: collectThreads(upload.action.cause, options.threadType),
-        })
-      : Promise.resolve(null);
-  });
 
   return {
     key: FILES_SERVICE,

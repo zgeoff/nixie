@@ -38,12 +38,6 @@ export function fileStore(): Files & FileStoreUse {
 
       return use.ports.keep(wired, use.feature, staged, options);
     },
-    keepUpload: (tx, fileID, options) => {
-      const use = read();
-
-      return use.ports.keepUpload(tx, use.feature, fileID, options);
-    },
-    readInfo: (tx, fileID) => read().ports.readInfo(tx, fileID),
     readBytes: (context, fileID) => read().ports.readBytes(context, fileID),
     readIssues: (tx, schema, input) => read().ports.readIssues(tx, schema, input),
     [useKey]: {

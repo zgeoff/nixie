@@ -22,7 +22,7 @@ async function setupTest() {
         throw new Error('the bell is stuck');
       }
 
-      await tx.readIsErased({ type: `${name}.bell`, id: due.key });
+      await tx.readSubjectState({ type: `${name}.bell`, id: due.key });
 
       heard.push(`${name} ${due.key} ${JSON.stringify(due.payload)}`);
     };

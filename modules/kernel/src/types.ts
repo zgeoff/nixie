@@ -226,7 +226,6 @@ export interface ReadTx<S extends Scope> {
     eventIDs: readonly EventID[],
   ) => Promise<ReadonlyMap<EventID, PayloadOpened>>;
   readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
-  readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
 
   // Whether the log holds the subject, so an operation can refuse an ID that names nothing.
   readonly readSubjectState: (subject: SubjectRef) => Promise<SubjectState>;
@@ -548,8 +547,6 @@ export interface FeatureParts<S extends Scope, Ops> {
 export type NamedUses<S extends Scope> = Readonly<Record<string, ServiceUse<string, S>>>;
 
 export interface FeatureKit<S extends Scope, Uses = unknown> {
-  readonly name: S['name'];
-
   // Each service the definition names, ready to call once the feature runs in a host.
   readonly uses: Uses;
   readonly operation: <
