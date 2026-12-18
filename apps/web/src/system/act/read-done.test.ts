@@ -13,24 +13,6 @@ test.each<[string, ResultOf<'kernel.actors'>]>([
       value: [{ id: 'actor-1', role: 'assistant', label: 'nixie' }],
     },
   ],
-  [
-    'sending',
-    {
-      kind: 'sending',
-      actionID: 'a-1',
-      sendID: 's-1',
-      value: [{ id: 'actor-1', role: 'assistant', label: 'nixie' }],
-    },
-  ],
-  [
-    'sent',
-    {
-      kind: 'sent',
-      actionID: 'a-1',
-      value: [{ id: 'actor-1', role: 'assistant', label: 'nixie' }],
-      outcome: { kind: 'done', sent: null, confirmedBy: null },
-    },
-  ],
 ])('#pickActionEnding reads the value of an action that ended %s', (_kind, result) => {
   expect(pickActionEnding<'kernel.actors'>(result)).toStrictEqual({
     kind: 'ran',
@@ -79,4 +61,14 @@ test('#readDone throws the result of an action that did not run', () => {
   expect(() =>
     readDone('kernel.actors', { kind: 'unreachable', operation: 'kernel.actors' }),
   ).toThrow(ActionFailureError);
+});
+
+test.each([
+  ['sending', { kind: 'sending', actionID: 'a-1', sendID: 's-1' }],
+  [
+    'sent',
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'failed', reason: 'the service said no' } },
+  ],
+] as const)('#pickActionEnding reads an action that ended %s as unfinished', (_kind, result) => {
+  expect(pickActionEnding<'kernel.actors'>(result)).toStrictEqual({ kind: 'unfinished', result });
 });

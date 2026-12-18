@@ -160,6 +160,11 @@ const NOTICE_SENDER = 'notices';
 export function buildNixieAssistant(options: NixieAssistantOptions) {
   let binding: AssistantBinding | null = null;
   const capability = makeBoundCapability(() => binding?.capability ?? null);
+
+  const taskOnly = makeBoundCapability(
+    () => binding?.capabilityFor(TASK_ONLY_OPERATIONS, []) ?? null,
+  );
+
   const inbox = conversation({ threadOnlySenders: [NOTICE_SENDER] });
   const ownerName = options.ownerName ?? DEFAULT_OWNER_NAME;
   const instructing = instructions();
@@ -307,7 +312,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     // A task's call names the conversation in its cause only when the conversation started it, so
     // the task's own thread, or its starter once the task ends, is asked first.
     resolvers: [tasked.resolveNoticeThread, inbox.resolveNoticeThread],
-    capability,
+    capabilities: [capability, taskOnly],
     surface: surfaceOptions,
     ownerName: options.ownerName,
   });

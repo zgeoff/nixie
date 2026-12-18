@@ -17,6 +17,17 @@ import { callerGraceMs } from '../constants.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
+// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
+interface SendEnd {
+  readonly touched: TouchedSubjects;
+  readonly answer: {
+    readonly installed: InstalledOperation;
+    readonly applied: Applied<unknown, unknown>;
+  } | null;
+}
+
+const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
+
 // Ends a send in ktx: the feature's record, the outcome event, the action's result and its late
 // notice. The caller checks the send has not ended.
 export async function writeSendOutcome(
@@ -35,8 +46,7 @@ export async function writeSendOutcome(
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
-
-  let ended: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
+  let ended = NOTHING_RECORDED;
 
   if (installed !== undefined && send !== undefined) {
     const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
@@ -74,31 +84,62 @@ export async function writeSendOutcome(
     payload: ended.answer === null ? pickOutcomePayload(kept) : {},
   });
 
-  await writeSendResult(ktx, deps, row, kept, ended);
+  await writeEndedResult(ktx, deps, row, { outcome: kept, ...ended });
 }
 
-// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
-interface SendEnd {
-  readonly touched: TouchedSubjects;
-  readonly answer: {
-    readonly installed: InstalledOperation;
-    readonly applied: Applied<unknown, unknown>;
-  } | null;
-}
-
-// Settles the action as sent with this outcome, queues its late notice and wakes any waiter.
-export async function writeSendResult(
+// Tells the action's caller how its send stands when no record ran, such as an unknown outcome.
+export function writeSendResult(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   row: SendRow,
   outcome: Outcome<unknown>,
-  ended: SendEnd = { answer: null, touched: { reads: [], writes: [] } },
+): Promise<void> {
+  return writeEndedResult(ktx, deps, row, { outcome, ...NOTHING_RECORDED });
+}
+
+// The reason a failed send gives once a forget has erased its action.
+const FORGOTTEN_REASON = 'The reason was erased with the action.';
+
+function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unknown> {
+  return match<FinalOutcome<unknown>, FinalOutcome<unknown>>(outcome)
+    .with({ kind: 'done' }, (done) => ({ ...done, sent: null }))
+    .with({ kind: 'failed' }, () => ({ kind: 'failed', reason: FORGOTTEN_REASON }))
+    .with({ kind: 'abandoned' }, (abandoned) => abandoned)
+    .exhaustive();
+}
+
+function pickOutcomePayload(outcome: FinalOutcome<unknown>): JsonObject {
+  return match(outcome)
+    .with({ kind: 'done' }, (done) => ({ sent: toJSONOrNull(done.sent) }))
+    .with({ kind: 'failed' }, (failed) => ({ reason: failed.reason }))
+    .with({ kind: 'abandoned' }, () => ({}))
+    .exhaustive();
+}
+
+function toJSONOrNull(value: unknown): JsonValue {
+  const parsed = z.json().safeParse(value);
+
+  return parsed.success ? parsed.data : null;
+}
+
+interface EndedSend extends SendEnd {
+  readonly outcome: Outcome<unknown>;
+}
+
+// Settles the action with the recorded answer, or as sent with the outcome, queues its late notice
+// and wakes any waiter.
+async function writeEndedResult(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  ended: EndedSend,
 ): Promise<void> {
   const actions = deps.parts().actions;
   const actionID = toTagged<ActionID>(row.action_id);
 
   const action = await actions.readAction(ktx, actionID);
   const current = await actions.readResult(ktx, actionID);
+
   const trace = pickResultTrace(current);
 
   const touched = {
@@ -113,8 +154,7 @@ export async function writeSendResult(
       ? ({
           kind: 'sent',
           actionID,
-          outcome,
-          ...('value' in current ? { value: current.value } : {}),
+          outcome: ended.outcome,
           ...trace,
           ...(sources.length === 0 ? {} : { sources }),
         } as const)
@@ -123,12 +163,12 @@ export async function writeSendResult(
   await actions.settle(ktx, actionID, result, ended.touched.reads);
 
   // A caller that waits in this process takes the result itself, and the notice with it.
-  await deps
-    .parts()
-    .notices.notifyLate(ktx, actionID, deps.waiters.has(row.send_id) ? callerGraceMs : undefined);
+  const holdMs = deps.waiters.has(row.send_id) ? callerGraceMs : 0;
+
+  await deps.parts().notices.notifyLate(ktx, actionID, holdMs);
 
   ktx.afterCommit(() => {
-    deps.waiters.resolve(row.send_id, outcome);
+    deps.waiters.resolve(row.send_id, ended.outcome);
   });
 }
 
@@ -160,29 +200,4 @@ function buildAnsweredResult(
       ...pickRefusalSentence(answer.installed, refused.refusal),
     }))
     .exhaustive();
-}
-
-// The reason a failed send gives once a forget has erased its action.
-const FORGOTTEN_REASON = 'The reason was erased with the action.';
-
-function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unknown> {
-  return match<FinalOutcome<unknown>, FinalOutcome<unknown>>(outcome)
-    .with({ kind: 'done' }, (done) => ({ ...done, sent: null }))
-    .with({ kind: 'failed' }, () => ({ kind: 'failed', reason: FORGOTTEN_REASON }))
-    .with({ kind: 'abandoned' }, (abandoned) => abandoned)
-    .exhaustive();
-}
-
-function pickOutcomePayload(outcome: FinalOutcome<unknown>): JsonObject {
-  return match(outcome)
-    .with({ kind: 'done' }, (done) => ({ sent: toJSONOrNull(done.sent) }))
-    .with({ kind: 'failed' }, (failed) => ({ reason: failed.reason }))
-    .with({ kind: 'abandoned' }, () => ({}))
-    .exhaustive();
-}
-
-function toJSONOrNull(value: unknown): JsonValue {
-  const parsed = z.json().safeParse(value);
-
-  return parsed.success ? parsed.data : null;
 }

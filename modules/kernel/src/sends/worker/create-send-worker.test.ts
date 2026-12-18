@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
-import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
@@ -41,11 +40,7 @@ async function setupTest() {
       widensAccess: false,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return Promise.resolve(done(null));
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.object({ text: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
@@ -143,7 +138,6 @@ test('it sends a committed send once to the service, under its send ID as the ke
     result: {
       kind: 'sent',
       actionID: expect.any(String),
-      value: null,
       outcome: { kind: 'done', sent: null, confirmedBy: null },
       sources: [],
     },

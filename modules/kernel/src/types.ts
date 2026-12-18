@@ -112,8 +112,8 @@ export type Applied<Output, Refusal> =
   | { readonly kind: 'done'; readonly value: Output }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
-// What tx.send returns. An apply that returns it says the send's answer is the result, so its caller
-// gets no value until the service answers.
+// What tx.send returns, and what an apply that sends must return: its result comes only from the
+// send's record, so the caller gets no value until the service answers.
 export interface Sending {
   readonly kind: 'sending';
   readonly sendID: SendID;
@@ -264,6 +264,19 @@ export interface AttemptContext<S extends Scope = AnyScope> {
   // Reads the feature's own tables, such as a stored secret, each call in its own short read
   // transaction. Read before the request, never across it: a read after the attempt ends is refused.
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
+
+  // Asks the policy about a place the attempt found, such as where a redirect leads, and records the
+  // ruling. An approval of the action never covers it. Contact the place only on an allow. On a deny,
+  // refuse with the reason. On an ask, refuse with the place, so the caller asks in a new action.
+  readonly checkDestination: (destination: Destination) => Promise<DestinationRuling>;
+}
+
+// A probe looks only where the attempt went.
+export type ProbeContext<S extends Scope = AnyScope> = Omit<AttemptContext<S>, 'checkDestination'>;
+
+export interface DestinationRuling {
+  readonly kind: 'allow' | 'ask' | 'deny';
+  readonly reason: string;
 }
 
 export type Outcome<Sent> =
@@ -284,7 +297,7 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
   // must not transform the intent.
   readonly intent: z.ZodType<Intent>;
   readonly attempt: (intent: Intent, context: AttemptContext<S>) => Promise<Sent>;
-  readonly probe?: (intent: Intent, context: AttemptContext<S>) => Promise<ProbeResult<Sent>>;
+  readonly probe?: (intent: Intent, context: ProbeContext<S>) => Promise<ProbeResult<Sent>>;
   readonly retry: RetryRule;
 
   // How long a caller waits for the answer before it hears that the answer comes later. Left out, a

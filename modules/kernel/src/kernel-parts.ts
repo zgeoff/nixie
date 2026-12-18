@@ -31,6 +31,7 @@ import type {
   Clock,
   Deferred,
   Description,
+  Destination,
   Effect,
   ForgetResult,
   IDSource,
@@ -247,6 +248,9 @@ export interface PolicyCheckRequest {
   readonly actionID: ActionID;
   readonly check: Check;
   readonly marks: WaitMarks;
+
+  // Judged in place of the destinations the operation's impact names.
+  readonly destination?: Destination;
 }
 
 export interface TouchedSubjects {

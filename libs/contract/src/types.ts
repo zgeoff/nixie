@@ -35,12 +35,10 @@ export type OutputOf<Name extends OperationName> = Operations[Name]['output'];
 
 export type RefusalOf<Name extends OperationName> = Operations[Name]['refusal'];
 
-type Typed = 'done' | 'refused' | 'sending' | 'sent';
+type Typed = 'done' | 'refused';
 
 // The wire result, with the parts the operation declares typed by it.
 export type ResultOf<Name extends OperationName> =
   | Exclude<WireActionResult, { kind: Typed }>
   | (Extract<WireActionResult, { kind: 'done' }> & { readonly value: OutputOf<Name> })
-  | (Extract<WireActionResult, { kind: 'refused' }> & { readonly refusal: RefusalOf<Name> })
-  | (Extract<WireActionResult, { kind: 'sending' }> & { readonly value?: OutputOf<Name> })
-  | (Extract<WireActionResult, { kind: 'sent' }> & { readonly value?: OutputOf<Name> });
+  | (Extract<WireActionResult, { kind: 'refused' }> & { readonly refusal: RefusalOf<Name> });

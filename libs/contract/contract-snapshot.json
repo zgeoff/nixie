@@ -583,10 +583,9 @@
               },
               "sendID": {
                 "type": "string"
-              },
-              "value": {}
+              }
             },
-            "required": ["kind", "actionID", "sendID", "value"],
+            "required": ["kind", "actionID", "sendID"],
             "additionalProperties": false
           },
           {
@@ -599,7 +598,6 @@
               "actionID": {
                 "type": "string"
               },
-              "value": {},
               "outcome": {
                 "oneOf": [
                   {
@@ -665,7 +663,7 @@
                 ]
               }
             },
-            "required": ["kind", "actionID", "value", "outcome"],
+            "required": ["kind", "actionID", "outcome"],
             "additionalProperties": false
           },
           {
@@ -1117,10 +1115,9 @@
                 },
                 "sendID": {
                   "type": "string"
-                },
-                "value": {}
+                }
               },
-              "required": ["kind", "actionID", "sendID", "value"],
+              "required": ["kind", "actionID", "sendID"],
               "additionalProperties": false
             },
             {
@@ -1133,7 +1130,6 @@
                 "actionID": {
                   "type": "string"
                 },
-                "value": {},
                 "outcome": {
                   "oneOf": [
                     {
@@ -1199,7 +1195,7 @@
                   ]
                 }
               },
-              "required": ["kind", "actionID", "value", "outcome"],
+              "required": ["kind", "actionID", "outcome"],
               "additionalProperties": false
             },
             {

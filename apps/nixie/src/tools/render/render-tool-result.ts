@@ -61,12 +61,9 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       isError: true,
       text: 'The owner did not answer in time, so this call did not run.',
     }))
-    .with({ kind: 'sending' }, (sending) => ({
+    .with({ kind: 'sending' }, () => ({
       isError: false,
-      text:
-        sending.value === undefined
-          ? 'No answer yet. You get it in a message when it comes, so do not make this call again.'
-          : `${renderValue(sending.value, view)}\nIt is still being sent. You hear how it went when it ends.`,
+      text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
     }))
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({
@@ -116,7 +113,7 @@ function renderSent(
 ): RenderedResult {
   return match(sent.outcome)
     .returnType<RenderedResult>()
-    .with({ kind: 'done' }, () => ({ isError: false, text: renderValue(sent.value, view) }))
+    .with({ kind: 'done' }, () => ({ isError: false, text: 'Done.' }))
     .with({ kind: 'failed' }, (failed) => ({
       isError: true,
       text: `The call failed:\n${renderUntrusted(failed.reason, view.fence)}`,

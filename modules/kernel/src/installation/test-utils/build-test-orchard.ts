@@ -68,11 +68,7 @@ export function buildTestOrchard(options: OrchardOptions) {
       widensAccess: false,
     }),
     describe: (input) => ({ sentence: `Post "${input.text}".`, fields: [] }),
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done(null);
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.object({ text: z.string() }),
       attempt: () => {

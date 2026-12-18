@@ -56,12 +56,10 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     kind: z.literal('sending'),
     actionID,
     sendID: z.string(),
-    value: z.unknown().exactOptional(),
   }),
   z.object({
     kind: z.literal('sent'),
     actionID,
-    value: z.unknown().exactOptional(),
     outcome: outcomeSchema,
   }),
   z.object({ kind: z.literal('invalid'), issues: issuesSchema }),

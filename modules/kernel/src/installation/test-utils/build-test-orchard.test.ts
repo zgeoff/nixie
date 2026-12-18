@@ -34,7 +34,6 @@ test('it queues a send for a post', async () => {
     kind: 'sending',
     actionID: expect.any(String),
     sendID: expect.any(String),
-    value: null,
     sources: [],
   });
 });

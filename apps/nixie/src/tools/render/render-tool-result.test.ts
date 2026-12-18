@@ -83,9 +83,8 @@ test.each<[string, ActionResult, string, boolean]>([
       kind: 'sending',
       actionID: toTagged<ActionID>('a1'),
       sendID: toTagged<SendID>('s1'),
-      value: { queued: true },
     },
-    '{"queued":true}\nIt is still being sent. You hear how it went when it ends.',
+    'No answer yet. You get it in a message when it comes, so do not make this call again.',
     false,
   ],
   [
@@ -93,10 +92,9 @@ test.each<[string, ActionResult, string, boolean]>([
     {
       kind: 'sent',
       actionID: toTagged<ActionID>('a1'),
-      value: { id: 'm1' },
       outcome: { kind: 'done', sent: null, confirmedBy: null },
     },
-    '{"id":"m1"}',
+    'Done.',
     false,
   ],
   [
@@ -104,7 +102,6 @@ test.each<[string, ActionResult, string, boolean]>([
     {
       kind: 'sent',
       actionID: toTagged<ActionID>('a1'),
-      value: {},
       outcome: { kind: 'failed', reason: 'the inbox is full' },
     },
     'The call failed:\n<tool-result source="untrusted" fence="f1">\nthe inbox is full\n</tool-result fence="f1">',
@@ -115,7 +112,6 @@ test.each<[string, ActionResult, string, boolean]>([
     {
       kind: 'sent',
       actionID: toTagged<ActionID>('a1'),
-      value: {},
       outcome: { kind: 'unknown', attempts: 3 },
     },
     'Whether this went through is unknown. Check before you call it again.',
@@ -126,7 +122,6 @@ test.each<[string, ActionResult, string, boolean]>([
     {
       kind: 'sent',
       actionID: toTagged<ActionID>('a1'),
-      value: {},
       outcome: { kind: 'abandoned', by: 'owner' },
     },
     'There will be no further attempts.',

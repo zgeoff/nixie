@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { rules } from './rules.ts';
 import { STARTER_RULES } from './starter-rules.ts';
+import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -83,10 +85,15 @@ async function setupTest() {
     },
   });
 
+  const moves = new Map<string, string>();
+
+  const contacted: string[] = [];
+  const web = buildTestFetch({ moves, contacted });
   const ruling = rules();
 
   const testHost = await startTestHost({
-    features: [ruling.feature, notebook, devices],
+    features: [ruling.feature, notebook, devices, web],
+    workers: 'running',
     coreSubjects: [{ namespace: 'tasks', subjects: ['run', 'job'] }],
     actors: [
       { id: 'owner', label: 'you' },
@@ -114,6 +121,7 @@ async function setupTest() {
   });
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
+    'kernel.activity',
     'kernel.answer',
     'kernel.questions',
     'rules.change',
@@ -127,11 +135,12 @@ async function setupTest() {
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
     'rules.change',
     'notebook.write',
+    'web.open',
   ]);
 
   return {
     bind: () => {
-      ruling.bind(testHost.host, [ruling.feature, notebook, devices]);
+      ruling.bind(testHost.host, [ruling.feature, notebook, devices, web]);
     },
     bindWithout: (operation: string) => {
       ruling.bind(
@@ -139,7 +148,7 @@ async function setupTest() {
           effects: () =>
             new Map([...testHost.host.effects()].filter(([name]) => name !== operation)),
         },
-        [ruling.feature, notebook, devices],
+        [ruling.feature, notebook, devices, web],
       );
     },
     issueCodeAs: (actorID: string) =>
@@ -160,6 +169,19 @@ async function setupTest() {
       ),
     owner,
     assistant,
+    moves,
+    contacted,
+    notices: testHost.notices,
+    writeHostRule: (name: string, kind: 'allow' | 'ask' | 'deny', hosts: readonly string[]) =>
+      owner.act('rules.change', {
+        kind: 'write',
+        body: {
+          name,
+          ruling: kind,
+          effects: ['web.open'],
+          impact: { destinations: [{ kind: 'host', in: [...hosts] }] },
+        },
+      }),
     inJob: (jobID: string) =>
       testHost.host.capability(
         { id: 'assistant', label: 'the assistant' },
@@ -1171,4 +1193,130 @@ test("it offers only approve and reject on a rule change's question, with no und
       },
     ],
   });
+});
+
+test('it follows a chain of redirects through sites the rules allow', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://beds.test/peas');
+  ctx.moves.set('https://beds.test/peas', 'https://seeds.test/peas');
+
+  await ctx.writeHostRule('garden sites', 'allow', ['garden.test', 'beds.test', 'seeds.test']);
+
+  const result = await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  expect(result).toMatchObject({ kind: 'done', value: { url: 'https://seeds.test/peas' } });
+
+  expect(ctx.contacted).toStrictEqual([
+    'https://garden.test/peas',
+    'https://beds.test/peas',
+    'https://seeds.test/peas',
+  ]);
+});
+
+test('it refuses at the second redirect of a chain, with the reason of the rule, before any contact', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://beds.test/peas');
+  ctx.moves.set('https://beds.test/peas', 'https://tracker.test/peas');
+
+  await ctx.writeHostRule('garden sites', 'allow', ['garden.test', 'beds.test']);
+  await ctx.writeHostRule('no trackers', 'deny', ['tracker.test']);
+
+  const result = await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'blocked',
+      url: 'https://tracker.test/peas',
+      reason: 'the rule no trackers refuses web.open',
+    },
+  });
+
+  expect(ctx.contacted).toStrictEqual(['https://garden.test/peas', 'https://beds.test/peas']);
+});
+
+test.each([
+  ['a rule asks about', 'shop.test'],
+  ['no rule covers', 'bank.test'],
+] as const)('it hands back the address of a site %s, with no contact', async (_case, askedHost) => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://shop.test/peas');
+
+  await ctx.writeHostRule('garden sites', 'allow', ['garden.test']);
+  await ctx.writeHostRule('ask first', 'ask', [askedHost]);
+
+  const result = await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'moved', url: 'https://shop.test/peas' },
+  });
+
+  expect(ctx.contacted).toStrictEqual(['https://garden.test/peas']);
+});
+
+test('it never carries your approval of one site over to the site it redirects to', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://shop.test/peas');
+
+  const asked = await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  invariant(asked.kind === 'asked', `the fetch ended ${asked.kind}`);
+
+  const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the fetch asked nothing readable');
+
+  await ctx.owner.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    ctx.clock.advance(1000);
+
+    expect(ctx.notices.at(-1)?.result).toMatchObject({
+      kind: 'refused',
+      refusal: { kind: 'moved', url: 'https://shop.test/peas' },
+    });
+  });
+
+  expect(ctx.contacted).toStrictEqual(['https://garden.test/peas']);
+});
+
+test('it records the ruling on a redirect with the action, beside the others', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://tracker.test/peas');
+
+  await ctx.writeHostRule('garden sites', 'allow', ['garden.test']);
+  await ctx.writeHostRule('no trackers', 'deny', ['tracker.test']);
+  await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  const activity = await ctx.owner.act('kernel.activity', { newestFirst: true, limit: 10 });
+
+  invariant(activity.kind === 'done', `the read ended ${activity.kind}`);
+
+  const record = activity.value.records.find((entry) => entry.operation === 'web.open');
+
+  expect(record?.rulings.map((entry) => [entry.check, entry.ruling.kind])).toStrictEqual([
+    ['new', 'allow'],
+    ['new', 'allow'],
+    ['attempt', 'allow'],
+    ['attempt', 'deny'],
+  ]);
 });

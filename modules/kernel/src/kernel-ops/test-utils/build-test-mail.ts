@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { done } from '../../authoring/done.ts';
 import { refuse } from '../../authoring/refuse.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 
@@ -35,9 +34,7 @@ export function buildTestMail(delivered: MailIntent[]) {
         return Promise.resolve(refuse({ blocked: input.to }));
       }
 
-      tx.send({ to: input.to, text: input.text });
-
-      return Promise.resolve(done(null));
+      return tx.send({ to: input.to, text: input.text });
     },
     send: {
       intent: z.object({ to: z.string(), text: z.string() }),

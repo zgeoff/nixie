@@ -367,11 +367,7 @@ test("it runs the model's notebook_write, holds its notebook_retire of that note
         result: expect.objectContaining({ kind: 'done', value: { kind: 'retired' } }),
       },
     },
-    notice: [
-      expect.stringContaining(
-        'Your call to notebook.retire that waited for the owner was approved, and it ran.',
-      ),
-    ],
+    notice: [expect.stringContaining('Your call to notebook.retire settled:')],
     listedAfter: { kind: 'done', actionID: expect.any(String), value: [] },
   });
 });
@@ -488,7 +484,7 @@ test('it shows a second device that the first already approved the held retire, 
   const open = await second.client(phone.token).act('kernel.questions', { state: 'open' });
   const notes = await second.client(laptop.token).act('notebook.list', { include: 'all' });
 
-  const notice = 'Your call to notebook.retire that waited for the owner was approved, and it ran.';
+  const notice = 'Your call to notebook.retire settled:';
 
   expect({
     late,
@@ -839,7 +835,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 
   const listedAfter = await second.client(laptop.token).act('notebook.list', { include: 'all' });
 
-  const notice = 'Your call to notebook.retire that waited for the owner was approved, and it ran.';
+  const notice = 'Your call to notebook.retire settled:';
 
   expect({
     states: [listedBefore, listedAfter].map((listed) =>
@@ -1370,7 +1366,7 @@ test("it holds the model's memory_remember under your ask rule, keeps it once yo
 
   const recalledAfter = await you.act('memory.recall', { query: 'figs Sundays' });
 
-  const notice = 'Your call to memory.remember that waited for the owner was approved, and it ran.';
+  const notice = 'Your call to memory.remember settled:';
 
   expect({
     operation: question.operation,
