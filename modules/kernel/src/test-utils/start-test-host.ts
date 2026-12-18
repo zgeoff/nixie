@@ -39,11 +39,14 @@ interface TestActor extends Actor {
   readonly role?: string;
 }
 
-export interface TestHostOptions<Features extends readonly AnyFeature[]> {
+export interface TestHostOptions<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly Service[],
+> {
   readonly features: Features;
 
   // The services the plan turns on; none by default.
-  readonly services?: readonly Service[];
+  readonly services?: Services;
   readonly policy?: Policy;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
@@ -109,9 +112,12 @@ export interface TestHost<Ops extends OperationMap> {
 // Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
 // unless the test asks for them, so a test does each worker's work with runWorker. The test's end
 // stops the host and closes the store.
-export async function startTestHost<const Features extends readonly AnyFeature[]>(
-  options: TestHostOptions<Features>,
-): Promise<TestHost<OperationsOf<Features>>> {
+export async function startTestHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  options: TestHostOptions<Features, Services>,
+): Promise<TestHost<OperationsOf<Features, Services>>> {
   const stops: (() => Promise<void>)[] = [];
 
   // Registered before the store's own close, so the host stops its workers before the store closes.
@@ -152,11 +158,14 @@ const TEST_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 
 // Each test actor's ID doubles as its role unless it names one, and is kept through importedActors, so a test's actors
 // stay the same on every run and every restart.
-async function startOnStore<const Features extends readonly AnyFeature[]>(
-  options: TestHostOptions<Features>,
+async function startOnStore<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  options: TestHostOptions<Features, Services>,
   mode: 'install' | 'start',
   shared: SharedParts,
-): Promise<TestHost<OperationsOf<Features>>> {
+): Promise<TestHost<OperationsOf<Features, Services>>> {
   const actors = options.actors ?? [OWNER];
   const store = shared.store;
 

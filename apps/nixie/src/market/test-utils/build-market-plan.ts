@@ -91,7 +91,14 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
     press.feature,
   ] as const;
 
-  const plan: HostPlan<typeof features> = {
+  const services = [
+    search({ openKeywordIndex, encoder: null, report: () => {} }),
+    threading,
+    wakes(),
+    sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
+  ] as const;
+
+  const plan: HostPlan<typeof features, typeof services> = {
     store,
     keyRing: buildMarketKeyRing(),
     clock,
@@ -100,12 +107,7 @@ export function buildMarketPlan(store: Store, clock: Clock, outside: MarketOutsi
       bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
     features,
-    services: [
-      search({ openKeywordIndex, encoder: null, report: () => {} }),
-      threading,
-      wakes(),
-      sandboxes({ runtime: computers.runtime, onFailure: () => {} }),
-    ],
+    services,
     policy: ruling.policy({
       you: YOU,
       readZone: () => 'UTC',

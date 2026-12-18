@@ -191,7 +191,7 @@ async function setupTest() {
 
     // The actions that sent the messages of a thread, oldest first.
     readSendingActions: (threadID: string) =>
-      running.host.read(current.parts.service.owner ?? current.parts.yard, async (tx) => {
+      running.host.read(current.parts.service.owner, async (tx) => {
         const rows = await tx.db
           .selectFrom('threads_messages')
           .select('from_action_id')
@@ -206,7 +206,7 @@ async function setupTest() {
 
     // How many messages the thread has still to hear, those held for a step to repeat its call included.
     countLate: (threadID: string) =>
-      running.host.read(current.parts.service.owner ?? current.parts.yard, async (tx) => {
+      running.host.read(current.parts.service.owner, async (tx) => {
         const rows = await tx.db
           .selectFrom('threads_messages')
           .select('message_id')

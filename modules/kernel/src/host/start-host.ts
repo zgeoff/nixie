@@ -17,6 +17,7 @@ import type {
   ImportedActor,
   InstalledUse,
   OperationsOf,
+  Service,
   StartMode,
   StartResult,
 } from '../types.ts';
@@ -60,17 +61,23 @@ type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 // Checks every feature, migrates, checks the installation and its actors, opens the event log under
 // its key, rebuilds what is stale, then binds each feature's ports and starts its workers. A
 // refusal closes the store and changes nothing past the step that refused.
-export async function startHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+export async function startHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: StartOptions = {},
-): Promise<StartResult<OperationsOf<Features>>> {
+): Promise<StartResult<OperationsOf<Features, Services>>> {
   const started = await startKernelHost(plan, { ...options, workers: 'running' });
 
   return started.result;
 }
 
-export interface KernelHostStart<Features extends readonly AnyFeature[]> {
-  readonly result: StartResult<OperationsOf<Features>>;
+export interface KernelHostStart<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly [],
+> {
+  readonly result: StartResult<OperationsOf<Features, Services>>;
 
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
@@ -82,10 +89,13 @@ export interface KernelStartOptions extends StartOptions {
   readonly workers: 'running' | 'manual';
 }
 
-export async function startKernelHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+export async function startKernelHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: KernelStartOptions,
-): Promise<KernelHostStart<Features>> {
+): Promise<KernelHostStart<Features, Services>> {
   const mode = options.mode ?? 'start';
   const services = collectServices(plan.services ?? [], plan.features);
 
@@ -157,18 +167,24 @@ interface StartCleanup {
 
 // Opens the kernel, binds each kit and the plan, runs the start sweeps, then starts the workers, so
 // no feature hook runs before bind.
-interface StartServices<Features extends readonly AnyFeature[]> {
-  readonly bind: HostPlan<Features>['bind'];
+interface StartServices<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[],
+> {
+  readonly bind: HostPlan<Features, Services>['bind'];
   readonly cleanup: StartCleanup;
   readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
 }
 
-async function runStart<const Features extends readonly AnyFeature[]>(
+async function runStart<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[],
+>(
   plan: HostPlan<readonly AnyFeature[]>,
   options: KernelStartOptions,
   refusal: OpenedStore,
-  services: StartServices<Features>,
-): Promise<KernelHostStart<Features>> {
+  services: StartServices<Features, Services>,
+): Promise<KernelHostStart<Features, Services>> {
   const cleanup = services.cleanup;
   const uses = services.uses;
   const conversion = options.mode === 'conversion';
@@ -220,7 +236,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
   releases.push(...bindUses(plan.features, bindingDeps));
 
   // Each service starts once, after every use is bound and before any worker runs.
-  const host: { created: CreatedHost<OperationsOf<Features>> | null } = { created: null };
+  const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
 
   const running = (plan.services ?? []).map((service) => ({
     name: service.key,
@@ -242,7 +258,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     }),
   }));
 
-  const created = createHost<OperationsOf<Features>>({
+  const created = createHost<OperationsOf<Features, Services>>({
     plan,
     opened,
     releases,

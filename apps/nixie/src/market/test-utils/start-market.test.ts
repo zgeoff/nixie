@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
+import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLockKey, createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
@@ -144,6 +145,7 @@ async function setupTest() {
     ...market,
     startMs,
     readTexts: (found: unknown) => recordPage.parse(found).value.entries.map((entry) => entry.text),
+    taskID: field.id('threads.thread').parse('task'),
     start,
     clock,
     browser,
@@ -241,13 +243,13 @@ test('it waits out a pause of the task, keeps an approval given meanwhile, and p
 
   const payment = await ctx.waitForCard(ctx, 'till.pay');
 
-  await ctx.you.actUnchecked('threads.pause', { threadID: 'task' });
+  await ctx.you.act('threads.pause', { threadID: 'task' });
 
   const given = await ctx.answer(payment, { choice: 'approve' });
 
   const typedWhileHeld = ctx.browser.typed.length;
 
-  await ctx.you.actUnchecked('threads.resume', { threadID: 'task' });
+  await ctx.you.act('threads.resume', { threadID: 'task' });
 
   // The kept approval came with no tap, so the payment asks for one, and then goes out.
   const again = await waitFor(async () => {
@@ -296,8 +298,8 @@ test('it tells what happened and why, finds the words, and forgets the page', as
     }));
   };
 
-  const found = await ctx.you.actUnchecked('threads.read', {
-    thread: 'task',
+  const found = await ctx.you.act('threads.read', {
+    thread: ctx.taskID,
     query: 'runner',
     include: ['others'],
   });
@@ -349,8 +351,8 @@ test('it starts a restored market held, keeps what was forgotten gone, and asks 
     about: { type: 'yard.page', id: 'beans' },
   });
 
-  const found = await restored.you.actUnchecked('threads.read', {
-    thread: 'task',
+  const found = await restored.you.act('threads.read', {
+    thread: ctx.taskID,
     query: 'runner',
     include: ['others'],
   });
