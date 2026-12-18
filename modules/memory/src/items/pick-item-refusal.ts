@@ -1,5 +1,5 @@
 import type { MemoryRefusal } from '../types.ts';
-import type { ItemLookup } from './read-memory-item.ts';
+import type { ItemLookup } from './read-memory-items.ts';
 
 // A change names the version it read, so a change made from a stale read never lands.
 export function pickItemRefusal(

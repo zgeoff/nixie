@@ -1,6 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { SearchHit } from '@heynixie/search';
-import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { readRecalledItem } from './read-recalled-item.ts';
@@ -14,15 +14,21 @@ export async function readHitItems(
 ): Promise<RecalledItem[]> {
   const items: RecalledItem[] = [];
 
-  for (const hit of hits) {
-    const lookup = await readMemoryItem(tx, parts.items, hit.subject.id);
+  const lookups = await readMemoryItems(
+    tx,
+    parts.items,
+    hits.map((hit) => hit.subject.id),
+  );
+
+  for (const [index, hit] of hits.entries()) {
+    const lookup = lookups[index];
 
     const search = {
       ...(hit.score === undefined ? {} : { score: hit.score }),
       ...(hit.similarity === undefined ? {} : { similarity: hit.similarity }),
     };
 
-    if (lookup.kind === 'found') {
+    if (lookup?.kind === 'found') {
       const item = await readRecalledItem(tx, parts.items, lookup, { includeHistory, search });
 
       items.push(item);

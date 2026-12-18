@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { PINNED_FLAG } from '../../constants.ts';
 import type { MemoryItems } from '../../items/build-memory-items.ts';
-import type { FoundItem } from '../../items/read-memory-item.ts';
+import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { HistoryVersion, ItemSearch, MemoryScope, RecalledItem } from '../../types.ts';

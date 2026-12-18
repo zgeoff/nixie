@@ -1,11 +1,12 @@
 import { done, meaning } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ItemRead } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
 import { noticesInput } from '../../inputs/notices-input.ts';
 import type { NoticesInput } from '../../inputs/notices-input.ts';
-import type { MemoryItems } from '../../items/build-memory-items.ts';
+import type { MemoryItems, StoredBody } from '../../items/build-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryChange, MemoryScope } from '../../types.ts';
@@ -61,10 +62,15 @@ export function buildNotices(
         .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
         .execute();
 
+      const reads = await parts.items.readMany(
+        tx,
+        rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
+      );
+
       const notices: Notice[] = [];
 
-      for (const row of rows) {
-        const notice = await readNotice(tx, parts.items, row.change_id, row.item_id);
+      for (const [index, row] of rows.entries()) {
+        const notice = await readNotice(tx, parts.items, row, reads[index]);
 
         if (notice !== null) {
           notices.push(notice);
@@ -79,17 +85,18 @@ export function buildNotices(
 async function readNotice(
   tx: ReadTx<MemoryScope>,
   items: MemoryItems,
-  changeID: string,
-  itemID: string,
+  row: Pick<MemoryScope['tables']['memory_notices'], 'change_id' | 'item_id'>,
+  current: ItemRead<StoredBody> | undefined,
 ): Promise<Notice | null> {
+  const changeID = row.change_id;
+  const itemID = row.item_id;
   const subject = { type: MEMORY_ITEM_TYPE, id: itemID };
 
-  const current = await items.read(tx, subject);
   const changes = await readItemChanges(tx, itemID);
 
   const change = changes.find((candidate) => candidate.change_id === changeID);
 
-  if (current.kind !== 'found' || change === undefined) {
+  if (current?.kind !== 'found' || change === undefined) {
     return null;
   }
 

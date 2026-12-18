@@ -78,6 +78,36 @@ test('it reads named items in the order named, and lists a name it cannot find a
   }).toStrictEqual({ texts: ['Likes snow', 'Likes rain'], missing: [unknown] });
 });
 
+test('it reads 3 named items in as many reads as 1', async () => {
+  const ctx = await setupTest();
+
+  const remember = (text: string) =>
+    readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner' }));
+
+  const rain = await remember('Likes rain');
+  const snow = await remember('Likes snow');
+  const fog = await remember('Likes fog');
+
+  // Recalls the items, with how many reads the store ran for it.
+  const recallCounted = async (items: readonly (typeof rain.itemID)[]) => {
+    const statements = ctx.store.recordStatements();
+
+    const recalled = await ctx.owner.act('memory.recall', { items: [...items] });
+
+    const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+    return { texts: readDone(recalled).items.map((item) => item.text), reads: reads.length };
+  };
+
+  const one = await recallCounted([rain.itemID]);
+  const three = await recallCounted([fog.itemID, rain.itemID, snow.itemID]);
+
+  expect(three).toStrictEqual({
+    texts: ['Likes fog', 'Likes rain', 'Likes snow'],
+    reads: one.reads,
+  });
+});
+
 test('it lists only the subjects a recall asks for', async () => {
   const ctx = await setupTest();
 

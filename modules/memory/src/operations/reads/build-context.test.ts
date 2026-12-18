@@ -39,6 +39,55 @@ test('it brings every pinned item and each item that matches the turn closely', 
   });
 });
 
+test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', async () => {
+  const ctx = await setupTest();
+
+  const remember = (text: string, isPinned: boolean) =>
+    readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned }));
+
+  // Reads the context, with how many reads the store ran for it.
+  const readCounted = async () => {
+    const statements = ctx.store.recordStatements();
+
+    const context = await ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      text: 'Is the early train to Leeds running?',
+      given: [],
+    });
+
+    const reads = statements.filter((statement) => statement.sql.startsWith('select'));
+
+    return { context: readDone(context), reads: reads.length };
+  };
+
+  await remember('Name is Robin', true);
+  await remember('Takes the early train to Leeds', false);
+
+  const one = await readCounted();
+
+  await remember('Has a cat', true);
+  await remember('Is tall', true);
+  await remember('Books the early train to Leeds', false);
+  await remember('Likes the early train to Leeds', false);
+
+  const three = await readCounted();
+
+  expect(three.context.pinned.map((item) => item.text)).toIncludeSameMembers([
+    'Name is Robin',
+    'Has a cat',
+    'Is tall',
+  ]);
+
+  expect(three.context.triggered.map((item) => item.text)).toIncludeSameMembers([
+    'Takes the early train to Leeds',
+    'Books the early train to Leeds',
+    'Likes the early train to Leeds',
+  ]);
+
+  expect([one.context.pinned, one.context.triggered]).toMatchObject([[{}], [{}]]);
+  expect(three.reads).toBe(one.reads);
+});
+
 test('it leaves out an item that shares only one word with the turn', async () => {
   const ctx = await setupTest();
 
