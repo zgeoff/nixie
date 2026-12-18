@@ -30,6 +30,11 @@ export async function closeQuestion(
 
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
+  // The word that it is back would otherwise hold up the word that it closed.
+  if (row.later_until_ms !== null) {
+    await parts().notices.take(ktx, actionID);
+  }
+
   if (row.send_id !== null) {
     const by = closing.kind === 'withdrawn' ? closing.by : null;
 
@@ -49,5 +54,11 @@ export async function closeQuestion(
       : { kind: 'withdrawn', actionID, by: closing.by };
 
   await parts().actions.settle(ktx, actionID, result);
+
+  // Whoever took it back knows already.
+  if (closing.kind === 'withdrawn' && closing.by.kind === 'asker') {
+    return;
+  }
+
   await parts().notices.notifyLate(ktx, actionID);
 }

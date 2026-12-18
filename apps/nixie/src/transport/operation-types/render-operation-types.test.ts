@@ -16,6 +16,11 @@ test.each([
     "readonly ('a' | 'b')[]",
   ],
   [
+    'an array of arrays in parentheses',
+    { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+    'readonly (readonly string[])[]',
+  ],
+  [
     'an array of objects with no parentheses',
     {
       type: 'array',

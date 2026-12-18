@@ -1,5 +1,5 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { ActionResult, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
+import type { ActionResult, LateNotice, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { messages } from '../messages.ts';
@@ -150,7 +150,7 @@ export function buildDesk(options: DeskOptions) {
           threadID,
           kind: 'result',
           callID: call.id,
-          body: `${call.operation}: ${JSON.stringify(pickShown(result))}`,
+          body: `${call.operation}: ${JSON.stringify(pickShown(result, undefined))}`,
         }),
       );
 
@@ -309,7 +309,7 @@ function describe(message: Message): string {
   }
 
   if (lateResult.is(message) && message.value !== null) {
-    return `late ${message.value.key ?? 'of another thread'}: ${JSON.stringify(pickShown(message.value.result))}`;
+    return `late ${message.value.key ?? 'of another thread'}: ${JSON.stringify(pickShown(message.value.result, message.value.later))}`;
   }
 
   if (unanswered.is(message)) {
@@ -330,9 +330,10 @@ function describeSender(message: Message): string {
 }
 
 // The parts of a result that stay the same on every run of a test.
-function pickShown(result: ActionResult): object {
+function pickShown(result: ActionResult, later: LateNotice['later']): object {
   return {
     kind: result.kind,
+    ...(later === undefined ? {} : { isBack: later.isBack }),
     ...('value' in result ? { value: result.value } : {}),
     ...('reason' in result && typeof result.reason === 'string' ? { reason: result.reason } : {}),
   };

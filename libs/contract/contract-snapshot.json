@@ -462,6 +462,9 @@
               },
               "byActorID": {
                 "type": "string"
+              },
+              "note": {
+                "type": "string"
               }
             },
             "required": ["kind", "actionID", "byActorID"],
@@ -529,6 +532,41 @@
                       "kind": {
                         "type": "string",
                         "const": "forget"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["type", "id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["kind", "subject"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "asker"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "changed"
                       },
                       "subject": {
                         "type": "object",
@@ -994,6 +1032,9 @@
                 },
                 "byActorID": {
                   "type": "string"
+                },
+                "note": {
+                  "type": "string"
                 }
               },
               "required": ["kind", "actionID", "byActorID"],
@@ -1061,6 +1102,41 @@
                         "kind": {
                           "type": "string",
                           "const": "forget"
+                        },
+                        "subject": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["type", "id"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["kind", "subject"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "asker"
+                        }
+                      },
+                      "required": ["kind"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "changed"
                         },
                         "subject": {
                           "type": "object",

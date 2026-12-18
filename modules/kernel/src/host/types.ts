@@ -1,4 +1,15 @@
-import type { EventEnvelope, JsonValue, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
+import type {
+  Answer,
+  Check,
+  Edit,
+  Policy,
+  Question,
+  QuestionState,
+  Ruling,
+  RulingReason,
+  WithdrawnBy,
+} from '../policy/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -11,7 +22,6 @@ import type {
   ForgetResult,
   Hold,
   IDSource,
-  Impact,
   InputOf,
   Issue,
   Operation,
@@ -25,117 +35,25 @@ import type {
   Service,
   WiredPort,
   WiredRead,
-  WiredReadPort,
   WiredTx,
 } from '../types.ts';
 
-// ---------------------------------------------------------------------------------------------
-// Policy and rulings.
-export type Check =
-  | { readonly kind: 'new' }
-  | {
-      readonly kind: 'answer';
-      readonly questionID: QuestionID;
-      readonly answeredBy: Actor;
-      readonly presence: Presence | null;
-      readonly atMs: number;
-    }
-  | {
-      readonly kind: 'attempt';
-      readonly sendID: SendID;
-      readonly attempt: number;
-      readonly answeredAtMs: number | null;
-    };
-
-export interface PolicyInput {
-  readonly check: Check;
-  readonly actor: Actor;
-  readonly operation: string;
-  readonly input: unknown;
-  readonly inputDigest: string;
-
-  // The input fields the operation marks as content, or null when it marks none.
-  readonly contentArgs: readonly string[] | null;
-  readonly impact: Impact;
-  readonly effects: readonly Effect[];
-  readonly cause: readonly SubjectRef[];
-  readonly presence: Presence | null;
-  readonly atMs: number;
-}
-
-export interface RulingReason {
-  readonly text: string;
-  readonly credits: readonly { readonly item: SubjectRef; readonly version: number }[];
-  readonly detail?: JsonValue;
-}
-
-export type Ruling =
-  | { readonly kind: 'allow'; readonly reason: RulingReason }
-  | { readonly kind: 'deny'; readonly reason: RulingReason }
-  | { readonly kind: 'ask'; readonly reason: RulingReason; readonly expiresAtMs?: number };
-
-export type Policy = WiredReadPort<[input: PolicyInput], Ruling>;
-
-// ---------------------------------------------------------------------------------------------
-// Questions and answers.
-export type AskChoice = 'approve' | 'reject';
-
-export type UnknownSendChoice = 'retry' | 'happened' | 'drop';
-
-export interface ChoiceSpec<Choice extends string> {
-  readonly choice: Choice;
-  readonly label: string;
-  readonly takesEdits?: boolean;
-}
-
-export type QuestionReason =
-  | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
-  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number };
-
-export type WithdrawnBy =
-  | { readonly kind: 'stop'; readonly cause: SubjectRef }
-  | { readonly kind: 'forget'; readonly subject: SubjectRef };
-
-export type QuestionState<Choice extends string> =
-  | { readonly kind: 'open' }
-  | {
-      readonly kind: 'answered';
-      readonly byActorID: string;
-      readonly choice: Choice;
-      readonly atMs: number;
-      readonly presence: Presence | null;
-    }
-  | { readonly kind: 'withdrawn'; readonly by: WithdrawnBy; readonly atMs: number }
-  | { readonly kind: 'expired'; readonly source: 'operation' | 'policy'; readonly atMs: number };
-
-export interface Question<Choice extends string = string> {
-  readonly id: QuestionID;
-  readonly shortID: string;
-  readonly actionID: ActionID;
-  readonly operation: string;
-  readonly actorID: string;
-  readonly cause: readonly SubjectRef[];
-  readonly reason: QuestionReason;
-  readonly choices: readonly ChoiceSpec<Choice>[];
-  readonly description:
-    | { readonly kind: 'drawn'; readonly value: Description; readonly version: string }
-    | { readonly kind: 'failed' };
-  readonly raisedAtMs: number;
-  readonly expiry: { readonly atMs: number; readonly source: 'operation' | 'policy' } | null;
-  readonly state: QuestionState<Choice>;
-}
-
-export interface Edit {
-  readonly path: readonly (string | number)[];
-  readonly value: JsonValue;
-}
-
-export interface Answer<Choice extends string = string> {
-  readonly questionID: QuestionID;
-  readonly choice: Choice;
-  readonly seenDescriptionVersion: string | null;
-  readonly edits?: readonly Edit[];
-}
+export type {
+  Check,
+  PolicyInput,
+  RulingReason,
+  Ruling,
+  Policy,
+  AskChoice,
+  UnknownSendChoice,
+  ChoiceSpec,
+  QuestionReason,
+  WithdrawnBy,
+  QuestionState,
+  Question,
+  Edit,
+  Answer,
+} from '../policy/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Action results. One shape for every surface.
@@ -154,7 +72,12 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sentence?: string;
     }
   | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
-  | { readonly kind: 'rejected'; readonly actionID: ActionID; readonly byActorID: string }
+  | {
+      readonly kind: 'rejected';
+      readonly actionID: ActionID;
+      readonly byActorID: string;
+      readonly note?: string;
+    }
   | {
       readonly kind: 'asked';
       readonly actionID: ActionID;
@@ -200,6 +123,9 @@ export type AnswerResult =
   // The work is held, so the approval is kept, and the action runs once nothing holds it.
   | { readonly kind: 'kept'; readonly by: readonly Hold[] }
 
+  // The question stays open, and comes back at that time.
+  | { readonly kind: 'later'; readonly untilMs: number }
+
   // The approval did not run, as when the host stopped. The question stays open when nothing began;
   // after a stop that began a prepare it reads approved, and the next start settles the action.
   | { readonly kind: 'not-run'; readonly result: ActionResult }
@@ -221,6 +147,12 @@ export interface KernelScope {
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type KernelOperations = {
   readonly 'kernel.answer': Operation<KernelScope, Answer, AnswerResult>;
+  readonly 'kernel.withdraw': Operation<
+    KernelScope,
+    { readonly questionID: QuestionID },
+    { readonly state: 'withdrawn' | 'closed' },
+    { readonly code: 'not-yours' }
+  >;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
@@ -395,6 +327,12 @@ export interface LateNotice {
   readonly once: string | null;
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
+
+  // What the user changed on the card before approving.
+  readonly edits?: readonly Edit[];
+
+  // The user put the question off. isBack says that the time came, and it waits for an answer again.
+  readonly later?: { readonly untilMs: number; readonly isBack: boolean; readonly note?: string };
 }
 
 export type OutboxReceipt =

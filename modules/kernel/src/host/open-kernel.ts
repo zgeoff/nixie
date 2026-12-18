@@ -136,6 +136,19 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         }),
         request.cause,
       ),
+    withdrawQuestions: (tx, request) =>
+      parts().questions.withdrawUsing(
+        buildKernelWriteTx(tx, {
+          owner: KERNEL_OWNER,
+          log,
+          ids: opening.ids,
+          actorID: request.actorID,
+          nowMs: request.atMs,
+          shortIDPrefixes: opening.shortIDPrefixes,
+          wire: opening.wired.wireWrite,
+        }),
+        request.subject,
+      ),
     writeHold: async (tx, request) => {
       tx.queueCommitHook(parts().sends.wake);
 

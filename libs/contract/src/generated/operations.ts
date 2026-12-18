@@ -527,7 +527,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Answers a question nixie asked about an action, and returns what the answer did with the result of the action it ran. Approve or reject a held action, or choose retry, happened or drop for a send whose outcome is unknown. Pass the description version you saw; when the question changed since, the answer comes back stale with the current description and runs nothing. Edits change only the fields the description marks editable. To list the open questions, use kernel.questions.
+  // Answers a question nixie asked about an action, and returns what the answer did with the result of the action it ran. Approve or reject a held action, or choose retry, happened or drop for a send whose outcome is unknown. Pass the description version you saw; when the question changed since, the answer comes back stale with the current description and runs nothing. Edits change only the fields the description marks editable. Choose later with a time to be asked again then. A reject and a later take a note, which the asker reads. To list the open questions, use kernel.questions.
   // effects: kernel.answer
   readonly 'kernel.answer': {
     readonly input: {
@@ -538,6 +538,8 @@ export interface Operations {
         readonly path: readonly (string | number)[];
         readonly value: unknown;
       }[];
+      readonly note?: string;
+      readonly laterUntilMs?: number;
     };
     readonly output:
       | {
@@ -578,6 +580,7 @@ export interface Operations {
                 readonly kind: 'rejected';
                 readonly actionID: string;
                 readonly byActorID: string;
+                readonly note?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -609,6 +612,16 @@ export interface Operations {
                     }
                   | {
                       readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'asker';
+                    }
+                  | {
+                      readonly kind: 'changed';
                       readonly subject: {
                         readonly type: string;
                         readonly id: string;
@@ -732,6 +745,7 @@ export interface Operations {
                 readonly kind: 'rejected';
                 readonly actionID: string;
                 readonly byActorID: string;
+                readonly note?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -763,6 +777,16 @@ export interface Operations {
                     }
                   | {
                       readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'asker';
+                    }
+                  | {
+                      readonly kind: 'changed';
                       readonly subject: {
                         readonly type: string;
                         readonly id: string;
@@ -860,23 +884,46 @@ export interface Operations {
           }[];
         }
       | {
+          readonly kind: 'later';
+          readonly untilMs: number;
+        }
+      | {
           readonly kind: 'stale';
           readonly current: {
             readonly sentence: string;
-            readonly fields: readonly {
-              readonly label: string;
-              readonly value: string;
-              readonly edit?:
-                | {
-                    readonly path: readonly (string | number)[];
-                    readonly kind: 'text' | 'time' | 'list';
-                  }
-                | {
-                    readonly path: readonly (string | number)[];
-                    readonly kind: 'schema';
-                    readonly schema: Readonly<Record<string, unknown>>;
+            readonly fields: readonly (
+              | {
+                  readonly label: string;
+                  readonly value: string;
+                  readonly edit?:
+                    | {
+                        readonly path: readonly (string | number)[];
+                        readonly clears?: readonly (readonly (string | number)[])[];
+                        readonly kind: 'text' | 'time' | 'list';
+                      }
+                    | {
+                        readonly path: readonly (string | number)[];
+                        readonly clears?: readonly (readonly (string | number)[])[];
+                        readonly kind: 'schema';
+                        readonly schema: Readonly<Record<string, unknown>>;
+                      };
+                }
+              | {
+                  readonly label: string;
+                  readonly html: string;
+                }
+              | {
+                  readonly label: string;
+                  readonly file: {
+                    readonly type: string;
+                    readonly id: string;
                   };
-            }[];
+                  readonly point?: {
+                    readonly x: number;
+                    readonly y: number;
+                  };
+                }
+            )[];
             readonly approveLabel?: string;
             readonly approvingChangesNothing?: true;
           };
@@ -906,6 +953,16 @@ export interface Operations {
                     }
                   | {
                       readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'asker';
+                    }
+                  | {
+                      readonly kind: 'changed';
                       readonly subject: {
                         readonly type: string;
                         readonly id: string;
@@ -954,6 +1011,7 @@ export interface Operations {
                 readonly kind: 'rejected';
                 readonly actionID: string;
                 readonly byActorID: string;
+                readonly note?: string;
               }
             | {
                 readonly kind: 'asked';
@@ -985,6 +1043,16 @@ export interface Operations {
                     }
                   | {
                       readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'asker';
+                    }
+                  | {
+                      readonly kind: 'changed';
                       readonly subject: {
                         readonly type: string;
                         readonly id: string;
@@ -1178,20 +1246,39 @@ export interface Operations {
             readonly kind: 'drawn';
             readonly value: {
               readonly sentence: string;
-              readonly fields: readonly {
-                readonly label: string;
-                readonly value: string;
-                readonly edit?:
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly kind: 'text' | 'time' | 'list';
-                    }
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly kind: 'schema';
-                      readonly schema: Readonly<Record<string, unknown>>;
+              readonly fields: readonly (
+                | {
+                    readonly label: string;
+                    readonly value: string;
+                    readonly edit?:
+                      | {
+                          readonly path: readonly (string | number)[];
+                          readonly clears?: readonly (readonly (string | number)[])[];
+                          readonly kind: 'text' | 'time' | 'list';
+                        }
+                      | {
+                          readonly path: readonly (string | number)[];
+                          readonly clears?: readonly (readonly (string | number)[])[];
+                          readonly kind: 'schema';
+                          readonly schema: Readonly<Record<string, unknown>>;
+                        };
+                  }
+                | {
+                    readonly label: string;
+                    readonly html: string;
+                  }
+                | {
+                    readonly label: string;
+                    readonly file: {
+                      readonly type: string;
+                      readonly id: string;
                     };
-              }[];
+                    readonly point?: {
+                      readonly x: number;
+                      readonly y: number;
+                    };
+                  }
+              )[];
               readonly approveLabel?: string;
               readonly approvingChangesNothing?: true;
             };
@@ -1205,6 +1292,7 @@ export interface Operations {
         readonly atMs: number;
         readonly source: 'operation' | 'policy';
       } | null;
+      readonly laterUntilMs: number | null;
       readonly state:
         | {
             readonly kind: 'open';
@@ -1235,6 +1323,16 @@ export interface Operations {
                     readonly type: string;
                     readonly id: string;
                   };
+                }
+              | {
+                  readonly kind: 'asker';
+                }
+              | {
+                  readonly kind: 'changed';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
                 };
             readonly atMs: number;
           }
@@ -1258,6 +1356,20 @@ export interface Operations {
     };
     readonly output: null;
     readonly refusal: never;
+  };
+
+  // Withdraws an open question of yours, so it leaves the list, and returns withdrawn, or closed when it was already answered, expired or withdrawn. Use it when an action no longer fits, such as after the plan changed. You cannot withdraw a question that other work asked.
+  // effects: kernel.withdraw
+  readonly 'kernel.withdraw': {
+    readonly input: {
+      readonly questionID: string;
+    };
+    readonly output: {
+      readonly state: 'withdrawn' | 'closed';
+    };
+    readonly refusal: {
+      readonly code: 'not-yours';
+    };
   };
 
   // Stops the thread's running turn, and any model request it is waiting on.
@@ -2898,141 +3010,6 @@ export interface Operations {
       } | null;
       readonly issues: readonly string[];
     }[];
-    readonly refusal: never;
-  };
-
-  // Builds the allow rule that "allow from now on" proposes for one action, without changing any rule. Act rules.change with it to propose it.
-  // effects: rules.propose-always
-  readonly 'rules.propose-always': {
-    readonly input: {
-      readonly operation: string;
-      readonly actorID: string;
-      readonly input: Readonly<Record<string, unknown>>;
-      readonly destinations: readonly {
-        readonly kind: string;
-        readonly id: string;
-      }[];
-      readonly effects?: readonly string[];
-      readonly uses?: readonly {
-        readonly type: string;
-        readonly id: string;
-      }[];
-    };
-    readonly output:
-      | {
-          readonly kind: 'rule';
-          readonly body: {
-            readonly name: string;
-            readonly ruling: 'allow' | 'ask' | 'deny';
-            readonly effects?: readonly string[];
-            readonly impact?: {
-              readonly changesData?: boolean;
-              readonly undoable?: boolean;
-              readonly widensAccess?: boolean;
-              readonly destinations?:
-                | 'none'
-                | readonly {
-                    readonly kind: string;
-                    readonly in?: readonly string[];
-                  }[];
-            };
-            readonly cause?: readonly string[];
-            readonly subjects?: readonly {
-              readonly type: string;
-              readonly id: string;
-            }[];
-            readonly uses?: readonly {
-              readonly type: string;
-              readonly in?: readonly string[];
-            }[];
-            readonly actors?: readonly string[];
-            readonly checks?: readonly (
-              | {
-                  readonly arg: string;
-                  readonly op: 'eq';
-                  readonly value: string | number | boolean;
-                }
-              | {
-                  readonly arg: string;
-                  readonly op: 'in';
-                  readonly value: readonly (string | number | boolean)[];
-                }
-              | {
-                  readonly arg: string;
-                  readonly op: 'matches';
-                  readonly value: string;
-                }
-              | {
-                  readonly arg: string;
-                  readonly op: 'lt';
-                  readonly value: number;
-                }
-              | {
-                  readonly arg: string;
-                  readonly op: 'gt';
-                  readonly value: number;
-                }
-            )[];
-            readonly except?: readonly {
-              readonly effects?: readonly string[];
-              readonly impact?: {
-                readonly changesData?: boolean;
-                readonly undoable?: boolean;
-                readonly widensAccess?: boolean;
-                readonly destinations?:
-                  | 'none'
-                  | readonly {
-                      readonly kind: string;
-                      readonly in?: readonly string[];
-                    }[];
-              };
-              readonly cause?: readonly string[];
-              readonly subjects?: readonly {
-                readonly type: string;
-                readonly id: string;
-              }[];
-              readonly uses?: readonly {
-                readonly type: string;
-                readonly in?: readonly string[];
-              }[];
-              readonly actors?: readonly string[];
-              readonly checks?: readonly (
-                | {
-                    readonly arg: string;
-                    readonly op: 'eq';
-                    readonly value: string | number | boolean;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'in';
-                    readonly value: readonly (string | number | boolean)[];
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'matches';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'lt';
-                    readonly value: number;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'gt';
-                    readonly value: number;
-                  }
-              )[];
-            }[];
-            readonly expiresAtMs?: number;
-            readonly condition?: string;
-            readonly note?: string;
-          };
-        }
-      | {
-          readonly kind: 'none';
-          readonly reason: string;
-        };
     readonly refusal: never;
   };
 

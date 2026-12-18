@@ -12,11 +12,22 @@ const actionResult = z.custom<ActionResult>(
 );
 
 const key = z.string().nullable();
+const pathPart = z.union([z.string(), z.number()]);
+const edit = z.object({ path: z.array(pathPart), value: z.json() });
+const note = z.string().exactOptional();
+const later = z.object({ untilMs: z.number(), isBack: z.boolean(), note });
 
 // The result of an action that came after its step moved on. key is what the step acted under, or
-// null for an action of a thread that has since ended.
+// null for an action of a thread that has since ended. edits is what the user changed before approving,
+// and later says that they put the question off.
 export const lateResult = messageType({
-  value: z.object({ key, operation: z.string(), result: actionResult }),
+  value: z.object({
+    key,
+    operation: z.string(),
+    result: actionResult,
+    edits: z.array(edit).exactOptional(),
+    later: later.exactOptional(),
+  }),
 });
 
 const run = z.object({ type: z.string(), id: z.string() });

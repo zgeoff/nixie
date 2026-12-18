@@ -10,9 +10,8 @@ export interface DescribedAction {
   readonly value: unknown;
 }
 
-// Keeps what the action does in its feature's own words, drawn before it runs, while the things it
-// names are still there to read. Forgetting any of them erases the words. An operation with secret
-// input keeps none, because its words could quote the secret.
+// Drawn before the action runs, while the things it names are still there to read. An operation with
+// secret input keeps no words, because they could quote the secret.
 export async function writeDescribed(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -41,7 +40,9 @@ export async function writeDescribed(
     clear: operation.isPrivate === undefined ? {} : { isPrivate: true },
     payload: {
       sentence: shown.sentence,
-      fields: shown.fields.map((field) => ({ label: field.label, value: field.value })),
+      fields: shown.fields.flatMap((field) =>
+        'value' in field ? [{ label: field.label, value: field.value }] : [],
+      ),
     },
   });
 }

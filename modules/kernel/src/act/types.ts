@@ -28,11 +28,18 @@ export interface ActionsEnv {
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
+  readonly withdrawQuestions: (tx: WriteTransaction, request: WithdrawRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
   readonly readHolds: (
     tx: ReadTransaction,
     subjects: readonly SubjectRef[],
   ) => Promise<readonly Hold[]>;
+}
+
+interface WithdrawRequest {
+  readonly subject: SubjectRef;
+  readonly actorID: string;
+  readonly atMs: number;
 }
 
 interface HoldRequest {

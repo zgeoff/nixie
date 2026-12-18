@@ -247,6 +247,23 @@ async function setupTest() {
         seenDescriptionVersion: question.description.version,
       });
     },
+    putOff: async (laterUntilMs: number) => {
+      const result = await running.host.capability().act('kernel.questions', { state: 'open' });
+
+      const [question] = result.kind === 'done' ? result.value : [];
+
+      if (question === undefined) {
+        throw new Error('no question is open');
+      }
+
+      return running.host.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'later',
+        seenDescriptionVersion: null,
+        laterUntilMs,
+      });
+    },
+    readClock: () => running.host.clock,
     restart: async () => {
       current.parts = buildAll();
 
@@ -697,6 +714,40 @@ test('it brings an approved result to the thread after its run finished, once', 
 
   expect(transcript.slice(-2)).toStrictEqual([
     'late call-1: {"kind":"done","value":"planted peas"}',
+    'ok',
+  ]);
+});
+
+test('it tells the thread that a question was put off, and again when it is back', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant peas': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.plant', input: { seed: 'peas' } }],
+    },
+  });
+
+  await ctx.openDesk('task');
+  await ctx.tell('task', 'plant peas');
+  await ctx.runDesk();
+  await ctx.putOff(ctx.readClock().now() + 60_000);
+  await ctx.runDue();
+  await ctx.runDesk();
+
+  ctx.readClock().advance(60_000);
+
+  await ctx.runDue();
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript.slice(-4)).toStrictEqual([
+    'late call-1: {"kind":"asked","isBack":false}',
+    'ok',
+    'late call-1: {"kind":"asked","isBack":true}',
     'ok',
   ]);
 });

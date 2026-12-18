@@ -56,6 +56,7 @@ test('#kernel.questions lists the question an asked action raised', async () => 
         },
         raisedAtMs: 1_000_000,
         expiry: null,
+        laterUntilMs: null,
         state: { kind: 'open' },
       },
     ],

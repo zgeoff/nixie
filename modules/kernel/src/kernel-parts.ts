@@ -34,6 +34,7 @@ import type {
   Deferred,
   Description,
   Destination,
+  Edit,
   Effect,
   ForgetResult,
   Hold,
@@ -102,6 +103,7 @@ export interface FeatureTxScope {
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
+  readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
   readonly readHolds: (
     tx: ReadTransaction,
@@ -297,6 +299,12 @@ export interface Actions {
     actionID: ActionID,
     input: unknown,
   ) => Promise<EditedCheck | null>;
+
+  // What the action would use, judged from the store as it stands.
+  readonly readUses: (ktx: KernelReadTx, actionID: ActionID) => Promise<readonly SubjectRef[]>;
+
+  // What the user changed on the card before approving; empty when nothing was.
+  readonly readEdits: (ktx: KernelReadTx, actionID: ActionID) => Promise<readonly Edit[]>;
   readonly readResult: (
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
@@ -366,6 +374,22 @@ export interface Questions {
     by: WithdrawnBy,
     erasedEventIDs: readonly string[],
   ) => Promise<number>;
+
+  // Withdraws each open question whose action uses the subject.
+  readonly withdrawUsing: (ktx: KernelWriteTx, subject: SubjectRef) => Promise<number>;
+
+  // Takes one question back for whoever asked it.
+  readonly withdrawAsked: (
+    ktx: KernelWriteTx,
+    questionID: QuestionID,
+    asker: Pick<ActionView, 'actor' | 'cause'>,
+  ) => Promise<'withdrawn' | 'closed' | 'not-yours'>;
+
+  // When and why the user put the action's open question off, or null.
+  readonly readLater: (
+    ktx: KernelReadTx,
+    actionID: ActionID,
+  ) => Promise<{ readonly untilMs: number; readonly note?: string } | null>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
 

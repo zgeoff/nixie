@@ -39,6 +39,8 @@ const isPrivate = z.literal(true).exactOptional();
 const withdrawnBy = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
   z.object({ kind: z.literal('forget'), subject: subjectRef }),
+  z.object({ kind: z.literal('asker') }),
+  z.object({ kind: z.literal('changed'), subject: subjectRef }),
 ]);
 
 const expirySource = z.enum(['operation', 'policy']);
@@ -63,7 +65,12 @@ const actionResult = z.discriminatedUnion('kind', [
     sentence: z.string().exactOptional(),
   }),
   z.object({ kind: z.literal('denied'), actionID, reason: rulingReason }),
-  z.object({ kind: z.literal('rejected'), actionID, byActorID: z.string() }),
+  z.object({
+    kind: z.literal('rejected'),
+    actionID,
+    byActorID: z.string(),
+    note: z.string().exactOptional(),
+  }),
   z.object({
     kind: z.literal('asked'),
     actionID,
@@ -97,13 +104,21 @@ const actionResult = z.discriminatedUnion('kind', [
 
 const editKind = z.enum(['text', 'time', 'list']);
 const editSchema = z.record(z.string(), z.unknown());
+const clears = z.array(path).exactOptional();
 
 const fieldEdit = z.union([
-  z.object({ path, kind: editKind }),
-  z.object({ path, kind: z.literal('schema'), schema: editSchema }),
+  z.object({ path, clears, kind: editKind }),
+  z.object({ path, clears, kind: z.literal('schema'), schema: editSchema }),
 ]);
 
-const field = z.object({ label: z.string(), value: z.string(), edit: fieldEdit.exactOptional() });
+const label = z.string();
+const point = z.object({ x: z.number(), y: z.number() }).exactOptional();
+
+const field = z.union([
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
+  z.object({ label, html: z.string() }),
+  z.object({ label, file: subjectRef, point }),
+]);
 
 const description = z.object({
   sentence: z.string(),
@@ -157,6 +172,7 @@ const question = z.object({
   description: questionDescription,
   raisedAtMs: z.number(),
   expiry,
+  laterUntilMs: z.number().nullable(),
   state: questionState,
 }) satisfies z.ZodType<Question>;
 
@@ -236,11 +252,17 @@ export const KERNEL_OP_SCHEMAS = {
     choice: z.string(),
     seenDescriptionVersion: z.string().nullable(),
     edits: z.array(edit).exactOptional(),
+    note: z.string().min(1).max(500).exactOptional(),
+    laterUntilMs: z.int().exactOptional(),
   }) satisfies z.ZodType<Answer>,
+  withdrawRequest: z.strictObject({ questionID }),
+  withdrawn: z.object({ state: z.enum(['withdrawn', 'closed']) }),
+  notYours: z.object({ code: z.literal('not-yours') }),
   answerResult: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('answered'), result: actionResult }),
     z.object({ kind: z.literal('not-run'), result: actionResult }),
     z.object({ kind: z.literal('kept'), by: z.array(hold) }),
+    z.object({ kind: z.literal('later'), untilMs: z.number() }),
     z.object({ kind: z.literal('stale'), current: description }),
     z.object({ kind: z.literal('closed'), state: closedState, result: actionResult.nullable() }),
     z.object({ kind: z.literal('invalid-edit'), issues }),

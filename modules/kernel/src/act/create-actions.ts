@@ -10,7 +10,9 @@ import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
+import { readEdits } from './read-edits.ts';
 import { readOnceReplay } from './read-once-replay.ts';
+import { readUses } from './read-uses.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -109,6 +111,8 @@ export function createActions(deps: ActDeps): KernelActions {
 
       return checked === null || checked.kind === 'invalid' ? checked : { ...checked, actionID };
     },
+    readUses: (ktx, actionID) => readUses(deps, ktx, actionID),
+    readEdits: (ktx, actionID) => readEdits(deps, ktx, actionID),
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),

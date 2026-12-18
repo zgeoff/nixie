@@ -117,6 +117,8 @@ export function createFakeActions(store: Store): FakeActions {
       prepare = next;
     },
     bind: (context, parts) => ({
+      readUses: () => Promise.resolve([]),
+      readEdits: () => Promise.resolve([]),
       resume: async (request) => {
         try {
           await prepare?.(request.actionID);

@@ -14,11 +14,14 @@ export type QuestionTarget = 'action' | 'attempt' | 'unknown-send';
 export interface AnswerSnapshot {
   readonly state: Question['state']['kind'];
   readonly expiry: Question['expiry'];
+
+  // The operation's own deadline, which putting the question off never passes.
+  readonly deadlineMs: number | null;
   readonly target: QuestionTarget;
   readonly choices: Question['choices'];
 }
 
-export type AnswerChoice = Pick<Answer, 'choice' | 'seenDescriptionVersion' | 'edits'>;
+export type AnswerChoice = Omit<Answer, 'questionID'>;
 
 export interface AnswerFacts {
   readonly nowMs: number;
@@ -34,6 +37,7 @@ export type AnswerStep =
   | { readonly kind: 'stale'; readonly current: Description }
   | { readonly kind: 'approve-action' }
   | { readonly kind: 'reject-action' }
+  | { readonly kind: 'later'; readonly untilMs: number }
   | { readonly kind: 'attempt'; readonly choice: AskChoice }
   | { readonly kind: 'unknown-send'; readonly choice: UnknownSendChoice };
 
@@ -69,6 +73,14 @@ export function pickAnswerStep(
     return invalid(['edits'], `${answer.choice} takes no edits`);
   }
 
+  if (answer.note !== undefined && answer.choice !== 'reject' && answer.choice !== 'later') {
+    return invalid(['note'], `${answer.choice} takes no note`);
+  }
+
+  if (answer.choice === 'later' || answer.laterUntilMs !== undefined) {
+    return pickLater(question, answer, facts.nowMs);
+  }
+
   const described = pickDescriptionStep(answer, facts);
 
   return described ?? pickRoute(question.target, answer.choice);
@@ -76,6 +88,22 @@ export function pickAnswerStep(
 
 function invalid(path: readonly (string | number)[], message: string): AnswerStep {
   return { kind: 'invalid', issues: [{ path, message }] };
+}
+
+function pickLater(question: AnswerSnapshot, answer: AnswerChoice, nowMs: number): AnswerStep {
+  const untilMs = answer.laterUntilMs;
+
+  if (answer.choice !== 'later' || untilMs === undefined) {
+    return invalid(['laterUntilMs'], 'later takes a time to ask again, and nothing else does');
+  }
+
+  if (untilMs <= nowMs) {
+    return invalid(['laterUntilMs'], 'the time to ask again must be ahead');
+  }
+
+  return question.deadlineMs !== null && untilMs >= question.deadlineMs
+    ? invalid(['laterUntilMs'], 'the action can not wait that long')
+    : { kind: 'later', untilMs };
 }
 
 const CHOICES_THAT_RUN = new Set(['approve', 'retry', 'happened']);

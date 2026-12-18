@@ -209,7 +209,7 @@ test('#kernel.answer keeps the edited words from the rule, as content', async ()
     edits: [{ path: ['name'], value: 'gate' }],
   });
 
-  expect(ctx.judged[0]?.contentArgs).toStrictEqual(['edits']);
+  expect(ctx.judged[0]?.contentArgs).toStrictEqual(['edits', 'note']);
 });
 
 test('#kernel.answer rejects without asking the policy about the held action', async () => {

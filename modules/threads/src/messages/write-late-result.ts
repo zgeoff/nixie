@@ -43,6 +43,12 @@ export async function writeLateResult(
 
   const result = notice.result;
   const outcome = result.kind === 'sent' ? `:${result.outcome.kind}` : '';
+  const later = notice.later;
+
+  // Put off, back again and put off once more are each news of the same question.
+  const turn =
+    later === undefined ? '' : `:${String(later.untilMs)}:${later.isBack ? 'back' : 'off'}`;
+
   const sources = 'sources' in result ? (result.sources ?? []) : [];
 
   await writeDelivery(tx, deliveryRules, {
@@ -52,11 +58,13 @@ export async function writeLateResult(
     actionID: notice.actionID,
     isHeld,
     delivery: {
-      key: `late:${notice.actionID}:${result.kind}${outcome}`,
+      key: `late:${notice.actionID}:${result.kind}${outcome}${turn}`,
       value: {
         key: threadID === actedID ? toStepKey(notice.once, threadID) : null,
         operation: notice.operation,
         result: toPlain(result),
+        ...(notice.edits === undefined ? {} : { edits: toPlain(notice.edits) }),
+        ...(later === undefined ? {} : { later: toPlain(later) }),
       },
       copies: [{ type: 'kernel.action', id: notice.actionID }, ...sources],
       wake: true,

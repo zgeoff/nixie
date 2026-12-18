@@ -11,10 +11,15 @@ import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { buildLaterTimes } from './build-later-times.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
+import { collectEdits } from './collect-edits.ts';
+import type { RuleOffer } from './find-rule-offer.ts';
+import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
+import { QuestionField } from './question-field.tsx';
 import type { Question } from './types.ts';
 
 export interface QuestionCardProps {
@@ -23,6 +28,14 @@ export interface QuestionCardProps {
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
+}
+
+interface GivenAnswer {
+  readonly choice: string;
+  readonly laterUntilMs?: number;
+
+  // the rule to save beside an approval
+  readonly rule?: RuleOffer;
 }
 
 const card = css({
@@ -115,14 +128,32 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const credits = question.reason.kind === 'ruling' ? question.reason.reason.credits : [];
   const causeNames = useSubjectNames(question.cause);
   const creditNames = useSubjectNames(credits.map((credit) => credit.item));
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string> | null>(null);
+  const [note, setNote] = useState('');
+  const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
+  const edits = drafts === null ? [] : collectEdits(fields, drafts);
+  const offer = edits.length === 0 ? findRuleOffer(question.reason) : null;
 
   const answer = useMutation({
-    mutationFn: (choice: string) =>
-      runAct(nixie, 'kernel.answer', {
+    mutationFn: async (given: GivenAnswer) => {
+      const words = note.trim();
+
+      const result = await runAct(nixie, 'kernel.answer', {
         questionID: question.id,
-        choice,
+        choice: given.choice,
         seenDescriptionVersion: version,
-      }),
+        ...(given.choice === 'approve' && edits.length > 0 ? { edits } : {}),
+        ...(given.choice === 'approve' || words === '' ? {} : { note: words }),
+        ...(given.laterUntilMs === undefined ? {} : { laterUntilMs: given.laterUntilMs }),
+      });
+
+      // Saved once the approval stands, so a card that changed leaves no rule behind.
+      if (given.rule !== undefined && (result.kind === 'answered' || result.kind === 'kept')) {
+        await runAct(nixie, 'rules.change', { kind: 'write', body: given.rule });
+      }
+
+      return result;
+    },
     onSuccess: (result) => {
       props.onSettled(question, { kind: 'answered', answer: result });
     },
@@ -174,7 +205,19 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           {description.fields.map((field, index) => (
             <div key={index}>
               <dt>{field.label}</dt>
-              <dd>{field.value}</dd>
+              <dd>
+                <QuestionField
+                  draft={
+                    drafts !== null && 'value' in field && field.edit?.kind === 'text'
+                      ? (drafts.get(field.label) ?? field.value)
+                      : null
+                  }
+                  field={field}
+                  onDraft={(value) => {
+                    setDrafts(new Map(drafts).set(field.label, value));
+                  }}
+                />
+              </dd>
             </div>
           ))}
         </dl>
@@ -198,19 +241,68 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {props.outcome === null ? (
         <div className={controls}>
-          {question.choices.map((choice) => (
+          <input
+            aria-label="A note for a no, or for later"
+            maxLength={500}
+            onChange={(event) => {
+              setNote(event.target.value);
+            }}
+            placeholder="A note for a no, or for later"
+            value={note}
+          />
+          {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
-              disabled={answer.isPending || (choice.choice === 'approve' && !isApprovable)}
-              key={choice.choice}
-              name={choice.choice}
               onClick={() => {
-                answer.mutate(choice.choice);
+                const next = drafts === null ? new Map<string, string>() : null;
+
+                setDrafts(next);
               }}
               type="button"
             >
-              {choice.label}
+              {drafts === null ? 'Edit' : 'Cancel edit'}
             </button>
-          ))}
+          ) : null}
+          {offer === null ? null : (
+            <button
+              disabled={answer.isPending}
+              onClick={() => {
+                answer.mutate({ choice: 'approve', rule: offer });
+              }}
+              type="button"
+            >
+              Allow from now on
+            </button>
+          )}
+          {question.choices.some((choice) => choice.choice === 'later')
+            ? buildLaterTimes(new Date(nixie.now())).map((time) => (
+                <button
+                  disabled={answer.isPending}
+                  key={time.label}
+                  onClick={() => {
+                    answer.mutate({ choice: 'later', laterUntilMs: time.atMs });
+                  }}
+                  type="button"
+                >
+                  {time.label}
+                </button>
+              ))
+            : null}
+          {question.choices
+            .filter((choice) => choice.choice !== 'later')
+            .map((choice) => (
+              <button
+                disabled={answer.isPending || (choice.choice === 'approve' && !isApprovable)}
+                key={choice.choice}
+                name={choice.choice}
+                onClick={() => {
+                  answer.mutate({ choice: choice.choice });
+                }}
+                type="button"
+              >
+                {(choice.choice === 'approve' ? description?.approveLabel : undefined) ??
+                  choice.label}
+              </button>
+            ))}
         </div>
       ) : null}
     </section>
