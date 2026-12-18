@@ -47,6 +47,33 @@ test('#notifyLate keeps one pending notice per action', async () => {
   expect(notices).toMatchObject([{ action_id: actionID, state: 'pending', attempts: 0 }]);
 });
 
+test('#deliverDue holds a notice back for a caller that may still take it', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.seed.action('a');
+
+  await ctx.kernel.write((ktx) => ctx.kernel.notices.notifyLate(ktx, actionID, 5000));
+
+  const early = await ctx.deliverDue();
+
+  ctx.kernel.clock.nowMs += 5000;
+
+  const due = await ctx.deliverDue();
+
+  expect([early, due]).toStrictEqual([0, 1]);
+});
+
+test('#take ends the pending notice, so nothing is delivered', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.seed.action('a');
+
+  await ctx.notifyLate(actionID);
+  await ctx.kernel.write((ktx) => ctx.kernel.notices.take(ktx, actionID));
+
+  const delivered = await ctx.deliverDue();
+
+  expect(delivered).toBe(0);
+});
+
 test('#deliverDue delivers the action result as it stands at delivery, once', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.seed.action('a');

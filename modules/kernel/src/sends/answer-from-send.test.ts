@@ -150,6 +150,10 @@ function buildPost(outside: Outside) {
           return;
         }
 
+        if (outcome.sent?.kind === 'page') {
+          throw new Error('the reply came back as a page');
+        }
+
         const sent = tx.newSubject('post.sent');
 
         await tx.append({ kind: 'post.sent', subject: sent, clear: {}, payload: {} });
@@ -403,3 +407,37 @@ test('it erases the result that showed a page when the page is forgotten', async
     JSON.stringify(outcomes).includes('Sow in April'),
   ]).toStrictEqual([1, 'erased', false]);
 });
+
+test('it counts an answer it could not record as unknown', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Are you coming?' });
+
+  const mail = await ctx.you.act('post.fetch', { url: 'https://garden.test/mail' });
+  const to = mail.kind === 'done' ? mail.value.page : expect.unreachable();
+
+  // The reply retries with its key, so it ends only after the third unknown outcome in a row.
+  const acting = ctx.you.act('post.reply', { to, text: 'Yes' }, { waitForOutcomeMs: 10_000_000 });
+
+  const replied = { result: await Promise.race([acting, advanceUntil(ctx.clock, acting)]) };
+
+  expect(replied.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 3 } });
+});
+
+async function advanceUntil<T>(
+  clock: { readonly advance: (ms: number) => void },
+  done: Promise<T>,
+): Promise<T> {
+  const state = { isOver: false };
+
+  void done.finally(() => {
+    state.isOver = true;
+  });
+
+  while (!state.isOver) {
+    clock.advance(1000);
+    await Bun.sleep(1);
+  }
+
+  return done;
+}

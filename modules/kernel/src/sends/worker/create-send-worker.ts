@@ -1,3 +1,4 @@
+import { describeError } from '../../act/describe-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
 import type { ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
@@ -44,9 +45,17 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       }),
     );
 
-    await deps.context.write((ktx) =>
-      writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result }),
-    );
+    const writeEnded = (ended: typeof result): Promise<void> =>
+      deps.context.write((ktx) =>
+        writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result: ended }),
+      );
+
+    try {
+      await writeEnded(result);
+    } catch (error) {
+      // The service answered and nixie could not record it, so the outcome is unknown, not lost.
+      await writeEnded({ kind: 'unknown', reason: describeError(error) });
+    }
   };
 
   const runProbe = async (due: SendRow): Promise<void> => {
