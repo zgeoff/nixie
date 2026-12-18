@@ -27,6 +27,10 @@ type Letter = z.infer<typeof LETTER>;
 
 const NOTE = z.object({ note: z.string() });
 
+interface BarnTables {
+  readonly barn_notes: { note_id: string; event_id: string };
+}
+
 // The kernel on a real file, with one feature that posts letters and keeps notes it can forget.
 export async function startBarnHost(plan: BarnPlan) {
   const mode = existsSync(plan.path) ? 'start' : 'install';
@@ -35,10 +39,20 @@ export async function startBarnHost(plan: BarnPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const kit = defineFeature<object>()({
+  const kit = defineFeature<BarnTables>()({
     name: 'barn',
     subjects: { note: { shortIDPrefix: 'n' } },
-    migrations: [],
+    migrations: [
+      {
+        name: 'create-notes',
+        up: (db) =>
+          db.schema
+            .createTable('barn_notes')
+            .addColumn('note_id', 'text', (column) => column.primaryKey())
+            .addColumn('event_id', 'text', (column) => column.notNull())
+            .execute(),
+      },
+    ],
   });
 
   const inside = { changesData: true, undoable: true, destinations: [], widensAccess: false };
@@ -50,9 +64,16 @@ export async function startBarnHost(plan: BarnPlan) {
         name: 'notes',
         version: '1',
         kinds: ['barn.noted'],
-        reset: async () => {},
-        apply: async () => {},
-        forget: async () => {},
+        reset: async (db) => {
+          await db.deleteFrom('barn_notes').execute();
+        },
+        apply: async (db, event) => {
+          await db
+            .insertInto('barn_notes')
+            .values({ note_id: event.subject.id, event_id: event.eventID })
+            .execute();
+        },
+        forget: () => Promise.resolve(),
       }),
     ],
     operations: {
@@ -104,6 +125,26 @@ export async function startBarnHost(plan: BarnPlan) {
           const state = await tx.readSubjectState({ type: 'barn.note', id: input.note });
 
           return done(state === 'erased');
+        },
+      }),
+      'barn.words': kit.operation({
+        description: 'Reads the words of a note, or why they can no longer be read.',
+        input: NOTE,
+        output: z.string(),
+        impact: () => ({ ...inside, changesData: false }),
+        describe: () => ({ sentence: 'Read a note', fields: [] }),
+        apply: async (tx, input) => {
+          const row = await tx.db
+            .selectFrom('barn_notes')
+            .select('event_id')
+            .where('note_id', '=', input.note)
+            .executeTakeFirstOrThrow();
+
+          const kept = await tx.readPayload(row.event_id);
+
+          const words = kept.kind === 'present' ? String(kept.payload['note']) : `(${kept.kind})`;
+
+          return done(words);
         },
       }),
     },

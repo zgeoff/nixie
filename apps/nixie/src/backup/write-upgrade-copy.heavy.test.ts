@@ -1,11 +1,15 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES } from '@heynixie/events';
 import type { OwnerSchema } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { startNixieHost } from '../start/start-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { endUpgrade, writeUpgradeCopy } from './write-upgrade-copy.ts';
 
 async function setupTest() {
@@ -82,6 +86,8 @@ test('it keeps one copy beside the store, taken before the latest upgrade, that 
 
   endUpgrade(ctx.dataPath);
 
+  const afterStart = readdirSync(ctx.copyFolder);
+
   await ctx.writeCopy(3000);
 
   const storePath = join(ctx.folder, 'restored.db');
@@ -94,11 +100,13 @@ test('it keeps one copy beside the store, taken before the latest upgrade, that 
   });
 
   expect({
+    afterStart,
     files: readdirSync(ctx.copyFolder).toSorted(),
     copies: readdirSync(ctx.folder).filter((name) => name.includes('before-upgrade')),
     restored: restored.kind,
     isRestored: existsSync(storePath),
   }).toStrictEqual({
+    afterStart: ['nixie.db'],
     files: ['keys.db', 'nixie.db'],
     copies: ['nixie.db.before-upgrade'],
     restored: 'joined',
@@ -124,4 +132,41 @@ test('it keeps the copy of the last working version while starts on the new one 
   const nextUpgrade = await ctx.readIsCopyChanged('next.db');
 
   expect({ whileFailing, nextUpgrade }).toStrictEqual({ whileFailing: false, nextUpgrade: true });
+});
+
+test('it removes the keys at the next start when a kill came just after the mark went', async () => {
+  const ctx = await setupTest();
+
+  const folder = join(ctx.folder, 'app');
+
+  mkdirSync(folder);
+
+  const config = { ...(await writeInstalledStore(folder)), zone: 'UTC' };
+
+  const opened = await openSqliteStore(config.dataPath, { onCommitHookError: () => {} });
+
+  invariant(opened.kind === 'opened', 'the installed store opened');
+
+  await writeUpgradeCopy(opened.store, { dataPath: config.dataPath, clock: systemClock });
+
+  await opened.store.close();
+
+  // What the kill left on disk: no mark, and both files of the copy.
+  rmSync(`${config.dataPath}.upgrading`);
+
+  const before = readdirSync(`${config.dataPath}.before-upgrade`).toSorted();
+
+  const started = await startNixieHost(config, {
+    clock: systemClock,
+    ids: systemIDs,
+    onCommitHookError: () => {},
+  });
+
+  invariant(started.kind === 'started', 'nixie started again');
+
+  await started.nixie.stop();
+
+  const after = readdirSync(`${config.dataPath}.before-upgrade`);
+
+  expect({ before, after }).toStrictEqual({ before: ['keys.db', 'nixie.db'], after: ['nixie.db'] });
 });

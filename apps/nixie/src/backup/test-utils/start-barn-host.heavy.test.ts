@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { endUpgrade, writeUpgradeCopy } from '../write-upgrade-copy.ts';
 import { startBarnHost } from './start-barn-host.ts';
 import type { BarnPlan } from './start-barn-host.ts';
 
@@ -64,6 +66,31 @@ function setupTest() {
         storePath: join(folder, 'restored.db'),
       }),
     dataPath: (name: string) => join(folder, name, COPY_FILES.data),
+
+    // The copy that a start makes before it upgrades the store, and what ends it.
+    upgradeCopy: 'nixie.db.before-upgrade',
+    copyBeforeUpgrade: (barn: Barn) =>
+      writeUpgradeCopy(barn.store, {
+        dataPath: join(folder, 'nixie.db'),
+        clock: { now: () => takenAtMs, sleep: () => Promise.resolve() },
+      }),
+    endUpgrade: () => {
+      endUpgrade(join(folder, 'nixie.db'));
+    },
+    note: async (barn: Barn, words: string) => {
+      const noted = await barn.capability.act('barn.note', { note: words });
+
+      invariant(noted.kind === 'done', 'the note was kept');
+
+      return noted.value;
+    },
+    readWords: async (barn: Barn, notes: readonly string[]) => {
+      const read = await Promise.all(
+        notes.map((note) => barn.capability.act('barn.words', { note })),
+      );
+
+      return read.map((result) => (result.kind === 'done' ? result.value : result.kind));
+    },
 
     // A letter waits under a pause when the copy is taken, and the original then posts it.
     copyWithQueued: async () => {
@@ -242,6 +269,49 @@ test('it keeps forgotten what was forgotten after the data was copied', async ()
     { kind: 'done', value: true },
     { kind: 'done', value: false },
   ]);
+});
+
+test("it restores the copy of a failed upgrade whole, with the copy's own keys", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+  const note = await ctx.note(original, 'buy seed');
+
+  await ctx.copyBeforeUpgrade(original);
+  await original.stop();
+  await ctx.restore(ctx.upgradeCopy, ctx.upgradeCopy);
+
+  const restored = await ctx.start('restored.db', ctx.dayMs);
+  const words = await ctx.readWords(restored, [note]);
+
+  expect(words).toStrictEqual(['buy seed']);
+});
+
+test('it keeps what you forget after an upgrade out of the copy made before it, and nothing else', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+  const code = await ctx.note(original, 'the gate code');
+  const seed = await ctx.note(original, 'buy seed');
+
+  await ctx.copyBeforeUpgrade(original);
+
+  ctx.endUpgrade();
+
+  await original.capability.act('kernel.forget', { subject: { type: 'barn.note', id: code } });
+
+  // The keys of the store that runs now come from a copy taken as the restore begins.
+  await ctx.copy(original, 'now', ctx.takenAtMs + 1);
+  await original.stop();
+
+  const restoring = await ctx.restore(ctx.upgradeCopy, 'now');
+  const restored = await ctx.start('restored.db', ctx.dayMs);
+  const words = await ctx.readWords(restored, [code, seed]);
+
+  expect({ restoring: restoring.kind, words }).toStrictEqual({
+    restoring: 'joined',
+    words: ['(erased)', 'buy seed'],
+  });
 });
 
 test('it refuses keys older than the data, which would bring back what was forgotten', async () => {
