@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/files",
+  "version": "0.0.0",
+  "private": true,
+  "description": "files that features keep, upload and hand to threads, sealed wherever their bytes are stored",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

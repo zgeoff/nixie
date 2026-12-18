@@ -1,8 +1,9 @@
+import { field } from '@heynixie/kernel';
 import type { ActionResult } from '@heynixie/kernel';
 import { z } from 'zod';
 import { messageType } from './message-type.ts';
 
-const files = z.array(z.string());
+const files = z.array(field.file());
 
 // Words and files, from the user, a feature or another thread.
 export const text = messageType({ value: z.object({ text: z.string(), files }) });

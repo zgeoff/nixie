@@ -1,10 +1,13 @@
 import type { ToolOutcome } from '@heynixie/agent';
+import { FILE_SUBJECT_TYPE, collectFileFields } from '@heynixie/files';
 import type { ActionResult, Listing, ShortIDs } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { OUTSIDE_TEXT_MEANING } from './constants.ts';
 import { renderToolResult } from './render/render-tool-result.ts';
 import { collectSchemaNames } from './schema/collect-schema-names.ts';
 import { isOutsideText } from './schema/is-outside-text.ts';
+import { buildReplacedValue } from './translate/build-replaced-value.ts';
+import type { Replacement } from './translate/build-replaced-value.ts';
 import { collectMeaningSlots } from './translate/collect-meaning-slots.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
 import type { ToolSurfaceOptions } from './types.ts';
@@ -15,9 +18,24 @@ export async function resolveToolOutcome(
   listing: Listing,
   result: ActionResult,
   options: ToolSurfaceOptions,
-): Promise<ToolOutcome> {
-  const shown = await resolveShownResult(listing, result, options.shortIDs, options.zone());
 
+  // The thread that reads it, which its files are opened for.
+  threadID: string | null = null,
+): Promise<ToolOutcome> {
+  const translated = await resolveShownResult(listing, result, options.shortIDs, options.zone());
+
+  // With no thread to open them for, files keep their bare IDs.
+  const files = threadID === null ? null : (options.files ?? null);
+
+  const shownFiles = await resolveShownFiles(
+    { listing, result, translated },
+    files,
+    options.shortIDs,
+    threadID ?? '',
+  );
+
+  const shown = shownFiles.shown;
+  const pictures = shownFiles.pictures;
   const shownSchema = shown.kind === 'refused' ? listing.refusal : listing.output;
   const isOutside = isOutsideText(shownSchema);
 
@@ -40,6 +58,7 @@ export async function resolveToolOutcome(
     sources: pickSources(result),
     isPrivate: isPrivateResult(result),
     ...(marks.length === 0 ? {} : { marks }),
+    ...(pictures.length === 0 ? {} : { pictures }),
     ...(result.kind === 'stopped' ? { hasBegun: result.hasBegun } : {}),
   };
 }
@@ -61,6 +80,64 @@ function resolveShownResult(
       refusal: await resolveToolOutput(listing.refusal, refused.refusal, shortIDs, zone),
     }))
     .otherwise(() => Promise.resolve(result));
+}
+
+interface Resolved {
+  readonly listing: Listing;
+  readonly result: ActionResult;
+  readonly translated: ActionResult;
+}
+
+interface ShownFiles {
+  readonly shown: ActionResult;
+  readonly pictures: readonly string[];
+}
+
+// Each file of a done result reads as its ID, name, type and size. Only a picture its operation marks
+// goes to the model as a picture, and only when the thread may open it.
+async function resolveShownFiles(
+  resolved: Resolved,
+  files: NonNullable<ToolSurfaceOptions['files']> | null,
+  shortIDs: ShortIDs,
+  threadID: string,
+): Promise<ShownFiles> {
+  const result = resolved.result;
+  const translated = resolved.translated;
+
+  if (result.kind !== 'done' || translated.kind !== 'done' || files === null) {
+    return { shown: translated, pictures: [] };
+  }
+
+  const replacements: Replacement[] = [];
+  const pictures: string[] = [];
+
+  for (const found of collectFileFields(resolved.listing.output, result.value)) {
+    const info = await files.readInfo(threadID, found.fileID);
+
+    const shortID = await shortIDs.readShortID({
+      type: FILE_SUBJECT_TYPE,
+      id: found.fileID,
+    });
+
+    const file = shortID ?? found.fileID;
+
+    replacements.push({
+      path: found.path,
+      value:
+        info === null
+          ? { file }
+          : { file, name: info.name, mediaType: info.mediaType, bytes: info.bytes },
+    });
+
+    if (found.isShown && info?.mediaType.startsWith('image/') === true) {
+      pictures.push(found.fileID);
+    }
+  }
+
+  return {
+    shown: { ...translated, value: buildReplacedValue(translated.value, replacements) },
+    pictures,
+  };
 }
 
 function pickShownValue(shown: ActionResult): unknown {

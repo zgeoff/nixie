@@ -21,6 +21,7 @@
     "@heynixie/devices": "workspace:*",
     "@heynixie/encoder-onnx": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
     "@heynixie/instructions": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/memory": "workspace:*",

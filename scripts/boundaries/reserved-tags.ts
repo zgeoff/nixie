@@ -5,6 +5,7 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'apps/web': 'client',
   'modules/agent': 'core',
   'modules/events': 'core',
+  'modules/files': 'core',
   'modules/kernel': 'core',
   'modules/search': 'core',
   'modules/scheduling': 'core',

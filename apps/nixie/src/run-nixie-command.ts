@@ -371,6 +371,7 @@ function openServer(
     readHeadSeq: () => nixie.host.readHeadSeq(),
     liveConnections: [],
     framePages: [],
+    files: null,
     previewOperation: 'conversation.read',
     verifyPresence: null,
     clock: io.clock,

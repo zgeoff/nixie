@@ -277,6 +277,16 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly withdrawQuestions: (subject: OwnSubject<S>) => Promise<number>;
 }
 
+// Who acts, and the subjects that led to it.
+export interface ActionOrigin {
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+}
+
+export interface CheckTx<S extends Scope> extends ReadTx<S> {
+  readonly action: ActionOrigin;
+}
+
 export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
   readonly action: {
     readonly id: ActionID;
@@ -300,6 +310,8 @@ export type RetryRule =
   | { readonly kind: 'repeatable' };
 
 export interface AttemptContext<S extends Scope = AnyScope> {
+  // Who asked for the send, and what led to it.
+  readonly action: ActionOrigin;
   readonly key: string;
   readonly attempt: number;
   readonly signal: AbortSignal;
@@ -358,7 +370,7 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
 
 // ---------------------------------------------------------------------------------------------
 export interface PrepareContext<S extends Scope> {
-  readonly action: { readonly actor: Actor; readonly cause: readonly SubjectRef[] };
+  readonly action: ActionOrigin;
   readonly signal: AbortSignal;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
 }
@@ -390,7 +402,7 @@ interface OperationFields<
   // on an input the user edited. Apply still refuses for what changed while a question waited.
   readonly check?: (
     input: Input,
-    tx: ReadTx<S>,
+    tx: CheckTx<S>,
   ) => Awaitable<
     | InvalidInput
     | readonly InvalidInput[]

@@ -5,6 +5,13 @@ export type SubjectType = `${string}.${string}`;
 
 export type SubjectID<Type extends string> = string & z.$brand<Type>;
 
+export interface FileRule {
+  // media types, such as image/png, or a whole family, such as image/*
+  readonly types?: readonly string[];
+  readonly maxBytes?: number;
+  readonly isShown?: true;
+}
+
 export const field = {
   id: <const Type extends SubjectType>(subjectType: Type) =>
     z.string().meta({ meaning: 'id', subjectType }).brand<Type>(),
@@ -33,6 +40,17 @@ export const field = {
 
   // Text nixie did not write, such as a program's output; a surface fences it before a model reads it.
   outsideText: () => z.string().meta({ meaning: 'outside-text' }),
+
+  // A stored file, held by its ID and never by its bytes. isShown marks a picture the model sees at
+  // once; it gets any other file's ID, name, type and size. The types and size bind an input when the
+  // operation's check asks the files service.
+  file: (rule: FileRule = {}) =>
+    z.string().meta({
+      meaning: 'file',
+      ...(rule.types === undefined ? {} : { mediaTypes: [...rule.types] }),
+      ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
+      ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
+    }),
   limit: () =>
     z
       .object({

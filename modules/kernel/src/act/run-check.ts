@@ -24,6 +24,7 @@ export type Checked =
 interface CheckRequest {
   readonly installed: InstalledOperation;
   readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
   readonly value: unknown;
 }
 
@@ -57,7 +58,10 @@ export async function runCheck(
   );
 
   try {
-    const found = await installed.operation.check(request.value, ftx);
+    const found = await installed.operation.check(request.value, {
+      ...ftx,
+      action: { actor: request.actor, cause: request.cause },
+    });
 
     if (found === undefined) {
       return null;

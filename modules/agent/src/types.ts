@@ -329,6 +329,10 @@ export interface ToolOutcome {
   // The loop stores them with the result and gives them back while the next request carries it.
   readonly marks?: readonly string[];
 
+  // The pictures the model sees with the words, by file ID. The loop keeps the IDs, and reads the
+  // bytes for each request.
+  readonly pictures?: readonly string[];
+
   // On a stopped use: false only when nothing of the action ran, so the use may run again. When it
   // is true or missing, work outside the store may have run.
   readonly hasBegun?: boolean;

@@ -1,6 +1,6 @@
 import type {
+  ActionOrigin,
   ActionResult,
-  Actor,
   AnyScope,
   Scope,
   SubjectRef,
@@ -50,9 +50,8 @@ export type Sender =
   | { readonly kind: 'thread'; readonly threadID: string }
   | { readonly kind: 'feature'; readonly name: string };
 
-export interface SendingAction {
+export interface SendingAction extends ActionOrigin {
   readonly id: string;
-  readonly actor: Actor;
 }
 
 export interface Delivery<V> {
@@ -81,7 +80,10 @@ export interface Delivery<V> {
 export type Delivered =
   | { readonly kind: 'accepted'; readonly messageID: string; readonly wakes: boolean }
   | { readonly kind: 'ended' }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'unknown' }
+
+  // The sender may not open this file, so nothing was delivered.
+  | { readonly kind: 'no-file'; readonly fileID: string };
 
 export type ThreadState = 'open' | 'resting' | 'ended';
 
@@ -113,6 +115,23 @@ export interface Threads<Types extends MessageTypes> {
 
 // ---------------------------------------------------------------------------------------------
 // Running a thread.
+
+// Opens files to the thread that gets a message, or returns the first that the sender may not open,
+// having opened none. The files service's give fits it.
+export type GiveFiles = (wired: WiredTx, request: GivenFiles) => Promise<string | null>;
+
+export interface GivenFiles {
+  readonly fileIDs: readonly string[];
+  readonly threadID: string;
+  readonly message: SubjectRef;
+  readonly from:
+    | { readonly kind: 'action'; readonly action: ActionOrigin }
+    | { readonly kind: 'thread'; readonly threadID: string }
+    | { readonly kind: 'feature'; readonly name: string };
+}
+
+// The files a message of one type names.
+export type CollectFileIDs = (type: string, value: unknown) => readonly string[];
 
 export interface Step<S extends Scope = AnyScope> {
   readonly thread: {

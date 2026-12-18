@@ -97,7 +97,7 @@ export async function runToolUse(
 
   const shown = tool.offered === null ? listing : { ...listing, input: tool.offered.inputSchema };
 
-  return resolveToolOutcome(shown, pickShownIssues(tool.offered, result), options);
+  return resolveToolOutcome(shown, pickShownIssues(tool.offered, result), options, use.threadID);
 }
 
 // The operation's input from the model's arguments: those the tool fixes win.

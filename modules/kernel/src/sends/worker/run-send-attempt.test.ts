@@ -19,6 +19,7 @@ test('it returns what the service sent', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -45,6 +46,7 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -73,6 +75,7 @@ test('it maps a held error to held, with the reason to ask with', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -96,6 +99,7 @@ test('it maps any other throw to unknown, because the service may have acted', a
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: new AbortController().signal,
@@ -125,6 +129,7 @@ test('it maps an attempt cut by an abort to unknown', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
       signal: controller.signal,
@@ -154,6 +159,7 @@ test('it passes the key it is given to the service', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 2,
       signal: new AbortController().signal,

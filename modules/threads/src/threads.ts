@@ -4,6 +4,7 @@ import { searchable } from '@heynixie/search';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable, ThreadsPorts } from './attach-key.ts';
 import { THREADS_SERVICE } from './constants.ts';
+import { makeCollectFileIDs } from './messages/make-collect-file-ids.ts';
 import { OWN_TYPES } from './messages/own-types.ts';
 import { writeDelivery } from './messages/write-delivery.ts';
 import type { DeliveryRules } from './messages/write-delivery.ts';
@@ -25,7 +26,7 @@ import { readNextThread } from './steps/read-next-thread.ts';
 import { runStep } from './steps/run-step.ts';
 import type { RunningStep } from './steps/run-step.ts';
 import { writeTaken } from './steps/write-taken.ts';
-import type { MessageType, ThreadsScope, ThreadsTables } from './types.ts';
+import type { GiveFiles, MessageType, ThreadsScope, ThreadsTables } from './types.ts';
 
 export interface ThreadsOptions {
   // The actor every thread acts as.
@@ -39,6 +40,9 @@ export interface ThreadsOptions {
 
   // How many times in a row threads may wake each other, and the thread told when they pass it.
   readonly exchange: Pick<DeliveryRules, 'limit' | 'tells'>;
+
+  // Lets messages carry files: files().give. Left out, a message that names one isn't delivered.
+  readonly giveFiles?: GiveFiles;
 
   // Offers threads.read, and needs search() in the plan. Left out, nothing reads the record.
   readonly isRecordSearchable?: true;
@@ -66,7 +70,14 @@ export function threads(options: ThreadsOptions): ThreadsService {
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
   const steps = new Map<string, RunningStep>();
 
-  const deliveryRules = { ...options.exchange, userID: options.userID };
+  const fileFields = makeCollectFileIDs();
+
+  const deliveryRules: DeliveryRules = {
+    ...options.exchange,
+    userID: options.userID,
+    collectFileIDs: fileFields.collect,
+    giveFiles: options.giveFiles ?? null,
+  };
 
   // An ended run's step hears at once, once the end has committed.
   const ports: ThreadsPorts = {
@@ -168,6 +179,8 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
       const releases = attached.map((entry) => entry.use[attachKey].attach(ports));
       const types = collectTypes(attached);
+
+      fileFields.setTypes(types);
 
       const workers = uses.flatMap((installed): Worker<ThreadsScope>[] => {
         const use: object = installed.use;
