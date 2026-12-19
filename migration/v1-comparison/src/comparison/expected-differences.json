@@ -518,8 +518,11 @@
       ]
     },
     {
-      "what": "v1's MCP server puts mcp__nixie__ before the names of the proposal tools, whose text v2 now matches",
-      "why": { "kind": "step", "step": "2f" },
+      "what": "v1 names the proposal tools with an mcp__nixie__ prefix, and v2 names them with none",
+      "why": {
+        "kind": "decision",
+        "decision": "v1's tools reached the model through its harness's MCP, and v2's own model loop names tools with no such prefix. The prefix came from the harness, not from anything the model was told"
+      },
       "parts": [
         {
           "side": "v1",
@@ -964,7 +967,7 @@
     },
     {
       "what": "v1 and v2 word the rule that holds a call differently: v1 names the rule's effects, and v2 the operation",
-      "why": { "kind": "step", "step": "2f" },
+      "why": { "kind": "step", "step": "5c" },
       "parts": [
         {
           "side": "v1",
