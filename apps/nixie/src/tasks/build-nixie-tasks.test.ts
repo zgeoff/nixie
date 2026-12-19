@@ -1049,12 +1049,8 @@ test("it keeps memory out of a task's turn under your rule for task runs, while 
 });
 
 test.each([
-  { choice: 'approve', heard: 'settled:', isAsked: true },
-  {
-    choice: 'reject',
-    heard: 'that waited for the owner was rejected by the owner, so it did not run.',
-    isAsked: false,
-  },
+  { choice: 'approve', heard: 'was approved, and it ran.', isAsked: true },
+  { choice: 'reject', heard: 'was rejected by the owner, so it did not run.', isAsked: false },
 ] as const)(
   'it keeps a task whose call waits for you, and tells only that task, once, after you $choice it',
   async (row) => {
@@ -1073,7 +1069,7 @@ test.each([
       expect(ended?.state).toBe('done');
     });
 
-    const notice = `Your call to tasks.send ${row.heard}`;
+    const notice = `Your call to tasks.send that waited for the owner ${row.heard}`;
     const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
     const conversation = JSON.stringify(ctx.readConversationRequests());
 
@@ -1115,7 +1111,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     expect(ended?.state).toBe('done');
   });
 
-  const notice = 'Your call to tasks.send settled:';
+  const notice = 'Your call to tasks.send that waited for the owner was approved, and it ran.';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   expect({
@@ -1218,7 +1214,7 @@ test("it keeps a job's run whose call waits for you, and runs the job's queued s
     expect(ctx.readTaskRequests()).toHaveLength(4);
   });
 
-  const notice = 'Your call to skills.write settled:';
+  const notice = 'Your call to skills.write that waited for the owner was approved, and it ran.';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   expect({
