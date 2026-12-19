@@ -1,7 +1,12 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { TranscriptBlock, TranscriptMessage, TranscriptRequest } from './types.ts';
+import type {
+  Transcript,
+  TranscriptBlock,
+  TranscriptMessage,
+  TranscriptRequest,
+} from '../types.ts';
 
 // The parts of a frame that v1's host sends its loop guest, which the comparison reads. Each schema
 // keeps the fields a request carries and drops the rest, such as the model's address.
@@ -41,16 +46,28 @@ const requestInputSchema = z.object({
 
 const requestFrameSchema = z.object({ type: z.literal('request'), input: requestInputSchema });
 const abortFrameSchema = z.object({ type: z.literal('abort') });
-const framesSchema = z.array(z.discriminatedUnion('type', [requestFrameSchema, abortFrameSchema]));
+const frameSchema = z.discriminatedUnion('type', [requestFrameSchema, abortFrameSchema]);
+const stepSchema = z.object({ name: z.string(), firstRequest: z.int().nonnegative() });
 
-// Turns the frames that v1's host sent, in the order it sent them, into the requests they made.
-export function parseV1Frames(frames: unknown): readonly TranscriptRequest[] {
-  return framesSchema.parse(frames).flatMap((frame) =>
-    match(frame)
-      .with({ type: 'request' }, (request) => [buildRequest(request.input)])
-      .with({ type: 'abort' }, () => [])
-      .exhaustive(),
-  );
+// What v1's recorder writes: where each step began, and every frame v1's host sent, in order.
+const recordingSchema = z.object({
+  steps: z.array(stepSchema),
+  frames: z.array(frameSchema),
+});
+
+// Turns what v1's recorder wrote into the steps and the requests that v1 sent the model.
+export function parseV1Recording(recording: unknown): Transcript {
+  const parsed = recordingSchema.parse(recording);
+
+  return {
+    steps: parsed.steps,
+    requests: parsed.frames.flatMap((frame) =>
+      match(frame)
+        .with({ type: 'request' }, (request) => [buildRequest(request.input)])
+        .with({ type: 'abort' }, () => [])
+        .exhaustive(),
+    ),
+  };
 }
 
 // v1 writes this phrase into the system prompt of every task, and never into the conversation's.

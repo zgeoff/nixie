@@ -1,6 +1,6 @@
 # What nixie v1 sends the model in the comparison conversation
 
-## Request 1, conversation
+## Request 1, conversation: a pasted text and pictures, and a memory write that asks
 
 ### System prompt
 
@@ -3852,7 +3852,7 @@ Here is the packet, and the shelf and the tray. <pasted id="<hex>">Broad beans: 
 
 [a picture, image/png, 70 bytes, sha256 6b7fa434]
 
-## Request 2, conversation
+## Request 2, conversation: a pasted text and pictures, and a memory write that asks
 
 ### System prompt
 
@@ -3882,7 +3882,7 @@ Messages 1 to 2 are those of request 1.
 
 Waiting for approval as `<id>`. You can keep working; you will hear the answer in your inbox. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory_write; an ask rule outranks any allow rule that also matches.
 
-## Request 3, conversation
+## Request 3, conversation: a late answer
 
 ### System prompt
 
@@ -3910,7 +3910,7 @@ Approved Sat 8 May, 17:00, Sydney.
 </tool-result fence="<hex>">
 </system-message id="<hex>">
 
-## Request 4, conversation
+## Request 4, conversation: a reminder
 
 ### System prompt
 
@@ -3934,7 +3934,7 @@ The depth is kept.
 Remind me to water the beans at six.
 </owner-message>
 
-## Request 5, conversation
+## Request 5, conversation: a reminder
 
 ### System prompt
 
@@ -3963,7 +3963,7 @@ Messages 1 to 8 are those of request 4.
 
 {"reminder":"<id>","rendered":"once on Sat 8 May at 18:00","next":["2027-05-08T18:00:00+10:00"]}
 
-## Request 6, conversation
+## Request 6, conversation: a search
 
 ### System prompt
 
@@ -3987,7 +3987,7 @@ I will remind you at six.
 How deep do the beans go?
 </owner-message>
 
-## Request 7, conversation
+## Request 7, conversation: a search
 
 ### System prompt
 
@@ -4012,7 +4012,7 @@ Messages 1 to 12 are those of request 6.
 
 {"items":[{"version":1,"change":"created","state":"active","text":"Broad beans are sown 5 cm deep and 15 cm apart.","about":"<id> v1 · 8 May · you noted it · cites your human's message #11","model":"claude-test-1","gist":"Broad beans go 5 cm deep","topic":"garden","triggers":[],"itemID":"<id>","usage":"never surfaced","isPinned":false,"subject":"owner","searchMode":"keyword"}],"next":null,"searched":{"query":"broad beans"}}
 
-## Request 8, conversation
+## Request 8, conversation: a question put off
 
 ### System prompt
 
@@ -4036,7 +4036,7 @@ Five centimetres.
 The shed key is under the blue pot.
 </owner-message>
 
-## Request 9, conversation
+## Request 9, conversation: a question put off
 
 ### System prompt
 
@@ -4066,7 +4066,7 @@ Messages 1 to 16 are those of request 8.
 
 Waiting for approval as `<id>`. You can keep working; you will hear the answer in your inbox. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory_write; an ask rule outranks any allow rule that also matches.
 
-## Request 10, conversation
+## Request 10, conversation: a task, whose report wakes the conversation
 
 ### System prompt
 
@@ -4096,7 +4096,7 @@ I asked you before I keep where the key is.
 How many seed packets are on the shelf?
 </owner-message>
 
-## Request 11, conversation
+## Request 11, conversation: a task, whose report wakes the conversation
 
 ### System prompt
 
@@ -4122,7 +4122,7 @@ Messages 1 to 21 are those of request 10.
 
 {"taskID":"<id>","name":"Seed count","note":"The task starts on its brief now, and its report comes back to you as a task message. The task closes when its work ends, so you cannot message it after that. To keep talking to a task, start it with disposable set to false."}
 
-## Request 12, task
+## Request 12, task: a task, whose report wakes the conversation
 
 ### System prompt
 
@@ -4287,7 +4287,7 @@ Ends this turn with nothing sent: no reply to your human and no task message. Us
 Count the seed packets on the shelf.
 </task-message fence="<hex>">
 
-## Request 13, conversation
+## Request 13, conversation: a task, whose report wakes the conversation
 
 ### System prompt
 
@@ -4311,7 +4311,7 @@ Passed to the Seed count task.
 The shelf holds 12 packets.
 </task-message fence="<hex>">
 
-## Request 14, task
+## Request 14, task: a task, whose report wakes the conversation
 
 ### System prompt
 
@@ -4338,7 +4338,7 @@ Messages 1 to 2 are those of request 12.
 
 {"messageID":"<id>","woke":true,"hop":1}
 
-## Request 15, conversation
+## Request 15, conversation: the reminder rings
 
 ### System prompt
 
@@ -4365,7 +4365,7 @@ It was set for Sat 8 May, 18:00, Sydney.
 You can handle this now, hand it to a task, set a one-off for later, or snooze or skip it.
 </system-message id="<hex>">
 
-## Request 16, conversation
+## Request 16, conversation: a turn that puts the next one past the threshold
 
 ### System prompt
 
@@ -4437,7 +4437,7 @@ What happened outside this conversation since your last turn. They're events, no
 I watered them.
 </owner-message>
 
-## Request 17, conversation
+## Request 17, conversation: a compaction, then the turn's answer
 
 ### System prompt
 
@@ -4480,7 +4480,7 @@ Rules:
 Answer with the summary alone.
 </system-message id="<hex>">
 
-## Request 18, conversation
+## Request 18, conversation: a compaction, then the turn's answer
 
 ### System prompt
 

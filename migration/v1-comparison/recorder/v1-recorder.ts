@@ -38,6 +38,24 @@ const OVER_THRESHOLD = {
 
 test('it records every request that v1 sends the model through the comparison conversation', async () => {
   const frames: unknown[] = [];
+
+  // Where each step of the script starts, as the number of requests sent before it, so the
+  // comparison lines up v1's requests with v2's step by step.
+  const steps: { readonly name: string; readonly firstRequest: number }[] = [];
+
+  const startStep = (name: string) => {
+    steps.push({
+      name,
+      firstRequest: frames.filter(
+        (frame) =>
+          typeof frame === 'object' &&
+          frame !== null &&
+          'type' in frame &&
+          frame.type === 'request',
+      ).length,
+    });
+  };
+
   const parseFrame = loopHostFrameSchema.parse.bind(loopHostFrameSchema);
 
   // The stand-in guest parses each frame the host sends it, so every request passes through here.
@@ -94,8 +112,10 @@ test('it records every request that v1 sends the model through the comparison co
     return pending.proposal;
   };
 
-  // Pictures and a pasted text, and a memory write that the rules ask about. A memory write cites
-  // the message by the number the model reads, which is the same on every run of one v1 commit.
+  // A memory write cites the message by the number the model reads, which is the same on every
+  // run of one v1 commit.
+  startStep('a pasted text and pictures, and a memory write that asks');
+
   addConversationReplies(
     {
       toolUse: {
@@ -127,7 +147,8 @@ test('it records every request that v1 sends the model through the comparison co
 
   await waitForReply('I asked you before I keep the depth.');
 
-  // A late answer, which opens a turn of its own.
+  startStep('a late answer');
+
   const asked = await readPendingProposal();
 
   addConversationReplies({ text: 'The depth is kept.' });
@@ -141,7 +162,8 @@ test('it records every request that v1 sends the model through the comparison co
 
   await waitForReply('The depth is kept.');
 
-  // A reminder.
+  startStep('a reminder');
+
   addConversationReplies(
     {
       toolUse: {
@@ -162,7 +184,8 @@ test('it records every request that v1 sends the model through the comparison co
     'I will remind you at six.',
   );
 
-  // A search.
+  startStep('a search');
+
   addConversationReplies(
     { toolUse: { name: 'memory.recall', input: { query: 'broad beans' } } },
     { text: 'Five centimetres.' },
@@ -170,7 +193,8 @@ test('it records every request that v1 sends the model through the comparison co
 
   await sendClientMessage(api.client, { text: 'How deep do the beans go?' }, 'Five centimetres.');
 
-  // A question put off.
+  startStep('a question put off');
+
   addConversationReplies(
     {
       toolUse: {
@@ -202,7 +226,8 @@ test('it records every request that v1 sends the model through the comparison co
     clientActionID: crypto.randomUUID(),
   });
 
-  // A task, whose report wakes the conversation.
+  startStep('a task, whose report wakes the conversation');
+
   addConversationReplies(
     {
       toolUse: {
@@ -233,26 +258,28 @@ test('it records every request that v1 sends the model through the comparison co
 
   await waitForReply('The shelf holds twelve packets.');
 
-  // The reminder rings.
+  startStep('the reminder rings');
   addConversationReplies({ text: 'Time to water the beans.' });
 
   clock.advance(60 * 60_000);
 
   await waitForReply('Time to water the beans.');
 
-  // A forget of the first message.
+  startStep('a forget of the first message');
+
   await api.client.conversation.forget({
     clientActionID: crypto.randomUUID(),
     sequence: first.sequence,
     thread: 'conversation',
   });
 
-  // A turn that puts the next one past the threshold.
+  startStep('a turn that puts the next one past the threshold');
   addConversationReplies({ text: 'Watered.', usage: OVER_THRESHOLD });
 
   await sendClientMessage(api.client, { text: 'I watered them.' }, 'Watered.');
 
-  // A compaction, then the turn's answer.
+  startStep("a compaction, then the turn's answer");
+
   addConversationReplies(
     { text: 'You asked about broad beans, the shed key and the seed packets.' },
     { text: 'Tomorrow is dry.' },
@@ -264,7 +291,7 @@ test('it records every request that v1 sends the model through the comparison co
 
   invariant(out, 'NIXIE_COMPARISON_OUT names the file for the frames');
 
-  await writeFile(out, JSON.stringify(frames));
+  await writeFile(out, JSON.stringify({ steps, frames }));
 
   expect(frames.length).toBeGreaterThan(0);
 });

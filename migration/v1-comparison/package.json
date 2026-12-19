@@ -2,7 +2,7 @@
   "name": "@heynixie/v1-comparison",
   "version": "0.0.0",
   "private": true,
-  "description": "what v1 sends the model in one scripted conversation, and `comparison:record-v1`, which records it",
+  "description": "the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -11,6 +11,11 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/code": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@heynixie/nixie": "workspace:*",
+    "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

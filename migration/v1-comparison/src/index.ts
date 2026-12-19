@@ -1,5 +1,5 @@
-export { maskRandomIDs } from './mask-random-ids.ts';
-export { renderTranscript } from './render-transcript.ts';
+export { maskRandomIDs } from './transcript/mask-random-ids.ts';
+export { renderTranscript } from './transcript/render-transcript.ts';
 
 export type {
   TranscriptBlock,

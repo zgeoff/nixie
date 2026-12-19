@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
@@ -43,6 +44,47 @@ test('it moves the host clock on by the time the test advances it', async () => 
   invariant(before.kind === 'done' && after.kind === 'done', 'a time read did not finish');
 
   expect(after.value.nowMs - before.value.nowMs).toBeWithin(86_400_000, 86_460_000);
+});
+
+test('it starts the host clock at the time it is given, in the zone it is given', async () => {
+  const testHost = await startAssistantTestHost([], {
+    startAtMs: Date.parse('2027-05-08T07:00:00Z'),
+    zone: 'Australia/Sydney',
+  });
+
+  const now = await testHost.nixie.you.act('time.now', {});
+
+  invariant(now.kind === 'done', 'the time read did not finish');
+
+  expect([now.value.nowMs, now.value.timeZone]).toStrictEqual([
+    expect.toBeWithin(Date.parse('2027-05-08T07:00:00Z'), Date.parse('2027-05-08T07:01:00Z')),
+    'Australia/Sydney',
+  ]);
+});
+
+test('it shows the model the same short IDs on each run with the same ID source', async () => {
+  const startAtMs = Date.parse('2027-05-08T07:00:00Z');
+
+  const first = await startAssistantTestHost([{ text: 'Noted.' }], {
+    startAtMs,
+    ids: createTestIDs(),
+  });
+
+  const second = await startAssistantTestHost([{ text: 'Noted.' }], {
+    startAtMs,
+    ids: createTestIDs(),
+  });
+
+  await first.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
+  await second.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
+
+  await waitFor(() => {
+    expect([first.scripted.requests, second.scripted.requests]).toSatisfyAll(
+      (requests: readonly unknown[]) => requests.length === 1,
+    );
+  });
+
+  expect(second.scripted.requests[0]?.messages).toStrictEqual(first.scripted.requests[0]?.messages);
 });
 
 test('it offers the conversation and a task the code tools when it is given a code runner', async () => {

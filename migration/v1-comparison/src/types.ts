@@ -36,3 +36,38 @@ export interface TranscriptRequest {
   readonly tools: readonly TranscriptTool[];
   readonly messages: readonly TranscriptMessage[];
 }
+
+// A step of the scripted conversation, and the index of the first request sent after it began.
+interface TranscriptStep {
+  readonly name: string;
+  readonly firstRequest: number;
+}
+
+// Why v2 may differ from v1 in a place: a decision of the owner's, a later step of the build that
+// removes the difference, a feature that v2 doesn't have yet, or a choice still open.
+type ExpectedReason =
+  | { readonly kind: 'decision'; readonly decision: string }
+  | { readonly kind: 'step'; readonly step: string }
+  | { readonly kind: 'feature'; readonly feature: string }
+  | { readonly kind: 'choice'; readonly choice: string };
+
+// One part that only one side sends, pinned to its exact text by a digest.
+export interface ExpectedPart {
+  readonly side: 'v1' | 'v2';
+  readonly thread: string;
+  readonly part: string;
+  readonly digest: string;
+}
+
+export interface ExpectedDifference {
+  // the difference in plain words
+  readonly what: string;
+  readonly why: ExpectedReason;
+  readonly parts: readonly ExpectedPart[];
+}
+
+// What one run of the scripted conversation sent the model, step by step.
+export interface Transcript {
+  readonly steps: readonly TranscriptStep[];
+  readonly requests: readonly TranscriptRequest[];
+}

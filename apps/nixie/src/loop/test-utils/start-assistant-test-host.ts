@@ -2,7 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, IDSource } from '@heynixie/kernel';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -40,6 +40,15 @@ export interface AssistantTestHostOptions {
 
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
+
+  // The time the host's clock starts at, which then runs with the system's. Left out, it starts now.
+  readonly startAtMs?: number;
+
+  // Where the host draws its IDs. Left out, they are random.
+  readonly ids?: IDSource;
+
+  // The IANA zone the host reads local times in. Left out, it is UTC.
+  readonly zone?: string;
 }
 
 // Copies an installed store into a fresh temp folder and starts the standard distribution on it with
@@ -57,10 +66,13 @@ export async function startAssistantTestHost(
 
   const store = await writeInstalledStore(folder);
 
-  const config = { ...store, zone: 'UTC' };
+  const config = { ...store, zone: options.zone ?? 'UTC' };
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
-  const moved = { durationMs: 0 };
+
+  const moved = {
+    durationMs: options.startAtMs === undefined ? 0 : options.startAtMs - systemClock.now(),
+  };
 
   // Each sleep in progress, which a move of the clock past its due time ends at once.
   const sleepers = new Set<{ readonly dueAtMs: number; readonly wake: AbortController }>();
@@ -82,7 +94,7 @@ export async function startAssistantTestHost(
 
   const deps = {
     clock,
-    ids: systemIDs,
+    ids: options.ids ?? systemIDs,
     onCommitHookError: (error: unknown) => {
       throw error;
     },

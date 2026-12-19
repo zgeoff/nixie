@@ -1,0 +1,268 @@
+import { expect } from 'bun:test';
+import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createTestIDs } from '@heynixie/kernel/test-utils';
+import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { startAssistantTestHost } from '@heynixie/nixie/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { parseV2Recording } from '../recording/parse-v2-recording.ts';
+import type { Transcript } from '../types.ts';
+
+const TASK_NAME = 'Seed count';
+
+// v1 takes pictures and marks the pasted part of a message; v2 takes text alone today.
+const FIRST_MESSAGE =
+  'Here is the packet, and the shelf and the tray. Broad beans: sow 5 cm deep, 15 cm apart.';
+
+const OVER_THRESHOLD = {
+  inputTokens: 170_000,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  outputTokens: 20,
+};
+
+interface ScriptedRequest {
+  readonly system: string;
+}
+
+// Runs the comparison's scripted conversation through v2's standard distribution, and returns what
+// v2 sent the model. Call it from inside a test: the test host closes itself when the test ends.
+export async function runV2Conversation(): Promise<Transcript> {
+  const fake = buildFakeCodeSandboxes(runFakeLines);
+
+  const testHost = await startAssistantTestHost([], {
+    startAtMs: Date.parse('2027-05-08T07:00:00Z'),
+    ids: createTestIDs(),
+    zone: 'Australia/Sydney',
+    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+  });
+
+  const you = testHost.nixie.you;
+  const steps: { readonly name: string; readonly firstRequest: number }[] = [];
+
+  const startStep = (name: string) => {
+    steps.push({ name, firstRequest: testHost.scripted.requests.length });
+  };
+
+  const addConversationReplies = (...replies: readonly ScriptedReply[]) => {
+    for (const reply of replies) {
+      testHost.scripted.push({
+        ...reply,
+        when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
+      });
+    }
+  };
+
+  const waitForReply = async (text: string) => {
+    await waitFor(async () => {
+      const read = await you.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      expect(
+        read.value.some((message) => message.state === 'present' && message.text === text),
+      ).toBeTrue();
+    });
+  };
+
+  const post = async (text: string) => {
+    const posted = await you.act('conversation.post', { text });
+
+    invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+    return posted.value.messageID;
+  };
+
+  // Approves the open question about the action, which its description names.
+  const approveQuestion = async (action: string) => {
+    const questions = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+    const question = questions.value.find((open) =>
+      JSON.stringify(open.description).includes(action),
+    );
+
+    invariant(question?.description.kind === 'drawn', `a question about ${action} is open`);
+
+    const answered = await you.act('kernel.answer', {
+      questionID: question.id,
+      choice: 'approve',
+      seenDescriptionVersion: question.description.version,
+    });
+
+    invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  };
+
+  const wrote = await you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask before remembering', ruling: 'ask', effects: ['memory.remember'] },
+  });
+
+  invariant(wrote.kind === 'done', `the rule write ended ${wrote.kind}`);
+  startStep('a pasted text and pictures, and a memory write that asks');
+
+  addConversationReplies(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: {
+            gist: 'Broad beans go 5 cm deep',
+            topic: 'garden',
+            text: 'Broad beans are sown 5 cm deep and 15 cm apart.',
+            subject: 'owner',
+            from: ['mzwv5'],
+          },
+        },
+      ],
+    },
+    { text: 'I asked you before I keep the depth.' },
+  );
+
+  const firstMessageID = await post(FIRST_MESSAGE);
+
+  await waitForReply('I asked you before I keep the depth.');
+
+  startStep('a late answer');
+  addConversationReplies({ text: 'The depth is kept.' });
+
+  await approveQuestion('Broad beans');
+  await waitForReply('The depth is kept.');
+
+  startStep('a reminder');
+
+  addConversationReplies(
+    {
+      calls: [
+        {
+          name: 'reminders_set',
+          input: { text: 'Water the broad beans.', dueAtMs: '2027-05-08T08:00:00Z' },
+        },
+      ],
+    },
+    { text: 'I will remind you at six.' },
+  );
+
+  await post('Remind me to water the beans at six.');
+  await waitForReply('I will remind you at six.');
+
+  startStep('a search');
+
+  addConversationReplies(
+    { calls: [{ name: 'memory_recall', input: { query: 'broad beans' } }] },
+    { text: 'Five centimetres.' },
+  );
+
+  await post('How deep do the beans go?');
+  await waitForReply('Five centimetres.');
+
+  startStep('a question put off');
+
+  addConversationReplies(
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: {
+            gist: 'The shed key is under the blue pot',
+            topic: 'home',
+            text: 'The shed key is kept under the blue pot by the door.',
+            subject: 'owner',
+            from: ['mr6t0'],
+          },
+        },
+      ],
+    },
+    { text: 'I asked you before I keep where the key is.' },
+  );
+
+  await post('The shed key is under the blue pot.');
+  await waitForReply('I asked you before I keep where the key is.');
+
+  startStep('a task, whose report wakes the conversation');
+
+  addConversationReplies(
+    {
+      calls: [
+        {
+          name: 'tasks_start',
+          input: { name: TASK_NAME, brief: 'Count the seed packets on the shelf.' },
+        },
+      ],
+    },
+    { text: 'Passed to the Seed count task.' },
+    { text: 'The Seed count task is counting.' },
+    { text: 'The shelf holds twelve packets.' },
+    { text: 'The count is done.' },
+  );
+
+  // The task reports only once the conversation has heard that its start was approved, so the two
+  // turns come in the same order on every run.
+  const counted = Promise.withResolvers<void>();
+
+  testHost.scripted.push(
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: 'conversation', text: 'The shelf holds 12 packets.' },
+        },
+      ],
+      gate: counted.promise,
+      when: (request) => request.system.includes(TASK_NAME),
+    },
+    { text: 'Reported.', when: (request) => request.system.includes(TASK_NAME) },
+    { text: 'Sent.', when: (request) => request.system.includes(TASK_NAME) },
+  );
+
+  await post('How many seed packets are on the shelf?');
+
+  // v2's starter rules ask before an action that can't be undone, such as a task's start.
+  await waitFor(async () => {
+    await approveQuestion('Seed count');
+  });
+
+  await waitForReply('The Seed count task is counting.');
+
+  counted.resolve();
+
+  // The same rule asks before the task's report.
+  await waitFor(async () => {
+    await approveQuestion('The shelf holds 12 packets.');
+  });
+
+  await waitForReply('The shelf holds twelve packets.');
+
+  // The task hears its report was approved, and its answer ends it and reaches the conversation.
+  await waitForReply('The count is done.');
+
+  startStep('the reminder rings');
+  addConversationReplies({ text: 'Time to water the beans.' });
+
+  testHost.advanceClock(60 * 60_000);
+
+  await waitForReply('Time to water the beans.');
+
+  startStep('a forget of the first message');
+
+  await you.act('conversation.forget', { messageID: firstMessageID });
+
+  startStep('a turn that puts the next one past the threshold');
+  addConversationReplies({ text: 'Watered.', usage: OVER_THRESHOLD });
+
+  await post('I watered them.');
+  await waitForReply('Watered.');
+
+  startStep("a compaction, then the turn's answer");
+
+  addConversationReplies(
+    { text: 'You asked about broad beans, the shed key and the seed packets.' },
+    { text: 'Tomorrow is dry.' },
+  );
+
+  await post('Will it rain tomorrow?');
+  await waitForReply('Tomorrow is dry.');
+
+  return parseV2Recording({ steps, requests: testHost.scripted.requests });
+}

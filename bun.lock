@@ -228,6 +228,11 @@
       "name": "@heynixie/v1-comparison",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/code": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/model-loop": "workspace:*",
+        "@heynixie/nixie": "workspace:*",
+        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
