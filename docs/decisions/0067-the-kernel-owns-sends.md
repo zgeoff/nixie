@@ -20,7 +20,8 @@ contract, including the probe, and
 step.
 
 Sends carry outward effects that must never take effect twice. The key a caller passes so that a
-repeated call returns the first action's result is a separate mechanism, and the model loop never
+repeated call returns the first action's result is a separate mechanism, which
+[decision 0068](0068-an-action-runs-once-under-its-callers-key.md) describes. The model loop never
 uses sends. Web fetch is the first real user of sends.
 
 ## Why
