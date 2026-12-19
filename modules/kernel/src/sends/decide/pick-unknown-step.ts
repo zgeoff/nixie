@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { RetryRule } from '../../types.ts';
-import { retryDelaysMs, trustMissingAfterMs, unknownStreakLimit } from '../constants.ts';
+import { retryDelaysMs, unknownStreakLimit } from '../constants.ts';
 import { hasRetryLeft } from '../has-retry-left.ts';
 import type { UnknownReason } from '../types.ts';
 
@@ -18,6 +18,7 @@ export interface UnknownFacts {
   readonly attempts: number;
   readonly firstAttemptAtMs: number;
   readonly lastAttemptAtMs: number;
+  readonly settlesWithinMs: number;
   readonly nowMs: number;
 }
 
@@ -31,7 +32,7 @@ export function pickUnknownStep(facts: UnknownFacts): UnknownStep {
   }
 
   if (facts.hasProbe) {
-    return { kind: 'probe', atMs: facts.lastAttemptAtMs + trustMissingAfterMs };
+    return { kind: 'probe', atMs: facts.lastAttemptAtMs + facts.settlesWithinMs };
   }
 
   // An outage gives one unknown after another, so a retry waits the schedule's delay, as after a

@@ -33,6 +33,7 @@ export { invalid } from './authoring/invalid.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';
 export { toBroughtReach, type BroughtReach } from './authoring/to-brought-reach.ts';
 export { refuse } from './authoring/refuse.ts';
+export { NeedsUserError, type NeedsUserAsk } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
 export { systemActor } from './authoring/system-actor.ts';
 export type * from './types.ts';

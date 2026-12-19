@@ -7,8 +7,10 @@ export async function createSendTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('action_id', 'text', (column) => column.notNull())
     .addColumn('operation', 'text', (column) => column.notNull())
     .addColumn('state', 'text', (column) => column.notNull())
+    .addColumn('queued_at_ms', 'integer', (column) => column.notNull())
     .addColumn('attempts', 'integer', (column) => column.notNull())
     .addColumn('refused_count', 'integer', (column) => column.notNull())
+    .addColumn('asked_count', 'integer', (column) => column.notNull())
     .addColumn('unknown_streak', 'integer', (column) => column.notNull())
     .addColumn('key_first_attempt_at_ms', 'integer')
     .addColumn('last_attempt_at_ms', 'integer')
@@ -18,6 +20,7 @@ export async function createSendTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('owner_retry_at_ms', 'integer')
     .addColumn('committed_event_id', 'text', (column) => column.notNull())
     .addColumn('outcome_event_id', 'text')
+    .addColumn('given_event_id', 'text')
     .execute();
 
   await db.schema

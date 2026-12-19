@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { ActionResult, AnswerResult } from '../../types.ts';
 
 // An answer reaches whoever answered and stays in the answer's own record. A private result is shown
@@ -19,5 +20,13 @@ function buildSharedResult(result: ActionResult): ActionResult {
     return result;
   }
 
-  return { ...result, value: null };
+  return match(result)
+    .returnType<ActionResult>()
+    .with({ kind: 'done' }, (done) => ({ ...done, value: null }))
+    .with({ kind: 'sent', outcome: { kind: 'done' } }, (sent) => ({
+      ...sent,
+      outcome: { ...sent.outcome, sent: null },
+    }))
+    .with({ kind: 'sending' }, { kind: 'sent' }, (valueless) => valueless)
+    .exhaustive();
 }

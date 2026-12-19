@@ -450,7 +450,7 @@ test('it tells the model a call that waited for you ran once you approve it, and
   });
 
   expect(JSON.stringify(ctx.requests[2]?.messages)).toMatch(
-    /<system-message type=\\"outcome\\"[^<]*>\\nYour call to skills\.write that waited for the owner was approved, and it ran\./u,
+    /<system-message type=\\"outcome\\"[^<]*>\\nYour call to skills\.write settled:/u,
   );
 });
 
@@ -519,11 +519,7 @@ test('it tells the conversation what the owner decided after a forget renews the
 
   expect({
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
-    notices: texts.filter((text) =>
-      text.includes(
-        'Your call to skills.write that waited for the owner was approved, and it ran.',
-      ),
-    ).length,
+    notices: texts.filter((text) => text.includes('Your call to skills.write settled:')).length,
   }).toStrictEqual({ hasFerns: false, notices: 1 });
 });
 
@@ -567,7 +563,7 @@ test('it keeps a held call outcome out of your conversation, page by page, while
 
   const heard = ctx
     .readUserTexts(2)
-    .filter((text) => text.includes('was approved, and it ran.')).length;
+    .filter((text) => text.includes('Your call to skills.write settled:')).length;
 
   expect({ pages, heard }).toStrictEqual({
     pages: [

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { toTagged } from '@zgeoff/std';
-import type { ActionID, AnswerResult, QuestionID, SendID } from '../../types.ts';
+import type { ActionID, AnswerResult, QuestionID } from '../../types.ts';
 import { buildSharedAnswerResult } from './build-shared-answer-result.ts';
 
 test('it withholds the value of a private result the answer ran', () => {
@@ -34,10 +34,9 @@ test("it withholds a private value in a closed question's result", () => {
     kind: 'closed',
     state: { kind: 'answered', byActorID: 'owner', choice: 'approve', atMs: 5, presence: null },
     result: {
-      kind: 'sending',
+      kind: 'sent',
       actionID: toTagged<ActionID>('a-1'),
-      sendID: toTagged<SendID>('s-1'),
-      value: { draft: 'Hello' },
+      outcome: { kind: 'done', sent: { draft: 'Hello' }, confirmedBy: null },
       isPrivate: true,
     },
   };
@@ -45,10 +44,9 @@ test("it withholds a private value in a closed question's result", () => {
   expect(buildSharedAnswerResult(answer)).toStrictEqual({
     ...answer,
     result: {
-      kind: 'sending',
+      kind: 'sent',
       actionID: toTagged<ActionID>('a-1'),
-      sendID: toTagged<SendID>('s-1'),
-      value: null,
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
       isPrivate: true,
     },
   });

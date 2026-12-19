@@ -1,10 +1,10 @@
-import type { AnyOperation, AttemptContext, ProbeResult } from '../../types.ts';
+import type { AnyOperation, ProbeContext, ProbeResult } from '../../types.ts';
 
 // A probe that throws cannot tell.
 export async function runSendProbe(
   send: NonNullable<AnyOperation['send']>,
   intent: unknown,
-  context: AttemptContext,
+  context: ProbeContext,
 ): Promise<ProbeResult<unknown>> {
   if (send.probe === undefined) {
     return { kind: 'unknown' };

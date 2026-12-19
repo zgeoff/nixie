@@ -8,6 +8,7 @@ import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
+  JsonObject,
   NewEvent,
   Owner,
   ReadTransaction,
@@ -33,6 +34,7 @@ import type {
   Clock,
   Deferred,
   Description,
+  Destination,
   Effect,
   ForgetResult,
   IDSource,
@@ -284,6 +286,14 @@ export interface PolicyCheckRequest {
   readonly actionID: ActionID;
   readonly check: Check;
   readonly marks: WaitMarks;
+
+  // Judged in place of the destinations the operation's impact names.
+  readonly destination?: Destination;
+}
+
+export interface TouchedSubjects {
+  readonly reads: SubjectRef[];
+  readonly writes: SubjectRef[];
 }
 
 export interface Actions {
@@ -293,6 +303,10 @@ export interface Actions {
     actionID: ActionID,
     input: unknown,
   ) => Promise<Question['description']>;
+
+  // The description a question was raised with, for one that nothing redraws, or null once it is
+  // erased or unreadable.
+  readonly readRaised: (ktx: KernelReadTx, eventID: string) => Promise<Description | null>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
 
   // Runs the operation's check on an input the user edited; null when the call can go on.
@@ -310,9 +324,20 @@ export interface Actions {
     ktx: KernelReadTx | KernelWriteTx,
     actionID: ActionID,
   ) => Promise<ActionView | null>;
-  readonly featureWriteTx: (ktx: KernelWriteTx, feature: string) => WriteTx<AnyScope>;
+
+  // Adds each subject the work reads or writes to touched, when given.
+  readonly featureWriteTx: (
+    ktx: KernelWriteTx,
+    feature: string,
+    touched?: TouchedSubjects,
+  ) => WriteTx<AnyScope>;
   readonly featureReadTx: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
-  readonly settle: (ktx: KernelWriteTx, actionID: ActionID, result: ActionResult) => Promise<void>;
+  readonly settle: (
+    ktx: KernelWriteTx,
+    actionID: ActionID,
+    result: ActionResult,
+    reads?: readonly SubjectRef[],
+  ) => Promise<void>;
   readonly forget: (ktx: KernelWriteTx, request: ForgetRequest) => Promise<ForgetResult>;
 }
 
@@ -381,7 +406,11 @@ export interface Questions {
 
 // notices/ (questions builder): the durable outbox.
 export interface Notices {
-  readonly notifyLate: (ktx: KernelWriteTx, actionID: ActionID) => Promise<void>;
+  // afterMs holds the first try back, so a caller that still waits can take the notice itself.
+  readonly notifyLate: (ktx: KernelWriteTx, actionID: ActionID, afterMs?: number) => Promise<void>;
+
+  // Ends the action's pending notice, because its caller has the result.
+  readonly take: (ktx: KernelWriteTx, actionID: ActionID) => Promise<void>;
   readonly deliverDue: (ktx: KernelWriteTx, atMs: number) => Promise<number>;
 
   // The earliest next try of a pending notice, or null when none is pending.
@@ -404,6 +433,9 @@ interface UnknownSendAnswer {
 
 interface AttemptAnswer {
   readonly choice: AskChoice;
+
+  // What the user filled in, when the attempt asked with NeedsUserError.
+  readonly given: JsonObject | null;
   readonly atMs: number;
 }
 

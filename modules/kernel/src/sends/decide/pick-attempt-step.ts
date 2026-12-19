@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import type { DescriptionField } from '../../types.ts';
 import { retryDelaysMs } from '../constants.ts';
 import type { AttemptResult } from '../types.ts';
 
@@ -6,9 +7,15 @@ export type AttemptStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'retry'; readonly atMs: number }
+  | {
+      readonly kind: 'ask';
+      readonly sentence: string;
+      readonly fields: readonly DescriptionField[];
+    }
   | { readonly kind: 'unknown'; readonly reason: string };
 
 export interface AttemptFacts {
+  // the attempts that count toward the retry schedule, this one included
   readonly attempt: number;
   readonly nowMs: number;
 }
@@ -19,6 +26,11 @@ export function pickAttemptStep<Sent>(
 ): AttemptStep<Sent> {
   return match<AttemptResult<Sent>, AttemptStep<Sent>>(result)
     .with({ kind: 'sent' }, (sent) => ({ kind: 'done', sent: sent.sent }))
+    .with({ kind: 'held' }, (held) => ({
+      kind: 'ask',
+      sentence: held.sentence,
+      fields: held.fields,
+    }))
     .with({ kind: 'unknown' }, (unknown) => ({ kind: 'unknown', reason: unknown.reason }))
     .with({ kind: 'refused', canClear: false }, (refused) => ({
       kind: 'failed',

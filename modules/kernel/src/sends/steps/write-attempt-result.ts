@@ -1,8 +1,10 @@
 import { match } from 'ts-pattern';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
+import { countScheduledTries } from '../count-scheduled-tries.ts';
 import { pickAttemptStep } from '../decide/pick-attempt-step.ts';
 import type { AttemptResult, SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
+import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeSendUnknown } from './write-send-unknown.ts';
 
@@ -25,7 +27,12 @@ export async function writeAttemptResult(
     return;
   }
 
-  await match(pickAttemptStep(ended.result, { attempt: ended.attempt, nowMs: ktx.nowMs }))
+  const step = pickAttemptStep(ended.result, {
+    attempt: countScheduledTries(row),
+    nowMs: ktx.nowMs,
+  });
+
+  await match(step)
     .with({ kind: 'done' }, (done) =>
       writeSendOutcome(ktx, deps, row, { kind: 'done', sent: done.sent, confirmedBy: null }),
     )
@@ -41,6 +48,14 @@ export async function writeAttemptResult(
 
       ktx.afterCommit(deps.wake);
     })
+    .with({ kind: 'ask' }, (ask) =>
+      writeSendHeld(ktx, deps, row, {
+        kind: 'asked',
+        attempt: ended.attempt,
+        sentence: ask.sentence,
+        fields: ask.fields,
+      }),
+    )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))
     .exhaustive();
 }

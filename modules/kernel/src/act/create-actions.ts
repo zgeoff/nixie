@@ -3,6 +3,7 @@ import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { drawDescription } from './draw-description.ts';
@@ -46,6 +47,24 @@ export function createActions(deps: ActDeps): KernelActions {
       const drawn = await drawDescription(deps, ktx.tx, installed, parsed.value);
 
       return drawn.description;
+    },
+    readRaised: async (ktx, eventID) => {
+      const read = await deps.context.log.readPayload(ktx.tx, eventID);
+
+      if (read.kind !== 'present') {
+        return null;
+      }
+
+      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(read.payload);
+      const text = payload.success ? payload.data.descriptionJSON : undefined;
+
+      if (text === undefined) {
+        return null;
+      }
+
+      const description = QUESTION_SCHEMAS.description.safeParse(JSON.parse(text));
+
+      return description.success ? description.data : null;
     },
     readInput: async (ktx, actionID) => {
       const view = await readActionView(deps, ktx, actionID);
@@ -120,7 +139,7 @@ export function createActions(deps: ActDeps): KernelActions {
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),
     checkPolicy: (ktx, request) => checkPolicy(deps, ktx, request),
     readAction: (ktx, actionID) => readActionView(deps, ktx, actionID),
-    featureWriteTx: (ktx, feature) =>
+    featureWriteTx: (ktx, feature, touched) =>
       buildFeatureWriteTx(
         ktx.tx,
         buildTxScope(
@@ -129,8 +148,8 @@ export function createActions(deps: ActDeps): KernelActions {
             feature,
             actorID: `system/${feature}`,
             nowMs: ktx.nowMs,
-            reads: null,
-            writes: null,
+            reads: touched?.reads ?? null,
+            writes: touched?.writes ?? null,
           },
         ),
       ),
@@ -149,7 +168,7 @@ export function createActions(deps: ActDeps): KernelActions {
         ),
       ),
     forget: (ktx, request) => writeForget(deps, ktx, request),
-    settle: async (ktx, actionID, result) => {
+    settle: async (ktx, actionID, result, reads) => {
       invariant(
         result.kind !== 'invalid' &&
           result.kind !== 'unreachable' &&
@@ -158,7 +177,7 @@ export function createActions(deps: ActDeps): KernelActions {
         `a ${result.kind} result is never recorded`,
       );
 
-      await writeSettled(ktx, actionID, result, []);
+      await writeSettled(ktx, actionID, result, reads ?? []);
     },
   };
 }
@@ -220,6 +239,7 @@ async function readCheckRuling(
     check: request.check,
     signal: deps.context.signal,
     marks: request.marks,
+    ...(request.destination === undefined ? {} : { destination: request.destination }),
   });
 
   if (judged.kind === 'stopped') {

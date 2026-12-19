@@ -1,12 +1,32 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { checkApplied } from '../../act/apply-action.ts';
+import { collectSources, collectTouched } from '../../act/collect-sources.ts';
+import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
-import type { KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, FinalOutcome, Outcome } from '../../types.ts';
+import type {
+  ActionView,
+  InstalledOperation,
+  KernelWriteTx,
+  TouchedSubjects,
+} from '../../kernel-parts.ts';
+import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
+import { callerGraceMs } from '../constants.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
+
+// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
+interface SendEnd {
+  readonly touched: TouchedSubjects;
+  readonly answer: {
+    readonly installed: InstalledOperation;
+    readonly applied: Applied<unknown, unknown>;
+  } | null;
+}
+
+const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
 
 // Ends a send in ktx: the feature's record, the outcome event, the action's result and its late
 // notice. The caller checks the send has not ended.
@@ -26,16 +46,27 @@ export async function writeSendOutcome(
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
+  let ended = NOTHING_RECORDED;
 
   if (installed !== undefined && send !== undefined) {
     const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
 
     if (intent.kind === 'present') {
-      await send.record(
-        deps.parts().actions.featureWriteTx(ktx, installed.feature),
+      const touched: TouchedSubjects = { reads: [], writes: [] };
+
+      const recorded = await send.record(
+        deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
         intent.value,
         kept,
       );
+
+      // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
+      const hasAnswer = recorded !== undefined && kept.kind === 'done' && !isForgotten;
+
+      ended = {
+        touched: isForgotten ? ended.touched : touched,
+        answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
+      };
     }
   }
 
@@ -50,38 +81,20 @@ export async function writeSendOutcome(
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
     },
-    payload: pickOutcomePayload(kept),
+    payload: ended.answer === null ? pickOutcomePayload(kept) : {},
   });
 
-  await writeSendResult(ktx, deps, row, kept);
+  await writeEndedResult(ktx, deps, row, { outcome: kept, ...ended });
 }
 
-// Settles the action as sent with this outcome, queues its late notice and wakes any waiter.
-export async function writeSendResult(
+// Tells the action's caller how its send stands when no record ran, such as an unknown outcome.
+export function writeSendResult(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   row: SendRow,
   outcome: Outcome<unknown>,
 ): Promise<void> {
-  const actions = deps.parts().actions;
-  const actionID = toTagged<ActionID>(row.action_id);
-
-  const action = await actions.readAction(ktx, actionID);
-  const sending = await actions.readResult(ktx, actionID);
-
-  await actions.settle(ktx, actionID, {
-    kind: 'sent',
-    actionID,
-    value: action?.value ?? null,
-    outcome,
-    ...pickResultTrace(sending),
-  });
-
-  await deps.parts().notices.notifyLate(ktx, actionID);
-
-  ktx.afterCommit(() => {
-    deps.waiters.resolve(row.send_id, outcome);
-  });
+  return writeEndedResult(ktx, deps, row, { outcome, ...NOTHING_RECORDED });
 }
 
 // The reason a failed send gives once a forget has erased its action.
@@ -107,4 +120,84 @@ function toJSONOrNull(value: unknown): JsonValue {
   const parsed = z.json().safeParse(value);
 
   return parsed.success ? parsed.data : null;
+}
+
+interface EndedSend extends SendEnd {
+  readonly outcome: Outcome<unknown>;
+}
+
+// Settles the action with the recorded answer, or as sent with the outcome, queues its late notice
+// and wakes any waiter.
+async function writeEndedResult(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  ended: EndedSend,
+): Promise<void> {
+  const actions = deps.parts().actions;
+  const actionID = toTagged<ActionID>(row.action_id);
+
+  const action = await actions.readAction(ktx, actionID);
+  const current = await actions.readResult(ktx, actionID);
+
+  const trace = pickResultTrace(current);
+
+  const touched = {
+    reads: [...(trace.sources ?? []), ...ended.touched.reads],
+    writes: ended.touched.writes,
+  };
+
+  const sources = collectTouched(touched);
+
+  const result =
+    ended.answer === null
+      ? ({
+          kind: 'sent',
+          actionID,
+          outcome: ended.outcome,
+          ...trace,
+          ...(sources.length === 0 ? {} : { sources }),
+        } as const)
+      : buildAnsweredResult(actionID, ended.answer, action?.input, touched);
+
+  await actions.settle(ktx, actionID, result, ended.touched.reads);
+
+  // A caller that waits in this process takes the result itself, and the notice with it.
+  const holdMs = deps.waiters.has(row.send_id) ? callerGraceMs : 0;
+
+  await deps.parts().notices.notifyLate(ktx, actionID, holdMs);
+
+  ktx.afterCommit(() => {
+    deps.waiters.resolve(row.send_id, ended.outcome);
+  });
+}
+
+function buildAnsweredResult(
+  actionID: ActionID,
+  answer: NonNullable<SendEnd['answer']>,
+  input: ActionView['input'] | undefined,
+  touched: TouchedSubjects,
+): ActionResult {
+  const operation = answer.installed.operation;
+
+  return match<Applied<unknown, unknown>, ActionResult>(answer.applied)
+    .with({ kind: 'done' }, (done) => {
+      const isPrivate =
+        input?.kind === 'present' && operation.isPrivate?.(input.value, done.value) === true;
+
+      return {
+        kind: 'done',
+        actionID,
+        value: done.value,
+        sources: collectSources(operation, done.value, touched),
+        ...(isPrivate ? { isPrivate: true as const } : {}),
+      };
+    })
+    .with({ kind: 'refused' }, (refused) => ({
+      kind: 'refused',
+      actionID,
+      refusal: refused.refusal,
+      ...pickRefusalSentence(answer.installed, refused.refusal),
+    }))
+    .exhaustive();
 }

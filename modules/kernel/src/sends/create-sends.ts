@@ -218,7 +218,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           await ktx.append({
             kind: 'kernel.send-answered',
             subject: { type: 'kernel.send', id: sendID },
-            clear: { choice: 'retry' },
+            clear: { choice: 'retry', hasGiven: false },
           });
 
           ktx.afterCommit(deps.wake);
@@ -243,10 +243,19 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
+      // What the user filled in is sealed, and copies the action, so a forget of the action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
-        clear: { choice: 'approve' },
+        clear: { choice: 'approve', hasGiven: answer.given !== null },
+        ...(answer.given === null
+          ? {}
+          : {
+              payload: { given: answer.given },
+              references: [
+                { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
+              ],
+            }),
       });
 
       ktx.afterCommit(deps.wake);

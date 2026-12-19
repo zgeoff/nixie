@@ -75,8 +75,10 @@ test('it queues a send, due when its intent was committed', async () => {
     action_id: 'a-1',
     operation: 'garden.water',
     state: 'queued',
+    queued_at_ms: 1000,
     attempts: 0,
     refused_count: 0,
+    asked_count: 0,
     unknown_streak: 0,
     key_first_attempt_at_ms: null,
     last_attempt_at_ms: null,
@@ -86,6 +88,7 @@ test('it queues a send, due when its intent was committed', async () => {
     owner_retry_at_ms: null,
     committed_event_id: queued.eventID,
     outcome_event_id: null,
+    given_event_id: null,
   });
 });
 
@@ -139,12 +142,16 @@ test('it holds a send for an attempt question, then queues it once the owner app
     payload: { intent: { bed: 'north' } },
   });
 
-  await ctx.appendSendEvent('s-1', { kind: 'kernel.send-held', atMs: 1000, clear: { attempt: 1 } });
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 1000,
+    clear: { attempt: 1, isRefusal: false },
+  });
 
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 5000,
-    clear: { choice: 'approve' },
+    clear: { choice: 'approve', hasGiven: false },
   });
 
   const send = await ctx.readSend('s-1');
@@ -154,6 +161,47 @@ test('it holds a send for an attempt question, then queues it once the owner app
     asked_at_ms: 1000,
     answered_at_ms: 5000,
     next_attempt_at_ms: 5000,
+    given_event_id: null,
+  });
+});
+
+test('it counts an attempt that asked the user apart, and keeps the event that holds the answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true },
+  });
+
+  const answered = await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: true },
+    payload: { given: { depth: '20' } },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'queued',
+    attempts: 1,
+    refused_count: 1,
+    asked_count: 1,
+    given_event_id: answered.eventID,
   });
 });
 
@@ -213,7 +261,7 @@ test('it records when the owner chose to send an unknown send again', async () =
   await ctx.appendSendEvent('s-1', {
     kind: 'kernel.send-answered',
     atMs: 90_000,
-    clear: { choice: 'retry' },
+    clear: { choice: 'retry', hasGiven: false },
   });
 
   const send = await ctx.readSend('s-1');

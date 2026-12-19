@@ -1,25 +1,34 @@
 import { toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
+import type { JsonObject } from '../../core-tier/types.ts';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
-import type { ActionID, AnyOperation, SendID } from '../../types.ts';
-import { attemptChoices } from '../constants.ts';
+import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
+import { buildSendKey } from '../build-send-key.ts';
+import { onlySendPlace } from '../constants.ts';
 import { isKeyWindowClosed } from '../decide/is-key-window-closed.ts';
 import { pickAttemptCheckStep } from '../decide/pick-attempt-check-step.ts';
 import { pickMissingIntentStep } from '../decide/pick-missing-intent-step.ts';
 import { hasOnlyRefusals } from '../has-only-refusals.ts';
 import type { SendsDeps } from '../types.ts';
-import { readQuestionDescription } from './read-question-description.ts';
 import { readSendIntent } from './read-send-intent.ts';
 import { readSendRow } from './read-send-row.ts';
+import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
 import { writeUnknownForOwner } from './write-send-unknown.ts';
 
 export interface ClaimedAttempt {
+  readonly actionID: ActionID;
+  readonly sendID: SendID;
   readonly feature: string;
   readonly send: NonNullable<AnyOperation['send']>;
   readonly intent: unknown;
+  readonly origin: ActionOrigin;
   readonly key: string;
   readonly attempt: number;
+  readonly times: SendTimes;
+  readonly given: JsonObject | null;
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
@@ -102,30 +111,62 @@ export async function writeClaim(
   }
 
   if (step.kind === 'ask') {
-    const policyAtMs = ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null;
-
-    await deps.parts().questions.raise(ktx, {
-      actionID,
-      reason: { kind: 'ruling', reason: ruling.reason, sendID: toTagged<SendID>(sendID) },
-      choices: attemptChoices,
-      description: await readQuestionDescription(ktx, deps, actionID),
-      expiry: { operationAtMs: null, policyAtMs },
-    });
-
-    await ktx.append({
-      kind: 'kernel.send-held',
-      subject: { type: 'kernel.send', id: sendID },
-      clear: { attempt },
+    await writeSendHeld(ktx, deps, row, {
+      kind: 'ruling',
+      attempt,
+      reason: ruling.reason,
+      expiresAtMs: ruling.kind === 'ask' ? (ruling.expiresAtMs ?? null) : null,
     });
 
     return null;
   }
 
+  const action = await deps.parts().actions.readAction(ktx, actionID);
+
+  invariant(action !== null, 'a send belongs to a recorded action');
+
+  const key = buildSendKey(row.action_id, onlySendPlace);
+
   await ktx.append({
     kind: 'kernel.send-attempt-started',
     subject: { type: 'kernel.send', id: sendID },
-    clear: { attempt, key: sendID },
+    clear: { attempt, key },
   });
 
-  return { feature: installed.feature, send, intent: intent.value, key: sendID, attempt };
+  return {
+    actionID,
+    sendID: toTagged<SendID>(sendID),
+    feature: installed.feature,
+    send,
+    intent: intent.value,
+    origin: { actor: action.actor, cause: action.cause },
+    key,
+    attempt,
+    times: { queuedAtMs: row.queued_at_ms, startedAtMs: ktx.nowMs },
+    given: await readGiven(ktx, deps, row.given_event_id),
+  };
+}
+
+const GIVEN_PAYLOAD = z.object({ given: z.record(z.string(), z.json()) });
+
+// What the user filled in when the attempt before asked, read back at each claim, after a restart
+// too. A forget of the action erases it, and the next attempt then reads nothing.
+async function readGiven(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  eventID: string | null,
+): Promise<JsonObject | null> {
+  if (eventID === null) {
+    return null;
+  }
+
+  const read = await deps.context.log.readPayload(ktx.tx, eventID);
+
+  if (read.kind !== 'present') {
+    return null;
+  }
+
+  const parsed = GIVEN_PAYLOAD.safeParse(read.payload);
+
+  return parsed.success ? parsed.data.given : null;
 }

@@ -29,7 +29,7 @@ export const NOTICES_PROJECTION: Projection<KernelTables> = {
             action_id: clear.actionID,
             state: 'pending',
             attempts: 0,
-            next_attempt_at_ms: event.atMs,
+            next_attempt_at_ms: clear.dueAtMs ?? event.atMs,
             last_reason: null,
             queued_event_id: event.eventID,
           })

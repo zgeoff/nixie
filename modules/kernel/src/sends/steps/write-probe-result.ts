@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ProbeResult } from '../../types.ts';
+import { countScheduledTries } from '../count-scheduled-tries.ts';
 import { pickProbeStep } from '../decide/pick-probe-step.ts';
 import type { SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
@@ -33,7 +34,13 @@ export async function writeProbeResult(
     return;
   }
 
-  await match(pickProbeStep(found, { retry: send.retry, attempts: row.attempts, nowMs: ktx.nowMs }))
+  const step = pickProbeStep(found, {
+    retry: send.retry,
+    attempts: countScheduledTries(row),
+    nowMs: ktx.nowMs,
+  });
+
+  await match(step)
     .with({ kind: 'done' }, (done) =>
       writeSendOutcome(ktx, deps, row, { kind: 'done', sent: done.sent, confirmedBy: 'probe' }),
     )

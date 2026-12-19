@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { AnyOperation, AttemptContext } from '../../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
@@ -18,10 +19,15 @@ test('it returns what the service sent', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -43,10 +49,15 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -55,6 +66,42 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     reason: 'rate limited',
     canClear: true,
     retryAfterMs: 90_000,
+  });
+});
+
+test('it maps a needs-user error to held, with the sentence and the fields to ask with', async () => {
+  const send: Send = {
+    intent: z.object({ to: z.string() }),
+    attempt: () =>
+      Promise.reject(
+        new NeedsUserError('garden asks: How deep?', {
+          fields: [{ label: 'depth', value: '', edit: { path: ['depth'], kind: 'text' } }],
+        }),
+      ),
+    retry: { kind: 'never' },
+    record: () => Promise.resolve(),
+  };
+
+  const result = await runSendAttempt(
+    send,
+    { to: 'garden' },
+    {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
+      key: 'k-1',
+      attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
+    },
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'held',
+    sentence: 'garden asks: How deep?',
+    fields: [{ label: 'depth', value: '', edit: { path: ['depth'], kind: 'text' } }],
   });
 });
 
@@ -70,10 +117,15 @@ test('it maps any other throw to unknown, because the service may have acted', a
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -98,10 +150,15 @@ test('it maps an attempt cut by an abort to unknown', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: controller.signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 
@@ -126,10 +183,15 @@ test('it passes the key it is given to the service', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 2,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
+      given: null,
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
+      write: () => Promise.reject(new Error('the attempt wrote its tables')),
+      checkDestination: () => Promise.reject(new Error('the attempt checked a destination')),
     },
   );
 

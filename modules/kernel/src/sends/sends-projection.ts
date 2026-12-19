@@ -14,8 +14,11 @@ export const sendClearSchemas = {
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
   }),
-  'kernel.send-held': z.object({ attempt: z.int() }),
-  'kernel.send-answered': z.object({ choice: z.enum(['approve', 'retry']) }),
+  'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
+  'kernel.send-answered': z.object({
+    choice: z.enum(['approve', 'retry']),
+    hasGiven: z.boolean(),
+  }),
   'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),
   'kernel.send-retry-scheduled': z.object({ nextAtMs: timeMs, isRefusal: z.boolean() }),
   'kernel.send-unknown': z.object({
@@ -77,8 +80,10 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           action_id: queued.actionID,
           operation: queued.operation,
           state: 'queued',
+          queued_at_ms: event.atMs,
           attempts: 0,
           refused_count: 0,
+          asked_count: 0,
           unknown_streak: 0,
           key_first_attempt_at_ms: null,
           last_attempt_at_ms: null,
@@ -88,16 +93,36 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           owner_retry_at_ms: null,
           committed_event_id: event.eventID,
           outcome_event_id: null,
+          given_event_id: null,
         })
         .execute();
     })
-    .with('kernel.send-held', () =>
-      update({ state: 'waiting-answer', next_attempt_at_ms: null, asked_at_ms: event.atMs }),
-    )
+    .with('kernel.send-held', async (kind) => {
+      const askedCount = sendClearSchemas[kind].parse(clear).isRefusal ? 1 : 0;
+
+      await db
+        .updateTable('kernel_sends')
+        .set((eb) => ({
+          state: 'waiting-answer',
+          next_attempt_at_ms: null,
+          asked_at_ms: event.atMs,
+          refused_count: eb('refused_count', '+', askedCount),
+          asked_count: eb('asked_count', '+', askedCount),
+        }))
+        .where('send_id', '=', sendID)
+        .execute();
+    })
     .with('kernel.send-answered', (kind) => {
+      const answered = sendClearSchemas[kind].parse(clear);
+
       const values: Partial<SendRow> =
-        sendClearSchemas[kind].parse(clear).choice === 'approve'
-          ? { state: 'queued', next_attempt_at_ms: event.atMs, answered_at_ms: event.atMs }
+        answered.choice === 'approve'
+          ? {
+              state: 'queued',
+              next_attempt_at_ms: event.atMs,
+              answered_at_ms: event.atMs,
+              ...(answered.hasGiven ? { given_event_id: event.eventID } : {}),
+            }
           : {
               state: 'queued',
               next_attempt_at_ms: event.atMs,

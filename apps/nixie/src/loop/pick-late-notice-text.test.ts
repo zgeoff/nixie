@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { pickLateNoticeText } from './pick-late-notice-text.ts';
 
 test.each([
-  ['done', 'Your call to garden.prune that waited for the owner was approved, and it ran.'],
   [
     'sending',
     'Your call to garden.prune that waited for the owner was approved. It is still being sent. You hear how it went when it ends.',
@@ -44,7 +43,7 @@ test.each([
   });
 });
 
-test.each(['sent', 'refused', 'unreachable', 'revoked', 'diverged'] as const)(
+test.each(['done', 'sent', 'refused', 'unreachable', 'revoked', 'diverged'] as const)(
   'it leaves a late %s result to the regular tools wording',
   (kind) => {
     expect(pickLateNoticeText('garden.post', kind, 'Robin')).toStrictEqual({ kind: 'result' });

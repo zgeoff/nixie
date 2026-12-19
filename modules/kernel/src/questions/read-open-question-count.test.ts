@@ -161,5 +161,5 @@ test("#readOpenQuestionCount keeps a feature's read transaction usable where any
   }
 
   expectTypeOf<ReadTx<Shed>>().toExtend<ReadTx<AnyScope>>();
-  expectTypeOf<AttemptContext<Shed>>().toExtend<AttemptContext>();
+  expectTypeOf<AttemptContext<Shed>['read']>().toExtend<AttemptContext['read']>();
 });

@@ -59,6 +59,12 @@ export function describeUnfinished(result: UnfinishedResult): string {
     .with({ kind: 'revoked' }, () => 'What it ran for was stopped, so nothing ran.')
     .with({ kind: 'failed' }, (failed) => `It failed when it ran: ${readText(failed.reason)}.`)
     .with({ kind: 'stopped' }, () => stoppedPartway)
+    .with({ kind: 'sending' }, () => 'It has no answer yet. Activity shows it when it comes.')
+    .with(
+      { kind: 'sent', outcome: { kind: 'failed' } },
+      (sent) => `It failed: ${readText(sent.outcome.reason)}.`,
+    )
+    .with({ kind: 'sent' }, () => 'It ended with no answer. Check what it did in Activity.')
     .exhaustive();
 }
 

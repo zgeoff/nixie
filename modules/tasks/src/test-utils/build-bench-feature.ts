@@ -111,11 +111,7 @@ export function buildBenchFeature() {
           widensAccess: false,
         }),
         describe: (input) => ({ sentence: `Post "${input.text}"`, fields: [] }),
-        apply: (tx, input) => {
-          tx.send({ text: input.text });
-
-          return Promise.resolve(done({}));
-        },
+        apply: (tx, input) => tx.send({ text: input.text }),
         send: {
           intent: noteInput,
           retry: { kind: 'with-key', windowMs: 60_000 },

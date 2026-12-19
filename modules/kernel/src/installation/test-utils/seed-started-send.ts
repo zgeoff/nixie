@@ -15,8 +15,10 @@ export async function seedStartedSend(
       action_id: `action-of-${sendID}`,
       operation,
       state: 'attempting',
+      queued_at_ms: 0,
       attempts: 1,
       refused_count: 0,
+      asked_count: 0,
       unknown_streak: 0,
       key_first_attempt_at_ms: 0,
       last_attempt_at_ms: 0,
@@ -26,6 +28,7 @@ export async function seedStartedSend(
       owner_retry_at_ms: null,
       committed_event_id: `event-of-${sendID}`,
       outcome_event_id: null,
+      given_event_id: null,
     })
     .execute();
 }

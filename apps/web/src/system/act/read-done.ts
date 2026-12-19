@@ -31,10 +31,7 @@ export function pickActionEnding<Name extends OperationName>(
   result: ResultOf<Name>,
 ): ActionEnding<OutputOf<Name>> {
   return match<ResultOf<Name>, ActionEnding<OutputOf<Name>>>(result)
-    .with({ kind: P.union('done', 'sending', 'sent') }, (ran) => ({
-      kind: 'ran',
-      value: ran.value,
-    }))
+    .with({ kind: 'done' }, (ran) => ({ kind: 'ran', value: ran.value }))
     .with({ kind: 'stopped', hasBegun: false }, () => ({ kind: 'stopped' }))
     .with({ kind: 'stopped' }, () => ({
       kind: 'unfinished',
@@ -53,6 +50,8 @@ export function pickActionEnding<Name extends OperationName>(
           'unreachable',
           'revoked',
           'failed',
+          'sending',
+          'sent',
         ),
       },
       (unfinished) => ({ kind: 'unfinished', result: unfinished }),
