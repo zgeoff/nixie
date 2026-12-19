@@ -47,6 +47,30 @@ async function setupTest() {
   };
 }
 
+test('it pauses nixie from the banner, says who paused it, and resumes it', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.webURL, served.issueCode);
+
+  await page.signIn();
+  await page.clickButton('Pause nixie');
+
+  const paused = await page.waitForText('No task takes a new step until you resume it.');
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    paused:
+      /nixie is paused by you since .+\. No task takes a new step until you resume it\./u.test(
+        paused,
+      ),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ paused: true, isBannerGone: true });
+});
+
 test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
   const ctx = await setupTest();
 

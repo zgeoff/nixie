@@ -835,6 +835,17 @@ export interface Operations {
               };
         }
       | {
+          readonly kind: 'held';
+          readonly by: readonly {
+            readonly subject: {
+              readonly type: string;
+              readonly id: string;
+            };
+            readonly reason: string;
+            readonly sinceMs: number;
+          }[];
+        }
+      | {
           readonly kind: 'stale';
           readonly current: {
             readonly sentence: string;
@@ -1090,6 +1101,25 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, the conversation still answers, and what has begun ends on its own. Name one subject, such as a thread, to pause only its work. A second pause changes nothing.
+  // effects: kernel.pause
+  readonly 'kernel.pause': {
+    readonly input: {
+      readonly only?: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+    readonly output: null;
+    readonly refusal: {
+      readonly code: 'unknown-subject';
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+  };
+
   // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause. To answer one, use kernel.answer with the description version you saw.
   // effects: kernel.questions
   readonly 'kernel.questions': {
@@ -1220,6 +1250,46 @@ export interface Operations {
             readonly atMs: number;
           };
     }[];
+    readonly refusal: never;
+  };
+
+  // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject, such as a thread, to resume only its work while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
+  // effects: kernel.resume
+  readonly 'kernel.resume': {
+    readonly input: {
+      readonly only?: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+    readonly output: null;
+    readonly refusal: {
+      readonly code: 'unknown-subject';
+      readonly subject: {
+        readonly type: string;
+        readonly id: string;
+      };
+    };
+  };
+
+  // Says what stands in the way of work: what is paused or held, why and since when, and each feature that nixie left out, with the reason. Use it to tell whether nixie is paused before you resume it.
+  // effects: kernel.status
+  readonly 'kernel.status': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly holds: readonly {
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
+        readonly reason: string;
+        readonly sinceMs: number;
+      }[];
+      readonly leftOut: readonly {
+        readonly name: string;
+        readonly reason: string;
+      }[];
+    };
     readonly refusal: never;
   };
 
