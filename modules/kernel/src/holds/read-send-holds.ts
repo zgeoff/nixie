@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import { parseSendUses } from '../sends/parse-send-uses.ts';
 import type { SendRow } from '../sends/types.ts';
 import type { Hold } from '../types.ts';
 import { collectHolds } from './collect-holds.ts';
@@ -25,7 +26,7 @@ export async function readSendHolds(
     .executeTakeFirst();
 
   const cause = action === undefined ? [] : SUBJECTS.parse(JSON.parse(action.cause));
-  const uses = row.uses === null ? [] : SUBJECTS.parse(JSON.parse(row.uses));
+  const uses = parseSendUses(row);
   const holds = collectHolds(facts, [...cause, ...uses]);
 
   return row.attempts === 0

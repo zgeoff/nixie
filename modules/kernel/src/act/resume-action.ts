@@ -162,7 +162,10 @@ async function writeResume(
 
       const result = await work(ktx, marks);
 
-      await deps.parts().notices.notifyLate(ktx, request.actionID);
+      // An approved send tells the thread once, when its answer comes.
+      if (result.kind !== 'sending') {
+        await deps.parts().notices.notifyLate(ktx, request.actionID);
+      }
 
       return result;
     });

@@ -29,11 +29,12 @@ export interface Mailbox {
 }
 
 // Mails a letter the way a hosted mail service takes one: with a key, a probe, and five minutes
-// before a sent mail shows up. Before each request it keeps a note under the send's key.
+// before a sent mail shows up. Before each request it keeps a note under the send's key. Every mail
+// uses the one account acc-1, and a newer mail's question replaces an older one's.
 export function buildTestCourier(mailbox: Mailbox) {
   const kit = defineFeature<CourierTables>()({
     name: 'courier',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte' }, account: { shortIDPrefix: 'acc' } },
     migrations: [
       {
         name: 'create-notes',
@@ -79,6 +80,8 @@ export function buildTestCourier(mailbox: Mailbox) {
       undoable: false,
       destinations: [{ kind: 'service', id: 'mail.test' }],
       widensAccess: false,
+      uses: [{ type: 'courier.account', id: 'acc-1' }],
+      replacesOlder: true,
     }),
     describe: (input) => ({ sentence: `Mail ${input.to}`, fields: [] }),
     apply: (tx, input) => tx.send({ to: input.to }),

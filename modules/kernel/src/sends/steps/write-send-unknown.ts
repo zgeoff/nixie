@@ -6,6 +6,7 @@ import { defaultSettlesWithinMs, unknownSendChoices } from '../constants.ts';
 import { countScheduledTries } from '../count-scheduled-tries.ts';
 import type { UnknownStep } from '../decide/pick-unknown-step.ts';
 import { pickUnknownStep } from '../decide/pick-unknown-step.ts';
+import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
 import { readQuestionDescription } from './read-question-description.ts';
 import { writeSendResult } from './write-send-outcome.ts';
@@ -87,6 +88,17 @@ export async function writeOwnerQuestion(
   deps: SendsDeps,
   row: SendRow,
 ): Promise<void> {
+  await writeUnknownQuestion(ktx, deps, row);
+  await writeSendResult(ktx, deps, row, { kind: 'unknown', attempts: row.attempts });
+}
+
+// Asks the owner whether the send happened, with the words the action has now. A withdrawn question
+// about an unknown send is asked again this way, since the send may have happened whatever changed.
+export async function writeUnknownQuestion(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+): Promise<void> {
   const actionID = toTagged<ActionID>(row.action_id);
 
   await deps.parts().questions.raise(ktx, {
@@ -95,7 +107,6 @@ export async function writeOwnerQuestion(
     choices: unknownSendChoices,
     description: await readQuestionDescription(ktx, deps, actionID),
     expiry: { operationAtMs: null, policyAtMs: null },
+    uses: parseSendUses(row),
   });
-
-  await writeSendResult(ktx, deps, row, { kind: 'unknown', attempts: row.attempts });
 }
