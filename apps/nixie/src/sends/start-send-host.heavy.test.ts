@@ -14,23 +14,29 @@ function setupTest() {
   const sendStateSchema = z.object({
     send: z.object({
       send_id: z.string(),
+      action_id: z.string(),
       state: z.string(),
       attempts: z.number(),
       unknown_streak: z.number(),
       next_attempt_at_ms: z.number().nullable(),
     }),
     questions: z.array(questionSchema),
+    recorded: z.number(),
   });
 
   const folder = mkdtempSync(join(tmpdir(), 'nixie-sends-'));
   const dataPath = join(folder, 'nixie.db');
   const childPath = join(import.meta.dir, 'run-send-child.ts');
   const requests: { key: string | null; text: string }[] = [];
+
+  // The code each request carried, which the user filled in when the service asked.
+  const codes: unknown[] = [];
   const probes: string[] = [];
 
   const landedKeys = new Set<string>();
 
   const arrivals: { count: number; resolve: () => void }[] = [];
+  const holds: { point: string; resolve: () => void }[] = [];
 
   // How the service treats each note it gets, by its position: a null status holds the request open,
   // as a service that never answers before nixie dies, and lands says whether the note was kept.
@@ -45,6 +51,17 @@ function setupTest() {
   const answerRequest = async (request: Request): Promise<Response> => {
     const key = request.headers.get('idempotency-key');
 
+    const path = new URL(request.url).pathname;
+
+    // The process says where it waits to be killed.
+    if (path.startsWith('/holds/')) {
+      for (const held of holds.filter((waiting) => path === `/holds/${waiting.point}`)) {
+        held.resolve();
+      }
+
+      return new Response(null, { status: 204 });
+    }
+
     if (request.method === 'GET') {
       const probedKey = new URL(request.url).pathname.split('/').at(-1) ?? '';
       const found = landedKeys.has(probedKey) ? 200 : 404;
@@ -56,10 +73,11 @@ function setupTest() {
 
     const json: unknown = await request.json();
 
-    const body = z.object({ text: z.string() }).parse(json);
+    const body = z.object({ text: z.string(), code: z.json() }).parse(json);
     const response = responses[requests.length] ?? { status: 200, lands: true };
 
     requests.push({ key, text: body.text });
+    codes.push(body.code);
 
     if (response.lands && key !== null) {
       landedKeys.add(key);
@@ -82,7 +100,7 @@ function setupTest() {
     await server.stop(true);
   });
 
-  const spawnChild = (mode: string, atMs: number, options: SendOptions) => {
+  const spawnChild = (mode: string, atMs: number, options: SendOptions, hold = 'none') => {
     const child = Bun.spawn(
       [
         'bun',
@@ -93,6 +111,7 @@ function setupTest() {
         String(atMs),
         JSON.stringify(options.retry),
         options.probe === true ? 'probe' : 'none',
+        hold,
       ],
       { stdout: 'pipe', stderr: 'inherit' },
     );
@@ -129,8 +148,36 @@ function setupTest() {
     return child.exited;
   };
 
+  const killAtHold = async (child: ReturnType<typeof spawnChild>, point: string) => {
+    const held = Promise.withResolvers<undefined>();
+
+    holds.push({
+      point,
+      resolve: () => {
+        held.resolve(undefined);
+      },
+    });
+
+    await held.promise;
+
+    child.kill('SIGKILL');
+
+    return child.exited;
+  };
+
+  const readSettled = async (child: ReturnType<typeof spawnChild>) => {
+    const output = await new Response(child.stdout).text();
+
+    const exitCode = await child.exited;
+
+    const parsed: unknown = JSON.parse(output);
+
+    return { exitCode, ...sendStateSchema.parse(parsed) };
+  };
+
   return {
     requests,
+    codes,
     probes,
     respondTo: (position: number, response: ServiceResponse) => {
       responses[position] = response;
@@ -143,22 +190,27 @@ function setupTest() {
     // service, before any answer.
     postThenKill: (options: SendOptions) => killAtRequest(spawnChild('act', 0, options), 1),
 
+    // Starts nixie, posts one note, and kills the process where it holds: before, once the action
+    // committed and before the claim; after, once the service answered and before the outcome
+    // commits.
+    postThenKillAt: (point: 'before' | 'after', options: SendOptions) =>
+      killAtHold(spawnChild('act', 0, options, point), point),
+
+    // Starts nixie, posts one note, and reads the send once it settles.
+    postAndSettle: (options: SendOptions) => readSettled(spawnChild('post', 0, options)),
+
+    // Starts nixie again, fills in the code the service asked for, and kills the process once the
+    // service has this many requests.
+    answerThenKill: (atMs: number, options: SendOptions, count: number) =>
+      killAtRequest(spawnChild('answer', atMs, options), count),
+
     // Starts nixie again at a later time, and kills it once the service has this many requests.
     restartThenKill: (atMs: number, options: SendOptions, count: number) =>
       killAtRequest(spawnChild('resume', atMs, options), count),
 
     // Starts nixie again on the same file at a later time, and reads the send once it settles.
-    restartAt: async (atMs: number, options: SendOptions) => {
-      const child = spawnChild('resume', atMs, options);
-
-      const output = await new Response(child.stdout).text();
-
-      const exitCode = await child.exited;
-
-      const parsed: unknown = JSON.parse(output);
-
-      return { exitCode, ...sendStateSchema.parse(parsed) };
-    },
+    restartAt: (atMs: number, options: SendOptions) =>
+      readSettled(spawnChild('resume', atMs, options)),
   };
 }
 
@@ -185,12 +237,14 @@ test('it marks a send a kill cut off as unknown, due again only after the retry 
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'queued',
         attempts: 1,
         unknown_streak: 1,
         next_attempt_at_ms: 31_000,
       },
       questions: [],
+      recorded: 0,
     },
     requests: 1,
   });
@@ -208,8 +262,8 @@ test('it sends a killed repeatable send again under the same key once the retry 
   expect({ state: restarted.send.state, requests: ctx.requests }).toStrictEqual({
     state: 'done',
     requests: [
-      { key: restarted.send.send_id, text: 'north' },
-      { key: restarted.send.send_id, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
     ],
   });
 });
@@ -226,8 +280,8 @@ test('it retries a killed with-key send under the same key while the key window 
   expect({ state: restarted.send.state, requests: ctx.requests }).toStrictEqual({
     state: 'done',
     requests: [
-      { key: restarted.send.send_id, text: 'north' },
-      { key: restarted.send.send_id, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
     ],
   });
 });
@@ -245,6 +299,7 @@ test('it asks the owner, and sends nothing, when a killed with-key send restarts
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'unknown',
         attempts: 1,
         unknown_streak: 1,
@@ -257,6 +312,7 @@ test('it asks the owner, and sends nothing, when a killed with-key send restarts
           choices: ['retry', 'happened', 'drop'],
         },
       ],
+      recorded: 0,
     },
     requests: 1,
   });
@@ -276,6 +332,7 @@ test('it asks the owner, and sends nothing, when nixie stays down past the key w
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'unknown',
         attempts: 1,
         unknown_streak: 1,
@@ -288,6 +345,7 @@ test('it asks the owner, and sends nothing, when nixie stays down past the key w
           choices: ['retry', 'happened', 'drop'],
         },
       ],
+      recorded: 0,
     },
     requests: 1,
   });
@@ -306,6 +364,7 @@ test('it asks the owner, and sends nothing, when a killed send that never retrie
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'unknown',
         attempts: 1,
         unknown_streak: 1,
@@ -318,6 +377,7 @@ test('it asks the owner, and sends nothing, when a killed send that never retrie
           choices: ['retry', 'happened', 'drop'],
         },
       ],
+      recorded: 0,
     },
     requests: 1,
   });
@@ -343,6 +403,7 @@ test('it asks the owner at the third unknown in a row, after three kills, and se
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'unknown',
         attempts: 3,
         unknown_streak: 3,
@@ -355,6 +416,7 @@ test('it asks the owner at the third unknown in a row, after three kills, and se
           choices: ['retry', 'happened', 'drop'],
         },
       ],
+      recorded: 0,
     },
     requests: 3,
   });
@@ -374,7 +436,7 @@ test('it records a killed send done, with no second request, when the probe find
     state: restarted.send.state,
     requests: ctx.requests.length,
     probes: ctx.probes,
-  }).toStrictEqual({ state: 'done', requests: 1, probes: [restarted.send.send_id] });
+  }).toStrictEqual({ state: 'done', requests: 1, probes: [`${restarted.send.action_id}.0`] });
 });
 
 test('it sends a killed send once more under the same key when the probe finds it missing', async () => {
@@ -392,10 +454,10 @@ test('it sends a killed send once more under the same key when the probe finds i
   }).toStrictEqual({
     state: 'done',
     requests: [
-      { key: restarted.send.send_id, text: 'north' },
-      { key: restarted.send.send_id, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
     ],
-    probes: [restarted.send.send_id],
+    probes: [`${restarted.send.action_id}.0`],
   });
 });
 
@@ -414,6 +476,7 @@ test('it asks the owner, and sends nothing, when the probe of a killed send cann
       exitCode: 0,
       send: {
         send_id: expect.any(String),
+        action_id: expect.any(String),
         state: 'unknown',
         attempts: 1,
         unknown_streak: 1,
@@ -426,7 +489,115 @@ test('it asks the owner, and sends nothing, when the probe of a killed send cann
           choices: ['retry', 'happened', 'drop'],
         },
       ],
+      recorded: 0,
     },
     requests: 1,
+  });
+});
+
+test('it sends a note once when a kill comes after the action commits and before the claim', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.postThenKillAt('before', options);
+
+  const killedRequests = ctx.requests.length;
+
+  const restarted = await ctx.restartAt(1000, options);
+
+  expect({
+    killedRequests,
+    state: restarted.send.state,
+    requests: ctx.requests.length,
+    recorded: restarted.recorded,
+  }).toStrictEqual({ killedRequests: 0, state: 'done', requests: 1, recorded: 1 });
+});
+
+test('it records the answer once, after sending again under the same key, when a kill comes before a repeatable outcome commits', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'repeatable' } };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.postThenKillAt('after', options);
+
+  const cut = await ctx.restartAt(1000, options);
+  const restarted = await ctx.restartAt(cut.send.next_attempt_at_ms ?? 0, options);
+
+  expect({
+    cut: [cut.send.state, cut.recorded],
+    state: restarted.send.state,
+    requests: ctx.requests,
+    recorded: restarted.recorded,
+  }).toStrictEqual({
+    cut: ['queued', 0],
+    state: 'done',
+    requests: [
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
+      { key: `${restarted.send.action_id}.0`, text: 'north' },
+    ],
+    recorded: 1,
+  });
+});
+
+test('it leaves the outcome unknown, and asks, when a kill comes before the outcome of a send that never retries commits', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.postThenKillAt('after', options);
+
+  const restarted = await ctx.restartAt(1000, options);
+
+  expect({
+    state: restarted.send.state,
+    questions: restarted.questions.map((question) => question.reason),
+    requests: ctx.requests.length,
+    recorded: restarted.recorded,
+  }).toStrictEqual({ state: 'unknown', questions: ['unknown-send'], requests: 1, recorded: 0 });
+});
+
+test('it records the answer once, with no second request, when a kill comes before the outcome commits and the probe finds the note', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' }, probe: true };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.postThenKillAt('after', options);
+
+  const restarted = await ctx.restartAt(60_000, options);
+
+  expect({
+    state: restarted.send.state,
+    requests: ctx.requests.length,
+    recorded: restarted.recorded,
+  }).toStrictEqual({ state: 'done', requests: 1, recorded: 1 });
+});
+
+test('it hands the code you filled in to the attempt after a kill cut the one you approved', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'repeatable' } };
+
+  ctx.respondTo(0, { status: 428, lands: false });
+  ctx.respondTo(1, { status: null, lands: false });
+
+  const asked = await ctx.postAndSettle(options);
+
+  await ctx.answerThenKill(1000, options, 2);
+
+  const cut = await ctx.restartAt(2000, options);
+  const restarted = await ctx.restartAt(cut.send.next_attempt_at_ms ?? 0, options);
+
+  expect({
+    asked: asked.questions.map((question) => question.choices),
+    state: restarted.send.state,
+    codes: ctx.codes,
+  }).toStrictEqual({
+    asked: [['approve', 'reject']],
+    state: 'done',
+    codes: [null, '4521', '4521'],
   });
 });
