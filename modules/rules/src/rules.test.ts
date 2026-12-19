@@ -5,6 +5,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { rules } from './rules.ts';
+import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import { STARTER_RULES } from './starter-rules.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 
@@ -129,7 +130,6 @@ async function setupTest() {
     'rules.list',
     'rules.history',
     'rules.propose-job',
-    'rules.propose-always',
     'rules.test',
     'market.open',
   ]);
@@ -137,6 +137,7 @@ async function setupTest() {
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
     'rules.change',
     'notebook.write',
+    'notebook.tag',
     'web.open',
   ]);
 
@@ -839,71 +840,79 @@ test('it keeps asking in an approved job for an operation the approval did not n
   expect([named.kind, unnamed.kind]).toStrictEqual(['done', 'asked']);
 });
 
-test('it proposes an always-allow rule that pins every argument but the free text the operation marks', async () => {
+test('it offers with a question the always-allow rule that pins every argument but the free text', async () => {
   const ctx = await setupTest();
 
   ctx.bind();
 
-  const proposed = await ctx.owner.act('rules.propose-always', {
-    operation: 'notebook.write',
-    actorID: 'assistant',
-    input: { title: 'groceries', body: 'eggs and milk' },
-    destinations: [],
-  });
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries', body: 'eggs' });
 
-  expect(proposed).toMatchObject({
-    kind: 'done',
-    value: {
-      kind: 'rule',
-      body: {
-        ruling: 'allow',
-        effects: ['notebook.write'],
-        actors: ['assistant'],
-        checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
-        impact: { destinations: 'none' },
-      },
+  invariant(asked.kind === 'asked', 'no rule allows the write');
+
+  expect(asked.reason?.detail).toStrictEqual({
+    always: {
+      name: 'always notebook.write',
+      ruling: 'allow',
+      effects: ['notebook.write'],
+      actors: ['assistant'],
+      checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
+      impact: { destinations: 'none' },
     },
   });
 });
 
-test('it proposes no always-allow rule for an operation that marks no free text', async () => {
+test('it offers no always-allow rule for an operation that marks no free text', async () => {
   const ctx = await setupTest();
 
   ctx.bind();
 
-  const proposed = await ctx.owner.act('rules.propose-always', {
-    operation: 'notebook.tag',
-    actorID: 'assistant',
-    input: { title: 'groceries', tag: 'home' },
-    destinations: [],
-  });
+  const asked = await ctx.assistant.act('notebook.tag', { title: 'groceries', tag: 'home' });
 
-  expect(proposed).toMatchObject({
-    kind: 'done',
-    value: { kind: 'none', reason: expect.stringContaining('marks none of its arguments') },
-  });
+  invariant(asked.kind === 'asked', 'no rule allows the tag');
+
+  expect(asked.reason?.detail).toBeUndefined();
 });
 
-test('it lets an always-allow rule it proposed allow the same action and ask about another', async () => {
+test('it lets the offered rule allow the same action and ask about another', async () => {
   const ctx = await setupTest();
 
   ctx.bind();
 
-  const proposed = await ctx.owner.act('rules.propose-always', {
-    operation: 'notebook.write',
-    actorID: 'assistant',
-    input: { title: 'groceries', body: 'eggs and milk' },
-    destinations: [],
-  });
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries', body: 'eggs' });
 
-  invariant(proposed.kind === 'done' && proposed.value.kind === 'rule');
+  invariant(asked.kind === 'asked', 'no rule allows the write');
 
-  await ctx.owner.act('rules.change', { kind: 'write', body: proposed.value.body });
+  const offer = z.object({ always: ruleBodySchema }).parse(asked.reason?.detail);
+
+  await ctx.owner.act('rules.change', { kind: 'write', body: offer.always });
 
   const same = await ctx.assistant.act('notebook.write', { title: 'groceries', body: 'bread' });
   const other = await ctx.assistant.act('notebook.write', { title: 'chores', body: 'bread' });
 
   expect([same.kind, other.kind]).toStrictEqual(['done', 'asked']);
+});
+
+test('it offers rules only through questions, with no operation that builds one', () => {
+  const operations = Object.keys(rules().feature.operations);
+
+  expect(operations).not.toContain('rules.propose-always');
+});
+
+test('it offers no rule when an ask rule raised the question', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask first', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  const asked = await ctx.assistant.act('notebook.write', { title: 'groceries', body: 'eggs' });
+
+  invariant(asked.kind === 'asked', 'the ask rule asks');
+
+  expect(asked.reason?.detail).toBeUndefined();
 });
 
 test('it knows the effect of an operation a feature brought after the rules were bound', async () => {
@@ -940,38 +949,6 @@ test('it lets a rule allow an operation a feature brought after the rules were b
   const waved = await ctx.asAssistantInMarket().actUnchecked('stall.wave', {});
 
   expect(waved.kind).toBe('done');
-});
-
-test('it proposes an always-allow rule that names a brought operation by its own name', async () => {
-  const ctx = await setupTest();
-
-  ctx.bind();
-
-  await ctx.openStall('stall', ['wave']);
-
-  const proposed = await ctx.owner.act('rules.propose-always', {
-    operation: 'stall.wave',
-    actorID: 'assistant',
-    input: { to: 'north' },
-    destinations: [],
-  });
-
-  expect(proposed).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: {
-      kind: 'rule',
-      body: {
-        name: 'always stall.wave',
-        ruling: 'allow',
-        effects: ['stall.wave'],
-        actors: ['assistant'],
-        checks: [{ arg: 'to', op: 'eq', value: 'north' }],
-        impact: { destinations: 'none' },
-      },
-    },
-    sources: [],
-  });
 });
 
 test('it shows the rule as it stands in the description of a retire', async () => {
@@ -1344,7 +1321,7 @@ test("it asks you before the assistant writes even a deny under the starter rule
   expect(result.kind).toBe('asked');
 });
 
-test("it offers only approve and reject on a rule change's question, with no undo", async () => {
+test("it offers approve, reject and later on a rule change's question, with no undo", async () => {
   const ctx = await setupTest();
 
   ctx.bind();
@@ -1364,6 +1341,7 @@ test("it offers only approve and reject on a rule change's question, with no und
         choices: [
           { choice: 'approve', label: 'Approve' },
           { choice: 'reject', label: 'Reject' },
+          { choice: 'later', label: 'Ask me later' },
         ],
       },
     ],

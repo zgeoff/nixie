@@ -1,6 +1,8 @@
 import type { PolicyInput, Ruling } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
+import { z } from 'zod';
 import type { RulesRuling } from '../match/pick-ruling.ts';
+import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
 import type { RulesPolicyConfig } from './types.ts';
 
 export type ConsentConfig = Pick<
@@ -104,7 +106,7 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
   return match(ruled.kind)
-    .with('ask', () => buildAsk(config, input.atMs, ruled.text, credits))
+    .with('ask', () => buildRuledAsk(config, input, ruled.text, credits))
     .with('allow', () => ({ kind: 'allow' as const, reason: { text: ruled.text, credits } }))
     .exhaustive();
 }
@@ -116,4 +118,35 @@ function buildAsk(
   credits: Ruling['reason']['credits'],
 ): Ruling {
   return { kind: 'ask', reason: { text, credits }, expiresAtMs: atMs + config.questionLimitMs };
+}
+
+// When only a missing rule made it ask, the question carries the rule that would allow this action,
+// and nothing wider, for the user to save. No allow rule beats an ask rule, so a question an ask rule
+// raised offers none.
+function buildRuledAsk(
+  config: ConsentConfig,
+  input: PolicyInput,
+  text: string,
+  credits: Ruling['reason']['credits'],
+): Ruling {
+  const ask = buildAsk(config, input.atMs, text, credits);
+
+  if (credits.length > 0) {
+    return ask;
+  }
+
+  const always = buildAlwaysAllowRule({
+    operation: input.operation,
+    effects: input.effects,
+    actorID: input.actor.id,
+    input: input.input,
+    contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
+    destinations: input.impact.destinations,
+  });
+
+  if (always.kind === 'none') {
+    return ask;
+  }
+
+  return { ...ask, reason: { ...ask.reason, detail: { always: z.json().parse(always.body) } } };
 }

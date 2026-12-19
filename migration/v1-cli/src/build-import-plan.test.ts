@@ -1185,7 +1185,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.change',
     'rules.history',
     'rules.list',
-    'rules.propose-always',
     'rules.propose-job',
     'rules.test',
     'skills.list',

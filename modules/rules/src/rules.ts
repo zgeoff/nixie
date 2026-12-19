@@ -16,7 +16,6 @@ import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { RulesPolicyConfig } from './policy/types.ts';
-import { buildAlwaysAllowRule } from './propose/build-always-allow-rule.ts';
 import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
@@ -28,8 +27,6 @@ import {
   listInputSchema,
   listOutputSchema,
   missingSchema,
-  proposeAlwaysInputSchema,
-  proposeAlwaysOutputSchema,
   proposeJobInputSchema,
   proposeJobOutputSchema,
   ruleIDSchema,
@@ -286,34 +283,6 @@ export function rules() {
             refuse({ code: 'damaged', detail: damaged.detail }),
           )
           .exhaustive();
-      },
-    }),
-
-    'rules.propose-always': kit.operation({
-      description:
-        'Builds the allow rule that "allow from now on" proposes for one action, without changing any rule. Act rules.change with it to propose it.',
-      input: proposeAlwaysInputSchema,
-      output: proposeAlwaysOutputSchema,
-      impact: () => READ_IMPACT,
-      describe: (input) => ({
-        sentence: `Propose a rule that always allows ${input.operation}`,
-        fields: [],
-      }),
-      apply: (_tx, input) => {
-        if (readInstalled?.().has(input.operation) !== true) {
-          return done({
-            kind: 'none' as const,
-            reason: `no installed operation the rules have read is named ${input.operation}`,
-          });
-        }
-
-        // An operation a feature brought after bind marks no free text the rules know of, so the
-        // rule pins every argument and never allows more than this action shows.
-        const marked = content.get(input.operation);
-        const effects = readEffects(input.operation);
-        const contentArgs = marked === null ? ('unmarked' as const) : new Set(marked);
-
-        return done(buildAlwaysAllowRule({ ...input, effects, contentArgs }));
       },
     }),
 
