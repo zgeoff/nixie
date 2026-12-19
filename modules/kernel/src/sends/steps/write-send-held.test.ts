@@ -354,7 +354,7 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
   });
 });
 
-test('it asks again whether the mail went out when a forget withdrew the question', async () => {
+test('it keeps the mail unknown, and asks again whether it went out, when a forget withdrew the question', async () => {
   const ctx = await setupTest();
 
   ctx.mailbox.deliver = (request) =>
@@ -377,10 +377,12 @@ test('it asks again whether the mail went out when a forget withdrew the questio
   await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: mailed.actionID } });
 
   const questions = await ctx.readOpenQuestions();
+  const send = await ctx.readSend();
 
-  expect(
-    questions.map((question) => [question.reason.kind, question.description.kind]),
-  ).toStrictEqual([['unknown-send', 'failed']]);
+  expect({
+    state: send.state,
+    questions: questions.map((question) => [question.reason.kind, question.description.kind]),
+  }).toStrictEqual({ state: 'unknown', questions: [['unknown-send', 'failed']] });
 });
 
 test('it asks whether the mail went out, and never says nothing went out, when an earlier attempt may have gone out before five refusals', async () => {
