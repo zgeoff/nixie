@@ -3,8 +3,9 @@
 const MASKS: readonly { readonly pattern: RegExp; readonly mark: string }[] = [
   { pattern: /\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gu, mark: '<uuid>' },
 
-  // the IDs of v1's system messages, pasted text, pictures and fences
-  { pattern: /(?<![\da-z])[\da-f]{12}(?![\da-z])/gu, mark: '<hex>' },
+  // the IDs of v1's system messages, pasted text and pictures, and its fences, which v1 writes only
+  // as these two attributes
+  { pattern: /\b(?<attribute>id|fence)="[\da-f]{12}"/gu, mark: '$<attribute>="<hex>"' },
 
   // the short IDs that the recorder draws in place of v1's random ones
   { pattern: /\bzq\d{8}\b/gu, mark: '<id>' },

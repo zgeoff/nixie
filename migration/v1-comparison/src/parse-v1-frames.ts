@@ -45,9 +45,12 @@ const framesSchema = z.array(z.discriminatedUnion('type', [requestFrameSchema, a
 
 // Turns the frames that v1's host sent, in the order it sent them, into the requests they made.
 export function parseV1Frames(frames: unknown): readonly TranscriptRequest[] {
-  return framesSchema
-    .parse(frames)
-    .flatMap((frame) => (frame.type === 'request' ? [buildRequest(frame.input)] : []));
+  return framesSchema.parse(frames).flatMap((frame) =>
+    match(frame)
+      .with({ type: 'request' }, (request) => [buildRequest(request.input)])
+      .with({ type: 'abort' }, () => [])
+      .exhaustive(),
+  );
 }
 
 // v1 writes this phrase into the system prompt of every task, and never into the conversation's.
@@ -88,11 +91,16 @@ function buildMessage(message: FrameMessage, before: readonly FrameMessage[]): T
 function buildFrameBlock(block: z.output<typeof frameBlockSchema>): TranscriptBlock {
   return match(block)
     .with({ type: 'text' }, (text) => ({ kind: 'text' as const, text: text.text }))
-    .with({ type: 'image' }, (image) => ({
-      kind: 'image' as const,
-      mediaType: image.mediaType,
-      bytes: Buffer.from(image.data, 'base64').byteLength,
-    }))
+    .with({ type: 'image' }, (image) => {
+      const bytes = Buffer.from(image.data, 'base64');
+
+      return {
+        kind: 'image' as const,
+        mediaType: image.mediaType,
+        bytes: bytes.byteLength,
+        digest: new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 8),
+      };
+    })
     .exhaustive();
 }
 

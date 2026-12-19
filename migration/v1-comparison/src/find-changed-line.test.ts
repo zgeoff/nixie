@@ -7,5 +7,5 @@ test.each([
   ['Sow.\n', 'Sow.\nWater.\n', 2],
   ['Sow.\nWater.\n', 'Sow.\n', 2],
 ])('it finds where %p and %p first differ: %p', (before, after, expected) => {
-  expect(findChangedLine(before, after)).toBe(expected);
+  expect(findChangedLine(before, after)).toStrictEqual(expected);
 });

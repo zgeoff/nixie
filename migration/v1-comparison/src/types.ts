@@ -2,7 +2,14 @@
 
 export type TranscriptBlock =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'image'; readonly mediaType: string; readonly bytes: number }
+  | {
+      readonly kind: 'image';
+      readonly mediaType: string;
+      readonly bytes: number;
+
+      // the start of the bytes' SHA-256, so two pictures of one size read apart
+      readonly digest: string;
+    }
   | { readonly kind: 'reasoning'; readonly text: string }
   | { readonly kind: 'call'; readonly name: string; readonly input: unknown };
 

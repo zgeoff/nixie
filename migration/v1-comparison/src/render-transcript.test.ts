@@ -18,7 +18,7 @@ test('it writes the first request of a thread whole', () => {
           role: 'user',
           blocks: [
             { kind: 'text', text: 'Here is the tray.' },
-            { kind: 'image', mediaType: 'image/png', bytes: 70 },
+            { kind: 'image', mediaType: 'image/png', bytes: 70, digest: '1f3a9c22' },
           ],
         },
         {
@@ -52,7 +52,7 @@ test('it writes the first request of a thread whole', () => {
       '### Messages',
       '#### 1. User',
       'Here is the tray.',
-      '[a picture, image/png, 70 bytes]',
+      '[a picture, image/png, 70 bytes, sha256 1f3a9c22]',
       '#### 2. Assistant',
       '[reasoning]\nA tray of seedlings.',
       'Noted.',
@@ -66,15 +66,13 @@ test('it writes the first request of a thread whole', () => {
 });
 
 test("it names the thread's request before it for what stayed the same", () => {
-  const first = {
-    thread: 'conversation',
-    system: 'You keep a garden.',
-    tools: [],
-    messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Hello.' }] }],
-  } as const;
-
   const text = renderTranscript('Beans', [
-    first,
+    {
+      thread: 'conversation',
+      system: 'You keep a garden.',
+      tools: [],
+      messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Hello.' }] }],
+    },
     {
       thread: 'task',
       system: 'You count seeds.',
@@ -82,17 +80,36 @@ test("it names the thread's request before it for what stayed the same", () => {
       messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Count them.' }] }],
     },
     {
-      ...first,
+      thread: 'conversation',
+      system: 'You keep a garden.',
+      tools: [],
       messages: [
-        ...first.messages,
+        { role: 'user', blocks: [{ kind: 'text', text: 'Hello.' }] },
         { role: 'assistant', blocks: [{ kind: 'text', text: 'Hello again.' }] },
       ],
     },
   ]);
 
-  expect(text.split('## Request 3, conversation')[1]).toStrictEqual(
+  expect(text).toStrictEqual(
     [
-      '',
+      '# Beans',
+      '## Request 1, conversation',
+      '### System prompt',
+      'You keep a garden.',
+      '### Tools',
+      'None.',
+      '### Messages',
+      '#### 1. User',
+      'Hello.',
+      '## Request 2, task',
+      '### System prompt',
+      'You count seeds.',
+      '### Tools',
+      'None.',
+      '### Messages',
+      '#### 1. User',
+      'Count them.',
+      '## Request 3, conversation',
       '### System prompt',
       'The same as request 1.',
       '### Tools',
@@ -123,5 +140,27 @@ test('it writes every message again when the request before it held others', () 
     },
   ]);
 
-  expect(text.split('### Messages')[2]).toStrictEqual('\n\n#### 1. User\n\nA summary.\n');
+  expect(text).toStrictEqual(
+    [
+      '# Beans',
+      '## Request 1, conversation',
+      '### System prompt',
+      'You keep a garden.',
+      '### Tools',
+      'None.',
+      '### Messages',
+      '#### 1. User',
+      'Hello.',
+      '## Request 2, conversation',
+      '### System prompt',
+      'The same as request 1.',
+      '### Tools',
+      'The same as request 1.',
+      '### Messages',
+      '#### 1. User',
+      'A summary.',
+    ]
+      .join('\n\n')
+      .concat('\n'),
+  );
 });

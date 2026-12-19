@@ -7,6 +7,7 @@ test.each([
     '<pasted id="cc566ef4b897">Sow them.</pasted id="cc566ef4b897">',
     '<pasted id="<hex>">Sow them.</pasted id="<hex>">',
   ],
+  ['<tool-result fence="415926535897">', '<tool-result fence="<hex>">'],
   ['Waiting for approval as `zq00000002`.', 'Waiting for approval as `<id>`.'],
 ])('it masks the random ID in %p', (text, expected) => {
   expect(maskRandomIDs(text)).toStrictEqual(expected);
@@ -14,8 +15,8 @@ test.each([
 
 test.each([
   ['<owner-message id="11" from="your human">'],
-  ['an hour is 3600000000000 ms long'],
-  ['the word acceptedbeef1 holds 12 hex letters inside a longer word'],
+  ['call the nursery on +614123456789'],
+  ['the seed code is decafbadbeef'],
   ['zq000000012 has one digit too many'],
 ])('it leaves %p as it is', (text) => {
   expect(maskRandomIDs(text)).toStrictEqual(text);

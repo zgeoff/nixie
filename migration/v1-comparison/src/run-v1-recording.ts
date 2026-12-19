@@ -67,12 +67,13 @@ export async function runV1Recording(args: readonly string[], io: RecordingIO): 
 
     const frames: unknown = JSON.parse(framesText);
 
-    const text = maskRandomIDs(
-      renderTranscript(
-        `What nixie v1 at ${commit} sends the model in the comparison conversation`,
-        parseV1Frames(frames),
-      ),
+    const rendered = renderTranscript(
+      'What nixie v1 sends the model in the comparison conversation',
+      parseV1Frames(frames),
     );
+
+    // The commit goes last, so a check against another commit names the first line that changed.
+    const text = `${maskRandomIDs(rendered)}\nRecorded from v1 at ${commit}.\n`;
 
     return parsed.isCheck ? await runCheck(text, io) : await runWrite(text, io);
   } finally {

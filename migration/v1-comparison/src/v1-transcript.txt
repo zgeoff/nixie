@@ -1,4 +1,4 @@
-# What nixie v1 at 47f80f67ab9c132f663124c29ad41ea80b96fafd sends the model in the comparison conversation
+# What nixie v1 sends the model in the comparison conversation
 
 ## Request 1, conversation
 
@@ -3155,7 +3155,7 @@ Asks your human to mark an address, a number, a handle or a site as a known cont
   "properties": {
     "destination": {
       "type": "string",
-      "description": "The address, number, handle or site to mark, such as sam@example.org or +<hex>."
+      "description": "The address, number, handle or site to mark, such as sam@example.org or +447700900123."
     },
     "name": {
       "description": "What to call the contact, such as \"Sam (plumber)\". Leave it out for no name.",
@@ -3846,11 +3846,11 @@ Here is the packet, and the shelf and the tray. <pasted id="<hex>">Broad beans: 
 
 <dropped-image id="<hex>" n="1"/>
 
-[a picture, image/png, 70 bytes]
+[a picture, image/png, 70 bytes, sha256 bc09c259]
 
 <dropped-image id="<hex>" n="2"/>
 
-[a picture, image/png, 70 bytes]
+[a picture, image/png, 70 bytes, sha256 6b7fa434]
 
 ## Request 2, conversation
 
@@ -4548,3 +4548,5 @@ The shelf holds 12 packets.
 <owner-message id="182" from="your human" sent="Sat 8 May, 18:00, Sydney" session="laptop" since-your-last-turn="0 s" since-owner-last-wrote="0 s">
 Will it rain tomorrow?
 </owner-message>
+
+Recorded from v1 at 47f80f67ab9c132f663124c29ad41ea80b96fafd.

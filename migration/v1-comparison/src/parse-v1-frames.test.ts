@@ -44,7 +44,7 @@ test('it reads each request frame, and names each result by its call', () => {
           role: 'user',
           blocks: [
             { kind: 'text', text: 'Here is the tray.' },
-            { kind: 'image', mediaType: 'image/png', bytes: 4 },
+            { kind: 'image', mediaType: 'image/png', bytes: 4, digest: '054edec1' },
           ],
         },
         {
@@ -77,7 +77,14 @@ test("it names a request whose system prompt is a task's as the task's", () => {
     },
   ];
 
-  expect(parseV1Frames(frames).map((request) => request.thread)).toStrictEqual(['task']);
+  expect(parseV1Frames(frames)).toStrictEqual([
+    {
+      thread: 'task',
+      system: 'You are a task working for your human.',
+      tools: [],
+      messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Count the seeds.' }] }],
+    },
+  ]);
 });
 
 test('it refuses a result whose call no message before made', () => {
