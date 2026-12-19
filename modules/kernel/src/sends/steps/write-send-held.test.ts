@@ -4,7 +4,7 @@ import invariant from 'tiny-invariant';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import type { QuestionID } from '../../types.ts';
+import type { QuestionID, Ruling } from '../../types.ts';
 import { buildTestCourier } from '../test-utils/build-test-courier.ts';
 import type { CourierRequest, Mailbox } from '../test-utils/build-test-courier.ts';
 
@@ -22,7 +22,25 @@ async function setupTest() {
     looks: [],
   };
 
-  const testHost = await startTestHost({ features: [buildTestCourier(mailbox)] });
+  // Whether a rule asks before each attempt. As the rules' consent does, an attempt the user
+  // approved goes without asking again.
+  const rule = { asksBeforeAttempt: false };
+
+  const testHost = await startTestHost({
+    features: [buildTestCourier(mailbox)],
+    policy: (_wired, input) => {
+      const asks =
+        rule.asksBeforeAttempt &&
+        input.check.kind === 'attempt' &&
+        input.check.answeredAtMs === null;
+
+      const ruling: Ruling = asks
+        ? { kind: 'ask', reason: { text: 'a rule asks before each mail', credits: [] } }
+        : { kind: 'allow', reason: { text: 'fine', credits: [] } };
+
+      return Promise.resolve(ruling);
+    },
+  });
 
   const owner = testHost.capability();
 
@@ -49,6 +67,7 @@ async function setupTest() {
   return {
     ...testHost,
     mailbox,
+    rule,
     owner,
     buildCourier: () => buildTestCourier(mailbox),
     you: testHost.capability(['courier.mail', 'kernel.forget']),
@@ -206,5 +225,44 @@ test('it calls the mail off, and sends nothing more, when you reject what the se
         result: { kind: 'sent', outcome: { kind: 'abandoned', by: 'owner' } },
       },
     },
+  });
+});
+
+test("it asks you a rule's question after you answer the service, and keeps your answer for the attempt", async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.askForCode;
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  const serviceAsk = await ctx.readNextAsk();
+
+  ctx.rule.asksBeforeAttempt = true;
+  ctx.mailbox.deliver = () => Promise.resolve('msg-1');
+
+  await ctx.answer(serviceAsk, 'approve', '4521');
+
+  const ruleAsk = await ctx.readNextAsk();
+
+  const requestsBeforeApproval = ctx.mailbox.requests.length;
+
+  await ctx.answer(ruleAsk, 'approve');
+
+  await waitFor(() => {
+    expect(ctx.mailbox.requests).toHaveLength(2);
+  });
+
+  expect({
+    reason: ruleAsk.question.reason,
+    requestsBeforeApproval,
+    given: ctx.mailbox.requests.map((request) => request.given),
+  }).toStrictEqual({
+    reason: {
+      kind: 'ruling',
+      reason: { text: 'a rule asks before each mail', credits: [] },
+      sendID: expect.any(String),
+    },
+    requestsBeforeApproval: 1,
+    given: [null, { code: '4521' }],
   });
 });

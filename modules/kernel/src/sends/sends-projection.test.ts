@@ -85,6 +85,7 @@ test('it queues a send, due when its intent was committed', async () => {
     asked_at_ms: 400,
     next_attempt_at_ms: 1000,
     answered_at_ms: 700,
+    held_by: null,
     owner_retry_at_ms: null,
     committed_event_id: queued.eventID,
     outcome_event_id: null,
@@ -160,6 +161,7 @@ test('it holds a send for an attempt question, then queues it once the owner app
     state: 'queued',
     asked_at_ms: 1000,
     answered_at_ms: 5000,
+    held_by: 'ruling',
     next_attempt_at_ms: 5000,
     given_event_id: null,
   });
@@ -201,7 +203,57 @@ test('it counts an attempt that asked the user apart, and keeps the event that h
     attempts: 1,
     refused_count: 1,
     asked_count: 1,
+    asked_at_ms: null,
+    answered_at_ms: null,
+    held_by: 'attempt',
     given_event_id: answered.eventID,
+  });
+});
+
+test("it keeps what the user filled in for an attempt when they later approve the rules' question", async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true },
+  });
+
+  const given = await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 3000,
+    clear: { choice: 'approve', hasGiven: true },
+    payload: { given: { depth: '20' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 4000,
+    clear: { attempt: 2, isRefusal: false },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-answered',
+    atMs: 5000,
+    clear: { choice: 'approve', hasGiven: true },
+    payload: { given: {} },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'queued',
+    asked_at_ms: 4000,
+    answered_at_ms: 5000,
+    held_by: 'ruling',
+    given_event_id: given.eventID,
   });
 });
 

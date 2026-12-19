@@ -90,6 +90,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           asked_at_ms: queued.askedAtMs,
           next_attempt_at_ms: event.atMs,
           answered_at_ms: queued.approvedAtMs,
+          held_by: null,
           owner_retry_at_ms: null,
           committed_event_id: event.eventID,
           outcome_event_id: null,
@@ -98,31 +99,42 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-held', async (kind) => {
-      const askedCount = sendClearSchemas[kind].parse(clear).isRefusal ? 1 : 0;
+      const isAttemptAsk = sendClearSchemas[kind].parse(clear).isRefusal;
+      const askedCount = isAttemptAsk ? 1 : 0;
 
+      // Only the rules' question covers the attempt, so the attempt's own leaves its time alone.
       await db
         .updateTable('kernel_sends')
         .set((eb) => ({
           state: 'waiting-answer',
           next_attempt_at_ms: null,
-          asked_at_ms: event.atMs,
+          held_by: isAttemptAsk ? 'attempt' : 'ruling',
+          ...(isAttemptAsk ? {} : { asked_at_ms: event.atMs }),
           refused_count: eb('refused_count', '+', askedCount),
           asked_count: eb('asked_count', '+', askedCount),
         }))
         .where('send_id', '=', sendID)
         .execute();
     })
-    .with('kernel.send-answered', (kind) => {
+    .with('kernel.send-answered', async (kind) => {
       const answered = sendClearSchemas[kind].parse(clear);
+
+      const held = await db
+        .selectFrom('kernel_sends')
+        .select('held_by')
+        .where('send_id', '=', sendID)
+        .executeTakeFirst();
+
+      // What the user fills in for an attempt never approves it, and an approval for the rules never
+      // replaces what they filled in.
+      const given: Partial<SendRow> = answered.hasGiven ? { given_event_id: event.eventID } : {};
+
+      const answeredAttempt: Partial<SendRow> =
+        held?.held_by === 'attempt' ? given : { answered_at_ms: event.atMs };
 
       const values: Partial<SendRow> =
         answered.choice === 'approve'
-          ? {
-              state: 'queued',
-              next_attempt_at_ms: event.atMs,
-              answered_at_ms: event.atMs,
-              ...(answered.hasGiven ? { given_event_id: event.eventID } : {}),
-            }
+          ? { state: 'queued', next_attempt_at_ms: event.atMs, ...answeredAttempt }
           : {
               state: 'queued',
               next_attempt_at_ms: event.atMs,

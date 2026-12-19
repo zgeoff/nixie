@@ -139,6 +139,10 @@ export interface SendsTables {
     next_attempt_at_ms: number | null;
     answered_at_ms: number | null;
 
+    // who asked the latest question before an attempt: the rules, or the attempt itself with
+    // NeedsUserError; only an answer to the rules counts as an approval
+    held_by: 'ruling' | 'attempt' | null;
+
     // when the owner last chose to send it again after an unknown outcome
     owner_retry_at_ms: number | null;
     committed_event_id: string;

@@ -25,6 +25,7 @@ export async function seedStartedSend(
       asked_at_ms: null,
       next_attempt_at_ms: null,
       answered_at_ms: null,
+      held_by: null,
       owner_retry_at_ms: null,
       committed_event_id: `event-of-${sendID}`,
       outcome_event_id: null,
