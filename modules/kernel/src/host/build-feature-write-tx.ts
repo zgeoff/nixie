@@ -70,6 +70,20 @@ export function buildFeatureWriteTx(
 
       return scope.withdrawQuestions(tx, subject);
     },
+    hold: async (subject, reason) => {
+      refuseForeign(scope.feature, 'subject type', subject.type);
+
+      await scope.writeHold(tx, { kind: 'held', subject, reason: `${scope.feature}.${reason}` });
+    },
+    release: async (subject, reason) => {
+      refuseForeign(scope.feature, 'subject type', subject.type);
+
+      await scope.writeHold(tx, {
+        kind: 'released',
+        subject,
+        reason: `${scope.feature}.${reason}`,
+      });
+    },
   };
 }
 

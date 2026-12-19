@@ -250,6 +250,7 @@ test('#expireDue leaves one expiry and one notice after an expiry whose transact
         answerer,
         answer,
         input: null,
+        heldAtMs: null,
       });
 
       throw new Error('the host died before the commit');

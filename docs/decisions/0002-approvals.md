@@ -19,13 +19,18 @@ offers approve, which hands what you filled in to the next attempt, or reject, w
 action off. nixie records with each question the version of the description it showed you. When your
 answer names an older version, nixie replies `stale`, with the current description.
 
+When a hold covers the action or anything it uses, such as a pause, an approval answers `held`. The
+question stays open, and nixie runs the action once nothing holds it, after a restart too. When the
+description changed meanwhile, nixie asks again. A restore drops each held approval, so nixie asks
+again.
+
 A late outcome, an expired question and a withdrawn question reach the acting thread through the
 outbox. nixie never treats chat or speech as an answer.
 
 ## Why
 
 - You can clarify what you want while an action waits.
-- After a restart, nixie recovers each question from the log.
+- After a restart, nixie recovers each question, and each approval a hold keeps, from the log.
 - nixie checks the description version, so you answer what you saw.
 - The model can misread chat text or speech and mistake outside content for an answer.
 

@@ -20,10 +20,12 @@ export interface LiveProviderProps {
   readonly onRefused: () => void;
 }
 
-// The system views' own reads: open questions change with each question event, and activity with
-// any event, since every action writes one.
+// The system views' own reads: open questions change with each question event, the pause with each
+// hold or release, and activity with any event, since every action writes one.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
+  { eventKindPrefix: 'kernel.held', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 

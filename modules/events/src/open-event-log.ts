@@ -23,6 +23,7 @@ import {
 import type { SealedRecord } from './log/read-envelope.ts';
 import { readIsErased } from './log/read-is-erased.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
+import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { applyToProjections, forgetInProjections } from './projections/apply-to-projections.ts';
 import { createMemoryFeed } from './projections/create-memory-feed.ts';
@@ -228,6 +229,32 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
         return { erasedEventIDs: matched };
       });
+    },
+
+    eraseKeyless: async (tx, by) => {
+      await refuseUnboundKeyRing(tx, 'erase');
+
+      const keyless = await removeKeylessContent(tx, by.atMs);
+
+      for (const eventID of keyless) {
+        const envelope = await readEnvelope(tx, eventID);
+
+        if (envelope !== null) {
+          await forgetInProjections(tx, projections, envelope);
+
+          memory.queueForget(tx, envelope);
+        }
+      }
+
+      if (keyless.length > 0) {
+        await writeErasedEvent(
+          tx,
+          { keyRing, ids, projections, memory },
+          { target: { eventID: keyless[0] ?? '' }, erasedEventIDs: keyless, by },
+        );
+      }
+
+      return keyless.length;
     },
 
     read: (tx, query) => {

@@ -1,5 +1,6 @@
+import { systemActor } from '../authoring/system-actor.ts';
 import type { KernelContext } from '../kernel-parts.ts';
-import type { AnyFeature, HostPlan } from '../types.ts';
+import type { ActionResult, AnyFeature, HostPlan } from '../types.ts';
 import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
@@ -57,6 +58,10 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
 
       refuseFenced(fence);
 
+      await fence.hold(() => areas.questions.runHeld(write));
+
+      refuseFenced(fence);
+
       return fence.hold(() =>
         write(async (ktx) => {
           await areas.notices.deliverDue(ktx, atMs);
@@ -103,10 +108,16 @@ function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): Worker
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
       ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
       ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
-      work: (atMs, signal) =>
-        worker.work({
+      work: (atMs, signal) => {
+        if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
+          return Promise.resolve({ nextAtMs: null, isWaiting: true });
+        }
+
+        return worker.work({
           atMs,
           signal,
+          act: (operation, input) =>
+            runOwnAction(feature.name, parts, { operation, input, signal }),
           write: (work) =>
             holdFenced(parts.fence, () =>
               parts.opened.context.store.withWriteTransaction((tx) => {
@@ -121,8 +132,43 @@ function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): Worker
                 work(buildFeatureReadTx(tx, buildPortScope(feature.name, parts.deps))),
               ),
             ),
-        }),
+        });
+      },
     };
+  });
+}
+
+interface OwnAction {
+  readonly operation: string;
+  readonly input: unknown;
+  readonly signal: AbortSignal;
+}
+
+// Acts as the feature, only through its own operations. The rules judge it as they judge any actor.
+function runOwnAction(
+  feature: string,
+  parts: FeatureLoopParts,
+  own: OwnAction,
+): Promise<ActionResult> {
+  if (parts.fence.isClosed()) {
+    return Promise.reject(new Error(FENCE_CLOSED));
+  }
+
+  if (parts.opened.context.operations.get(own.operation)?.feature !== feature) {
+    return Promise.resolve({ kind: 'unreachable', operation: own.operation });
+  }
+
+  return parts.opened.actions.act({
+    actor: systemActor(feature),
+    cause: [],
+    onlyUses: [],
+    operation: own.operation,
+    input: own.input,
+    inspection: false,
+    presence: null,
+    once: null,
+    waitForOutcomeMs: null,
+    signal: own.signal,
   });
 }
 

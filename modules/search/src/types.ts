@@ -106,6 +106,9 @@ export interface SearchWriteTx {
 export interface EncodeWorker {
   readonly name: string;
   readonly everyMs: number;
+
+  // Encoding stays inside nixie, so it goes on while all of nixie is paused.
+  readonly runsWhileHeld: true;
   readonly work: (context: WorkContext) => Promise<void>;
 }
 

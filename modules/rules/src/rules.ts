@@ -433,6 +433,7 @@ export function rules() {
 
   const lapses = kit.worker({
     name: 'rule-lapses',
+    runsWhileHeld: true,
     everyMs: LAPSE_EVERY_MS,
     work: async (context) => {
       await context.write(async (tx) => {

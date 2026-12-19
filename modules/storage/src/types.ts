@@ -113,6 +113,42 @@ export type MigrationResult =
     }
   | Refused;
 
+export interface CopyMark {
+  readonly copyID: string;
+  readonly takenAtMs: number;
+
+  // The highest seq of the log when the copy was taken, which orders copies even when the clock went
+  // backwards between them.
+  readonly seq: number;
+
+  // The lines of history the store was on, oldest first. Each restore starts a new line, so two
+  // copies with the same seq can hold different histories.
+  readonly lines: readonly StoreLine[];
+}
+
+export interface StoreLine {
+  readonly lineID: string;
+
+  // The first seq of the log on this line.
+  readonly fromSeq: number;
+}
+
+export interface CopyRequest {
+  readonly copyID: string;
+  readonly takenAtMs: number;
+  readonly dataPath: string;
+  readonly apartPath: string;
+
+  // A random ID for the first line of a store that has none yet.
+  readonly lineID: string;
+
+  // The tables whose rows go in the second file alone, such as the keys of sealed content.
+  readonly apart: readonly string[];
+
+  // The column whose highest value orders copies, such as the log's seq.
+  readonly seqFrom: { readonly table: string; readonly column: string };
+}
+
 export interface Store {
   // Commits when work resolves, then runs its hooks; rolls back and rethrows when it rejects, or at
   // once with OutsideWaitError when it waits outside the database. Every handle refuses work after
@@ -134,6 +170,14 @@ export interface Store {
   // Call outside a transaction, after an erasure commits. Leaves no deleted value in the database
   // file or its write-ahead log, and throws while a reader holds the log.
   readonly scrub: () => Promise<void>;
+
+  // Copies the store as it stands at one moment into two new files. Refused inside a transaction.
+  readonly writeCopy: (request: CopyRequest) => Promise<void>;
+
+  // The mark of the copy this store was opened from, until removeCopyMark; null for a store that is
+  // no copy.
+  readonly readCopyMark: () => Promise<CopyMark | null>;
+  readonly removeCopyMark: () => Promise<void>;
 
   // Waits for the transaction that holds the store. Refused inside a transaction.
   readonly close: () => Promise<void>;

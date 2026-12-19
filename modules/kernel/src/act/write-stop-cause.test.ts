@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
@@ -92,6 +93,33 @@ async function setupTest() {
 
         throw new Error('the port failed after the stop');
       }),
+    pause: () => owner.act('kernel.pause', {}),
+    resume: () => owner.act('kernel.resume', {}),
+    approveEach: async () => {
+      const listed = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      for (const question of listed.value) {
+        invariant(question.description.kind === 'drawn', 'each question draws its action');
+
+        await owner.act('kernel.answer', {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        });
+      }
+    },
+    readMows: async () => {
+      const page = await owner.act('kernel.activity', {});
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records
+        .filter((record) => record.operation === 'chores.mow')
+        .map((record) => [record.cause[0]?.id, record.result])
+        .toSorted((left, right) => String(left).localeCompare(String(right)));
+    },
     readOpenQuestions: async () => {
       const listed = await owner.act('kernel.questions', { state: 'open' });
 
@@ -99,6 +127,25 @@ async function setupTest() {
     },
   };
 }
+
+test('#stopCause during a pause drops what the stopped task was approved for, and the other task runs its approval on resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inTask('task-1').act('chores.mow', { lawn: 'front' });
+  await ctx.inTask('task-2').act('chores.mow', { lawn: 'back' });
+  await ctx.pause();
+  await ctx.approveEach();
+  await ctx.stopTask('task-1');
+  await ctx.resume();
+  await ctx.runWorker('kernel.due');
+
+  const mows = await ctx.readMows();
+
+  expect(mows).toStrictEqual([
+    ['task-1', 'withdrawn'],
+    ['task-2', 'done'],
+  ]);
+});
 
 test('#stopCause withdraws the questions of the cause and counts its capabilities', async () => {
   const ctx = await setupTest();

@@ -1,7 +1,7 @@
 # 0007: Forget a memory item by destroying its keys
 
 - Date: 2026-10-08
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
@@ -11,6 +11,13 @@ nixie forgets a memory item by destroying its entire family of encryption keys. 
 evidence from a forgotten source, it can keep the memory item's current text readable. nixie reports
 local erasure and erasure from its configured backups separately. Model providers control any copies
 they retain.
+
+A copy of the store keeps its keys in a second file. A restore joins the copy's data with the newest
+keys, so what was forgotten after the copy stays forgotten. Each restore starts a new line of
+history. A restore refuses keys older than the data, and keys from another line, because those keys
+hold what another history kept or forgot. [The event log](../architecture/event-log.md#key-ring)
+says how the first start after a restore erases content whose key is gone, and
+[decision 0079](0079-a-restored-store-starts-held.md) says what else that start does.
 
 Forget is narrow. It erases the item, the data derived from it, and the tool results of actions that
 read it. It never chases text the model wrote, as [decision 0072](0072-forget-is-narrow.md) says.

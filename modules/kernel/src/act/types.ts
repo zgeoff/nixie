@@ -1,5 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import type { HoldChange } from '../holds/write-hold.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { Actor, CauseStopped, ForgetResult, Presence } from '../types.ts';
@@ -26,6 +27,13 @@ export interface ActionsEnv {
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
+  readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
+}
+
+interface HoldRequest {
+  readonly change: HoldChange;
+  readonly actorID: string;
+  readonly atMs: number;
 }
 
 interface ChangeRequest {

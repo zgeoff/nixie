@@ -4,6 +4,7 @@ export { createTestStore, type TestStore, type TestStoreOptions } from './create
 export {
   demoOwner,
   seedBlobs,
+  seedCounters,
   seedEmptyTable,
   seedItems,
   seedItemsOrRollBack,

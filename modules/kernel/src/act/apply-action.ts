@@ -190,7 +190,7 @@ export async function applyAction(
 
   await keepWords(applied.privacy.isPrivate === true);
 
-  const [sendID] = await sends.flush(ktx, request.actionID);
+  const [sendID] = await sends.flush(ktx, request.actionID, request.impact.uses ?? []);
 
   const result = buildAppliedResult(request.actionID, applied, sendID);
 

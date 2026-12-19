@@ -101,6 +101,27 @@ test('it marks the words of a note private when the note is asked about, though 
   expect(read.described).toStrictEqual([{ clear: { isPrivate: true } }]);
 });
 
+test('it marks the words of a note private when the note is posted, though its input is not private', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('shed.post', { text: 'the key is under the pot', isPrivate: false });
+
+  const read = await ctx.readDescribed();
+
+  expect(read).toStrictEqual({
+    described: [{ clear: { isPrivate: true } }],
+    payloads: [
+      {
+        kind: 'present',
+        payload: {
+          sentence: 'Post a note.',
+          fields: [{ label: 'Note', value: 'the key is under the pot' }],
+        },
+      },
+    ],
+  });
+});
+
 test('it marks the words of a note private when its apply throws, though its input is not private', async () => {
   const ctx = await setupTest();
 

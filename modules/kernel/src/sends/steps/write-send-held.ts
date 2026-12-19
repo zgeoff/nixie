@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import type { KernelWriteTx, QuestionDraft } from '../../kernel-parts.ts';
 import type { ActionID, DescriptionField, Question, Ruling, SendID } from '../../types.ts';
 import { askChoices, attemptChoices, refusedSendChoices } from '../constants.ts';
+import { parseSendUses } from '../parse-send-uses.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readQuestionDescription } from './read-question-description.ts';
 
@@ -72,7 +73,7 @@ export async function writeSendHeld(
     }))
     .exhaustive();
 
-  await deps.parts().questions.raise(ktx, draft);
+  await deps.parts().questions.raise(ktx, { ...draft, uses: parseSendUses(row) });
 
   // An attempt that asked or was refused changed nothing at the service, so it counts as a refusal.
   await ktx.append({

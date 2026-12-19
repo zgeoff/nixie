@@ -1,0 +1,70 @@
+import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
+import { writeJoined } from '@heynixie/storage';
+import type { Joined } from '@heynixie/storage';
+import { Kysely } from 'kysely';
+import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
+
+export interface RestoreRequest {
+  readonly dataPath: string;
+
+  // The newest keys there are, which may come from a later copy than the data.
+  readonly apartPath: string;
+  readonly apart: readonly string[];
+  readonly storePath: string;
+
+  // A random ID for the line of history the restored store starts.
+  readonly lineID: string;
+}
+
+// Builds a store from a copy's data and keys beside where it goes, then moves it into place, so a
+// cut restore leaves no store that could start.
+export async function restoreStoreCopy(
+  request: RestoreRequest,
+): Promise<Joined | { readonly kind: 'refused'; readonly reason: 'store-exists' }> {
+  if (existsSync(request.storePath)) {
+    return { kind: 'refused', reason: 'store-exists' };
+  }
+
+  const partial = `${request.storePath}.partial`;
+
+  // SQLite would replay a log that a cut restore left into the new file, bringing back its pages.
+  const leftOver = [
+    partial,
+    `${partial}-wal`,
+    `${partial}-shm`,
+    `${request.storePath}-wal`,
+    `${request.storePath}-shm`,
+  ];
+
+  for (const path of leftOver) {
+    rmSync(path, { force: true });
+  }
+
+  copyFileSync(request.dataPath, partial);
+
+  const db = new Kysely<unknown>({
+    dialect: buildSqliteWorkerDialect(partial, { secureDelete: true }),
+  });
+
+  let joined: Joined;
+
+  try {
+    joined = await writeJoined(db, {
+      apartPath: request.apartPath,
+      tables: request.apart,
+      lineID: request.lineID,
+    });
+  } finally {
+    await db.destroy();
+  }
+
+  if (joined.kind === 'refused') {
+    rmSync(partial, { force: true });
+
+    return joined;
+  }
+
+  renameSync(partial, request.storePath);
+
+  return joined;
+}

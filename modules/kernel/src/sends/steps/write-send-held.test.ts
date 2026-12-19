@@ -25,16 +25,21 @@ async function setupTest() {
 
   // Whether a rule asks before each attempt. As the rules' consent does, an attempt the user
   // approved goes without asking again.
-  const rule = { asksBeforeAttempt: false };
+  const rule = { asksBeforeAttempt: false, asksBeforeNew: false };
   const courier = buildTestCourier(mailbox);
 
   const testHost = await startTestHost({
     features: [courier],
     policy: (_wired, input) => {
-      const asks =
+      const asksAttempt =
         rule.asksBeforeAttempt &&
         input.check.kind === 'attempt' &&
         input.check.answeredAtMs === null;
+
+      const asksNew =
+        rule.asksBeforeNew && input.check.kind === 'new' && input.operation === 'courier.mail';
+
+      const asks = asksAttempt || asksNew;
 
       const ruling: Ruling = asks
         ? { kind: 'ask', reason: { text: 'a rule asks before each mail', credits: [] } }
@@ -75,6 +80,10 @@ async function setupTest() {
     you: testHost.capability(['courier.mail', 'kernel.forget']),
     inRun: (runID: string) =>
       testHost.capability(['courier.mail'], { cause: [{ type: 'courier.note', id: runID }] }),
+    changeAccount: () =>
+      testHost.write(courier, (tx) =>
+        tx.withdrawQuestions({ type: 'courier.account', id: 'acc-1' }),
+      ),
     stopRun: (runID: string) =>
       testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
 
@@ -109,6 +118,34 @@ async function setupTest() {
       ),
   };
 }
+
+test('it tells of an approved mail once, when the mail went out', async () => {
+  const ctx = await setupTest();
+
+  const reply = Promise.withResolvers<string>();
+
+  ctx.rule.asksBeforeNew = true;
+  ctx.mailbox.deliver = () => reply.promise;
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  const ask = await ctx.readNextAsk();
+
+  await ctx.answer(ask, 'approve');
+  await ctx.runWorker('kernel.due');
+
+  reply.resolve('msg-1');
+
+  await waitFor(async () => {
+    const send = await ctx.readSend();
+
+    expect(send.state).toBe('done');
+  });
+
+  await ctx.runWorker('kernel.due');
+
+  expect(ctx.notices.map((notice) => notice.result.kind)).toStrictEqual(['done']);
+});
 
 test("it shows you the service's question with the fields it asks you to fill in", async () => {
   const ctx = await setupTest();
@@ -283,15 +320,12 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
   ctx.mailbox.deliver = () => Promise.resolve('msg-1');
 
   const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-  const ask = await ctx.readNextAsk();
+
+  await ctx.readNextAsk();
 
   invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
 
-  await ctx.withdrawQuestion(ask.id, {
-    kind: 'changed',
-    subject: { type: 'courier.note', id: 'nte-1' },
-  });
-
+  await ctx.changeAccount();
   await ctx.runWorker('kernel.due');
 
   const send = await ctx.readSend();
@@ -318,6 +352,45 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
       },
     ],
   });
+});
+
+test('it keeps the mail unknown, and asks again whether it went out, when a forget withdrew the question', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = (request) =>
+    request.attempt === 1 ? Promise.reject(new Error('socket hang up')) : ctx.refuseBusy();
+
+  const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    await ctx.runWorker('kernel.due');
+
+    const asked = await ctx.readOpenQuestions();
+
+    expect(asked.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
+  });
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: mailed.actionID } });
+
+  const reasked = await ctx.readOpenQuestions();
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'courier.note', id: 'run-9' } });
+
+  const questions = await ctx.readOpenQuestions();
+  const send = await ctx.readSend();
+
+  expect(questions.map((question) => question.id)).toStrictEqual(
+    reasked.map((question) => question.id),
+  );
+
+  expect({
+    state: send.state,
+    questions: questions.map((question) => [question.reason.kind, question.description.kind]),
+  }).toStrictEqual({ state: 'unknown', questions: [['unknown-send', 'failed']] });
 });
 
 test('it asks whether the mail went out, and never says nothing went out, when an earlier attempt may have gone out before five refusals', async () => {
@@ -445,21 +518,20 @@ test('it counts only the refusals, never the questions the service asked you, in
   });
 });
 
-test("it calls the mail off as a stop, and sends nothing more, when a change withdraws the service's question", async () => {
+test("it calls the mail off as a stop, and sends nothing more, when a newer mail's question replaces the service's question", async () => {
   const ctx = await setupTest();
 
   ctx.mailbox.deliver = ctx.askForCode;
 
-  const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-  const ask = await ctx.readNextAsk();
+  const mailed = await ctx.inRun('run-3').act('courier.mail', { to: 'fern@example.test' });
+
+  await ctx.readNextAsk();
 
   invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
 
-  await ctx.withdrawQuestion(ask.id, {
-    kind: 'changed',
-    subject: { type: 'courier.note', id: 'nte-1' },
-  });
+  ctx.rule.asksBeforeNew = true;
 
+  await ctx.inRun('run-3').act('courier.mail', { to: 'fern@example.test' });
   await ctx.runWorker('kernel.due');
 
   const send = await ctx.readSend();
@@ -475,7 +547,7 @@ test("it calls the mail off as a stop, and sends nothing more, when a change wit
       {
         actionID: mailed.actionID,
         operation: 'courier.mail',
-        cause: [],
+        cause: [{ type: 'courier.note', id: 'run-3' }],
         result: {
           kind: 'sent',
           actionID: mailed.actionID,

@@ -23,7 +23,7 @@ export async function claimQuestion(
     return { kind: 'unknown' };
   }
 
-  const reading = await readAnswerFacts(ktx, parts, row);
+  const reading = await readAnswerFacts(ktx, parts, row, claim.heldAtMs);
 
   const step = pickAnswerStep(buildAnswerSnapshot(row), claim.answer, reading.facts);
 
@@ -91,26 +91,29 @@ export async function readAnswerFacts(
   ktx: KernelReadTx,
   parts: KernelParts,
   row: QuestionRow,
+  heldAtMs: number | null,
 ): Promise<AnswerReading> {
+  // A held answer is judged at the time it was given, so an expiry since then doesn't undo it.
+  const nowMs = heldAtMs ?? ktx.nowMs;
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
   const stored = await parts().actions.readInput(ktx, actionID);
 
   if (stored.kind === 'erased') {
-    return { stored, facts: { nowMs: ktx.nowMs, input: 'erased', current: null } };
+    return { stored, facts: { nowMs, input: 'erased', current: null } };
   }
 
   // Nothing of a gone operation can run, so its input answers as one nixie cannot read.
   if (stored.kind === 'unreadable' || stored.kind === 'gone') {
     return {
       stored,
-      facts: { nowMs: ktx.nowMs, input: { unreadable: stored.detail }, current: null },
+      facts: { nowMs, input: { unreadable: stored.detail }, current: null },
     };
   }
 
   const current = await readCurrentDescription(ktx, parts, row, stored.input);
 
-  return { stored, facts: { nowMs: ktx.nowMs, input: 'present', current } };
+  return { stored, facts: { nowMs, input: 'present', current } };
 }
 
 export async function readCurrentDescription(

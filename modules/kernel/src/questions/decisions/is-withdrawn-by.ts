@@ -10,8 +10,9 @@ export interface WithdrawalCandidate {
   readonly raisedEventErased: boolean;
 }
 
-// A stop or a forget of a subject in the cause takes a question, except one about an unknown send,
-// which may have happened. A forget also takes questions it names, or whose input or event it erased.
+// A stop or a forget of a subject in the cause, or a forget that erased the input, takes a question,
+// except one about an unknown send: it may have happened, and every read draws it again. A forget
+// also takes questions it names, or whose event it erased.
 export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): boolean {
   // A change names its questions by what their actions use, so it takes none by cause.
   if (by.kind === 'changed') {
@@ -30,9 +31,11 @@ export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): 
     by.subject,
   );
 
-  const fromCause = candidate.reason !== 'unknown-send' && hasSubject(candidate.cause, by.subject);
+  const isUnknownSend = candidate.reason === 'unknown-send';
+  const fromCause = !isUnknownSend && hasSubject(candidate.cause, by.subject);
+  const fromInput = !isUnknownSend && candidate.inputErased;
 
-  return named || fromCause || candidate.inputErased || candidate.raisedEventErased;
+  return named || fromCause || fromInput || candidate.raisedEventErased;
 }
 
 function hasSubject(subjects: readonly SubjectRef[], target: SubjectRef): boolean {

@@ -2,13 +2,18 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import { writeRestored } from '../holds/write-restored.ts';
 import type { KernelContext, KernelParts, KernelWriteTx, Sends } from '../kernel-parts.ts';
 import type { ActionID, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import { hasOnlyRefusals } from './has-only-refusals.ts';
 import { readSendRow } from './steps/read-send-row.ts';
 import { writeOwnerConfirmedOutcome, writeSendOutcome } from './steps/write-send-outcome.ts';
-import { writeSendUnknown, writeUnknownForOwner } from './steps/write-send-unknown.ts';
+import {
+  writeSendUnknown,
+  writeUnknownForOwner,
+  writeUnknownQuestion,
+} from './steps/write-send-unknown.ts';
 import type { AbandonedBy, QueuedSend, SendRow, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
 import { createSendWorker } from './worker/create-send-worker.ts';
@@ -134,7 +139,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       return sendID;
     },
 
-    flush: async (ktx, actionID) => {
+    flush: async (ktx, actionID, uses) => {
       const queued = getDrafts(ktx);
       const draft = queued.get(actionID);
 
@@ -163,6 +168,9 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           operation: draft.operation,
           askedAtMs: approval?.raised_at_ms ?? null,
           approvedAtMs: approval?.closed_at_ms ?? null,
+          ...(uses.length === 0
+            ? {}
+            : { uses: uses.map((used) => ({ type: used.type, id: used.id })) }),
         },
         payload: { intent: draft.intent },
       });
@@ -177,6 +185,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     },
 
     waitForOutcome,
+    wake: waker.wake,
+    writeRestored: (ktx, copy) => writeRestored(ktx, deps, copy),
 
     abandonForCause: async (ktx, cause) => {
       const rows = await readQueued(ktx);
@@ -284,10 +294,17 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         .exhaustive();
     },
 
-    // An unknown send stays unknown when its question closes: its attempt may have happened. A send
-    // held after its last refusal sent nothing, so it is always called off.
+    // An unknown send stays unknown when its question closes: its attempt may have happened, so a
+    // withdrawn question about it is asked again. A send held after its last refusal sent nothing,
+    // so it is always called off.
     onQuestionClosed: async (ktx, sendID, state, by) => {
       const row = await readSendRow(ktx, sendID);
+
+      if (row?.state === 'unknown' && row.next_attempt_at_ms === null && state === 'withdrawn') {
+        await writeUnknownQuestion(ktx, deps, row);
+
+        return;
+      }
 
       if (row?.state !== 'waiting-answer') {
         return;

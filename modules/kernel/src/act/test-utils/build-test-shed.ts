@@ -28,7 +28,7 @@ const EVENT = z.object({ eventID: z.string() });
 
 // A shed of test operations: count reads a number the test sets, dig and inspect reach outside in
 // prepare, unlock gives a secret, stop stops a job, label takes a field a test can rename, and a
-// note may be private.
+// note, pinned or posted, may be private.
 export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'name') {
   const kit = defineFeature<object>()({
     name: 'shed',
@@ -131,6 +131,29 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     isPrivate: (input) => input.isPrivate,
   });
 
+  const post = kit.operation({
+    description: 'Posts a note to the neighbour.',
+    input: NOTE,
+    output: z.string(),
+    impact: () => ({ ...CHANGES, destinations: [{ kind: 'host', id: 'neighbour.test' }] }),
+    describe: (input) => ({
+      sentence: 'Post a note.',
+      fields: [{ label: 'Note', value: input.text }],
+    }),
+    apply: (tx, input) => tx.send({ text: input.text }),
+    send: {
+      intent: z.object({ text: z.string() }),
+      retry: { kind: 'never' },
+      attempt: () => Promise.resolve('posted'),
+      record: (_tx, _intent, outcome) => {
+        const posted = outcome.kind === 'done' ? done('posted') : undefined;
+
+        return Promise.resolve(posted);
+      },
+    },
+    isPrivate: (input) => input.isPrivate,
+  });
+
   const jobs = kit.projection({
     name: 'jobs',
     version: '1',
@@ -150,6 +173,7 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
       'shed.stop': stop,
       'shed.label': labelShed,
       'shed.note': note,
+      'shed.post': post,
     },
   });
 }

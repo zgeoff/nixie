@@ -10,6 +10,7 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { AnyFeature, HostPlan, Policy } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
 import { startHost } from './start-host.ts';
@@ -837,6 +838,9 @@ test('#stop returns within twice the stop timeout while an impact holds the stor
   });
 
   const started = await ctx.start(() => Promise.resolve(), { stopTimeoutMs: 20 });
+
+  // The due loop's first round ends before the impact takes the store, so it is not still working.
+  await waitForQuiet();
 
   const acting = started.stall();
 

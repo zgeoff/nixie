@@ -5,7 +5,7 @@ import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { OutboxReceipt } from '../types.ts';
+import type { ActionResult, OutboxReceipt } from '../types.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({
@@ -44,10 +44,40 @@ async function setupTest() {
     },
   });
 
+  const weed = kit.operation({
+    description: 'Weeds a bed.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
+    apply: () => Promise.resolve(done(null)),
+  });
+
+  // Each round, the worker acts through each operation the test lined up, and keeps each result.
+  const lined: `garden.${string}`[] = [];
+  const acted: ActionResult[] = [];
+
+  const tend = kit.worker({
+    name: 'tend',
+    everyMs: 3_600_000,
+    work: async (context) => {
+      for (const operation of lined.splice(0)) {
+        const result = await context.act(operation, {});
+
+        acted.push(result);
+      }
+    },
+  });
+
   const receipts: OutboxReceipt[] = [];
 
   const testHost = await startTestHost({
-    features: [kit.feature({ operations: { 'garden.plant': plant, 'garden.order': order } })],
+    features: [
+      kit.feature({
+        operations: { 'garden.plant': plant, 'garden.order': order, 'garden.weed': weed },
+        workers: [tend],
+      }),
+    ],
     workers: 'running',
     policy: (_wired, input) => {
       const reason = { text: 'the garden rules', credits: [] };
@@ -65,6 +95,17 @@ async function setupTest() {
 
   return {
     receipts,
+    acted,
+    lineUp: (operation: `garden.${string}`) => {
+      lined.push(operation);
+    },
+    readActivity: async () => {
+      const page = await testHost.capability().act('kernel.activity', {});
+
+      return page.kind === 'done'
+        ? page.value.records.map((record) => [record.operation, record.actorID])
+        : [];
+    },
     notices: testHost.notices,
     plant: () => testHost.capability().act('garden.plant', {}),
     order: async () => {
@@ -123,4 +164,29 @@ test('#kernel.due tries a waiting notice again at its next try, and not before',
   await ctx.advance(1);
 
   expect({ before, after: ctx.notices.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
+test('#act acts as the feature through its own operation', async () => {
+  const ctx = await setupTest();
+
+  ctx.lineUp('garden.weed');
+
+  await ctx.advance(3_600_000);
+
+  const activity = await ctx.readActivity();
+
+  expect({ acted: ctx.acted, activity }).toStrictEqual({
+    acted: [{ kind: 'done', actionID: expect.any(String), value: null, sources: [] }],
+    activity: [['garden.weed', 'system/garden']],
+  });
+});
+
+test('#act answers unreachable for an operation the feature does not own', async () => {
+  const ctx = await setupTest();
+
+  ctx.lineUp('garden.prune');
+
+  await ctx.advance(3_600_000);
+
+  expect(ctx.acted).toStrictEqual([{ kind: 'unreachable', operation: 'garden.prune' }]);
 });

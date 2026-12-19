@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { Migration } from '../core-tier/types.ts';
+import { createHoldTables } from '../holds/create-hold-tables.ts';
 import { createInstallationTables } from '../installation/create-installation-tables.ts';
 import { createNoticeTables } from '../notices/create-notice-tables.ts';
 import { createQuestionTables } from '../questions/create-question-tables.ts';
@@ -79,6 +80,8 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('event_id', 'text', (column) => column.notNull())
     .addPrimaryKeyConstraint('kernel_stopped_causes_key', ['cause_type', 'cause_id'])
     .execute();
+
+  await createHoldTables(db);
 }
 
 async function addActionRoutine(db: Kysely<unknown>): Promise<void> {

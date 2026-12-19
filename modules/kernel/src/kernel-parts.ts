@@ -16,6 +16,8 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from './core-tier/types.ts';
+import type { HoldChange } from './holds/write-hold.ts';
+import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
@@ -37,10 +39,12 @@ import type {
   Destination,
   Effect,
   ForgetResult,
+  Hold,
   IDSource,
   Impact,
   Issue,
   KernelScope,
+  LeftOut,
   Outbox,
   Outcome,
   Policy,
@@ -104,6 +108,7 @@ export interface FeatureTxScope {
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
+  readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
 }
 
 export interface ForgetRequest {
@@ -147,12 +152,6 @@ export interface InstalledOperations {
   // The feature whose brought operations an entry of a reach stands for, or null for an operation's
   // own name.
   readonly findBringer: (name: string) => string | null;
-}
-
-export interface LeftOut {
-  // The brought feature's name, or the brought operation's.
-  readonly name: string;
-  readonly reason: string;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -214,6 +213,10 @@ export interface KernelContext {
   readonly outbox: Deferred<Outbox>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
+
+  // Whether a hold stands on all of nixie, as the last commit left it, for the workers to ask before
+  // each round. Only one process holds the store, so memory can't fall behind it.
+  readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
@@ -255,12 +258,16 @@ export interface ResumeRequest {
   // The stored input, or the edited input once re-parsed.
   readonly input: unknown;
   readonly check: Extract<Check, { kind: 'answer' }>;
+
+  // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
+  readonly heldAtMs: number | null;
 }
 
 // A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.
 export type ResumeResult =
   | ActionResult
   | { readonly kind: 'closed'; readonly result: AnswerResult }
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
 type EditedCheck = Extract<
@@ -365,10 +372,14 @@ interface ClaimRequest {
 
   // The input the action runs with: the stored input, or the edited input once re-parsed.
   readonly input: unknown;
+
+  // When a held answer was given; null for an answer given now.
+  readonly heldAtMs: number | null;
 }
 
 export type Claim =
   | { readonly kind: 'claimed' }
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'stale'; readonly current: Description }
   | { readonly kind: 'closed'; readonly state: Exclude<QuestionState<string>, { kind: 'open' }> };
 
@@ -399,6 +410,9 @@ export interface Questions {
   ) => Promise<number>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
+
+  // Gives each approval held while its work was held again, once nothing holds it.
+  readonly runHeld: (write: KernelContext['write']) => Promise<void>;
 
   // Writes each expiry through write, which a worker passes to own those commits; the kernel's own
   // write by default.
@@ -452,7 +466,11 @@ interface AttemptAnswer {
 
 export interface Sends {
   readonly collect: (ktx: KernelWriteTx, draft: SendDraft) => SendID;
-  readonly flush: (ktx: KernelWriteTx, actionID: ActionID) => Promise<readonly SendID[]>;
+  readonly flush: (
+    ktx: KernelWriteTx,
+    actionID: ActionID,
+    uses: readonly SubjectRef[],
+  ) => Promise<readonly SendID[]>;
 
   // Drops what an apply collected when the apply threw or declined, so its rollback sends nothing.
   readonly discard: (ktx: KernelWriteTx, actionID: ActionID) => void;
@@ -466,6 +484,12 @@ export interface Sends {
     ktx: KernelWriteTx,
     actionIDs: readonly ActionID[],
   ) => Promise<number>;
+
+  // Looks for due sends soon, such as once a hold is lifted.
+  readonly wake: () => void;
+
+  // Takes the store for the old copy it is, before any work starts.
+  readonly writeRestored: (ktx: KernelWriteTx, copy: StoreCopy) => Promise<void>;
   readonly onUnknownAnswered: (
     ktx: KernelWriteTx,
     sendID: SendID,

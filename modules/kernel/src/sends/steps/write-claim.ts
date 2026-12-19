@@ -3,6 +3,8 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
+import { readHoldFacts } from '../../holds/read-holds.ts';
+import { readSendHolds } from '../../holds/read-send-holds.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
@@ -35,7 +37,7 @@ export interface ClaimedAttempt {
 }
 
 // Rechecks the send under the writer, asks the policy, and marks the attempt started. Returns null
-// when the send is no longer due, has ended, or waits on the owner.
+// when the send is no longer due, is held, has ended, or waits on the owner.
 export async function writeClaim(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -49,6 +51,14 @@ export async function writeClaim(
     row.next_attempt_at_ms === null ||
     row.next_attempt_at_ms > ktx.nowMs
   ) {
+    return null;
+  }
+
+  // Read where the attempt is marked as started, so a hold that commits first always wins.
+  const facts = await readHoldFacts(ktx);
+  const holds = await readSendHolds(ktx, facts, row);
+
+  if (holds.length > 0) {
     return null;
   }
 

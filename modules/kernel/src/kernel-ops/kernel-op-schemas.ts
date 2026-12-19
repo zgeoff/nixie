@@ -12,6 +12,7 @@ import type {
   QuestionID,
   QuestionsFilter,
   SendID,
+  Status,
 } from '../types.ts';
 import type { ForgetRequest } from './types.ts';
 
@@ -110,6 +111,9 @@ const description = z.object({
   approveLabel: z.string().exactOptional(),
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
+
+const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
+const leftOut = z.object({ name: z.string(), reason: z.string() });
 
 const closedState = z.discriminatedUnion('kind', [
   z.object({
@@ -227,6 +231,13 @@ const limit = z.int().min(1).max(200).exactOptional();
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
 export const KERNEL_OP_SCHEMAS = {
+  nothing: z.null(),
+  onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
+  unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
+  status: z.object({
+    holds: z.array(hold),
+    leftOut: z.array(leftOut),
+  }) satisfies z.ZodType<Status>,
   answer: z.strictObject({
     questionID,
     choice: z.string(),
@@ -236,6 +247,7 @@ export const KERNEL_OP_SCHEMAS = {
   answerResult: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('answered'), result: actionResult }),
     z.object({ kind: z.literal('not-run'), result: actionResult }),
+    z.object({ kind: z.literal('held'), by: z.array(hold) }),
     z.object({ kind: z.literal('stale'), current: description }),
     z.object({ kind: z.literal('closed'), state: closedState, result: actionResult.nullable() }),
     z.object({ kind: z.literal('invalid-edit'), issues }),

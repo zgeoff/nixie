@@ -1,0 +1,50 @@
+import type { SubjectRef } from '../core-tier/types.ts';
+import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import type { Hold } from '../types.ts';
+import { collectHolds } from './collect-holds.ts';
+import type { HoldFacts } from './collect-holds.ts';
+import { EVERYTHING } from './constants.ts';
+
+export async function readHolds(
+  ktx: KernelReadTx | KernelWriteTx,
+  subjects: readonly SubjectRef[],
+): Promise<readonly Hold[]> {
+  const facts = await readHoldFacts(ktx);
+
+  return collectHolds(facts, subjects);
+}
+
+export async function readHoldFacts(ktx: KernelReadTx | KernelWriteTx): Promise<HoldFacts> {
+  const holds = await ktx.db
+    .selectFrom('kernel_holds')
+    .selectAll()
+    .orderBy('since_ms')
+    .orderBy('reason')
+    .execute();
+
+  if (holds.length === 0) {
+    return { holds: [], letThrough: [] };
+  }
+
+  const letThrough = await ktx.db.selectFrom('kernel_let_through').selectAll().execute();
+
+  return {
+    holds: holds.map((row) => ({
+      subject: { type: row.subject_type, id: row.subject_id },
+      reason: row.reason,
+      sinceMs: row.since_ms,
+    })),
+    letThrough: letThrough.map((row) => ({ type: row.subject_type, id: row.subject_id })),
+  };
+}
+
+// Whether a hold stands on all of nixie, which keeps every worker without runsWhileHeld waiting.
+export async function readIsAllHeld(ktx: KernelReadTx | KernelWriteTx): Promise<boolean> {
+  const held = await ktx.db
+    .selectFrom('kernel_holds')
+    .select('reason')
+    .where('subject_type', '=', EVERYTHING.type)
+    .executeTakeFirst();
+
+  return held !== undefined;
+}

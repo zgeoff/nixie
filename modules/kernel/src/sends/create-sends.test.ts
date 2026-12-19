@@ -18,7 +18,7 @@ import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../ker
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { ActionID, AnyOperation, SendID } from '../types.ts';
+import type { ActionID, AnyOperation } from '../types.ts';
 import { createSends } from './create-sends.ts';
 import { sendsProjection } from './sends-projection.ts';
 
@@ -138,6 +138,7 @@ async function setupTest() {
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
       signal: stopping.signal,
       grants: createCauseGrants(),
+      allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
       write,
       read: (work) =>
@@ -162,7 +163,7 @@ async function setupTest() {
           intent,
         });
 
-        await sends.flush(ktx, toTagged<ActionID>(actionID));
+        await sends.flush(ktx, toTagged<ActionID>(actionID), []);
 
         return sendID;
       }),
@@ -176,13 +177,6 @@ async function setupTest() {
       write((ktx) => sends.abandonForCause(ktx, { type, id })),
     abandonForForget: (actionID: string) =>
       write((ktx) => sends.abandonForForget(ktx, [toTagged<ActionID>(actionID)])),
-    closeQuestion: (sendID: string) =>
-      write((ktx) =>
-        sends.onQuestionClosed(ktx, toTagged<SendID>(sendID), 'withdrawn', {
-          kind: 'stop',
-          cause: { type: 'garden.task', id: 't-1' },
-        }),
-      ),
     readSend: (sendID: string) =>
       store.withReadTransaction((tx) =>
         kernelOwner
@@ -341,27 +335,6 @@ test('#abandonForForget leaves a queued send whose earlier attempt may have happ
   const abandoned = await ctx.abandonForForget('a-1');
 
   expect(abandoned).toBe(0);
-});
-
-test('#onQuestionClosed keeps an unknown send unknown when its question is withdrawn', async () => {
-  const ctx = await setupTest();
-  const sendID = await ctx.queueSend('a-1', { bed: 'north' });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-attempt-started',
-    clear: { attempt: 1, key: sendID },
-  });
-
-  await ctx.appendSendEvent(sendID, {
-    kind: 'kernel.send-unknown',
-    clear: { attempts: 1, streak: 3, probeAtMs: null, reason: 'unknown-streak' },
-  });
-
-  await ctx.closeQuestion(sendID);
-
-  const send = await ctx.readSend(sendID);
-
-  expect(send?.state).toBe('unknown');
 });
 
 test('#sweep marks an attempt a crash cut as unknown and retries a repeatable send after the schedule delay', async () => {

@@ -59,3 +59,4 @@ architecture docs above describe what is built now.
 - [0076: Settings and secrets are two feature-scoped stores; secrets leave only in a bound fetch](decisions/0076-settings-and-secrets-are-two-stores.md)
 - [0077: No bridge packages or shared contract libs between features](decisions/0077-no-bridge-packages.md)
 - [0078: An operation has one check, before the rules](decisions/0078-one-check-before-the-rules.md)
+- [0079: A restored store starts held](decisions/0079-a-restored-store-starts-held.md)

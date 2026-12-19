@@ -2,6 +2,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { JsonObject } from '../core-tier/types.ts';
+import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
   Answerer,
   KernelContext,
@@ -36,13 +37,14 @@ export async function answerQuestion(
   area: AnswerArea,
   answerer: Answerer,
   answer: Answer,
+  heldAtMs: number | null,
 ): Promise<AnswerResult> {
   const before = await area.context.read(async (ktx) => {
     const row = await readQuestionRow(ktx, answer.questionID);
 
     return row === undefined
       ? undefined
-      : { row, reading: await readAnswerFacts(ktx, area.parts, row) };
+      : { row, reading: await readAnswerFacts(ktx, area.parts, row, heldAtMs) };
   });
 
   if (before === undefined) {
@@ -69,7 +71,12 @@ export async function answerQuestion(
     const value = given?.value ?? null;
 
     return area.context.write(async (ktx) => {
-      const claimed = await claimQuestion(ktx, area.parts, { answer, answerer, input: value });
+      const claimed = await claimQuestion(ktx, area.parts, {
+        answer,
+        answerer,
+        input: value,
+        heldAtMs,
+      });
 
       return runClaim(ktx, area, claimed, { answerer, given: value });
     });
@@ -107,7 +114,15 @@ export async function answerQuestion(
       presence: answerer.presence,
       atMs: before.reading.facts.nowMs,
     },
+    heldAtMs,
   });
+
+  if (resumed.kind === 'held') {
+    // Given again for a held answer, it stays as it was first given.
+    return heldAtMs === null
+      ? area.context.write((ktx) => writeHeldAnswer(ktx, answerer, answer, resumed.by))
+      : { kind: 'held', by: resumed.by };
+  }
 
   if (resumed.kind === 'closed') {
     return resumed.result;

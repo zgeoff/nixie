@@ -6,6 +6,7 @@ import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { SendClears, SendEventKind, SendRow } from './types.ts';
 
 const timeMs = z.int();
+const subject = z.object({ type: z.string(), id: z.string() });
 
 export const sendClearSchemas = {
   'kernel.send-queued': z.object({
@@ -13,7 +14,9 @@ export const sendClearSchemas = {
     operation: z.string(),
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
+    uses: z.array(subject).exactOptional(),
   }),
+  'kernel.send-restored': z.object({ takenAtMs: timeMs }),
   'kernel.send-held': z.object({
     attempt: z.int(),
     isRefusal: z.boolean(),
@@ -99,7 +102,27 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           committed_event_id: event.eventID,
           outcome_event_id: null,
           given_event_id: null,
+          uses: queued.uses === undefined ? null : JSON.stringify(queued.uses),
         })
+        .execute();
+    })
+    .with('kernel.send-restored', async (kind) => {
+      const restored = sendClearSchemas[kind].parse(clear);
+
+      // The send may have gone since the copy was taken, so it counts as tried once from then on, and
+      // a hold after its last refusal no longer shows that nothing went out.
+      await db
+        .updateTable('kernel_sends')
+        .set((eb) => ({
+          held_by: eb.fn('nullif', ['held_by', eb.val('refusals')]),
+          attempts: eb('attempts', '+', 1),
+          last_attempt_at_ms: restored.takenAtMs,
+          key_first_attempt_at_ms: eb.fn.coalesce(
+            'key_first_attempt_at_ms',
+            eb.val(restored.takenAtMs),
+          ),
+        }))
+        .where('send_id', '=', sendID)
         .execute();
     })
     .with('kernel.send-held', async (kind) => {

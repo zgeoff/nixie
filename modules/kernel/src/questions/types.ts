@@ -36,6 +36,9 @@ export interface ClaimInput {
 
   // The input the action runs with, recorded on the answer when the answer carries edits.
   readonly input: unknown;
+
+  // When a held answer was given; null for an answer given now.
+  readonly heldAtMs: number | null;
 }
 
 export type ClosedState = Extract<Claim, { kind: 'closed' }>['state'];

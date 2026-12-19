@@ -14,6 +14,7 @@ export function formatAnswer(answer: AnswerResult, choice: string): string {
         ? formatResult(notRun.result)
         : `${formatResult(notRun.result)} It still waits for your answer.`,
     )
+    .with({ kind: 'held' }, () => 'Approved. nixie runs it once the pause or the limit is lifted.')
     .with({ kind: 'closed', result: P.not(null) }, (closed) =>
       closed.state.kind === 'answered'
         ? `It was already answered. ${formatResult(closed.result)}`
