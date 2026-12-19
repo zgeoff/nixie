@@ -1,4 +1,5 @@
 import { toTagged } from '@zgeoff/std';
+import { CUT_OFF_REASON } from '../../act/constants.ts';
 import type { KernelOpsKit } from '../../kernel-parts.ts';
 import type { ActionID } from '../../types.ts';
 
@@ -8,9 +9,9 @@ const STRANDED_ANSWER_REASON =
 export const BEGUN_APPROVAL_REASON =
   'nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.';
 
-// Settles as failed, before any new action runs, each answer a stop left preparing and each held
-// action whose approval claimed its question but never settled, since its prepare began; returns
-// how many it settled.
+// Settles as failed, before any new action runs, each answer a stop left preparing, each action
+// under a key whose prepare a stop cut, and each held action whose approval claimed its question but
+// never settled, since its prepare began; returns how many it settled.
 export function runAnswerSweep(kit: KernelOpsKit): Promise<number> {
   return kit.context.write(async (ktx) => {
     const answers = await ktx.db
@@ -27,6 +28,25 @@ export function runAnswerSweep(kit: KernelOpsKit): Promise<number> {
         kind: 'failed',
         actionID,
         reason: STRANDED_ANSWER_REASON,
+      });
+    }
+
+    // An action under a key records its start before its prepare, so one still preparing was cut
+    // off, and is never run again.
+    const calls = await ktx.db
+      .selectFrom('kernel_actions')
+      .select(['action_id'])
+      .where('operation', '!=', 'kernel.answer')
+      .where('state', '=', 'preparing')
+      .execute();
+
+    for (const row of calls) {
+      const actionID = toTagged<ActionID>(row.action_id);
+
+      await kit.parts().actions.settle(ktx, actionID, {
+        kind: 'failed',
+        actionID,
+        reason: CUT_OFF_REASON,
       });
     }
 
@@ -52,6 +72,6 @@ export function runAnswerSweep(kit: KernelOpsKit): Promise<number> {
       await kit.parts().notices.notifyLate(ktx, actionID);
     }
 
-    return answers.length + approvals.length;
+    return answers.length + calls.length + approvals.length;
   });
 }

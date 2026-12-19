@@ -16,7 +16,7 @@ test('it counts each envelope of an action and of its own reads made without ins
 
   const round = await runTestWebRound(ctx.capability, 0);
 
-  expect(round).toStrictEqual({ invalidations: 13, cursor: expect.any(Number) });
+  expect(round).toStrictEqual({ invalidations: 14, cursor: expect.any(Number) });
 });
 
 test('it drops the envelopes of its own inspection reads', async () => {

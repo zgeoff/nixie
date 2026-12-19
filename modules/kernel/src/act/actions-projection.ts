@@ -2,6 +2,7 @@ import type { Transaction } from 'kysely';
 import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import {
+  ACTION_DESCRIBED,
   ACTION_EDITED,
   ACTION_RULED,
   ACTION_RULED_CLEAR,
@@ -15,8 +16,8 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: '7',
-  kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED],
+  version: '8',
+  kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
     await db.deleteFrom('kernel_action_sources').execute();
@@ -45,15 +46,14 @@ async function writeActionEvent(
         input_digest: clear.inputDigest,
         asked_at_ms: clear.askedAtMs,
         state: 'preparing',
-        tool_use_id: clear.journal?.toolUseID ?? null,
-        journal_operation: clear.journal?.operation ?? null,
-        journal_count: clear.journal?.count ?? null,
+        once_key: clear.once ?? null,
         started_event_id: event.eventID,
         settled_event_id: null,
         settled_at_ms: null,
         settled_seq: null,
         routine: clear.routine === true ? 1 : 0,
         input_event_id: null,
+        described_event_id: null,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
       .execute();
@@ -65,6 +65,16 @@ async function writeActionEvent(
     await db
       .updateTable('kernel_actions')
       .set({ input_event_id: event.eventID })
+      .where('action_id', '=', event.subject.id)
+      .execute();
+
+    return;
+  }
+
+  if (event.kind === ACTION_DESCRIBED) {
+    await db
+      .updateTable('kernel_actions')
+      .set({ described_event_id: event.eventID })
       .where('action_id', '=', event.subject.id)
       .execute();
 

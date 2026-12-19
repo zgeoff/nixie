@@ -28,7 +28,6 @@ export interface ActionRecordFacts {
   readonly cause: readonly SubjectRef[];
   readonly askedAtMs: number;
   readonly state: ActionState;
-  readonly journal: ActionRecord['journal'];
   readonly rulings: readonly RulingFact[];
   readonly reads: readonly SubjectRef[];
 
@@ -61,7 +60,6 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
       outcome: pickSendOutcome(send.state),
       sources: [],
     })),
-    journal: facts.journal,
   };
 }
 

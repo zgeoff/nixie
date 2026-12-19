@@ -9,7 +9,13 @@ import { NestedTransactionError } from './nested-transaction-error.ts';
 import { readRowNumber } from './rows/read-row-number.ts';
 import type { Frame } from './transaction-states.ts';
 import { transactionStates } from './transaction-states.ts';
-import type { ReadTransaction, Store, StoreEngine, WriteTransaction } from './types.ts';
+import type {
+  ReadTransaction,
+  SavepointOptions,
+  Store,
+  StoreEngine,
+  WriteTransaction,
+} from './types.ts';
 import {
   countStream,
   createWatch,
@@ -73,13 +79,23 @@ export function createStore(engine: StoreEngine): Store {
   ): WriteTransaction => {
     const tx: WriteTransaction = {
       [transactionBrand]: 'write',
-      withSavepoint: async (work) => {
+      withSavepoint: async (work, options: SavepointOptions = {}) => {
         ensureFrameWritable(frame, watch);
+
+        if (options.joins === true && frame.cover !== null) {
+          return runJoined(frame.cover, () => work(tx));
+        }
 
         life.savepoints += 1;
 
         const name = sql.id(`storage_savepoint_${String(life.savepoints)}`);
-        const inner: Frame = { hooks: [], isEnded: false, hasOpenSavepoint: false };
+
+        const inner: Frame = {
+          hooks: [],
+          isEnded: false,
+          hasOpenSavepoint: false,
+          cover: options.covers === true ? { failure: null } : null,
+        };
 
         // Set before the first await, so a second savepoint started beside this one is refused.
         frame.hasOpenSavepoint = true;
@@ -92,7 +108,9 @@ export function createStore(engine: StoreEngine): Store {
         }
 
         try {
-          const result = await work(buildWriteTransaction(transaction, inner, watch));
+          const result = await runCovered(inner, () =>
+            work(buildWriteTransaction(transaction, inner, watch)),
+          );
 
           await runCounted(watch, () => sql`release ${name}`.execute(transaction));
 
@@ -152,7 +170,14 @@ export function createStore(engine: StoreEngine): Store {
   return {
     withWriteTransaction: (work) =>
       runInTurn(async (db) => {
-        const frame: Frame = { hooks: [], isEnded: false, hasOpenSavepoint: false };
+        // The transaction covers its joined writes: one that fails rolls the whole write back.
+        const frame: Frame = {
+          hooks: [],
+          isEnded: false,
+          hasOpenSavepoint: false,
+          cover: { failure: null },
+        };
+
         const watch = createWatch(true);
 
         try {
@@ -160,7 +185,9 @@ export function createStore(engine: StoreEngine): Store {
             db
               .transaction()
               .execute((transaction) =>
-                watchWork(watch, () => work(buildWriteTransaction(transaction, frame, watch))),
+                watchWork(watch, () =>
+                  runCovered(frame, () => work(buildWriteTransaction(transaction, frame, watch))),
+                ),
               ),
           );
 
@@ -236,6 +263,30 @@ function ensureFrameWritable(frame: Frame, watch: Watch): void {
       'a savepoint is open on this transaction; use the handle that savepoint gave you',
     );
   }
+}
+
+async function runJoined<T>(
+  cover: NonNullable<Frame['cover']>,
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    cover.failure ??= { error };
+    throw error;
+  }
+}
+
+// A joined write that failed wrote part of itself with no savepoint to undo it, so the covering
+// frame throws its error once work ends, even when work caught it.
+async function runCovered<T>(frame: Frame, work: () => Promise<T>): Promise<T> {
+  const result = await work();
+
+  if (frame.cover !== null && frame.cover.failure !== null) {
+    throw frame.cover.failure.error;
+  }
+
+  return result;
 }
 
 // A Transaction never reaches its driver: it refuses transaction(), connection() and destroy().

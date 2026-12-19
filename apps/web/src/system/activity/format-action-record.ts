@@ -38,10 +38,7 @@ export function formatActionRecord(
         credits: entry.ruling.reason.credits.map((credit) => credit.item),
       })),
     ),
-    marks: [
-      ...(record.sources === 'untraced' ? ['sources untraced'] : []),
-      ...(record.journal === null ? [] : ['from a script']),
-    ],
+    marks: record.sources === 'untraced' ? ['sources untraced'] : [],
   };
 }
 

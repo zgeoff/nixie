@@ -5,6 +5,7 @@ import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ChoiceSpec, Impact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import type { ActDeps } from './types.ts';
+import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -72,6 +73,16 @@ async function writeQuestion(
   }
 
   const drawn = await drawDescription(deps, ktx.tx, outcome.installed, outcome.value);
+
+  // Nothing has run, so no output says whether the result is private; an operation that may keep
+  // it private keeps these words private too.
+  await writeDescribed(ktx, {
+    actionID: outcome.actionID,
+    installed: outcome.installed,
+    description: drawn.description,
+    reads: drawn.reads,
+    isPrivate: outcome.installed.operation.isPrivate !== undefined,
+  });
 
   const question = await deps.parts().questions.raise(ktx, {
     actionID: outcome.actionID,

@@ -34,10 +34,7 @@ export interface RenderedResult {
 // The text the model reads for one tool use. A call that waits tells the model so and gives it
 // nothing more, so it never claims the action ran.
 export function renderToolResult(result: ActionResult, view: ResultView): RenderedResult {
-  invariant(
-    result.kind !== 'diverged',
-    'a regular tool use passes no journal key, so it never diverges',
-  );
+  invariant(result.kind !== 'diverged', 'a regular tool use passes no key, so it never diverges');
 
   return match(result)
     .returnType<RenderedResult>()

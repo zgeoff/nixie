@@ -2,7 +2,8 @@ import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, Question } from '../../types.ts';
 import type { SendsDeps } from '../types.ts';
 
-// Draws the action again for a question a send raises. An erased input leaves nothing to draw.
+// Draws the action again for a question a send raises. An erased or unreadable input leaves nothing
+// to draw, and one whose operation has gone shows the words the action kept.
 export async function readQuestionDescription(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -12,7 +13,11 @@ export async function readQuestionDescription(
 
   const stored = await actions.readInput(ktx, actionID);
 
-  return stored.kind === 'present'
-    ? actions.redraw(ktx, actionID, stored.input)
-    : { kind: 'failed' };
+  if (stored.kind !== 'present' && stored.kind !== 'gone') {
+    return { kind: 'failed' };
+  }
+
+  const input = stored.kind === 'present' ? stored.input : null;
+
+  return actions.redraw(ktx, actionID, input);
 }

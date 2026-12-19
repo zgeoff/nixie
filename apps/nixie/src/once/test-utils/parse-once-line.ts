@@ -4,8 +4,7 @@ const actionRowSchema = z.object({
   action_id: z.string(),
   operation: z.string(),
   state: z.string(),
-  tool_use_id: z.string().nullable(),
-  journal_count: z.number().nullable(),
+  once_key: z.string().nullable(),
 });
 
 const readRowSchema = z.object({ action_id: z.string(), subject_type: z.string() });
@@ -36,9 +35,10 @@ const rowsSchema = z.object({
 
 const resultSchema = z.looseObject({ kind: z.string(), actionID: z.string().optional() });
 
-const journalLineSchema = z.discriminatedUnion('kind', [
+const onceLineSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('result'), result: resultSchema }),
   z.object({ kind: z.literal('prepared'), noteID: z.string() }),
+  z.object({ kind: z.literal('holding'), at: z.enum(['check', 'prepare']) }),
   z.object({
     kind: z.literal('notice'),
     actionID: z.string(),
@@ -48,11 +48,12 @@ const journalLineSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('rows'), rows: rowsSchema }),
 ]);
 
-export type JournalLine = z.infer<typeof journalLineSchema>;
+export type OnceLine = z.infer<typeof onceLineSchema>;
 
-// Parses one line the journal child printed: a result, a prepare, a late notice or the kernel's rows.
-export function parseJournalLine(text: string): JournalLine {
+// Parses one line the once child printed: a result, a prepare, a hold point, a late notice or the
+// kernel's rows.
+export function parseOnceLine(text: string): OnceLine {
   const json: unknown = JSON.parse(text);
 
-  return journalLineSchema.parse(json);
+  return onceLineSchema.parse(json);
 }

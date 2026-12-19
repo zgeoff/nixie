@@ -148,7 +148,7 @@ export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost
   return {
     host: started.host,
     store: opened.store,
-    post: (text) => owner.act('post.deliver', { text }),
+    post: (text) => owner.act('post.deliver', { text }, { once: 'thread-1/call-1' }),
     answerAsk: async (code) => {
       const listed = await owner.act('kernel.questions', { state: 'open' });
 

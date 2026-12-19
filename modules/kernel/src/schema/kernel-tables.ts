@@ -29,9 +29,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     input_digest: string;
     asked_at_ms: number;
     state: ActionState;
-    tool_use_id: string | null;
-    journal_operation: string | null;
-    journal_count: number | null;
+
+    // The caller's key, unique for each operation, under which the action acts at most once.
+    once_key: string | null;
     started_event_id: string;
     settled_event_id: string | null;
     settled_at_ms: number | null;
@@ -44,6 +44,9 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
 
     // The event that holds the input an approval edited the action to, which is the input it ran with.
     input_event_id: string | null;
+
+    // The event that keeps the words the action was described with, so they outlive its operation.
+    described_event_id: string | null;
   };
   readonly kernel_rulings: {
     action_id: string;
@@ -81,13 +84,5 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
     actor_id: string;
     label: string;
     created_at_ms: number;
-  };
-  readonly kernel_journal_values: {
-    tool_use_id: string;
-    kind: 'script' | 'clock' | 'random';
-    count: number;
-    digest: string | null;
-    value: string | null;
-    event_id: string;
   };
 }

@@ -22,6 +22,7 @@ function setupTest() {
     }),
     questions: z.array(questionSchema),
     recorded: z.number(),
+    repeat: z.looseObject({ kind: z.string() }).optional(),
   });
 
   const folder = mkdtempSync(join(tmpdir(), 'nixie-sends-'));
@@ -211,6 +212,11 @@ function setupTest() {
     // Starts nixie again on the same file at a later time, and reads the send once it settles.
     restartAt: (atMs: number, options: SendOptions) =>
       readSettled(spawnChild('resume', atMs, options)),
+
+    // Starts nixie again at a later time, posts the note again under its key once the send settles,
+    // and reads the send with what the repeat answered.
+    restartAndRepeatAt: (atMs: number, options: SendOptions) =>
+      readSettled(spawnChild('repeat', atMs, options)),
   };
 }
 
@@ -599,5 +605,91 @@ test('it hands the code you filled in to the attempt after a kill cut the one yo
     asked: [['approve', 'reject']],
     state: 'done',
     codes: [null, '4521', '4521'],
+  });
+});
+
+test('it answers a repeat of the key with the sent result, and sends nothing more, after a kill between the commit and the claim', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.postThenKillAt('before', options);
+
+  const restarted = await ctx.restartAndRepeatAt(1000, options);
+
+  expect({ repeat: restarted.repeat, requests: ctx.requests.length }).toStrictEqual({
+    repeat: {
+      kind: 'sent',
+      actionID: restarted.send.action_id,
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+      sources: [{ type: 'post.record', id: expect.any(String) }],
+    },
+    requests: 1,
+  });
+});
+
+test('it answers a repeat of the key with the sent result after a killed repeatable send went again under the same key', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'repeatable' } };
+
+  await ctx.postThenKill(options);
+  await ctx.restartAt(1000, options);
+
+  const restarted = await ctx.restartAndRepeatAt(31_000, options);
+
+  expect({
+    repeat: restarted.repeat,
+    keys: new Set(ctx.requests.map((request) => request.key)).size,
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    repeat: {
+      kind: 'sent',
+      actionID: restarted.send.action_id,
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+      sources: [{ type: 'post.record', id: expect.any(String) }],
+    },
+    keys: 1,
+    requests: 2,
+  });
+});
+
+test('it answers a repeat of the key with the sent result when the probe of a killed send finds it landed', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' }, probe: true };
+
+  ctx.respondTo(0, { status: null, lands: true });
+
+  await ctx.postThenKill(options);
+
+  const restarted = await ctx.restartAndRepeatAt(60_000, options);
+
+  expect({ repeat: restarted.repeat, requests: ctx.requests.length }).toStrictEqual({
+    repeat: {
+      kind: 'sent',
+      actionID: restarted.send.action_id,
+      outcome: expect.objectContaining({ kind: 'done' }),
+      sources: [{ type: 'post.record', id: expect.any(String) }],
+    },
+    requests: 1,
+  });
+});
+
+test('it answers a repeat of the key with an unknown outcome, and sends nothing more, after a kill cut a send that never retries', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  await ctx.postThenKill(options);
+
+  const restarted = await ctx.restartAndRepeatAt(1000, options);
+
+  expect({ repeat: restarted.repeat, requests: ctx.requests.length }).toStrictEqual({
+    repeat: {
+      kind: 'sent',
+      actionID: restarted.send.action_id,
+      outcome: { kind: 'unknown', attempts: 1 },
+      sources: [],
+    },
+    requests: 1,
   });
 });

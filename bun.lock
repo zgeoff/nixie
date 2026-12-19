@@ -257,6 +257,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
         "@heynixie/skills": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
@@ -267,7 +268,6 @@
       },
       "devDependencies": {
         "@heynixie/instructions": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
       },
     },
     "migration/v1-import": {

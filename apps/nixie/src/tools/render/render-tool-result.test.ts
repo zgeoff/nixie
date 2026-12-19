@@ -195,7 +195,7 @@ test('it fences the value of a result that holds outside text', () => {
 test('it refuses a diverged result, which a regular tool use never makes', () => {
   expect(() =>
     renderToolResult(
-      { kind: 'diverged', key: { toolUseID: 'use-1', operation: 'garden.dig', count: 0 } },
+      { kind: 'diverged', operation: 'garden.dig', once: 'thread-1/call-1' },
       {
         names: new Set(),
         sentInput: {},

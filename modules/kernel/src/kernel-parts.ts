@@ -227,7 +227,7 @@ export type KernelParts = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// act/ (kernel lead): the action path, the record, the journal, policy calls.
+// act/ (kernel lead): the action path, the record, keyed repeats, policy calls.
 export interface ActionView {
   readonly id: ActionID;
   readonly shortID: string;
@@ -280,7 +280,10 @@ export type StoredInput =
     }
   | { readonly kind: 'erased' }
 
-  // Held but unable to run, such as a damaged input or an operation the host no longer installs.
+  // Held, but its operation has gone, so nothing of it can run; only the words it kept show.
+  | { readonly kind: 'gone'; readonly detail: string }
+
+  // Held but unable to run, such as a damaged input.
   | { readonly kind: 'unreadable'; readonly detail: string };
 
 export interface PolicyCheckRequest {

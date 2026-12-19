@@ -1,34 +1,60 @@
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import type { ActionResult } from '../types.ts';
+import { match } from 'ts-pattern';
+import type { InstalledOperation } from '../kernel-parts.ts';
+import type { ActionID, ActionResult } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
+import { CALLED_OFF_REASON, CUT_OFF_REASON } from './constants.ts';
+import type { OnceFlight, OnceFlights } from './create-once-flights.ts';
 import { isRoutine } from './is-routine.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
-import { pickJournalRefusal } from './pick-journal-refusal.ts';
 import { readActionResult } from './read-action-result.ts';
-import { readJournalReplay } from './read-journal-replay.ts';
+import { readFoundAction } from './read-found-action.ts';
+import { readOnceReplay } from './read-once-replay.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { runCheck } from './run-check.ts';
 import { runOutside } from './run-outside.ts';
 import { runPrepare } from './run-prepare.ts';
+import { runUnderKey } from './run-under-key.ts';
 import type { ActDeps, ActRequest } from './types.ts';
+import { writeClaim } from './write-claim.ts';
 import { ActionStoppedError, writeNewAction } from './write-new-action.ts';
 import type { NewAction, RunOutside } from './write-new-action.ts';
 
-// One action, start to end: parse, a journal replay, the operation's own check, impact and policy
-// before prepare, prepare outside any transaction, then the commit. A check that refuses asks
-// nobody, and a deny or ask never prepares.
-export async function runAct(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
+// The parsed request, before the action is recorded.
+interface Keyed {
+  readonly request: ActRequest;
+  readonly installed: InstalledOperation;
+  readonly value: unknown;
+  readonly plain: NewAction['plain'];
+  readonly inputDigest: string;
+  readonly signal: AbortSignal;
+}
+
+// One action, start to end: parse, what the caller's key already did, the operation's own check,
+// impact and policy before prepare, prepare outside any transaction, then the commit. A check that
+// refuses asks nobody, and a deny or ask never prepares.
+export async function runAct(
+  deps: ActDeps,
+  flights: OnceFlights,
+  request: ActRequest,
+): Promise<ActionResult> {
   const installed = deps.context.operations.get(request.operation);
 
+  // One that has gone begins nothing new, and a repeat still hears what the first became.
   if (installed === undefined) {
-    return { kind: 'unreachable', operation: request.operation };
-  }
+    const found =
+      request.once === null
+        ? null
+        : await readFoundAction(
+            deps,
+            flights,
+            { operation: request.operation, once: request.once },
+            buildSignal(deps, request),
+          );
 
-  const journalRefusal = request.journal === null ? null : pickJournalRefusal(installed);
-
-  if (journalRefusal !== null) {
-    return { kind: 'invalid', issues: [{ path: [], message: journalRefusal }] };
+    return found ?? { kind: 'unreachable', operation: request.operation };
   }
 
   const input = parseActInput(installed.operation, request.input);
@@ -37,27 +63,68 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     return { kind: 'invalid', issues: input.issues };
   }
 
-  const signals =
-    request.signal === null ? [deps.context.signal] : [deps.context.signal, request.signal];
+  const signal = buildSignal(deps, request);
 
-  const signal = AbortSignal.any(signals);
-
-  if (signal.aborted) {
+  if (deps.context.signal.aborted || request.signal?.aborted === true) {
     return { kind: 'stopped', hasBegun: false };
   }
 
   const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
-  const journal = request.journal;
 
-  if (journal !== null) {
-    const replay = await deps.context.read((ktx) =>
-      readJournalReplay(deps, ktx, journal, inputDigest),
-    );
+  const keyed: Keyed = {
+    request,
+    installed,
+    value: input.value,
+    plain: input.plain,
+    inputDigest,
+    signal,
+  };
 
-    if (replay !== null) {
-      return replay;
-    }
+  const once = request.once;
+
+  if (once === null) {
+    return runNew(deps, keyed, null);
   }
+
+  const key = { operation: installed.name, once };
+
+  const ran = await runUnderKey(flights, key, signal, async (flight) => {
+    const replay = await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, inputDigest));
+
+    return match(replay)
+      .with({ kind: 'none' }, () => runNew(deps, keyed, flight))
+      .with({ kind: 'unsettled' }, (unsettled) =>
+        Promise.resolve<ActionResult>({
+          kind: 'failed',
+          actionID: unsettled.actionID,
+          reason: CUT_OFF_REASON,
+        }),
+      )
+      .with({ kind: 'result' }, (found) =>
+        readLatest(deps, found.result, pickWaitMs(request, installed), signal),
+      )
+      .exhaustive();
+  });
+
+  return ran.kind === 'ran' ? ran.result : readStop(deps, request);
+}
+
+function buildSignal(deps: ActDeps, request: ActRequest): AbortSignal {
+  return AbortSignal.any([
+    deps.context.signal,
+    deps.context.grants.signalFor(request.cause),
+    ...(request.signal === null ? [] : [request.signal]),
+  ]);
+}
+
+async function runNew(
+  deps: ActDeps,
+  keyed: Keyed,
+  flight: OnceFlight | null,
+): Promise<ActionResult> {
+  const request = keyed.request;
+  const installed = keyed.installed;
+  const signal = keyed.signal;
 
   const stopped = await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));
 
@@ -65,16 +132,19 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     return { kind: 'revoked', cause: stopped };
   }
 
-  const askedAtMs = deps.context.clock.now();
+  // An action under a key takes its ID before any of the operation's code runs, so a call from
+  // inside it that repeats the key hears which action it would wait on.
+  const actionID = flight === null ? null : toTagged<ActionID>(deps.context.ids.uuid());
+
+  if (flight !== null) {
+    flight.actionID = actionID;
+  }
 
   const common = {
-    request,
-    installed,
-    value: input.value,
-    plain: input.plain,
-    inputDigest,
-    askedAtMs,
-    signal,
+    ...keyed,
+    actionID,
+    askedAtMs: deps.context.clock.now(),
+    claimed: null,
   };
 
   // Most operations declare no check, so skip the read that would only learn that.
@@ -85,7 +155,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
           runCheck(deps, ktx.tx, {
             installed,
             origin: { actor: request.actor, cause: request.cause },
-            value: input.value,
+            value: keyed.value,
           }),
         );
 
@@ -104,8 +174,8 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
       cause: request.cause,
       onlyUses: request.onlyUses,
       presence: request.presence,
-      value: input.value,
-      inputDigest,
+      value: keyed.value,
+      inputDigest: keyed.inputDigest,
       check: { kind: 'new' },
       signal,
       marks: null,
@@ -113,7 +183,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   );
 
   if (judged.kind === 'stopped') {
-    return { kind: 'stopped', hasBegun: false };
+    return readStop(deps, request);
   }
 
   const action = { ...common, routine: isRoutine(request, judged) };
@@ -129,27 +199,37 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     });
   }
 
+  // Only an action under a key, whose prepare may reach outside, records its start before the
+  // prepare runs, so a crash in it is never run again.
+  const claimed =
+    request.once !== null && installed.operation.prepare !== undefined
+      ? await writeClaim(deps, action)
+      : null;
+
+  if (claimed?.kind === 'replayed') {
+    return claimed.result;
+  }
+
   const prepared = await runPrepare(deps, {
     installed,
     actor: request.actor,
     cause: request.cause,
-    value: input.value,
+    value: keyed.value,
     signal,
     isClaimed: false,
   });
 
   if (prepared.kind === 'stopped') {
-    return prepared;
+    return writeCalledOff(deps, { ...action, claimed }, prepared.hasBegun);
   }
 
   const result = await writeActionOrStop(deps, {
     ...action,
+    claimed,
     before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
   });
 
-  const waitMs = request.waitForOutcomeMs ?? installed.operation.send?.waitMs ?? 0;
-
-  return readOutcomeOnce(deps, result, waitMs, signal);
+  return readOutcomeOnce(deps, result, pickWaitMs(request, installed), signal);
 }
 
 async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<ActionResult> {
@@ -159,7 +239,7 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
     written = await writeNewAction(deps, action);
   } catch (error) {
     if (error instanceof ActionStoppedError) {
-      return { kind: 'stopped', hasBegun: hasPrepared(action) };
+      return writeCalledOff(deps, action, hasPrepared(action));
     }
 
     throw error;
@@ -185,6 +265,34 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
   });
 }
 
+// The prepare began and was called off. A stopped cause records the action as revoked. A caller
+// that gave up records why, when the action holds a claim, so activity shows work that may have
+// reached outside. A host that stops leaves its claim for the next start to settle.
+async function writeCalledOff(
+  deps: ActDeps,
+  action: Omit<NewAction, 'before'>,
+  hasBegun: boolean,
+): Promise<ActionResult> {
+  if (deps.context.signal.aborted) {
+    return { kind: 'stopped', hasBegun };
+  }
+
+  const cause = await deps.context.read((ktx) => readStoppedCause(ktx, action.request.cause));
+
+  if (cause !== null) {
+    return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } });
+  }
+
+  if (action.claimed !== null) {
+    await writeActionOrStop(deps, {
+      ...action,
+      before: { kind: 'failed', reason: CALLED_OFF_REASON },
+    });
+  }
+
+  return { kind: 'stopped', hasBegun };
+}
+
 // An operation with no prepare does nothing outside the store, so a stop at its commit look leaves
 // nothing behind.
 function hasPrepared(action: NewAction): boolean {
@@ -193,6 +301,16 @@ function hasPrepared(action: NewAction): boolean {
     action.before.prepared !== null &&
     action.installed.operation.prepare !== undefined
   );
+}
+
+// A stop of the cause is final, so it answers revoked; any other stop leaves the call to be made
+// again.
+async function readStop(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
+  const cause = deps.context.signal.aborted
+    ? null
+    : await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));
+
+  return cause === null ? { kind: 'stopped', hasBegun: false } : { kind: 'revoked', cause };
 }
 
 // A caller may wait a little for a send's outcome, so a quick send answers as sent.
@@ -225,4 +343,36 @@ async function readOutcomeOnce(
       return readActionResult(deps, ktx, result.actionID);
     })
     .catch(() => result);
+}
+
+function pickWaitMs(request: ActRequest, installed: InstalledOperation): number {
+  return request.waitForOutcomeMs ?? installed.operation.send?.waitMs ?? 0;
+}
+
+// A repeat of a settled action waits for a send as the first call did, and takes the late notice,
+// so the caller hears the result once.
+async function readLatest(
+  deps: ActDeps,
+  result: ActionResult,
+  waitMs: number,
+  signal: AbortSignal,
+): Promise<ActionResult> {
+  const latest = await readOutcomeOnce(deps, result, waitMs, signal);
+
+  if (
+    latest !== result ||
+    latest.kind === 'asked' ||
+    latest.kind === 'sending' ||
+    !('actionID' in latest)
+  ) {
+    return latest;
+  }
+
+  const actionID = latest.actionID;
+
+  // The caller has the result, so a commit that fails leaves the notice, and the caller's thread
+  // hears the result twice at worst.
+  await deps.context.write((ktx) => deps.parts().notices.take(ktx, actionID)).catch(() => null);
+
+  return latest;
 }

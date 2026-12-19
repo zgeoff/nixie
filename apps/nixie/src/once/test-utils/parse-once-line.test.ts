@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { parseJournalLine } from './parse-journal-line.ts';
+import { parseOnceLine } from './parse-once-line.ts';
 
 test('it parses a printed result and keeps its other fields', () => {
-  const line = parseJournalLine(
+  const line = parseOnceLine(
     '{"kind":"result","result":{"kind":"done","actionID":"a1","value":null}}',
   );
 
@@ -13,7 +13,7 @@ test('it parses a printed result and keeps its other fields', () => {
 });
 
 test('it parses printed rows', () => {
-  const line = parseJournalLine(
+  const line = parseOnceLine(
     JSON.stringify({
       kind: 'rows',
       rows: {
@@ -22,8 +22,7 @@ test('it parses printed rows', () => {
             action_id: 'a1',
             operation: 'post.held',
             state: 'asked',
-            tool_use_id: 'use-1',
-            journal_count: 0,
+            once_key: 'thread-1/call-1',
           },
         ],
         reads: [],
@@ -41,8 +40,7 @@ test('it parses printed rows', () => {
           action_id: 'a1',
           operation: 'post.held',
           state: 'asked',
-          tool_use_id: 'use-1',
-          journal_count: 0,
+          once_key: 'thread-1/call-1',
         },
       ],
       reads: [],
@@ -53,5 +51,5 @@ test('it parses printed rows', () => {
 });
 
 test('it refuses a line of an unknown kind', () => {
-  expect(() => parseJournalLine('{"kind":"other"}')).toThrow();
+  expect(() => parseOnceLine('{"kind":"other"}')).toThrow();
 });

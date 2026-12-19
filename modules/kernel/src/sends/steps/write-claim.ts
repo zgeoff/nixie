@@ -3,7 +3,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { WaitMarks } from '../../act/types.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
-import type { KernelWriteTx } from '../../kernel-parts.ts';
+import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, ActionOrigin, AnyOperation, SendID, SendTimes } from '../../types.ts';
 import { buildSendKey } from '../build-send-key.ts';
 import { onlySendPlace } from '../constants.ts';
@@ -22,6 +22,9 @@ export interface ClaimedAttempt {
   readonly actionID: ActionID;
   readonly sendID: SendID;
   readonly feature: string;
+
+  // The operation as the attempt began, which records the answer even if it has gone since.
+  readonly installed: InstalledOperation;
   readonly send: NonNullable<AnyOperation['send']>;
   readonly intent: unknown;
   readonly origin: ActionOrigin;
@@ -52,8 +55,15 @@ export async function writeClaim(
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
 
+  // Nothing of a gone operation can run. One whose attempt may have happened is the user's to
+  // settle, as for any lost answer.
   if (installed === undefined || send === undefined) {
-    await writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: 'operation-missing' });
+    await (hasOnlyRefusals(row)
+      ? writeSendOutcome(ktx, deps, row, {
+          kind: 'failed',
+          reason: `${row.operation} has gone, so nothing was sent`,
+        })
+      : writeUnknownForOwner(ktx, deps, row, 'no-retry'));
 
     return null;
   }
@@ -137,6 +147,7 @@ export async function writeClaim(
     actionID,
     sendID: toTagged<SendID>(sendID),
     feature: installed.feature,
+    installed,
     send,
     intent: intent.value,
     origin: { actor: action.actor, cause: action.cause },

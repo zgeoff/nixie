@@ -13,7 +13,6 @@ export function buildMockActionRecordFacts(
     cause: [{ type: 'agent.thread', id: 't-1' }],
     askedAtMs: 100,
     state: 'done',
-    journal: null,
     rulings: [],
     reads: [],
     sources: null,

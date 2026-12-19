@@ -8,11 +8,13 @@ import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
 import { describeError } from './describe-error.ts';
+import { drawDescription } from './draw-description.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
+import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
@@ -88,6 +90,27 @@ export async function applyAction(
     );
   }
 
+  // Drawn before apply changes what the words name. A read inside nixie keeps no words, so a turn's
+  // own reads add nothing to the log.
+  const drawn =
+    request.impact.changesData || request.impact.destinations.length > 0
+      ? await drawDescription(deps, ktx.tx, request.installed, request.value)
+      : null;
+
+  const keepWords = (isPrivate: boolean): Promise<void> =>
+    drawn === null
+      ? Promise.resolve()
+      : writeDescribed(ktx, {
+          actionID: request.actionID,
+          installed: request.installed,
+          description: drawn.description,
+          reads: drawn.reads,
+          isPrivate,
+        });
+
+  // An action that returned no output can't say its result is private, so an operation that may
+  // keep its result private keeps these words private too.
+  const mayBePrivate = request.installed.operation.isPrivate !== undefined;
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
   const intents: unknown[] = [];
@@ -96,43 +119,50 @@ export async function applyAction(
   markWaitStage(request.marks, 'apply');
 
   try {
-    applied = await ktx.tx.withSavepoint(async (inner) => {
-      // The list of writes misses a forget and a stop, which the log records as events.
-      const headSeq = request.impact.changesData ? null : await deps.context.log.readHeadSeq(inner);
+    applied = await ktx.tx.withSavepoint(
+      async (inner) => {
+        // The list of writes misses a forget and a stop, which the log records as events.
+        const headSeq = request.impact.changesData
+          ? null
+          : await deps.context.log.readHeadSeq(inner);
 
-      const outcome = await runApply(
-        buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
-        request,
-        {
-          reads,
-          writes,
-        },
-      );
-
-      if (outcome.kind === 'refused') {
-        throw new RefusedApplyError(outcome.refusal);
-      }
-
-      if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
-        throw new Error(
-          `${request.installed.name} changed data, but its impact says it changes none`,
+        const outcome = await runApply(
+          buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
+          request,
+          {
+            reads,
+            writes,
+          },
         );
-      }
 
-      if (intents.length > 0 && request.impact.destinations.length === 0) {
-        throw new Error(`${request.installed.name} sends, but its impact names no destination`);
-      }
+        if (outcome.kind === 'refused') {
+          throw new RefusedApplyError(outcome.refusal);
+        }
 
-      if (intents.length > 0 && outcome.kind === 'done') {
-        throw new Error(
-          `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
-        );
-      }
+        if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
+          throw new Error(
+            `${request.installed.name} changed data, but its impact says it changes none`,
+          );
+        }
 
-      return outcome;
-    });
+        if (intents.length > 0 && request.impact.destinations.length === 0) {
+          throw new Error(`${request.installed.name} sends, but its impact names no destination`);
+        }
+
+        if (intents.length > 0 && outcome.kind === 'done') {
+          throw new Error(
+            `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
+          );
+        }
+
+        return outcome;
+      },
+      { covers: true },
+    );
   } catch (error) {
     sends.discard(ktx, request.actionID);
+
+    await keepWords(mayBePrivate);
 
     if (error instanceof RefusedApplyError) {
       return await writeSettled(
@@ -157,6 +187,8 @@ export async function applyAction(
   } finally {
     markWaitStage(request.marks, null);
   }
+
+  await keepWords(applied.privacy.isPrivate === true);
 
   const [sendID] = await sends.flush(ktx, request.actionID);
 

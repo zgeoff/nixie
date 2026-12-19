@@ -25,7 +25,7 @@
         "src/start/test-utils/run-start-child.ts",
         "src/release/run-release-build.ts",
         "src/sends/run-send-child.ts",
-        "src/journal/run-journal-child.ts",
+        "src/once/run-once-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         "src/search/test-utils/run-search-child.ts",
         "src/loop/test-utils/run-call-child.ts",

@@ -1,12 +1,13 @@
 import { toTagged } from '@zgeoff/std';
-import type { EventEnvelope, JsonValue } from '../core-tier/types.ts';
+import { match } from 'ts-pattern';
+import type { EventEnvelope, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_STARTED } from './constants.ts';
+import { ACTION_STARTED, CUT_OFF_REASON } from './constants.ts';
 import { judgeAction } from './judge-action.ts';
-import { readJournalReplay } from './read-journal-replay.ts';
+import { readOnceReplay } from './read-once-replay.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
@@ -14,6 +15,13 @@ import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
+
+// The start an action under a key recorded before its prepare reached outside.
+export interface ClaimedStart {
+  readonly kind: 'claimed';
+  readonly actionID: ActionID;
+  readonly startedSeq: number;
+}
 
 export interface NewAction {
   readonly request: ActRequest;
@@ -24,6 +32,12 @@ export interface NewAction {
   readonly askedAtMs: number;
   readonly signal: AbortSignal;
   readonly routine: boolean;
+
+  // The ID an action under a key took before its own code ran, or null to draw one with its start.
+  readonly actionID: ActionID | null;
+
+  // The start this call wrote before its prepare, or null when the commit writes it.
+  readonly claimed: ClaimedStart | null;
   readonly before:
     | {
         readonly kind: 'ruled';
@@ -31,6 +45,7 @@ export interface NewAction {
         readonly impact: Impact;
         readonly prepared: Prepared | null;
       }
+    | { readonly kind: 'revoked'; readonly cause: SubjectRef }
     | Exclude<Checked, { kind: 'invalid' }>;
 }
 
@@ -40,24 +55,24 @@ export interface RunOutside {
   readonly actionID: ActionID;
 }
 
-// Commits a new action in one transaction under the writer: the journal key checked again, the
+// Commits a new action in one transaction under the writer: the caller's key checked again, the
 // policy asked again against the store as it now stands, then apply. Both rulings are kept.
 export function writeNewAction(
   deps: ActDeps,
   action: NewAction,
 ): Promise<ActionResult | RunOutside> {
   return withWriteSkippingWait(deps, async (ktx, marks) => {
-    const journal = action.request.journal;
-
-    if (journal !== null) {
-      const replay = await readJournalReplay(deps, ktx, journal, action.inputDigest);
-
-      if (replay !== null) {
-        return replay;
-      }
+    if (action.claimed !== null) {
+      return writeAfterStart(deps, ktx, { ...action.claimed, marks }, action);
     }
 
-    const actionID = toTagged<ActionID>(ktx.newID());
+    const earlier = await readEarlier(deps, ktx, action);
+
+    if (earlier !== null) {
+      return earlier;
+    }
+
+    const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
     const started = await writeStarted(deps, ktx, actionID, action);
 
@@ -65,13 +80,45 @@ export function writeNewAction(
   });
 }
 
-function writeStarted(
+// What an action under the same key already became, or null for a key that never acted, or none.
+// The caller waited for any action under the key that ran in this process, so one left unsettled
+// is from a run that ended, and reads as cut off.
+export async function readEarlier(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  action: Omit<NewAction, 'before'>,
+): Promise<ActionResult | null> {
+  const once = action.request.once;
+
+  if (once === null) {
+    return null;
+  }
+
+  const replay = await readOnceReplay(
+    deps,
+    ktx,
+    { operation: action.installed.name, once },
+    action.inputDigest,
+  );
+
+  return match(replay)
+    .with({ kind: 'none' }, () => null)
+    .with({ kind: 'unsettled' }, (unsettled) => ({
+      kind: 'failed' as const,
+      actionID: unsettled.actionID,
+      reason: CUT_OFF_REASON,
+    }))
+    .with({ kind: 'result' }, (found) => found.result)
+    .exhaustive();
+}
+
+export function writeStarted(
   deps: ActDeps,
   ktx: KernelWriteTx,
   actionID: ActionID,
-  action: NewAction,
+  action: Omit<NewAction, 'before'>,
 ): Promise<EventEnvelope> {
-  const journal = action.request.journal;
+  const once = action.request.once;
   const input = buildStoredInput(deps, action.installed, action.plain);
 
   return ktx.append({
@@ -91,10 +138,7 @@ function writeStarted(
           }),
       inputDigest: action.inputDigest,
       askedAtMs: action.askedAtMs,
-      journal:
-        journal === null
-          ? null
-          : { toolUseID: journal.toolUseID, operation: journal.operation, count: journal.count },
+      ...(once === null ? {} : { once }),
       ...(action.routine ? { routine: true } : {}),
     },
     payload: {
@@ -122,6 +166,10 @@ async function writeAfterStart(
 
   if (before.kind === 'failed') {
     return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: before.reason }, []);
+  }
+
+  if (before.kind === 'revoked') {
+    return writeSettled(ktx, actionID, before, []);
   }
 
   if (before.kind === 'refused') {

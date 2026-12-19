@@ -86,8 +86,23 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     return bringers.has(by) ? listBrought(by).find((brought) => brought.name === name) : undefined;
   };
 
+  // One that a bringer brought and has taken away since can still be asked what an earlier action
+  // under a key became.
+  const hasGone = (name: string): boolean =>
+    bringers.size > 0 && operations.get(name) === undefined;
+
+  const stopped = deps.context.grants.signalFor(grant.cause);
+
+  const readFoundAction = (name: string, once: string) =>
+    findOffered(name) !== undefined || hasGone(name)
+      ? deps.actions.findAction(
+          { operation: name, once },
+          AbortSignal.any([deps.context.signal, stopped]),
+        )
+      : Promise.resolve(null);
+
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
-    if (findOffered(name) === undefined) {
+    if (findOffered(name) === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -113,7 +128,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       input,
       inspection: grant.inspection,
       presence,
-      journal: options.journal ?? null,
+      once: options.once ?? null,
       waitForOutcomeMs: options.waitForOutcomeMs ?? null,
       signal: options.signal ?? null,
     });
@@ -163,11 +178,8 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         transport: grant.transport,
       });
     },
-    journal: {
-      script: () => Promise.reject(new Error('the script journal is not built in this kernel yet')),
-      clock: () => Promise.reject(new Error('the clock journal is not built in this kernel yet')),
-      random: () => Promise.reject(new Error('the random journal is not built in this kernel yet')),
-    },
+    findAction: readFoundAction,
+    stopped,
     follow: (afterSeq, signal) =>
       followLog(deps, buildFollowScope(grant, installed), afterSeq, signal),
   };
@@ -194,6 +206,7 @@ function buildListing(entry: InstalledOperation): Listing {
     output: z.toJSONSchema(operation.output, { io: 'output' }),
     refusal: operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal),
     effects: entry.effects,
+    keepsResult: entry.storesResult && (operation.secret?.output?.length ?? 0) === 0,
   };
 }
 

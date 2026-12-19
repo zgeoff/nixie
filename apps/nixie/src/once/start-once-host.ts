@@ -5,7 +5,6 @@ import type {
   ActionResult,
   Clock,
   Host,
-  JournalKey,
   LateNotice,
   OperationsOf,
   PolicyInput,
@@ -18,7 +17,9 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
-export interface JournalHostPlan {
+export type HoldPoint = 'check' | 'prepare';
+
+export interface OnceHostPlan {
   readonly dataPath: string;
   readonly serviceURL: string;
   readonly atMs: number;
@@ -27,26 +28,31 @@ export interface JournalHostPlan {
   // How long a held call's question stays open, from the time it is asked.
   readonly questionLifetimeMs: number;
 
-  // Told each time a read runs its prepare, and each late notice the outbox takes.
+  // Where post.dig stops for good, as a slow call does, so a test kills nixie there: in its check,
+  // before its prepare began, or in its prepare. A held post of 'hang' always stops in its prepare.
+  readonly holdAt: HoldPoint | null;
+
+  // Told each time a read or a dig runs its prepare, each time a dig reaches its hold point, and each
+  // late notice the outbox takes.
   readonly onPrepare: (noteID: string) => void;
+  readonly onHolding: (at: HoldPoint) => void;
   readonly onNotice: (notice: LateNotice) => void;
   readonly fetch: (url: URL, init: RequestInit) => Promise<Response>;
 }
 
-export interface StartedJournalHost {
+export interface StartedOnceHost {
   readonly host: Host<OperationsOf<readonly [ReturnType<typeof buildPostFeature>]>>;
   readonly store: Store;
-  readonly act: (operation: string, input: unknown, journal?: JournalKey) => Promise<ActionResult>;
+  readonly act: (operation: string, input: unknown, once?: string) => Promise<ActionResult>;
 }
 
 // What a test reads back of the kernel's actions, sends and questions.
-export interface JournalRows {
+export interface OnceRows {
   readonly actions: readonly {
     readonly action_id: string;
     readonly operation: string;
     readonly state: string;
-    readonly tool_use_id: string | null;
-    readonly journal_count: number | null;
+    readonly once_key: string | null;
   }[];
   readonly reads: readonly { readonly action_id: string; readonly subject_type: string }[];
   readonly sends: readonly {
@@ -72,7 +78,7 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // The kernel and one synthetic feature, started on a SQLite file as a distribution starts it, with
 // its workers running. The owner holds every operation. A held post is asked about; everything else
 // is allowed. Time stands still at the plan's time, so a test sets the time of each start.
-export async function startJournalHost(plan: JournalHostPlan): Promise<StartedJournalHost> {
+export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost> {
   const mode = existsSync(plan.dataPath) ? 'start' : 'install';
 
   const opened = await openSqliteStore(plan.dataPath, {
@@ -124,14 +130,15 @@ export async function startJournalHost(plan: JournalHostPlan): Promise<StartedJo
     'post.edit-note',
     'post.forget-note',
     'post.held',
+    'post.dig',
     'kernel.answer',
   ]);
 
   return {
     host: started.host,
     store: opened.store,
-    act: (operation, input, journal) => {
-      const options = journal === undefined ? {} : { journal };
+    act: (operation, input, once) => {
+      const options = once === undefined ? {} : { once };
 
       return owner.actUnchecked(operation, input, options);
     },
@@ -139,7 +146,7 @@ export async function startJournalHost(plan: JournalHostPlan): Promise<StartedJo
 }
 
 // Reads the kernel's actions, reads, sends and questions as the kernel last committed them.
-export async function readJournalRows(store: Store): Promise<JournalRows> {
+export async function readOnceRows(store: Store): Promise<OnceRows> {
   const schema = listOwnerSchemas([]).find((owner) => owner.name === 'kernel');
 
   invariant(schema !== undefined, 'the kernel has an owner schema');
@@ -151,7 +158,7 @@ export async function readJournalRows(store: Store): Promise<JournalRows> {
 
     const actions = await tables
       .selectFrom('kernel_actions')
-      .select(['action_id', 'operation', 'state', 'tool_use_id', 'journal_count'])
+      .select(['action_id', 'operation', 'state', 'once_key'])
       .orderBy('asked_at_ms')
       .orderBy('started_event_id')
       .execute();
@@ -187,20 +194,20 @@ export async function readJournalRows(store: Store): Promise<JournalRows> {
 }
 
 interface KernelRows {
-  readonly kernel_actions: JournalRows['actions'][number] & {
+  readonly kernel_actions: OnceRows['actions'][number] & {
     readonly asked_at_ms: number;
     readonly started_event_id: string;
   };
-  readonly kernel_action_reads: JournalRows['reads'][number];
-  readonly kernel_sends: JournalRows['sends'][number] & { readonly committed_event_id: string };
-  readonly kernel_questions: JournalRows['questions'][number];
+  readonly kernel_action_reads: OnceRows['reads'][number];
+  readonly kernel_sends: OnceRows['sends'][number] & { readonly committed_event_id: string };
+  readonly kernel_questions: OnceRows['questions'][number];
 }
 
 interface PostTables {
   readonly post_notes: { note_id: string; event_id: string };
 }
 
-function buildPostFeature(plan: JournalHostPlan) {
+function buildPostFeature(plan: OnceHostPlan) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
     subjects: { note: { shortIDPrefix: 'pst' } },
@@ -333,6 +340,8 @@ function buildPostFeature(plan: JournalHostPlan) {
       }
 
       // Holds the approval's run open until the host stops, as a slow call does.
+      plan.onHolding('prepare');
+
       const stopped = Promise.withResolvers<undefined>();
 
       context.signal.addEventListener(
@@ -346,6 +355,21 @@ function buildPostFeature(plan: JournalHostPlan) {
       return stopped.promise;
     },
     apply: (_tx, input) => Promise.resolve(done({ text: input.text })),
+  });
+
+  const dig = kit.operation({
+    description: 'Digs a bed, preparing the work outside first.',
+    input: z.object({ bed: z.string() }),
+    output: z.object({ bed: z.string() }),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Dig ${input.bed}.`, fields: [] }),
+    check: () => (plan.holdAt === 'check' ? holdForGood(plan, 'check') : undefined),
+    prepare: (input) => {
+      plan.onPrepare(input.bed);
+
+      return plan.holdAt === 'prepare' ? holdForGood(plan, 'prepare') : Promise.resolve(undefined);
+    },
+    apply: (_tx, input) => Promise.resolve(done({ bed: input.bed })),
   });
 
   const notes = kit.projection({
@@ -377,9 +401,17 @@ function buildPostFeature(plan: JournalHostPlan) {
       'post.edit-note': editNote,
       'post.forget-note': forgetNote,
       'post.held': held,
+      'post.dig': dig,
     },
     projections: [notes],
   });
+}
+
+// Says where it stopped, then never ends, so only a kill gets past it.
+function holdForGood(plan: OnceHostPlan, at: HoldPoint): Promise<never> {
+  plan.onHolding(at);
+
+  return new Promise<never>(() => {});
 }
 
 // A clock whose time never moves: each sleep lasts until its signal aborts, as when a worker wakes.
@@ -406,7 +438,7 @@ function buildStillClock(atMs: number): Clock {
   };
 }
 
-function pickRuling(input: PolicyInput, plan: JournalHostPlan): Ruling {
+function pickRuling(input: PolicyInput, plan: OnceHostPlan): Ruling {
   if (input.operation === 'post.held' && input.check.kind === 'new') {
     return {
       kind: 'ask',

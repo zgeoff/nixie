@@ -52,7 +52,6 @@ const outcome = z.discriminatedUnion('kind', [
 ]);
 
 const optionalReason = rulingReason.exactOptional();
-const journalKey = z.object({ toolUseID: z.string(), operation: z.string(), count: z.number() });
 
 const actionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, isPrivate }),
@@ -92,7 +91,7 @@ const actionResult = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),
   z.object({ kind: z.literal('failed'), actionID, reason: z.string() }),
   z.object({ kind: z.literal('stopped'), hasBegun: z.boolean() }),
-  z.object({ kind: z.literal('diverged'), key: journalKey }),
+  z.object({ kind: z.literal('diverged'), operation: z.string(), once: z.string() }),
 ]) satisfies z.ZodType<ActionResult>;
 
 const editKind = z.enum(['text', 'time', 'list']);
@@ -219,7 +218,6 @@ const actionRecord = z.object({
   sources: z.union([subjectRefs, z.literal('untraced')]),
   result: resultKind,
   sends: z.array(recordSend),
-  journal: journalKey.nullable(),
 }) satisfies z.ZodType<ActionRecord>;
 
 const edit = z.object({ path, value: z.json() });

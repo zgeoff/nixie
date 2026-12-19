@@ -1555,7 +1555,7 @@ test('it refuses an erasure that a projection left out after use would miss, and
   });
 });
 
-test('it leaves nothing behind from an append that failed inside a transaction the caller commits', async () => {
+test('it rolls back the whole write, leaving nothing behind, when an append failed inside it and the caller caught the error', async () => {
   const ctx = await setupTest();
 
   const draft = {
@@ -1569,18 +1569,29 @@ test('it leaves nothing behind from an append that failed inside a transaction t
 
   await ctx.write((tx) => ctx.log.append(tx, draft));
 
-  const failure = await ctx.write((tx) =>
-    ctx.log
+  const writing = ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      ...draft,
+      eventID: 'e-2',
+      subject: { type: 'notes.note', id: 'n-3' },
+    });
+
+    await ctx.log
       .append(tx, { ...draft, subject: { type: 'notes.note', id: 'n-2' }, shortID: 'n2abc' })
-      .then(() => null)
-      .catch((error: unknown) => error),
-  );
+      .catch(() => null);
+  });
+
+  const settled = await Promise.allSettled([writing]);
 
   expect({
-    failure,
+    settled,
     keys: await ctx.countRows('events_keys'),
     shortIDs: await ctx.countRows('events_short_ids'),
-  }).toStrictEqual({ failure: expect.any(Error), keys: 1, shortIDs: 0 });
+  }).toStrictEqual({
+    settled: [{ status: 'rejected', reason: expect.any(Error) }],
+    keys: 1,
+    shortIDs: 0,
+  });
 });
 
 test.each([

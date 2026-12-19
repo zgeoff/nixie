@@ -485,11 +485,6 @@ export interface Operations {
             readonly id: string;
           }[];
         }[];
-        readonly journal: {
-          readonly toolUseID: string;
-          readonly operation: string;
-          readonly count: number;
-        } | null;
       }[];
       readonly nextAfterSeq: number;
       readonly nextBeforeSeq: number | null;
@@ -677,11 +672,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               };
         }
       | {
@@ -838,11 +830,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               };
         }
       | {
@@ -1063,11 +1052,8 @@ export interface Operations {
               }
             | {
                 readonly kind: 'diverged';
-                readonly key: {
-                  readonly toolUseID: string;
-                  readonly operation: string;
-                  readonly count: number;
-                };
+                readonly operation: string;
+                readonly once: string;
               }
             | null;
         }

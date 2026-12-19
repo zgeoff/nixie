@@ -144,6 +144,114 @@ export const commitScopeCases: readonly StoreCase[] = [
   },
 
   {
+    name: 'it rolls back a covering savepoint whose joined write failed, even when work caught it, and rethrows that error',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      const ran: string[] = [];
+
+      const covering = ctx.store.withWriteTransaction(async (tx) => {
+        await seedItems(demoOwner.toTables(tx), { id: 'outer', label: null });
+
+        const saving = tx.withSavepoint(
+          async (cover) => {
+            await seedItems(demoOwner.toTables(cover), { id: 'covered', label: null });
+
+            const joining = cover.withSavepoint(
+              async (joined) => {
+                await seedItems(demoOwner.toTables(joined), { id: 'joined', label: null });
+
+                joined.queueCommitHook(() => {
+                  ran.push('joined');
+                });
+
+                throw new Error('the joined write failed');
+              },
+              { joins: true },
+            );
+
+            await Promise.allSettled([joining]);
+          },
+          { covers: true },
+        );
+
+        return Promise.allSettled([saving]);
+      });
+
+      const [settled] = await covering;
+
+      expect({ settled, items: await ctx.readItems(), ran }).toMatchObject({
+        settled: { status: 'rejected', reason: { message: 'the joined write failed' } },
+        items: [{ id: 'outer', label: null }],
+        ran: [],
+      });
+    },
+  },
+
+  {
+    name: 'it gives a joined write inside a savepoint that covers nothing a savepoint of its own',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      await ctx.store.withWriteTransaction(async (tx) => {
+        await seedItems(demoOwner.toTables(tx), { id: 'outer', label: null });
+
+        await tx.withSavepoint(async (plain) => {
+          await seedItems(demoOwner.toTables(plain), { id: 'plain', label: null });
+
+          const joining = plain.withSavepoint(
+            async (joined) => {
+              await seedItems(demoOwner.toTables(joined), { id: 'joined', label: null });
+
+              throw new Error('the joined write failed');
+            },
+            { joins: true },
+          );
+
+          await Promise.allSettled([joining]);
+        });
+      });
+
+      const items = await ctx.readItems();
+
+      expect(items).toStrictEqual([
+        { id: 'outer', label: null },
+        { id: 'plain', label: null },
+      ]);
+    },
+  },
+
+  {
+    name: 'it rolls back a write transaction whose joined write failed, even when work caught it, and rethrows that error',
+    run: async (openStore) => {
+      const ctx = await setupTest(openStore);
+
+      const writing = ctx.store.withWriteTransaction(async (tx) => {
+        await seedItems(demoOwner.toTables(tx), { id: 'outer', label: null });
+
+        const joining = tx.withSavepoint(
+          async (joined) => {
+            await seedItems(demoOwner.toTables(joined), { id: 'joined', label: null });
+
+            throw new Error('the joined write failed');
+          },
+          { joins: true },
+        );
+
+        await Promise.allSettled([joining]);
+      });
+
+      const refusal = await readRejection(writing);
+      const items = await ctx.readItems();
+
+      expect({ message: readMessage(refusal), items }).toStrictEqual({
+        message: 'the joined write failed',
+        items: [],
+      });
+    },
+  },
+
+  {
     name: 'it reports a hook that throws, runs the later hooks, and returns the result of the write',
     run: async (openStore) => {
       const errors: unknown[] = [];

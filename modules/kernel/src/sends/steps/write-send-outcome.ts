@@ -25,7 +25,24 @@ export function writeSendOutcome(
   row: SendRow,
   outcome: FinalOutcome<unknown>,
 ): Promise<void> {
-  return writeOutcome(ktx, deps, row, { outcome, standsWithoutRecord: false });
+  return writeOutcome(ktx, deps, row, { outcome, standsWithoutRecord: false, began: null });
+}
+
+export interface AttemptOutcome {
+  readonly outcome: FinalOutcome<unknown>;
+
+  // The operation as the attempt began, which records the answer even if it has gone since.
+  readonly began: InstalledOperation;
+}
+
+// Ends a send the way writeSendOutcome does, with the answer of the attempt that was out.
+export function writeAttemptOutcome(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  attempt: AttemptOutcome,
+): Promise<void> {
+  return writeOutcome(ktx, deps, row, { ...attempt, standsWithoutRecord: false });
 }
 
 // Ends a send the owner said happened. A record that fails keeps nothing, and the action settles as
@@ -39,6 +56,7 @@ export function writeOwnerConfirmedOutcome(
   return writeOutcome(ktx, deps, row, {
     outcome: { kind: 'done', sent: null, confirmedBy },
     standsWithoutRecord: true,
+    began: null,
   });
 }
 
@@ -47,6 +65,7 @@ export function writeOwnerConfirmedOutcome(
 interface Ending {
   readonly outcome: FinalOutcome<unknown>;
   readonly standsWithoutRecord: boolean;
+  readonly began: InstalledOperation | null;
 }
 
 async function writeOutcome(
@@ -63,7 +82,7 @@ async function writeOutcome(
   });
 
   const kept = isForgotten ? pickForgottenOutcome(ending.outcome) : ending.outcome;
-  const recording = { kept, isForgotten };
+  const recording = { kept, isForgotten, began: ending.began };
 
   const ended = ending.standsWithoutRecord
     ? await runRecordOrNothing(ktx, deps, row, recording)
@@ -101,6 +120,7 @@ function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unkn
 interface Recording {
   readonly kept: FinalOutcome<unknown>;
   readonly isForgotten: boolean;
+  readonly began: InstalledOperation | null;
 }
 
 // What record left behind: the subjects it read and wrote, and the answer it returned, if any.
@@ -137,7 +157,7 @@ async function runRecord(
   row: SendRow,
   recording: Recording,
 ): Promise<SendEnd> {
-  const installed = deps.context.operations.get(row.operation);
+  const installed = recording.began ?? deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
 
   if (installed === undefined || send === undefined) {

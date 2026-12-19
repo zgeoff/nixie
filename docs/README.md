@@ -48,7 +48,7 @@ architecture docs above describe what is built now.
 - [0065: A cause is a list of subject references](decisions/0065-a-cause-is-a-list-of-subject-references.md)
 - [0066: Presence is opaque evidence from the transport](decisions/0066-presence-is-opaque-evidence.md)
 - [0067: The kernel owns sends, with a probe from the feature](decisions/0067-the-kernel-owns-sends.md)
-- [0068: Replay keys an action by operation and count; a mismatch is a fault](decisions/0068-replay-keys-an-action-by-operation-and-count.md)
+- [0068: An action runs once under its caller's key; a mismatch is a fault](decisions/0068-an-action-runs-once-under-its-callers-key.md)
 - [0069: Operations are the only API](decisions/0069-operations-are-the-only-api.md)
 - [0070: A distribution chooses the tools the model sees](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [0071: A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)
