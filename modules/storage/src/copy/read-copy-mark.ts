@@ -5,6 +5,8 @@ import { readRowString } from '../rows/read-row-string.ts';
 import type { CopyMark, StoreLine } from '../types.ts';
 import { COPY_MARK_TABLE } from './constants.ts';
 
+// Throws on a mark that is there but damaged, because a store read as no copy would not start held,
+// and could send again what went out after the copy was taken.
 export async function readCopyMark(db: Kysely<unknown>): Promise<CopyMark | null> {
   const table = await sql`select name from sqlite_schema where name = ${COPY_MARK_TABLE}`.execute(
     db,
@@ -34,10 +36,16 @@ export async function readCopyMark(db: Kysely<unknown>): Promise<CopyMark | null
     return lineID === undefined || fromSeq === undefined ? [] : [{ lineID, fromSeq }];
   });
 
-  return copyID === undefined ||
+  if (
+    copyID === undefined ||
     takenAtMs === undefined ||
     seq === undefined ||
     lines.length !== lineRows.rows.length
-    ? null
-    : { copyID, takenAtMs, seq, lines };
+  ) {
+    throw new Error(
+      `the copy mark is damaged: ${COPY_MARK_TABLE} lacks its ID, time, seq or a line's ID or first seq; restore from the copy's files again`,
+    );
+  }
+
+  return { copyID, takenAtMs, seq, lines };
 }

@@ -4,7 +4,13 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DemoTables } from '@heynixie/storage/test-utils';
-import { demoOwner, seedBlobs, seedCounters, seedEmptyTable } from '@heynixie/storage/test-utils';
+import {
+  demoOwner,
+  readRejection,
+  seedBlobs,
+  seedCounters,
+  seedEmptyTable,
+} from '@heynixie/storage/test-utils';
 import type { Transaction } from 'kysely';
 import { restoreStoreCopy } from './restore-store-copy.ts';
 import { openTestStore } from './test-utils/open-test-store.ts';
@@ -40,6 +46,7 @@ async function setupTest() {
           seqFrom: { table: 'demo_counters', column: 'total' },
           lineID: `${file}-line`,
         }),
+      readMark: () => store.readCopyMark(),
     };
   };
 
@@ -292,4 +299,30 @@ test('#restoreStoreCopy starts the restored store on a new line at the seq after
     { line_id: 'store.db-line', from_seq: 0 },
     { line_id: 'restored.db-line', from_seq: 5 },
   ]);
+});
+
+test.each([
+  {
+    name: 'a line with no ID',
+    damage: `update storage_copy set lines = '[{"fromSeq":0},{"lineID":"kept","fromSeq":5}]'`,
+  },
+  { name: 'no mark row', damage: 'delete from storage_copy' },
+])('#readCopyMark refuses a restored store whose mark holds $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  const damaged = new Database(join(ctx.folder, 'restored.db'));
+
+  damaged.run(row.damage);
+  damaged.close();
+
+  const restored = await ctx.openAt('restored.db');
+  const refusal = await readRejection(restored.readMark());
+
+  expect(refusal).toMatchObject({
+    message: expect.stringContaining('the copy mark is damaged'),
+  });
 });
