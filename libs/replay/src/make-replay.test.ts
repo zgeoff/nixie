@@ -166,7 +166,7 @@ test('it gives the script plain JavaScript, its zone and nothing else', async ()
   const ctx = await setupTest();
 
   const next = await ctx.run(`
-    const gone = ['fetch', 'process', 'require', 'setTimeout', 'Bun', 'crypto', 'console', 'WebAssembly', 'script'];
+    const gone = ['fetch', 'process', 'require', 'setTimeout', 'Bun', 'crypto', 'console', 'WebAssembly', 'script', 'nixie'];
     const { area }: { area: string } = { area: new Date().toISOString() };
     return [gone.filter((name) => name in globalThis), area, new Date().getHours(), Object.keys(nixie)];
   `);

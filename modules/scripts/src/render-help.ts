@@ -1,5 +1,6 @@
 import type { Listing } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { toCamel } from './to-camel.ts';
 import type { ScriptWords } from './types.ts';
 
 // The short text that the tool itself carries. The wording is still to be tuned, so this stands in for it.
@@ -8,7 +9,7 @@ export function renderGuide(operations: readonly string[]): string {
 
   return [
     'Runs JavaScript that uses nixie. Write the body of an async function, and return what you want to see.',
-    'await nixie.<area>.<action>(input) does one thing, and throws when it is refused. Use Promise.all for what can happen at once.',
+    'await nixie.<area>.<action>(input) does one thing, and throws when it is refused. Write that name in full each time. Use Promise.all for what can happen at once.',
     `nixie.scripts.help({ area }) says what an area can do and what each action takes. The areas are ${areas.join(', ')}.`,
     'There is no fetch, no file and no timer. A script that needs an answer from the user waits for it, and you hear the rest later.',
   ].join('\n');
@@ -31,10 +32,7 @@ export function renderHelp(
 
   return found
     .map((listing) => {
-      const name = listing.operation
-        .split('.')
-        .map((part) => toCamel(part))
-        .join('.');
+      const name = toCamel(listing.operation);
 
       if (area === null) {
         return `nixie.${name}: ${listing.description}`;
@@ -46,10 +44,6 @@ export function renderHelp(
       return `// ${listing.description}\nnixie.${name}(${input}): ${output}`;
     })
     .join('\n\n');
-}
-
-function toCamel(name: string): string {
-  return name.replaceAll(/-[a-z]/gu, (found) => found.slice(1).toUpperCase());
 }
 
 function renderType(schema: unknown): string {

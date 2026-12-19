@@ -7,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CODE_LIMIT_CHARACTERS, HELP } from './constants.ts';
 import { makeAct } from './make-act.ts';
+import { readUsedActions } from './read-used-actions.ts';
 import { runScript } from './run-script.ts';
 import type { Heard, ScriptRan } from './run-script.ts';
 import { SCRIPTS_PROJECTION, createScriptsTables } from './scripts-projection.ts';
@@ -107,6 +108,8 @@ export function scripts(options: ScriptsOptions) {
     const counted = { heard: kept.heard.length };
     const script = kept.script;
 
+    const heardKeys = new Set(kept.heard.map((one) => `${one.operation}#${String(one.count)}`));
+
     const ran: ScriptRan =
       script === null
         ? {
@@ -119,7 +122,14 @@ export function scripts(options: ScriptsOptions) {
             replay: (history) => replay(script, history),
             heard: kept.heard,
             unread: new Set(kept.unread),
-            act: makeAct({ listings, words, zone: script.zone, act: step.act }),
+            act: makeAct({
+              listings,
+              words,
+              zone: script.zone,
+              act: step.act,
+              findAction: step.findAction,
+              heard: heardKeys,
+            }),
             keepHeard: async (heard) => {
               const after = counted.heard;
 
@@ -205,12 +215,18 @@ export function scripts(options: ScriptsOptions) {
             };
           }
 
-          return input.code.length > CODE_LIMIT_CHARACTERS
-            ? {
-                kind: 'invalid',
-                path: ['code'],
-                message: `is longer than ${String(CODE_LIMIT_CHARACTERS)} characters, so split it`,
-              }
+          if (input.code.length > CODE_LIMIT_CHARACTERS) {
+            return {
+              kind: 'invalid',
+              path: ['code'],
+              message: `is longer than ${String(CODE_LIMIT_CHARACTERS)} characters, so split it`,
+            };
+          }
+
+          const used = readUsedActions(input.code);
+
+          return used.kind === 'refused'
+            ? { kind: 'invalid', path: ['code'], message: used.message }
             : undefined;
         },
         impact: () => ({
@@ -334,7 +350,6 @@ export function scripts(options: ScriptsOptions) {
 
   return {
     feature,
-    replay: options.replay,
     useWords: (words: ScriptWords): void => {
       held.words = words;
     },

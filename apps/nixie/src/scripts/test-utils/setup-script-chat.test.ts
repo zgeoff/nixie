@@ -63,12 +63,11 @@ test('it gives the model the skill that covers a script before any of the script
   expect(second).toContain('"state":"returned"');
 });
 
-test('it stops before a covered action that the dry run missed, and says what ran', async () => {
+test('it gives the skill for a covered action behind a condition, before the script does anything', async () => {
   const ctx = await setupTest();
 
   await ctx.writeGardenSkill();
 
-  // A placeholder list holds one entry, so only the real one is empty.
   const ran = await ctx.useTool('scripts_run', {
     code: `
       await nixie.notebook.write({ title: 'Beans', body: 'Dry.' });
@@ -78,13 +77,28 @@ test('it stops before a covered action that the dry run missed, and says what ra
     `,
   });
 
-  expect(ran).toContain('"state":"stopped"');
-  expect(ran).toContain("reminders.set has instructions you haven't read, so it did not run");
-  expect(ran).toContain('{"operation":"notebook.write","became":"done","times":1}');
+  expect(ran).toContain('None of this script ran.');
+  expect(ran).toContain('Water before nine');
 
-  const reminders = await ctx.nixie().readReminders();
+  const notes = await ctx.nixie().owner.act('notebook.list', {});
 
-  expect(reminders).toStrictEqual([]);
+  expect(JSON.stringify(notes)).not.toContain('Beans');
+});
+
+test('it turns down a script that hides what it uses, says which line, and runs none of it', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.useTool('scripts_run', {
+    code: `await nixie.notebook.write({ title: 'Beans', body: 'Dry.' });
+const { reminders } = nixie;
+return reminders.list({});`,
+  });
+
+  expect(ran).toContain('uses nixie on line 2 in a way that hides the action');
+
+  const notes = await ctx.nixie().owner.act('notebook.list', {});
+
+  expect(JSON.stringify(notes)).not.toContain('Beans');
 });
 
 test('it says what a script did before it threw', async () => {
@@ -254,13 +268,13 @@ test.each([
   expect(ctx.asked).toHaveLength(plan.letters);
 });
 
-test('it stops a script that waited across an upgrade when what it did before takes another input now', async () => {
+test('it goes on after an upgrade when something it already did takes another input now', async () => {
   const ctx = await setupTest();
 
   await ctx.useTool('scripts_run', {
     code: `
       const first = await nixie.post.letter({ to: 'robin@garden.test', text: 'One' });
-      const second = await nixie.post.telegram({ text: 'Two' });
+      const second = await nixie.post.telegram({ text: 'Two' }).catch((error) => error.kind);
       return { first, second };
     `,
   });
@@ -278,7 +292,6 @@ test('it stops a script that waited across an upgrade when what it did before ta
 
   const last = await ctx.expectLate('has ended');
 
-  expect(last).toContain(
-    'nixie has changed since this script began, and post.letter no longer takes',
-  );
+  expect(last).toContain('{"first":"sent","second":"rejected"}');
+  expect(ctx.asked).toHaveLength(1);
 });

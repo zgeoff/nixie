@@ -12,6 +12,10 @@ export interface ActParts {
   // As it was when the script started, so a time reads the same each time the script runs.
   readonly zone: string;
   readonly act: (key: string, operation: string, input: unknown) => Promise<ActionResult>;
+
+  // What the script heard before, by key, and what became of it, without acting.
+  readonly heard: ReadonlySet<string>;
+  readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
 }
 
 const HELP_INPUT = z.object({ area: z.string().optional() });
@@ -42,6 +46,11 @@ export function makeAct(parts: ActParts): (want: Want) => Promise<Became> {
     }
 
     const key = `${want.operation}#${String(want.count)}`;
+    const earlier = parts.heard.has(key) ? await parts.findAction(key, want.operation) : null;
+
+    if (earlier !== null) {
+      return readBecame(earlier, listing ?? { refusal: null, output: null }, parts);
+    }
 
     // One that has gone since can still say what it became.
     if (listing === undefined) {

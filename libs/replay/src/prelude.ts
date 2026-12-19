@@ -27,8 +27,6 @@ export const PRELUDE = `(planText) => {
     (nixie[area] ??= {})[action] = (input) => ask(operation, input);
   }
 
-  globalThis.nixie = nixie;
-
   return {
     takeAsked: () => stringify(asked.splice(0)),
     land: (text) => {
@@ -39,7 +37,7 @@ export const PRELUDE = `(planText) => {
       else waiting.reject(Object.assign(new Error(operation + ' ' + answer.kind + ': ' + answer.reason), { kind: answer.kind }));
     },
     watch: (script) => {
-      script().then(
+      script(nixie).then(
         (value) => { state.end = { kind: 'returned', value: value ?? null }; },
         (error) => { state.end = { kind: 'threw', message: String(error) }; },
       );

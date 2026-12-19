@@ -64,8 +64,8 @@ test('it offers the same operations as regular tools and in a script, in one app
   ctx.push({ calls: [{ name: 'reminders_list', input: {} }] });
 
   await ctx.runScript(`
-    delete nixie.scripts;
-    return Object.entries(nixie).flatMap(([area, acts]) => Object.keys(acts).map((act) => area + '.' + act));
+    const help = await nixie.scripts.help({});
+    return [...help.matchAll(/^nixie\\.([a-zA-Z]+\\.[a-zA-Z]+):/gmu)].map((found) => found[1]);
   `);
 
   await waitFor(async () => {
@@ -86,7 +86,10 @@ test('it offers the same operations as regular tools and in a script, in one app
     found[0].replace('.', '_').replaceAll(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`),
   );
 
-  expect(inScript.toSorted()).toStrictEqual(named.toSorted());
+  // The script's own lookup is in its report.
+  expect(inScript.filter((name) => name !== 'scripts_help').toSorted()).toStrictEqual(
+    named.toSorted(),
+  );
 
   expect(offered.find((tool) => tool.name === 'scripts_run')?.description).toContain(
     'nixie.scripts.help(',
@@ -161,10 +164,10 @@ test('it lets a script of a task do only what the task may, and judges each acti
   const ctx = await setupTest();
 
   const code = `
-    const names = Object.keys(nixie);
+    const help = await nixie.scripts.help({});
     let refused = null;
     try { await nixie.reminders.set({ text: 'Weed', dueAtMs: Date.now() + 9e6 }); } catch (error) { refused = error.kind; }
-    return { hasPost: names.includes('post'), canStart: 'start' in (nixie.tasks ?? {}), refused };
+    return { hasPost: help.includes('nixie.post.'), canStart: help.includes('nixie.tasks.start'), refused };
   `;
 
   const written = await ctx.owner.act('rules.change', {

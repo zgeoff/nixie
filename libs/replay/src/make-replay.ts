@@ -59,7 +59,7 @@ type Source =
 function buildSource(code: string): Source {
   try {
     const text = new Bun.Transpiler({ loader: 'ts', target: 'browser' }).transformSync(
-      `globalThis.script = async () => {\n${code}\n};`,
+      `globalThis.script = async (nixie) => {\n${code}\n};`,
     );
 
     return {

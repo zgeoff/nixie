@@ -17,6 +17,7 @@
     "@heynixie/threads": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
+    "oxc-parser": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
   }

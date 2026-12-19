@@ -160,6 +160,38 @@ test('it stops, and no catch gets past it, when the kernel knows a use with othe
   expect(ctx.acted).toHaveLength(1);
 });
 
+test('it stops before an action whose instructions the model has not read', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.run({
+    code: "await nixie.beds.read(); return nixie.letters.send({ soil: 'dry' })",
+    unread: ['letters.send'],
+    act: () => Promise.resolve({}),
+  });
+
+  expect(ran.end).toStrictEqual({
+    kind: 'stopped',
+    reason: expect.stringContaining("letters.send has instructions you haven't read"),
+  });
+
+  expect(ctx.acted).toStrictEqual(['beds.read#1 {}']);
+});
+
+test('it stops when the script no longer asks for what it heard before', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.run({
+    code: 'return nixie.beds.read()',
+    heard: [{ operation: 'letters.send', count: 1, kind: 'done', answer: null }],
+    act: () => Promise.resolve({}),
+  });
+
+  expect(ran.end).toStrictEqual({
+    kind: 'stopped',
+    reason: expect.stringContaining('another path than it took before, at use 1 of letters.send'),
+  });
+});
+
 test('it passes on what cut an action off, such as a stop of nixie', async () => {
   const ctx = await setupTest();
 

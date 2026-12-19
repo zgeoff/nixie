@@ -8,16 +8,15 @@ import type {
   ToolUse,
 } from '@heynixie/agent';
 import type { Clock, Listing, SubjectRef } from '@heynixie/kernel';
-import type { Replay } from '@heynixie/replay';
 import { z } from 'zod';
-import { HELP } from './constants.ts';
+import { readUsedActions } from './read-used-actions.ts';
 import { renderGuide } from './render-help.ts';
-import { runDry } from './run-dry.ts';
 import type { Scripts } from './scripts.ts';
+import { toCamel } from './to-camel.ts';
 import type { ScriptWords } from './types.ts';
 
 export interface ScriptsSurface {
-  readonly clock: Pick<Clock, 'now' | 'sleep'>;
+  readonly clock: Pick<Clock, 'sleep'>;
   readonly words: ScriptWords;
 
   // The same gate as the regular tools have, or null when nothing has instructions.
@@ -97,11 +96,11 @@ function makeRunner(
 
     const code = CODE.safeParse(use.input).data?.code;
 
-    if (code === undefined || scripts.replay === null) {
+    if (code === undefined) {
       return surface.use(use);
     }
 
-    const read = await readInstructions(scripts.replay, code, { thread, use, options });
+    const read = await readInstructions(code, { thread, use, options });
 
     if (read.stop !== null) {
       return read.stop;
@@ -141,33 +140,21 @@ interface Instructions {
   // What the model reads in place of a run.
   readonly stop: ToolOutcome | null;
 
-  // What the script may still reach without the model having read how, which the dry run missed.
+  // What the model hasn't read how to use. The script stops before any of it, should it get there.
   readonly unread: readonly string[];
 }
 
-// Finds what the script would use, with a dry run, and gives the model the instructions it lacks.
-async function readInstructions(
-  replay: Replay,
-  code: string,
-  parts: GateParts,
-): Promise<Instructions> {
+// Gives the model the instructions it lacks for what the script names.
+async function readInstructions(code: string, parts: GateParts): Promise<Instructions> {
   const gate = parts.options.gate;
+  const used = readUsedActions(code);
 
-  if (gate === null) {
+  // The operation refuses a script that hides what it uses, and says how to write it.
+  if (gate === null || used.kind === 'refused') {
     return { stop: null, unread: [] };
   }
 
   const listings = listUsable(parts.thread);
-
-  const script = {
-    code,
-    operations: [...listings.map((listing) => listing.operation), HELP],
-    atMs: parts.options.clock.now(),
-    zone: parts.options.words.zone(),
-  };
-
-  const asked = await runDry(replay, script, listings);
-
   const marks = [...parts.use.seenMarks];
   const texts: string[] = [];
   const sources: SubjectRef[] = [];
@@ -189,7 +176,7 @@ async function readInstructions(
   for (const listing of listings) {
     const decision = await ask(listing);
 
-    if (decision.kind === 'stop' && asked.includes(listing.operation)) {
+    if (decision.kind === 'stop' && used.actions.includes(toCamel(listing.operation))) {
       texts.push(decision.text);
       sources.push(...decision.sources);
       marks.push(...decision.marks);
