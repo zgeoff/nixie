@@ -59,7 +59,7 @@ test('it collects every operation with the feature that owns it, and each subjec
   const features = [
     ctx.buildFeature(
       'garden',
-      { bed: { shortIDPrefix: 'b' } },
+      { bed: { shortIDPrefix: 'bed' } },
       { operations: { 'garden.sow': ctx.noop } },
     ),
     ctx.buildFeature('shed', {}, { operations: { 'shed.lock-door': ctx.noop } }),
@@ -94,9 +94,9 @@ test('it collects every operation with the feature that owns it, and each subjec
       ],
     ]),
     shortIDPrefixes: new Map([
-      ['kernel.action', 'a'],
-      ['kernel.question', 'q'],
-      ['garden.bed', 'b'],
+      ['kernel.action', 'act'],
+      ['kernel.question', 'qst'],
+      ['garden.bed', 'bed'],
     ]),
   });
 });
@@ -171,31 +171,46 @@ test.each([
   ],
   [
     'a subject with an uppercase name',
-    (ctx) => [ctx.buildFeature('garden', { Bed: { shortIDPrefix: 'b' } }, { operations: {} })],
+    (ctx) => [ctx.buildFeature('garden', { Bed: { shortIDPrefix: 'bed' } }, { operations: {} })],
     'name the subject garden.Bed as garden.<subject>, in lowercase words joined by hyphens',
   ],
   [
     'a short ID prefix with a digit',
-    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'b1' } }, { operations: {} })],
-    'give the subject garden.bed a short ID prefix of one lowercase letter',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'be1' } }, { operations: {} })],
+    'give the subject garden.bed a short ID prefix of three lowercase letters, such as msg',
   ],
   [
-    'a short ID prefix of two letters',
-    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'bd' } }, { operations: {} })],
-    'give the subject garden.bed a short ID prefix of one lowercase letter',
+    'a short ID prefix of one letter',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'b' } }, { operations: {} })],
+    'give the subject garden.bed a short ID prefix of three lowercase letters, such as msg',
+  ],
+  [
+    'a short ID prefix of four letters',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'beds' } }, { operations: {} })],
+    'give the subject garden.bed a short ID prefix of three lowercase letters, such as msg',
+  ],
+  [
+    'an uppercase short ID prefix',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'Bed' } }, { operations: {} })],
+    'give the subject garden.bed a short ID prefix of three lowercase letters, such as msg',
+  ],
+  [
+    'a short ID prefix with its underscore',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'be_' } }, { operations: {} })],
+    'give the subject garden.bed a short ID prefix of three lowercase letters, such as msg',
   ],
   [
     'a short ID prefix the kernel holds',
-    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'a' } }, { operations: {} })],
-    'garden.bed and kernel.action share the short ID prefix a',
+    (ctx) => [ctx.buildFeature('garden', { bed: { shortIDPrefix: 'act' } }, { operations: {} })],
+    'garden.bed and kernel.action share the short ID prefix act',
   ],
   [
     'two features with one short ID prefix',
     (ctx) => [
-      ctx.buildFeature('garden', { bed: { shortIDPrefix: 'b' } }, { operations: {} }),
-      ctx.buildFeature('shed', { bench: { shortIDPrefix: 'b' } }, { operations: {} }),
+      ctx.buildFeature('garden', { bed: { shortIDPrefix: 'bed' } }, { operations: {} }),
+      ctx.buildFeature('shed', { bench: { shortIDPrefix: 'bed' } }, { operations: {} }),
     ],
-    'shed.bench and garden.bed share the short ID prefix b',
+    'shed.bench and garden.bed share the short ID prefix bed',
   ],
   [
     'an operation with secret fields and a send',

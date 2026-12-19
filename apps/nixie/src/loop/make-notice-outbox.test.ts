@@ -47,7 +47,7 @@ async function setupTest() {
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { note: { shortIDPrefix: 'n' } },
+    subjects: { note: { shortIDPrefix: 'nte' } },
     migrations: [
       {
         name: 'create-notes',

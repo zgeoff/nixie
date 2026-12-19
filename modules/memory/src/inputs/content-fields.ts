@@ -67,7 +67,7 @@ export const contentFields = {
 
 export const itemField = field
   .id('memory.item')
-  .describe('The item ID or the short ID that memory_recall shows, such as i7k2q.');
+  .describe('The item ID or the short ID that memory_recall shows, such as mem_7k2q.');
 
 export const versionField = z
   .int({ error: 'set version to the version that recall showed' })

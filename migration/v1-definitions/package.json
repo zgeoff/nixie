@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/skills": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
@@ -21,7 +22,6 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/instructions": "workspace:*",
-    "@heynixie/kernel": "workspace:*"
+    "@heynixie/instructions": "workspace:*"
   }
 }

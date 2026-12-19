@@ -10,7 +10,7 @@ import type { OutboxReceipt } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 

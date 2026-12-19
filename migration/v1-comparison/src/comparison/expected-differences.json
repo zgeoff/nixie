@@ -1,5 +1,5 @@
 {
-  "doneSteps": ["1a", "1b"],
+  "doneSteps": ["1a", "1b", "2a"],
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
@@ -56,14 +56,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "c300970e48fd",
+          "digest": "591957a6f6cf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_send_file",
-          "digest": "0d95627d4f11",
+          "digest": "9c1e7d6c3f0a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -436,7 +436,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "503d74743eb1",
+          "digest": "5db7864ae827",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -450,21 +450,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_retire",
-          "digest": "f7a1e3ae3616",
+          "digest": "2f90cff95918",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_restore",
-          "digest": "fec02bdd72a4",
+          "digest": "6c65365d201b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_pin",
-          "digest": "4df6a57c6c44",
+          "digest": "19d98d825fcb",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -929,7 +929,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "5b2a14a57f89",
+          "digest": "c5c083d7a89a",
           "steps": [4]
         },
         {
@@ -1434,7 +1434,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "503d74743eb1",
+          "digest": "5db7864ae827",
           "steps": [6]
         },
         {
@@ -1448,35 +1448,35 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_retire",
-          "digest": "f7a1e3ae3616",
+          "digest": "2f90cff95918",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_restore",
-          "digest": "fec02bdd72a4",
+          "digest": "6c65365d201b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_pin",
-          "digest": "4df6a57c6c44",
+          "digest": "19d98d825fcb",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "c300970e48fd",
+          "digest": "591957a6f6cf",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool code_send_file",
-          "digest": "0d95627d4f11",
+          "digest": "9c1e7d6c3f0a",
           "steps": [6]
         },
         {

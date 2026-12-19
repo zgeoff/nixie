@@ -186,7 +186,7 @@ test("it answers the owner's message, delivers the reply and sends the owner's m
       {
         role: 'user',
         text: expect.stringMatching(
-          /^<owner-message id="c[a-z0-9]+" from="Robin" sent="Thu 1 Jan, 00:00, UTC">\nHi\.\n<\/owner-message>$/u,
+          /^<owner-message id="msg_[a-z0-9]+" from="Robin" sent="Thu 1 Jan, 00:00, UTC">\nHi\.\n<\/owner-message>$/u,
         ),
       },
     ],
@@ -1658,7 +1658,7 @@ test("it opens the first request after an import with the imported summary, then
     {
       role: 'user',
       text: expect.stringMatching(
-        /^<system-message type="recent-turns" [^>]+>\n.+\n\n<owner-message id="[a-z0-9]+" from="Robin" sent="Thu 1 Jan, 00:00, UTC">\nAnd on Sundays\?\n<\/owner-message>\n<\/system-message [^>]+>$/u,
+        /^<system-message type="recent-turns" [^>]+>\n.+\n\n<owner-message id="msg_[a-z0-9]+" from="Robin" sent="Thu 1 Jan, 00:00, UTC">\nAnd on Sundays\?\n<\/owner-message>\n<\/system-message [^>]+>$/u,
       ),
     },
     { role: 'user', text: expect.stringContaining('Is it open now?') },

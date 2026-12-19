@@ -112,7 +112,7 @@ export async function createQuestionsTestKernel(startMs: number): Promise<Questi
   return kernel;
 }
 
-const SHORT_ID_PREFIXES: ReadonlyMap<string, string> = new Map([['kernel.question', 'q']]);
+const SHORT_ID_PREFIXES: ReadonlyMap<string, string> = new Map([['kernel.question', 'qst']]);
 
 const ids = {
   uuid: () => crypto.randomUUID(),

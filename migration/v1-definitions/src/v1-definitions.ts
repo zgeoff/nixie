@@ -1,6 +1,7 @@
 import type { EventEnvelope, EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { SKILL_SUBJECT_TYPE } from '@heynixie/skills';
+import { SHORT_ID_BYTES, buildShortID } from '@heynixie/kernel';
+import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from '@heynixie/skills';
 import { buildSkillVersion } from '@heynixie/skills/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
@@ -15,7 +16,6 @@ import { isRecord } from '@zgeoff/std';
 import { DEFINITIONS_TABLES, collectDefinitionsPlan } from './collect-definitions-plan.ts';
 import { collectSkillMismatches } from './collect-skill-mismatches.ts';
 import type { StagedSkillRow } from './collect-skill-mismatches.ts';
-import { SKILL_SHORT_ID_PREFIX } from './constants.ts';
 import { buildSkillRecords } from './convert/build-skill-records.ts';
 import { collectConversionPlan } from './convert/collect-conversion-plan.ts';
 import { pickConversionOutcome } from './convert/pick-conversion-outcome.ts';
@@ -128,16 +128,12 @@ async function runDefinitionsImport(
   };
 }
 
-const SHORT_ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
-
-// v1 gave a written skill no short ID, so each gets a random one in the skills feature's form.
+// v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
 function pickFreeShortID(taken: Set<string>): string {
   for (;;) {
-    const bytes = crypto.getRandomValues(new Uint8Array(4));
-
-    const id = [...bytes].reduce(
-      (built, byte) => built + SHORT_ID_ALPHABET.charAt(byte % SHORT_ID_ALPHABET.length),
+    const id = buildShortID(
       SKILL_SHORT_ID_PREFIX,
+      crypto.getRandomValues(new Uint8Array(SHORT_ID_BYTES)),
     );
 
     if (!taken.has(id)) {

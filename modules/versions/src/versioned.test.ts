@@ -23,7 +23,7 @@ test('it writes a new item at version 1 with a short ID, and returns its body', 
     changeID: expect.any(String),
     item: {
       item: { type: 'garden.bed', id: expect.any(String) },
-      shortID: expect.stringMatching(/^b/u),
+      shortID: expect.stringMatching(/^bed_/u),
       version: 1,
       firstVersion: 1,
       state: 'active',

@@ -15,7 +15,7 @@ import { wiredKey } from './wired-key.ts';
 function setupTest() {
   const kit = defineFeature<{ readonly garden_beds: { bed_id: string } }>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 
@@ -33,7 +33,7 @@ test('it refuses a port call when the feature is not installed', () => {
 test('#operation refuses an apply that takes a prepared value from an operation with no prepare', () => {
   const kit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { door: { shortIDPrefix: 'd' } },
+    subjects: { door: { shortIDPrefix: 'dor' } },
     migrations: [],
   });
 

@@ -40,7 +40,7 @@ export function instructions() {
 
   const kit = defineFeature<InstructionsTables>()({
     name: 'instructions',
-    subjects: { prompt: { shortIDPrefix: 'p' } },
+    subjects: { prompt: { shortIDPrefix: 'prm' } },
     migrations: [...prompts.migrations],
   });
 

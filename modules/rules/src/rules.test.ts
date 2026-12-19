@@ -13,7 +13,7 @@ interface NotebookTables {
 async function setupTest() {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'n' } },
+    subjects: { note: { shortIDPrefix: 'nte' } },
     migrations: [
       {
         name: 'create-notes',
@@ -521,7 +521,7 @@ test("it flags a deny's effect while its feature is absent, and applies the deny
       sources: [{ type: 'rules.rule', id: expect.any(String) }],
       value: [
         {
-          rule: expect.stringMatching(/^u/u),
+          rule: expect.stringMatching(/^rul_/u),
           item: expect.any(String),
           version: 1,
           state: 'active',
@@ -552,7 +552,7 @@ test('it lists a rule that names an unknown effect with its issue', async () => 
     sources: [{ type: 'rules.rule', id: expect.any(String) }],
     value: [
       {
-        rule: expect.stringMatching(/^u/u),
+        rule: expect.stringMatching(/^rul_/u),
         item: expect.any(String),
         version: 1,
         state: 'active',

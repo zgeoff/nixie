@@ -17,7 +17,7 @@ async function setupTest() {
 
   const kit = defineFeature<LockerTables>()({
     name: 'locker',
-    subjects: { secret: { shortIDPrefix: 'l' } },
+    subjects: { secret: { shortIDPrefix: 'sec' } },
     migrations: secrets.migrations,
   });
 

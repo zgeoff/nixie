@@ -331,7 +331,7 @@ test('it imports the turns of the v1 conversation in order, with their authors, 
   );
 
   expect(shortIDs).toSatisfyAll(
-    (shortID) => typeof shortID === 'string' && /^m[0-9a-z]{4}$/u.test(shortID),
+    (shortID) => typeof shortID === 'string' && /^msg_[0-9a-z]{4}$/u.test(shortID),
   );
 
   expect(read).toStrictEqual({

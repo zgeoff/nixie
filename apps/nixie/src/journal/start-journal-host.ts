@@ -203,7 +203,7 @@ interface PostTables {
 function buildPostFeature(plan: JournalHostPlan) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { note: { shortIDPrefix: 'n' } },
+    subjects: { note: { shortIDPrefix: 'pst' } },
     migrations: [
       {
         name: 'create-notes',

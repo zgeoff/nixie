@@ -74,10 +74,10 @@ export function tasks(options: TasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 't' },
-      job: { shortIDPrefix: 'j' },
-      run: { shortIDPrefix: 'k' },
-      settings: { shortIDPrefix: 'h' },
+      task: { shortIDPrefix: 'tsk' },
+      job: { shortIDPrefix: 'job' },
+      run: { shortIDPrefix: 'trn' },
+      settings: { shortIDPrefix: 'tse' },
     },
     migrations: TASKS_MIGRATIONS,
   });

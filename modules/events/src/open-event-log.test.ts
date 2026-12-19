@@ -114,7 +114,7 @@ test('it appends events in increasing seq order and reads back each envelope', a
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } }],
       clear: { label: 'groceries' },
       payload: { text: 'buy synthetic oats' },
@@ -137,7 +137,7 @@ test('it appends events in increasing seq order and reads back each envelope', a
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } }],
       clear: { label: 'groceries' },
       origin: 'native',
@@ -246,7 +246,7 @@ test('it leaves no event, key, short ID, reference or attachment when the transa
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       references: [{ role: 'cause', target: { type: 'reminders.reminder', id: 'r-1' } }],
       payload: { text: 'never kept' },
       attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
@@ -342,7 +342,7 @@ test('it shows a short ID on every event of its subject and resolves it until th
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       payload: { text: 'first' },
     });
 
@@ -361,8 +361,8 @@ test('it shows a short ID on every event of its subject and resolves it until th
 
     return {
       shortIDs: events.map((event) => event.shortID),
-      resolved: await ctx.log.resolveShortID(tx, 'n1abc'),
-      unknown: await ctx.log.resolveShortID(tx, 'n9zzz'),
+      resolved: await ctx.log.resolveShortID(tx, 'nte_1abc'),
+      unknown: await ctx.log.resolveShortID(tx, 'nte_9zzz'),
     };
   });
 
@@ -374,15 +374,53 @@ test('it shows a short ID on every event of its subject and resolves it until th
     ),
   );
 
-  const after = await ctx.read((tx) => ctx.log.resolveShortID(tx, 'n1abc'));
+  const after = await ctx.read((tx) => ctx.log.resolveShortID(tx, 'nte_1abc'));
 
   expect({ before, after }).toStrictEqual({
     before: {
-      shortIDs: ['n1abc', 'n1abc'],
+      shortIDs: ['nte_1abc', 'nte_1abc'],
       resolved: { type: 'notes.note', id: 'n-1' },
       unknown: null,
     },
     after: null,
+  });
+});
+
+test('it resolves an imported v1 short ID by its whole text, beside a short ID of the new shape', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'k3x9m2p7qa',
+      payload: {},
+    });
+
+    await ctx.log.append(tx, {
+      eventID: 'e-2',
+      atMs: 2,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-2' },
+      shortID: 'nte_3k9a',
+      payload: {},
+    });
+  });
+
+  const resolved = await ctx.read(async (tx) => ({
+    v1: await ctx.log.resolveShortID(tx, 'k3x9m2p7qa'),
+    current: await ctx.log.resolveShortID(tx, 'nte_3k9a'),
+    start: await ctx.log.resolveShortID(tx, 'k3x9m'),
+  }));
+
+  expect(resolved).toStrictEqual({
+    v1: { type: 'notes.note', id: 'n-1' },
+    current: { type: 'notes.note', id: 'n-2' },
+    start: null,
   });
 });
 
@@ -396,7 +434,7 @@ test('it reads the short ID of a subject, and null for a subject with none', asy
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       payload: {},
     }),
   );
@@ -406,12 +444,12 @@ test('it reads the short ID of a subject, and null for a subject with none', asy
     unnamed: await ctx.log.readShortID(tx, { type: 'notes.note', id: 'n-2' }),
   }));
 
-  expect(read).toStrictEqual({ named: 'n1abc', unnamed: null });
+  expect(read).toStrictEqual({ named: 'nte_1abc', unnamed: null });
 });
 
 test.each([
-  ['a second short ID for the subject', 'n-1', 'n1xyz', /already has the short ID n1abc/u],
-  ['a short ID another subject holds', 'n-2', 'n1abc', /already names notes.note n-1/u],
+  ['a second short ID for the subject', 'n-1', 'nte_1xyz', /already has the short ID nte_1abc/u],
+  ['a short ID another subject holds', 'n-2', 'nte_1abc', /already names notes.note n-1/u],
 ])('it refuses %s and writes nothing', async (_name, subjectID, shortID, message) => {
   const ctx = await setupTest();
 
@@ -422,7 +460,7 @@ test.each([
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       payload: {},
     }),
   );
@@ -851,7 +889,7 @@ test('#readEnvelopes gives each event the envelope that reading it alone gives, 
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       references: [
         { role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } },
         { role: 'copies', target: { type: 'notes.note', id: 'n-0' } },
@@ -890,7 +928,7 @@ test('#readEnvelopes gives each event the envelope that reading it alone gives, 
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      shortID: 'n1abc',
+      shortID: 'nte_1abc',
       references: [
         { role: 'cause', target: { type: 'reminders.reminder', id: 'r-9' } },
         { role: 'copies', target: { type: 'notes.note', id: 'n-0' } },

@@ -30,7 +30,7 @@ test.each([
 ])('#pickCoreSubjectsIssue for $namespace with $subjects gives $issue', (row) => {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 

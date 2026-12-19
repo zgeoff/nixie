@@ -7,7 +7,7 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' }, cutting: { shortIDPrefix: 'c' } },
+    subjects: { bed: { shortIDPrefix: 'bed' }, cutting: { shortIDPrefix: 'cut' } },
     migrations: [],
   });
 

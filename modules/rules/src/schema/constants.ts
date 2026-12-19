@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ruleBodySchema } from './rule-body-schema.ts';
 
-export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, such as u3.");
+export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, such as rul_3k9a.");
 const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });

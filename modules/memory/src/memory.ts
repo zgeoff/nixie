@@ -23,7 +23,7 @@ export function memory(options: MemoryOptions) {
 
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',
-    subjects: { item: { shortIDPrefix: 'i' } },
+    subjects: { item: { shortIDPrefix: 'mem' } },
     migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
   });
 

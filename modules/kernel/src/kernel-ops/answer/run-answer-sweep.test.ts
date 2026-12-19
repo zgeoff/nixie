@@ -10,7 +10,7 @@ import { BEGUN_APPROVAL_REASON } from './run-answer-sweep.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'orchard',
-    subjects: { tree: { shortIDPrefix: 't' } },
+    subjects: { tree: { shortIDPrefix: 'tre' } },
     migrations: [],
   });
 

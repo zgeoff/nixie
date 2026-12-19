@@ -662,7 +662,7 @@ test('it lets the model list your notes and shows each note by its short ID', as
       role: 'result',
       name: 'notebook_list',
       isError: false,
-      text: expect.stringMatching(/"n[a-z0-9]{4}"[^]*Shop/u),
+      text: expect.stringMatching(/"nte_[a-z0-9]{4}"[^]*Shop/u),
     }),
   );
 });
@@ -941,8 +941,8 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
-  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>nte_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -993,8 +993,8 @@ test('it edits a memory to come from a note alone, citing the note by short ID',
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
-  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>nte_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -1014,7 +1014,7 @@ test('it edits a memory to come from a note alone, citing the note by short ID',
     expect(ctx.requests).toHaveLength(4);
   });
 
-  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>i[a-z0-9]+)"/u);
+  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>mem_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -1084,7 +1084,7 @@ test('it refuses a memory from a message you forgot, and remembers nothing', asy
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
 
   await ctx.forget(messageID);
 
@@ -1132,8 +1132,8 @@ test('it edits a memory to come from your message and a note together, citing bo
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const messageShortID = ctx.readShortID(0, /id="(?<shortID>m[a-z0-9]+)"/u);
-  const noteShortID = ctx.readShortID(1, /"(?<shortID>n[a-z0-9]{4,})"/u);
+  const messageShortID = ctx.readShortID(0, /id="(?<shortID>msg_[a-z0-9]{4})"/u);
+  const noteShortID = ctx.readShortID(1, /"(?<shortID>nte_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {
@@ -1153,7 +1153,7 @@ test('it edits a memory to come from your message and a note together, citing bo
     expect(ctx.requests).toHaveLength(4);
   });
 
-  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>i[a-z0-9]+)"/u);
+  const itemShortID = ctx.readShortID(3, /"shortID":"(?<shortID>mem_[a-z0-9]{4})"/u);
 
   ctx.reply(
     {

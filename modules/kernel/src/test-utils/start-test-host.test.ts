@@ -16,7 +16,7 @@ interface GardenTables {
 async function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' }, note: { shortIDPrefix: 'n' } },
+    subjects: { bed: { shortIDPrefix: 'bed' }, note: { shortIDPrefix: 'nte' } },
     migrations: [
       {
         name: 'create-beds',
@@ -260,7 +260,7 @@ test('#startTestHost hands a late notice to the outbox it is given, which reads 
 
   const notes = await ctx.readNotes();
 
-  expect(notes).toStrictEqual([expect.stringMatching(/^planted b[0-9a-z]{4}$/u)]);
+  expect(notes).toStrictEqual([expect.stringMatching(/^planted bed_[0-9a-z]{4}$/u)]);
 });
 
 test('#startTestHost draws each ID from the source it is given, on the host and after a restart', async () => {

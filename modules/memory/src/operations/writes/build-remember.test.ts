@@ -26,7 +26,7 @@ test('it remembers an item with its labels, cited source and owner provenance', 
   expect(written).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { kind: 'written', itemID, shortID: expect.stringMatching(/^i/u), version: 1 },
+    value: { kind: 'written', itemID, shortID: expect.stringMatching(/^mem_/u), version: 1 },
     sources: [{ type: 'memory.item', id: itemID }],
   });
 

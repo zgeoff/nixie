@@ -191,7 +191,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
     messages: [
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^msg_\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',
@@ -201,7 +201,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
       },
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^msg_\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',
@@ -211,7 +211,7 @@ test('#buildNixieConversation gives a reminder the reminder type, a task message
       },
       {
         messageID: expect.any(String),
-        shortID: expect.stringMatching(/^m\w{4}$/u),
+        shortID: expect.stringMatching(/^msg_\w{4}$/u),
         source: { type: 'conversation.message', id: expect.any(String) },
         atMs: 1_800_000_000_000,
         from: 'sender',

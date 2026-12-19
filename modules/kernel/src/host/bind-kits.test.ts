@@ -24,7 +24,7 @@ interface BedRefs {
 async function setupTest() {
   const gardenKit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [
       {
         name: 'create-beds',
@@ -135,7 +135,7 @@ async function setupTest() {
 
   const shedKit = defineFeature<ShedTables>()({
     name: 'shed',
-    subjects: { log: { shortIDPrefix: 's' } },
+    subjects: { log: { shortIDPrefix: 'log' } },
     migrations: [
       {
         name: 'create-logs',

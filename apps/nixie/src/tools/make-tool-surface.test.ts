@@ -16,7 +16,7 @@ interface GardenTables {
 async function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { plant: { shortIDPrefix: 'p' }, bed: { shortIDPrefix: 'b' } },
+    subjects: { plant: { shortIDPrefix: 'plt' }, bed: { shortIDPrefix: 'bed' } },
     migrations: [
       {
         name: 'create-notes',

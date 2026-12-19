@@ -71,7 +71,7 @@ export function rules() {
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
-    subjects: { rule: { shortIDPrefix: 'u' } },
+    subjects: { rule: { shortIDPrefix: 'rul' } },
     migrations: [...items.migrations, buildLapsesMigration()],
   });
 

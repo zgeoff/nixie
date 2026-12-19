@@ -63,7 +63,7 @@ const textField = z.string();
 export function buildBenchFeature() {
   const kit = defineFeature<BenchTables>()({
     name: 'bench',
-    subjects: { timer: { shortIDPrefix: 't' }, message: { shortIDPrefix: 'm' } },
+    subjects: { timer: { shortIDPrefix: 'tmr' }, message: { shortIDPrefix: 'msg' } },
     migrations: BENCH_MIGRATIONS,
   });
 

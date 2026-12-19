@@ -22,7 +22,7 @@ export function models<Profile extends RouteProfile, Prices>(
 ) {
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
-    subjects: { settings: { shortIDPrefix: 'v' } },
+    subjects: { settings: { shortIDPrefix: 'mdl' } },
     migrations: modelsSettings.migrations,
   });
 

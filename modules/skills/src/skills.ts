@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { SKILL_SUBJECT_TYPE } from './constants.ts';
+import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from './constants.ts';
 import { skillsContext } from './context/skills-context.ts';
 import { checkWrittenSkill } from './definitions/check-written-skill.ts';
 import { skillsGate } from './gate/skills-gate.ts';
@@ -51,7 +51,7 @@ export function skills(options: SkillsOptions) {
 
   const kit = defineFeature<SkillsTables>()({
     name: 'skills',
-    subjects: { skill: { shortIDPrefix: 's' } },
+    subjects: { skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX } },
     migrations: [...versions.migrations],
   });
 
