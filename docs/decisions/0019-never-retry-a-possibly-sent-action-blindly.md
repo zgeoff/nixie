@@ -23,8 +23,8 @@ When you answer happened, nixie records the send as done with no reply, confirme
 each attempt, nixie asks the policy again, and a deny abandons the send. When the service answered
 but nixie can't record its answer, the outcome is unknown, as when no answer came.
 
-Five attempts, or three unknown answers in a row, ask you. An attempt that throws `NeedsUserError`
-changed nothing at the service, and asks you for what the service needs
+After five attempts, or three unknown answers in a row, nixie asks you. An attempt that throws
+`NeedsUserError` changed nothing at the service, and asks you for what the service needs
 ([decision 0002](0002-approvals.md) shows the question). Such an attempt never counts as a failed
 try, so a service that keeps asking never fails the action.
 
