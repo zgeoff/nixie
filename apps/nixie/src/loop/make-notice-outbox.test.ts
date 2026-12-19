@@ -10,8 +10,8 @@ import {
   allowAll,
   defineFeature,
   done,
+  field,
   listOwnerSchemas,
-  meaning,
   startHost,
 } from '@heynixie/kernel';
 import type { LateNotice, ShortIDs, UntypedCapability } from '@heynixie/kernel';
@@ -96,8 +96,8 @@ async function setupTest() {
     ...plain,
     description: 'Posts a note to the gardening club and returns its reply.',
     output: z.strictObject({
-      noteID: meaning.id('garden.note'),
-      reply: meaning.outsideText(),
+      noteID: field.id('garden.note'),
+      reply: field.outsideText(),
       board: z.string(),
     }),
     apply: async (tx, input) => {
@@ -114,7 +114,7 @@ async function setupTest() {
   const postPlain = kit.operation({
     ...plain,
     description: 'Posts a note to the gardening club.',
-    output: z.strictObject({ noteID: meaning.id('garden.note'), board: z.string() }),
+    output: z.strictObject({ noteID: field.id('garden.note'), board: z.string() }),
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.note');
 

@@ -9,11 +9,11 @@ export function isMatchingNode(node: unknown, value: unknown): boolean {
     return true;
   }
 
-  if (node['meaning'] === 'time' || node['meaning'] === 'id') {
-    return typeof value === 'string' || (node['meaning'] === 'time' && typeof value === 'number');
+  if (node['field'] === 'time' || node['field'] === 'id') {
+    return typeof value === 'string' || (node['field'] === 'time' && typeof value === 'number');
   }
 
-  if (node['meaning'] === 'subject') {
+  if (node['field'] === 'subject') {
     return typeof value === 'string' || isRecord(value);
   }
 

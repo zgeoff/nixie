@@ -527,10 +527,10 @@ test('it marks each file name and path a program chose as text nixie did not wri
   expect(listings.map((listing) => [listing.operation, listing.output])).toMatchObject([
     [
       'code.run',
-      { properties: { files: { items: { properties: { path: { meaning: 'outside-text' } } } } } },
+      { properties: { files: { items: { properties: { path: { field: 'outside-text' } } } } } },
     ],
-    ['code.send-file', { properties: { name: { meaning: 'outside-text' } } }],
-    ['code.read-file', { properties: { name: { meaning: 'outside-text' } } }],
+    ['code.send-file', { properties: { name: { field: 'outside-text' } } }],
+    ['code.read-file', { properties: { name: { field: 'outside-text' } } }],
     ['code.forget', {}],
   ]);
 });

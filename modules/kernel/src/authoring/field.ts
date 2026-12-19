@@ -5,9 +5,16 @@ export type SubjectType = `${string}.${string}`;
 
 export type SubjectID<Type extends string> = string & z.$brand<Type>;
 
-export const meaning = {
+export interface FileRule {
+  // media types, such as image/png, or a whole family, such as image/*
+  readonly types?: readonly string[];
+  readonly maxBytes?: number;
+  readonly isShown?: true;
+}
+
+export const field = {
   id: <const Type extends SubjectType>(subjectType: Type) =>
-    z.string().meta({ meaning: 'id', subjectType }).brand<Type>(),
+    z.string().meta({ field: 'id', subjectType }).brand<Type>(),
 
   // A record of any feature, such as a cited source. A tool surface shows the model its short ID and
   // turns the short ID back into the record; an empty list takes every type.
@@ -27,12 +34,22 @@ export const meaning = {
           error: `set type to one of ${subjectTypes.join(', ')}`,
         },
       )
-      .meta({ meaning: 'subject', subjectTypes: [...subjectTypes] }),
-  time: () => z.int().meta({ meaning: 'time' }),
-  ownerText: () => z.string().meta({ meaning: 'owner-text' }),
+      .meta({ field: 'subject', subjectTypes: [...subjectTypes] }),
+  time: () => z.int().meta({ field: 'time' }),
+  ownerText: () => z.string().meta({ field: 'owner-text' }),
 
   // Text nixie did not write, such as a program's output; a surface fences it before a model reads it.
-  outsideText: () => z.string().meta({ meaning: 'outside-text' }),
+  outsideText: () => z.string().meta({ field: 'outside-text' }),
+
+  // A stored file, held by its ID and never by its bytes. isShown marks a picture the model sees at
+  // once. The kernel holds no file, so nothing here enforces the types or the size.
+  file: (rule: FileRule = {}) =>
+    z.string().meta({
+      field: 'file',
+      ...(rule.types === undefined ? {} : { mediaTypes: [...rule.types] }),
+      ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
+      ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
+    }),
   limit: () =>
     z
       .object({
@@ -42,7 +59,7 @@ export const meaning = {
         spent: z.number(),
         resetsAtMs: z.int().nullable(),
       })
-      .meta({ meaning: 'limit' }),
+      .meta({ field: 'limit' }),
 };
 
 // Zod cannot carry a generic brand through parse, so a new subject's ID is branded here, by the

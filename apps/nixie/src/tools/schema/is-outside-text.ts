@@ -1,5 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import { OUTSIDE_TEXT_MEANING } from '../constants.ts';
+import { OUTSIDE_TEXT_MARK } from '../constants.ts';
 
 // true when the whole output is text nixie didn't write: the output itself, or every field of it,
 // marked outside text. A union counts when every branch but null does. An output that mixes in
@@ -9,7 +9,7 @@ export function isOutsideText(node: unknown): boolean {
     return false;
   }
 
-  if (node['meaning'] === OUTSIDE_TEXT_MEANING) {
+  if (node['field'] === OUTSIDE_TEXT_MARK) {
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
@@ -12,7 +12,7 @@ import { memoryRefusal } from '../written-output.ts';
 
 const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
-  itemID: meaning.id('memory.item'),
+  itemID: field.id('memory.item'),
 });
 
 const FORGETS_MEMORY = {

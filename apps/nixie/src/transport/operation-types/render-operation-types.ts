@@ -153,9 +153,9 @@ function renderObject(schema: Record<string, unknown>, depth: number): string {
   const lines = names.map((name, index) => {
     const property = properties[name];
     const optional = required.has(name) ? '' : '?';
-    const meaning = renderMeaning(property);
+    const mark = renderFieldMark(property);
     const gap = index === 0 ? '' : '\n';
-    const comment = meaning === null ? '' : `${gap}${indent}// ${meaning}\n`;
+    const comment = mark === null ? '' : `${gap}${indent}// ${mark}\n`;
 
     return `${comment}${indent}readonly ${renderKey(name)}${optional}: ${renderSchema(property, depth + 1)};`;
   });
@@ -172,16 +172,16 @@ function renderAdditional(additional: unknown, depth: number): string {
   return isRecord(additional) ? renderSchema(additional, depth) : 'unknown';
 }
 
-function renderMeaning(property: unknown): string | null {
-  if (!isRecord(property) || typeof property['meaning'] !== 'string') {
+function renderFieldMark(property: unknown): string | null {
+  if (!isRecord(property) || typeof property['field'] !== 'string') {
     return null;
   }
 
   const subjectType = property['subjectType'];
 
   return typeof subjectType === 'string'
-    ? `meaning: ${property['meaning']} of ${subjectType}`
-    : `meaning: ${property['meaning']}`;
+    ? `field: ${property['field']} of ${subjectType}`
+    : `field: ${property['field']}`;
 }
 
 // Written as the formatter writes them, so formatting the generated file changes only its layout.

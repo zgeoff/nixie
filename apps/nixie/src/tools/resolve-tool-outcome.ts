@@ -1,11 +1,11 @@
 import type { ToolOutcome } from '@heynixie/agent';
 import type { ActionResult, Listing, ShortIDs } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { OUTSIDE_TEXT_MEANING } from './constants.ts';
+import { OUTSIDE_TEXT_MARK } from './constants.ts';
 import { renderToolResult } from './render/render-tool-result.ts';
 import { collectSchemaNames } from './schema/collect-schema-names.ts';
 import { isOutsideText } from './schema/is-outside-text.ts';
-import { collectMeaningSlots } from './translate/collect-meaning-slots.ts';
+import { collectFieldSlots } from './translate/collect-field-slots.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
 import type { ToolSurfaceOptions } from './types.ts';
 
@@ -23,7 +23,7 @@ export async function resolveToolOutcome(
 
   const outsideSlots = isOutside
     ? []
-    : collectMeaningSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MEANING, 'any-branch');
+    : collectFieldSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MARK, 'any-branch');
 
   const rendered = renderToolResult(shown, {
     names: collectSchemaNames(listing.input),

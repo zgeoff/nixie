@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_MODELS } from '../constants.ts';
@@ -44,7 +44,7 @@ const keysOutput = z.array(z.string());
 
 const changeOutput = z.object({
   version: z.int(),
-  atMs: meaning.time(),
+  atMs: field.time(),
   actorID: z.string(),
   keys: keysOutput,
 });

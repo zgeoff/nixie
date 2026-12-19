@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
 import { buildTextDigest } from '../act/build-text-digest.ts';
-import { isSubjectID } from '../authoring/meaning.ts';
+import { isSubjectID } from '../authoring/field.ts';
 import type { WriteTransaction } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import type { AnyScope, WriteTx } from '../types.ts';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { GateDecision, GateQuery, Thread, ToolUse } from '@heynixie/agent';
-import { SendRefusedError, defineFeature, done, meaning, refuse } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature, done, field, refuse } from '@heynixie/kernel';
 import type { Policy, Ruling } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -42,9 +42,9 @@ async function setupTest() {
     description: 'Plants a seedling and returns its ID.',
     input: z.strictObject({
       name: z.string().describe("The plant's name."),
-      plantedAtMs: meaning.time().describe('When it went in.'),
+      plantedAtMs: field.time().describe('When it went in.'),
     }),
-    output: z.strictObject({ plantID: meaning.id('garden.plant'), plantedAtMs: meaning.time() }),
+    output: z.strictObject({ plantID: field.id('garden.plant'), plantedAtMs: field.time() }),
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.plant');
 
@@ -58,7 +58,7 @@ async function setupTest() {
     ...plain,
     description: 'Makes a bed.',
     input: z.strictObject({}),
-    output: z.strictObject({ bedID: meaning.id('garden.bed') }),
+    output: z.strictObject({ bedID: field.id('garden.bed') }),
     apply: async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
@@ -71,7 +71,7 @@ async function setupTest() {
   const water = kit.operation({
     ...plain,
     description: 'Waters a plant.',
-    input: z.strictObject({ plantID: meaning.id('garden.plant').describe('The plant to water.') }),
+    input: z.strictObject({ plantID: field.id('garden.plant').describe('The plant to water.') }),
     output: z.strictObject({ litres: z.number() }),
     apply: (_tx, input) => {
       watered.push(input.plantID);
@@ -83,9 +83,9 @@ async function setupTest() {
   const harvest = kit.operation({
     ...plain,
     description: 'Harvests a plant.',
-    input: z.strictObject({ plantID: meaning.id('garden.plant') }),
+    input: z.strictObject({ plantID: field.id('garden.plant') }),
     output: z.strictObject({}),
-    refusal: z.strictObject({ plantID: meaning.id('garden.plant'), readyAtMs: meaning.time() }),
+    refusal: z.strictObject({ plantID: field.id('garden.plant'), readyAtMs: field.time() }),
     apply: (_tx, input) => refuse({ plantID: input.plantID, readyAtMs: Date.UTC(2027, 0, 31, 22) }),
   });
 
@@ -94,16 +94,16 @@ async function setupTest() {
     description: 'Reads the label printed on a seed packet.',
     toolName: 'garden_label',
     input: z.strictObject({}),
-    output: z.strictObject({ text: z.string().meta({ meaning: 'outside-text' }) }),
+    output: z.strictObject({ text: z.string().meta({ field: 'outside-text' }) }),
     apply: () => done({ text: 'Sow in spring' }),
   });
 
-  const outsideText = z.string().meta({ meaning: 'outside-text' });
+  const outsideText = z.string().meta({ field: 'outside-text' });
   const writtenFile = z.strictObject({ name: outsideText, bytes: z.number() });
 
   const ran = z.strictObject({
     kind: z.literal('ran'),
-    bedID: meaning.id('garden.bed'),
+    bedID: field.id('garden.bed'),
     exitCode: z.number(),
     stdout: outsideText,
     files: z.array(writtenFile),
@@ -138,8 +138,8 @@ async function setupTest() {
   const cite = kit.operation({
     ...plain,
     description: 'Notes the record a planting plan rests on.',
-    input: z.strictObject({ source: meaning.subject().describe('The record the plan rests on.') }),
-    output: z.strictObject({ source: meaning.subject() }),
+    input: z.strictObject({ source: field.subject().describe('The record the plan rests on.') }),
+    output: z.strictObject({ source: field.subject() }),
     apply: (_tx, input) => {
       cited.push(input.source);
 
@@ -150,7 +150,7 @@ async function setupTest() {
   const citeBed = kit.operation({
     ...plain,
     description: 'Notes the bed a planting plan uses.',
-    input: z.strictObject({ bed: meaning.subject(['garden.bed']) }),
+    input: z.strictObject({ bed: field.subject(['garden.bed']) }),
     output: z.strictObject({}),
     apply: () => done({}),
   });

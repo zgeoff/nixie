@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
@@ -12,13 +12,13 @@ import { toReminderID } from './to-reminder-id.ts';
 
 const rescheduleReminderOutput = z.object({
   kind: z.literal('rescheduled'),
-  reminderID: meaning.id('reminders.reminder'),
+  reminderID: field.id('reminders.reminder'),
   occurrenceID: z.string(),
-  dueAtMs: meaning.time(),
+  dueAtMs: field.time(),
 });
 
 const rescheduleRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('in-the-past'), nowMs: meaning.time() }),
+  z.object({ kind: z.literal('in-the-past'), nowMs: field.time() }),
   z.object({ kind: z.literal('not-found') }),
   z.object({ kind: z.literal('delivered') }),
   z.object({ kind: z.literal('cancelled') }),

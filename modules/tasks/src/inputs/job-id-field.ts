@@ -1,3 +1,3 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 
-export const jobIDField = meaning.id('tasks.job').describe('The job ID, as tasks_jobs gives it.');
+export const jobIDField = field.id('tasks.job').describe('The job ID, as tasks_jobs gives it.');

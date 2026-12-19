@@ -2,7 +2,7 @@ import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
-import type { MeaningSlot } from '../types.ts';
+import type { FieldSlot } from '../types.ts';
 import { renderFenced } from './render-fenced.ts';
 import { renderInputIssues } from './render-input-issues.ts';
 import { renderOutsideFields } from './render-outside-fields.ts';
@@ -18,7 +18,7 @@ export interface ResultView {
   readonly isOutside: boolean;
 
   // The fields of the value that hold text from outside nixie, when the rest is nixie's own.
-  readonly outsideSlots: readonly MeaningSlot[];
+  readonly outsideSlots: readonly FieldSlot[];
 }
 
 export interface RenderedResult {

@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
   LINK_TYPES,
@@ -27,7 +27,7 @@ const PAGE_FIELDS = 'include, limit and after';
 const CURSOR_ISSUE = 'set after to the editedAtMs and noteID of the last note on the page before';
 
 const pageCursor = z.strictObject(
-  { editedAtMs: meaning.time(), noteID: buildNoteIDField(CURSOR_ISSUE) },
+  { editedAtMs: field.time(), noteID: buildNoteIDField(CURSOR_ISSUE) },
   { error: CURSOR_ISSUE },
 );
 
@@ -192,14 +192,14 @@ export type FindNotesInput = z.infer<typeof findNotesInput>;
 
 export type LinkNotesInput = z.infer<typeof linkNotesInput>;
 
-// A note ID, trimmed, with the refusal the field's tool gives. It carries the same meaning as the
+// A note ID, trimmed, with the refusal the field's tool gives. It carries the same field mark as the
 // kernel's ID field, which takes no refusal of its own, so a surface reads it as a note's ID.
 function buildNoteIDField(issue: string) {
   return z
     .string({ error: issue })
     .trim()
     .refine((value) => value !== '', { error: issue })
-    .meta({ meaning: 'id', subjectType: NOTE_SUBJECT_TYPE })
+    .meta({ field: 'id', subjectType: NOTE_SUBJECT_TYPE })
     .brand<typeof NOTE_SUBJECT_TYPE>();
 }
 
