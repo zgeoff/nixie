@@ -2,7 +2,7 @@ import type { SubjectRef } from '../../core-tier/types.ts';
 import { isCausedBy } from './is-caused-by.ts';
 
 export interface ReplaceCandidate {
-  readonly reason: 'ruling' | 'unknown-send';
+  readonly reason: 'ruling' | 'unknown-send' | 'refused-send';
   readonly uses: readonly SubjectRef[];
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];

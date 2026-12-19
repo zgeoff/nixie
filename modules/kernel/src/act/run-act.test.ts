@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -9,7 +10,7 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestPost } from '../sends/test-utils/build-test-post.ts';
 import type { Outside, OutsideAnswer } from '../sends/test-utils/build-test-post.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { PolicyInput } from '../types.ts';
+import type { PolicyInput, SendID } from '../types.ts';
 
 async function setupTest() {
   const outside: Outside = {
@@ -146,7 +147,7 @@ test('it reports a send the service refused as failed, with the reason', async (
   });
 });
 
-test('it asks the owner, and fails nothing, after five refusals that could clear', async () => {
+test('it asks the owner to try again or drop it after five refusals that could clear', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
@@ -162,7 +163,7 @@ test('it asks the owner, and fails nothing, after five refusals that could clear
 
     const waiting = await ctx.readSend();
 
-    expect(waiting.state).toBe('unknown');
+    expect(waiting.state).toBe('waiting-answer');
   });
 
   await acting;
@@ -175,20 +176,28 @@ test('it asks the owner, and fails nothing, after five refusals that could clear
   expect({
     asked: ctx.outside.asked.length,
     send: { state: send.state, attempts: send.attempts, refused: send.refused_count },
-    questions: listed.value,
-  }).toMatchObject({
+    questions: listed.value.map((question) => [question.reason, question.choices]),
+  }).toStrictEqual({
     asked: 5,
-    send: { state: 'unknown', attempts: 5, refused: 5 },
+    send: { state: 'waiting-answer', attempts: 5, refused: 5 },
     questions: [
-      {
-        reason: { kind: 'unknown-send', sendID: send.send_id, attempts: 5 },
-        choices: [{ choice: 'retry' }, { choice: 'happened' }, { choice: 'drop' }],
-      },
+      [
+        {
+          kind: 'refused-send',
+          sendID: toTagged<SendID>(send.send_id),
+          attempts: 5,
+          refusal: 'busy',
+        },
+        [
+          { choice: 'retry', label: 'Try again' },
+          { choice: 'drop', label: 'Drop it' },
+        ],
+      ],
     ],
   });
 });
 
-test('it tries once more when the owner answers retry after five refusals that could clear', async () => {
+test('it tells the caller the send is still going, never unknown, while the owner decides after five refusals', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
@@ -204,7 +213,123 @@ test('it tries once more when the owner answers retry after five refusals that c
 
     const waiting = await ctx.readSend();
 
-    expect(waiting.state).toBe('unknown');
+    expect(waiting.state).toBe('waiting-answer');
+  });
+
+  const result = await acting;
+
+  expect({ result: result.kind, notices: ctx.readNotices() }).toStrictEqual({
+    result: 'sending',
+    notices: [],
+  });
+});
+
+test('it fails the send with the last reason when the owner drops it after five refusals', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { waitForOutcomeMs: 1 },
+  );
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('waiting-answer');
+  });
+
+  await acting;
+
+  const listed = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+  const [question] = listed.value;
+
+  invariant(question?.description.kind === 'drawn', 'one question waits, with a description');
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'drop',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.notices).toHaveLength(1);
+  });
+
+  expect({
+    answered,
+    notices: ctx.notices.map((notice) => notice.result),
+    asked: ctx.outside.asked.length,
+  }).toMatchObject({
+    answered: {
+      kind: 'done',
+      value: {
+        kind: 'answered',
+        result: { kind: 'sent', outcome: { kind: 'failed', reason: 'busy' } },
+      },
+    },
+    notices: [{ kind: 'sent', outcome: { kind: 'failed', reason: 'busy' } }],
+    asked: 5,
+  });
+});
+
+test('it calls off a send that waits on the owner after five refusals when its action is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { waitForOutcomeMs: 1 },
+  );
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('waiting-answer');
+  });
+
+  const sending = await acting;
+
+  invariant(sending.kind === 'sending', `the fetch ended ${sending.kind}`);
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: sending.actionID } });
+
+  const send = await ctx.readSend();
+
+  expect({ state: send.state, asked: ctx.outside.asked.length }).toStrictEqual({
+    state: 'abandoned',
+    asked: 5,
+  });
+});
+
+test('it tries once more when the owner answers try again after five refusals that could clear', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { waitForOutcomeMs: 1 },
+  );
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('waiting-answer');
   });
 
   await acting;

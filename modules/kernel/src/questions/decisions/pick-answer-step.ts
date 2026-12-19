@@ -5,11 +5,13 @@ import type {
   Description,
   Issue,
   Question,
+  RefusedSendChoice,
   UnknownSendChoice,
 } from '../../types.ts';
 
-// What answering it moves: the held action, a send's attempt, or a send whose outcome is unknown.
-export type QuestionTarget = 'action' | 'attempt' | 'unknown-send';
+// What answering it moves: the held action, a send's attempt, a send whose outcome is unknown, or a
+// send the service kept turning down.
+export type QuestionTarget = 'action' | 'attempt' | 'unknown-send' | 'refused-send';
 
 export interface AnswerSnapshot {
   readonly state: Question['state']['kind'];
@@ -35,7 +37,8 @@ export type AnswerStep =
   | { readonly kind: 'approve-action' }
   | { readonly kind: 'reject-action' }
   | { readonly kind: 'attempt'; readonly choice: AskChoice }
-  | { readonly kind: 'unknown-send'; readonly choice: UnknownSendChoice };
+  | { readonly kind: 'unknown-send'; readonly choice: UnknownSendChoice }
+  | { readonly kind: 'refused-send'; readonly choice: RefusedSendChoice };
 
 // The answer path and the claim under the writer both call this, so a late approval meets the same
 // checks in the same order: closed, expired, input erased, choice and edits, then the description.
@@ -124,6 +127,11 @@ function pickRoute(target: QuestionTarget, choice: string): AnswerStep {
       ['unknown-send', 'happened'],
       ['unknown-send', 'drop'],
       ([, sendChoice]) => ({ kind: 'unknown-send', choice: sendChoice }) as const,
+    )
+    .with(
+      ['refused-send', 'retry'],
+      ['refused-send', 'drop'],
+      ([, sendChoice]) => ({ kind: 'refused-send', choice: sendChoice }) as const,
     )
     .otherwise(() => misfit);
 }

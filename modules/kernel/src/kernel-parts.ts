@@ -51,6 +51,7 @@ import type {
   QuestionState,
   QuestionsFilter,
   ReadTx,
+  RefusedSendChoice,
   Ruling,
   SendID,
   UnknownSendChoice,
@@ -431,6 +432,13 @@ interface UnknownSendAnswer {
   readonly atMs: number;
 }
 
+interface RefusedSendAnswer {
+  readonly choice: RefusedSendChoice;
+
+  // The service's last reason, which a dropped send fails with.
+  readonly refusal: string;
+}
+
 interface AttemptAnswer {
   readonly choice: AskChoice;
 
@@ -464,6 +472,11 @@ export interface Sends {
     ktx: KernelWriteTx,
     sendID: SendID,
     answer: AttemptAnswer,
+  ) => Promise<void>;
+  readonly onRefusedAnswered: (
+    ktx: KernelWriteTx,
+    sendID: SendID,
+    answer: RefusedSendAnswer,
   ) => Promise<void>;
   readonly onQuestionClosed: (
     ktx: KernelWriteTx,

@@ -1,4 +1,4 @@
-import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
+import type { AskChoice, ChoiceSpec, RefusedSendChoice, UnknownSendChoice } from '../types.ts';
 
 // v1's schedule after a refusal that can clear: 30 s, then 4 times longer, at most 30 min. The 5th
 // refused attempt asks the owner.
@@ -14,6 +14,12 @@ export const unknownStreakLimit = 3;
 export const unknownSendChoices: readonly ChoiceSpec<UnknownSendChoice>[] = [
   { choice: 'retry', label: 'Send it again' },
   { choice: 'happened', label: 'It happened' },
+  { choice: 'drop', label: 'Drop it' },
+];
+
+// Nothing went out when the service kept turning the send down, so there is nothing to confirm.
+export const refusedSendChoices: readonly ChoiceSpec<RefusedSendChoice>[] = [
+  { choice: 'retry', label: 'Try again' },
   { choice: 'drop', label: 'Drop it' },
 ];
 

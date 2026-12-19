@@ -1,7 +1,8 @@
 import { toTagged } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import type { KernelWriteTx, QuestionDraft } from '../../kernel-parts.ts';
 import type { ActionID, DescriptionField, Question, Ruling, SendID } from '../../types.ts';
-import { askChoices, attemptChoices } from '../constants.ts';
+import { askChoices, attemptChoices, refusedSendChoices } from '../constants.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readQuestionDescription } from './read-question-description.ts';
 
@@ -18,9 +19,13 @@ export type HeldAttempt =
       readonly attempt: number;
       readonly sentence: string;
       readonly fields: readonly DescriptionField[];
-    };
+    }
 
-// Puts the send back to the user. An approval queues it again, and a rejection abandons it.
+  // The service turned down the last scheduled try, so nothing went out and the user decides.
+  | { readonly kind: 'refused'; readonly attempt: number; readonly refusal: string };
+
+// Puts the send back to the user. An approval or a try again queues it again, a rejection abandons
+// it, and dropping a refused send fails it.
 export async function writeSendHeld(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -30,29 +35,43 @@ export async function writeSendHeld(
   const actionID = toTagged<ActionID>(row.action_id);
   const sendID = toTagged<SendID>(row.send_id);
 
-  const draft: QuestionDraft =
-    held.kind === 'ruling'
-      ? {
-          actionID,
-          reason: { kind: 'ruling', reason: held.reason, sendID },
-          choices: attemptChoices,
-          description: await readQuestionDescription(ktx, deps, actionID),
-          expiry: { operationAtMs: null, policyAtMs: held.expiresAtMs },
-        }
-      : {
-          actionID,
-          reason: { kind: 'ruling', reason: { text: held.sentence, credits: [] }, sendID },
-          choices: askChoices,
-          description: buildAskedDescription(row, held),
-          expiry: { operationAtMs: null, policyAtMs: null },
-        };
+  const draft = await match(held)
+    .returnType<Promise<QuestionDraft> | QuestionDraft>()
+    .with({ kind: 'ruling' }, async (ruling) => ({
+      actionID,
+      reason: { kind: 'ruling', reason: ruling.reason, sendID },
+      choices: attemptChoices,
+      description: await readQuestionDescription(ktx, deps, actionID),
+      expiry: { operationAtMs: null, policyAtMs: ruling.expiresAtMs },
+    }))
+    .with({ kind: 'asked' }, (asked) => ({
+      actionID,
+      reason: { kind: 'ruling', reason: { text: asked.sentence, credits: [] }, sendID },
+      choices: askChoices,
+      description: buildAskedDescription(row, asked),
+      expiry: { operationAtMs: null, policyAtMs: null },
+    }))
+    .with({ kind: 'refused' }, async (refused) => ({
+      actionID,
+      reason: {
+        kind: 'refused-send',
+        sendID,
+        attempts: refused.attempt,
+        refusal: refused.refusal,
+      },
+      choices: refusedSendChoices,
+      description: await readQuestionDescription(ktx, deps, actionID),
+      expiry: { operationAtMs: null, policyAtMs: null },
+    }))
+    .exhaustive();
 
   await deps.parts().questions.raise(ktx, draft);
 
+  // An attempt that asked or was refused changed nothing at the service, so it counts as a refusal.
   await ktx.append({
     kind: 'kernel.send-held',
     subject: { type: 'kernel.send', id: row.send_id },
-    clear: { attempt: held.attempt, isRefusal: held.kind === 'asked' },
+    clear: { attempt: held.attempt, isRefusal: held.kind !== 'ruling' },
   });
 }
 

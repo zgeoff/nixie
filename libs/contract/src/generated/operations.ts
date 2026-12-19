@@ -1144,6 +1144,12 @@ export interface Operations {
             readonly kind: 'unknown-send';
             readonly sendID: string;
             readonly attempts: number;
+          }
+        | {
+            readonly kind: 'refused-send';
+            readonly sendID: string;
+            readonly attempts: number;
+            readonly refusal: string;
           };
       readonly choices: readonly {
         readonly choice: string;

@@ -288,40 +288,6 @@ test('it leaves an unknown send with no due time for the owner to settle', async
   });
 });
 
-test.each([
-  { reason: 'refusals-exhausted', refusedCount: 1 },
-  { reason: 'retries-exhausted', refusedCount: 0 },
-])('it counts $refusedCount refusals for a send that asks the owner for $reason', async (row) => {
-  const ctx = await setupTest();
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-queued',
-    atMs: 1000,
-    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
-    payload: { intent: { bed: 'north' } },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-attempt-started',
-    atMs: 1000,
-    clear: { attempt: 1, key: 's-1' },
-  });
-
-  await ctx.appendSendEvent('s-1', {
-    kind: 'kernel.send-unknown',
-    atMs: 2000,
-    clear: { attempts: 1, streak: 0, probeAtMs: null, reason: row.reason },
-  });
-
-  const send = await ctx.readSend('s-1');
-
-  expect(send).toMatchObject({
-    state: 'unknown',
-    attempts: 1,
-    refused_count: row.refusedCount,
-  });
-});
-
 test('it records when the owner chose to send an unknown send again', async () => {
   const ctx = await setupTest();
 

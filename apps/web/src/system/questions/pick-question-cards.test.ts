@@ -16,9 +16,9 @@ test('it keeps the card of a question this page answered after it leaves the lis
     result: { kind: 'done', actionID: 'action-1', value: {} },
   } as const;
 
-  expect(pickQuestionCards([], [{ question, answer: { kind: 'answered', answer } }])).toStrictEqual(
-    [{ question, outcome: { kind: 'answered', answer } }],
-  );
+  expect(
+    pickQuestionCards([], [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }]),
+  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
 test('it keeps the card of a question answered elsewhere with what nixie said', () => {
@@ -36,9 +36,9 @@ test('it keeps the card of a question answered elsewhere with what nixie said', 
     result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-owner' },
   } as const;
 
-  expect(pickQuestionCards([], [{ question, answer: { kind: 'answered', answer } }])).toStrictEqual(
-    [{ question, outcome: { kind: 'answered', answer } }],
-  );
+  expect(
+    pickQuestionCards([], [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }]),
+  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
 test('it leaves a question answerable while it is still open after a failed answer', () => {
@@ -58,7 +58,10 @@ test('it leaves a question answerable while it is still open after a stale answe
   } as const;
 
   expect(
-    pickQuestionCards([question], [{ question, answer: { kind: 'answered', answer } }]),
+    pickQuestionCards(
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
   ).toStrictEqual([{ question, outcome: null }]);
 });
 
@@ -67,7 +70,10 @@ test('it leaves a question answerable while it is still open after an answer tha
   const answer = { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } } as const;
 
   expect(
-    pickQuestionCards([question], [{ question, answer: { kind: 'answered', answer } }]),
+    pickQuestionCards(
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
   ).toStrictEqual([{ question, outcome: null }]);
 });
 
@@ -76,8 +82,11 @@ test('it ends the card of a question still open after an approval that stopped o
   const answer = { kind: 'not-run', result: { kind: 'stopped', hasBegun: true } } as const;
 
   expect(
-    pickQuestionCards([question], [{ question, answer: { kind: 'answered', answer } }]),
-  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer } }]);
+    pickQuestionCards(
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'approve' } }],
+    ),
+  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });
 
 test('it marks the outcome unknown when a question leaves the list after a failed answer', () => {
@@ -101,8 +110,8 @@ test('it takes the latest answer when the owner retried a failed one', () => {
       [],
       [
         { question, answer: { kind: 'failed' } },
-        { question, answer: { kind: 'answered', answer } },
+        { question, answer: { kind: 'answered', answer, choice: 'approve' } },
       ],
     ),
-  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer } }]);
+  ).toStrictEqual([{ question, outcome: { kind: 'answered', answer, choice: 'approve' } }]);
 });

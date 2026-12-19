@@ -6,9 +6,9 @@ import type { AnswerResult, AnsweredResult } from './types.ts';
 // How an answered question ended, from the API's answer and never from a model. A result that ran
 // after an approval can still end refused or denied, and the card says so. An approval that ran
 // nothing, such as one a rule now refuses, says why.
-export function formatAnswer(answer: AnswerResult): string {
+export function formatAnswer(answer: AnswerResult, choice: string): string {
   return match(answer)
-    .with({ kind: 'answered' }, (answered) => formatResult(answered.result))
+    .with({ kind: 'answered' }, (answered) => formatChoiceResult(answered.result, choice))
     .with({ kind: 'not-run' }, (notRun) =>
       isBegunStop(notRun.result)
         ? formatResult(notRun.result)
@@ -41,6 +41,21 @@ export function formatAnswer(answer: AnswerResult): string {
     )
     .with({ kind: 'unknown' }, () => 'nixie has no record of it. It may be gone already.')
     .exhaustive();
+}
+
+// Trying a send again or dropping it approves nothing, so it never reads as an approval.
+function formatChoiceResult(result: AnsweredResult, choice: string): string {
+  return match(choice)
+    .with('retry', () => 'nixie is trying it again. Activity shows the result when it comes.')
+    .with('drop', () =>
+      match(result)
+        .with(
+          { kind: 'sent', outcome: { kind: 'failed' } },
+          (sent) => `Dropped. Sending it failed: ${sent.outcome.reason.replace(/\.$/u, '')}.`,
+        )
+        .otherwise(() => 'Dropped. nixie will not try to send it again.'),
+    )
+    .otherwise(() => formatResult(result));
 }
 
 function formatResult(result: AnsweredResult): string {

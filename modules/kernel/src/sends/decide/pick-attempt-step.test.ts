@@ -34,14 +34,14 @@ test.each([
 });
 
 test.each([{ attempt: 5 }, { attempt: 6 }])(
-  'it asks the owner, and fails nothing, when a refusal that can clear ends attempt $attempt',
+  'it asks the owner with the last reason, and fails nothing, when a refusal that can clear ends attempt $attempt',
   (row) => {
     expect(
       pickAttemptStep(
         { kind: 'refused', reason: 'busy', canClear: true, retryAfterMs: null },
         { attempt: row.attempt, nowMs: 1000 },
       ),
-    ).toStrictEqual({ kind: 'ask-owner', reason: 'refusals-exhausted' });
+    ).toStrictEqual({ kind: 'ask-refused', refusal: 'busy' });
   },
 );
 

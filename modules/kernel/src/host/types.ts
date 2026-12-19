@@ -81,6 +81,8 @@ export type AskChoice = 'approve' | 'reject';
 
 export type UnknownSendChoice = 'retry' | 'happened' | 'drop';
 
+export type RefusedSendChoice = 'retry' | 'drop';
+
 export interface ChoiceSpec<Choice extends string> {
   readonly choice: Choice;
   readonly label: string;
@@ -89,7 +91,17 @@ export interface ChoiceSpec<Choice extends string> {
 
 export type QuestionReason =
   | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
-  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number };
+  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number }
+
+  // The service turned every attempt down with a refusal that could clear, so nothing went out.
+  | {
+      readonly kind: 'refused-send';
+      readonly sendID: SendID;
+      readonly attempts: number;
+
+      // the service's reason for its last refusal
+      readonly refusal: string;
+    };
 
 export type WithdrawnBy =
   | { readonly kind: 'stop'; readonly cause: SubjectRef }
