@@ -20,6 +20,7 @@ import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
 import type { OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
+import type { Send } from './sends/types.ts';
 
 export type * from './host/types.ts';
 
@@ -140,6 +141,13 @@ export interface InvalidInput {
 export type Applied<Output, Refusal> =
   | { readonly kind: 'done'; readonly value: Output }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
+
+// What tx.send returns, and what an apply that sends must return: its result comes only from the
+// send's record, so the caller gets no value until the service answers.
+export interface Sending {
+  readonly kind: 'sending';
+  readonly sendID: SendID;
+}
 
 export type ActionID = string & { readonly __action: true };
 
@@ -272,48 +280,22 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     // feature can order a change made while the action waited, even within one millisecond.
     readonly startedSeq: number;
   };
-  readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => SendID;
+  readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => Sending;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sends. The kernel owns intent, attempts, outcome, unknown, the start sweep and the outbox.
-export type RetryRule =
-  | { readonly kind: 'never' }
-  | { readonly kind: 'with-key'; readonly windowMs: number }
-  | { readonly kind: 'repeatable' };
-
-export interface AttemptContext<S extends Scope = AnyScope> {
-  readonly key: string;
-  readonly attempt: number;
-  readonly signal: AbortSignal;
-
-  // Reads the feature's own tables, such as a stored secret, each call in its own short read
-  // transaction. Read before the request, never across it: a read after the attempt ends is refused.
-  readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
-}
-
-export type Outcome<Sent> =
-  | { readonly kind: 'done'; readonly sent: Sent | null; readonly confirmedBy: string | null }
-  | { readonly kind: 'failed'; readonly reason: string }
-  | { readonly kind: 'unknown'; readonly attempts: number }
-  | { readonly kind: 'abandoned'; readonly by: 'owner' | 'forget' | 'ruling' | 'stop' };
-
-export type FinalOutcome<Sent> = Exclude<Outcome<Sent>, { kind: 'unknown' }>;
-
-export type ProbeResult<Sent> =
-  | { readonly kind: 'landed'; readonly sent: Sent | null }
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'unknown' };
-
-export interface Send<S extends Scope, Intent, Sent> {
-  // The kernel stores the parsed intent and parses it again before each attempt, so the schema
-  // must not transform the intent.
-  readonly intent: z.ZodType<Intent>;
-  readonly attempt: (intent: Intent, context: AttemptContext<S>) => Promise<Sent>;
-  readonly probe?: (intent: Intent, context: AttemptContext<S>) => Promise<ProbeResult<Sent>>;
-  readonly retry: RetryRule;
-  readonly record: (tx: WriteTx<S>, intent: Intent, outcome: FinalOutcome<Sent>) => Promise<void>;
-}
+// Sends, whose contract the kernel keeps beside the sends it runs.
+export type {
+  AttemptContext,
+  DestinationRuling,
+  FinalOutcome,
+  Outcome,
+  ProbeContext,
+  ProbeResult,
+  RetryRule,
+  Send,
+  SendTimes,
+} from './sends/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Who acts, and the subjects that led to it.
@@ -375,8 +357,8 @@ interface OperationFields<
     tx: ApplyTx<S, Intent>,
     input: Input,
     prepared: Prepared,
-  ) => Awaitable<Applied<Output, Refusal>>;
-  readonly send?: Send<S, Intent, Sent>;
+  ) => Awaitable<Applied<Output, Refusal> | Sending>;
+  readonly send?: Send<S, Intent, Sent, Output, Refusal>;
 
   // The subjects a result derives from, which a forget of any of them follows. Each must be one the
   // action read or wrote; by default it is all of them.

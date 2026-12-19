@@ -81,6 +81,8 @@ export type AskChoice = 'approve' | 'reject';
 
 export type UnknownSendChoice = 'retry' | 'happened' | 'drop';
 
+export type RefusedSendChoice = 'retry' | 'drop';
+
 export interface ChoiceSpec<Choice extends string> {
   readonly choice: Choice;
   readonly label: string;
@@ -89,7 +91,19 @@ export interface ChoiceSpec<Choice extends string> {
 
 export type QuestionReason =
   | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
-  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number };
+  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number }
+
+  // The service turned down every attempt that reached it, so nothing went out.
+  | {
+      readonly kind: 'refused-send';
+      readonly sendID: SendID;
+
+      // the attempts the service turned down; an attempt that asked the user never counts
+      readonly refusals: number;
+
+      // the service's reason for its last refusal
+      readonly refusal: string;
+    };
 
 export type WithdrawnBy =
   | { readonly kind: 'stop'; readonly cause: SubjectRef }
@@ -174,14 +188,12 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly kind: 'sending';
       readonly actionID: ActionID;
       readonly sendID: SendID;
-      readonly value: Output;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
     }
   | {
       readonly kind: 'sent';
       readonly actionID: ActionID;
-      readonly value: Output;
       readonly outcome: Outcome<Sent>;
       readonly sources?: readonly SubjectRef[];
       readonly isPrivate?: true;
@@ -369,6 +381,10 @@ export interface LateNotice {
   readonly operation: string;
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
+
+  // Whether the action sent, so a done result is the answer its send recorded, and not only the
+  // end of a call that waited for the owner.
+  readonly hasSend: boolean;
 }
 
 export type OutboxReceipt =

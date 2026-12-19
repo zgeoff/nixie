@@ -96,11 +96,7 @@ function setupTest() {
       widensAccess: false,
     }),
     describe: () => ({ sentence: 'Water the beds.', fields: [] }),
-    apply: (tx) => {
-      tx.send({ litres: 5 });
-
-      return Promise.resolve(done(null));
-    },
+    apply: (tx) => tx.send({ litres: 5 }),
     send: {
       intent: z.object({ litres: z.number() }),
       retry: { kind: 'with-key', windowMs: 60_000 },

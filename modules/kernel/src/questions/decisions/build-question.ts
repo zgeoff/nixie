@@ -86,7 +86,25 @@ function buildQuestionReason(row: QuestionRow, raised: RaisedText): QuestionReas
     return clear;
   }
 
-  const sealed = match(raised)
+  const sealed = pickRaisedReason(raised);
+
+  if (clear.kind === 'refused-send') {
+    return { ...clear, refusal: (sealed ?? { text: UNREADABLE_REASON }).text };
+  }
+
+  return {
+    kind: 'ruling',
+    reason: { ...(sealed ?? { text: UNREADABLE_REASON }), credits: clear.credits },
+    sendID: clear.sendID,
+  };
+}
+
+// The words a ruling or a refusal sealed in the event that raised the question, or null when they
+// can't be read.
+export function pickRaisedReason(
+  raised: RaisedText,
+): z.infer<typeof QUESTION_SCHEMAS.sealedReason> | null {
+  return match(raised)
     .with({ kind: 'present' }, (present) =>
       present.reasonJSON === undefined
         ? null
@@ -95,12 +113,6 @@ function buildQuestionReason(row: QuestionRow, raised: RaisedText): QuestionReas
     .with({ kind: 'erased' }, () => ({ text: ERASED_REASON }))
     .with({ kind: 'unreadable' }, () => null)
     .exhaustive();
-
-  return {
-    kind: 'ruling',
-    reason: { ...(sealed ?? { text: UNREADABLE_REASON }), credits: clear.credits },
-    sendID: clear.sendID,
-  };
 }
 
 // A closed question keeps the description it was raised with, which reads as failed once a forget

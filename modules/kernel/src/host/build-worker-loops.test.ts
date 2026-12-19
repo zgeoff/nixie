@@ -35,11 +35,7 @@ async function setupTest() {
       widensAccess: false,
     }),
     describe: () => ({ sentence: 'Order seeds.', fields: [] }),
-    apply: (tx) => {
-      tx.send({});
-
-      return Promise.resolve(done(null));
-    },
+    apply: (tx) => tx.send({}),
     send: {
       intent: z.object({}),
       retry: { kind: 'with-key', windowMs: 60_000 },

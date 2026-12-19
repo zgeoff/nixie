@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { SendRefusedError, defineFeature, done } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { rules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
@@ -29,11 +29,7 @@ async function setupTest() {
           widensAccess: false,
         }),
         describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
-        apply: (tx, input) => {
-          tx.send({ text: input.text });
-
-          return Promise.resolve(done(null));
-        },
+        apply: (tx, input) => tx.send({ text: input.text }),
         send: {
           intent: note,
           retry: { kind: 'repeatable' },

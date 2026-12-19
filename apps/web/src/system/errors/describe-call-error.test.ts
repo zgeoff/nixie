@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { SendEndingError } from '../act/send-ending-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { describeCallError } from './describe-call-error.ts';
 
@@ -98,8 +99,27 @@ test.each<[UnfinishedResult, string]>([
     { kind: 'stopped', hasBegun: true },
     'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.',
   ],
+  [
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'failed', reason: 'the mailbox is full' } },
+    'Sending it failed: the mailbox is full.',
+  ],
+  [
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'unknown', attempts: 3 } },
+    'Whether it went through is unknown. Check before you try it again.',
+  ],
+  [
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'abandoned', by: 'stop' } },
+    'It did not go through, and nixie will not try to send it again.',
+  ],
 ])('it describes an action that ended %o', (result, expected) => {
   expect(describeCallError(new ActionFailureError('garden.water', result))).toBe(expected);
+});
+
+test.each([
+  ['sent', 'nixie sent it. It has nothing to show here.'],
+  ['sending', 'nixie is still sending it. Activity shows the result when it comes.'],
+] as const)('it describes a read that ended as a send %s', (ending, expected) => {
+  expect(describeCallError(new SendEndingError('garden.list', ending))).toBe(expected);
 });
 
 test('it describes a failed connection as unreachable', () => {

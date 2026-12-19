@@ -10,6 +10,7 @@ test('it brings an unknown outcome of a send that never retries to the owner', (
       attempts: 1,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 5000,
     }),
   ).toStrictEqual({ kind: 'ask', reason: 'no-retry' });
@@ -29,6 +30,7 @@ test.each([
         attempts: row.attempts,
         firstAttemptAtMs: 0,
         lastAttemptAtMs: 0,
+        settlesWithinMs: 60_000,
         nowMs: 5000,
       }),
     ).toStrictEqual({ kind: 'retry', atMs: row.atMs });
@@ -44,6 +46,7 @@ test('it brings an unknown outcome to the owner once the service no longer keeps
       attempts: 1,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 60_000,
     }),
   ).toStrictEqual({ kind: 'ask', reason: 'key-expired' });
@@ -58,6 +61,7 @@ test('it brings an unknown outcome to the owner when the retry delay would land 
       attempts: 1,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 40_000,
     }),
   ).toStrictEqual({ kind: 'ask', reason: 'key-expired' });
@@ -72,6 +76,7 @@ test('it retries an unknown outcome of a repeatable send after the schedule dela
       attempts: 1,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 5000,
     }),
   ).toStrictEqual({ kind: 'retry', atMs: 35_000 });
@@ -86,9 +91,25 @@ test('it probes once the trust time has passed since the attempt started', () =>
       attempts: 1,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 2000,
+      settlesWithinMs: 60_000,
       nowMs: 5000,
     }),
   ).toStrictEqual({ kind: 'probe', atMs: 62_000 });
+});
+
+test('it probes a slow service only once its own settle time has passed', () => {
+  expect(
+    pickUnknownStep({
+      retry: { kind: 'never' },
+      hasProbe: true,
+      streak: 1,
+      attempts: 1,
+      firstAttemptAtMs: 0,
+      lastAttemptAtMs: 2000,
+      settlesWithinMs: 300_000,
+      nowMs: 5000,
+    }),
+  ).toStrictEqual({ kind: 'probe', atMs: 302_000 });
 });
 
 test('it brings the 3rd unknown outcome in a row to the owner whatever the send declares', () => {
@@ -100,6 +121,7 @@ test('it brings the 3rd unknown outcome in a row to the owner whatever the send 
       attempts: 3,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 5000,
     }),
   ).toStrictEqual({ kind: 'ask', reason: 'unknown-streak' });
@@ -114,6 +136,7 @@ test('it brings an unknown outcome of a repeatable send to the owner once the sc
       attempts: 5,
       firstAttemptAtMs: 0,
       lastAttemptAtMs: 0,
+      settlesWithinMs: 60_000,
       nowMs: 5000,
     }),
   ).toStrictEqual({ kind: 'ask', reason: 'retries-exhausted' });

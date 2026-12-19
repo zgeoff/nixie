@@ -43,7 +43,11 @@ import { seedReceiverWrite } from './seed-action-row.ts';
 type ReceiverReply = 'delivered' | 'wait' | 'throw';
 
 interface SendsCall {
-  readonly hook: 'onUnknownAnswered' | 'onAttemptAnswered' | 'onQuestionClosed';
+  readonly hook:
+    | 'onUnknownAnswered'
+    | 'onAttemptAnswered'
+    | 'onRefusedAnswered'
+    | 'onQuestionClosed';
   readonly sendID: string;
   readonly detail: unknown;
 }
@@ -184,6 +188,11 @@ function startKernel(
     },
     onAttemptAnswered: (_ktx, sendID, answer) => {
       shared.sendsCalls.push({ hook: 'onAttemptAnswered', sendID, detail: answer });
+
+      return Promise.resolve();
+    },
+    onRefusedAnswered: (_ktx, sendID, answer) => {
+      shared.sendsCalls.push({ hook: 'onRefusedAnswered', sendID, detail: answer });
 
       return Promise.resolve();
     },

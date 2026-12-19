@@ -51,7 +51,6 @@ test.each<[AnswerResult, string]>([
       result: {
         kind: 'sent',
         actionID: 'a-1',
-        value: {},
         outcome: { kind: 'unknown', attempts: 3 },
       },
     },
@@ -60,7 +59,7 @@ test.each<[AnswerResult, string]>([
   [
     {
       kind: 'answered',
-      result: { kind: 'sending', actionID: 'a-1', sendID: 's-1', value: {} },
+      result: { kind: 'sending', actionID: 'a-1', sendID: 's-1' },
     },
     'Approved. nixie is sending it.',
   ],
@@ -129,5 +128,39 @@ test.each<[AnswerResult, string]>([
     'nixie has no record of it. It may be gone already.',
   ],
 ])('it describes the answer %o', (answer, expected) => {
-  expect(formatAnswer(answer)).toBe(expected);
+  expect(formatAnswer(answer, 'approve')).toBe(expected);
+});
+
+test.each<[string, AnswerResult, string]>([
+  [
+    'retry',
+    { kind: 'answered', result: { kind: 'sending', actionID: 'a-1', sendID: 's-1' } },
+    'nixie is trying it again. Activity shows the result when it comes.',
+  ],
+  [
+    'drop',
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'failed', reason: 'the inbox is full.' },
+      },
+    },
+    'Dropped. Sending it failed: the inbox is full.',
+  ],
+  [
+    'drop',
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'abandoned', by: 'owner' },
+      },
+    },
+    'Dropped. nixie will not try to send it again.',
+  ],
+])('it never calls a %p of a send an approval: %o', (choice, answer, expected) => {
+  expect(formatAnswer(answer, choice)).toBe(expected);
 });

@@ -217,11 +217,7 @@ async function setupTest() {
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
     isPrivate: () => true,
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done({ queued: true });
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.strictObject({ text: z.string() }),
       attempt: (intent) =>
@@ -230,6 +226,36 @@ async function setupTest() {
           : Promise.resolve({ receipt: 'r-1' }),
       retry: { kind: 'never' },
       record: () => Promise.resolve(),
+    },
+  });
+
+  // Answers with what came back from outside, and the ID of what it saved.
+  const lookUp = kit.operation({
+    ...plain,
+    description: 'Looks a plant up in the seed library.',
+    impact: () => ({
+      ...plain.impact(),
+      destinations: [{ kind: 'service', id: 'test-service' }],
+    }),
+    input: z.strictObject({ name: z.string() }),
+    output: z.strictObject({ plantID: field.id('garden.plant'), entry: field.outsideText() }),
+    apply: (tx, input) => tx.send({ name: input.name }),
+    send: {
+      intent: z.strictObject({ name: z.string() }),
+      attempt: (intent) => Promise.resolve({ entry: `${intent.name} likes sun` }),
+      retry: { kind: 'repeatable' },
+      waitMs: 5000,
+      record: async (tx, _intent, outcome) => {
+        const subject = tx.newSubject('garden.plant');
+
+        if (outcome.kind === 'done' && outcome.sent !== null) {
+          await tx.append({ kind: 'garden.planted', subject, payload: {} });
+        }
+
+        return outcome.kind === 'done' && outcome.sent !== null
+          ? done({ plantID: subject.id, entry: outcome.sent.entry })
+          : undefined;
+      },
     },
   });
 
@@ -266,6 +292,7 @@ async function setupTest() {
       'garden.dig': dig,
       'garden.prune': prune,
       'garden.post': post,
+      'garden.look-up': lookUp,
     },
   });
 
@@ -858,7 +885,7 @@ test('it tells the model a send is under way, keeping the result private', async
 
   expect(outcome).toStrictEqual({
     kind: 'sending',
-    text: '{"queued":true}\nIt is still being sent. You hear how it went when it ends.',
+    text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
     isError: false,
     sources: [],
     isPrivate: true,
@@ -874,11 +901,7 @@ test('it reads the late notice of a send that went through as done', async () =>
 
   const notice = await ctx.readLateNotice('garden.post');
 
-  expect([notice.kind, notice.text, notice.isError]).toStrictEqual([
-    'sent',
-    '{"queued":true}',
-    false,
-  ]);
+  expect([notice.kind, notice.text, notice.isError]).toStrictEqual(['sent', 'Done.', false]);
 });
 
 test('it reads the late notice of a send the far side refused as failed, fencing the reason', async () => {
@@ -954,4 +977,22 @@ test('it keeps the late notice of an approved private call private', async () =>
     sources: [],
     isPrivate: true,
   });
+});
+
+test('it shows the model what came back from outside, fenced, with the ID of what was saved', async () => {
+  const ctx = await setupTest();
+
+  const surface = ctx.makeSurface(null)(ctx.openThread(['garden.look-up']));
+
+  const outcome = await surface.use(ctx.buildUse('garden_look_up', { name: 'Basil' }));
+
+  const [plant] = outcome.sources;
+
+  expect([
+    outcome.kind,
+    outcome.isError,
+    z.object({ type: z.literal('garden.plant') }).safeParse(plant).success,
+  ]).toStrictEqual(['done', false, true]);
+
+  expect(outcome.text).toMatch(/source="untrusted"[^<]*>[^<]*Basil likes sun/u);
 });

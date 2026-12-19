@@ -1,5 +1,5 @@
 import type { KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, Check, Ruling } from '../types.ts';
+import type { ActionID, Check, Destination, Ruling } from '../types.ts';
 import { ACTION_RULED } from './constants.ts';
 
 export interface RuledEntry {
@@ -11,9 +11,13 @@ export interface RuledEntry {
 
   // An allow for the user's routine read, which clients ignore. Any other ruling still shows.
   readonly routine: boolean;
+
+  // The place an attempt found, such as a redirect, ruled on in place of the impact's.
+  readonly destination?: Destination;
 }
 
-// Keeps every ruling an action got, in order, with the reason in the payload.
+// Keeps every ruling an action got, in order, with the reason, and any place it covered, in the
+// payload, so a forget of the action erases them.
 export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise<void> {
   await ktx.append({
     kind: ACTION_RULED,
@@ -31,6 +35,9 @@ export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise
         item: { type: credit.item.type, id: credit.item.id },
         version: credit.version,
       })),
+      ...(entry.destination === undefined
+        ? {}
+        : { destination: { kind: entry.destination.kind, id: entry.destination.id } }),
     },
   });
 }

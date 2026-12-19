@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { done } from '../../authoring/done.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
@@ -32,9 +31,7 @@ async function setupTest() {
     apply: async (tx, input) => {
       await tx.readPayload(input.boardEventID);
 
-      tx.send({ text: input.text });
-
-      return done(null);
+      return tx.send({ text: input.text });
     },
     send: {
       intent: z.object({ text: z.string() }),
@@ -64,9 +61,7 @@ async function setupTest() {
     apply: async (tx, input) => {
       await tx.readPayload(input.boardEventID);
 
-      tx.send({ refusal: input.refusal });
-
-      return done(null);
+      return tx.send({ refusal: input.refusal });
     },
     send: {
       intent: z.object({ refusal: z.string() }),
@@ -95,9 +90,7 @@ async function setupTest() {
     apply: async (tx, input) => {
       await tx.readPayload(input.boardEventID);
 
-      tx.send({ board: input.boardEventID });
-
-      return done(null);
+      return tx.send({ board: input.boardEventID });
     },
     send: {
       intent: z.object({ board: z.string() }),
@@ -202,7 +195,6 @@ test('it keeps the sources and privacy of a send that answers within the wait', 
   expect(result).toStrictEqual({
     kind: 'sent',
     actionID: expect.any(String),
-    value: null,
     outcome: { kind: 'done', sent: null, confirmedBy: null },
     sources: [board.subject],
     isPrivate: true,
@@ -228,7 +220,6 @@ test('it keeps the sources and privacy of a late outcome across a restart', asyn
       result: {
         kind: 'sent',
         actionID: sending.actionID,
-        value: null,
         outcome: { kind: 'done', sent: null, confirmedBy: null },
         sources: [{ type: 'post.board', id: board.subject.id }],
         isPrivate: true,
@@ -245,7 +236,6 @@ test('it gives the caller the reason a send failed', async () => {
   expect(result).toStrictEqual({
     kind: 'sent',
     actionID: expect.any(String),
-    value: null,
     outcome: { kind: 'failed', reason: 'the service says the bed is flooded' },
     sources: [board.subject],
   });
@@ -302,10 +292,10 @@ test('it records a send that fails after a forget erased its action, with none o
     settled: {
       kind: 'present',
       payload: {
-        result: { kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } },
+        result: { kind: 'sent', actionID, outcome: { kind: 'failed', reason } },
       },
     },
-    notices: [{ kind: 'sent', actionID, value: null, outcome: { kind: 'failed', reason } }],
+    notices: [{ kind: 'sent', actionID, outcome: { kind: 'failed', reason } }],
   });
 });
 
@@ -332,7 +322,7 @@ test('it records a send that lands after a forget erased its action, without the
     outcomes: [{ kind: 'present', payload: { sent: null } }],
     settled: {
       kind: 'present',
-      payload: { result: { kind: 'sent', actionID, value: null, outcome } },
+      payload: { result: { kind: 'sent', actionID, outcome } },
     },
   });
 });

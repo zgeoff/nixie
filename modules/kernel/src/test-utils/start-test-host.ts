@@ -12,6 +12,7 @@ import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost } from '../host/start-host.ts';
 import type { LeftOut } from '../kernel-parts.ts';
+import { closeQuestion } from '../questions/close-question.ts';
 import type {
   Actor,
   AnyFeature,
@@ -28,6 +29,7 @@ import type {
   Policy,
   ReadTx,
   Scope,
+  WithdrawnBy,
   WriteTx,
 } from '../types.ts';
 import { createTestIDs } from './create-test-ids.ts';
@@ -96,6 +98,9 @@ export interface TestHost<Ops extends OperationMap> {
 
   // The payload of each event of one kind, in log order, as the log keeps it.
   readonly readKindPayloads: (kind: string) => Promise<readonly PayloadRead[]>;
+
+  // Withdraws one open question as the kernel closes it, for a withdrawal no operation can reach.
+  readonly withdrawQuestion: (questionID: string, by: WithdrawnBy) => Promise<void>;
   readonly read: <S extends Scope, T>(
     feature: Feature<S>,
     work: (tx: ReadTx<S>) => Promise<T>,
@@ -266,6 +271,17 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
         }
 
         return payloads;
+      }),
+    withdrawQuestion: (questionID, by) =>
+      opened.context.write(async (ktx) => {
+        const row = await ktx.db
+          .selectFrom('kernel_questions')
+          .selectAll()
+          .where('question_id', '=', questionID)
+          .where('state', '=', 'open')
+          .executeTakeFirstOrThrow();
+
+        await closeQuestion(ktx, opened.parts, row, { kind: 'withdrawn', by });
       }),
     runWorker: async (name) => {
       const loop = loops.find((candidate) => candidate.name === name);

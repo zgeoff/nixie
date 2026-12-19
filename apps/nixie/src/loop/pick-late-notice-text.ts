@@ -8,19 +8,29 @@ export type LateNoticeText =
   | { readonly kind: 'result' }
   | { readonly kind: 'wait'; readonly reason: string };
 
+export interface LateSettled {
+  readonly kind: ActionResult['kind'];
+
+  // Whether the action sent, so its done result carries the answer the send recorded.
+  readonly hasSend: boolean;
+}
+
 // What a thread reads when an action it started settles after the call returned. A call that
 // waited for the owner gets one sentence naming its operation and what came of it; a send that
-// ends later reads as its result would have read.
+// ends later reads as its result would have read, the answer its send recorded included.
 export function pickLateNoticeText(
   operation: string,
-  resultKind: ActionResult['kind'],
+  settled: LateSettled,
   ownerName: string | null,
 ): LateNoticeText {
   const call = `Your call to ${operation} that waited for the owner`;
 
-  return match(resultKind)
+  if (settled.kind === 'done' && !settled.hasSend) {
+    return text(`${call} was approved, and it ran.`);
+  }
+
+  return match(settled.kind)
     .returnType<LateNoticeText>()
-    .with('done', () => text(`${call} was approved, and it ran.`))
     .with('sending', () =>
       text(`${call} was approved. It is still being sent. You hear how it went when it ends.`),
     )
@@ -44,7 +54,9 @@ export function pickLateNoticeText(
       kind: 'wait',
       reason: 'the action has not settled yet',
     }))
-    .with('sent', 'refused', 'unreachable', 'revoked', 'diverged', () => ({ kind: 'result' }))
+    .with('done', 'sent', 'refused', 'unreachable', 'revoked', 'diverged', () => ({
+      kind: 'result',
+    }))
     .exhaustive();
 }
 

@@ -740,6 +740,70 @@ test.each([
   ]);
 });
 
+test.each(['retry', 'drop'] as const)(
+  "#answer hands a %s answer of a refused send to sends, with the service's sealed reason",
+  async (choice) => {
+    const ctx = await setupTest();
+
+    const sendID = QUESTION_SCHEMAS.sendID.parse('send-3');
+
+    const asked = await ctx.seed.askedAction({
+      operation: 'reminders.set',
+      input: { text: 'book the plumber', dueAtMs: 9_000_000 },
+      cause: [],
+      reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
+      choices: [
+        { choice: 'retry', label: 'Try again' },
+        { choice: 'drop', label: 'Drop it' },
+      ],
+    });
+
+    const version = await ctx.readVersion(asked.questionID);
+
+    await ctx.answer('owner', {
+      questionID: asked.questionID,
+      choice,
+      seenDescriptionVersion: version,
+    });
+
+    expect(ctx.kernel.sendsCalls).toStrictEqual([
+      {
+        hook: 'onRefusedAnswered',
+        sendID: 'send-3',
+        detail: { choice, refusal: 'the diary is full' },
+      },
+    ]);
+  },
+);
+
+test("#read gives a refused send's reason from its sealed event, and keeps it out of the question rows", async () => {
+  const ctx = await setupTest();
+
+  const sendID = QUESTION_SCHEMAS.sendID.parse('send-4');
+
+  const asked = await ctx.seed.askedAction({
+    operation: 'reminders.set',
+    input: { text: 'book the plumber', dueAtMs: 9_000_000 },
+    cause: [],
+    reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
+    choices: [
+      { choice: 'retry', label: 'Try again' },
+      { choice: 'drop', label: 'Drop it' },
+    ],
+  });
+
+  const question = await ctx.readQuestion(asked.questionID);
+  const tables = await ctx.kernel.readTables();
+
+  expect({
+    reason: question?.reason,
+    clear: JSON.stringify(tables.questions).includes('the diary is full'),
+  }).toStrictEqual({
+    reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
+    clear: false,
+  });
+});
+
 test.each(['approve', 'reject'] as const)(
   '#answer hands an attempt %s to sends without settling the action',
   async (choice) => {
@@ -770,7 +834,13 @@ test.each(['approve', 'reject'] as const)(
       calls: ctx.kernel.sendsCalls,
       result: await ctx.readResultKind(asked.actionID),
     }).toStrictEqual({
-      calls: [{ hook: 'onAttemptAnswered', sendID: 'send-2', detail: { choice, atMs: 1_000_000 } }],
+      calls: [
+        {
+          hook: 'onAttemptAnswered',
+          sendID: 'send-2',
+          detail: { choice, given: null, atMs: 1_000_000 },
+        },
+      ],
       result: 'asked',
     });
   },

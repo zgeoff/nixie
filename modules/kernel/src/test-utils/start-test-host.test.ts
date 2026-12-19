@@ -251,6 +251,30 @@ test('#restart starts a new host over the same store, keeping what the old one w
   expect(beds).toStrictEqual([{ watered_at_ms: null }]);
 });
 
+test('#withdrawQuestion closes an open question as withdrawn by the change it is given', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askToPlant();
+
+  invariant(asked.kind === 'asked', `the planting ended ${asked.kind}`);
+
+  await ctx.withdrawQuestion(asked.questionID, {
+    kind: 'changed',
+    subject: { type: 'garden.bed', id: 'north' },
+  });
+
+  const listed = await ctx.capability().act('kernel.questions', {});
+
+  invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+  expect(listed.value.map((question) => question.state)).toStrictEqual([
+    {
+      kind: 'withdrawn',
+      by: { kind: 'changed', subject: { type: 'garden.bed', id: 'north' } },
+      atMs: 1000,
+    },
+  ]);
+});
+
 test('#startTestHost hands a late notice to the outbox it is given, which reads a short ID and writes through a port', async () => {
   const ctx = await setupTest();
 

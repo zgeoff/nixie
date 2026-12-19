@@ -1,6 +1,7 @@
 # 0067: The kernel owns sends, with a probe from the feature
 
 - Date: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
@@ -9,8 +10,14 @@
 An operation whose impact lists a destination declares a send, and the kernel refuses the action
 otherwise. The send's intent commits with the action. After the commit, the kernel's send worker
 makes each attempt outside any transaction, with one key for every attempt of that send. The feature
-supplies the attempt, an optional probe and the step that records the outcome. The kernel owns the
-intent, the attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
+supplies the attempt, an optional probe, how long the service takes to show what it did, and the
+step that records the outcome, whose return becomes the action's result. The kernel owns the intent,
+the attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
+
+[`modules/kernel/src/sends/types.ts`](../../modules/kernel/src/sends/types.ts) defines the send
+contract, including the probe, and
+[`modules/kernel/src/types.ts`](../../modules/kernel/src/types.ts) defines an operation's `prepare`
+step.
 
 Sends carry outward effects that must never take effect twice. The journal that replays a script is
 a separate mechanism, and the model loop never uses sends. Web fetch is the first real user of

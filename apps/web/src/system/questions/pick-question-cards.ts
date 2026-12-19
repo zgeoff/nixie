@@ -3,7 +3,7 @@ import type { AnswerResult, Question } from './types.ts';
 
 // How this page's answer to a question ended. failed means the answer got no reply nixie confirmed.
 export type PageAnswer =
-  | { readonly kind: 'answered'; readonly answer: AnswerResult }
+  | { readonly kind: 'answered'; readonly answer: AnswerResult; readonly choice: string }
   | { readonly kind: 'failed' };
 
 export interface TrackedQuestion {
@@ -12,7 +12,7 @@ export interface TrackedQuestion {
 }
 
 export type CardOutcome =
-  | { readonly kind: 'answered'; readonly answer: AnswerResult }
+  | { readonly kind: 'answered'; readonly answer: AnswerResult; readonly choice: string }
   | { readonly kind: 'unknown' };
 
 export interface QuestionCardView {

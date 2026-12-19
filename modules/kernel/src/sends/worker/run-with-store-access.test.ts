@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
-import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import type { AttemptContext } from '../../types.ts';
+import type { AttemptContext, SendTimes } from '../../types.ts';
 
 interface PostTables {
   readonly post_tokens: { token_id: string; value: string };
@@ -48,7 +47,9 @@ async function setupTest() {
   // What each attempt or probe read, and the read it was given, kept to call after it ended.
   const seen: { by: string; values: string[] }[] = [];
   const kept: AttemptContext['read'][] = [];
-  const attemptOutcomes: ('sent' | 'cut')[] = [];
+  const writeLate: (() => Promise<string>)[] = [];
+  const times: { by: string; times: SendTimes }[] = [];
+  const attemptOutcomes: ('sent' | 'cut' | 'cut-after-note')[] = [];
 
   const deliver = kit.operation({
     description: 'Posts a note with the stored token.',
@@ -61,11 +62,7 @@ async function setupTest() {
       widensAccess: false,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return Promise.resolve(done(null));
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.object({ text: z.string() }),
       retry: { kind: 'never' },
@@ -80,14 +77,30 @@ async function setupTest() {
         });
 
         kept.push(context.read);
+        writeLate.push(() => context.write(() => Promise.resolve('late')));
+        times.push({ by: 'attempt', times: context.times });
 
-        if (attemptOutcomes.shift() === 'cut') {
+        const outcome = attemptOutcomes.shift();
+
+        if (outcome === 'cut-after-note') {
+          await context.write((tx) =>
+            tx.append({
+              kind: 'post.token-set',
+              subject: tx.newSubject('post.token'),
+              payload: { value: 'about to post' },
+            }),
+          );
+        }
+
+        if (outcome === 'cut' || outcome === 'cut-after-note') {
           throw new Error('the connection dropped');
         }
 
         return null;
       },
       probe: async (_intent, context) => {
+        times.push({ by: 'probe', times: context.times });
+
         seen.push({
           by: 'probe',
           values: await context.read(async (tx) => {
@@ -118,6 +131,8 @@ async function setupTest() {
     ...testHost,
     seen,
     kept,
+    writeLate,
+    times,
     attemptOutcomes,
     setToken: (value: string) =>
       testHost.write(post, async (tx) => {
@@ -162,7 +177,7 @@ test('it refuses a read made after the send attempt ended', async () => {
   const lateRead = ctx.kept.at(0) ?? (() => Promise.resolve('no read was kept'));
 
   expect(lateRead(() => Promise.resolve('late'))).rejects.toThrow(
-    /a read ran after a send attempt of post ended/u,
+    /a send attempt of post used the store after it ended/u,
   );
 });
 
@@ -182,5 +197,54 @@ test('it lets the probe of an unknown send read its own feature tables', async (
   expect(ctx.seen).toStrictEqual([
     { by: 'attempt', values: ['t-north'] },
     { by: 'probe', values: ['t-north'] },
+  ]);
+});
+
+test('it refuses a write made after the send attempt ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.post('north', 5000);
+
+  const lateWrite = ctx.writeLate.at(0) ?? (() => Promise.resolve('no write was kept'));
+
+  expect(lateWrite()).rejects.toThrow(/a send attempt of post used the store after it ended/u);
+});
+
+test('it keeps a note an attempt wrote before it was cut, for the probe to read', async () => {
+  const ctx = await setupTest();
+
+  ctx.attemptOutcomes.push('cut-after-note');
+
+  await ctx.post('north', 0);
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.sendReaches({ state: 'done' });
+
+  expect(ctx.seen).toStrictEqual([
+    { by: 'attempt', values: [] },
+    { by: 'probe', values: ['about to post'] },
+  ]);
+});
+
+test('it tells the attempt and the probe when the send was queued and last began', async () => {
+  const ctx = await setupTest();
+
+  const startMs = ctx.clock.now();
+  const expected = { queuedAtMs: startMs, startedAtMs: startMs };
+
+  ctx.attemptOutcomes.push('cut');
+
+  await ctx.post('north', 0);
+  await ctx.sendReaches({ state: 'unknown', attempts: 1 });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.sendReaches({ state: 'done' });
+
+  expect(ctx.times).toStrictEqual([
+    { by: 'attempt', times: expected },
+    { by: 'probe', times: expected },
   ]);
 });

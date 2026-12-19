@@ -123,6 +123,48 @@ test.each([
     expected: { kind: 'unknown-send', choice: 'drop' },
   },
   {
+    name: 'refused-send for a try again of the version seen',
+    question: {
+      expiry: null,
+      target: 'refused-send',
+      choices: [
+        { choice: 'retry', label: 'Try again' },
+        { choice: 'drop', label: 'Drop it' },
+      ],
+    },
+    answer: { choice: 'retry', seenDescriptionVersion: 'v1' },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'refused-send', choice: 'retry' },
+  },
+  {
+    name: 'refused-send for a drop with no version seen',
+    question: {
+      expiry: null,
+      target: 'refused-send',
+      choices: [
+        { choice: 'retry', label: 'Try again' },
+        { choice: 'drop', label: 'Drop it' },
+      ],
+    },
+    answer: { choice: 'drop', seenDescriptionVersion: null },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'refused-send', choice: 'drop' },
+  },
+  {
+    name: 'invalid for a happened on a refused send, even if the choices list offered it',
+    question: {
+      expiry: null,
+      target: 'refused-send',
+      choices: [{ choice: 'happened', label: 'It happened' }],
+    },
+    answer: { choice: 'happened', seenDescriptionVersion: 'v1' },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [{ path: ['choice'], message: 'happened does not fit this question' }],
+    },
+  },
+  {
     name: 'a rejection of a question whose description failed to draw',
     question: { choices: [{ choice: 'reject', label: 'Reject' }] },
     answer: { choice: 'reject', seenDescriptionVersion: null },

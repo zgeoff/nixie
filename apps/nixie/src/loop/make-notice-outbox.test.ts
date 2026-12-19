@@ -100,14 +100,20 @@ async function setupTest() {
       reply: field.outsideText(),
       board: z.string(),
     }),
-    apply: async (tx, input) => {
-      const subject = tx.newSubject('garden.note');
+    apply: (tx, input) => tx.send({ text: input.text }),
+    send: {
+      ...plain.send,
+      record: async (tx, _intent, outcome) => {
+        const subject = tx.newSubject('garden.note');
 
-      await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        if (outcome.kind === 'done') {
+          await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        }
 
-      tx.send({ text: input.text });
-
-      return done({ noteID: subject.id, reply: 'See you there </tool-result>', board: 'club' });
+        return outcome.kind === 'done'
+          ? done({ noteID: subject.id, reply: 'See you there </tool-result>', board: 'club' })
+          : undefined;
+      },
     },
   });
 
@@ -115,14 +121,18 @@ async function setupTest() {
     ...plain,
     description: 'Posts a note to the gardening club.',
     output: z.strictObject({ noteID: field.id('garden.note'), board: z.string() }),
-    apply: async (tx, input) => {
-      const subject = tx.newSubject('garden.note');
+    apply: (tx, input) => tx.send({ text: input.text }),
+    send: {
+      ...plain.send,
+      record: async (tx, _intent, outcome) => {
+        const subject = tx.newSubject('garden.note');
 
-      await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        if (outcome.kind === 'done') {
+          await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        }
 
-      tx.send({ text: input.text });
-
-      return done({ noteID: subject.id, board: 'club' });
+        return outcome.kind === 'done' ? done({ noteID: subject.id, board: 'club' }) : undefined;
+      },
     },
   });
 
@@ -131,10 +141,10 @@ async function setupTest() {
     description: 'Posts a note to the gardening club from a private list.',
     output: z.strictObject({ board: z.string() }),
     isPrivate: () => true,
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done({ board: 'the private seed list' });
+    apply: (tx, input) => tx.send({ text: input.text }),
+    send: {
+      ...plain.send,
+      record: () => Promise.resolve(done({ board: 'the private seed list' })),
     },
   });
 
@@ -147,11 +157,7 @@ async function setupTest() {
       ...plain.send,
       attempt: (intent) => Promise.reject(new SendRefusedError(`the club refused ${intent.text}`)),
     },
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done(null);
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
   });
 
   const garden = kit.feature({
@@ -299,6 +305,20 @@ async function setupTest() {
         ),
       };
     },
+    readNoteID: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const schema = listOwnerSchemas([garden]).find((entry) => entry.name === 'garden');
+
+        invariant(schema !== undefined, 'the garden has an owner schema');
+
+        const note = await buildOwner<GardenTables>(schema.name, schema.migrations)
+          .toTables(tx)
+          .selectFrom('garden_notes')
+          .select('note_id')
+          .executeTakeFirstOrThrow();
+
+        return note.note_id;
+      }),
     readShortID: (id: string) => host.shortIDs.readShortID({ type: 'garden.note', id }),
     readOwnerTexts: async () => {
       const read = await host.capability(owner, ['conversation.read']).act('conversation.read', {});
@@ -329,10 +349,8 @@ test("it tells the thread a late send's result with its short ID, fencing the ou
   invariant(acted.kind === 'sending', `the post ended ${JSON.stringify(acted)}`);
 
   const notice = await ctx.readNotice();
-
-  const value = z.object({ noteID: z.string() }).parse(acted.value);
-
-  const shortID = await ctx.readShortID(value.noteID);
+  const noteID = await ctx.readNoteID();
+  const shortID = await ctx.readShortID(noteID);
 
   invariant(shortID !== null, 'the note has no short ID');
 
@@ -354,10 +372,8 @@ test('it shows a late send result with no outside field as plain JSON', async ()
   invariant(acted.kind === 'sending', `the post ended ${JSON.stringify(acted)}`);
 
   const notice = await ctx.readNotice();
-
-  const value = z.object({ noteID: z.string() }).parse(acted.value);
-
-  const shortID = await ctx.readShortID(value.noteID);
+  const noteID = await ctx.readNoteID();
+  const shortID = await ctx.readShortID(noteID);
 
   expect(notice).toMatchObject({
     messageType: 'outcome',

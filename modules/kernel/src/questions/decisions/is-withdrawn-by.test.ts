@@ -98,6 +98,18 @@ test.each([
     expected: true,
   },
   {
+    name: 'a stop of the cause of a question about a send the service turned down',
+    by: { kind: 'stop', cause: { type: 'tasks.run', id: 'run-7' } },
+    overrides: { reason: 'refused-send' },
+    expected: true,
+  },
+  {
+    name: 'a forget of the cause of a question about a send the service turned down',
+    by: { kind: 'forget', subject: { type: 'tasks.run', id: 'run-7' } },
+    overrides: { reason: 'refused-send' },
+    expected: true,
+  },
+  {
     name: 'a forget of something unrelated',
     by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
     overrides: {},

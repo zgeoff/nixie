@@ -31,6 +31,7 @@ export const QUESTION_SCHEMAS = {
   clearReason: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('ruling'), credits: z.array(credit), sendID: sendID.nullable() }),
     z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
+    z.object({ kind: z.literal('refused-send'), sendID, refusals: z.number() }),
   ]),
   sealedReason: z.object({ text: z.string(), detail }),
   choices: z.array(z.object({ choice: z.string(), label: z.string(), takesEdits })),
@@ -47,7 +48,7 @@ export const QUESTION_SCHEMAS = {
   ]),
   raisedClear: z.object({
     actionID: z.string(),
-    reason: z.enum(['ruling', 'unknown-send']),
+    reason: z.enum(['ruling', 'unknown-send', 'refused-send']),
     reasonJSON: z.string(),
     sendID: z.string().nullable(),
     choicesJSON: z.string(),

@@ -224,12 +224,11 @@ test('it replays a send that committed before nixie was killed as the same actio
     sends: settled.rows[0]?.sends.map((send) => ({ send_id: send.send_id, state: send.state })),
     keys: ctx.requests.map((request) => request.key),
   }).toStrictEqual({
-    pending: [{ kind: 'sending', actionID, sendID, value: null, sources: [] }],
+    pending: [{ kind: 'sending', actionID, sendID, sources: [] }],
     settled: [
       {
         kind: 'sent',
         actionID,
-        value: null,
         outcome: { kind: 'done', sent: null, confirmedBy: null },
         sources: [],
       },

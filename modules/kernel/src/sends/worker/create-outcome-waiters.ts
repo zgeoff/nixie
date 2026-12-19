@@ -19,6 +19,7 @@ export function createOutcomeWaiters(): OutcomeWaiters {
         }
       };
     },
+    has: (sendID) => listeners.has(sendID),
     resolve: (sendID, outcome) => {
       for (const listener of listeners.get(sendID) ?? []) {
         listener(outcome);

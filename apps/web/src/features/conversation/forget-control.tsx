@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import type { SourceRef } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -30,7 +30,7 @@ export function ForgetControl(props: ForgetControlProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
 
   const forget = useMutation({
-    mutationFn: (messageID: string) => runAct(nixie, 'conversation.forget', { messageID }),
+    mutationFn: (messageID: string) => runRead(nixie, 'conversation.forget', { messageID }),
     onSuccess: (forgotten) => {
       setOpen(false);
 

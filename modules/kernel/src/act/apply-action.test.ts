@@ -161,11 +161,7 @@ async function setupTest() {
   const smuggle = kit.operation({
     ...shape,
     description: 'Mails a label, but names no destination.',
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done({ labelID: input.text });
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send,
   });
 
@@ -192,11 +188,7 @@ async function setupTest() {
     ...shape,
     description: 'Mails a label to a neighbour.',
     impact: () => ({ ...shape.impact(), destinations: [{ kind: 'neighbour', id: 'next-door' }] }),
-    apply: (tx, input) => {
-      tx.send({ text: input.text });
-
-      return done({ labelID: input.text });
-    },
+    apply: (tx, input) => tx.send({ text: input.text }),
     send,
   });
 
@@ -608,7 +600,6 @@ test('#act queues the send of an action that names its destination', async () =>
     kind: 'sending',
     actionID: expect.any(String),
     sendID: expect.any(String),
-    value: { labelID: 'tomato' },
     sources: [],
   });
 });

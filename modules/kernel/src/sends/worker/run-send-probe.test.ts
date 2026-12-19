@@ -18,8 +18,10 @@ test('it returns what the probe found', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
@@ -40,8 +42,10 @@ test('it cannot tell for a send with no probe', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },
@@ -63,8 +67,10 @@ test('it cannot tell when the probe throws', async () => {
     send,
     { to: 'garden' },
     {
+      action: { actor: { id: 'owner', label: 'you' }, cause: [] },
       key: 'k-1',
       attempt: 1,
+      times: { queuedAtMs: 0, startedAtMs: 1000 },
       signal: new AbortController().signal,
       read: () => Promise.reject(new Error('the attempt read its tables')),
     },

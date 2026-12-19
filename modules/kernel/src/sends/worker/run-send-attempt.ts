@@ -1,3 +1,4 @@
+import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import type { AnyOperation, AttemptContext } from '../../types.ts';
 import type { AttemptResult } from '../types.ts';
@@ -12,6 +13,10 @@ export async function runSendAttempt(
   try {
     return { kind: 'sent', sent: await send.attempt(intent, context) };
   } catch (error) {
+    if (error instanceof NeedsUserError) {
+      return { kind: 'held', sentence: error.message, fields: error.fields };
+    }
+
     if (error instanceof SendRefusedError) {
       return {
         kind: 'refused',

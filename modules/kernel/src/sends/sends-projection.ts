@@ -14,8 +14,15 @@ export const sendClearSchemas = {
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
   }),
-  'kernel.send-held': z.object({ attempt: z.int() }),
-  'kernel.send-answered': z.object({ choice: z.enum(['approve', 'retry']) }),
+  'kernel.send-held': z.object({
+    attempt: z.int(),
+    isRefusal: z.boolean(),
+    isLastRefusal: z.literal(true).exactOptional(),
+  }),
+  'kernel.send-answered': z.object({
+    choice: z.enum(['approve', 'retry']),
+    hasGiven: z.boolean(),
+  }),
   'kernel.send-attempt-started': z.object({ attempt: z.int(), key: z.string() }),
   'kernel.send-retry-scheduled': z.object({ nextAtMs: timeMs, isRefusal: z.boolean() }),
   'kernel.send-unknown': z.object({
@@ -77,27 +84,65 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
           action_id: queued.actionID,
           operation: queued.operation,
           state: 'queued',
+          queued_at_ms: event.atMs,
           attempts: 0,
           refused_count: 0,
+          asked_count: 0,
           unknown_streak: 0,
           key_first_attempt_at_ms: null,
           last_attempt_at_ms: null,
           asked_at_ms: queued.askedAtMs,
           next_attempt_at_ms: event.atMs,
           answered_at_ms: queued.approvedAtMs,
+          held_by: null,
           owner_retry_at_ms: null,
           committed_event_id: event.eventID,
           outcome_event_id: null,
+          given_event_id: null,
         })
         .execute();
     })
-    .with('kernel.send-held', () =>
-      update({ state: 'waiting-answer', next_attempt_at_ms: null, asked_at_ms: event.atMs }),
-    )
-    .with('kernel.send-answered', (kind) => {
+    .with('kernel.send-held', async (kind) => {
+      const held = sendClearSchemas[kind].parse(clear);
+      const isLastRefusal = held.isLastRefusal === true;
+      const refusedCount = held.isRefusal ? 1 : 0;
+
+      // A hold after the last refusal counts the refusal, and never as an ask.
+      const askedCount = held.isRefusal && !isLastRefusal ? 1 : 0;
+
+      // Only the rules' question covers the attempt, so the attempt's own leaves its time alone.
+      await db
+        .updateTable('kernel_sends')
+        .set((eb) => ({
+          state: 'waiting-answer',
+          next_attempt_at_ms: null,
+          held_by: pickHeldBy(held.isRefusal, isLastRefusal),
+          ...(held.isRefusal ? {} : { asked_at_ms: event.atMs }),
+          refused_count: eb('refused_count', '+', refusedCount),
+          asked_count: eb('asked_count', '+', askedCount),
+        }))
+        .where('send_id', '=', sendID)
+        .execute();
+    })
+    .with('kernel.send-answered', async (kind) => {
+      const answered = sendClearSchemas[kind].parse(clear);
+
+      const held = await db
+        .selectFrom('kernel_sends')
+        .select('held_by')
+        .where('send_id', '=', sendID)
+        .executeTakeFirst();
+
+      // What the user fills in for an attempt never approves it, and an approval for the rules never
+      // replaces what they filled in.
+      const given: Partial<SendRow> = answered.hasGiven ? { given_event_id: event.eventID } : {};
+
+      const answeredAttempt: Partial<SendRow> =
+        held?.held_by === 'attempt' ? given : { answered_at_ms: event.atMs };
+
       const values: Partial<SendRow> =
-        sendClearSchemas[kind].parse(clear).choice === 'approve'
-          ? { state: 'queued', next_attempt_at_ms: event.atMs, answered_at_ms: event.atMs }
+        answered.choice === 'approve'
+          ? { state: 'queued', next_attempt_at_ms: event.atMs, ...answeredAttempt }
           : {
               state: 'queued',
               next_attempt_at_ms: event.atMs,
@@ -158,4 +203,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       }),
     )
     .otherwise(async () => {});
+}
+
+function pickHeldBy(isRefusal: boolean, isLastRefusal: boolean): SendRow['held_by'] {
+  if (isLastRefusal) {
+    return 'refusals';
+  }
+
+  return isRefusal ? 'attempt' : 'ruling';
 }

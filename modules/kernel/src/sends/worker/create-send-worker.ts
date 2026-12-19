@@ -1,15 +1,19 @@
+import { toTagged } from '@zgeoff/std';
+import { describeError } from '../../act/describe-error.ts';
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
-import type { ProbeResult } from '../../types.ts';
+import type { ActionID, ProbeResult } from '../../types.ts';
 import type { Waker } from '../../wake/create-waker.ts';
-import { failedWorkBackoffMs, idleSleepMs, maxRunningSends } from '../constants.ts';
+import { buildSendKey } from '../build-send-key.ts';
+import { failedWorkBackoffMs, idleSleepMs, maxRunningSends, onlySendPlace } from '../constants.ts';
 import { readSendIntent } from '../steps/read-send-intent.ts';
 import { writeAttemptResult } from '../steps/write-attempt-result.ts';
 import { writeClaim } from '../steps/write-claim.ts';
+import { writeDestinationCheck } from '../steps/write-destination-check.ts';
 import { writeProbeResult } from '../steps/write-probe-result.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { runSendAttempt } from './run-send-attempt.ts';
 import { runSendProbe } from './run-send-probe.ts';
-import { runWithAttemptRead } from './run-with-attempt-read.ts';
+import { runWithStoreAccess } from './run-with-store-access.ts';
 
 export interface SendWorker {
   readonly start: () => void;
@@ -35,24 +39,53 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return;
     }
 
-    const result = await runWithAttemptRead(deps, claim.feature, (read) =>
+    const result = await runWithStoreAccess(deps, claim.feature, (access) =>
       runSendAttempt(claim.send, claim.intent, {
+        action: claim.origin,
         key: claim.key,
         attempt: claim.attempt,
+        times: claim.times,
+        given: claim.given,
         signal,
-        read,
+        ...access,
+        checkDestination: (destination) => writeDestinationCheck(deps, claim, destination),
       }),
     );
 
-    await deps.context.write((ktx) =>
-      writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result }),
-    );
+    const writeEnded = (ended: typeof result): Promise<void> =>
+      deps.context.write((ktx) =>
+        writeAttemptResult(ktx, deps, { sendID, attempt: claim.attempt, result: ended }),
+      );
+
+    try {
+      await writeEnded(result);
+    } catch (error) {
+      // A stopped host writes no more; the next start finds the cut attempt.
+      if (signal.aborted) {
+        throw error;
+      }
+
+      // The service answered and nixie could not record it, so the outcome is unknown, not lost.
+      await writeEnded({ kind: 'unknown', reason: describeError(error) });
+    }
   };
 
   const runProbe = async (due: SendRow): Promise<void> => {
     const found = await readProbeResult(due);
 
-    await deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, found));
+    const writeFound = (result: ProbeResult<unknown>): Promise<void> =>
+      deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, result));
+
+    try {
+      await writeFound(found);
+    } catch (error) {
+      if (signal.aborted) {
+        throw error;
+      }
+
+      // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
+      await writeFound({ kind: 'unknown' });
+    }
   };
 
   // A send whose operation or intent is gone cannot be probed, so its outcome stays unknown.
@@ -64,16 +97,29 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       return { kind: 'unknown' };
     }
 
-    const intent = await deps.context.read((ktx) =>
-      readSendIntent(ktx.tx, deps.context.log, due, send),
-    );
+    const actionID = toTagged<ActionID>(due.action_id);
 
-    if (intent.kind !== 'present') {
+    const read = await deps.context.read(async (ktx) => ({
+      intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
+      action: await deps.parts().actions.readAction(ktx, actionID),
+    }));
+
+    if (read.intent.kind !== 'present' || read.action === null) {
       return { kind: 'unknown' };
     }
 
-    return runWithAttemptRead(deps, installed.feature, (read) =>
-      runSendProbe(send, intent.value, { key: due.send_id, attempt: due.attempts, signal, read }),
+    const intent = read.intent.value;
+    const action = { actor: read.action.actor, cause: read.action.cause };
+
+    return runWithStoreAccess(deps, installed.feature, (access) =>
+      runSendProbe(send, intent, {
+        action,
+        key: buildSendKey(due.action_id, onlySendPlace),
+        attempt: due.attempts,
+        times: { queuedAtMs: due.queued_at_ms, startedAtMs: due.last_attempt_at_ms },
+        signal,
+        read: access.read,
+      }),
     );
   };
 

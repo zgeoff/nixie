@@ -10,7 +10,7 @@ import type { NoticesTables } from './types.ts';
 // current result, so the thread hears the latest state and never text a forget erased.
 export function createNotices(context: KernelContext, parts: KernelParts): Notices {
   return {
-    notifyLate: async (ktx, actionID) => {
+    notifyLate: async (ktx, actionID, afterMs) => {
       const pending = await ktx.db
         .selectFrom('kernel_notices')
         .select('notice_id')
@@ -26,8 +26,24 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
         kind: 'kernel.notice-queued',
         subject: { type: 'kernel.notice', id: ktx.newID() },
         references: [{ role: 'about', target: { type: 'kernel.action', id: actionID } }],
-        clear: { actionID },
+        clear: { actionID, ...(afterMs === undefined ? {} : { dueAtMs: ktx.nowMs + afterMs }) },
       });
+    },
+    take: async (ktx, actionID) => {
+      const pending = await ktx.db
+        .selectFrom('kernel_notices')
+        .select(['notice_id', 'attempts'])
+        .where('action_id', '=', actionID)
+        .where('state', '=', 'pending')
+        .executeTakeFirst();
+
+      if (pending !== undefined) {
+        await ktx.append({
+          kind: 'kernel.notice-delivered',
+          subject: { type: 'kernel.notice', id: pending.notice_id },
+          clear: { attempts: pending.attempts },
+        });
+      }
     },
     deliverDue: async (ktx, atMs) => {
       const due = await ktx.db
@@ -118,7 +134,19 @@ async function readLateNotice(
 
   const result = await parts().actions.readResult(ktx, actionID);
 
-  return { actionID, operation: action.operation, cause: action.cause, result };
+  const send = await ktx.db
+    .selectFrom('kernel_sends')
+    .select('send_id')
+    .where('action_id', '=', actionID)
+    .executeTakeFirst();
+
+  return {
+    actionID,
+    operation: action.operation,
+    cause: action.cause,
+    result,
+    hasSend: send !== undefined,
+  };
 }
 
 // A receiver that throws is rolled back to its savepoint and tried again later, like a wait, so one

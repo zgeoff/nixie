@@ -28,6 +28,7 @@ import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readOpenQuestionCount } from './read-open-question-count.ts';
+import { readRaisedText } from './read-raised-text.ts';
 import type { QuestionRow } from './types.ts';
 import { withdrawUsing } from './withdraw-using.ts';
 
@@ -117,30 +118,47 @@ async function raiseQuestion(
 
 // Credits name rules by ID and version, so they stay readable after a forget.
 function pickClearReason(reason: QuestionReason): JsonObject {
-  return reason.kind === 'unknown-send'
-    ? { kind: reason.kind, sendID: reason.sendID, attempts: reason.attempts }
-    : {
-        kind: reason.kind,
-        sendID: reason.sendID,
-        credits: reason.reason.credits.map((credit) => ({
-          item: { type: credit.item.type, id: credit.item.id },
-          version: credit.version,
-        })),
-      };
+  return match(reason)
+    .returnType<JsonObject>()
+    .with({ kind: 'unknown-send' }, (unknown) => ({
+      kind: unknown.kind,
+      sendID: unknown.sendID,
+      attempts: unknown.attempts,
+    }))
+    .with({ kind: 'refused-send' }, (refused) => ({
+      kind: refused.kind,
+      sendID: refused.sendID,
+      refusals: refused.refusals,
+    }))
+    .with({ kind: 'ruling' }, (ruling) => ({
+      kind: ruling.kind,
+      sendID: ruling.sendID,
+      credits: ruling.reason.credits.map((credit) => ({
+        item: { type: credit.item.type, id: credit.item.id },
+        version: credit.version,
+      })),
+    }))
+    .exhaustive();
 }
 
-// A ruling's text quotes the owner's rules and its detail is free data, so both stay sealed.
+// A ruling's text quotes the owner's rules, its detail is free data, and a refusal's reason is the
+// service's own text, so each stays sealed.
 function pickSealedReason(reason: QuestionReason): { readonly reasonJSON?: string } {
-  if (reason.kind === 'unknown-send') {
-    return {};
-  }
+  return match(reason)
+    .returnType<{ readonly reasonJSON?: string }>()
+    .with({ kind: 'unknown-send' }, () => ({}))
+    .with({ kind: 'refused-send' }, (refused) => ({
+      reasonJSON: JSON.stringify({ text: refused.refusal }),
+    }))
+    .with({ kind: 'ruling' }, (ruling) => {
+      const sealed =
+        ruling.reason.detail === undefined
+          ? { text: ruling.reason.text }
+          : { text: ruling.reason.text, detail: ruling.reason.detail };
 
-  const sealed =
-    reason.reason.detail === undefined
-      ? { text: reason.reason.text }
-      : { text: reason.reason.text, detail: reason.reason.detail };
-
-  return { reasonJSON: JSON.stringify(sealed) };
+      return { reasonJSON: JSON.stringify(sealed) };
+    })
+    .exhaustive();
 }
 
 // A description that fails to draw at the claim leaves only a rejection, so the claim reports it as
@@ -233,31 +251,6 @@ async function readQuestions(
   }
 
   return questions;
-}
-
-async function readRaisedText(
-  ktx: KernelReadTx,
-  context: KernelContext,
-  row: QuestionRow,
-): Promise<RaisedText> {
-  const read = await context.log.readPayload(ktx.tx, row.raised_event_id);
-
-  return match(read)
-    .returnType<RaisedText>()
-    .with({ kind: 'present' }, (present) => {
-      const payload = QUESTION_SCHEMAS.raisedPayload.safeParse(present.payload);
-
-      return payload.success
-        ? {
-            kind: 'present',
-            reasonJSON: payload.data.reasonJSON,
-            descriptionJSON: payload.data.descriptionJSON,
-          }
-        : { kind: 'unreadable' };
-    })
-    .with({ kind: 'erased' }, () => ({ kind: 'erased' }))
-    .with({ kind: 'missing' }, { kind: 'damaged' }, () => ({ kind: 'unreadable' }))
-    .exhaustive();
 }
 
 // An open question shows the description as it would be drawn now, so its version is the one an

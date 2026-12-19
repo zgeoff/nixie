@@ -53,8 +53,16 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     by: withdrawnBySchema,
   }),
   z.object({ kind: z.literal('expired'), actionID, source: z.enum(['operation', 'policy']) }),
-  z.object({ kind: z.literal('sending'), actionID, sendID: z.string(), value: z.unknown() }),
-  z.object({ kind: z.literal('sent'), actionID, value: z.unknown(), outcome: outcomeSchema }),
+  z.object({
+    kind: z.literal('sending'),
+    actionID,
+    sendID: z.string(),
+  }),
+  z.object({
+    kind: z.literal('sent'),
+    actionID,
+    outcome: outcomeSchema,
+  }),
   z.object({ kind: z.literal('invalid'), issues: issuesSchema }),
   z.object({ kind: z.literal('unreachable'), operation: z.string() }),
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),

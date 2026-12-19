@@ -7,7 +7,7 @@ import type { ActionID, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import { hasOnlyRefusals } from './has-only-refusals.ts';
 import { readSendRow } from './steps/read-send-row.ts';
-import { writeSendOutcome } from './steps/write-send-outcome.ts';
+import { writeOwnerConfirmedOutcome, writeSendOutcome } from './steps/write-send-outcome.ts';
 import { writeSendUnknown, writeUnknownForOwner } from './steps/write-send-unknown.ts';
 import type { AbandonedBy, QueuedSend, SendRow, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
@@ -218,14 +218,12 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           await ktx.append({
             kind: 'kernel.send-answered',
             subject: { type: 'kernel.send', id: sendID },
-            clear: { choice: 'retry' },
+            clear: { choice: 'retry', hasGiven: false },
           });
 
           ktx.afterCommit(deps.wake);
         })
-        .with('happened', () =>
-          writeSendOutcome(ktx, deps, row, { kind: 'done', sent: null, confirmedBy: answer.by.id }),
-        )
+        .with('happened', () => writeOwnerConfirmedOutcome(ktx, deps, row, answer.by.id))
         .with('drop', () => writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'owner' }))
         .exhaustive();
     },
@@ -243,16 +241,51 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
+      // What the user filled in is sealed, and copies the action, so a forget of the action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
-        clear: { choice: 'approve' },
+        clear: { choice: 'approve', hasGiven: answer.given !== null },
+        ...(answer.given === null
+          ? {}
+          : {
+              payload: { given: answer.given },
+              references: [
+                { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
+              ],
+            }),
       });
 
       ktx.afterCommit(deps.wake);
     },
 
-    // An unknown send stays unknown when its question closes: its attempt may have happened.
+    // Nothing went out, so trying again needs no check that it happened, and dropping it fails it
+    // with the service's reason.
+    onRefusedAnswered: async (ktx, sendID, answer) => {
+      const row = await readSendRow(ktx, sendID);
+
+      if (row?.state !== 'waiting-answer') {
+        return;
+      }
+
+      await match(answer.choice)
+        .with('retry', async () => {
+          await ktx.append({
+            kind: 'kernel.send-answered',
+            subject: { type: 'kernel.send', id: sendID },
+            clear: { choice: 'retry', hasGiven: false },
+          });
+
+          ktx.afterCommit(deps.wake);
+        })
+        .with('drop', () =>
+          writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: answer.refusal }),
+        )
+        .exhaustive();
+    },
+
+    // An unknown send stays unknown when its question closes: its attempt may have happened. A send
+    // held after its last refusal sent nothing, so it is always called off.
     onQuestionClosed: async (ktx, sendID, state, by) => {
       const row = await readSendRow(ktx, sendID);
 
@@ -260,7 +293,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      await (hasOnlyRefusals(row)
+      await (row.held_by === 'refusals' || hasOnlyRefusals(row)
         ? writeSendOutcome(ktx, deps, row, {
             kind: 'abandoned',
             by: pickAbandonedBy(state, by),

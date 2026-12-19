@@ -30,7 +30,6 @@ test.each<readonly [string, ActionResult, unknown]>([
       kind: 'sending',
       actionID: toTagged<ActionID>('a1'),
       sendID: toTagged<SendID>('s1'),
-      value: {},
     },
     { kind: 'refused', detail: 'the action ended as sending, which a conversion never expects' },
   ],

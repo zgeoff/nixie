@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client';
 import { match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { SendEndingError } from '../act/send-ending-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 
@@ -9,6 +10,10 @@ import { pickField } from '../utils/pick-field.ts';
 export function describeCallError(error: unknown): string {
   if (error instanceof ActionFailureError) {
     return describeUnfinished(error.result);
+  }
+
+  if (error instanceof SendEndingError) {
+    return describeSendEnding(error.ending);
   }
 
   if (!(error instanceof ORPCError)) {
@@ -34,9 +39,6 @@ export function describeCallError(error: unknown): string {
     .otherwise(() => 'nixie failed to answer. Try again.');
 }
 
-const stoppedPartway =
-  'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.';
-
 // Exported for the pages that show a result they hold as a value, such as an answered question.
 export function describeUnfinished(result: UnfinishedResult): string {
   return match(result)
@@ -59,8 +61,31 @@ export function describeUnfinished(result: UnfinishedResult): string {
     .with({ kind: 'revoked' }, () => 'What it ran for was stopped, so nothing ran.')
     .with({ kind: 'failed' }, (failed) => `It failed when it ran: ${readText(failed.reason)}.`)
     .with({ kind: 'stopped' }, () => stoppedPartway)
+    .with(
+      { kind: 'sent', outcome: { kind: 'failed' } },
+      (sent) => `Sending it failed: ${readText(sent.outcome.reason)}.`,
+    )
+    .with(
+      { kind: 'sent', outcome: { kind: 'unknown' } },
+      () => 'Whether it went through is unknown. Check before you try it again.',
+    )
+    .with(
+      { kind: 'sent', outcome: { kind: 'abandoned' } },
+      () => 'It did not go through, and nixie will not try to send it again.',
+    )
     .exhaustive();
 }
+
+// A send that gives the page no value: one that went through, or one whose result comes later.
+function describeSendEnding(ending: 'sent' | 'sending'): string {
+  return match(ending)
+    .with('sent', () => 'nixie sent it. It has nothing to show here.')
+    .with('sending', () => 'nixie is still sending it. Activity shows the result when it comes.')
+    .exhaustive();
+}
+
+const stoppedPartway =
+  'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.';
 
 function describeNotDone(data: unknown): string {
   if (pickField(data, 'kind') === 'stopped') {

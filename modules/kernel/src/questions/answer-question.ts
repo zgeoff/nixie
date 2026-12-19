@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { JsonObject } from '../core-tier/types.ts';
 import type {
   Answerer,
   KernelContext,
@@ -12,13 +13,16 @@ import type { Answer, AnswerResult, Issue } from '../types.ts';
 import {
   buildAnswerSnapshot,
   claimQuestion,
+  isAsk,
   readAnswerFacts,
   readQuestionRow,
 } from './claim-question.ts';
 import { buildEditedInput } from './decisions/build-edited-input.ts';
+import { pickRaisedReason } from './decisions/build-question.ts';
 import type { AnswerFacts } from './decisions/pick-answer-step.ts';
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import { readRaisedText } from './read-raised-text.ts';
 import type { WriterClaim } from './types.ts';
 
 export interface AnswerArea {
@@ -55,11 +59,19 @@ export async function answerQuestion(
     return { kind: 'stale', current: step.current };
   }
 
-  if (step.kind !== 'approve-action') {
-    return area.context.write(async (ktx) => {
-      const claimed = await claimQuestion(ktx, area.parts, { answer, answerer, input: null });
+  const given = isAsk(before.row) ? buildGiven(before.reading.facts.current, answer) : null;
 
-      return runClaim(ktx, area.parts, claimed, answerer);
+  if (given?.kind === 'invalid') {
+    return { kind: 'invalid-edit', issues: given.issues };
+  }
+
+  if (step.kind !== 'approve-action') {
+    const value = given?.value ?? null;
+
+    return area.context.write(async (ktx) => {
+      const claimed = await claimQuestion(ktx, area.parts, { answer, answerer, input: value });
+
+      return runClaim(ktx, area, claimed, { answerer, given: value });
     });
   }
 
@@ -108,12 +120,43 @@ export async function answerQuestion(
   return { kind: 'answered', result: resumed };
 }
 
+type Given =
+  | { readonly kind: 'given'; readonly value: JsonObject }
+  | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
+
+// What the user filled in for an attempt that asked, under each field's edit path. An approval with
+// no edits gives an empty object, so the next attempt never reads an older answer.
+function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | null {
+  if (answer.choice !== 'approve' || current?.kind !== 'drawn') {
+    return null;
+  }
+
+  const filled = buildEditedInput({}, current.value, answer.edits ?? []);
+
+  if (filled.kind === 'invalid-edit') {
+    return { kind: 'invalid', issues: filled.issues };
+  }
+
+  const value = z.record(z.string(), z.json()).parse(filled.input);
+
+  return { kind: 'given', value };
+}
+
+const UNREADABLE_REFUSAL = 'The service refused it, and its reason could not be read.';
+
+interface GivenAnswer {
+  readonly answerer: Answerer;
+  readonly given: JsonObject | null;
+}
+
 async function runClaim(
   ktx: KernelWriteTx,
-  parts: KernelParts,
+  area: AnswerArea,
   claimed: WriterClaim,
-  answerer: Answerer,
+  answered: GivenAnswer,
 ): Promise<AnswerResult> {
+  const parts = area.parts;
+
   if (claimed.kind === 'unknown' || claimed.kind === 'invalid' || claimed.kind === 'stale') {
     invariant(claimed.kind !== 'unknown', 'a question read before the claim is still recorded');
 
@@ -137,7 +180,7 @@ async function runClaim(
       await parts().actions.settle(ktx, actionID, {
         kind: 'rejected',
         actionID,
-        byActorID: answerer.actor.id,
+        byActorID: answered.answerer.actor.id,
       });
 
       await parts().notices.notifyLate(ktx, actionID);
@@ -145,14 +188,23 @@ async function runClaim(
     .with({ kind: 'attempt' }, async (attempt) => {
       await parts().sends.onAttemptAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: attempt.choice,
+        given: answered.given,
         atMs: ktx.nowMs,
       });
     })
     .with({ kind: 'unknown-send' }, async (unknown) => {
       await parts().sends.onUnknownAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
         choice: unknown.choice,
-        by: answerer.actor,
+        by: answered.answerer.actor,
         atMs: ktx.nowMs,
+      });
+    })
+    .with({ kind: 'refused-send' }, async (refused) => {
+      const raised = await readRaisedText(ktx, area.context, claimed.row);
+
+      await parts().sends.onRefusedAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
+        choice: refused.choice,
+        refusal: pickRaisedReason(raised)?.text ?? UNREADABLE_REFUSAL,
       });
     })
     .with({ kind: 'approve-action' }, () => {

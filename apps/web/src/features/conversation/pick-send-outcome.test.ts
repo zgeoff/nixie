@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { SendEndingError } from '../../system/act/send-ending-error.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
 
 test('it retries a send that never reached nixie', () => {
@@ -56,6 +57,46 @@ test('it marks a send that nixie stopped after it began as maybe sent, so nothin
     status: 'unknown',
     reason:
       'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.',
+  });
+});
+
+test.each([
+  [
+    'ended unknown',
+    new ActionFailureError('conversation.post', {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'unknown', attempts: 3 },
+    }),
+    'Whether it went through is unknown. Check before you try it again.',
+  ],
+  [
+    'is still out',
+    new SendEndingError('conversation.post', 'sending'),
+    'nixie is still sending it. Activity shows the result when it comes.',
+  ],
+  [
+    'went through with nothing to show',
+    new SendEndingError('conversation.post', 'sent'),
+    'nixie sent it. It has nothing to show here.',
+  ],
+])('it marks a send that %s as maybe sent, so nothing posts it twice', (_case, error, reason) => {
+  expect(pickSendOutcome(error)).toStrictEqual({ status: 'unknown', reason });
+});
+
+test('it keeps a send that nixie called off for the owner, as not sent', () => {
+  expect(
+    pickSendOutcome(
+      new ActionFailureError('conversation.post', {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'abandoned', by: 'stop' },
+      }),
+    ),
+  ).toStrictEqual({
+    status: 'refused',
+    reason: 'It did not go through, and nixie will not try to send it again.',
+    isHeld: false,
   });
 });
 

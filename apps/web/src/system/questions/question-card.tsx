@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
-import { runAct } from '../act/run-act.ts';
+import { runRead } from '../act/run-read.ts';
 import { formatAsker } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
@@ -118,13 +118,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     mutationFn: (choice: string) =>
-      runAct(nixie, 'kernel.answer', {
+      runRead(nixie, 'kernel.answer', {
         questionID: question.id,
         choice,
         seenDescriptionVersion: version,
       }),
-    onSuccess: (result) => {
-      props.onSettled(question, { kind: 'answered', answer: result });
+    onSuccess: (result, choice) => {
+      props.onSettled(question, { kind: 'answered', answer: result, choice });
     },
     onError: () => {
       props.onSettled(question, { kind: 'failed' });
@@ -186,7 +186,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {props.outcome === null ? null : renderOutcome(props.outcome)}
       {props.outcome === null && answer.data?.kind === 'not-run' ? (
-        <p role="status">{formatAnswer(answer.data)}</p>
+        <p role="status">{formatAnswer(answer.data, answer.variables ?? '')}</p>
       ) : null}
       {props.outcome === null && answer.isError ? (
         <p role="alert">{describeCallError(answer.error)}</p>
@@ -225,7 +225,9 @@ const link = css({ color: 'link', textDecoration: 'underline' });
 
 function renderOutcome(outcome: CardOutcome): ReactNode {
   return match(outcome)
-    .with({ kind: 'answered' }, (answered) => <p role="status">{formatAnswer(answered.answer)}</p>)
+    .with({ kind: 'answered' }, (answered) => (
+      <p role="status">{formatAnswer(answered.answer, answered.choice)}</p>
+    ))
     .with({ kind: 'unknown' }, () => (
       <p role="status">
         nixie did not confirm your answer, and this no longer waits.{' '}

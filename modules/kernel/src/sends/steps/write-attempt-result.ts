@@ -1,10 +1,12 @@
 import { match } from 'ts-pattern';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
+import { countScheduledTries } from '../count-scheduled-tries.ts';
 import { pickAttemptStep } from '../decide/pick-attempt-step.ts';
 import type { AttemptResult, SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
+import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
-import { writeSendUnknown } from './write-send-unknown.ts';
+import { writeSendUnknown, writeUnknownForOwner } from './write-send-unknown.ts';
 
 // The outcome transaction of one attempt. A send that has moved on since its claim, such as one the
 // start sweep already marked unknown, keeps its state.
@@ -25,7 +27,15 @@ export async function writeAttemptResult(
     return;
   }
 
-  await match(pickAttemptStep(ended.result, { attempt: ended.attempt, nowMs: ktx.nowMs }))
+  // The row counts this attempt among its attempts, and none of its refusals yet.
+  const step = pickAttemptStep(ended.result, {
+    attempt: countScheduledTries(row),
+    earlierRefusals: row.refused_count - row.asked_count,
+    hasOnlyEarlierRefusals: row.refused_count === row.attempts - 1,
+    nowMs: ktx.nowMs,
+  });
+
+  await match(step)
     .with({ kind: 'done' }, (done) =>
       writeSendOutcome(ktx, deps, row, { kind: 'done', sent: done.sent, confirmedBy: null }),
     )
@@ -41,6 +51,25 @@ export async function writeAttemptResult(
 
       ktx.afterCommit(deps.wake);
     })
+    .with({ kind: 'ask' }, (ask) =>
+      writeSendHeld(ktx, deps, row, {
+        kind: 'asked',
+        attempt: ended.attempt,
+        sentence: ask.sentence,
+        fields: ask.fields,
+      }),
+    )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))
+    .with({ kind: 'ask-refused' }, (refused) =>
+      writeSendHeld(ktx, deps, row, {
+        kind: 'refused',
+        attempt: ended.attempt,
+        refusals: refused.refusals,
+        refusal: refused.refusal,
+      }),
+    )
+    .with({ kind: 'ask-unknown' }, (unknown) =>
+      writeUnknownForOwner(ktx, deps, row, unknown.reason),
+    )
     .exhaustive();
 }

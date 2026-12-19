@@ -2,7 +2,8 @@ import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, SendID } from '../../types.ts';
-import { unknownSendChoices } from '../constants.ts';
+import { defaultSettlesWithinMs, unknownSendChoices } from '../constants.ts';
+import { countScheduledTries } from '../count-scheduled-tries.ts';
 import type { UnknownStep } from '../decide/pick-unknown-step.ts';
 import { pickUnknownStep } from '../decide/pick-unknown-step.ts';
 import type { SendRow, SendsDeps, UnknownReason } from '../types.ts';
@@ -26,9 +27,10 @@ export async function writeSendUnknown(
           retry: send.retry,
           hasProbe: send.probe !== undefined,
           streak,
-          attempts: row.attempts,
+          attempts: countScheduledTries(row),
           firstAttemptAtMs: row.key_first_attempt_at_ms ?? lastAttemptAtMs,
           lastAttemptAtMs,
+          settlesWithinMs: send.settlesWithinMs ?? defaultSettlesWithinMs,
           nowMs: ktx.nowMs,
         });
 

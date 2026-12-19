@@ -77,11 +77,16 @@ const actionResult = z.discriminatedUnion('kind', [
     kind: z.literal('sending'),
     actionID,
     sendID,
-    value: z.unknown(),
     sources,
     isPrivate,
   }),
-  z.object({ kind: z.literal('sent'), actionID, value: z.unknown(), outcome, sources, isPrivate }),
+  z.object({
+    kind: z.literal('sent'),
+    actionID,
+    outcome,
+    sources,
+    isPrivate,
+  }),
   z.object({ kind: z.literal('invalid'), issues }),
   z.object({ kind: z.literal('unreachable'), operation: z.string() }),
   z.object({ kind: z.literal('revoked'), cause: subjectRef }),
@@ -125,6 +130,12 @@ const questionState = z.discriminatedUnion('kind', [openState, ...closedState.op
 const questionReason = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ruling'), reason: rulingReason, sendID: sendID.nullable() }),
   z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
+  z.object({
+    kind: z.literal('refused-send'),
+    sendID,
+    refusals: z.number(),
+    refusal: z.string(),
+  }),
 ]);
 
 const choice = z.object({

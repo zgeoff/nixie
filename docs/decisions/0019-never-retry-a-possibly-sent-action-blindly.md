@@ -1,14 +1,16 @@
 # 0019: nixie limits retries when a send has no recorded outcome
 
 - Date: 2026-11-22
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
 When a send's attempt started and has no recorded outcome, nixie asks the feature's probe whether
-the attempt landed:
+the attempt landed. nixie waits to ask until the time the send declares in `settlesWithinMs` has
+passed since the attempt began, a minute by default, because some services show what they did only
+minutes later:
 
 - `landed` records the send as done.
 - `missing` means the service never got the attempt, so nixie attempts the send again with the same
@@ -18,9 +20,22 @@ the attempt landed:
 Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
 the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
 When you answer happened, nixie records the send as done with no reply, confirmed by you. Before
-each attempt, nixie asks the policy again, and a deny abandons the send.
+each attempt, nixie asks the policy again, and a deny abandons the send. When the service answered
+but nixie can't record its answer, the outcome is unknown, as when no answer came.
 
-In v1, the wallet closed an uncertain payment without asking and recorded a possible charge.
+After five attempts, or three unknown answers in a row, nixie asks you. An attempt that throws
+`NeedsUserError` changed nothing at the service, and asks you for what the service needs
+([decision 0002](0002-approvals.md) shows the question). Such an attempt never counts as a failed
+try, so a service that keeps asking never fails the action.
+
+In v1, the wallet closed an uncertain payment without asking and recorded a possible charge. Now a
+payment with an unknown outcome raises the same question as any other send.
+
+[Decision 0067](0067-the-kernel-owns-sends.md) says who owns sends. The send contract, with
+`settlesWithinMs` and the probe, is in
+[`modules/kernel/src/sends/types.ts`](../../modules/kernel/src/sends/types.ts), and `NeedsUserError`
+is in
+[`modules/kernel/src/authoring/needs-user-error.ts`](../../modules/kernel/src/authoring/needs-user-error.ts).
 
 ## Why
 
@@ -33,4 +48,4 @@ In v1, the wallet closed an uncertain payment without asking and recorded a poss
 | -------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Retry every attempt with no recorded outcome | The service could carry out the same action twice.                                     |
 | Drop every attempt with no recorded outcome  | nixie could lose work without telling you if the service never received it.            |
-| Ask about every unknown payment outcome      | nixie can mark an unsent payment as failed or record a possible charge without asking. |
+| Close an unknown payment outcome unasked     | nixie can mark an unsent payment as failed or record a possible charge without asking. |
