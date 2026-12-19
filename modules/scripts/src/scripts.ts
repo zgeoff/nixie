@@ -72,11 +72,7 @@ export function scripts(options: ScriptsOptions) {
 
     const unread = await step.unread();
 
-    // Taken first, which marks the thread as in a step. A replayed action drops the late message that
-    // woke this one, and then only that mark brings a step back after a crash.
     const kept = await step.commit(async (tx) => {
-      await tx.take(unread);
-
       const row = await readScript(tx, scriptID);
       const started = await tx.readPayload(row.event_id);
 
@@ -128,6 +124,8 @@ export function scripts(options: ScriptsOptions) {
           });
 
     await step.commit(async (tx) => {
+      await tx.take(unread);
+
       const end = ran.end;
 
       if (end.kind === 'waits') {

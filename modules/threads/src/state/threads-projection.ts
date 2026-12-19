@@ -189,6 +189,16 @@ async function writeThreadEvent(
       .where('message_id', '=', id)
       .execute();
 
+    // The step has the result from its own action now. It may be all that woke the step, so from here
+    // a restart runs the thread again, as after a take.
+    await db
+      .updateTable('threads_threads')
+      .set({ is_stepping: 1 })
+      .where('thread_id', 'in', (eb) =>
+        eb.selectFrom('threads_messages').select('thread_id').where('message_id', '=', id),
+      )
+      .execute();
+
     return;
   }
 
