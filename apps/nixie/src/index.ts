@@ -3,7 +3,7 @@ export { buildIdleNixie } from './start/build-idle-nixie.ts';
 export type { NixieFeatures, NixieOperations } from './start/build-nixie-features.ts';
 export { buildNixieSetUp, type NixieHostDeps } from './start/build-nixie-set-up.ts';
 export { openNixieInstallation } from './start/open-nixie-installation.ts';
-export { buildNixieStarterRules } from './rules/build-nixie-starter-rules.ts';
+export { buildNixieBaseRules, buildNixieStarterRules } from './rules/build-nixie-starter-rules.ts';
 export { collectNixieOperationEffects } from './start/collect-nixie-operation-effects.ts';
 export { openNixieKeyRing, type OpenedKeyRing } from './start/open-nixie-key-ring.ts';
 export type { NixieActors, NixieRole } from './start/pick-nixie-actors.ts';

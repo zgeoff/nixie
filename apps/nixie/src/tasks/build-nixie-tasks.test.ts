@@ -25,6 +25,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
   });
 
+  // The starter rules let the assistant write a skill, and these tests need a question.
+  await testHost.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask skills', ruling: 'ask', effects: ['skills.write'] },
+  });
+
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
 
@@ -601,7 +607,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   });
 });
 
-test("it passes a task's message for the conversation to the rules, which hold tasks.send for you", async () => {
+test("it passes a task's message for the conversation to the conversation without asking, as v1 did", async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -630,9 +636,7 @@ test("it passes a task's message for the conversation to the rules, which hold t
   expect(result).toMatchObject({
     name: 'tasks_message',
     isError: false,
-    text: expect.stringContaining(
-      "It waits for the owner's approval, because the rule can't undo asks before tasks.send",
-    ),
+    text: expect.not.stringContaining('waits for the owner'),
   });
 });
 

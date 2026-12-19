@@ -1,4 +1,4 @@
-import { buildNixieStarterRules } from '@heynixie/nixie';
+import { buildNixieBaseRules } from '@heynixie/nixie';
 import type { NixieActors } from '@heynixie/nixie';
 import type { FeatureImporter } from '@heynixie/v1-import/extension';
 
@@ -30,7 +30,7 @@ export function buildStarterRulesImporter(readActors: () => NixieActors | null):
 
       const applied = [];
 
-      for (const body of buildNixieStarterRules(actors)) {
+      for (const body of buildNixieBaseRules(actors)) {
         const written = await session.act('owner', 'rules.change', { kind: 'write', body });
 
         if (written.kind !== 'done') {

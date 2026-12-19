@@ -26,6 +26,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
   });
 
+  // The starter rules let the assistant write a skill, and these tests need a question.
+  await testHost.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask skills', ruling: 'ask', effects: ['skills.write'] },
+  });
+
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
 
@@ -653,7 +659,7 @@ test('it tells the model a call it made waits for the owner, without running it'
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /This call has not run\. It waits for the owner's approval, because the rule can't undo asks before skills\.write/u,
+      /This call has not run\. It waits for the owner's approval, because the rule ask skills asks before skills\.write/u,
     ),
     skill: null,
   });

@@ -1,9 +1,10 @@
 import type { RuleBody } from '@heynixie/rules';
 import type { NixieActors } from '../start/pick-nixie-actors.ts';
 
-// The generic rules install writes once, naming no person: an undoable change inside nixie runs,
-// one that can't be undone asks, and sign-in and the host's codes run unasked for a fresh install.
-export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
+// The generic rules install writes once, naming no person: an undoable change inside nixie runs, and
+// so do the few that v1 allowed by name. Anything else asks because no rule allows it, so the user
+// can allow it from its card. Sign-in and the host's codes run unasked for a fresh install.
+export function buildNixieBaseRules(actors: NixieActors): readonly RuleBody[] {
   const signIn = { actors: [actors.signIn.id], effects: ['devices.enrol', 'devices.check'] };
   const hostCodes = { actors: [actors.host.id], effects: ['devices.issue-operator-code'] };
 
@@ -21,13 +22,6 @@ export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[]
       note: 'A change that stays inside nixie and can be undone never asks.',
     },
     {
-      name: "can't undo",
-      ruling: 'ask',
-      impact: { undoable: false },
-      except: [signIn, hostCodes],
-      note: "An action that can't be undone always asks, except signing a device in and issuing a code from the host.",
-    },
-    {
       name: 'sign-in',
       ruling: 'allow',
       ...signIn,
@@ -38,6 +32,41 @@ export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[]
       ruling: 'allow',
       ...hostCodes,
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
+    },
+  ];
+}
+
+// What a new nixie also starts with. An import leaves these out, because the user's own v1 rules decide.
+export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
+  return [
+    ...buildNixieBaseRules(actors),
+    {
+      name: 'tasks',
+      ruling: 'allow',
+      effects: [
+        'tasks.start',
+        'tasks.message',
+        'tasks.send',
+        'tasks.stop',
+        'tasks.schedule',
+        'tasks.unschedule',
+      ],
+      impact: { destinations: 'none' },
+      note: 'nixie works in the background without asking first. What a task does meets the rules itself.',
+    },
+    {
+      name: 'skills',
+      ruling: 'allow',
+      effects: ['skills.write', 'skills.edit', 'skills.retire'],
+      impact: { destinations: 'none' },
+      note: 'nixie keeps its own skills, and every version stays.',
+    },
+    {
+      name: 'notebook',
+      ruling: 'allow',
+      effects: ['notebook.link', 'notebook.retire', 'notebook.forget'],
+      impact: { destinations: 'none' },
+      note: 'nixie looks after its notebook, and can forget a note.',
     },
   ];
 }
