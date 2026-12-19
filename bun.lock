@@ -224,6 +224,15 @@
         "@heynixie/kernel": "workspace:*",
       },
     },
+    "migration/v1-comparison": {
+      "name": "@heynixie/v1-comparison",
+      "version": "0.0.0",
+      "dependencies": {
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "migration/v1-conversation": {
       "name": "@heynixie/v1-conversation",
       "version": "0.0.0",
@@ -923,6 +932,8 @@
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
     "@heynixie/v1-code": ["@heynixie/v1-code@workspace:migration/v1-code"],
+
+    "@heynixie/v1-comparison": ["@heynixie/v1-comparison@workspace:migration/v1-comparison"],
 
     "@heynixie/v1-conversation": ["@heynixie/v1-conversation@workspace:migration/v1-conversation"],
 

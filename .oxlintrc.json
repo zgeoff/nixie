@@ -6,7 +6,14 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
+  // the comparison's v1 recorder imports v1's packages, and runs only inside a v1 checkout
+  "ignorePatterns": [
+    ".claude/**",
+    ".reviews/**",
+    ".worktrees/**",
+    "apps/web/src/styled-system/**",
+    "migration/v1-comparison/recorder/**"
+  ],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
