@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DemoTables } from '@heynixie/storage/test-utils';
@@ -25,6 +25,7 @@ async function setupTest() {
   const encoder = new TextEncoder();
 
   return {
+    folder,
     encoder,
     write: (work: (tables: Transaction<DemoTables>) => Promise<unknown>) =>
       store.withWriteTransaction((tx) => work(demoOwner.toTables(tx))),
@@ -101,6 +102,47 @@ test('#restoreStoreCopy joins old data with newer keys, and what they no longer 
     { id: 'seed' },
   ]);
 });
+
+test.each([
+  { name: 'the file it builds', file: 'restored.db.partial' },
+  { name: 'the store', file: 'restored.db' },
+])(
+  '#restoreStoreCopy brings back no key that a write-ahead log left beside $name holds',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+    await ctx.copy('before', 10_000);
+    await ctx.write((tables) => seedBlobs(tables, { id: 'seed', body: ctx.encoder.encode('buy') }));
+    await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+    await ctx.copy('after', 20_000);
+
+    // A restore cut while the file was open leaves its log, which holds a key forgotten since.
+    const cut = join(ctx.folder, 'cut.db');
+
+    copyFileSync(join(ctx.folder, 'before', COPY_FILES.data), cut);
+
+    const opened = await openTestStore(cut, { owners: [demoOwner], onCommitHookError: () => {} });
+
+    await opened.withWriteTransaction((tx) =>
+      seedBlobs(demoOwner.toTables(tx), { id: 'gate', body: ctx.encoder.encode('the gate code') }),
+    );
+
+    for (const suffix of ['-wal', '-shm']) {
+      copyFileSync(`${cut}${suffix}`, join(ctx.folder, `${row.file}${suffix}`));
+    }
+
+    await opened.close();
+
+    const restored = await ctx.restore('before', 'after');
+
+    expect(restored).toStrictEqual({ kind: 'joined' });
+
+    expect(ctx.readRows(['restored.db'], 'select id from demo_blobs')).toStrictEqual([
+      { id: 'seed' },
+    ]);
+  },
+);
 
 test('#restoreStoreCopy orders copies by the seq, when the clock went backwards between them', async () => {
   const ctx = await setupTest();

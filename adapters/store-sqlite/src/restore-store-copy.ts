@@ -24,7 +24,19 @@ export async function restoreStoreCopy(
 
   const partial = `${request.storePath}.partial`;
 
-  rmSync(partial, { force: true });
+  // SQLite would replay a log that a cut restore left into the new file, bringing back its pages.
+  const leftOver = [
+    partial,
+    `${partial}-wal`,
+    `${partial}-shm`,
+    `${request.storePath}-wal`,
+    `${request.storePath}-shm`,
+  ];
+
+  for (const path of leftOver) {
+    rmSync(path, { force: true });
+  }
+
   copyFileSync(request.dataPath, partial);
 
   const db = new Kysely<unknown>({
