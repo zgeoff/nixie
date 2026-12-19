@@ -1,7 +1,7 @@
 import type { CopyLimits, WriteUpdate } from '@heynixie/agent';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostSetUp, IDSource, OpenedInstallation } from '@heynixie/kernel';
-import type { ScriptRuntime } from '@heynixie/scripts';
+import type { Replay } from '@heynixie/replay';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -30,8 +30,11 @@ export interface NixieHostDeps {
   // install and import need.
   readonly encoder?: Encoder;
 
-  // Where the model's scripts run. Left out, no thread gets the tool.
-  readonly scriptRuntime?: ScriptRuntime;
+  // Replays the model's scripts. Left out, no thread gets the tool.
+  readonly replay?: Replay;
+
+  // The model gets the one tool that runs scripts, and no regular ones.
+  readonly hasOnlyScripts?: boolean;
 
   // How long copies of model requests stay. Left out, nixie keeps none. They need the files service.
   readonly copies?: CopyLimits;
@@ -64,7 +67,7 @@ export function buildNixieSetUp(
 
   const capabilities = buildNixieCapabilities({
     hasCode: deps.code !== undefined,
-    hasScripts: deps.scriptRuntime !== undefined,
+    hasScripts: deps.replay !== undefined,
   });
 
   const built = buildNixieFeatures({
@@ -72,7 +75,7 @@ export function buildNixieSetUp(
     operationsFor: capabilities.forKind,
     grantableOperations: buildNixieCapabilities({
       hasCode: true,
-      hasScripts: deps.scriptRuntime !== undefined,
+      hasScripts: deps.replay !== undefined,
     }).for('tasks'),
     zone: readZone,
     ownerName: options.ownerName ?? null,
@@ -83,7 +86,8 @@ export function buildNixieSetUp(
     clock: deps.clock,
     ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
     ...(deps.encoder === undefined ? {} : { encoder: deps.encoder }),
-    ...(deps.scriptRuntime === undefined ? {} : { scriptRuntime: deps.scriptRuntime }),
+    ...(deps.replay === undefined ? {} : { replay: deps.replay }),
+    ...(deps.hasOnlyScripts === undefined ? {} : { hasOnlyScripts: deps.hasOnlyScripts }),
     ...(deps.copies === undefined ? {} : { copies: deps.copies }),
     ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });

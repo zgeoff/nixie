@@ -5,8 +5,7 @@
   "description": "a throwaway trial of scripts that a model writes against nixie's operations",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
@@ -16,9 +15,9 @@
     "@heynixie/kernel": "workspace:*",
     "@heynixie/replay": "workspace:*",
     "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:",
     "zod": "catalog:"
   }
 }

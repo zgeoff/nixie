@@ -90,7 +90,10 @@ export interface NixieAssistantOptions {
   readonly clock: Clock;
 
   // Adds to the regular tools, such as the one that runs scripts.
-  readonly wrapTools?: (tools: ToolSurfaceFor<ToolHolder>) => ToolSurfaceFor<ToolHolder>;
+  readonly wrapTools?: (
+    tools: ToolSurfaceFor<ToolHolder>,
+    surface: ToolSurfaceOptions,
+  ) => ToolSurfaceFor<ToolHolder>;
 
   // Gets each step of every thread's running turn as the loop takes it, such as the conversation's
   // previews for the served live stream. Left out, nobody watches.
@@ -214,7 +217,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       };
 
       return {
-        tools: options.wrapTools?.(makeToolSurface(surface)) ?? makeToolSurface(surface),
+        tools: options.wrapTools?.(makeToolSurface(surface), surface) ?? makeToolSurface(surface),
         wordMessage: makeMessageWording({ surface, ownerName: options.ownerName }),
       };
     },

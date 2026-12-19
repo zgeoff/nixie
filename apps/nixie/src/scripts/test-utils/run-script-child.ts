@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { Clock } from '@heynixie/kernel';
-import { runInProcess } from '@heynixie/scripts/test-utils';
+import { startReplayProcess } from '@heynixie/replay-process';
 import { systemClock, toTagged } from '@zgeoff/std';
 import { startScriptHost } from './start-script-host.ts';
 
@@ -23,11 +23,13 @@ const clock: Clock = {
   sleep: (durationMs, signal) => systemClock.sleep(durationMs / speed, signal),
 };
 
+const replaying = startReplayProcess();
+
 const nixie = await startScriptHost({
   dataPath: join(folder, 'nixie.db'),
   serviceURL,
   provider: scripted.provider,
-  runtime: runInProcess,
+  replay: replaying.replay,
   clock,
   fetch,
 });

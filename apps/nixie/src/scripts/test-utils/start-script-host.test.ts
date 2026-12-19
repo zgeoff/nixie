@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { runInProcess } from '@heynixie/scripts/test-utils';
+import { startReplayProcess } from '@heynixie/replay-process';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { startScriptHost } from './start-script-host.ts';
@@ -12,12 +12,13 @@ async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-script-'));
   const asked: string[] = [];
   const scripted = buildScriptedProvider();
+  const replaying = startReplayProcess();
 
   const nixie = await startScriptHost({
     dataPath: join(folder, 'nixie.db'),
     serviceURL: 'http://post.test',
     provider: scripted.provider,
-    runtime: runInProcess,
+    replay: replaying.replay,
     fetch: (url, init) => {
       asked.push(`${url.pathname} ${typeof init.body === 'string' ? init.body : ''}`.trim());
 
@@ -27,6 +28,7 @@ async function setupTest() {
 
   onTestFinished(async () => {
     await nixie.stop();
+    await replaying.stop();
 
     rmSync(folder, { recursive: true, force: true });
   });
@@ -62,6 +64,7 @@ test('it offers the same operations as regular tools and in a script, in one app
   ctx.push({ calls: [{ name: 'reminders_list', input: {} }] });
 
   await ctx.runScript(`
+    delete nixie.scripts;
     return Object.entries(nixie).flatMap(([area, acts]) => Object.keys(acts).map((act) => area + '.' + act));
   `);
 
@@ -86,7 +89,7 @@ test('it offers the same operations as regular tools and in a script, in one app
   expect(inScript.toSorted()).toStrictEqual(named.toSorted());
 
   expect(offered.find((tool) => tool.name === 'scripts_run')?.description).toContain(
-    'nixie.reminders.set(',
+    'nixie.scripts.help(',
   );
 });
 
@@ -127,7 +130,7 @@ test('it takes the same path when the clock or chance decides, and gives no othe
   await ctx.runScript(`
     const first = [Date.now(), new Date().getTime(), Math.random(), Math.random()];
     await nixie.post.letter({ to: 'robin@garden.test', text: JSON.stringify(first) });
-    return { first, others: [typeof crypto, typeof performance, typeof setTimeout, typeof fetch, typeof process] };
+    return { first, others: [typeof crypto, typeof console, typeof setTimeout, typeof fetch, typeof process] };
   `);
 
   await waitFor(async () => {
@@ -187,7 +190,7 @@ test('it lets a script of a task do only what the task may, and judges each acti
     const results = ctx.readTaskRequests().at(-1)?.messages;
 
     expect(JSON.stringify(results).replaceAll('\\', '')).toContain(
-      '"detail":{"hasPost":false,"canStart":false,"refused":"denied"}',
+      '{"hasPost":false,"canStart":false,"refused":"denied"}',
     );
   });
 });
@@ -208,7 +211,7 @@ test('it refuses an action whose result nixie does not keep, before it runs', as
   expect(ctx.asked).toStrictEqual([]);
 });
 
-test('it goes on when the user says no, and runs in order what it started at once', async () => {
+test('it goes on when the user says no, and one action that waits holds up no other', async () => {
   const ctx = await setupTest();
 
   await ctx.runScript(`
@@ -229,7 +232,7 @@ test('it goes on when the user says no, and runs in order what it started at onc
   await waitFor(async () => {
     const last = await ctx.readLast();
 
-    expect(last.replaceAll('\\', '')).toContain('{"first":"rejected","all":["rejected","set"]}');
+    expect(last.replaceAll('\\', '')).toContain('{"first":"set","all":["rejected","set"]}');
   });
 });
 

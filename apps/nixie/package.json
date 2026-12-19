@@ -30,6 +30,7 @@
     "@heynixie/network": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
+    "@heynixie/replay": "workspace:*",
     "@heynixie/rules": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/sandbox-imp": "workspace:*",
@@ -54,6 +55,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/replay-process": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }

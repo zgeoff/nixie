@@ -5,9 +5,9 @@ import type { OperationsOf } from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { models } from '@heynixie/models';
 import type { FirstModel, Provider } from '@heynixie/models';
+import type { Replay } from '@heynixie/replay';
 import { rules } from '@heynixie/rules';
 import { scripts, withScripts } from '@heynixie/scripts';
-import type { ScriptRuntime } from '@heynixie/scripts';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { KeyedFetch } from '@heynixie/secrets';
@@ -16,6 +16,7 @@ import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
+import { buildScriptWords } from '../tools/build-script-words.ts';
 
 // Where models may run, what runs until the user chooses, and how a profile becomes a provider.
 export interface NixieModelDeps {
@@ -38,8 +39,11 @@ export interface NixieFeatureOptions extends Omit<
   // install and import need.
   readonly encoder?: Encoder;
 
-  // Where the model's scripts run. Left out, every script is refused.
-  readonly scriptRuntime?: ScriptRuntime;
+  // Replays the model's scripts. Left out, every script is refused.
+  readonly replay?: Replay;
+
+  // The model gets the one tool that runs scripts, and no regular ones.
+  readonly hasOnlyScripts?: boolean;
 }
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -49,7 +53,7 @@ export type NixieOperations = OperationsOf<NixieFeatures['features'], NixieFeatu
 // The features and core services the standard distribution installs, built fresh for each host.
 export function buildNixieFeatures(options: NixieFeatureOptions) {
   const ruling = rules();
-  const scripting = scripts({ runtime: options.scriptRuntime ?? null });
+  const scripting = scripts({ replay: options.replay ?? null });
   const signIn = devices();
 
   const modelChoice = models<ProviderProfile>({
@@ -61,7 +65,13 @@ export function buildNixieFeatures(options: NixieFeatureOptions) {
   const assistant = buildNixieAssistant({
     ...options,
     readSessionLabel: signIn.readSessionLabel,
-    wrapTools: (tools) => withScripts(tools, scripting, options.clock),
+    wrapTools: (tools, surface) =>
+      withScripts(tools, scripting, {
+        clock: options.clock,
+        gate: surface.gate,
+        words: buildScriptWords(surface),
+        isAlone: options.hasOnlyScripts === true,
+      }),
     model:
       options.model === null
         ? null

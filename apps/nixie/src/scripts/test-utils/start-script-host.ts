@@ -4,7 +4,7 @@ import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done, startHost } from '@heynixie/kernel';
 import type { Clock } from '@heynixie/kernel';
-import type { ScriptRuntime } from '@heynixie/scripts';
+import type { Replay } from '@heynixie/replay';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
@@ -23,7 +23,8 @@ export interface ScriptHostPlan {
   // Where letters go.
   readonly serviceURL: string;
   readonly provider: ModelProvider;
-  readonly runtime: ScriptRuntime;
+  readonly replay: Replay;
+  readonly hasOnlyScripts?: boolean;
 
   // Left out, the system clock.
   readonly clock?: Clock;
@@ -72,7 +73,8 @@ export async function startScriptHost(plan: ScriptHostPlan) {
 
   const nixie = buildNixieSetUp(installation, config, {
     ...deps,
-    scriptRuntime: plan.runtime,
+    replay: plan.replay,
+    ...(plan.hasOnlyScripts === undefined ? {} : { hasOnlyScripts: plan.hasOnlyScripts }),
     model: {
       ...buildDeploymentModel({
         profile: {

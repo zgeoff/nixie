@@ -1,39 +1,60 @@
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, field } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
+import type { Answer, Replay } from '@heynixie/replay';
 import { messageType, messages, runner } from '@heynixie/threads';
-import type { Step } from '@heynixie/threads';
+import type { Step, StepTx } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { CODE_LIMIT_CHARACTERS, HELP } from './constants.ts';
+import { makeAct } from './make-act.ts';
 import { runScript } from './run-script.ts';
-import type { ScriptRan } from './run-script.ts';
+import type { Heard, ScriptRan } from './run-script.ts';
 import { SCRIPTS_PROJECTION, createScriptsTables } from './scripts-projection.ts';
-import type { ScriptRuntime, ScriptsScope, ScriptsTables } from './types.ts';
+import type { ScriptWords, ScriptsScope, ScriptsTables } from './types.ts';
 
 export interface ScriptsOptions {
   // null refuses every script.
-  readonly runtime: ScriptRuntime | null;
+  readonly replay: Replay | null;
 }
 
-const CODE = z.object({ code: z.string().min(1) });
+const RUN = z.object({
+  code: z.string().min(1),
+
+  // The operations whose instructions the model hasn't read. The surface fills it in.
+  unread: z.array(z.string()).default([]),
+});
+
 const STARTED = z.object({ scriptID: z.string() });
+
+const LINE = z.object({
+  operation: z.string(),
+  became: z.string(),
+  times: z.number(),
+  why: field.outsideText().exactOptional(),
+});
 
 const OUTCOME = z.object({
   state: z.enum(['returned', 'threw', 'stopped', 'waits', 'running']),
-  detail: z.json(),
+
+  // JSON of what the script returned. Any of these may hold words from outside nixie.
+  result: field.outsideText().exactOptional(),
+  why: field.outsideText().exactOptional(),
+
+  // What the script did, however it ended.
+  actions: z.array(LINE),
 
   // It may hold the words of a private result.
   isPrivate: z.boolean(),
 });
 
+type Outcome = z.infer<typeof OUTCOME>;
+
 const start = messageType({ value: z.object({ scriptID: z.string() }) });
 
 const ended = messageType({
   value: OUTCOME,
-  words: (shown) => `The script that waited has ${shown.state}: ${JSON.stringify(shown.detail)}`,
+  words: (shown) => `The script that waited has ended: ${JSON.stringify(shown)}`,
 });
-
-type Outcome = z.infer<typeof OUTCOME>;
 
 // One tool that runs a script against nixie's operations. Each script is a thread of its own, which
 // acts through the same path as a tool does, and what it acts as is its starter's.
@@ -41,6 +62,9 @@ export function scripts(options: ScriptsOptions) {
   // Who waits in this process for a script to end or to wait, and the scripts that just have.
   const waiters = new Map<string, () => void>();
   const settled = new Set<string>();
+
+  // The surface gives them before any script can run.
+  const held: { words: ScriptWords | null } = { words: null };
 
   const settle = (scriptID: string): void => {
     const waiter = waiters.get(scriptID);
@@ -66,77 +90,48 @@ export function scripts(options: ScriptsOptions) {
 
   const runStep = async (step: Step<ScriptsScope>): Promise<void> => {
     const scriptID = step.thread.run?.id;
+    const replay = options.replay;
+    const words = held.words;
 
     invariant(scriptID !== undefined, 'a script runs in a run of its own');
-    invariant(options.runtime !== null, 'a script started with nowhere to run');
+    invariant(replay !== null && words !== null, 'a script started with nowhere to run');
 
     const unread = await step.unread();
 
-    const kept = await step.commit(async (tx) => {
-      const row = await readScript(tx, scriptID);
-      const started = await tx.readPayload(row.event_id);
-
-      const heard = await tx.db
-        .selectFrom('scripts_heard')
-        .selectAll()
-        .where('script_id', '=', scriptID)
-        .execute();
-
-      return {
-        row,
-        code: started.kind === 'present' ? CODE.parse(started.payload).code : null,
-        heard: new Map(heard.map((one) => [one.count, one])),
-      };
-    });
-
     const listings = step.capability.list();
+    const offered = [...listings.map((listing) => listing.operation), HELP];
+
+    const kept = await step.commit((tx) => readKept(tx, scriptID, offered, words.zone()));
+
+    const counted = { heard: kept.heard.length };
+    const script = kept.script;
 
     const ran: ScriptRan =
-      kept.code === null
+      script === null
         ? {
             end: { kind: 'stopped', reason: 'the script was forgotten' },
+            report: [],
             sources: [],
             isPrivate: false,
           }
         : await runScript({
-            runtime: options.runtime,
-            code: kept.code,
-            operations: listings.map((listing) => listing.operation),
-            unkept: new Set(
-              listings
-                .filter((listing) => !listing.keepsResult)
-                .map((listing) => listing.operation),
-            ),
-            atMs: kept.row.started_at_ms,
-            seed: scriptID,
+            replay: (history) => replay(script, history),
             heard: kept.heard,
-            act: step.act,
-            keepHeard: async (count, heard) => {
-              await step.commit((tx) =>
-                tx.append({
-                  kind: 'scripts.heard',
-                  subject: { type: 'scripts.script', id: scriptID },
-                  clear: { count, operation: heard.operation, kind: heard.kind },
-                }),
-              );
+            unread: new Set(kept.unread),
+            act: makeAct({ listings, words, zone: script.zone, act: step.act }),
+            keepHeard: async (heard) => {
+              const after = counted.heard;
+
+              counted.heard += heard.length;
+
+              await step.commit((tx) => writeHeard(tx, scriptID, after, heard));
             },
-            signal: step.stopped,
           });
 
     await step.commit(async (tx) => {
       await tx.take(unread);
 
-      const end = ran.end;
-
-      if (end.kind === 'waits') {
-        await tx.append({
-          kind: 'scripts.waits',
-          subject: { type: 'scripts.script', id: scriptID },
-          clear: { operation: end.operation },
-        });
-      } else {
-        await writeEnded(tx, step.thread.id, scriptID, ran);
-      }
+      await writeOutcome(tx, step.thread.id, scriptID, ran);
 
       tx.afterCommit(() => {
         settle(scriptID);
@@ -144,8 +139,8 @@ export function scripts(options: ScriptsOptions) {
     });
   };
 
-  const writeEnded = async (
-    tx: WriteTx<ScriptsScope>,
+  const writeOutcome = async (
+    tx: StepTx<ScriptsScope>,
     threadID: string,
     scriptID: string,
     ran: ScriptRan,
@@ -157,18 +152,31 @@ export function scripts(options: ScriptsOptions) {
 
     // The outcome is a subject of its own, so a forget of what the script read takes all of it.
     await tx.append({
-      kind: 'scripts.ended',
+      kind: ran.end.kind === 'waits' ? 'scripts.waits' : 'scripts.ended',
       subject,
       references: ran.sources.map((target) => ({ role: 'copies', target })),
       clear: { scriptID },
       payload: outcome,
     });
 
+    if (ran.end.kind === 'waits') {
+      return;
+    }
+
     if (row.is_told === 1) {
       await kit.uses.threads.deliver(tx.wired, row.starter_id, 'ended', {
         key: scriptID,
         value: outcome.isPrivate
-          ? { ...outcome, detail: 'It is private, so this message leaves it out.' }
+          ? {
+              state: outcome.state,
+              why: 'What it read is private, so this message leaves the rest out.',
+              actions: outcome.actions.map((line) => ({
+                operation: line.operation,
+                became: line.became,
+                times: line.times,
+              })),
+              isPrivate: true,
+            }
           : outcome,
         copies: [subject, ...ran.sources],
         wake: true,
@@ -181,15 +189,27 @@ export function scripts(options: ScriptsOptions) {
   const feature = kit.feature({
     operations: {
       'scripts.run': kit.operation({
-        description:
-          'Runs a script against nixie. Write the body of an async function in TypeScript: await nixie.<area>.<action>(input), then return what you want to see.',
-        input: CODE,
+        description: 'Runs a script against nixie.',
+        input: RUN,
         content: ['code'],
         output: STARTED,
-        check: () =>
-          options.runtime === null
-            ? { kind: 'invalid', path: ['code'], message: 'nixie has nowhere to run a script' }
-            : undefined,
+        check: (input) => {
+          if (options.replay === null) {
+            return {
+              kind: 'invalid',
+              path: ['code'],
+              message: 'nixie has nowhere to run a script',
+            };
+          }
+
+          return input.code.length > CODE_LIMIT_CHARACTERS
+            ? {
+                kind: 'invalid',
+                path: ['code'],
+                message: `is longer than ${String(CODE_LIMIT_CHARACTERS)} characters, so split it`,
+              }
+            : undefined;
+        },
         impact: () => ({
           changesData: true,
           undoable: true,
@@ -213,7 +233,7 @@ export function scripts(options: ScriptsOptions) {
             kind: 'scripts.started',
             subject: script,
             clear: { starterID, atMs: tx.nowMs },
-            payload: { code: input.code },
+            payload: { code: input.code, unread: input.unread },
           });
 
           await kit.uses.work.open(tx.wired, {
@@ -247,7 +267,7 @@ export function scripts(options: ScriptsOptions) {
 
       // The surface asks for it once the script has ended or waits. No model sees it as a tool.
       'scripts.result': kit.operation({
-        description: 'Reads what a script returned, or what it waits for.',
+        description: 'Reads what a script returned, what it did, and what it waits for.',
         input: STARTED,
         output: OUTCOME,
         isPrivate: (_input, output) => output.isPrivate,
@@ -261,28 +281,31 @@ export function scripts(options: ScriptsOptions) {
         apply: async (tx, input) => {
           const row = await readScript(tx, input.scriptID);
 
-          if (row.ended_event_id !== null) {
-            const read = await tx.readPayload(row.ended_event_id);
-
-            const outcome: Outcome =
-              read.kind === 'present'
-                ? OUTCOME.parse(read.payload)
-                : { state: 'stopped', detail: 'what it returned was forgotten', isPrivate: false };
-
-            return done(outcome);
+          if (row.state !== 'ended') {
+            // Its end goes to the thread as a message from now on.
+            await tx.append({
+              kind: 'scripts.told',
+              subject: { type: 'scripts.script', id: input.scriptID },
+            });
           }
 
-          // Its end goes to the thread as a message from now on.
-          await tx.append({
-            kind: 'scripts.told',
-            subject: { type: 'scripts.script', id: input.scriptID },
-          });
+          if (row.state === 'running' || row.outcome_event_id === null) {
+            return done({ state: 'running' as const, actions: [], isPrivate: false });
+          }
 
-          return done({
-            state: row.state === 'waiting' ? ('waits' as const) : ('running' as const),
-            detail: row.waits_for,
-            isPrivate: false,
-          });
+          const read = await tx.readPayload(row.outcome_event_id);
+
+          const outcome: Outcome =
+            read.kind === 'present'
+              ? OUTCOME.parse(read.payload)
+              : {
+                  state: 'stopped',
+                  why: 'what it returned was forgotten',
+                  actions: [],
+                  isPrivate: false,
+                };
+
+          return done(outcome);
         },
       }),
     },
@@ -308,6 +331,10 @@ export function scripts(options: ScriptsOptions) {
 
   return {
     feature,
+    replay: options.replay,
+    useWords: (words: ScriptWords): void => {
+      held.words = words;
+    },
 
     // Settles once the script has ended or waits for an answer.
     whenSettled: (scriptID: string): Promise<void> => {
@@ -326,6 +353,64 @@ export function scripts(options: ScriptsOptions) {
 
 export type Scripts = ReturnType<typeof scripts>;
 
+const OPERATIONS = z.array(z.string());
+
+// The script with all that it heard, and what it may name, which its first step keeps for good.
+async function readKept(
+  tx: WriteTx<ScriptsScope>,
+  scriptID: string,
+  offered: readonly string[],
+  zone: string,
+) {
+  const row = await readScript(tx, scriptID);
+  const started = await tx.readPayload(row.event_id);
+
+  if (row.operations === null) {
+    await tx.append({
+      kind: 'scripts.opened',
+      subject: { type: 'scripts.script', id: scriptID },
+      clear: { operations: [...offered], zone },
+    });
+  }
+
+  const rows = await tx.db
+    .selectFrom('scripts_heard')
+    .selectAll()
+    .where('script_id', '=', scriptID)
+    .orderBy('position')
+    .execute();
+
+  const heard: Heard[] = [];
+
+  for (const one of rows) {
+    const key = `${one.operation}#${String(one.count)}`;
+
+    heard.push({
+      operation: one.operation,
+      count: one.count,
+      kind: one.kind,
+      answer: one.event_id === null ? null : await readAnswer(tx, one.event_id, key),
+    });
+  }
+
+  const input = started.kind === 'present' ? RUN.parse(started.payload) : null;
+
+  return {
+    heard,
+    unread: input?.unread ?? [],
+    script:
+      input === null
+        ? null
+        : {
+            code: input.code,
+            operations:
+              row.operations === null ? offered : OPERATIONS.parse(JSON.parse(row.operations)),
+            atMs: row.started_at_ms,
+            zone: row.zone ?? zone,
+          },
+  };
+}
+
 function readScript(tx: Pick<WriteTx<ScriptsScope>, 'db'>, scriptID: string) {
   return tx.db
     .selectFrom('scripts_scripts')
@@ -334,16 +419,64 @@ function readScript(tx: Pick<WriteTx<ScriptsScope>, 'db'>, scriptID: string) {
     .executeTakeFirstOrThrow();
 }
 
+const ANSWER = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), value: z.json() }),
+  z.object({ ok: z.literal(false), kind: z.string(), reason: z.string() }),
+]);
+
+const HEARD_ANSWERS = z.object({ answers: z.record(z.string(), ANSWER) });
+
+async function readAnswer(
+  tx: WriteTx<ScriptsScope>,
+  eventID: string,
+  key: string,
+): Promise<Answer | null> {
+  const read = await tx.readPayload(eventID);
+
+  return read.kind === 'present' ? (HEARD_ANSWERS.parse(read.payload).answers[key] ?? null) : null;
+}
+
+async function writeHeard(
+  tx: WriteTx<ScriptsScope>,
+  scriptID: string,
+  after: number,
+  heard: readonly Heard[],
+): Promise<void> {
+  const own = heard.flatMap((one) =>
+    one.answer === null ? [] : [[`${one.operation}#${String(one.count)}`, one.answer]],
+  );
+
+  await tx.append({
+    kind: 'scripts.heard',
+    subject: { type: 'scripts.script', id: scriptID },
+    clear: {
+      after,
+      heard: heard.map((one) => ({
+        operation: one.operation,
+        count: one.count,
+        kind: one.kind,
+        isHere: one.answer !== null,
+      })),
+    },
+    ...(own.length === 0
+      ? {}
+      : { payload: HEARD_ANSWERS.parse({ answers: Object.fromEntries(own) }) }),
+  });
+}
+
 function toOutcome(ran: ScriptRan): Outcome {
   const end = ran.end;
+  const report = { actions: [...ran.report], isPrivate: ran.isPrivate };
 
-  const detail = match(end)
-    .returnType<unknown>()
-    .with({ kind: 'returned' }, (returned) => returned.value)
-    .with({ kind: 'threw' }, (threw) => threw.message)
-    .with({ kind: 'stopped' }, (stopped) => stopped.reason)
-    .with({ kind: 'waits' }, (waits) => waits.operation)
-    .exhaustive();
+  if (end.kind === 'returned') {
+    return { state: 'returned', result: JSON.stringify(end.value), ...report };
+  }
 
-  return { state: end.kind, detail: z.json().parse(detail), isPrivate: ran.isPrivate };
+  if (end.kind === 'waits') {
+    return { state: 'waits', ...report };
+  }
+
+  return end.kind === 'threw'
+    ? { state: 'threw', why: end.message, ...report }
+    : { state: 'stopped', why: end.reason, ...report };
 }
