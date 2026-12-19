@@ -5,5 +5,7 @@ export async function whenDone<Sent, Result>(
   outcome: FinalOutcome<Sent>,
   record: (sent: Sent | null) => Promise<Result>,
 ): Promise<Result | undefined> {
-  return outcome.kind === 'done' ? await record(outcome.sent) : undefined;
+  const recorded = outcome.kind === 'done' ? await record(outcome.sent) : undefined;
+
+  return recorded;
 }
