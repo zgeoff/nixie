@@ -11,7 +11,8 @@ A caller that can make the same call again after a crash, such as a typed client
 key with each action. In a script, the key is the tool use, the operation and its count: the nth use
 of that operation in the tool use. A repeat of a key that committed returns the first action's
 result, or its current state while it is pending. A repeat that comes while the first action still
-runs in the same process waits for it. When a crash cut the first action, the repeat says the call
+runs in the same process waits for it. A repeat from inside the first action's own run fails at
+once, because it would wait for itself. When a crash cut the first action, the repeat says the call
 was interrupted and leaves the check to the caller. A key that never committed runs. The same key
 with different input returns `diverged`, and the script stops. When the first action's result was
 forgotten or never kept, such as a secret, the repeat fails and says why, and never runs the action
