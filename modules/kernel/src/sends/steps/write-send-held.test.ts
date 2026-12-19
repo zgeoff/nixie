@@ -376,8 +376,16 @@ test('it keeps the mail unknown, and asks again whether it went out, when a forg
 
   await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: mailed.actionID } });
 
+  const reasked = await ctx.readOpenQuestions();
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'courier.note', id: 'run-9' } });
+
   const questions = await ctx.readOpenQuestions();
   const send = await ctx.readSend();
+
+  expect(questions.map((question) => question.id)).toStrictEqual(
+    reasked.map((question) => question.id),
+  );
 
   expect({
     state: send.state,

@@ -95,6 +95,12 @@ test.each([
     name: 'a forget that erased the input of a question about an unknown send',
     by: { kind: 'forget', subject: { type: 'tasks.run', id: 'run-7' } },
     overrides: { reason: 'unknown-send', inputErased: true },
+    expected: false,
+  },
+  {
+    name: 'a forget that erased the event that raised a question about an unknown send',
+    by: { kind: 'forget', subject: { type: 'notebook.page', id: 'p-1' } },
+    overrides: { reason: 'unknown-send', raisedEventErased: true },
     expected: true,
   },
   {
