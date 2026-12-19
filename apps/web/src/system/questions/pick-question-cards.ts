@@ -54,12 +54,16 @@ export function pickQuestionCards(
   return [...waiting, ...ended];
 }
 
-// A failed answer, a stale one and one that ran nothing leave the question open for another answer,
-// unless nixie stopped it after it may have begun.
+// A failed answer, a stale one, one nixie refused and one that ran nothing leave the question open for
+// another answer, unless nixie stopped it after it may have begun.
 function isAnswerable(answer: PageAnswer): boolean {
   return answer.kind === 'failed' || isRetryable(answer.answer);
 }
 
 function isRetryable(answer: AnswerResult): boolean {
-  return answer.kind === 'stale' || (answer.kind === 'not-run' && !isBegunStop(answer.result));
+  return (
+    answer.kind === 'stale' ||
+    answer.kind === 'invalid-edit' ||
+    (answer.kind === 'not-run' && !isBegunStop(answer.result))
+  );
 }

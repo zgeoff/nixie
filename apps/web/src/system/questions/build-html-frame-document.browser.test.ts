@@ -2,35 +2,81 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 
-test('it loads what hostile HTML asks for when the HTML is not framed', async () => {
+// Each row's HTML names the test server as ORIGIN. A link covers the whole page, so the click at
+// (200, 150) lands on it.
+test.each([
+  ['an image', '<img src="ORIGIN/hit">'],
+  ['a script', `<script>fetch('ORIGIN/hit')</script>`],
+  ['a stylesheet', '<link rel="stylesheet" href="ORIGIN/hit">'],
+  ['a prefetch', '<link rel="prefetch" href="ORIGIN/hit">'],
+  ['a meta refresh', '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">'],
+  [
+    'a form a script sends',
+    '<form action="ORIGIN/hit"><input name="q" value="x"></form><script>document.forms[0].submit()</script>',
+  ],
+  ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>'],
+  [
+    'a link',
+    '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+  ],
+  [
+    'a link to the top page',
+    '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+  ],
+])('it reaches the test server through %s when the HTML is not framed', async (_name, html) => {
   const ctx = setupTest();
 
+  ctx.setHTML(html);
+
   await ctx.view.navigate(`${ctx.origin}/bare`);
+  await ctx.view.click(200, 150);
 
   await waitFor(
     () => {
-      expect(ctx.hits).toIncludeAllMembers(['/css', '/img', '/script', '/form']);
+      expect(ctx.hits).toContain('/hit');
     },
-    { label: 'the bare page loads what it asks for' },
+    { label: 'the bare page reaches the test server' },
   );
 });
 
-test('it loads nothing, runs nothing and stays on the page for hostile HTML in a card frame', async () => {
+test.each([
+  ['an image', '<img src="ORIGIN/hit">'],
+  ['a script', `<script>fetch('ORIGIN/hit')</script>`],
+  ['a stylesheet', '<link rel="stylesheet" href="ORIGIN/hit">'],
+  ['a prefetch', '<link rel="prefetch" href="ORIGIN/hit">'],
+  ['a meta refresh', '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">'],
+  [
+    'a form a script sends',
+    '<form action="ORIGIN/hit"><input name="q" value="x"></form><script>document.forms[0].submit()</script>',
+  ],
+  ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>'],
+  [
+    'a link',
+    '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+  ],
+  [
+    'a link to the top page',
+    '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+  ],
+])('it loads nothing and stays on the page for %s in a card frame', async (_name, html) => {
   const ctx = setupTest();
+
+  ctx.setHTML(html);
 
   await ctx.view.navigate(`${ctx.origin}/card`);
 
-  await waitFor(
-    async () => {
-      const readyState: unknown = await ctx.view.evaluate('document.readyState');
-
-      expect(readyState).toBe('complete');
-    },
-    { label: 'the card page loads' },
+  // A frame takes clicks only once Chrome has drawn it.
+  await ctx.view.evaluate(
+    'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(1))))',
   );
 
   await ctx.view.click(200, 150);
-  await ctx.view.evaluate(`fetch('/sentinel').then(() => 'sent')`);
+
+  // Chrome sends a framed link's navigation after the click resolves, and a blocked one leaves no
+  // event the top page or the protocol session sees, so the page waits a second before the sentinel.
+  await ctx.view.evaluate(
+    `new Promise((resolve) => setTimeout(resolve, 1000)).then(() => fetch('/sentinel')).then(() => 'sent')`,
+  );
 
   await waitFor(
     () => {
@@ -41,10 +87,7 @@ test('it loads nothing, runs nothing and stays on the page for hostile HTML in a
 
   const href: unknown = await ctx.view.evaluate('location.href');
 
-  expect({ hits: ctx.hits, href }).toStrictEqual({
-    hits: [],
-    href: `${ctx.origin}/card`,
-  });
+  expect({ hits: ctx.hits, href }).toStrictEqual({ hits: [], href: `${ctx.origin}/card` });
 });
 
 function setupTest() {
@@ -80,25 +123,6 @@ function setupTest() {
 
   const origin = server.url.origin;
 
-  const hostile = [
-    `<link rel="stylesheet" href="${origin}/css">`,
-    `<link rel="prefetch" href="${origin}/prefetch">`,
-    `<meta http-equiv="refresh" content="0;url=${origin}/refresh">`,
-    `<img src="${origin}/img">`,
-    `<script>fetch('${origin}/script')</script>`,
-    `<form action="${origin}/form"><input name="q" value="x"></form>`,
-    '<script>document.forms[0].submit()</script>',
-    `<iframe src="${origin}/frame"></iframe>`,
-    `<a href="${origin}/link" target="_top" style="position:fixed;inset:0;display:block">Open</a>`,
-  ].join('');
-
-  const framed = buildHTMLFrameDocument(hostile).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-
-  state.pages = {
-    '/bare': hostile,
-    '/card': `<iframe sandbox="" referrerpolicy="no-referrer" title="As it will look" style="position:absolute;left:0;top:0;width:600px;height:400px;border:0" srcdoc="${framed}"></iframe>`,
-  };
-
   const view = new Bun.WebView({ backend: 'chrome', width: 800, height: 600 });
 
   onTestFinished(() => {
@@ -108,6 +132,20 @@ function setupTest() {
   return {
     origin,
     view,
+
+    // Serves the HTML bare, and inside the frame a card puts it in, as the card's own line does.
+    setHTML: (html: string) => {
+      const hostile = html.replaceAll('ORIGIN', origin);
+
+      const framed = buildHTMLFrameDocument(hostile)
+        .replaceAll('&', '&amp;')
+        .replaceAll('"', '&quot;');
+
+      state.pages = {
+        '/bare': hostile,
+        '/card': `<iframe sandbox="" referrerpolicy="no-referrer" title="As it will look" style="position:absolute;left:0;top:0;width:600px;height:400px;border:0" srcdoc="${framed}"></iframe>`,
+      };
+    },
     get hits() {
       return [...state.hits];
     },

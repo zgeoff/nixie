@@ -77,6 +77,27 @@ test('it leaves a question answerable while it is still open after an answer tha
   ).toStrictEqual([{ question, outcome: null }]);
 });
 
+test('it leaves a question answerable while it is still open after nixie refused the answer', () => {
+  const question = buildMockQuestion();
+
+  const answer = {
+    kind: 'invalid-edit',
+    issues: [
+      {
+        path: ['laterUntilMs'],
+        message: "the time to ask again must come before the action's deadline",
+      },
+    ],
+  } as const;
+
+  expect(
+    pickQuestionCards(
+      [question],
+      [{ question, answer: { kind: 'answered', answer, choice: 'later' } }],
+    ),
+  ).toStrictEqual([{ question, outcome: null }]);
+});
+
 test('it ends the card of a question still open after an approval that stopped once it may have begun', () => {
   const question = buildMockQuestion();
   const answer = { kind: 'not-run', result: { kind: 'stopped', hasBegun: true } } as const;

@@ -11,6 +11,8 @@ import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import type { GivenAnswer } from './build-answer-input.ts';
+import { buildAnswerInput } from './build-answer-input.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
 import { collectEdits } from './collect-edits.ts';
 import type { RuleOffer } from './find-rule-offer.ts';
@@ -32,10 +34,7 @@ export interface QuestionCardProps {
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
 }
 
-interface GivenAnswer {
-  readonly choice: string;
-  readonly laterUntilMs?: number;
-
+interface CardAnswer extends GivenAnswer {
   // the rule to save once the approval stands
   readonly rule?: RuleOffer;
 }
@@ -148,26 +147,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const seenRef = useCardSeen(question.id, props.outcome === null);
   const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
   const edits = collectEdits(fields, drafts);
-  const offer = edits.length === 0 ? findRuleOffer(question.reason) : null;
+  const offer = findRuleOffer(question, edits);
 
   const answer = useMutation({
-    mutationFn: async (given: GivenAnswer) => {
-      const words = note.trim();
-
-      const takesEdits = question.choices.some(
-        (choice) => choice.choice === given.choice && choice.takesEdits === true,
+    mutationFn: async (given: CardAnswer) => {
+      const result = await runRead(
+        nixie,
+        'kernel.answer',
+        buildAnswerInput(question, given, edits, note),
       );
-
-      const result = await runRead(nixie, 'kernel.answer', {
-        questionID: question.id,
-        choice: given.choice,
-        seenDescriptionVersion: version,
-        ...(takesEdits && edits.length > 0 ? { edits } : {}),
-        ...((given.choice === 'reject' || given.choice === 'later') && words !== ''
-          ? { note: words }
-          : {}),
-        ...(given.laterUntilMs === undefined ? {} : { laterUntilMs: given.laterUntilMs }),
-      });
 
       // Saved once the approval stands, so a card that changed leaves no rule behind.
       if (given.rule !== undefined && (result.kind === 'answered' || result.kind === 'held')) {
@@ -263,7 +251,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {ruleError === null ? null : (
         <p role="alert">Approved, but nixie did not save the rule. {ruleError}</p>
       )}
-      {props.outcome === null && answer.data?.kind === 'not-run' ? (
+      {props.outcome === null &&
+      (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {props.outcome === null && answer.isError ? (
@@ -292,7 +281,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   choice.label}
               </button>
             ))}
-          {offer !== null && question.choices.some((choice) => choice.choice === 'approve') ? (
+          {offer === null ? null : (
             <button
               disabled={answer.isPending || !isApprovable}
               name="always-allow"
@@ -303,7 +292,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             >
               Approve and always allow
             </button>
-          ) : null}
+          )}
           {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
             <button
               name="edit"
