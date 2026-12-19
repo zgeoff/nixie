@@ -1,13 +1,8 @@
 import { buildOwner } from '@heynixie/storage';
 import { toBroughtReach } from '../authoring/to-brought-reach.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
-import type {
-  FeatureTxScope,
-  InstalledOperation,
-  InstalledOperations,
-  LeftOut,
-} from '../kernel-parts.ts';
-import type { AnyFeature, AnyScope } from '../types.ts';
+import type { FeatureTxScope, InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
+import type { AnyFeature, AnyScope, LeftOut } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';

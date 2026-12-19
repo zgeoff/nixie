@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { JsonObject, JsonValue } from '../core-tier/types.ts';
+import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts } from '../kernel-parts.ts';
 import type {
   ActionOrigin,
@@ -151,6 +151,9 @@ export interface SendsTables {
 
     // the event that holds what the user filled in when the latest attempt asked
     given_event_id: string | null;
+
+    // the subjects the action said it uses, as JSON, so a hold on one keeps the send waiting
+    uses: string | null;
   };
 }
 
@@ -188,7 +191,11 @@ export interface SendClears {
     readonly operation: string;
     readonly askedAtMs: number | null;
     readonly approvedAtMs: number | null;
+    readonly uses?: readonly SubjectRef[];
   };
+
+  // the store was restored from a copy taken then, so the send may have gone since
+  readonly 'kernel.send-restored': { readonly takenAtMs: number };
   readonly 'kernel.send-held': {
     readonly attempt: number;
 

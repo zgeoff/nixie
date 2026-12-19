@@ -7,6 +7,7 @@ const KERNEL_SUBJECT_TYPES = [
   'kernel.send',
   'kernel.notice',
   'kernel.stop',
+  'kernel.hold',
   'kernel.tool-use',
   'kernel.worker',
 ];

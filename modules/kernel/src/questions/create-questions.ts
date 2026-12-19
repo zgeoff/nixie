@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { JsonObject } from '../core-tier/types.ts';
+import { runHeldAnswers } from '../holds/run-held-answers.ts';
 import type {
   KernelContext,
   KernelParts,
@@ -60,7 +61,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
         current: claimed.kind === 'stale' ? claimed.current : buildUndescribed(claimed.issues),
       };
     },
-    answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer),
+    answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer, null),
+    runHeld: (write) => runHeldAnswers(context, parts, write),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
@@ -71,6 +73,9 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
         .selectFrom('kernel_questions')
         .select((eb) => eb.fn.min('expires_at_ms').as('atMs'))
         .where('state', '=', 'open')
+        .where('question_id', 'not in', (eb) =>
+          eb.selectFrom('kernel_held_answers').select('kernel_held_answers.question_id'),
+        )
         .executeTakeFirst();
 
       return next?.atMs ?? null;
@@ -297,6 +302,9 @@ async function expireDueQuestions(context: KernelContext, parts: KernelParts): P
       .select('question_id')
       .where('state', '=', 'open')
       .where('expires_at_ms', '<=', ktx.nowMs)
+      .where('question_id', 'not in', (eb) =>
+        eb.selectFrom('kernel_held_answers').select('kernel_held_answers.question_id'),
+      )
       .orderBy('expires_at_ms')
       .orderBy('question_id')
       .execute(),

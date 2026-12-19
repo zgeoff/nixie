@@ -4,6 +4,11 @@ import { createWaker } from '../wake/create-waker.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
 
+// isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
+export interface LoopWake extends NextWake {
+  readonly isWaiting?: boolean;
+}
+
 export interface WorkerLoop {
   readonly name: string;
   readonly everyMs: number;
@@ -12,7 +17,7 @@ export interface WorkerLoop {
   readonly backOffMs?: number;
   readonly wakesOnCommit?: boolean;
   readonly batchesWakes?: boolean;
-  readonly work: (atMs: number, signal: AbortSignal) => Promise<NextWake | void>;
+  readonly work: (atMs: number, signal: AbortSignal) => Promise<LoopWake | void>;
 }
 
 export interface WorkerFailure {
@@ -88,12 +93,14 @@ interface LoopDeps extends WorkerLoopsDeps {
 async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const waker = createWaker();
   const backOffMs = loop.backOffMs ?? loop.everyMs;
-  const round = { hasAppended: false };
+  const round = { hasAppended: false, hasSeenCommit: false, isWaiting: false };
 
   const endListening = deps.wakes.listen((writer) => {
+    round.hasSeenCommit = true;
+
     if (writer === loop.name) {
       round.hasAppended = true;
-    } else if (loop.wakesOnCommit === true) {
+    } else if (loop.wakesOnCommit === true || round.isWaiting) {
       waker.wake();
     }
   });
@@ -105,12 +112,20 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
     waker.arm();
 
     round.hasAppended = false;
+    round.hasSeenCommit = false;
 
     deps.running.add(loop.name);
 
     const release = loop.batchesWakes === true ? deps.wakes.hold(loop.name) : null;
 
     const ended = await runWork(loop, deps, atMs);
+
+    round.isWaiting = ended?.isWaiting === true;
+
+    // The hold may have been lifted while this round read it.
+    if (round.isWaiting && round.hasSeenCommit) {
+      waker.wake();
+    }
 
     release?.();
     deps.running.delete(loop.name);
@@ -139,7 +154,7 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 }
 
 // Returns null for work that failed, once the failure is reported.
-async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<NextWake | null> {
+async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<LoopWake | null> {
   try {
     const ended = await loop.work(atMs, deps.signal);
 

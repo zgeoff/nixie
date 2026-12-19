@@ -8,6 +8,7 @@ import type { MemoryScope } from '../types.ts';
 export function buildLapseWorker(items: MemoryItems): Worker<MemoryScope> {
   return {
     name: 'lapse',
+    runsWhileHeld: true,
     everyMs: LAPSE_EVERY_MS,
     work: async (ctx) => {
       await ctx.write(async (tx) => {

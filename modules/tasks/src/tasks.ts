@@ -139,6 +139,7 @@ export function tasks(options: TasksOptions) {
     workers: [
       kit.worker({
         name: 'cleanup',
+        runsWhileHeld: true,
         everyMs: options.cleanupEveryMs ?? DEFAULT_CLEANUP_EVERY_MS,
         work: (context) => runTaskCleanup(context, forgetPorts),
       }),

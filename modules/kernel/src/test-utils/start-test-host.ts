@@ -11,7 +11,6 @@ import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost } from '../host/start-host.ts';
-import type { LeftOut } from '../kernel-parts.ts';
 import { closeQuestion } from '../questions/close-question.ts';
 import type {
   Actor,
@@ -23,6 +22,7 @@ import type {
   HostPlan,
   IDSource,
   LateNotice,
+  LeftOut,
   OperationMap,
   OperationsOf,
   Outbox,

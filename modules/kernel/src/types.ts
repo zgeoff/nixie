@@ -19,7 +19,7 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
-import type { OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
+import type { ActionResult, OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
 import type { Send } from './sends/types.ts';
 
 export type * from './host/types.ts';
@@ -166,6 +166,14 @@ export interface NoIntent {
   readonly kind: 'no-intent';
 }
 
+export interface Hold {
+  readonly subject: SubjectRef;
+
+  // Who holds it and why, as <feature>.<reason>.
+  readonly reason: string;
+  readonly sinceMs: number;
+}
+
 export interface CauseStopped {
   readonly withdrawnQuestions: number;
   readonly abandonedSends: number;
@@ -262,6 +270,12 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
   readonly stopCause: (cause: OwnSubject<S>) => Promise<CauseStopped>;
+
+  // Holds the subject's work until every hold on it is released: no first attempt of a send, and an
+  // approval waits. What has begun ends on its own. The reason names this hold, so two reasons are
+  // two holds. A send or an approval of an action that uses the subject waits too.
+  readonly hold: (subject: OwnSubject<S>, reason: string) => Promise<void>;
+  readonly release: (subject: OwnSubject<S>, reason: string) => Promise<void>;
 
   // Withdraws each open question whose action uses the subject, because it changed and what the
   // card shows no longer holds. It returns how many it withdrew.
@@ -423,6 +437,10 @@ export interface Worker<S extends Scope> {
   // everyMs by default.
   readonly backOffMs?: number;
 
+  // Runs while all of nixie is held. Set it only on a worker that acts for nobody, such as one that
+  // tidies nixie's own data or finishes what the user is doing on a page. Every other worker waits.
+  readonly runsWhileHeld?: true;
+
   // Does the worker's work again once any transaction that appended an event commits, except one
   // its own work wrote. A commit during a round makes it do one more round straight after. A failed
   // round still waits its back-off.
@@ -443,6 +461,9 @@ export interface NextWake {
 }
 
 export interface WorkerContext<S extends Scope> {
+  // Acts as the feature itself, through the rules, with one of its own operations, for work that no
+  // thread asked for. Another feature's operation is unreachable.
+  readonly act: (operation: `${S['name']}.${string}`, input: unknown) => Promise<ActionResult>;
   readonly write: <T>(work: (tx: WriteTx<S>) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
   readonly signal: AbortSignal;

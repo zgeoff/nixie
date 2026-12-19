@@ -1,9 +1,12 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../kernel-parts.ts';
 import { buildAnswerEntry } from './answer/build-answer-entry.ts';
 import { buildForgetEntry } from './forget/build-forget-entry.ts';
+import { buildPauseEntry } from './holds/build-pause-entry.ts';
+import { buildResumeEntry } from './holds/build-resume-entry.ts';
 import { buildActivityEntry } from './reads/build-activity-entry.ts';
 import { buildActorsEntry } from './reads/build-actors-entry.ts';
 import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
+import { buildStatusEntry } from './reads/build-status-entry.ts';
 
 // The kernel's own operations, each named kernel.<action>. Start installs every entry it returns.
 export function buildKernelOperations(
@@ -15,5 +18,8 @@ export function buildKernelOperations(
     ['kernel.activity', buildActivityEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],
     ['kernel.actors', buildActorsEntry()],
+    ['kernel.pause', buildPauseEntry(kit)],
+    ['kernel.resume', buildResumeEntry(kit)],
+    ['kernel.status', buildStatusEntry(kit)],
   ]);
 }

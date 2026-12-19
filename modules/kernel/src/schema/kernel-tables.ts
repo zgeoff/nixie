@@ -1,5 +1,6 @@
 // The kernel's own tables. Each is a projection of kernel events, except the installation and its
 // actors, which start, staging and activation write directly, because staging appends no event.
+import type { HoldsTables } from '../holds/types.ts';
 import type { NoticesTables } from '../notices/types.ts';
 import type { QuestionsTables } from '../questions/types.ts';
 import type { SendsTables } from '../sends/types.ts';
@@ -11,6 +12,7 @@ export type KernelSubjectType =
   | 'kernel.send'
   | 'kernel.notice'
   | 'kernel.stop'
+  | 'kernel.hold'
   | 'kernel.tool-use'
   | 'kernel.worker';
 
@@ -19,7 +21,7 @@ export type ActionState =
   | 'preparing'
   | Exclude<ActionResult['kind'], 'asked' | 'invalid' | 'unreachable' | 'stopped' | 'diverged'>;
 
-export interface KernelTables extends QuestionsTables, NoticesTables, SendsTables {
+export interface KernelTables extends QuestionsTables, NoticesTables, SendsTables, HoldsTables {
   readonly kernel_actions: {
     action_id: string;
     short_id: string;

@@ -58,8 +58,10 @@ function buildThreadWorker(
   runtime: LoopRuntime,
   thread: Thread,
 ): Worker<LoopScope> {
+  // The conversation goes on answering during a pause, and its sends wait for the resume.
   return kit.worker({
     name: `thread-${thread.threadID}`,
+    runsWhileHeld: true,
     ...pickWakeSettings(runtime),
     work: (ctx) => runThreadWork(ctx, runtime, thread),
   });

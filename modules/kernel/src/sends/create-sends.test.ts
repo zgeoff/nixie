@@ -138,6 +138,7 @@ async function setupTest() {
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
       signal: stopping.signal,
       grants: createCauseGrants(),
+      allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
       write,
       read: (work) =>
@@ -162,7 +163,7 @@ async function setupTest() {
           intent,
         });
 
-        await sends.flush(ktx, toTagged<ActionID>(actionID));
+        await sends.flush(ktx, toTagged<ActionID>(actionID), []);
 
         return sendID;
       }),

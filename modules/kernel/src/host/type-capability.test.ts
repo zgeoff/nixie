@@ -97,6 +97,9 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     | 'kernel.activity'
     | 'kernel.forget'
     | 'kernel.actors'
+    | 'kernel.pause'
+    | 'kernel.resume'
+    | 'kernel.status'
   >();
 
   expect(result).toStrictEqual({

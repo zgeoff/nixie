@@ -138,6 +138,7 @@ export function createFakeActions(store: Store): FakeActions {
             answerer: request.answerer,
             answer: request.answer,
             input: request.input,
+            heldAtMs: request.heldAtMs,
           });
 
           if (claim.kind === 'stale') {

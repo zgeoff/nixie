@@ -2,6 +2,8 @@ import { buildOwner } from '@heynixie/storage';
 import { ACTIONS_PROJECTION } from '../act/actions-projection.ts';
 import { STOPPED_CAUSES_PROJECTION } from '../act/stopped-causes-projection.ts';
 import type { Projection } from '../core-tier/types.ts';
+import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
+import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
 import { WORKER_FAILURES_PROJECTION } from '../host/workers/worker-failures-projection.ts';
 import { NOTICES_PROJECTION } from '../notices/notices-projection.ts';
 import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
@@ -19,4 +21,6 @@ export const KERNEL_PROJECTIONS: readonly Projection<KernelTables>[] = [
   NOTICES_PROJECTION,
   WORKER_FAILURES_PROJECTION,
   STOPPED_CAUSES_PROJECTION,
+  HOLDS_PROJECTION,
+  HELD_ANSWERS_PROJECTION,
 ];

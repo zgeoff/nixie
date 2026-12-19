@@ -22,6 +22,7 @@ export async function createSendTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('committed_event_id', 'text', (column) => column.notNull())
     .addColumn('outcome_event_id', 'text')
     .addColumn('given_event_id', 'text')
+    .addColumn('uses', 'text')
     .execute();
 
   await db.schema

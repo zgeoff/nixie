@@ -10,6 +10,7 @@ import type {
   Description,
   Effect,
   ForgetResult,
+  Hold,
   IDSource,
   Impact,
   InputOf,
@@ -218,6 +219,9 @@ export type AnswerResult =
   // The approval did not run, as when the host stopped. The question stays open when nothing began;
   // after a stop that began a prepare it reads approved, and the next start settles the action.
   | { readonly kind: 'not-run'; readonly result: ActionResult }
+
+  // The work is held, so the approval is held too, and the action runs once nothing holds it.
+  | { readonly kind: 'held'; readonly by: readonly Hold[] }
   | { readonly kind: 'stale'; readonly current: Description }
   | {
       readonly kind: 'closed';
@@ -239,12 +243,35 @@ export type KernelOperations = {
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
+  readonly 'kernel.pause': HoldOperation;
+  readonly 'kernel.resume': HoldOperation;
+  readonly 'kernel.status': Operation<KernelScope, Readonly<Record<string, never>>, Status>;
   readonly 'kernel.actors': Operation<
     KernelScope,
     Readonly<Record<string, never>>,
     readonly InstalledActor[]
   >;
 };
+
+// On all of nixie, or on one subject's work.
+type HoldOperation = Operation<
+  KernelScope,
+  { readonly only?: SubjectRef },
+  null,
+  { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
+>;
+
+// What stands in the way of work: what is held, and what a feature brought that nixie left out.
+export interface Status {
+  readonly holds: readonly Hold[];
+  readonly leftOut: readonly LeftOut[];
+}
+
+export interface LeftOut {
+  // The brought feature's name, or the brought operation's.
+  readonly name: string;
+  readonly reason: string;
+}
 
 export interface InstalledActor {
   readonly id: string;
