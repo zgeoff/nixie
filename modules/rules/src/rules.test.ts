@@ -6,7 +6,6 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { rules } from './rules.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
-import { STARTER_RULES } from './starter-rules.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 
 interface NotebookTables {
@@ -169,6 +168,28 @@ async function setupTest() {
     contacted,
     knownHosts,
     notices: testHost.notices,
+
+    // Rules like those a distribution starts with: what can be undone runs, and the host issues codes.
+    writeBasicRules: async () => {
+      await owner.act('rules.change', {
+        kind: 'write',
+        body: {
+          name: 'undoable changes inside nixie',
+          ruling: 'allow',
+          impact: { undoable: true, destinations: 'none' },
+        },
+      });
+
+      await owner.act('rules.change', {
+        kind: 'write',
+        body: {
+          name: 'host-issued codes',
+          ruling: 'allow',
+          actors: ['system/host'],
+          effects: ['devices.issue-operator-code'],
+        },
+      });
+    },
     writeHostRule: (name: string, kind: 'allow' | 'ask' | 'deny', hosts: readonly string[]) =>
       owner.act('rules.change', {
         kind: 'write',
@@ -850,13 +871,11 @@ test.each([
   ['asks for sign-in', 'system/sign-in', 'asked'],
   ['asks for the assistant', 'assistant', 'asked'],
 ] as const)(
-  'it issues an operator code under the starter rules: it %s',
+  'it issues an operator code under basic rules: it %s',
   async (_title, actorID, kind) => {
     const ctx = await setupTest();
 
-    for (const body of STARTER_RULES) {
-      await ctx.owner.act('rules.change', { kind: 'write', body });
-    }
+    await ctx.writeBasicRules();
 
     const result = await ctx.issueCodeAs(actorID).act('devices.issue-operator-code', {});
 
@@ -864,12 +883,10 @@ test.each([
   },
 );
 
-test('it refuses the host a code when a deny on issuing codes stands beside the starter rules', async () => {
+test('it refuses the host a code when a deny on issuing codes stands beside basic rules', async () => {
   const ctx = await setupTest();
 
-  for (const body of STARTER_RULES) {
-    await ctx.owner.act('rules.change', { kind: 'write', body });
-  }
+  await ctx.writeBasicRules();
 
   await ctx.owner.act('rules.change', {
     kind: 'write',
@@ -990,12 +1007,10 @@ test('it grants nothing past the one action you approve, so the next asks again 
   });
 });
 
-test('it asks before the assistant grants itself an allow rule, even under the starter rules', async () => {
+test('it asks before the assistant grants itself an allow rule, even under basic rules', async () => {
   const ctx = await setupTest();
 
-  for (const body of STARTER_RULES) {
-    await ctx.owner.act('rules.change', { kind: 'write', body });
-  }
+  await ctx.writeBasicRules();
 
   const result = await ctx.assistant.act('rules.change', {
     kind: 'write',
@@ -1005,12 +1020,10 @@ test('it asks before the assistant grants itself an allow rule, even under the s
   expect(result.kind).toBe('asked');
 });
 
-test("it asks you before the assistant writes even a deny under the starter rules, since a rule change can't be undone", async () => {
+test("it asks you before the assistant writes even a deny under basic rules, since a rule change can't be undone", async () => {
   const ctx = await setupTest();
 
-  for (const body of STARTER_RULES) {
-    await ctx.owner.act('rules.change', { kind: 'write', body });
-  }
+  await ctx.writeBasicRules();
 
   const result = await ctx.assistant.act('rules.change', {
     kind: 'write',

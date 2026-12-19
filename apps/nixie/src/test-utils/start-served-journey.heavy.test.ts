@@ -35,6 +35,16 @@ async function setupTest() {
       writeJourneyModel(folder, turns, options),
     readTexts: readModelRequestTexts,
 
+    // The starter rules allow this one, so a test of an approval writes the rule that asks.
+    askBefore: async (you: ReturnType<ServedJourney['client']>, operation: string) => {
+      const written = await you.act('rules.change', {
+        kind: 'write',
+        body: { name: `ask before ${operation}`, ruling: 'ask', effects: [operation] },
+      });
+
+      invariant(written.kind === 'done', `the rule ended ${written.kind}`);
+    },
+
     // The clock every nixie in the test reads, pinned so the dates are the same on every run.
     clock,
     start: async (port: number, options: ServedJourneyOptions = {}) => {
@@ -281,6 +291,8 @@ test("it runs the model's notebook_write, holds its notebook_retire of that note
   const served = await ctx.start(0, { model });
   const laptop = await served.enrol('Laptop');
 
+  await ctx.askBefore(served.client(laptop.token), 'notebook.retire');
+
   const you = served.client(laptop.token);
 
   await you.act('conversation.post', { text: 'Note the seed order, then retire it.' });
@@ -414,6 +426,8 @@ test('it shows a second device that the first already approved the held retire, 
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
   const phone = await first.enrol('Phone');
+
+  await ctx.askBefore(first.client(laptop.token), 'notebook.retire');
 
   await first
     .client(laptop.token)
@@ -774,6 +788,8 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
 
+  await ctx.askBefore(first.client(laptop.token), 'notebook.retire');
+
   const readTexts = async (served: ServedJourney) => {
     const read = await served.client(laptop.token).act('conversation.read', {});
 
@@ -925,6 +941,8 @@ test('it runs a task the model delegates, once you approve its start, in its own
   const served = await ctx.start(0, { model });
   const laptop = await served.enrol('Laptop');
 
+  await ctx.askBefore(served.client(laptop.token), 'tasks.start');
+
   const you = served.client(laptop.token);
 
   const readTexts = async () => {
@@ -1061,6 +1079,8 @@ test('it runs a task the model scheduled, once you approve it, when nixie starts
 
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
+
+  await ctx.askBefore(first.client(laptop.token), 'tasks.schedule');
 
   const readTexts = async (served: ServedJourney) => {
     const read = await served.client(laptop.token).act('conversation.read', {});
@@ -1669,6 +1689,8 @@ test("it streams the conversation's turns to a following client and none of a de
 
   const served = await ctx.start(0, { model });
   const laptop = await served.enrol('Laptop');
+
+  await ctx.askBefore(served.client(laptop.token), 'tasks.start');
 
   const you = served.client(laptop.token);
 

@@ -241,8 +241,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(stopped.kind === 'done', `the stop ended ${stopped.kind}`);
     },
 
-    // Starts Compare kettles, whose call to the conversation the starter rules hold for you.
+    // Starts Compare kettles, whose call to the conversation a rule of yours holds for you.
     holdTask: async () => {
+      await readYou().act('rules.change', {
+        kind: 'write',
+        body: { name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] },
+      });
+
       testHost.scripted.push(
         {
           calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
@@ -684,7 +689,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
   expect(result).toMatchObject({ name: 'tasks_start', isError: true });
 });
 
-test('it runs a task the model starts, once you approve, with only the tools it names, and reports to you', async () => {
+test('it runs a task the model starts under your ask rule, once you approve, with only the tools it names, and reports to you', async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -715,6 +720,7 @@ test('it runs a task the model starts, once you approve, with only the tools it 
     { text: 'Nothing more.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
+  await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.start'] });
   await ctx.post('Which kettle is quietest?');
 
   await waitFor(() => {
