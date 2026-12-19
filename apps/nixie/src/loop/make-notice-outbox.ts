@@ -1,13 +1,15 @@
 import { findThreadInbox } from '@heynixie/agent';
 import type { ResolveNoticeThread, ThreadInbox } from '@heynixie/agent';
+import { field } from '@heynixie/kernel';
 import type {
   LateNotice,
+  Listing,
   Outbox,
   OutboxReceipt,
   UntypedCapability,
   WiredTx,
 } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
 import { pickLateNoticeText } from './pick-late-notice-text.ts';
@@ -92,14 +94,9 @@ async function resolveLateResult(
   tx: WiredTx,
   notice: LateNotice,
 ): Promise<string> {
-  const listing = options.capability
-    .list()
-    .find((candidate) => candidate.operation === notice.operation);
-
-  invariant(
-    listing !== undefined,
-    `a late notice names ${notice.operation}, which no tool reaches`,
-  );
+  const listing =
+    options.capability.list().find((candidate) => candidate.operation === notice.operation) ??
+    buildGoneListing(notice.operation);
 
   const shortIDs = options.surface.shortIDs;
 
@@ -116,4 +113,21 @@ async function resolveLateResult(
   return outcome.isPrivate
     ? `${call}. Its result is private, so this message leaves it out.`
     : `${call}:\n${outcome.text}`;
+}
+
+// Nothing says any more what the result of an operation that has gone holds, so all of it reads as
+// outside text.
+function buildGoneListing(operation: string): Listing {
+  const outside = z.toJSONSchema(field.outsideText());
+
+  return {
+    operation,
+    toolName: operation,
+    description: '',
+    input: {},
+    output: outside,
+    refusal: outside,
+    effects: [],
+    keepsResult: true,
+  };
 }

@@ -99,7 +99,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const installed = deps.context.operations.get(view.operation);
 
       if (installed === undefined) {
-        return { kind: 'unreadable', detail: `${view.operation} is not installed in this host` };
+        return { kind: 'gone', detail: `${view.operation} is not installed in this host` };
       }
 
       return {

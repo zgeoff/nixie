@@ -100,7 +100,8 @@ export async function readAnswerFacts(
     return { stored, facts: { nowMs: ktx.nowMs, input: 'erased', current: null } };
   }
 
-  if (stored.kind === 'unreadable') {
+  // Nothing of a gone operation can run, so its input answers as one nixie cannot read.
+  if (stored.kind === 'unreadable' || stored.kind === 'gone') {
     return {
       stored,
       facts: { nowMs: ktx.nowMs, input: { unreadable: stored.detail }, current: null },

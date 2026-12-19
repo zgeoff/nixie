@@ -2,24 +2,30 @@ import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 
-// What the shed's dig reaches outside for, which a test sets: how many digs began, and what one does.
+// What the shed reaches outside for, which a test sets: how many digs began, what one does, how
+// many tools the shed holds now, and what runs once an inspection's record commits.
 export interface ShedOutside {
   digs: number;
   dig: (signal: AbortSignal) => Promise<string>;
+  tools: number;
+  inspected: () => void;
 }
 
 // The name the label's one input field has, so a test can rename it across a restart.
 export type LabelField = 'name' | 'title';
 
 const CHANGES = { changesData: true, undoable: true, destinations: [], widensAccess: false };
+const READS = { changesData: false, undoable: true, destinations: [], widensAccess: false };
 const BED = z.object({ bed: z.string() });
 const NOTHING = z.object({});
 const CODE = z.object({ code: z.string() });
 const JOB = z.object({ job: z.string() });
 const NOTE = z.object({ text: z.string(), isPrivate: z.boolean() });
+const EVENT = z.object({ eventID: z.string() });
 
-// A shed whose dig reaches outside in prepare, whose unlock gives a secret code, whose stop stops a
-// job, whose label takes one field a test can rename, and whose note may be private.
+// A shed of test operations: count reads a number the test sets, dig and inspect reach outside in
+// prepare, unlock gives a secret, stop stops a job, label takes a field a test can rename, and a
+// note may be private.
 export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'name') {
   const kit = defineFeature<object>()({
     name: 'shed',
@@ -41,6 +47,32 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
       return outside.dig(context.signal);
     },
     apply: (_tx, _input, dug) => Promise.resolve(done(dug)),
+  });
+
+  // Reads the job note an event holds, so a forget of the job erases the record of the inspection.
+  const inspect = kit.operation({
+    description: 'Inspects a job note.',
+    input: EVENT,
+    output: z.string(),
+    impact: () => READS,
+    describe: () => ({ sentence: 'Inspect a job note.', fields: [] }),
+    prepare: (_input, context) => outside.dig(context.signal),
+    apply: async (tx, input) => {
+      const read = await tx.readPayload(input.eventID);
+
+      tx.afterCommit(outside.inspected);
+
+      return done(read.kind);
+    },
+  });
+
+  const count = kit.operation({
+    description: 'Counts the tools in the shed.',
+    input: NOTHING,
+    output: z.number(),
+    impact: () => READS,
+    describe: () => ({ sentence: 'Count the tools.', fields: [] }),
+    apply: () => Promise.resolve(done(outside.tools)),
   });
 
   const unlock = kit.operation({
@@ -88,8 +120,20 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     isPrivate: (input) => input.isPrivate,
   });
 
+  const jobs = kit.projection({
+    name: 'jobs',
+    version: '1',
+    kinds: ['shed.job-noted'],
+    reset: () => Promise.resolve(),
+    apply: () => Promise.resolve(),
+    forget: () => Promise.resolve(),
+  });
+
   return kit.feature({
+    projections: [jobs],
     operations: {
+      'shed.count': count,
+      'shed.inspect': inspect,
       'shed.dig': dig,
       'shed.unlock': unlock,
       'shed.stop': stop,

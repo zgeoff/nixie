@@ -557,7 +557,7 @@ test('#kernel.answer shows the attempt check of an approved send the edited dest
   expect(attempts).toStrictEqual([['bo@example.test']]);
 });
 
-test('#kernel.questions lists a held action whose operation the host no longer installs, with no description', async () => {
+test('#kernel.questions lists a held action whose operation the host no longer installs with the plain words it kept, offering only Reject', async () => {
   const ctx = await setupTest();
   const held = await ctx.askToPlant('herbs');
   const restarted = await ctx.restartWithoutGarden();
@@ -565,7 +565,21 @@ test('#kernel.questions lists a held action whose operation the host no longer i
 
   expect(listed).toMatchObject({
     kind: 'done',
-    value: [{ id: held.question.id, operation: 'garden.plant', description: { kind: 'failed' } }],
+    value: [
+      {
+        id: held.question.id,
+        operation: 'garden.plant',
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Plant a bed named herbs.',
+            fields: [{ label: 'Name', value: 'herbs' }],
+          },
+          version: expect.stringMatching(/^kept\//u),
+        },
+        choices: [{ choice: 'reject', label: 'Reject' }],
+      },
+    ],
   });
 });
 
