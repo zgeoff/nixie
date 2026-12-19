@@ -8,6 +8,7 @@ test('it digs through the outside the test gives, counting each dig', async () =
     dig: () => Promise.resolve('dug'),
     tools: 0,
     counting: () => {},
+    pinning: () => {},
     inspected: () => {},
   };
 
@@ -26,6 +27,7 @@ test('it takes the label under the field name the test gives', async () => {
     dig: () => Promise.resolve('dug'),
     tools: 0,
     counting: () => {},
+    pinning: () => {},
     inspected: () => {},
   };
 
@@ -36,4 +38,29 @@ test('it takes the label under the field name the test gives', async () => {
   const result = await host.capability().actUnchecked('shed.label', { title: 'Tools' });
 
   expect(result.kind).toBe('done');
+});
+
+test('it fails a note when the pinning the test gives throws', async () => {
+  const outside = {
+    digs: 0,
+    dig: () => Promise.resolve('dug'),
+    tools: 0,
+    counting: () => {},
+    pinning: () => {
+      throw new Error('the door is jammed');
+    },
+    inspected: () => {},
+  };
+
+  const host = await startTestHost({ features: [buildTestShed(outside)] });
+
+  const result = await host
+    .capability()
+    .act('shed.note', { text: 'the key is under the pot', isPrivate: false });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: expect.stringContaining('the door is jammed'),
+  });
 });

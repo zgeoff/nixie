@@ -10,6 +10,7 @@ async function setupTest() {
     dig: () => Promise.resolve('dug'),
     tools: 0,
     counting: () => {},
+    pinning: () => {},
     inspected: () => {},
   };
 

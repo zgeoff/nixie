@@ -10,13 +10,26 @@ async function setupTest() {
     dig: () => Promise.resolve('dug'),
     tools: 0,
     counting: () => {},
+    pinning: () => {},
     inspected: () => {},
   };
 
-  const testHost = await startTestHost({ features: [buildTestShed(outside)] });
+  // Which ruling a note gets, which a test sets.
+  const rulings: { note: 'allow' | 'ask' } = { note: 'allow' };
+
+  const testHost = await startTestHost({
+    features: [buildTestShed(outside)],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'shed.note' ? rulings.note : 'allow',
+        reason: { text: 'ask before pinning', credits: [] },
+      }),
+  });
 
   return {
     ...testHost,
+    outside,
+    rulings,
     you: testHost.capability(),
     readDescribed: async () => {
       const controller = new AbortController();
@@ -74,4 +87,30 @@ test('it marks the words of an operation that judges nothing private as not priv
   const read = await ctx.readDescribed();
 
   expect(read.described).toStrictEqual([{ clear: { isPrivate: false } }]);
+});
+
+test('it marks the words of a note private when the note is asked about, though its input is not private', async () => {
+  const ctx = await setupTest();
+
+  ctx.rulings.note = 'ask';
+
+  await ctx.you.act('shed.note', { text: 'the key is under the pot', isPrivate: false });
+
+  const read = await ctx.readDescribed();
+
+  expect(read.described).toStrictEqual([{ clear: { isPrivate: true } }]);
+});
+
+test('it marks the words of a note private when its apply throws, though its input is not private', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.pinning = () => {
+    throw new Error('the door is jammed');
+  };
+
+  await ctx.you.act('shed.note', { text: 'the key is under the pot', isPrivate: false });
+
+  const read = await ctx.readDescribed();
+
+  expect(read.described).toStrictEqual([{ clear: { isPrivate: true } }]);
 });

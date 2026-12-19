@@ -3,13 +3,14 @@ import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 
 // What the shed reaches outside for, which a test sets: how many digs began, what one does, how
-// many tools the shed holds now, what runs as a count applies, and what runs once an inspection's
-// record commits.
+// many tools the shed holds now, what runs as a count applies, what runs as a note is pinned, and
+// what runs once an inspection's record commits.
 export interface ShedOutside {
   digs: number;
   dig: (signal: AbortSignal) => Promise<string>;
   tools: number;
   counting: () => void;
+  pinning: () => void;
   inspected: () => void;
 }
 
@@ -122,7 +123,11 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
       sentence: 'Pin a note.',
       fields: [{ label: 'Note', value: input.text }],
     }),
-    apply: () => Promise.resolve(done(null)),
+    apply: () => {
+      outside.pinning();
+
+      return Promise.resolve(done(null));
+    },
     isPrivate: (input) => input.isPrivate,
   });
 
