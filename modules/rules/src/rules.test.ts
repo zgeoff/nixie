@@ -211,6 +211,7 @@ async function setupTest() {
     },
     moves,
     contacted,
+    readRulingPayloads: () => testHost.readKindPayloads('kernel.action-ruled'),
     notices: testHost.notices,
     deliverNotices: () => testHost.runWorker('kernel.due'),
     writeHostRule: (name: string, kind: 'allow' | 'ask' | 'deny', hosts: readonly string[]) =>
@@ -1495,4 +1496,26 @@ test('it records the ruling on a redirect with the action, beside the others', a
     ['attempt', 'allow'],
     ['attempt', 'deny'],
   ]);
+});
+
+test('it records which place the ruling on a redirect covered', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+  ctx.moves.set('https://garden.test/peas', 'https://tracker.test/peas');
+
+  await ctx.writeHostRule('garden sites', 'allow', ['garden.test']);
+  await ctx.writeHostRule('no trackers', 'deny', ['tracker.test']);
+  await ctx.assistant.act('web.open', { url: 'https://garden.test/peas' });
+
+  const payloads = await ctx.readRulingPayloads();
+
+  expect(payloads.at(-1)).toStrictEqual({
+    kind: 'present',
+    payload: {
+      text: 'the rule no trackers refuses web.open',
+      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      destination: { kind: 'host', id: 'tracker.test' },
+    },
+  });
 });

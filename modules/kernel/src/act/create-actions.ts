@@ -204,6 +204,7 @@ async function checkPolicy(
     phase: 'commit',
     ruling,
     routine: false,
+    ...(request.destination === undefined ? {} : { destination: request.destination }),
   });
 
   return ruling;
