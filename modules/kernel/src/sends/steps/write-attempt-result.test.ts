@@ -20,21 +20,21 @@ async function setupTest() {
 
       return sending.actionID;
     },
-    readSettledOnce: async (actionID: string) => {
-      await waitFor(async () => {
-        const payloads = await testHost.readActionPayloads(actionID);
+    readNotice: async () => {
+      testHost.clock.advance(60_000);
 
-        expect(payloads.settled).not.toBeNull();
+      await waitFor(async () => {
+        await testHost.runWorker('kernel.due');
+
+        expect(testHost.notices).toHaveLength(1);
       });
 
-      const payloads = await testHost.readActionPayloads(actionID);
-
-      return payloads.settled;
+      return testHost.notices[0]?.result;
     },
   };
 }
 
-test('it records the answer of an attempt that was out when its operation went, with the operation it began with', async () => {
+test('it records the answer of an attempt that was out when its operation went with the operation it began with, and tells the caller', async () => {
   const ctx = await setupTest();
 
   const started = Promise.withResolvers<undefined>();
@@ -54,10 +54,7 @@ test('it records the answer of an attempt that was out when its operation went, 
 
   rung.resolve('dong');
 
-  const settled = await ctx.readSettledOnce(actionID);
+  const heard = await ctx.readNotice();
 
-  expect(settled).toStrictEqual({
-    kind: 'present',
-    payload: { result: { kind: 'done', actionID, value: 'dong', sources: [] } },
-  });
+  expect(heard).toStrictEqual({ kind: 'done', actionID, value: 'dong', sources: [] });
 });
