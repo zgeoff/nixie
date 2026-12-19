@@ -9,7 +9,7 @@
 
 Each MCP server you connect is a feature of its own, which the MCP feature brings while nixie runs.
 Each of its tools is an action beside nixie's own, under its own name, such as `garden.dig`. nixie
-uses the same policy for those actions as for its own, and waits for [approval](0002-approvals.md)
+uses the same policy for those actions as for its own, and asks your [rules](0004-rule-engine.md)
 before it sends one to the server.
 
 ## Why
