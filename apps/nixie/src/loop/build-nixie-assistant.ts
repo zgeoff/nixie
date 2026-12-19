@@ -139,12 +139,22 @@ const TASKS_REACH = [
   'tasks.jobs',
   'tasks.unschedule',
   'tasks.message',
+  'tasks.questions',
 ] as const;
+
+// The kernel operations the conversation reaches, beside those of its features. A task's own
+// capability reaches the withdraw too.
+const KERNEL_REACH = ['kernel.withdraw'] as const;
 
 // The operations the conversation's tools reach. They reach the code operations only with a code
 // runner, as v1 offered the code tools only when a code image was set. A task may be given only the
 // regular reach, so an operation listed here alone stays the conversation's.
-export const ASSISTANT_REACH = [...REGULAR_REACH, ...CODE_REACH, ...TASKS_REACH] as const;
+export const ASSISTANT_REACH = [
+  ...REGULAR_REACH,
+  ...CODE_REACH,
+  ...TASKS_REACH,
+  ...KERNEL_REACH,
+] as const;
 
 // tasks.send shares its tool name with tasks.message, so only a task's own capability holds it.
 export const TASK_ONLY_OPERATIONS = ['tasks.send'] as const;
@@ -310,6 +320,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     capability,
     surface: surfaceOptions,
     ownerName: options.ownerName,
+    clock: options.clock,
   });
 
   return {

@@ -17,6 +17,7 @@ const withdrawnBySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
   z.object({ kind: z.literal('forget'), subject: subjectRef }),
   z.object({ kind: z.literal('changed'), subject: subjectRef }),
+  z.object({ kind: z.literal('asker') }),
 ]);
 
 const outcomeSchema = z.discriminatedUnion('kind', [
@@ -40,7 +41,12 @@ export const wireActionResult = z.discriminatedUnion('kind', [
     sentence: z.string().optional(),
   }),
   z.object({ kind: z.literal('denied'), actionID, reason: rulingReasonSchema }),
-  z.object({ kind: z.literal('rejected'), actionID, byActorID: z.string() }),
+  z.object({
+    kind: z.literal('rejected'),
+    actionID,
+    byActorID: z.string(),
+    note: z.string().optional(),
+  }),
   z.object({
     kind: z.literal('asked'),
     actionID,

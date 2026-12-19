@@ -30,7 +30,7 @@ test.each<[string, ActionResult, string, boolean]>([
       questionID: toTagged<QuestionID>('q1'),
       shortID: 'q1',
     },
-    "This call has not run. It waits for the owner's approval. Tell the owner what you asked to do; if they approve it, it runs then.",
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox.',
     false,
   ],
   [
@@ -42,7 +42,7 @@ test.each<[string, ActionResult, string, boolean]>([
       shortID: 'q1',
       reason: { text: 'pruning cuts what grew', credits: [] },
     },
-    "This call has not run. It waits for the owner's approval, because pruning cuts what grew. Tell the owner what you asked to do; if they approve it, it runs then.",
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because pruning cuts what grew.',
     false,
   ],
   [
@@ -67,6 +67,16 @@ test.each<[string, ActionResult, string, boolean]>([
       kind: 'withdrawn',
       actionID: toTagged<ActionID>('a1'),
       by: { kind: 'stop', cause: { type: 'garden.task', id: 't1' } },
+    },
+    'This call was withdrawn before it ran, so it did not run.',
+    true,
+  ],
+  [
+    'withdrawn because what it would use changed',
+    {
+      kind: 'withdrawn',
+      actionID: toTagged<ActionID>('a1'),
+      by: { kind: 'changed', subject: { type: 'garden.bed', id: 'b1' } },
     },
     'This call was withdrawn before it ran, so it did not run.',
     true,

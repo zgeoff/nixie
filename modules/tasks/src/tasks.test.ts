@@ -127,13 +127,15 @@ async function setupTest() {
     const names = new Set([
       ...Object.keys(parts.delegating.feature.operations),
       ...Object.keys(parts.bench.feature.operations),
+      'kernel.withdraw',
     ]);
 
     const isTaskOperation = (
       name: string,
     ): name is
       | keyof typeof parts.delegating.feature.operations
-      | keyof typeof parts.bench.feature.operations => names.has(name);
+      | keyof typeof parts.bench.feature.operations
+      | 'kernel.withdraw' => names.has(name);
 
     parts.makeCapability.resolve((reach, cause): UntypedCapability => {
       offeredReaches.push([...reach]);
@@ -2433,6 +2435,43 @@ test("it keeps the conversation's question open when a task it started asks the 
   ]);
 });
 
+test.each([
+  ['its own', 'Buy the steel one.', { kind: 'done', value: { status: 'withdrawn' } }],
+  [
+    "the conversation's",
+    'Fold the towels.',
+    { kind: 'refused', refusal: { message: 'you have no proposal with that ID' } },
+  ],
+] as const)('it lets a task withdraw %s question or refuses', async (_title, text, outcome) => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  const startedID = await ctx.start({ name: 'Kettles', brief: 'Compare.' }, conversation);
+  const started = await ctx.readThread(startedID);
+
+  ctx.askNotes();
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
+  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+
+  const open = await ctx.readOpenQuestions();
+
+  const asked = open.find(
+    (question) =>
+      question.description.kind === 'drawn' &&
+      question.description.value.sentence === `Note "${text}"`,
+  );
+
+  invariant(asked !== undefined, 'the question waits');
+
+  const withdrawn = await started.capability.actUnchecked('kernel.withdraw', {
+    proposalID: asked.shortID,
+  });
+
+  expect(withdrawn).toMatchObject(outcome);
+});
+
 test('it lists a question the owner put off as deferred, and when the owner first saw it', async () => {
   const ctx = await setupTest();
 
@@ -2655,7 +2694,11 @@ test("it offers a job's run only the granted tools this deployment can run now",
   await ctx.fireTimer(timer);
   await ctx.readThread(job.taskID);
 
-  expect(ctx.readOfferedReaches().at(-1)).toStrictEqual(['bench.note', 'tasks.send']);
+  expect(ctx.readOfferedReaches().at(-1)).toStrictEqual([
+    'bench.note',
+    'tasks.send',
+    'kernel.withdraw',
+  ]);
 });
 
 test('it refuses to build the tasks feature when a task tool is missing from the grantable tools', () => {

@@ -106,7 +106,11 @@ export function buildNixieHostPlan(
 
   let bound: NixieActors | null = null;
 
-  const operations = new Set(built.features.flatMap((feature) => Object.keys(feature.operations)));
+  // A task's capability reaches the kernel's withdraw beside its features' operations.
+  const operations = new Set([
+    ...built.features.flatMap((feature) => Object.keys(feature.operations)),
+    'kernel.withdraw',
+  ]);
 
   return {
     built,

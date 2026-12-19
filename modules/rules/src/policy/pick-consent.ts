@@ -7,7 +7,13 @@ import type { RulesPolicyConfig } from './types.ts';
 
 export type ConsentConfig = Pick<
   RulesPolicyConfig,
-  'you' | 'widensAccess' | 'widenByRule' | 'presence' | 'latestWordWins' | 'questionLimitMs'
+  | 'you'
+  | 'widensAccess'
+  | 'widenByRule'
+  | 'presence'
+  | 'latestWordWins'
+  | 'questionLimitMs'
+  | 'questionLimitByOperationMs'
 >;
 
 export interface ConsentFacts {
@@ -96,11 +102,11 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
     );
 
   if (input.impact.widensAccess && !isByRule && input.check.kind === 'new') {
-    return buildAsk(config, input.atMs, 'it widens access, so it always asks', []);
+    return buildAsk(config, input, 'it widens access, so it always asks', []);
   }
 
   if (ruled === null) {
-    return buildAsk(config, input.atMs, 'the rules have not read the installed effects yet', []);
+    return buildAsk(config, input, 'the rules have not read the installed effects yet', []);
   }
 
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
@@ -113,11 +119,13 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
 
 function buildAsk(
   config: ConsentConfig,
-  atMs: number,
+  input: PolicyInput,
   text: string,
   credits: Ruling['reason']['credits'],
 ): Ruling {
-  return { kind: 'ask', reason: { text, credits }, expiresAtMs: atMs + config.questionLimitMs };
+  const limitMs = config.questionLimitByOperationMs?.[input.operation] ?? config.questionLimitMs;
+
+  return { kind: 'ask', reason: { text, credits }, expiresAtMs: input.atMs + limitMs };
 }
 
 // When only a missing rule made it ask, the question carries the rule that would allow this action,
@@ -129,7 +137,7 @@ function buildRuledAsk(
   text: string,
   credits: Ruling['reason']['credits'],
 ): Ruling {
-  const ask = buildAsk(config, input.atMs, text, credits);
+  const ask = buildAsk(config, input, text, credits);
 
   if (credits.length > 0) {
     return ask;

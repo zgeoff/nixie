@@ -330,7 +330,7 @@ test("it runs the model's notebook_write, holds its notebook_retire of that note
     listedAfter,
   }).toStrictEqual({
     written: [expect.stringContaining('"kind":"written"')],
-    held: [expect.stringContaining('This call has not run')],
+    held: [expect.stringContaining('Waiting for approval as')],
     question: {
       operation: 'notebook.retire',
       description: {
@@ -1382,7 +1382,7 @@ test("it holds the model's memory_remember under your ask rule, keeps it once yo
     notices: (model.requests[2] ?? '').split(notice).length - 1,
   }).toStrictEqual({
     operation: 'memory.remember',
-    held: [expect.stringContaining("This call has not run. It waits for the owner's approval")],
+    held: [expect.stringContaining('Waiting for approval as')],
     texts: [[], ['You water the figs on Sundays.']],
     requests: 3,
     notices: 1,

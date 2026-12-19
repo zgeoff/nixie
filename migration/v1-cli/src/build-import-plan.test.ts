@@ -1191,6 +1191,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.forget',
     'tasks.forget-job',
     'tasks.limits',
+    'tasks.questions',
     'tasks.raise-limits',
     'tasks.set-limits',
   ]);

@@ -43,10 +43,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
       isError: false,
       text: renderValue(refused.refusal, view),
     }))
-    .with({ kind: 'asked' }, (asked) => ({
-      isError: false,
-      text: `This call has not run. It waits for the owner's approval${asked.reason === undefined ? '' : `, because ${asked.reason.text}`}. Tell the owner what you asked to do; if they approve it, it runs then.`,
-    }))
+    .with({ kind: 'asked' }, (asked) => ({ isError: false, text: renderAsked(asked) }))
     .with({ kind: 'denied' }, (denied) => ({
       isError: true,
       text: `The owner's rules refuse this call: ${denied.reason.text}`,
@@ -111,6 +108,13 @@ function renderValue(value: unknown, view: ResultView): string {
 
 function renderUntrusted(text: string, fence: string): string {
   return renderFenced({ tag: 'tool-result', attributes: { source: 'untrusted' }, text, fence });
+}
+
+// v1's words for a call that waits, which name the question so the model can withdraw it.
+function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>): string {
+  const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; you will hear the answer in your inbox.`;
+
+  return asked.reason === undefined ? waiting : `${waiting} Held because ${asked.reason.text}.`;
 }
 
 function renderSent(

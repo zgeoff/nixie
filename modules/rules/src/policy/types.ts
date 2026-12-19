@@ -29,4 +29,7 @@ export interface RulesPolicyConfig {
   // true: only a deny changed after an answer stops a later attempt; false: any matching deny does
   readonly latestWordWins: boolean;
   readonly questionLimitMs: number;
+
+  // how long a question about each named operation waits, in place of the limit above
+  readonly questionLimitByOperationMs?: Readonly<Record<string, number>>;
 }

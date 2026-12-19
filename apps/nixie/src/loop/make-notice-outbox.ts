@@ -2,6 +2,7 @@ import { findThreadInbox } from '@heynixie/agent';
 import type { ResolveNoticeThread, ThreadInbox } from '@heynixie/agent';
 import { field } from '@heynixie/kernel';
 import type {
+  Clock,
   LateNotice,
   Listing,
   Outbox,
@@ -9,6 +10,7 @@ import type {
   UntypedCapability,
   WiredTx,
 } from '@heynixie/kernel';
+import { formatMessageTime } from '@heynixie/model-loop';
 import { z } from 'zod';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
@@ -26,6 +28,9 @@ export interface NoticeOutboxOptions {
 
   // The owner's configured name, or null when none is set.
   readonly ownerName: string | null;
+
+  // Says the year of a time only when it isn't this year, as a message's time reads.
+  readonly clock: Clock;
 }
 
 // Delivers each late notice to the thread that started the action, as a message in that thread's
@@ -45,11 +50,10 @@ export function makeNoticeOutbox(options: NoticeOutboxOptions): Outbox {
       return { kind: 'wait', reason: `no inbox owns the thread ${threadID}` };
     }
 
-    const picked = pickLateNoticeText(
-      notice.operation,
-      { kind: notice.result.kind, hasSend: notice.hasSend },
-      options.ownerName,
-    );
+    const picked = pickLateNoticeText(notice.operation, notice, {
+      ownerName: options.ownerName,
+      formatTime: (atMs) => formatMessageTime(atMs, options.surface.zone(), options.clock.now()),
+    });
 
     if (picked.kind === 'wait') {
       return picked;
@@ -58,8 +62,12 @@ export function makeNoticeOutbox(options: NoticeOutboxOptions): Outbox {
     const text =
       picked.kind === 'text' ? picked.text : await resolveLateResult(options, tx, notice);
 
+    // Put off, back again and put off once more are each news of the same question.
+    const later = notice.later;
+    const turn = later === undefined ? '' : `:${String(later.untilMs)}:${String(later.isBack)}`;
+
     const received = await inbox.deliver(tx, threadID, {
-      key: `notice:${notice.actionID}:${notice.result.kind}`,
+      key: `notice:${notice.actionID}:${notice.result.kind}${turn}`,
       text,
       source: { type: 'kernel.action', id: notice.actionID },
     });

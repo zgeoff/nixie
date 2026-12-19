@@ -80,7 +80,7 @@ async function setupTest() {
     'kernel.answer',
   ]);
 
-  const assistant = testHost.host.capability(actors.assistant, ['post.deliver']);
+  const assistant = testHost.host.capability(actors.assistant, ['post.deliver', 'rules.change']);
 
   return {
     attempts,
@@ -93,6 +93,14 @@ async function setupTest() {
     runDue: () => testHost.runWorker('kernel.due'),
     post: (text: string) => assistant.act('post.deliver', { text }),
     writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
+    proposeRule: (body: RuleBody) => assistant.act('rules.change', { kind: 'write', body }),
+    readOpenQuestions: async () => {
+      const questions = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      return questions.value;
+    },
     approveOpenQuestion: async () => {
       const questions = await you.act('kernel.questions', { state: 'open' });
 
@@ -139,4 +147,30 @@ test.each([
   await ctx.runDue();
 
   expect(ctx.attempts).toStrictEqual([...row.attempts]);
+});
+
+test('it gives a question about an action 72 hours to wait for an answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.post('Hello.');
+
+  const [question] = await ctx.readOpenQuestions();
+
+  expect(question?.expiry).toStrictEqual({
+    atMs: 1_800_000_000_000 + 72 * 60 * 60 * 1000,
+    source: 'policy',
+  });
+});
+
+test('it gives a question about a rule change 14 days to wait for an answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.proposeRule({ name: 'posts', ruling: 'allow', effects: ['post.deliver'] });
+
+  const [question] = await ctx.readOpenQuestions();
+
+  expect(question?.expiry).toStrictEqual({
+    atMs: 1_800_000_000_000 + 14 * 24 * 60 * 60 * 1000,
+    source: 'policy',
+  });
 });

@@ -6,6 +6,7 @@ import { tasks } from '@heynixie/tasks';
 import type {
   CarriedJob,
   MakeCapability,
+  QuestionFamily,
   RenderTaskSystem,
   TaskIDs,
   TaskTool,
@@ -41,6 +42,15 @@ export interface NixieTasksOptions {
   readonly readCarriedJob?: () => CarriedJob | null;
 }
 
+// The family each question lists under for the assistant, in v1's words. Every other operation's
+// question is an action.
+const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
+  'skills.write': 'skill',
+  'skills.edit': 'skill',
+  'skills.retire': 'skill',
+  'rules.change': 'rule_change',
+};
+
 // The tasks feature as the standard distribution wires it: priced by the task role's profile, and
 // with the capability and the loop's runtime that arrive once the host binds and the loop is built.
 export function buildNixieTasks(options: NixieTasksOptions) {
@@ -58,6 +68,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
     readZone: options.readZone,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
     ids: options.ids,
+    family: QUESTION_FAMILY,
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
     priceAnswer: (wired, usage, source, startedAtMs) =>
       options.prices.priceAnswer(wired, 'task', { usage, source, startedAtMs }),

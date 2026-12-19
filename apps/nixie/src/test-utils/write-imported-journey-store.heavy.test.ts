@@ -538,7 +538,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   );
 
   expect({
-    held: held.description.value.fields[0]?.value,
+    held: held.description.value.fields.map((field) => ('value' in field ? field.value : null))[0],
     jobsBeforeApproval:
       jobsBeforeApproval.kind === 'done' ? jobsBeforeApproval.value.jobs : jobsBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),

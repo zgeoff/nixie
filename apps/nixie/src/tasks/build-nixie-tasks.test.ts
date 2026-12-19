@@ -529,6 +529,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_read',
       'notebook_retire',
       'notebook_write',
+      'proposal_withdraw',
       'reminders_cancel',
       'reminders_list',
       'reminders_reschedule',
@@ -557,6 +558,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_read',
       'notebook_retire',
       'notebook_write',
+      'proposal_list_pending',
+      'proposal_withdraw',
       'reminders_cancel',
       'reminders_list',
       'reminders_reschedule',
@@ -607,7 +610,7 @@ test("it passes a task's message for the conversation to the rules, which hold t
     name: 'tasks_message',
     isError: false,
     text: expect.stringContaining(
-      "It waits for the owner's approval, because the rule can't undo asks before tasks.send",
+      "You can keep working; you will hear the answer in your inbox. Held because the rule can't undo asks before tasks.send",
     ),
   });
 });
@@ -706,7 +709,7 @@ test('it runs a task the model starts, once you approve, with only the tools it 
       .readTaskRequests()[0]
       ?.tools.map((tool) => tool.name)
       .toSorted(),
-  ).toStrictEqual(['tasks_message', 'time_now']);
+  ).toStrictEqual(['proposal_withdraw', 'tasks_message', 'time_now']);
 });
 
 test('it asks a task for a readable time only in the fields that carry a time', async () => {
@@ -1139,7 +1142,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
 
   await ctx.holdTask();
 
-  ctx.advanceClock(25 * 60 * 60_000);
+  ctx.advanceClock(73 * 60 * 60_000);
 
   await waitFor(() => {
     expect(ctx.readTaskRequests()).toHaveLength(3);

@@ -237,6 +237,7 @@ async function setupTest() {
               collectResultMarks: null,
             },
             ownerName: 'Robin',
+            clock: systemClock,
           }),
       },
       coreSubjects: [AGENT_SUBJECTS],
