@@ -131,6 +131,7 @@ export function buildStartTask(
         starterThread: collectCauseThreads(tx.action.cause)[0] ?? null,
         limits: limits.limits,
         ...(input.model === undefined ? {} : { model: input.model }),
+        ...(input.memory === undefined ? {} : { memory: input.memory }),
       };
 
       await tx.append({

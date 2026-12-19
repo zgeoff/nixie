@@ -58,6 +58,7 @@ import { writeRequestMeter } from './thread/write-request-meter.ts';
 import { writeTaskEnd } from './thread/write-task-end.ts';
 import type {
   MakeCapability,
+  TaskChoices,
   TasksOptions,
   TasksScope,
   TasksTables,
@@ -321,14 +322,14 @@ export function tasks(options: TasksOptions) {
     readNoticeThread(tx, notice),
   );
 
-  // The model that a thread's task was started on, or null for the one tasks run on.
-  const readModel = kit.readPort(async (tx, threadID: string) => {
+  // What the start of a thread's task chose. A thread whose task is gone has the usual of each.
+  const readChoices = kit.readPort(async (tx, threadID: string): Promise<TaskChoices> => {
     const row = await readTaskRow(tx, threadID.slice('tasks/'.length));
 
-    return parseModelColumn(row?.model ?? null);
+    return { model: parseModelColumn(row?.model ?? null), memory: row?.memory ?? 'read' };
   });
 
-  return { feature, pool, threadInbox, resolveNoticeThread, readModel };
+  return { feature, pool, threadInbox, resolveNoticeThread, readChoices };
 }
 
 // A running system carries no job over.

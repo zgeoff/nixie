@@ -28,6 +28,7 @@ export type {
   RunEndState,
   TaskIDs,
   TaskFrame,
+  TaskChoices,
   TaskLimits,
   TaskModel,
   TasksOptions,

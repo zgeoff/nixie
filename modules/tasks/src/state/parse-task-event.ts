@@ -48,6 +48,8 @@ export const taskModelSchema = z.object({
   effort: id.optional(),
 });
 
+const taskMemory = z.enum(['none', 'read']);
+
 const started = z.object({
   nameDigest: id,
   briefDigest: id,
@@ -57,6 +59,7 @@ const started = z.object({
   starterThread,
   limits,
   model: taskModelSchema.optional(),
+  memory: taskMemory.optional(),
 });
 
 const scheduled = z.object({

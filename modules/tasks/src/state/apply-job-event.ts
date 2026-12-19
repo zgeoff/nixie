@@ -84,6 +84,7 @@ export async function applyJobEvent(
           used_dollars: 0,
           limit_meter: null,
           model: null,
+          memory: 'read',
         })
         .execute();
     })

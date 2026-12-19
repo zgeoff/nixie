@@ -57,6 +57,17 @@ export interface TaskModel {
   readonly effort?: string | undefined;
 }
 
+// What the start of a task chose for it, for whoever runs its thread.
+export interface TaskChoices {
+  // null: the model that tasks run on.
+  readonly model: TaskModel | null;
+
+  // Whether the task is told what nixie remembers.
+  readonly memory: TaskMemory;
+}
+
+export type TaskMemory = 'none' | 'read';
+
 // One request's end as a run meters it, with the model the task named, or null for the one tasks run on.
 export interface TaskAnswer {
   readonly usage: ModelUsage;
@@ -218,6 +229,7 @@ interface TaskItemsTable {
 
   // The model the start named, as JSON, or null for the one tasks run on.
   model: string | null;
+  memory: TaskMemory;
 }
 
 interface TaskJobsTable {
@@ -312,6 +324,9 @@ export interface TaskStartedClear {
 
   // Left out, the task runs on what tasks run on.
   readonly model?: TaskModel;
+
+  // Left out, the task reads memory.
+  readonly memory?: TaskMemory;
 }
 
 // A run opened on its own subject: a start's only run, or a job's fire.

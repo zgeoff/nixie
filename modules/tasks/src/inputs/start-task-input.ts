@@ -22,6 +22,10 @@ export const startTaskInput = z.object({
     ),
   limits: limitsField.optional(),
   model: modelField.optional(),
+  memory: z
+    .enum(['none', 'read'])
+    .optional()
+    .describe('none for a task that is told nothing nixie remembers. Leave it out for read.'),
 });
 
 export type StartTaskInput = z.infer<typeof startTaskInput>;

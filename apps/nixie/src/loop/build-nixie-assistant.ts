@@ -167,7 +167,15 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   const running = agent({
     harness: source?.makeProvider ?? refuseModel,
     ...(options.copies === undefined ? {} : { copies: options.copies }),
-    context: [skilling.catalog, readMemoryContext],
+    context: async (wired, feature, threadID) => {
+      if (feature !== 'tasks') {
+        return [skilling.catalog, readMemoryContext];
+      }
+
+      const choices = await tasked.readChoices(wired, threadID);
+
+      return choices.memory === 'none' ? [] : [readMemoryContext];
+    },
     contextOperations: options.operationsFor('context'),
     resultsKeptMs: RESULTS_KEPT_MS,
     zone: options.zone(),
@@ -182,9 +190,9 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
         return readRoleModel(wired, (at) => source.readRole(at, 'conversation', null));
       }
 
-      const asked = await tasked.readModel(wired, threadID);
+      const choices = await tasked.readChoices(wired, threadID);
 
-      return readRoleModel(wired, (at) => source.readRole(at, 'task', asked));
+      return readRoleModel(wired, (at) => source.readRole(at, 'task', choices.model));
     },
     surface: (shortIDs) => {
       const surface: ToolSurfaceOptions = {

@@ -75,8 +75,9 @@ export interface AgentOptions<Profile> {
   >;
   readonly surface: (shortIDs: ShortIDs) => AgentSurface;
 
-  // Words for the start of a turn, such as the memories that match what was asked.
-  readonly context: readonly ContextSource[];
+  // What gives one of the feature's threads words for the start of a turn, such as the memories that match
+  // what was asked.
+  readonly context: WiredReadPort<[feature: string, threadID: string], readonly ContextSource[]>;
 
   // The operations a context source may run. None when left out.
   readonly contextOperations?: readonly string[];
@@ -135,9 +136,8 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
 
       held.uses = attached;
 
-      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'contextActFor'> = {
+      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'context' | 'contextActFor'> = {
         system: '',
-        context: options.context,
         onUpdate: options.onUpdate ?? (() => {}),
         settings: DEFAULT_LOOP_SETTINGS,
         zone: options.zone,
@@ -156,6 +156,10 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
         runTurns: async (step, runs) => {
           const system = await read((wired) =>
             runs.options.system(runs.binding.enterRead(wired), step.thread.id),
+          );
+
+          const sources = await read((wired) =>
+            options.context(wired, runs.binding.feature, step.thread.id),
           );
 
           const actorID = step.capability.actor.id;
@@ -185,6 +189,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
               },
               {
                 ...runtime,
+                context: sources,
                 tools: surface.tools,
                 toolsFor: (useKey) => surface.tools(holdTools(step, useKey)),
                 contextActFor: () => (operation, input) =>

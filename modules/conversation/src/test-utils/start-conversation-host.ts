@@ -58,7 +58,7 @@ export async function startConversationHost() {
           });
         },
       }),
-      context: [],
+      context: () => Promise.resolve([]),
       zone: 'Australia/Sydney',
       ownerName: 'Robin',
     });

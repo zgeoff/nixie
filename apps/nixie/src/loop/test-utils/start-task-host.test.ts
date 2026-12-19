@@ -90,3 +90,40 @@ test("it meters a task's dollars at the prices of its own model", async () => {
 
   expect([unpriced.kind, priced.kind]).toStrictEqual(['refused', 'done']);
 });
+
+test('it tells one task what nixie remembers, and nothing to the task beside it', async () => {
+  const ctx = await startTaskHost([
+    { text: 'Counted 40 beans.', when: isOf('Count beans') },
+    { text: 'Counted 9 pears.', when: isOf('Count pears') },
+    { text: 'Hello.' },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
+  ]);
+
+  const fact = 'The bean jar is on the top shelf.';
+
+  await ctx.you.act('memory.remember', { text: fact, subject: 'owner', isPinned: true });
+  await ctx.you.act('conversation.post', { text: 'Hello?' });
+
+  for (const [name, memory] of [
+    ['Count beans', 'read'],
+    ['Count pears', 'none'],
+  ] as const) {
+    await ctx.you.act('tasks.start', { name, brief: 'Count them.', tools: ['time_now'], memory });
+  }
+
+  await waitFor(() => {
+    expect([
+      ctx.readRequests('Count beans').length,
+      ctx.readRequests('Count pears').length,
+    ]).toStrictEqual([1, 1]);
+  });
+
+  const told = [
+    ctx.readRequests('Count beans')[0],
+    ctx.readRequests('Count pears')[0],
+    ctx.readRequests('').find((request) => readWords(request).includes('Hello?')),
+  ].map((request) => readWords(request).includes(fact));
+
+  expect(told).toStrictEqual([true, false, true]);
+});
