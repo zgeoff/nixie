@@ -15,7 +15,7 @@ import type { CodeOptions, CodeTables } from './types.ts';
 export function code(options: CodeOptions) {
   const kit = defineFeature<CodeTables>()({
     name: 'code',
-    subjects: { run: { shortIDPrefix: 'c' }, file: { shortIDPrefix: 'f' } },
+    subjects: { run: { shortIDPrefix: 'exe' }, file: { shortIDPrefix: 'fil' } },
     migrations: CODE_MIGRATIONS,
   });
 

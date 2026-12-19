@@ -135,7 +135,7 @@ test.each<[string, ActionResult, string, boolean]>([
   [
     'invalid',
     { kind: 'invalid', issues: [{ path: ['plantID'], message: 'Required' }] },
-    'The input was refused: input.plantID Required',
+    'data/plantID Required',
     true,
   ],
   [
@@ -166,6 +166,8 @@ test.each<[string, ActionResult, string, boolean]>([
   expect(
     renderToolResult(result, {
       names: new Set(['plantID']),
+      sentInput: { plantID: 'plt_3k9a' },
+      inputSchema: { type: 'object', properties: { plantID: { type: 'string' } } },
       fence: 'f1',
       isOutside: false,
       outsideSlots: [],
@@ -179,7 +181,14 @@ test.each<[string, ActionResult, string, boolean]>([
 test('it fences the value of a result that holds outside text', () => {
   const rendered = renderToolResult(
     { kind: 'done', actionID: toTagged<ActionID>('a1'), value: { text: 'Sow in spring' } },
-    { names: new Set(), fence: 'f1', isOutside: true, outsideSlots: [] },
+    {
+      names: new Set(),
+      sentInput: {},
+      inputSchema: {},
+      fence: 'f1',
+      isOutside: true,
+      outsideSlots: [],
+    },
   );
 
   expect(rendered).toStrictEqual({
@@ -192,7 +201,14 @@ test('it refuses a diverged result, which a regular tool use never makes', () =>
   expect(() =>
     renderToolResult(
       { kind: 'diverged', key: { toolUseID: 'use-1', operation: 'garden.dig', count: 0 } },
-      { names: new Set(), fence: 'f1', isOutside: false, outsideSlots: [] },
+      {
+        names: new Set(),
+        sentInput: {},
+        inputSchema: {},
+        fence: 'f1',
+        isOutside: false,
+        outsideSlots: [],
+      },
     ),
   ).toThrow();
 });

@@ -62,7 +62,7 @@ test.each([
   expect(renderOperationTypes([listing])).toContain(`    readonly output: ${expected};\n`);
 });
 
-test('it marks optional fields and writes each meaning as a comment above its field', () => {
+test('it marks optional fields and writes each field mark as a comment above its field', () => {
   const text = renderOperationTypes([
     {
       operation: 'example.read',
@@ -71,8 +71,8 @@ test('it marks optional fields and writes each meaning as a comment above its fi
       output: {
         type: 'object',
         properties: {
-          noteID: { type: 'string', meaning: 'id', subjectType: 'example.note' },
-          'due-at': { type: 'integer', meaning: 'time' },
+          noteID: { type: 'string', field: 'id', subjectType: 'example.note' },
+          'due-at': { type: 'integer', field: 'time' },
         },
         required: ['noteID'],
       },
@@ -84,10 +84,10 @@ test('it marks optional fields and writes each meaning as a comment above its fi
   expect(text).toContain(
     [
       '    readonly output: {',
-      '      // meaning: id of example.note',
+      '      // field: id of example.note',
       '      readonly noteID: string;',
       '',
-      '      // meaning: time',
+      '      // field: time',
       "      readonly 'due-at'?: number;",
       '    };',
     ].join('\n'),

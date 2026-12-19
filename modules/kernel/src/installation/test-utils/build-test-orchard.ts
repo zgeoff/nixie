@@ -24,7 +24,7 @@ export interface OrchardOptions {
 export function buildTestOrchard(options: OrchardOptions) {
   const kit = defineFeature<OrchardTables>()({
     name: 'orchard',
-    subjects: { tree: { shortIDPrefix: 'o' } },
+    subjects: { tree: { shortIDPrefix: 'tre' } },
     migrations: [
       {
         name: 'create-trees',

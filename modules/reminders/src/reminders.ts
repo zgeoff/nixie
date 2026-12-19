@@ -16,7 +16,7 @@ import type { DueHandler, ReminderOptions, RemindersTables } from './types.ts';
 export function reminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'r' } },
+    subjects: { reminder: { shortIDPrefix: 'rem' } },
     migrations: REMINDER_MIGRATIONS,
   });
 

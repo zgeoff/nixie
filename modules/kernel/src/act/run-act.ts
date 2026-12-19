@@ -8,14 +8,16 @@ import { pickJournalRefusal } from './pick-journal-refusal.ts';
 import { pickResultTrace } from './pick-result-trace.ts';
 import { readJournalReplay } from './read-journal-replay.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
+import { runCheck } from './run-check.ts';
 import { runOutside } from './run-outside.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { ActDeps, ActRequest } from './types.ts';
 import { ActionStoppedError, writeNewAction } from './write-new-action.ts';
 import type { NewAction, RunOutside } from './write-new-action.ts';
 
-// One action, start to end: parse, a journal replay, impact and policy before prepare, prepare
-// outside any transaction, then the commit. A deny or ask never prepares.
+// One action, start to end: parse, a journal replay, the operation's own check, impact and policy
+// before prepare, prepare outside any transaction, then the commit. A check that refuses asks
+// nobody, and a deny or ask never prepares.
 export async function runAct(deps: ActDeps, request: ActRequest): Promise<ActionResult> {
   const installed = deps.context.operations.get(request.operation);
 
@@ -65,6 +67,36 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
 
   const askedAtMs = deps.context.clock.now();
 
+  const common = {
+    request,
+    installed,
+    value: input.value,
+    plain: input.plain,
+    inputDigest,
+    askedAtMs,
+    signal,
+  };
+
+  // Most operations declare no check, so skip the read that would only learn that.
+  const checked =
+    installed.operation.check === undefined
+      ? null
+      : await deps.context.read((ktx) =>
+          runCheck(deps, ktx.tx, {
+            installed,
+            origin: { actor: request.actor, cause: request.cause },
+            value: input.value,
+          }),
+        );
+
+  if (checked?.kind === 'invalid') {
+    return checked;
+  }
+
+  if (checked !== null) {
+    return writeActionOrStop(deps, { ...common, routine: false, before: checked });
+  }
+
   const judged = await deps.context.read((ktx) =>
     judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
       installed,
@@ -83,16 +115,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     return { kind: 'stopped', hasBegun: false };
   }
 
-  const action = {
-    request,
-    installed,
-    value: input.value,
-    plain: input.plain,
-    inputDigest,
-    askedAtMs,
-    signal,
-    routine: isRoutine(request, judged),
-  };
+  const action = { ...common, routine: isRoutine(request, judged) };
 
   if (judged.kind === 'failed') {
     return writeActionOrStop(deps, { ...action, before: judged });

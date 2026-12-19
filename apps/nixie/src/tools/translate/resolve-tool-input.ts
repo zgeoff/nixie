@@ -3,7 +3,7 @@ import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { Translated } from '../types.ts';
 import { buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
-import { collectMeaningSlots } from './collect-meaning-slots.ts';
+import { collectFieldSlots } from './collect-field-slots.ts';
 
 // An ID field passes on a value that is no short ID for the operation to judge, while a subject
 // field can hold only a record, so it takes nothing but a short ID. A short ID of another subject
@@ -17,7 +17,7 @@ export async function resolveToolInput(
   const replacements: Replacement[] = [];
   const issues: { path: Replacement['path']; message: string }[] = [];
 
-  for (const slot of collectMeaningSlots(schema, input, 'id')) {
+  for (const slot of collectFieldSlots(schema, input, 'id')) {
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject !== null && !slot.subjectTypes.includes(subject.type)) {
@@ -27,7 +27,7 @@ export async function resolveToolInput(
     }
   }
 
-  for (const slot of collectMeaningSlots(schema, input, 'subject')) {
+  for (const slot of collectFieldSlots(schema, input, 'subject')) {
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject === null) {
@@ -39,7 +39,7 @@ export async function resolveToolInput(
     }
   }
 
-  for (const slot of collectMeaningSlots(schema, input, 'time')) {
+  for (const slot of collectFieldSlots(schema, input, 'time')) {
     const parsed = typeof slot.value === 'string' ? parseZonedTime(slot.value, zone) : null;
 
     if (parsed?.kind === 'invalid') {

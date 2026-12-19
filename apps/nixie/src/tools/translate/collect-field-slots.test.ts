@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { collectMeaningSlots } from './collect-meaning-slots.ts';
+import { collectFieldSlots } from './collect-field-slots.ts';
 
 test('it finds the marked values in fields, lists and unions, with their paths', () => {
-  const plantID = { type: 'string', meaning: 'id', subjectType: 'garden.plant' };
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
 
-  const slots = collectMeaningSlots(
+  const slots = collectFieldSlots(
     {
       type: 'object',
       properties: {
@@ -27,9 +27,9 @@ test('it finds the marked values in fields, lists and unions, with their paths',
 });
 
 test('it finds nothing in a field left out or null', () => {
-  const plantID = { type: 'string', meaning: 'id', subjectType: 'garden.plant' };
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
 
-  const slots = collectMeaningSlots(
+  const slots = collectFieldSlots(
     { type: 'object', properties: { plantID, parent: { anyOf: [plantID, { type: 'null' }] } } },
     { parent: null },
     'id',
@@ -39,9 +39,9 @@ test('it finds nothing in a field left out or null', () => {
 });
 
 test('it finds marked values in tagged unions, records and tuples', () => {
-  const plantID = { type: 'string', meaning: 'id', subjectType: 'garden.plant' };
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
 
-  const slots = collectMeaningSlots(
+  const slots = collectFieldSlots(
     {
       type: 'object',
       properties: {
@@ -71,8 +71,8 @@ test.each([
     'an ID that either branch may name',
     {
       anyOf: [
-        { type: 'string', meaning: 'id', subjectType: 'garden.plant' },
-        { type: 'string', meaning: 'id', subjectType: 'garden.bed' },
+        { type: 'string', field: 'id', subjectType: 'garden.plant' },
+        { type: 'string', field: 'id', subjectType: 'garden.bed' },
       ],
     },
     'b1',
@@ -91,7 +91,7 @@ test.each([
           type: 'object',
           properties: {
             kind: { const: 'time' },
-            when: { type: 'integer', meaning: 'id', subjectType: 'garden.plant' },
+            when: { type: 'integer', field: 'id', subjectType: 'garden.plant' },
           },
           required: ['kind'],
         },
@@ -102,13 +102,13 @@ test.each([
   ],
   [
     'a value that a marked and an unmarked branch both match',
-    { anyOf: [{ type: 'string' }, { type: 'string', meaning: 'id', subjectType: 'garden.plant' }] },
+    { anyOf: [{ type: 'string' }, { type: 'string', field: 'id', subjectType: 'garden.plant' }] },
     'p1',
     [],
   ],
   [
     'a value that a marked branch and then an unmarked one both match',
-    { anyOf: [{ type: 'string', meaning: 'id', subjectType: 'garden.plant' }, { type: 'string' }] },
+    { anyOf: [{ type: 'string', field: 'id', subjectType: 'garden.plant' }, { type: 'string' }] },
     'p1',
     [],
   ],
@@ -119,7 +119,7 @@ test.each([
         { type: 'integer' },
         {
           type: 'object',
-          properties: { plantID: { type: 'string', meaning: 'id', subjectType: 'garden.plant' } },
+          properties: { plantID: { type: 'string', field: 'id', subjectType: 'garden.plant' } },
         },
       ],
     },
@@ -127,14 +127,14 @@ test.each([
     [],
   ],
 ])('it walks a union by the branches the value matches: %s', (_, schema, value, slots) => {
-  expect(collectMeaningSlots(schema, value, 'id')).toStrictEqual(slots);
+  expect(collectFieldSlots(schema, value, 'id')).toStrictEqual(slots);
 });
 
 test('it takes a value any matching union branch marks, when the walk asks for any branch', () => {
   const text = { type: 'string' };
-  const outside = { type: 'string', meaning: 'outside-text' };
+  const outside = { type: 'string', field: 'outside-text' };
 
-  const slots = collectMeaningSlots(
+  const slots = collectFieldSlots(
     {
       anyOf: [
         { type: 'object', properties: { body: outside } },
@@ -151,9 +151,9 @@ test('it takes a value any matching union branch marks, when the walk asks for a
 
 test('it leaves a value one matching union branch does not mark, when every branch must', () => {
   const text = { type: 'string' };
-  const outside = { type: 'string', meaning: 'outside-text' };
+  const outside = { type: 'string', field: 'outside-text' };
 
-  const slots = collectMeaningSlots(
+  const slots = collectFieldSlots(
     {
       anyOf: [
         { type: 'object', properties: { body: outside } },

@@ -10,7 +10,7 @@ import type { PrepareContext } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 

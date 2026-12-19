@@ -163,7 +163,7 @@ test('it lists each notebook tool with its tool name, description and input sche
             },
             "noteID": {
               "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
@@ -201,7 +201,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "noteID": {
               "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
@@ -225,13 +225,13 @@ test('it lists each notebook tool with its tool name, description and input sche
               "description": "The editedAtMs and noteID of the last note of the page before, for the next page.",
               "properties": {
                 "editedAtMs": {
+                  "field": "time",
                   "maximum": 9007199254740991,
-                  "meaning": "time",
                   "minimum": -9007199254740991,
                   "type": "integer",
                 },
                 "noteID": {
-                  "meaning": "id",
+                  "field": "id",
                   "subjectType": "notebook.note",
                   "type": "string",
                 },
@@ -273,13 +273,13 @@ test('it lists each notebook tool with its tool name, description and input sche
               "description": "The editedAtMs and noteID of the last note of the page before, for the next page.",
               "properties": {
                 "editedAtMs": {
+                  "field": "time",
                   "maximum": 9007199254740991,
-                  "meaning": "time",
                   "minimum": -9007199254740991,
                   "type": "integer",
                 },
                 "noteID": {
-                  "meaning": "id",
+                  "field": "id",
                   "subjectType": "notebook.note",
                   "type": "string",
                 },
@@ -326,7 +326,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "noteID": {
               "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
@@ -347,7 +347,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "fromNoteID": {
               "description": "The note the link starts from.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
@@ -370,7 +370,7 @@ test('it lists each notebook tool with its tool name, description and input sche
                   "type": "string",
                 },
                 "noteID": {
-                  "meaning": "id",
+                  "field": "id",
                   "subjectType": "notebook.note",
                   "type": "string",
                 },
@@ -410,7 +410,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "noteID": {
               "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },
@@ -431,7 +431,7 @@ test('it lists each notebook tool with its tool name, description and input sche
           "properties": {
             "noteID": {
               "description": "The note ID that notebook_write, notebook_list or notebook_find returned.",
-              "meaning": "id",
+              "field": "id",
               "subjectType": "notebook.note",
               "type": "string",
             },

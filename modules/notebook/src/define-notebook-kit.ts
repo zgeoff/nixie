@@ -7,7 +7,7 @@ import type { NotebookKit, NotebookTables } from './types.ts';
 export function defineNotebookKit(): NotebookKit {
   return defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'n' } },
+    subjects: { note: { shortIDPrefix: 'nte' } },
     migrations: [...NOTEBOOK_NOTES.migrations, ...NOTEBOOK_MIGRATIONS],
   });
 }

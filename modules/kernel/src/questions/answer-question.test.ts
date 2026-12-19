@@ -13,7 +13,7 @@ interface GardenTables {
 async function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [
       {
         name: 'create-beds',

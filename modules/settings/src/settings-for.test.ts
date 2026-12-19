@@ -20,7 +20,7 @@ async function setupTest() {
 
   const kit = defineFeature<OrchardTables>()({
     name: 'orchard',
-    subjects: { settings: { shortIDPrefix: 'o' } },
+    subjects: { settings: { shortIDPrefix: 'set' } },
     migrations: settings.migrations,
   });
 

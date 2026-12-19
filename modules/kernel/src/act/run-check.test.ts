@@ -1,0 +1,277 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import { invalid } from '../authoring/invalid.ts';
+import { refuse } from '../authoring/refuse.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { ActionResult, PolicyInput } from '../types.ts';
+
+interface GardenTables {
+  readonly garden_beds: { name: string; is_full: number };
+}
+
+async function setupTest() {
+  const asked: PolicyInput[] = [];
+  const checks: { readonly bed: string; readonly actorID: string }[] = [];
+
+  const kit = defineFeature<GardenTables>()({
+    name: 'garden',
+    subjects: { bed: { shortIDPrefix: 'bed' } },
+    migrations: [
+      {
+        name: 'create-beds',
+        up: (db) =>
+          db.schema
+            .createTable('garden_beds')
+            .addColumn('name', 'text', (column) => column.primaryKey())
+            .addColumn('is_full', 'integer', (column) => column.notNull())
+            .execute(),
+      },
+    ],
+  });
+
+  const dig = kit.operation({
+    description: 'Digs a bed.',
+    input: z.object({ name: z.string(), isFull: z.boolean() }),
+    output: z.null(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Dig a bed', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.append({
+        kind: 'garden.bed-dug',
+        subject: tx.newSubject('garden.bed'),
+        clear: { name: input.name, isFull: input.isFull },
+      });
+
+      return done(null);
+    },
+  });
+
+  const sow = kit.operation({
+    description: 'Sows seeds in a bed.',
+    input: z.object({ bed: z.string(), seeds: z.int() }),
+    output: z.object({ sown: z.int() }),
+    refusal: z.object({ kind: z.literal('full') }),
+    check: async (input, tx) => {
+      if (input.bed === 'cellar') {
+        throw new Error('the cellar has no soil');
+      }
+
+      checks.push({ bed: input.bed, actorID: tx.action.actor.id });
+
+      const bed = await tx.db
+        .selectFrom('garden_beds')
+        .select('is_full')
+        .where('name', '=', input.bed)
+        .executeTakeFirst();
+
+      if (bed?.is_full === 1) {
+        return refuse({ kind: 'full' as const });
+      }
+
+      return [
+        ...(bed === undefined ? [invalid('bed', 'name a bed the garden has')] : []),
+        ...(input.seeds === 0 ? [invalid(['seeds'], 'sow at least one seed')] : []),
+      ];
+    },
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({
+      sentence: 'Sow seeds',
+      fields: [{ label: 'Bed', value: input.bed, edit: { path: ['bed'], kind: 'text' } }],
+    }),
+    apply: (_tx, input) => done({ sown: input.seeds }),
+  });
+
+  const beds = kit.projection({
+    name: 'beds',
+    version: '1',
+    kinds: ['garden.bed-dug'],
+    reset: async (db) => {
+      await db.deleteFrom('garden_beds').execute();
+    },
+    apply: async (db, event) => {
+      const dug = z.object({ name: z.string(), isFull: z.boolean() }).parse(event.clear);
+
+      await db
+        .insertInto('garden_beds')
+        .values({ name: dug.name, is_full: dug.isFull ? 1 : 0 })
+        .execute();
+    },
+    forget: async (db) => {
+      await db.deleteFrom('garden_beds').execute();
+    },
+  });
+
+  const testHost = await startTestHost({
+    features: [
+      kit.feature({ operations: { 'garden.dig': dig, 'garden.sow': sow }, projections: [beds] }),
+    ],
+    policy: (_tx, input) => {
+      asked.push(input);
+
+      const kind = input.operation === 'garden.sow' && input.check.kind === 'new' ? 'ask' : 'allow';
+
+      return Promise.resolve({ kind, reason: { text: 'the rules say so', credits: [] } });
+    },
+  });
+
+  const capability = testHost.capability();
+
+  return {
+    checks,
+    capability,
+    readSowRulingCount: () => asked.filter((input) => input.operation === 'garden.sow').length,
+    dig: async (name: string, isFull: boolean) => {
+      const dug = await capability.act('garden.dig', { name, isFull });
+
+      invariant(dug.kind === 'done', `the bed ${name} was not dug`);
+    },
+    readPayloads: (result: ActionResult) => {
+      invariant('actionID' in result, 'only a recorded action has records');
+
+      return testHost.readActionPayloads(result.actionID);
+    },
+    readOpenQuestions: async () => {
+      const listed = await capability.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', 'the questions were not read');
+
+      return listed.value;
+    },
+    askToSow: async (bed: string) => {
+      const sowing = await capability.act('garden.sow', { bed, seeds: 3 });
+
+      invariant(sowing.kind === 'asked', 'sowing did not ask');
+
+      const listed = await capability.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', 'the questions were not read');
+
+      const drawn = listed.value[0]?.description;
+
+      invariant(drawn?.kind === 'drawn', 'the question was not drawn');
+
+      return { questionID: sowing.questionID, seenDescriptionVersion: drawn.version };
+    },
+  };
+}
+
+test('it records the refusal of a check, raises no question and asks no rule, under a rule that would ask', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', true);
+
+  const result = await ctx.capability.act('garden.sow', { bed: 'north', seeds: 3 });
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: { kind: 'full' },
+  });
+
+  const open = await ctx.readOpenQuestions();
+  const payloads = await ctx.readPayloads(result);
+
+  expect({ rulings: ctx.readSowRulingCount(), open }).toStrictEqual({ rulings: 0, open: [] });
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'full' } },
+    },
+  });
+});
+
+test('it returns each issue a check finds, unrecorded, and asks no rule', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.capability.act('garden.sow', { bed: 'attic', seeds: 0 });
+
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      { path: ['bed'], message: 'name a bed the garden has' },
+      { path: ['seeds'], message: 'sow at least one seed' },
+    ],
+  });
+
+  const open = await ctx.readOpenQuestions();
+
+  expect({ rulings: ctx.readSowRulingCount(), open }).toStrictEqual({ rulings: 0, open: [] });
+});
+
+test('it gives the check who acts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+  await ctx.capability.act('garden.sow', { bed: 'north', seeds: 3 });
+
+  expect(ctx.checks).toStrictEqual([{ bed: 'north', actorID: 'owner' }]);
+});
+
+test('it fails the action when the check throws', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.capability.act('garden.sow', { bed: 'cellar', seeds: 3 });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'the check of garden.sow failed: the cellar has no soil',
+  });
+});
+
+test('it checks a call once, and never again when it is approved as it was', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+
+  const question = await ctx.askToSow('north');
+  const answered = await ctx.capability.act('kernel.answer', { ...question, choice: 'approve' });
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: { kind: 'answered', result: { kind: 'done', value: { sown: 3 } } },
+  });
+
+  expect(ctx.checks).toStrictEqual([{ bed: 'north', actorID: 'owner' }]);
+});
+
+test('it checks an input the user edited again, and leaves the question open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+  await ctx.dig('south', true);
+
+  const question = await ctx.askToSow('north');
+
+  const invalidEdit = await ctx.capability.act('kernel.answer', {
+    ...question,
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'attic' }],
+  });
+
+  const refusedEdit = await ctx.capability.act('kernel.answer', {
+    ...question,
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'south' }],
+  });
+
+  expect([invalidEdit, refusedEdit]).toMatchObject([
+    {
+      kind: 'done',
+      value: {
+        kind: 'invalid-edit',
+        issues: [{ path: ['bed'], message: 'name a bed the garden has' }],
+      },
+    },
+    {
+      kind: 'done',
+      value: { kind: 'not-run', result: { kind: 'refused', refusal: { kind: 'full' } } },
+    },
+  ]);
+
+  const open = await ctx.readOpenQuestions();
+
+  expect(open).toHaveLength(1);
+});

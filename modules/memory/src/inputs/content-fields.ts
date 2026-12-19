@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
   MAX_CITED_SOURCES,
@@ -9,7 +9,7 @@ import {
   MEMORY_SUBJECTS,
 } from '../constants.ts';
 
-export const sourceField = meaning.subject();
+export const sourceField = field.subject();
 
 // The fields remember and edit share, each with the words a model reads.
 export const contentFields = {
@@ -29,7 +29,7 @@ export const contentFields = {
     .describe(
       'The short IDs of what the fact came from, such as a message or a notebook note, so the owner can check the memory against where it came from. Name only IDs you have seen in the conversation or a tool result.',
     ),
-  until: meaning
+  until: field
     .time()
     .nullable()
     .describe(
@@ -65,9 +65,9 @@ export const contentFields = {
     .describe('Phrases that bring the item into a turn that mentions them, such as ["dentist"].'),
 };
 
-export const itemField = meaning
+export const itemField = field
   .id('memory.item')
-  .describe('The item ID or the short ID that memory_recall shows, such as i7k2q.');
+  .describe('The item ID or the short ID that memory_recall shows, such as mem_7k2q.');
 
 export const versionField = z
   .int({ error: 'set version to the version that recall showed' })

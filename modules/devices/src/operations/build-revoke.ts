@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { SESSION_IMPACT } from '../constants.ts';
 import { deviceInputs } from '../inputs/device-inputs.ts';
@@ -10,7 +10,7 @@ import type { ActionRow, DeviceKit, DeviceScope } from '../types.ts';
 import { writeRevocation } from './write-revocation.ts';
 
 const output = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('revoked'), revokedAtMs: meaning.time() }),
+  z.object({ kind: z.literal('revoked'), revokedAtMs: field.time() }),
   z.object({ kind: z.literal('not-found') }),
   z.object({ kind: z.literal('reused') }),
 ]);

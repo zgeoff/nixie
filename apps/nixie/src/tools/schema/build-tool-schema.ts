@@ -9,14 +9,21 @@ export function buildToolSchema(schema: SchemaNode, zone: string): JsonObject {
 }
 
 // Keys zod writes for nixie's own use, which the model never needs.
-const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['$schema', 'meaning', 'subjectType']);
+const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
+  '$schema',
+  'field',
+  'subjectType',
+  'mediaTypes',
+  'maxBytes',
+  'isShown',
+]);
 
 function buildCleanObject(node: SchemaNode, zone: string): JsonObject {
-  if (node['meaning'] === 'time') {
+  if (node['field'] === 'time') {
     return buildTimeField(node, zone);
   }
 
-  if (node['meaning'] === 'subject') {
+  if (node['field'] === 'subject') {
     return buildSubjectField(node);
   }
 

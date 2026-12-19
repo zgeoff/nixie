@@ -62,7 +62,7 @@ function setupTest() {
       listing: {
         description: 'Reads a file.',
         input: { type: 'object', properties: { name: { type: 'string' } } },
-        output: { type: 'object', meaning: 'file', properties: {} },
+        output: { type: 'object', field: 'file', properties: {} },
         refusal: null,
       },
       run: (input) => {

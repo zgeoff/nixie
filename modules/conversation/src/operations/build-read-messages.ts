@@ -1,4 +1,4 @@
-import { done } from '@heynixie/kernel';
+import { done, invalid } from '@heynixie/kernel';
 import { z } from 'zod';
 import { messageSchema } from '../messages/message-schema.ts';
 import { readMessagePage } from '../messages/read-message-page.ts';
@@ -50,13 +50,8 @@ export function buildReadMessages(kit: ConversationKit, threadOnlySenders: reado
       ].filter((cursor) => cursor !== undefined);
 
       return cursors.length > 1
-        ? [
-            {
-              path: [],
-              message: 'send at most one of afterMessageID, beforeMessageID, newest and messageID',
-            },
-          ]
-        : [];
+        ? invalid([], 'send at most one of afterMessageID, beforeMessageID, newest and messageID')
+        : undefined;
     },
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Read the conversation', fields: [] }),

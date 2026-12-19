@@ -73,7 +73,7 @@ test('it keeps a rule you write over the served API, and a device enrolled befor
     written: {
       kind: 'done',
       actionID: expect.any(String),
-      value: { rule: expect.stringMatching(/^u/u), version: 1 },
+      value: { rule: expect.stringMatching(/^rul_/u), version: 1 },
     },
     listed: {
       kind: 'done',
@@ -118,7 +118,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       value: expect.arrayContaining([
         {
           item: expect.any(String),
-          rule: expect.stringMatching(/^u/u),
+          rule: expect.stringMatching(/^rul_/u),
           version: 1,
           state: 'active',
           atMs: expect.any(Number),

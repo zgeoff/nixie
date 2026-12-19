@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation, PayloadOpened } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS } from '../constants.ts';
@@ -9,13 +9,13 @@ import { toSubjectID } from '../to-subject-id.ts';
 import type { TaskRow, TasksScope } from '../types.ts';
 
 const taskView = z.object({
-  taskID: meaning.id('tasks.task'),
+  taskID: field.id('tasks.task'),
   name: z.string().nullable(),
   state: z.enum(['running', 'idle', 'limited', 'done', 'failed', 'interrupted', 'stopped']),
   tools: z.array(z.string()),
   report: z.string().nullable(),
-  createdAtMs: meaning.time(),
-  endedAtMs: meaning.time().nullable(),
+  createdAtMs: field.time(),
+  endedAtMs: field.time().nullable(),
 });
 
 const listTasksOutput = z.object({ tasks: z.array(taskView) });

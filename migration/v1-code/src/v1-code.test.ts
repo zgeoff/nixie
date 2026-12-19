@@ -11,8 +11,8 @@ import type { ImportRecord } from '@heynixie/events/import';
 import {
   activateImport,
   allowAll,
+  field,
   listOwnerSchemas,
-  meaning,
   stageImport,
   startHost,
 } from '@heynixie/kernel';
@@ -244,7 +244,7 @@ async function setupTest(contents: V1Contents) {
       resolveFile: async (shortID: string) => {
         const subject = await host.shortIDs.resolve(shortID);
 
-        return subject === null ? null : meaning.id('code.file').parse(subject.id);
+        return subject === null ? null : field.id('code.file').parse(subject.id);
       },
       owner: inThread(actors.ownerID, 'conversation'),
       assistant: (threadID: string) => inThread(actors.assistantID, threadID),
@@ -274,7 +274,7 @@ async function setupTest(contents: V1Contents) {
 
         const runID = events.find((event) => event.kind === 'code.file-imported')?.clear?.['runID'];
 
-        return meaning.id('code.run').parse(runID);
+        return field.id('code.run').parse(runID);
       }),
     readHistoryPayload: (sequence: number) =>
       store.withReadTransaction((tx) => log.readPayload(tx, eventIDOf(sequence))),

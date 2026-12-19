@@ -9,7 +9,7 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 

@@ -9,7 +9,7 @@ test('it drops the bookkeeping zod writes and keeps everything the model reads',
       properties: {
         plantID: {
           type: 'string',
-          meaning: 'id',
+          field: 'id',
           subjectType: 'garden.plant',
           description: 'The plant.',
         },
@@ -34,11 +34,35 @@ test('it drops the bookkeeping zod writes and keeps everything the model reads',
   });
 });
 
+test("it drops a file field's rule and keeps its type and description", () => {
+  const schema = buildToolSchema(
+    {
+      type: 'object',
+      properties: {
+        scan: {
+          type: 'string',
+          field: 'file',
+          mediaTypes: ['image/*'],
+          maxBytes: 5_000_000,
+          isShown: true,
+          description: 'The scan.',
+        },
+      },
+    },
+    'UTC',
+  );
+
+  expect(schema).toStrictEqual({
+    type: 'object',
+    properties: { scan: { type: 'string', description: 'The scan.' } },
+  });
+});
+
 test('it turns a time field into text read in the zone, after its own description', () => {
   const schema = buildToolSchema(
     {
       type: 'object',
-      properties: { at: { type: 'integer', meaning: 'time', description: 'When.' } },
+      properties: { at: { type: 'integer', field: 'time', description: 'When.' } },
     },
     'Europe/Paris',
   );
@@ -59,16 +83,16 @@ test("it keeps a field whose name is one of zod's bookkeeping keys", () => {
   const schema = buildToolSchema(
     {
       type: 'object',
-      properties: { meaning: { type: 'string' }, subjectType: { type: 'string' } },
-      required: ['meaning'],
+      properties: { field: { type: 'string' }, subjectType: { type: 'string' } },
+      required: ['field'],
     },
     'UTC',
   );
 
   expect(schema).toStrictEqual({
     type: 'object',
-    properties: { meaning: { type: 'string' }, subjectType: { type: 'string' } },
-    required: ['meaning'],
+    properties: { field: { type: 'string' }, subjectType: { type: 'string' } },
+    required: ['field'],
   });
 });
 
@@ -79,7 +103,7 @@ test('it keeps null as a choice for a time field that may be null', () => {
       properties: {
         at: {
           anyOf: [{ type: 'integer' }, { type: 'null' }],
-          meaning: 'time',
+          field: 'time',
           description: 'When.',
         },
       },

@@ -180,6 +180,7 @@ export function createFakeActions(store: Store): FakeActions {
 
         return { kind: 'drawn', value, version: JSON.stringify(value) };
       },
+      checkEdited: () => Promise.resolve(null),
       readInput: async (ktx, actionID) => {
         const row = await readActionRow(ktx.tx, actionID);
 

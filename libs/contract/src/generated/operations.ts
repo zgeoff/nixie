@@ -5,7 +5,7 @@ export interface Operations {
   // effects: code.forget
   readonly 'code.forget': {
     readonly input: {
-      // meaning: id of code.run
+      // field: id of code.run
       readonly run: string;
     };
     readonly output: {
@@ -24,13 +24,13 @@ export interface Operations {
   // effects: code.read-file
   readonly 'code.read-file': {
     readonly input: {
-      // meaning: id of code.file
+      // field: id of code.file
       readonly file: string;
     };
     readonly output: {
       readonly kind: 'file';
 
-      // meaning: outside-text
+      // field: outside-text
       readonly name: string;
       readonly mediaType: string;
       readonly content: string;
@@ -54,29 +54,29 @@ export interface Operations {
       readonly files?: readonly {
         readonly path: string;
 
-        // meaning: id of code.file
+        // field: id of code.file
         readonly file: string;
       }[];
     };
     readonly output: {
       readonly kind: 'ran';
 
-      // meaning: id of code.run
+      // field: id of code.run
       readonly run: string;
       readonly exitCode: number | null;
       readonly signal: string | null;
 
-      // meaning: outside-text
+      // field: outside-text
       readonly stdout: string;
 
-      // meaning: outside-text
+      // field: outside-text
       readonly stderr: string;
       readonly limit: string | null;
       readonly files: readonly {
-        // meaning: id of code.file
+        // field: id of code.file
         readonly file: string;
 
-        // meaning: outside-text
+        // field: outside-text
         readonly path: string;
         readonly bytes: number;
         readonly mediaType: string;
@@ -92,20 +92,20 @@ export interface Operations {
   // effects: code.send-file
   readonly 'code.send-file': {
     readonly input: {
-      // meaning: id of code.file
+      // field: id of code.file
       readonly file: string;
       readonly caption?: string;
     };
     readonly output: {
       readonly kind: 'sent';
 
-      // meaning: id of code.run
+      // field: id of code.run
       readonly run: string;
 
-      // meaning: id of code.file
+      // field: id of code.file
       readonly file: string;
 
-      // meaning: outside-text
+      // field: outside-text
       readonly name: string;
       readonly bytes: number;
       readonly mediaType: string;
@@ -173,7 +173,7 @@ export interface Operations {
       | {
           readonly messageID: string;
 
-          // meaning: time
+          // field: time
           readonly atMs: number;
           readonly author: {
             readonly kind: 'actor';
@@ -181,7 +181,7 @@ export interface Operations {
           };
           readonly state: 'present';
 
-          // meaning: owner-text
+          // field: owner-text
           readonly text: string;
           readonly file?: {
             readonly file: string;
@@ -193,7 +193,7 @@ export interface Operations {
       | {
           readonly messageID: string;
 
-          // meaning: time
+          // field: time
           readonly atMs: number;
           readonly author: {
             readonly kind: 'sender';
@@ -211,7 +211,7 @@ export interface Operations {
       | {
           readonly messageID: string;
 
-          // meaning: time
+          // field: time
           readonly atMs: number;
           readonly author:
             | {
@@ -227,7 +227,7 @@ export interface Operations {
       | {
           readonly messageID: string;
 
-          // meaning: time
+          // field: time
           readonly atMs: number;
           readonly author:
             | {
@@ -256,7 +256,7 @@ export interface Operations {
           readonly kind: 'issued';
           readonly code: string;
 
-          // meaning: time
+          // field: time
           readonly expiresAtMs: number;
         }
       | {
@@ -273,10 +273,10 @@ export interface Operations {
       readonly sessionID: string;
       readonly deviceName: string | null;
 
-      // meaning: time
+      // field: time
       readonly createdAtMs: number;
 
-      // meaning: time
+      // field: time
       readonly lastUsedAtMs: number;
     }[];
     readonly refusal: never;
@@ -293,7 +293,7 @@ export interface Operations {
       | {
           readonly kind: 'revoked';
 
-          // meaning: time
+          // field: time
           readonly revokedAtMs: number;
         }
       | {
@@ -315,7 +315,7 @@ export interface Operations {
       | {
           readonly kind: 'signed-out';
 
-          // meaning: time
+          // field: time
           readonly signedOutAtMs: number;
         }
       | {
@@ -331,7 +331,7 @@ export interface Operations {
       | {
           readonly kind: 'persona';
 
-          // meaning: owner-text
+          // field: owner-text
           readonly text: string;
           readonly base: number | null;
         }
@@ -1246,7 +1246,7 @@ export interface Operations {
     };
     readonly output: {
       readonly pinned: readonly {
-        // meaning: id of memory.item
+        // field: id of memory.item
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
@@ -1260,13 +1260,13 @@ export interface Operations {
         readonly isPinned: boolean;
         readonly untilMs: number | null;
 
-        // meaning: time
+        // field: time
         readonly createdAtMs: number;
 
-        // meaning: time
+        // field: time
         readonly editedAtMs: number;
         readonly sources: readonly {
-          // meaning: subject
+          // field: subject
           readonly source: {
             readonly type: string;
             readonly id: string;
@@ -1282,7 +1282,7 @@ export interface Operations {
               readonly version: number;
               readonly isRemoved: false;
 
-              // meaning: time
+              // field: time
               readonly atMs: number;
               readonly actorID: string;
               readonly text: string | null;
@@ -1294,7 +1294,7 @@ export interface Operations {
         )[];
       }[];
       readonly triggered: readonly {
-        // meaning: id of memory.item
+        // field: id of memory.item
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
@@ -1308,13 +1308,13 @@ export interface Operations {
         readonly isPinned: boolean;
         readonly untilMs: number | null;
 
-        // meaning: time
+        // field: time
         readonly createdAtMs: number;
 
-        // meaning: time
+        // field: time
         readonly editedAtMs: number;
         readonly sources: readonly {
-          // meaning: subject
+          // field: subject
           readonly source: {
             readonly type: string;
             readonly id: string;
@@ -1330,7 +1330,7 @@ export interface Operations {
               readonly version: number;
               readonly isRemoved: false;
 
-              // meaning: time
+              // field: time
               readonly atMs: number;
               readonly actorID: string;
               readonly text: string | null;
@@ -1351,7 +1351,7 @@ export interface Operations {
   // effects: memory.edit
   readonly 'memory.edit': {
     readonly input: {
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly item: string;
       readonly version: number;
       readonly text?: string;
@@ -1368,7 +1368,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1393,14 +1393,14 @@ export interface Operations {
   // effects: memory.forget
   readonly 'memory.forget': {
     readonly input: {
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly item: string;
       readonly version: number;
     };
     readonly output: {
       readonly kind: 'forgotten';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
     };
     readonly refusal: {
@@ -1431,18 +1431,18 @@ export interface Operations {
         readonly noticeID: string;
         readonly seq: number;
 
-        // meaning: time
+        // field: time
         readonly atMs: number;
         readonly actorID: string;
 
-        // meaning: id of memory.item
+        // field: id of memory.item
         readonly itemID: string;
         readonly shortID: string;
         readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';
         readonly version: number;
         readonly text: string | null;
         readonly sources: readonly {
-          // meaning: subject
+          // field: subject
           readonly source: {
             readonly type: string;
             readonly id: string;
@@ -1460,7 +1460,7 @@ export interface Operations {
   // effects: memory.pin
   readonly 'memory.pin': {
     readonly input: {
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly item: string;
       readonly version: number;
       readonly isPinned: boolean;
@@ -1468,7 +1468,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1503,7 +1503,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'recalled';
       readonly items: readonly {
-        // meaning: id of memory.item
+        // field: id of memory.item
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
@@ -1517,13 +1517,13 @@ export interface Operations {
         readonly isPinned: boolean;
         readonly untilMs: number | null;
 
-        // meaning: time
+        // field: time
         readonly createdAtMs: number;
 
-        // meaning: time
+        // field: time
         readonly editedAtMs: number;
         readonly sources: readonly {
-          // meaning: subject
+          // field: subject
           readonly source: {
             readonly type: string;
             readonly id: string;
@@ -1539,7 +1539,7 @@ export interface Operations {
               readonly version: number;
               readonly isRemoved: false;
 
-              // meaning: time
+              // field: time
               readonly atMs: number;
               readonly actorID: string;
               readonly text: string | null;
@@ -1576,7 +1576,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1601,14 +1601,14 @@ export interface Operations {
   // effects: memory.restore
   readonly 'memory.restore': {
     readonly input: {
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly item: string;
       readonly version: number;
     };
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1633,14 +1633,14 @@ export interface Operations {
   // effects: memory.retire
   readonly 'memory.retire': {
     readonly input: {
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly item: string;
       readonly version: number;
     };
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1670,7 +1670,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of memory.item
+      // field: id of memory.item
       readonly itemID: string;
       readonly shortID: string;
       readonly version: number;
@@ -1759,7 +1759,7 @@ export interface Operations {
       readonly changes: readonly {
         readonly version: number;
 
-        // meaning: time
+        // field: time
         readonly atMs: number;
         readonly actorID: string;
         readonly keys: readonly string[];
@@ -1862,7 +1862,7 @@ export interface Operations {
   // effects: notebook.edit
   readonly 'notebook.edit': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
       readonly version?: number;
       readonly title?: string;
@@ -1874,28 +1874,28 @@ export interface Operations {
       | {
           readonly kind: 'edited';
 
-          // meaning: id of notebook.note
+          // field: id of notebook.note
           readonly noteID: string;
           readonly version: number;
         }
       | {
           readonly kind: 'unchanged';
 
-          // meaning: id of notebook.note
+          // field: id of notebook.note
           readonly noteID: string;
           readonly version: number;
         }
       | {
           readonly kind: 'stale';
 
-          // meaning: id of notebook.note
+          // field: id of notebook.note
           readonly noteID: string;
           readonly version: number;
         }
       | {
           readonly kind: 'retired';
 
-          // meaning: id of notebook.note
+          // field: id of notebook.note
           readonly noteID: string;
         }
       | {
@@ -1913,15 +1913,15 @@ export interface Operations {
       readonly include?: 'current' | 'all';
       readonly limit?: number;
       readonly after?: {
-        // meaning: time
+        // field: time
         readonly editedAtMs: number;
 
-        // meaning: id of notebook.note
+        // field: id of notebook.note
         readonly noteID: string;
       };
     };
     readonly output: readonly {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
       readonly shortID: string;
       readonly state: 'active' | 'retired' | 'forgotten';
@@ -1930,7 +1930,7 @@ export interface Operations {
       readonly tags: readonly string[];
       readonly isPrivate: boolean;
 
-      // meaning: time
+      // field: time
       readonly editedAtMs: number;
     }[];
     readonly refusal: never;
@@ -1940,7 +1940,7 @@ export interface Operations {
   // effects: notebook.forget
   readonly 'notebook.forget': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
       readonly version: number;
     };
@@ -1965,12 +1965,12 @@ export interface Operations {
   // effects: notebook.link
   readonly 'notebook.link': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly fromNoteID: string;
       readonly to: {
         readonly kind: 'note' | 'event';
 
-        // meaning: id of notebook.note
+        // field: id of notebook.note
         readonly noteID?: string;
         readonly eventID?: string;
       };
@@ -2011,15 +2011,15 @@ export interface Operations {
       readonly include?: 'current' | 'all';
       readonly limit?: number;
       readonly after?: {
-        // meaning: time
+        // field: time
         readonly editedAtMs: number;
 
-        // meaning: id of notebook.note
+        // field: id of notebook.note
         readonly noteID: string;
       };
     };
     readonly output: readonly {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
       readonly shortID: string;
       readonly state: 'active' | 'retired' | 'forgotten';
@@ -2028,7 +2028,7 @@ export interface Operations {
       readonly tags: readonly string[];
       readonly isPrivate: boolean;
 
-      // meaning: time
+      // field: time
       readonly editedAtMs: number;
     }[];
     readonly refusal: never;
@@ -2038,7 +2038,7 @@ export interface Operations {
   // effects: notebook.read
   readonly 'notebook.read': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
     };
     readonly output:
@@ -2046,7 +2046,7 @@ export interface Operations {
           readonly kind: 'found';
           readonly note:
             | {
-                // meaning: id of notebook.note
+                // field: id of notebook.note
                 readonly noteID: string;
                 readonly shortID: string;
                 readonly state: 'active' | 'retired';
@@ -2056,22 +2056,22 @@ export interface Operations {
                 readonly tags: readonly string[];
                 readonly isPrivate: boolean;
 
-                // meaning: time
+                // field: time
                 readonly createdAtMs: number;
 
-                // meaning: time
+                // field: time
                 readonly editedAtMs: number;
                 readonly retiredAtMs: number | null;
                 readonly links: readonly {
                   readonly linkID: string;
 
-                  // meaning: id of notebook.note
+                  // field: id of notebook.note
                   readonly fromNoteID: string;
                   readonly to:
                     | {
                         readonly kind: 'note';
 
-                        // meaning: id of notebook.note
+                        // field: id of notebook.note
                         readonly noteID: string;
                       }
                     | {
@@ -2082,19 +2082,19 @@ export interface Operations {
                   readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
                   readonly reason: string | null;
 
-                  // meaning: time
+                  // field: time
                   readonly atMs: number;
                 }[];
                 readonly linkedFrom: readonly {
                   readonly linkID: string;
 
-                  // meaning: id of notebook.note
+                  // field: id of notebook.note
                   readonly fromNoteID: string;
                   readonly to:
                     | {
                         readonly kind: 'note';
 
-                        // meaning: id of notebook.note
+                        // field: id of notebook.note
                         readonly noteID: string;
                       }
                     | {
@@ -2105,21 +2105,21 @@ export interface Operations {
                   readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
                   readonly reason: string | null;
 
-                  // meaning: time
+                  // field: time
                   readonly atMs: number;
                 }[];
               }
             | {
-                // meaning: id of notebook.note
+                // field: id of notebook.note
                 readonly noteID: string;
                 readonly shortID: string;
                 readonly state: 'forgotten';
                 readonly version: number;
 
-                // meaning: time
+                // field: time
                 readonly createdAtMs: number;
 
-                // meaning: time
+                // field: time
                 readonly editedAtMs: number;
                 readonly forgottenAtMs: number | null;
               };
@@ -2134,7 +2134,7 @@ export interface Operations {
   // effects: notebook.retire
   readonly 'notebook.retire': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
     };
     readonly output:
@@ -2154,7 +2154,7 @@ export interface Operations {
   // effects: notebook.versions
   readonly 'notebook.versions': {
     readonly input: {
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
     };
     readonly output:
@@ -2165,7 +2165,7 @@ export interface Operations {
                 readonly version: number;
                 readonly eventID: string;
 
-                // meaning: time
+                // field: time
                 readonly atMs: number;
                 readonly actorID: string;
                 readonly isPrivate: boolean;
@@ -2176,7 +2176,7 @@ export interface Operations {
             | {
                 readonly version: number;
 
-                // meaning: time
+                // field: time
                 readonly atMs: number;
                 readonly actorID: string;
               }
@@ -2200,7 +2200,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'written';
 
-      // meaning: id of notebook.note
+      // field: id of notebook.note
       readonly noteID: string;
       readonly version: 1;
     };
@@ -2211,7 +2211,7 @@ export interface Operations {
   // effects: reminders.cancel
   readonly 'reminders.cancel': {
     readonly input: {
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
     };
     readonly output: {
@@ -2233,7 +2233,7 @@ export interface Operations {
   // effects: reminders.forget
   readonly 'reminders.forget': {
     readonly input: {
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
     };
     readonly output: {
@@ -2251,22 +2251,22 @@ export interface Operations {
       readonly include?: 'upcoming' | 'all';
     };
     readonly output: readonly {
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
       readonly occurrenceID: string;
       readonly ownerID: string;
 
-      // meaning: owner-text
+      // field: owner-text
       readonly text: string;
 
-      // meaning: time
+      // field: time
       readonly dueAtMs: number;
       readonly state: 'scheduled' | 'waiting' | 'failing' | 'delivered' | 'cancelled';
       readonly attempts: number;
       readonly lastReason: string | null;
       readonly receipt: string | null;
 
-      // meaning: time
+      // field: time
       readonly createdAtMs: number;
       readonly settledAtMs: number | null;
     }[];
@@ -2277,27 +2277,27 @@ export interface Operations {
   // effects: reminders.reschedule
   readonly 'reminders.reschedule': {
     readonly input: {
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
 
-      // meaning: time
+      // field: time
       readonly dueAtMs: number;
     };
     readonly output: {
       readonly kind: 'rescheduled';
 
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
       readonly occurrenceID: string;
 
-      // meaning: time
+      // field: time
       readonly dueAtMs: number;
     };
     readonly refusal:
       | {
           readonly kind: 'in-the-past';
 
-          // meaning: time
+          // field: time
           readonly nowMs: number;
         }
       | {
@@ -2315,26 +2315,26 @@ export interface Operations {
   // effects: reminders.set
   readonly 'reminders.set': {
     readonly input: {
-      // meaning: owner-text
+      // field: owner-text
       readonly text: string;
 
-      // meaning: time
+      // field: time
       readonly dueAtMs: number;
     };
     readonly output: {
       readonly kind: 'set';
 
-      // meaning: id of reminders.reminder
+      // field: id of reminders.reminder
       readonly reminderID: string;
       readonly occurrenceID: string;
 
-      // meaning: time
+      // field: time
       readonly dueAtMs: number;
     };
     readonly refusal: {
       readonly kind: 'in-the-past';
 
-      // meaning: time
+      // field: time
       readonly nowMs: number;
     };
   };
@@ -3388,7 +3388,7 @@ export interface Operations {
           readonly skill: string;
           readonly version: string;
 
-          // meaning: outside-text
+          // field: outside-text
           readonly text: string;
           readonly files: readonly string[];
         }
@@ -3398,7 +3398,7 @@ export interface Operations {
           readonly version: string;
           readonly path: string;
 
-          // meaning: outside-text
+          // field: outside-text
           readonly text: string;
         }
       | {
@@ -3474,7 +3474,7 @@ export interface Operations {
   // effects: tasks.forget
   readonly 'tasks.forget': {
     readonly input: {
-      // meaning: id of tasks.task
+      // field: id of tasks.task
       readonly taskID: string;
     };
     readonly output: {
@@ -3487,7 +3487,7 @@ export interface Operations {
       | {
           readonly kind: 'belongs-to-job';
 
-          // meaning: id of tasks.job
+          // field: id of tasks.job
           readonly jobID: string;
         };
   };
@@ -3496,7 +3496,7 @@ export interface Operations {
   // effects: tasks.forget-job
   readonly 'tasks.forget-job': {
     readonly input: {
-      // meaning: id of tasks.job
+      // field: id of tasks.job
       readonly jobID: string;
     };
     readonly output: {
@@ -3515,7 +3515,7 @@ export interface Operations {
     };
     readonly output: {
       readonly jobs: readonly {
-        // meaning: id of tasks.job
+        // field: id of tasks.job
         readonly jobID: string;
         readonly name: string | null;
         readonly trigger: Readonly<Record<string, unknown>>;
@@ -3525,10 +3525,10 @@ export interface Operations {
         readonly fires: number;
         readonly skips: number;
 
-        // meaning: id of tasks.task
+        // field: id of tasks.task
         readonly taskID: string;
 
-        // meaning: time
+        // field: time
         readonly createdAtMs: number;
       }[];
     };
@@ -3563,7 +3563,7 @@ export interface Operations {
     };
     readonly output: {
       readonly tasks: readonly {
-        // meaning: id of tasks.task
+        // field: id of tasks.task
         readonly taskID: string;
         readonly name: string | null;
         readonly state:
@@ -3577,7 +3577,7 @@ export interface Operations {
         readonly tools: readonly string[];
         readonly report: string | null;
 
-        // meaning: time
+        // field: time
         readonly createdAtMs: number;
         readonly endedAtMs: number | null;
       }[];
@@ -3589,7 +3589,7 @@ export interface Operations {
   // effects: tasks.message
   readonly 'tasks.message': {
     readonly input: {
-      // meaning: id of tasks.task
+      // field: id of tasks.task
       readonly to: string;
       readonly text: string;
       readonly wake?: boolean;
@@ -3611,7 +3611,7 @@ export interface Operations {
   // effects: tasks.raise-limits
   readonly 'tasks.raise-limits': {
     readonly input: {
-      // meaning: id of tasks.task
+      // field: id of tasks.task
       readonly taskID: string;
       readonly turns?: number;
       readonly dollars?: number;
@@ -3657,7 +3657,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'scheduled';
 
-      // meaning: id of tasks.job
+      // field: id of tasks.job
       readonly jobID: string;
       readonly tools: readonly string[];
       readonly nextFireAtMs: number | null;
@@ -3672,7 +3672,7 @@ export interface Operations {
       | {
           readonly kind: 'in-the-past';
 
-          // meaning: time
+          // field: time
           readonly nowMs: number;
         }
       | {
@@ -3746,7 +3746,7 @@ export interface Operations {
     readonly output: {
       readonly kind: 'started';
 
-      // meaning: id of tasks.task
+      // field: id of tasks.task
       readonly taskID: string;
       readonly tools: readonly string[];
       readonly isRepeat: boolean;
@@ -3775,7 +3775,7 @@ export interface Operations {
   // effects: tasks.stop
   readonly 'tasks.stop': {
     readonly input: {
-      // meaning: id of tasks.task
+      // field: id of tasks.task
       readonly taskID: string;
     };
     readonly output:
@@ -3795,7 +3795,7 @@ export interface Operations {
   // effects: tasks.unschedule
   readonly 'tasks.unschedule': {
     readonly input: {
-      // meaning: id of tasks.job
+      // field: id of tasks.job
       readonly jobID: string;
     };
     readonly output:

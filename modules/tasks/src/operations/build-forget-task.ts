@@ -1,4 +1,4 @@
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_TASKS } from '../constants.ts';
@@ -14,7 +14,7 @@ const forgotten = z.object({ kind: z.literal('forgotten') });
 
 const forgetRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not-found') }),
-  z.object({ kind: z.literal('belongs-to-job'), jobID: meaning.id('tasks.job') }),
+  z.object({ kind: z.literal('belongs-to-job'), jobID: field.id('tasks.job') }),
 ]);
 
 // Erases the task's name, brief and replies, every copy of them, such as its report in the main

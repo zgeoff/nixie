@@ -3,7 +3,7 @@ import { buildFileIDField } from './build-file-id-field.ts';
 
 export const sendFileInput = z.strictObject(
   {
-    file: buildFileIDField("The file's ID from a code_run result, such as f3k9a."),
+    file: buildFileIDField("The file's ID from a code_run result, such as fil_3k9a."),
     caption: z
       .string({ error: 'set caption to plain text of up to 1000 characters' })
       .min(1, { error: 'set caption to plain text of up to 1000 characters' })

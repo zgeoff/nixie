@@ -69,8 +69,22 @@ export async function answerQuestion(
     return { kind: 'invalid-edit', issues: input.issues };
   }
 
+  const actionID = QUESTION_SCHEMAS.actionID.parse(before.row.action_id);
+  const isEdited = (answer.edits ?? []).length > 0;
+
+  // The user edited the call, so its check runs again. The question stays open for another try.
+  const checked = isEdited
+    ? await area.context.read((ktx) => area.parts().actions.checkEdited(ktx, actionID, input.value))
+    : null;
+
+  if (checked !== null) {
+    return checked.kind === 'invalid'
+      ? { kind: 'invalid-edit', issues: checked.issues }
+      : { kind: 'not-run', result: checked };
+  }
+
   const resumed = await area.parts().actions.resume({
-    actionID: QUESTION_SCHEMAS.actionID.parse(before.row.action_id),
+    actionID,
     answer,
     answerer,
     input: input.value,

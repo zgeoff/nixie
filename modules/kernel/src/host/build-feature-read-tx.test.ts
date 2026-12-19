@@ -9,13 +9,13 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 async function setupTest() {
   const gardenKit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' } },
+    subjects: { bed: { shortIDPrefix: 'bed' } },
     migrations: [],
   });
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 't' } },
+    subjects: { tool: { shortIDPrefix: 'tol' } },
     migrations: [],
   });
 

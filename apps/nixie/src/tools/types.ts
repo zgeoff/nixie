@@ -17,8 +17,8 @@ export type ValuePath = readonly (string | number)[];
 
 export type SchemaNode = Readonly<Record<string, unknown>>;
 
-// A value at a path that its schema node marks with a meaning.
-export interface MeaningSlot {
+// A value at a path that its schema node marks with a field mark.
+export interface FieldSlot {
   readonly path: ValuePath;
   readonly value: unknown;
 

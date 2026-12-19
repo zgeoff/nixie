@@ -1,4 +1,4 @@
-import { done, meaning } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { ItemRead } from '@heynixie/versions';
 import { match } from 'ts-pattern';
@@ -19,9 +19,9 @@ const noticeOutput = z.object({
   // the ID of the change, which memory.undo takes
   noticeID: z.string(),
   seq: z.int(),
-  atMs: meaning.time(),
+  atMs: field.time(),
   actorID: z.string(),
-  itemID: meaning.id('memory.item'),
+  itemID: field.id('memory.item'),
   shortID: z.string(),
   change: z.enum(['remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned']),
   version: z.int(),

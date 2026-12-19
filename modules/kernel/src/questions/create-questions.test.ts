@@ -135,7 +135,7 @@ test('#raise records an open question with its description, choices and the earl
 
   expect(question).toStrictEqual({
     id: asked.questionID,
-    shortID: expect.stringMatching(/^q/u),
+    shortID: expect.stringMatching(/^qst_/u),
     actionID: asked.actionID,
     operation: 'reminders.set',
     actorID: 'assistant',

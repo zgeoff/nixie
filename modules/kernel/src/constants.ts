@@ -10,7 +10,7 @@ export const RULING_MEANING = {
   },
 } as const satisfies Record<Check['kind'], Record<Ruling['kind'], string>>;
 
-export const KERNEL_SHORT_ID_PREFIXES = { action: 'a', question: 'q' } as const;
+export const KERNEL_SHORT_ID_PREFIXES = { action: 'act', question: 'qst' } as const;
 
 // The names the kernel takes: a feature's or a core package's namespace, a subject or operation word,
 // and the subject type that joins them.

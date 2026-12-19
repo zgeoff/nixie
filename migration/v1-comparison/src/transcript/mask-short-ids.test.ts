@@ -2,9 +2,12 @@ import { expect, test } from 'bun:test';
 import { maskShortIDs } from './mask-short-ids.ts';
 
 test.each([
-  ['<owner-message id="mzwv5" from="your human">', '<owner-message id="<id>" from="your human">'],
-  ['{"kind":"set","reminderID":"rylh5"}', '{"kind":"set","reminderID":"<id>"}'],
-  ['{"itemID":"i92mm","shortID":"i92mm"}', '{"itemID":"<id>","shortID":"<id>"}'],
+  [
+    '<owner-message id="msg_zwv5" from="your human">',
+    '<owner-message id="<id>" from="your human">',
+  ],
+  ['{"kind":"set","reminderID":"rem_lh5q"}', '{"kind":"set","reminderID":"<id>"}'],
+  ['{"itemID":"mem_92mm","shortID":"mem_92mm"}', '{"itemID":"<id>","shortID":"<id>"}'],
 ])('it masks the short ID in %p', (text, expected) => {
   expect(maskShortIDs(text)).toStrictEqual(expected);
 });
@@ -12,7 +15,10 @@ test.each([
 test.each([
   ['<system-message id="000000000000">'],
   ['{"topic":"beans"}'],
-  ['the shed key, mzwv5, is under the pot'],
+  ['the shed key, msg_zwv5, is under the pot'],
+  ['{"itemID":"mzwv5"}'],
+  ['{"itemID":"msg_zwv"}'],
+  ['{"itemID":"ms_zwv55"}'],
 ])('it leaves %p as it is', (text) => {
   expect(maskShortIDs(text)).toStrictEqual(text);
 });

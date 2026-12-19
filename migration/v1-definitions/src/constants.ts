@@ -29,6 +29,3 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 
 // v1 also matched a tool by the name its model saw, which this prefix starts.
 export const V1_SDK_PREFIX = 'mcp__nixie__';
-
-// The skills feature's short ID prefix, which an imported skill's short ID starts with.
-export const SKILL_SHORT_ID_PREFIX = 's';

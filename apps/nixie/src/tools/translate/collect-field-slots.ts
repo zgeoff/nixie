@@ -1,5 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import type { MeaningSlot, SchemaNode, ValuePath } from '../types.ts';
+import type { FieldSlot, SchemaNode, ValuePath } from '../types.ts';
 import { isMatchingNode } from './is-matching-node.ts';
 
 // How a union's matching branches combine: every branch must mark a value for an ID or a time, so
@@ -7,19 +7,19 @@ import { isMatchingNode } from './is-matching-node.ts';
 // value is never shown as nixie's own by a guess.
 export type UnionRule = 'every-branch' | 'any-branch';
 
-// The values that the schema marks with the meaning, each with its path, found by walking the value
+// The values that the schema marks with the field mark, each with its path, found by walking the value
 // and the schema together. In a union only the branches the value matches count.
-export function collectMeaningSlots(
+export function collectFieldSlots(
   schema: unknown,
   value: unknown,
-  meaning: string,
+  mark: string,
   union: UnionRule = 'every-branch',
-): readonly MeaningSlot[] {
-  return collectSlots(schema, value, [], { meaning, union });
+): readonly FieldSlot[] {
+  return collectSlots(schema, value, [], { mark, union });
 }
 
 interface Walk {
-  readonly meaning: string;
+  readonly mark: string;
   readonly union: UnionRule;
 }
 
@@ -28,19 +28,19 @@ function collectSlots(
   value: unknown,
   path: ValuePath,
   walk: Walk,
-): readonly MeaningSlot[] {
+): readonly FieldSlot[] {
   if (!isRecord(node) || value === undefined || value === null) {
     return [];
   }
 
-  if (node['meaning'] === walk.meaning) {
+  if (node['field'] === walk.mark) {
     return [{ path, value, subjectTypes: pickSubjectTypes(node) }];
   }
 
   return [
     ...collectUnionSlots(node, value, path, walk),
     ...pickBranches(node, 'allOf').flatMap((branch) => collectSlots(branch, value, path, walk)),
-    ...collectFieldSlots(node, value, path, walk),
+    ...collectPropertySlots(node, value, path, walk),
     ...collectItemSlots(node, value, path, walk),
   ];
 }
@@ -61,7 +61,7 @@ function collectUnionSlots(
   value: unknown,
   path: ValuePath,
   walk: Walk,
-): readonly MeaningSlot[] {
+): readonly FieldSlot[] {
   const matching = [...pickBranches(node, 'anyOf'), ...pickBranches(node, 'oneOf')].filter(
     (branch) => isMatchingNode(branch, value),
   );
@@ -101,18 +101,18 @@ function pickBranches(node: SchemaNode, keyword: string): readonly unknown[] {
   return Array.isArray(listed) ? listed : [];
 }
 
-function collectDistinctSlots(slots: readonly MeaningSlot[]): readonly MeaningSlot[] {
+function collectDistinctSlots(slots: readonly FieldSlot[]): readonly FieldSlot[] {
   const byPath = new Map(slots.map((slot) => [JSON.stringify(slot.path), slot]));
 
   return [...byPath.values()];
 }
 
-function collectFieldSlots(
+function collectPropertySlots(
   node: SchemaNode,
   value: unknown,
   path: ValuePath,
   walk: Walk,
-): readonly MeaningSlot[] {
+): readonly FieldSlot[] {
   if (!isRecord(value)) {
     return [];
   }
@@ -132,7 +132,7 @@ function collectItemSlots(
   value: unknown,
   path: ValuePath,
   walk: Walk,
-): readonly MeaningSlot[] {
+): readonly FieldSlot[] {
   if (!Array.isArray(value)) {
     return [];
   }

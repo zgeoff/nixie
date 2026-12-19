@@ -56,3 +56,4 @@ links the architecture docs of that time at the last commit that held them.
 - [0075: v2 is unaware of v1; a one-time import carries history and converts definitions](decisions/0075-v2-is-unaware-of-v1.md)
 - [0076: Settings and secrets are two feature-scoped stores; secrets leave only in a bound fetch](decisions/0076-settings-and-secrets-are-two-stores.md)
 - [0077: No bridge packages or shared contract libs between features](decisions/0077-no-bridge-packages.md)
+- [0078: An operation has one check, before the rules](decisions/0078-one-check-before-the-rules.md)

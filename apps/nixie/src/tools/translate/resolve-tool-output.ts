@@ -3,7 +3,7 @@ import { isRecord } from '@zgeoff/std';
 import { renderZonedTime } from '../time/render-zoned-time.ts';
 import { buildReplacedValue } from './build-replaced-value.ts';
 import type { Replacement } from './build-replaced-value.ts';
-import { collectMeaningSlots } from './collect-meaning-slots.ts';
+import { collectFieldSlots } from './collect-field-slots.ts';
 
 // Turns an operation's output into what the model reads: each full ID in an ID field and each record
 // in a subject field becomes its short ID, and each time field becomes the time in the zone. An ID
@@ -16,7 +16,7 @@ export async function resolveToolOutput(
 ): Promise<unknown> {
   const replacements: Replacement[] = [];
 
-  for (const slot of collectMeaningSlots(schema, output, 'id')) {
+  for (const slot of collectFieldSlots(schema, output, 'id')) {
     const shortID = await readAnyShortID(shortIDs, slot.subjectTypes, slot.value);
 
     if (shortID !== null) {
@@ -24,7 +24,7 @@ export async function resolveToolOutput(
     }
   }
 
-  for (const slot of collectMeaningSlots(schema, output, 'subject')) {
+  for (const slot of collectFieldSlots(schema, output, 'subject')) {
     const shortID = await readSubjectShortID(shortIDs, slot.value);
 
     if (shortID !== null) {
@@ -32,7 +32,7 @@ export async function resolveToolOutput(
     }
   }
 
-  for (const slot of collectMeaningSlots(schema, output, 'time')) {
+  for (const slot of collectFieldSlots(schema, output, 'time')) {
     if (typeof slot.value === 'number') {
       replacements.push({ path: slot.path, value: renderZonedTime(slot.value, zone) });
     }

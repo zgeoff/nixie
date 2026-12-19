@@ -66,7 +66,7 @@ function findNameIssue(feature: AnyFeature, names: ReadonlySet<string>): string 
   return null;
 }
 
-const PREFIX = /^[a-z]$/u;
+const PREFIX = /^[a-z]{3}$/u;
 
 function findSubjectIssue(feature: AnyFeature, prefixes: Map<string, string>): string | null {
   for (const [local, declaration] of Object.entries(feature.subjects)) {
@@ -77,7 +77,7 @@ function findSubjectIssue(feature: AnyFeature, prefixes: Map<string, string>): s
     }
 
     if (!PREFIX.test(declaration.shortIDPrefix)) {
-      return `give the subject ${type} a short ID prefix of one lowercase letter`;
+      return `give the subject ${type} a short ID prefix of three lowercase letters, such as msg`;
     }
 
     const holder = prefixes.get(declaration.shortIDPrefix);

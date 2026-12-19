@@ -1,5 +1,5 @@
 import { collectCauseThreads } from '@heynixie/agent';
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -17,7 +17,7 @@ import { pickTaskTools } from './pick-task-tools.ts';
 
 const startTaskOutput = z.object({
   kind: z.literal('started'),
-  taskID: meaning.id('tasks.task'),
+  taskID: field.id('tasks.task'),
   tools: z.array(z.string()),
   isRepeat: z.boolean(),
 });

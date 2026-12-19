@@ -167,5 +167,5 @@ async function writeEndedSessions(scope: ActScope): Promise<void> {
 }
 
 function isFileOutput(schema: Readonly<Record<string, unknown>>): boolean {
-  return isRecord(schema) && schema['meaning'] === 'file';
+  return isRecord(schema) && schema['field'] === 'file';
 }

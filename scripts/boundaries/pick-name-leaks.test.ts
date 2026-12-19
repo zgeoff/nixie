@@ -69,7 +69,7 @@ test('it keeps an exception only when its file sits in a core package', () => {
       },
     ]).exceptions?.map((exception) => exception.where),
   ).toStrictEqual([
-    'modules/kernel/src/authoring/meaning.ts',
+    'modules/kernel/src/authoring/field.ts',
     'modules/kernel/src/kernel-ops/kernel-op-schemas.ts',
     'modules/kernel/src/questions/question-schemas.ts',
     'modules/kernel/src/types.ts',

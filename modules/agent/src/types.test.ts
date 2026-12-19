@@ -15,7 +15,7 @@ import type {
 function setupTest() {
   const kit = defineFeature<{ readonly garden_inbox: { message_id: string } }>()({
     name: 'garden',
-    subjects: { message: { shortIDPrefix: 'm' } },
+    subjects: { message: { shortIDPrefix: 'msg' } },
     migrations: [],
   });
 

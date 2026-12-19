@@ -119,7 +119,7 @@ export interface DeliveredLine {
 export function createStubChat(threads: readonly ThreadExtras[]) {
   const kit = defineFeature<ChatTables>()({
     name: 'chat',
-    subjects: { message: { shortIDPrefix: 'c' } },
+    subjects: { message: { shortIDPrefix: 'msg' } },
     migrations: [
       {
         name: 'create-messages',

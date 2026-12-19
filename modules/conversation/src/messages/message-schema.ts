@@ -1,4 +1,4 @@
-import { meaning } from '@heynixie/kernel';
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
 const messageFileSchema = z.object({
@@ -11,17 +11,17 @@ const messageFileSchema = z.object({
 const actorAuthorSchema = z.object({ kind: z.literal('actor'), actorID: z.string() });
 const senderAuthorSchema = z.object({ kind: z.literal('sender'), sender: z.string() });
 const authorSchema = z.discriminatedUnion('kind', [actorAuthorSchema, senderAuthorSchema]);
-const head = { messageID: z.string(), atMs: meaning.time() };
+const head = { messageID: z.string(), atMs: field.time() };
 
 // An actor's text is the words that actor wrote. A sender's text comes from another feature, so it
-// carries no meaning that would present it as the owner's words.
+// carries no field mark that would present it as the owner's words.
 // A message whose sealed text would not open is reported as damaged, never dropped.
 export const messageSchema = z.union([
   z.object({
     ...head,
     author: actorAuthorSchema,
     state: z.literal('present'),
-    text: meaning.ownerText(),
+    text: field.ownerText(),
     file: messageFileSchema.optional(),
   }),
   z.object({

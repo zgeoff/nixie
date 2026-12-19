@@ -55,9 +55,9 @@ test('it returns messages a page at a time, in order', async () => {
 });
 
 test.each([
-  { limit: 0, code: 'too_small' },
-  { limit: 501, code: 'too_big' },
-  { limit: 1.5, code: 'invalid_type' },
+  { limit: 0, rule: { code: 'too_small', origin: 'number', minimum: 1, inclusive: true } },
+  { limit: 501, rule: { code: 'too_big', origin: 'number', maximum: 500, inclusive: true } },
+  { limit: 1.5, rule: { code: 'invalid_type', expected: 'int' } },
 ])('it refuses a page limit of $limit', async (testCase) => {
   const ctx = await setupTest();
   const read = await ctx.owner.act('conversation.read', { limit: testCase.limit });
@@ -66,7 +66,7 @@ test.each([
     kind: 'invalid',
     issues: [
       {
-        code: testCase.code,
+        ...testCase.rule,
         path: ['limit'],
         message: 'set limit to a whole number from 1 to 500',
       },

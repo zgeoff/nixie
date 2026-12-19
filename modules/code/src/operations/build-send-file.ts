@@ -1,5 +1,5 @@
 import type { Deliver } from '@heynixie/agent';
-import { done, meaning, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_KINDS, FILE_SUBJECT_TYPE, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
@@ -14,7 +14,7 @@ const sendFileOutput = z.object({
   kind: z.literal('sent'),
   run: runID,
   file: fileID,
-  name: meaning.outsideText(),
+  name: field.outsideText(),
   bytes: z.int(),
   mediaType: z.string(),
 });

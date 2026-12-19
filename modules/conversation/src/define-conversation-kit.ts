@@ -9,7 +9,7 @@ export function defineConversationKit(): ConversationKit {
     name: 'conversation',
     subjects: {
       message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
-      context: { shortIDPrefix: 'x' },
+      context: { shortIDPrefix: 'ctx' },
     },
     migrations: CONVERSATION_MIGRATIONS,
   });

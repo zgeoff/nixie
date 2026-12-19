@@ -39,8 +39,8 @@ the user, goes in the distribution's configuration and never in the kernel or a 
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason.
 
 The standard distribution's starter rules let reads and undoable changes inside nixie run, and ask
-before any other action that can't be undone. The user's own actions skip the rules. So declare
-`impact` truthfully, and the ask follows from it.
+before any other action that can't be undone. So declare `impact` truthfully, and the ask follows
+from it.
 
 ## Operations
 
@@ -70,6 +70,8 @@ field is optional.
   event that copies it. A forget of the subject also erases the results drawn from it.
 - Read a result only from the feature's own tables and a forget of its subject leaves that result in
   place.
+- Test whether a call can go ahead in the operation's one `check`, which reads the input and the
+  store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
   approves something they didn't see. Set `basis` for a change that no field shows.
@@ -84,8 +86,8 @@ Start refuses a host whose features break a naming rule, and says which:
 - An operation's name is `<feature>.<action>`, with the action in lowercase words joined by hyphens.
 - A subject's type is `<feature>.<subject>`, and an event kind is `<feature>.<event>`. The subject,
   the event and a worker's name are each lowercase words joined by hyphens.
-- A subject's `shortIDPrefix` is one lowercase letter that no other subject in the distribution
-  uses, and never `a` or `q`, which the kernel holds.
+- A subject's `shortIDPrefix` is three lowercase letters that no other subject uses, and never `act`
+  or `qst`, which the kernel holds. Its short IDs read like `drk_3k9a`.
 
 A tool name starts with a letter and holds lowercase letters, digits and underscores, at most 64
 long. The kernel refuses to make a capability that reaches two operations with the same tool name,
@@ -109,7 +111,7 @@ interface WaterTables {
 export function water() {
   const kit = defineFeature<WaterTables>()({
     name: 'water',
-    subjects: { drink: { shortIDPrefix: 'w' } },
+    subjects: { drink: { shortIDPrefix: 'drk' } },
     migrations: [
       {
         name: 'create-glasses',

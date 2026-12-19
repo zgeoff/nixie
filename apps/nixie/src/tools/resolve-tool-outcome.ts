@@ -1,32 +1,38 @@
 import type { ToolOutcome } from '@heynixie/agent';
 import type { ActionResult, Listing, ShortIDs } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { OUTSIDE_TEXT_MEANING } from './constants.ts';
+import { OUTSIDE_TEXT_MARK } from './constants.ts';
 import { renderToolResult } from './render/render-tool-result.ts';
+import { buildToolSchema } from './schema/build-tool-schema.ts';
 import { collectSchemaNames } from './schema/collect-schema-names.ts';
 import { isOutsideText } from './schema/is-outside-text.ts';
-import { collectMeaningSlots } from './translate/collect-meaning-slots.ts';
+import { collectFieldSlots } from './translate/collect-field-slots.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
 import type { ToolSurfaceOptions } from './types.ts';
 
 // An action result as the model reads it, with short IDs and times in the zone. A late notice of
-// the same action reads the same way through this.
+// the same action reads the same way through this, with no input the model sent.
 export async function resolveToolOutcome(
   listing: Listing,
   result: ActionResult,
   options: ToolSurfaceOptions,
+  sentInput?: unknown,
 ): Promise<ToolOutcome> {
-  const shown = await resolveShownResult(listing, result, options.shortIDs, options.zone());
+  const zone = options.zone();
+
+  const shown = await resolveShownResult(listing, result, options.shortIDs, zone);
 
   const shownSchema = shown.kind === 'refused' ? listing.refusal : listing.output;
   const isOutside = isOutsideText(shownSchema);
 
   const outsideSlots = isOutside
     ? []
-    : collectMeaningSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MEANING, 'any-branch');
+    : collectFieldSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MARK, 'any-branch');
 
   const rendered = renderToolResult(shown, {
     names: collectSchemaNames(listing.input),
+    sentInput,
+    inputSchema: buildToolSchema(listing.input, zone),
     fence: crypto.randomUUID().replaceAll('-', '').slice(0, 12),
     isOutside,
     outsideSlots,

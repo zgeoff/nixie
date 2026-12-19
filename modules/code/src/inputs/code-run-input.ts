@@ -13,7 +13,7 @@ const codeRunFileInput = z.strictObject(
       .describe(
         'Where the file lands, relative to the work folder and outside out/, such as data/orders.csv.',
       ),
-    file: buildFileIDField('The ID of a file an earlier code_run wrote here, such as f3k9a.'),
+    file: buildFileIDField('The ID of a file an earlier code_run wrote here, such as fil_3k9a.'),
   },
   { error: 'give each file a path and the ID of a file, and nothing else' },
 );
@@ -52,7 +52,7 @@ export const codeRunInput = z.strictObject(
       })
       .optional()
       .describe(
-        'Input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "f3k9a"}]. Leave it out for none.',
+        'Input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "fil_3k9a"}]. Leave it out for none.',
       ),
   },
   { error: (issue) => pickUnknownKeyIssue(issue) },

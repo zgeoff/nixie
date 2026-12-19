@@ -75,7 +75,7 @@ export function buildGarden() {
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'b' }, source: { shortIDPrefix: 's' } },
+    subjects: { bed: { shortIDPrefix: 'bed' }, source: { shortIDPrefix: 'src' } },
     migrations: beds.migrations,
   });
 

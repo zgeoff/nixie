@@ -71,9 +71,9 @@ export function buildBenchFeature() {
   const kit = defineFeature<BenchTables>()({
     name: 'bench',
     subjects: {
-      timer: { shortIDPrefix: 'b' },
-      message: { shortIDPrefix: 'c' },
-      erase: { shortIDPrefix: 'e' },
+      timer: { shortIDPrefix: 'tmr' },
+      message: { shortIDPrefix: 'msg' },
+      erase: { shortIDPrefix: 'era' },
     },
     migrations: BENCH_MIGRATIONS,
   });
