@@ -49,6 +49,7 @@ export const taskModelSchema = z.object({
 });
 
 const taskMemory = z.enum(['none', 'read']);
+const jobContext = z.enum(['fresh', 'continuing']);
 
 const started = z.object({
   nameDigest: id,
@@ -73,6 +74,7 @@ const scheduled = z.object({
   limits,
   afterMs: z.number(),
   armed,
+  context: jobContext.optional(),
 });
 
 const skipped = z.object({ ...slot, reason: skipReason });

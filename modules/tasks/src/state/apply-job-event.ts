@@ -85,6 +85,7 @@ export async function applyJobEvent(
           limit_meter: null,
           model: null,
           memory: 'read',
+          context: clear.context ?? 'fresh',
         })
         .execute();
     })

@@ -21,6 +21,19 @@ export async function startTaskHost(replies: readonly ScriptedReply[]) {
     return read.value;
   };
 
+  const advanceToNextRun = () => {
+    testHost.advanceClock(HOUR_MS);
+  };
+
+  const waitForRuns = (taskID: string, count: number) =>
+    waitFor(async () => {
+      const entries = await readTranscript(`tasks/${taskID}`);
+
+      const ended = entries.filter((entry) => entry.kind === 'turn-ended').length;
+
+      invariant(ended === count, `the job has ended ${String(ended)} runs`);
+    });
+
   return {
     you,
     usedModels: testHost.usedModels,
@@ -31,17 +44,38 @@ export async function startTaskHost(replies: readonly ScriptedReply[]) {
       ),
     readTranscript,
 
-    // Moves the clock past the job's next time, and waits until that run has reported.
-    runJob: async (taskID: string, count: number) => {
-      testHost.advanceClock(HOUR_MS);
-
-      await waitFor(async () => {
-        const entries = await readTranscript(`tasks/${taskID}`);
-
-        const ended = entries.filter((entry) => entry.kind === 'turn-ended').length;
-
-        invariant(ended === count, `the job has ended ${String(ended)} runs`);
+    // Schedules an hourly job, and returns the ID of its task.
+    schedule: async (
+      name: string,
+      context: 'fresh' | 'continuing',
+      tools: readonly string[] = ['time_now'],
+    ) => {
+      const job = await you.act('tasks.schedule', {
+        name,
+        brief: 'Count them.',
+        tools: [...tools],
+        schedule: { repeat: { frequency: 'hourly' } },
+        context,
       });
+
+      const listed = await you.act('tasks.jobs', {});
+
+      invariant(job.kind === 'done' && listed.kind === 'done', 'the job is scheduled');
+
+      const taskID = listed.value.jobs[0]?.taskID;
+
+      invariant(taskID !== undefined, 'the job has a task');
+
+      return taskID;
+    },
+    advanceToNextRun,
+    waitForRuns,
+
+    // Moves the clock past the job's next time, and waits until that run has ended.
+    runJob: async (taskID: string, count: number) => {
+      advanceToNextRun();
+
+      await waitForRuns(taskID, count);
     },
   };
 }

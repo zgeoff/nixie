@@ -66,6 +66,7 @@ async function applyTaskEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           limit_meter: null,
           model: started.clear.model === undefined ? null : JSON.stringify(started.clear.model),
           memory: started.clear.memory ?? 'read',
+          context: 'fresh',
         })
         .execute();
     })

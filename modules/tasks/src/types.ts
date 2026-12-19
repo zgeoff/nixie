@@ -66,6 +66,8 @@ export interface TaskChoices {
   readonly memory: TaskMemory;
 }
 
+export type JobContext = 'fresh' | 'continuing';
+
 export type TaskMemory = 'none' | 'read';
 
 // One request's end as a run meters it, with the model the task named, or null for the one tasks run on.
@@ -230,6 +232,9 @@ interface TaskItemsTable {
   // The model the start named, as JSON, or null for the one tasks run on.
   model: string | null;
   memory: TaskMemory;
+
+  // fresh: each run of a job knows nothing of the one before. continuing: it goes on from it.
+  context: JobContext;
 }
 
 interface TaskJobsTable {

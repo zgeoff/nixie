@@ -13,6 +13,7 @@ import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { CopyLimits } from '../copies/types.ts';
 import { readTranscript } from '../operations/read-transcript.ts';
+import { writeFreshStart } from '../state/write-fresh-start.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { ThreadRoundEnd } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
@@ -153,6 +154,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
 
       const ports: AgentPorts = {
         eraseTranscript: loop.runtime.eraseTranscript,
+        startFresh: (wired, threadID) => loop.runPort(wired, (tx) => writeFreshStart(tx, threadID)),
         runTurns: async (step, runs) => {
           const system = await read((wired) =>
             runs.options.system(runs.binding.enterRead(wired), step.thread.id),

@@ -156,6 +156,7 @@ export function buildScheduleTask(
           limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
           afterMs,
           armed: { ...armed },
+          ...(input.context === undefined ? {} : { context: input.context }),
         },
         payload: { name: input.name, brief: input.brief },
       });

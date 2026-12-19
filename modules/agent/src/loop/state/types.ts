@@ -164,8 +164,9 @@ export type LoopRecord = RecordBase &
     // The thread's verdict on a request's end said its limit is reached.
     | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
-    // Asks for a renewal without a forget, such as after an import.
-    | { readonly kind: 'cleared'; readonly reason: RenewalReason }
+    // Asks for a renewal without a forget, such as after an import. fresh asks for none of what came
+    // before: the next turn opens a transcript of its own.
+    | { readonly kind: 'cleared'; readonly reason: RenewalReason | 'fresh' }
 
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
     | {

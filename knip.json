@@ -31,6 +31,7 @@
         "src/reminders/test-utils/run-reminder-child.ts",
         "src/search/test-utils/run-search-child.ts",
         "src/loop/test-utils/run-call-child.ts",
+        "src/loop/test-utils/run-job-child.ts",
         "src/loop/test-utils/kill-before-commit-preload.ts",
         "src/test-utils/route-guest-fetch.ts"
       ]

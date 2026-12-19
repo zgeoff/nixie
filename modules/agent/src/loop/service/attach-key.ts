@@ -17,6 +17,7 @@ export interface AgentPorts {
     runs: RunningThreads<S>,
   ) => Promise<{ readonly nextAtMs: number } | undefined>;
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+  readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
 }
 
 export interface Attachable {

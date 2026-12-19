@@ -3,35 +3,118 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { isOf, readWords, startTaskHost } from './start-task-host.ts';
 
-test('it shows the second run of a job what the first one said', async () => {
+test.each([
+  { context: 'fresh', knows: false },
+  { context: 'continuing', knows: true },
+] as const)(
+  'it opens the second run of a $context job with the first one known: $knows, and keeps both to read',
+  async (row) => {
+    const ctx = await startTaskHost([
+      { text: 'Counted 40 beans.', when: isOf('Count beans') },
+      { text: 'Counted 41 beans.', when: isOf('Count beans') },
+      { text: 'Noted.' },
+      { text: 'Noted.' },
+    ]);
+
+    const taskID = await ctx.schedule('Count beans', row.context);
+
+    await ctx.runJob(taskID, 1);
+    await ctx.runJob(taskID, 2);
+
+    const [first, second] = ctx.readRequests('Count beans');
+
+    const kept = await ctx.readTranscript(`tasks/${taskID}`);
+
+    expect({
+      knows: readWords(second).includes('Counted 40 beans.'),
+      briefs: readWords(second).split('Count them.').length - 1,
+      isSameCache: first?.cacheKey === second?.cacheKey,
+      kept: ['Counted 40', 'Counted 41'].map((words) => JSON.stringify(kept).includes(words)),
+    }).toStrictEqual({
+      knows: row.knows,
+      briefs: row.knows ? 2 : 1,
+      isSameCache: row.knows,
+      kept: [true, true],
+    });
+  },
+);
+
+test("it forgets every run of a fresh job with the job's task", async () => {
   const ctx = await startTaskHost([
-    { text: 'Counted 40 beans.', when: (request) => request.system.includes('Count beans') },
-    { text: 'Counted 41 beans.', when: (request) => request.system.includes('Count beans') },
-    { text: 'Noted.', when: (request) => !request.system.includes('Count beans') },
-    { text: 'Noted.', when: (request) => !request.system.includes('Count beans') },
+    { text: 'Counted 40 beans.', when: isOf('Count beans') },
+    { text: 'Counted 41 beans.', when: isOf('Count beans') },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
   ]);
 
-  const job = await ctx.you.act('tasks.schedule', {
-    name: 'Count beans',
-    brief: 'Count the beans.',
-    tools: ['time_now'],
-    schedule: { repeat: { frequency: 'hourly' } },
-  });
-
-  invariant(job.kind === 'done', 'the job is scheduled');
-
-  const listed = await ctx.you.act('tasks.jobs', {});
-
-  invariant(listed.kind === 'done', 'the jobs read');
-
-  const taskID = listed.value.jobs[0]?.taskID ?? '';
+  const taskID = await ctx.schedule('Count beans', 'fresh');
 
   await ctx.runJob(taskID, 1);
   await ctx.runJob(taskID, 2);
 
-  const [, second] = ctx.readRequests('Count beans');
+  const jobs = await ctx.you.act('tasks.jobs', {});
 
-  expect(readWords(second)).toContain('Counted 40 beans.');
+  invariant(jobs.kind === 'done', 'the jobs read');
+
+  const [job] = jobs.value.jobs;
+
+  invariant(job !== undefined, 'the job is there');
+
+  await ctx.you.act('tasks.forget-job', { jobID: job.jobID });
+
+  const kept = await ctx.readTranscript(`tasks/${taskID}`);
+
+  expect(JSON.stringify(kept)).not.toContain('Counted');
+});
+
+test('it opens a fresh run again without the runs before it, when something it read is forgotten', async () => {
+  const held = Promise.withResolvers<void>();
+
+  const ctx = await startTaskHost([
+    { text: 'Counted 40 beans.', when: isOf('Count beans') },
+    {
+      calls: [{ name: 'memory_recall', input: { query: 'bean jar' } }],
+      when: isOf('Count beans'),
+    },
+    { calls: [{ name: 'time_now', input: {} }], gate: held.promise, when: isOf('Count beans') },
+    { text: 'Counted 41 beans.', when: isOf('Count beans') },
+    { text: 'Noted.' },
+    { text: 'Noted.' },
+  ]);
+
+  const taskID = await ctx.schedule('Count beans', 'fresh', ['memory_recall', 'time_now']);
+
+  await ctx.runJob(taskID, 1);
+
+  const jar = await ctx.you.act('memory.remember', {
+    text: 'The bean jar is on the top shelf.',
+    subject: 'owner',
+  });
+
+  invariant(jar.kind === 'done', 'the memory is kept');
+
+  ctx.advanceToNextRun();
+
+  // The forget lands after the recall and before the last request, which opens the transcript again.
+  await waitFor(() => {
+    expect(ctx.readRequests('Count beans')).toHaveLength(3);
+  });
+
+  await ctx.you.act('memory.forget', { item: jar.value.itemID, version: 1 });
+
+  held.resolve();
+
+  await ctx.waitForRuns(taskID, 2);
+
+  const kept = await ctx.readTranscript(`tasks/${taskID}`);
+
+  const last = readWords(ctx.readRequests('Count beans').at(-1));
+
+  expect({
+    isRenewed: kept.some((entry) => entry.kind === 'renewed'),
+    brief: last.includes('Count them.'),
+    first: last.includes('Counted 40'),
+  }).toStrictEqual({ isRenewed: true, brief: true, first: false });
 });
 
 test('it runs two tasks at once, each on the model its start named, and the conversation on its own', async () => {
