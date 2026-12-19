@@ -14,7 +14,7 @@ function setupTest() {
       sent: unknown,
       check?: (value: unknown) => InvalidInput | undefined,
     ) => {
-      const kit = defineFeature<Record<never, never>>()({
+      const kit = defineFeature<object>()({
         name: 'garden',
         subjects: { plant: { shortIDPrefix: 'plt' } },
         migrations: [],
