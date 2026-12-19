@@ -68,6 +68,14 @@ test('it gives the policy every effect the operation declares when the call repo
   expect(ctx.seen.at(-1)?.effects).toStrictEqual(['garden.dig', 'garden.flood']);
 });
 
+test('it gives the policy every effect the operation declares when the call reports an empty list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.capability.act('garden.dig', { effects: [] });
+
+  expect(ctx.seen.at(-1)?.effects).toStrictEqual(['garden.dig', 'garden.flood']);
+});
+
 test("it gives the policy the call's own effects, with those another feature declares", async () => {
   const ctx = await setupTest();
 

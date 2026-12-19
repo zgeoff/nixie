@@ -63,7 +63,8 @@ export interface Impact {
   readonly widensAccess: boolean;
 
   // What this one call does, out of the operation's declared effects and those another feature
-  // declares on an operation of its own. Left out, the call does everything the operation declares.
+  // declares on an operation of its own. Left out or empty, the call does everything the operation
+  // declares.
   readonly effects?: readonly Effect[];
 
   // The things this one call uses, such as one connected account, which a rule can name.

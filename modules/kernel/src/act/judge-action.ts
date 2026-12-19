@@ -114,9 +114,11 @@ export async function judgeAction(
   }
 
   // A borrowed impact says what the other action does, not what this one does.
-  const effects: readonly Effect[] = borrowsImpact
-    ? installed.effects
-    : (impact.effects ?? installed.effects);
+  // An empty list would reach the rules as the operation's own name, which no operation declares.
+  const reported = impact.effects ?? [];
+
+  const effects: readonly Effect[] =
+    borrowsImpact || reported.length === 0 ? installed.effects : reported;
 
   const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
 
