@@ -1,11 +1,15 @@
+import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
+import { isUseAllowed } from '../authoring/is-use-allowed.ts';
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildKernelReadTx } from '../host/build-kernel-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { Actor, Check, Impact, Presence, Ruling, WiredRead } from '../types.ts';
+import type { Actor, Check, Effect, Impact, Presence, Ruling, WiredRead } from '../types.ts';
 import { describeError } from './describe-error.ts';
+import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, WaitMarks } from './types.ts';
@@ -14,6 +18,7 @@ export interface JudgeRequest {
   readonly installed: InstalledOperation;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly presence: Presence | null;
   readonly value: unknown;
   readonly inputDigest: string;
@@ -108,6 +113,33 @@ export async function judgeAction(
     };
   }
 
+  // A borrowed impact says what the other action does, not what this one does.
+  // The rules read an empty list as the operation's own name, which can miss a rule written
+  // against the declared effects, so an empty list counts as all of them.
+  const reported = impact.effects ?? [];
+
+  const effects: readonly Effect[] =
+    borrowsImpact || reported.length === 0 ? installed.effects : reported;
+
+  const effectIssue = findEffectIssue(installed, effects, deps.context.operations);
+
+  if (effectIssue !== null) {
+    return { kind: 'failed', reason: effectIssue };
+  }
+
+  // The work's own limits decide these, so no rule is asked.
+  const broughtBy = installed.broughtBy;
+
+  if (broughtBy !== null && !isBroughtAllowed(request.onlyUses, { ...installed, broughtBy })) {
+    return { kind: 'ruled', ruling: buildDenial(installed.name), atMs, impact };
+  }
+
+  const refused = (impact.uses ?? []).find((used) => !isUseAllowed(request.onlyUses, used));
+
+  if (refused !== undefined) {
+    return { kind: 'ruled', ruling: buildDenial(`that ${refused.type}`), atMs, impact };
+  }
+
   if (marks?.waited === 'policy') {
     return { kind: 'ruled', ruling: POLICY_WAITED, atMs, impact };
   }
@@ -125,7 +157,7 @@ export async function judgeAction(
       inputDigest: request.inputDigest,
       contentArgs: installed.operation.content ?? null,
       impact,
-      effects: installed.effects,
+      effects,
       cause: request.cause,
       presence: request.presence,
       atMs,
@@ -142,4 +174,8 @@ export async function judgeAction(
   }
 
   return { kind: 'ruled', ruling, atMs, impact };
+}
+
+function buildDenial(what: string): Ruling {
+  return { kind: 'deny', reason: { text: `this work was not given ${what}`, credits: [] } };
 }

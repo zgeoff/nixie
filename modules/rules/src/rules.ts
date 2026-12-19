@@ -42,7 +42,7 @@ import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { RuledAction, StoredRule } from './types.ts';
 
-// The part of a started host the rules read once: every installed operation with its effects.
+// The part of a started host the rules read: every operation there is now, with its effects.
 export interface InstalledEffects {
   readonly effects: () => ReadonlyMap<string, readonly string[]>;
 }
@@ -75,7 +75,8 @@ export function rules() {
     migrations: [...items.migrations, buildLapsesMigration()],
   });
 
-  let installed: ReadonlyMap<string, readonly string[]> | null = null;
+  // Read each time, because a feature can bring operations while nixie runs.
+  let readInstalled: (() => ReadonlyMap<string, readonly string[]>) | null = null;
 
   let content: ReadonlyMap<string, readonly string[] | null> = new Map();
 
@@ -83,20 +84,20 @@ export function rules() {
   let readYouID: (() => string) | null = null;
 
   const readKnown = (): ReadonlySet<string> | null => {
-    if (installed === null) {
+    if (readInstalled === null) {
       return null;
     }
 
     // an operation that declares effects is known by them alone; a bare one is its own effect
     return new Set(
-      [...installed].flatMap(([operation, effects]) =>
+      [...readInstalled()].flatMap(([operation, effects]) =>
         effects.length === 0 ? [operation] : effects,
       ),
     );
   };
 
   const readEffects = (operation: string): readonly string[] => {
-    const effects = installed?.get(operation) ?? [];
+    const effects = readInstalled?.().get(operation) ?? [];
 
     return effects.length === 0 ? [operation] : effects;
   };
@@ -299,15 +300,16 @@ export function rules() {
         fields: [],
       }),
       apply: (_tx, input) => {
-        const marked = content.get(input.operation);
-
-        if (installed === null || marked === undefined) {
+        if (readInstalled?.().has(input.operation) !== true) {
           return done({
             kind: 'none' as const,
             reason: `no installed operation the rules have read is named ${input.operation}`,
           });
         }
 
+        // An operation a feature brought after bind marks no free text the rules know of, so the
+        // rule pins every argument and never allows more than this action shows.
+        const marked = content.get(input.operation);
         const effects = readEffects(input.operation);
         const contentArgs = marked === null ? ('unmarked' as const) : new Set(marked);
 
@@ -502,7 +504,7 @@ export function rules() {
 
     // features: every installed feature, for the arguments each operation marks as free text
     bind: (host: InstalledEffects, features: readonly AnyFeature[]) => {
-      installed = host.effects();
+      readInstalled = host.effects;
 
       content = new Map(
         features.flatMap((installedFeature) =>

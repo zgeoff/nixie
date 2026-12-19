@@ -1,6 +1,8 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { AnyFeature, AnyOperation } from '../types.ts';
+import type { AnyFeature } from '../types.ts';
+import { hasSecretFields } from './has-secret-fields.ts';
+import { isOperation } from './is-operation.ts';
 
 export type CollectedFeatures =
   | {
@@ -40,7 +42,7 @@ export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatu
   return { kind: 'collected', operations, shortIDPrefixes };
 }
 
-const RESERVED_NAMES: ReadonlySet<string> = new Set([
+export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'agent',
   'events',
   'kernel',
@@ -176,25 +178,9 @@ function findOperationIssue(
       outside: null,
       kernelImpact: null,
       storesResult: true,
+      broughtBy: null,
     });
   }
 
   return null;
-}
-
-function isOperation(value: AnyOperation): boolean {
-  return (
-    typeof value.description === 'string' &&
-    value.description.trim() !== '' &&
-    typeof value.input.safeParse === 'function' &&
-    typeof value.output.safeParse === 'function' &&
-    typeof value.impact === 'function' &&
-    typeof value.describe === 'function' &&
-    typeof value.apply === 'function' &&
-    (value.prepare === undefined || typeof value.prepare === 'function')
-  );
-}
-
-function hasSecretFields(operation: AnyOperation): boolean {
-  return (operation.secret?.input?.length ?? 0) > 0 || (operation.secret?.output?.length ?? 0) > 0;
 }

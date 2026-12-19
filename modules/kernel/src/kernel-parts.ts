@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
 import type { WaitMarks } from './act/types.ts';
+import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
   EventLog,
@@ -14,6 +15,7 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from './core-tier/types.ts';
+import type { Asker } from './questions/decisions/is-replaced-by.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -98,6 +100,7 @@ export interface FeatureTxScope {
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
+  readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
 }
 
 export interface ForgetRequest {
@@ -121,6 +124,32 @@ export interface InstalledOperation {
 
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
+
+  // The feature that brings the one this operation belongs to, so it can come and go while nixie
+  // runs; null for one that is there from the start.
+  readonly broughtBy: string | null;
+}
+
+// Every operation there is now. A brought one is there from the commit that brings it.
+export interface InstalledOperations {
+  readonly get: (name: string) => InstalledOperation | undefined;
+  readonly values: () => readonly InstalledOperation[];
+
+  // The operations of the features that one feature brings, in the order it lists them.
+  readonly listBrought: (by: string) => readonly InstalledOperation[];
+
+  // What a feature brought that nixie can't take, with the reason to tell the user.
+  readonly listLeftOut: () => readonly LeftOut[];
+
+  // The feature whose brought operations an entry of a reach stands for, or null for an operation's
+  // own name.
+  readonly findBringer: (name: string) => string | null;
+}
+
+export interface LeftOut {
+  // The brought feature's name, or the brought operation's.
+  readonly name: string;
+  readonly reason: string;
 }
 
 export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<OutsideResult>;
@@ -178,7 +207,7 @@ export interface KernelContext {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
-  readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly operations: InstalledOperations;
   readonly outbox: Deferred<Outbox>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
@@ -202,6 +231,9 @@ export interface ActionView {
   readonly operation: string;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+
+  // What the work that asked may use, so an approval is judged under the same limits.
+  readonly onlyUses: readonly UseLimit[];
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly input:
@@ -292,6 +324,9 @@ export interface QuestionDraft {
   readonly choices: readonly ChoiceSpec<string>[];
   readonly description: Question['description'];
   readonly expiry: { readonly operationAtMs: number | null; readonly policyAtMs: number | null };
+
+  // The subjects the held action uses, as its impact named them.
+  readonly uses?: readonly SubjectRef[];
 }
 
 interface ClaimRequest {
@@ -324,6 +359,14 @@ export interface Questions {
     ktx: KernelWriteTx,
     by: WithdrawnBy,
     erasedEventIDs: readonly string[],
+  ) => Promise<number>;
+
+  // Withdraws each open question whose action uses the subject, or only the asker's when it names
+  // one.
+  readonly withdrawUsing: (
+    ktx: KernelWriteTx,
+    subject: SubjectRef,
+    asker: Asker | null,
   ) => Promise<number>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
   readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;

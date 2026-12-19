@@ -4,6 +4,8 @@ import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { ActionsEnv } from '../act/types.ts';
+import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
@@ -21,6 +23,7 @@ export interface CapabilityGrant {
   readonly actor: Actor;
   readonly reach: readonly string[];
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly inspection: boolean;
 
   // The transport a presence must come through, such as a client's push; null accepts none.
@@ -29,10 +32,17 @@ export interface CapabilityGrant {
 
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
+// An entry that stands for what a feature brings reaches the operations it brings at each call.
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
   const reach = new Set(grant.reach);
 
-  const installed = grant.reach.map((name) => readInstalled(deps, name));
+  const operations = deps.context.operations;
+
+  const bringers = new Set(grant.reach.flatMap((name) => operations.findBringer(name) ?? []));
+
+  const installed = grant.reach
+    .filter((name) => operations.findBringer(name) === null)
+    .map((name) => readInstalled(deps, name));
 
   const issues = collectToolNameIssues(
     installed.map((entry) => ({ operation: entry.name, toolName: entry.operation.toolName })),
@@ -52,8 +62,32 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   deps.context.grants.add(grant.cause);
 
+  // What this work may ask of the features that one feature brings now.
+  const listBrought = (by: string): readonly InstalledOperation[] =>
+    operations
+      .listBrought(by)
+      .filter((entry) => isBroughtAllowed(grant.onlyUses, { ...entry, broughtBy: by }));
+
+  const listOffered = (): readonly InstalledOperation[] =>
+    grant.reach.flatMap((name) => {
+      const bringer = operations.findBringer(name);
+
+      return bringer === null ? readInstalled(deps, name) : listBrought(bringer);
+    });
+
+  const findOffered = (name: string): InstalledOperation | undefined => {
+    const entry = operations.get(name);
+    const by = entry?.broughtBy ?? null;
+
+    if (by === null) {
+      return reach.has(name) ? entry : undefined;
+    }
+
+    return bringers.has(by) ? listBrought(by).find((brought) => brought.name === name) : undefined;
+  };
+
   const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
-    if (!reach.has(name)) {
+    if (findOffered(name) === undefined) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
 
@@ -74,6 +108,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     return deps.actions.act({
       actor: grant.actor,
       cause: grant.cause,
+      onlyUses: grant.onlyUses,
       operation: name,
       input,
       inspection: grant.inspection,
@@ -88,9 +123,10 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     actor: grant.actor,
     cause: grant.cause,
     reach: grant.reach,
+    onlyUses: grant.onlyUses,
     actUnchecked,
     digest: (name, input) => {
-      const entry = reach.has(name) ? deps.context.operations.get(name) : undefined;
+      const entry = findOffered(name);
 
       if (entry === undefined) {
         return {
@@ -110,8 +146,8 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         inputDigest: buildInputDigest(entry.name, parsed.plain, deps.env.fingerprint),
       };
     },
-    list: () => installed.map((entry) => buildListing(entry)),
-    narrowUnchecked: (narrower, cause) => {
+    list: () => listOffered().map((entry) => buildListing(entry)),
+    narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
       if (wider.length > 0) {
@@ -122,6 +158,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         actor: grant.actor,
         reach: narrower,
         cause: [...grant.cause, ...cause],
+        onlyUses: [...grant.onlyUses, ...onlyUses],
         inspection: grant.inspection,
         transport: grant.transport,
       });

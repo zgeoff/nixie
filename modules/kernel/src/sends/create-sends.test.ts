@@ -12,6 +12,7 @@ import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { createCauseGrants } from '../act/create-cause-grants.ts';
 import { createPreparesInFlight } from '../act/create-prepares-in-flight.ts';
+import { createInstalledOperations } from '../host/create-installed-operations.ts';
 import { createWiredRegistry } from '../host/create-wired-registry.ts';
 import type { InstalledOperation, KernelEventDraft, KernelWriteTx } from '../kernel-parts.ts';
 import { KERNEL_MIGRATIONS } from '../schema/kernel-migrations.ts';
@@ -77,6 +78,7 @@ async function setupTest() {
         outside: null,
         kernelImpact: null,
         storesResult: true,
+        broughtBy: null,
       },
     ],
     [
@@ -89,6 +91,7 @@ async function setupTest() {
         outside: null,
         kernelImpact: null,
         storesResult: true,
+        broughtBy: null,
       },
     ],
   ]);
@@ -126,7 +129,12 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
-      operations,
+      operations: createInstalledOperations({
+        fixed: operations,
+        bringers: [],
+        taken: new Set(),
+        owners: new Map(),
+      }),
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
       signal: stopping.signal,
       grants: createCauseGrants(),

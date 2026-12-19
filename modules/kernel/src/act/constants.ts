@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
+const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
 
 export const ACTION_STARTED = 'kernel.action-started';
 export const ACTION_RULED = 'kernel.action-ruled';
@@ -13,6 +14,9 @@ export const ACTION_STARTED_CLEAR = z.object({
   operation: z.string(),
   actorID: z.string(),
   cause: z.array(subjectRef),
+
+  // The action keeps its work's limits, so an approval given later is judged under them again.
+  onlyUses: z.array(useLimit).optional(),
   inputDigest: z.string(),
   askedAtMs: z.int(),
   journal: z.object({ toolUseID: z.string(), operation: z.string(), count: z.int() }).nullable(),

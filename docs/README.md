@@ -11,8 +11,10 @@
 
 ## Decisions
 
-Each record holds a choice the user agreed, with its reason. A record written before the rebuild
-links the architecture docs of that time at the last commit that held them.
+Each record holds a choice the user agreed, with its reason. Open the record whose title matches the
+choice you want to look up, and follow its links for the related choices. A record written before
+the rebuild links the architecture docs of that time at the last commit that held them. The
+architecture docs above describe what is built now.
 
 - [0001: nixie owns durable task execution](decisions/0001-durable-layer.md)
 - [0002: The assistant keeps working while a question waits](decisions/0002-approvals.md)
@@ -22,7 +24,7 @@ links the architecture docs of that time at the last commit that held them.
 - [0006: nixie's own client handles conversation and approvals](decisions/0006-own-client.md)
 - [0007: Forget a memory item by destroying its keys](decisions/0007-crypto-shredding.md)
 - [0008: You set the rules for memory writes](decisions/0008-memory-write-review.md)
-- [0009: The assistant calls external MCP tools through nixie's proxy](decisions/0009-mcp-proxy.md)
+- [0009: Each connected MCP server is a feature, and its tools are nixie's actions](decisions/0009-mcp-proxy.md)
 - [0010: Deployments use their own OAuth clients for connectors](decisions/0010-oauth-clients.md)
 - [0011: SQLite for application state on one host](decisions/0011-sqlite-on-one-host.md)
 - [0012: Per-task limits in nixie; caps outside nixie cover overall spending](decisions/0012-spending-stop.md)

@@ -1,6 +1,8 @@
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ChoiceSpec, Ruling } from '../types.ts';
+import type { ActionID, ChoiceSpec, Impact, Ruling } from '../types.ts';
 import { drawDescription } from './draw-description.ts';
 import type { ActDeps } from './types.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
@@ -11,6 +13,7 @@ export interface RulingOutcome {
   readonly installed: InstalledOperation;
   readonly value: unknown;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
+  readonly impact: Pick<Impact, 'uses' | 'replacesOlder'>;
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
@@ -62,6 +65,12 @@ async function writeQuestion(
   outcome: RulingOutcome,
   ruling: Extract<Ruling, { kind: 'ask' }>,
 ): Promise<SettledResult> {
+  const uses = outcome.impact.uses ?? [];
+
+  if (outcome.impact.replacesOlder === true && uses.length > 0) {
+    await withdrawReplaced(deps, ktx, outcome.actionID, uses);
+  }
+
   const drawn = await drawDescription(deps, ktx.tx, outcome.installed, outcome.value);
 
   const question = await deps.parts().questions.raise(ktx, {
@@ -70,6 +79,7 @@ async function writeQuestion(
     choices: pickAskChoices(drawn.description),
     description: drawn.description,
     expiry: { operationAtMs: drawn.expiresAtMs, policyAtMs: ruling.expiresAtMs ?? null },
+    uses,
   });
 
   // What the card shows came from what its drawing read, so those subjects are its sources.
@@ -86,6 +96,25 @@ async function writeQuestion(
     stored: { kind: 'whole' },
     sources: drawn.reads,
   });
+}
+
+// A newer proposal closes the older card of the same actor, in work of the same cause, about any
+// subject it uses.
+async function withdrawReplaced(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  actionID: ActionID,
+  uses: readonly SubjectRef[],
+): Promise<void> {
+  const view = await deps.parts().actions.readAction(ktx, actionID);
+
+  invariant(view !== null, 'an action asks only after its start is written');
+
+  for (const subject of uses) {
+    await deps
+      .parts()
+      .questions.withdrawUsing(ktx, subject, { actorID: view.actor.id, cause: view.cause });
+  }
 }
 
 // A description that failed to draw offers only the choice that changes nothing.

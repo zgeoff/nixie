@@ -102,6 +102,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
       installed,
       actor: request.actor,
       cause: request.cause,
+      onlyUses: request.onlyUses,
       presence: request.presence,
       value: input.value,
       inputDigest,
@@ -122,7 +123,10 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
   }
 
   if (judged.ruling.kind !== 'allow') {
-    return writeActionOrStop(deps, { ...action, before: { ...judged, prepared: null } });
+    return writeActionOrStop(deps, {
+      ...action,
+      before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared: null },
+    });
   }
 
   const prepared = await runPrepare(deps, {
@@ -140,7 +144,7 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
 
   const result = await writeActionOrStop(deps, {
     ...action,
-    before: { kind: 'ruled', ruling: judged.ruling, prepared },
+    before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
   });
 
   return readOutcomeOnce(deps, result, request.waitForOutcomeMs, signal);

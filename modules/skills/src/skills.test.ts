@@ -17,6 +17,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [skilling.feature],
+    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -53,6 +54,19 @@ async function setupTest() {
       'skills.edit',
       'skills.retire',
     ]),
+
+    // The assistant at work in one conversation.
+    assistantIn: (threadID: string) =>
+      testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['skills.write'], {
+        cause: [{ type: 'agent.thread', id: threadID }],
+      }),
+    readQuestionStates: async () => {
+      const read = await testHost.capability().act('kernel.questions', {});
+
+      invariant(read.kind === 'done', 'the questions were not read');
+
+      return read.value.map((question) => question.state.kind);
+    },
     restart: async () => {
       const fresh = skills(options);
 
@@ -719,6 +733,62 @@ test("it holds the assistant's skill for the owner, and lists nothing until the 
     },
   });
 });
+
+test('it withdraws the older card when the assistant proposes the same skill again in the same conversation', async () => {
+  const ctx = await setupTest();
+
+  const assistant = ctx.assistantIn('morning');
+
+  for (const step of ['Turn it.', 'Turn it twice.']) {
+    await assistant.act('skills.write', {
+      name: 'held-compost',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: `---\nname: held-compost\ndescription: Turns the heap.\n---\n${step}\n`,
+        },
+      ],
+    });
+  }
+
+  const states = await ctx.readQuestionStates();
+
+  expect(states).toStrictEqual(['withdrawn', 'open']);
+});
+
+test.each([
+  ['in another conversation', 'evening', 'held-compost'],
+  ['for another skill', 'morning', 'held-mulch'],
+])(
+  'it keeps the older card when the assistant proposes a skill %s',
+  async (_case, threadID, name) => {
+    const ctx = await setupTest();
+
+    await ctx.assistantIn('morning').act('skills.write', {
+      name: 'held-compost',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+        },
+      ],
+    });
+
+    await ctx.assistantIn(threadID).act('skills.write', {
+      name,
+      files: [
+        {
+          path: 'SKILL.md',
+          text: `---\nname: ${name}\ndescription: Turns the heap.\n---\nTurn it.\n`,
+        },
+      ],
+    });
+
+    const states = await ctx.readQuestionStates();
+
+    expect(states).toStrictEqual(['open', 'open']);
+  },
+);
 
 test.each([
   ['approves', 'approve', 'skill'],

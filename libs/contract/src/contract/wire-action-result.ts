@@ -16,6 +16,7 @@ const rulingReasonSchema = z.object({
 const withdrawnBySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
   z.object({ kind: z.literal('forget'), subject: subjectRef }),
+  z.object({ kind: z.literal('changed'), subject: subjectRef }),
 ]);
 
 const outcomeSchema = z.discriminatedUnion('kind', [

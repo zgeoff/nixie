@@ -78,6 +78,7 @@ test('it collects every operation with the feature that owns it, and each subjec
           outside: null,
           kernelImpact: null,
           storesResult: true,
+          broughtBy: null,
         },
       ],
       [
@@ -90,6 +91,7 @@ test('it collects every operation with the feature that owns it, and each subjec
           outside: null,
           kernelImpact: null,
           storesResult: true,
+          broughtBy: null,
         },
       ],
     ]),

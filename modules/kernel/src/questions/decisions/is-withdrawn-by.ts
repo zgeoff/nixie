@@ -13,6 +13,11 @@ export interface WithdrawalCandidate {
 // A stop or a forget of a subject in the cause takes a question, except one about an unknown send,
 // which may have happened. A forget also takes questions it names, or whose input or event it erased.
 export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): boolean {
+  // A change names its questions by what their actions use, so it takes none by cause.
+  if (by.kind === 'changed') {
+    return false;
+  }
+
   if (by.kind === 'stop') {
     return candidate.reason !== 'unknown-send' && hasSubject(candidate.cause, by.cause);
   }

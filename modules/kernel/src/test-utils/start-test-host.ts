@@ -11,6 +11,7 @@ import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost } from '../host/start-host.ts';
+import type { LeftOut } from '../kernel-parts.ts';
 import type {
   Actor,
   AnyFeature,
@@ -86,6 +87,9 @@ export interface TestHost<Ops extends OperationMap> {
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
   // feature instances to start from nothing held in memory.
   readonly restart: (features?: readonly AnyFeature[]) => Promise<TestHost<Ops>>;
+
+  // What the bringers bring now that nixie can't take, each with the reason.
+  readonly listLeftOut: () => readonly LeftOut[];
 
   // The payloads of an action's started and settled records, as the log keeps them.
   readonly readActionPayloads: (actionID: string) => Promise<ActionPayloads>;
@@ -227,6 +231,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
       store.withReadTransaction((tx) =>
         work(buildFeatureReadTx(tx, buildPortScope(feature.name, deps))),
       ),
+    listLeftOut: () => opened.context.operations.listLeftOut(),
     readActionPayloads: (actionID) =>
       opened.context.read(async (ktx) => {
         const row = await ktx.db

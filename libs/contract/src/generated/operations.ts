@@ -596,6 +596,13 @@ export interface Operations {
                         readonly type: string;
                         readonly id: string;
                       };
+                    }
+                  | {
+                      readonly kind: 'changed';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
                     };
               }
             | {
@@ -752,6 +759,13 @@ export interface Operations {
                         readonly type: string;
                         readonly id: string;
                       };
+                    }
+                  | {
+                      readonly kind: 'changed';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
                     };
               }
             | {
@@ -886,6 +900,13 @@ export interface Operations {
                         readonly type: string;
                         readonly id: string;
                       };
+                    }
+                  | {
+                      readonly kind: 'changed';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
                     };
                 readonly atMs: number;
               }
@@ -961,6 +982,13 @@ export interface Operations {
                     }
                   | {
                       readonly kind: 'forget';
+                      readonly subject: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                    }
+                  | {
+                      readonly kind: 'changed';
                       readonly subject: {
                         readonly type: string;
                         readonly id: string;
@@ -1186,6 +1214,13 @@ export interface Operations {
                 }
               | {
                   readonly kind: 'forget';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'changed';
                   readonly subject: {
                     readonly type: string;
                     readonly id: string;

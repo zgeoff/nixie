@@ -225,6 +225,7 @@ export function createFakeActions(store: Store): FakeActions {
           operation: row.operation,
           actor: actorSchema.parse(JSON.parse(row.actor_json)),
           cause: causeSchema.parse(JSON.parse(row.cause_json)),
+          onlyUses: [],
           askedAtMs: row.asked_at_ms,
           startedSeq: 0,
           input:
