@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -54,7 +54,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
     form.actorID === '' ? ([...actors.labels.keys()][0] ?? actors.youID) : form.actorID;
 
   const test = useMutation({
-    mutationFn: (tested: TestRun) => runAct(nixie, 'rules.test', tested.input),
+    mutationFn: (tested: TestRun) => runRead(nixie, 'rules.test', tested.input),
   });
 
   // A result counts only for the draft and the action it tested, so an edit since hides it.

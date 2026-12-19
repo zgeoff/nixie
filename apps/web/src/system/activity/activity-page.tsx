@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
-import { runAct } from '../act/run-act.ts';
+import { runRead } from '../act/run-read.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -40,7 +40,7 @@ export function ActivityPage(): ReactNode {
 
   const activity = useInfiniteQuery({
     queryKey: [...buildActKey('kernel.activity'), 'pages'],
-    queryFn: (context) => runAct(nixie, 'kernel.activity', buildPageInput(context.pageParam)),
+    queryFn: (context) => runRead(nixie, 'kernel.activity', buildPageInput(context.pageParam)),
     initialPageParam: firstPage,
     getNextPageParam: (last) => (last.hasMore ? (last.nextBeforeSeq ?? undefined) : undefined),
   });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSendOutcome } from './pick-send-outcome.ts';
@@ -61,7 +61,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     update(entry.clientMessageID, { status: 'sending' });
 
     try {
-      const sent = await runAct(nixie, 'conversation.post', {
+      const sent = await runRead(nixie, 'conversation.post', {
         text: entry.text,
         key: entry.clientMessageID,
       });

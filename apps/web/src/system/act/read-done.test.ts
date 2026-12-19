@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
-import type { OperationName, ResultOf } from '@heynixie/contract';
+import type { OperationName, OutputOf, ResultOf } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from './action-failure-error.ts';
-import { pickActionEnding, readDone } from './read-done.ts';
+import { pickActDone, pickActionEnding, readDone } from './read-done.ts';
+import type { ActionEnding } from './read-done.ts';
+import { SendEndingError } from './send-ending-error.ts';
 
 test.each<[string, ResultOf<'kernel.actors'>]>([
   [
@@ -63,12 +65,68 @@ test('#readDone throws the result of an action that did not run', () => {
   ).toThrow(ActionFailureError);
 });
 
-test.each([
+test.each<[string, ResultOf<'kernel.actors'>, ActionEnding<OutputOf<'kernel.actors'>>]>([
+  ['sending', { kind: 'sending', actionID: 'a-1', sendID: 's-1' }, { kind: 'sending' }],
+  [
+    'sent and done',
+    {
+      kind: 'sent',
+      actionID: 'a-1',
+      outcome: { kind: 'done', sent: { id: 'msg-1' }, confirmedBy: null },
+    },
+    { kind: 'sent' },
+  ],
+  [
+    'sent and failed',
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'failed', reason: 'the service said no' } },
+    {
+      kind: 'unfinished',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'failed', reason: 'the service said no' },
+      },
+    },
+  ],
+  [
+    'sent and unknown',
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'unknown', attempts: 3 } },
+    {
+      kind: 'unfinished',
+      result: { kind: 'sent', actionID: 'a-1', outcome: { kind: 'unknown', attempts: 3 } },
+    },
+  ],
+  [
+    'sent and abandoned',
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'abandoned', by: 'stop' } },
+    {
+      kind: 'unfinished',
+      result: { kind: 'sent', actionID: 'a-1', outcome: { kind: 'abandoned', by: 'stop' } },
+    },
+  ],
+])('#pickActionEnding reads a send that ended %s', (_kind, result, expected) => {
+  expect(pickActionEnding<'kernel.actors'>(result)).toStrictEqual(expected);
+});
+
+test.each<['sending' | 'sent', ResultOf<'kernel.actors'>]>([
   ['sending', { kind: 'sending', actionID: 'a-1', sendID: 's-1' }],
   [
     'sent',
-    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'failed', reason: 'the service said no' } },
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'done', sent: null, confirmedBy: null } },
   ],
-] as const)('#pickActionEnding reads an action that ended %s as unfinished', (_kind, result) => {
-  expect(pickActionEnding<'kernel.actors'>(result)).toStrictEqual({ kind: 'unfinished', result });
+])('#pickActDone answers a send that ended %s as taken, with no value', (kind, result) => {
+  expect(pickActDone('kernel.actors', result)).toStrictEqual({ kind });
+});
+
+test.each<[string, ResultOf<'kernel.actors'>]>([
+  ['sending', { kind: 'sending', actionID: 'a-1', sendID: 's-1' }],
+  [
+    'sent',
+    { kind: 'sent', actionID: 'a-1', outcome: { kind: 'done', sent: null, confirmedBy: null } },
+  ],
+])('#readDone throws the ending of a read that ended %s, which has no value', (kind, result) => {
+  expect(() => readDone('kernel.actors', result)).toThrowWithMessage(
+    SendEndingError,
+    `kernel.actors ended ${kind}`,
+  );
 });

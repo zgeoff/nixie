@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -46,7 +46,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
 
   const save = useMutation({
     mutationFn: (change: RuleChange) =>
-      runAct(nixie, 'rules.change', {
+      runRead(nixie, 'rules.change', {
         kind: 'edit',
         rule: props.rule.rule,
         base: change.base,

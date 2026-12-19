@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildActKey, buildActQuery } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -180,7 +180,7 @@ function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
 
   const forget = useMutation({
     mutationFn: (version: number) =>
-      runAct(nixie, 'notebook.forget', { noteID: props.note.noteID, version }),
+      runRead(nixie, 'notebook.forget', { noteID: props.note.noteID, version }),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.list') });
       void queryClient.invalidateQueries({ queryKey: buildActKey('notebook.find') });

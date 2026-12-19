@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { buildActQuery } from '../../system/act/build-act-query.ts';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { liveFallbackMs } from '../../system/live/create-live-feed.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
@@ -100,7 +100,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
     const catchUpMessages = async (): Promise<void> => {
       const read = await readMessagesSince(shown.current.newest, pageSize, (input) =>
-        runAct(nixie, 'conversation.read', input),
+        runRead(nixie, 'conversation.read', input),
       );
 
       apply({ kind: 'read', messages: read, youID });
@@ -121,7 +121,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
             ? ({ forgotten: true, newest: true, limit: pageSize } as const)
             : ({ forgotten: true, beforeMessageID: before, limit: pageSize } as const);
 
-        const read = await runAct(nixie, 'conversation.read', input);
+        const read = await runRead(nixie, 'conversation.read', input);
 
         apply({ kind: 'forgotten', messageIDs: read.map((message) => message.messageID) });
 
@@ -198,7 +198,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     setEarlier((current) => ({ ...current, isLoading: true, isFailed: false }));
 
     try {
-      const read = await runAct(nixie, 'conversation.read', {
+      const read = await runRead(nixie, 'conversation.read', {
         beforeMessageID: oldest,
         limit: pageSize,
       });

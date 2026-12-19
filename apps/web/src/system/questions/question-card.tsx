@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildActKey } from '../act/build-act-query.ts';
-import { runAct } from '../act/run-act.ts';
+import { runRead } from '../act/run-read.ts';
 import { formatAsker } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
@@ -118,7 +118,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     mutationFn: (choice: string) =>
-      runAct(nixie, 'kernel.answer', {
+      runRead(nixie, 'kernel.answer', {
         questionID: question.id,
         choice,
         seenDescriptionVersion: version,

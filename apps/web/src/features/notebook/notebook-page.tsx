@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { runAct } from '../../system/act/run-act.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -121,10 +121,10 @@ function readNotes(
 
   return match(read)
     .with({ operation: 'notebook.list' }, (list) =>
-      runAct(nixie, 'notebook.list', { ...list.input, ...page }),
+      runRead(nixie, 'notebook.list', { ...list.input, ...page }),
     )
     .with({ operation: 'notebook.find' }, (find) =>
-      runAct(nixie, 'notebook.find', { ...find.input, ...page }),
+      runRead(nixie, 'notebook.find', { ...find.input, ...page }),
     )
     .exhaustive();
 }

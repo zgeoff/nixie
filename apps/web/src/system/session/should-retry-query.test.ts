@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import { ActionFailureError } from '../act/action-failure-error.ts';
+import { SendEndingError } from '../act/send-ending-error.ts';
 import { shouldRetryQuery } from './should-retry-query.ts';
 
 test.each([
@@ -34,6 +35,8 @@ test.each([
       refusal: { code: 'missing' },
     }),
   ],
+  ['sending', new SendEndingError('garden.list', 'sending')],
+  ['sent', new SendEndingError('garden.list', 'sent')],
 ])('it never retries a read that nixie answered %s', (_kind, error) => {
   expect(shouldRetryQuery(0, error)).toBe(false);
 });
