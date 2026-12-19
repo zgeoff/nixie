@@ -62,7 +62,7 @@ function renderType(schema: unknown): string {
   const branches: unknown = schema['anyOf'] ?? schema['oneOf'];
 
   if (Array.isArray(branches)) {
-    return branches.map((branch) => renderType(branch)).join(' | ');
+    return branches.map((branch) => renderBranch(branch)).join(' | ');
   }
 
   if (schema['type'] === 'array') {
@@ -72,6 +72,13 @@ function renderType(schema: unknown): string {
   return isRecord(schema['properties'])
     ? renderFields(schema['properties'], schema['required'])
     : String(schema['type'] ?? 'unknown');
+}
+
+// A branch can say what choosing it means, such as when a trigger fires.
+function renderBranch(branch: unknown): string {
+  const said = isRecord(branch) ? branch['description'] : undefined;
+
+  return typeof said === 'string' ? `${renderType(branch)} /* ${said} */` : renderType(branch);
 }
 
 function renderFields(fields: Readonly<Record<string, unknown>>, required: unknown): string {

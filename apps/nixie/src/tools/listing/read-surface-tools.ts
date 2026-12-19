@@ -1,6 +1,7 @@
 import type { OfferedTool, ToolSpec } from '@heynixie/agent';
 import type { Listing, UntypedCapability } from '@heynixie/kernel';
 import { buildToolSchema } from '../schema/build-tool-schema.ts';
+import { fillTriggerFields } from '../schema/fill-trigger-fields.ts';
 import type { ToolSurfaceOptions } from '../types.ts';
 
 // A tool as the model has it, and the operation behind it.
@@ -19,13 +20,15 @@ export async function readSurfaceTools(
   capability: Pick<UntypedCapability, 'list' | 'onlyUses'>,
 ): Promise<readonly SurfaceTool[]> {
   const zone = options.zone();
+  const triggers = options.triggers?.() ?? [];
   const listings = capability.list();
 
   const names = new Set(listings.map((listing) => listing.toolName));
 
   const tools: SurfaceTool[] = [];
 
-  for (const listing of listings) {
+  for (const listed of listings) {
+    const listing = { ...listed, input: fillTriggerFields(listed.input, triggers) };
     const isDeferred = options.loaded?.includes(listing.operation) === false;
     const offer = options.offers?.[listing.operation];
 

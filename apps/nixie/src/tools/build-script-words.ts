@@ -1,22 +1,26 @@
 import type { ScriptWords } from '@heynixie/scripts';
+import { isRecord } from '@zgeoff/std';
 import { buildToolSchema } from './schema/build-tool-schema.ts';
+import { fillTriggerFields } from './schema/fill-trigger-fields.ts';
 import { renderZonedTime } from './time/render-zoned-time.ts';
 import { buildReplacedValue } from './translate/build-replaced-value.ts';
 import type { Replacement } from './translate/build-replaced-value.ts';
 import { collectMeaningSlots } from './translate/collect-meaning-slots.ts';
 import { resolveToolInput } from './translate/resolve-tool-input.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
-import type { ToolSurfaceOptions } from './types.ts';
+import type { SchemaNode, ToolSurfaceOptions } from './types.ts';
 
 // The regular tools' own translation of short IDs and times, for scripts.
 export function buildScriptWords(
-  surface: Pick<ToolSurfaceOptions, 'shortIDs' | 'zone'>,
+  surface: Pick<ToolSurfaceOptions, 'shortIDs' | 'zone' | 'triggers'>,
 ): ScriptWords {
   const shortIDs = surface.shortIDs;
+  const fill = (schema: SchemaNode) => fillTriggerFields(schema, surface.triggers?.() ?? []);
+  const fillAny = (schema: unknown) => (isRecord(schema) ? fill(schema) : schema);
 
   return {
     zone: surface.zone,
-    resolveInput: (schema, input, zone) => resolveToolInput(schema, input, shortIDs, zone),
+    resolveInput: (schema, input, zone) => resolveToolInput(fillAny(schema), input, shortIDs, zone),
     resolveOutput: async (schema, value, zone) => {
       const translated = await resolveToolOutput(schema, value, shortIDs, zone);
 
@@ -44,6 +48,6 @@ export function buildScriptWords(
 
       return buildReplacedValue(translated, replacements);
     },
-    buildSchema: buildToolSchema,
+    buildSchema: (schema, zone) => buildToolSchema(fill(schema), zone),
   };
 }

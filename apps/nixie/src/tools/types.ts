@@ -1,6 +1,7 @@
 import type { InstructionGate, OfferTools } from '@heynixie/agent';
 import type { ThreadFiles } from '@heynixie/files';
 import type { ShortIDs } from '@heynixie/kernel';
+import type { TriggerListing } from '@heynixie/threads';
 
 export interface ToolSurfaceOptions {
   readonly gate: InstructionGate | null;
@@ -19,6 +20,9 @@ export interface ToolSurfaceOptions {
   // The files a thread may open, for an operation that takes or returns one. Left out, the model
   // gets their bare IDs.
   readonly files?: Pick<ThreadFiles, 'readInfo'>;
+
+  // What this surface's callers may wait for now. Left out, a trigger field shows only its shape.
+  readonly triggers?: () => readonly TriggerListing[];
 
   // The marks of the items a result delivers, such as a skill a read returned, from the result's
   // value with full IDs. null for a distribution with nothing to mark.
