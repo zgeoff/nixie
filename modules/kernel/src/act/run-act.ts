@@ -77,13 +77,17 @@ export async function runAct(deps: ActDeps, request: ActRequest): Promise<Action
     signal,
   };
 
-  const checked = await deps.context.read((ktx) =>
-    runCheck(deps, ktx.tx, {
-      installed,
-      origin: { actor: request.actor, cause: request.cause },
-      value: input.value,
-    }),
-  );
+  // Most operations declare no check, so skip the read that would only learn that.
+  const checked =
+    installed.operation.check === undefined
+      ? null
+      : await deps.context.read((ktx) =>
+          runCheck(deps, ktx.tx, {
+            installed,
+            origin: { actor: request.actor, cause: request.cause },
+            value: input.value,
+          }),
+        );
 
   if (checked?.kind === 'invalid') {
     return checked;
