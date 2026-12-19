@@ -43,7 +43,11 @@ export function makeNoticeOutbox(options: NoticeOutboxOptions): Outbox {
       return { kind: 'wait', reason: `no inbox owns the thread ${threadID}` };
     }
 
-    const picked = pickLateNoticeText(notice.operation, notice.result.kind, options.ownerName);
+    const picked = pickLateNoticeText(
+      notice.operation,
+      { kind: notice.result.kind, hasSend: notice.hasSend },
+      options.ownerName,
+    );
 
     if (picked.kind === 'wait') {
       return picked;

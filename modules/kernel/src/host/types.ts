@@ -367,6 +367,10 @@ export interface LateNotice {
   readonly operation: string;
   readonly cause: readonly SubjectRef[];
   readonly result: ActionResult;
+
+  // Whether the action sent, so a done result is the answer its send recorded, and not only the
+  // end of a call that waited for the owner.
+  readonly hasSend: boolean;
 }
 
 export type OutboxReceipt =

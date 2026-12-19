@@ -134,7 +134,19 @@ async function readLateNotice(
 
   const result = await parts().actions.readResult(ktx, actionID);
 
-  return { actionID, operation: action.operation, cause: action.cause, result };
+  const send = await ktx.db
+    .selectFrom('kernel_sends')
+    .select('send_id')
+    .where('action_id', '=', actionID)
+    .executeTakeFirst();
+
+  return {
+    actionID,
+    operation: action.operation,
+    cause: action.cause,
+    result,
+    hasSend: send !== undefined,
+  };
 }
 
 // A receiver that throws is rolled back to its savepoint and tried again later, like a wait, so one
