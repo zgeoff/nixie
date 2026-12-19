@@ -30,6 +30,8 @@ export { done } from './authoring/done.ts';
 export type { KernelSubjectType } from './schema/kernel-tables.ts';
 export { field, type FileRule, type SubjectID, type SubjectType } from './authoring/field.ts';
 export { invalid } from './authoring/invalid.ts';
+export type { UseLimit } from './authoring/is-use-allowed.ts';
+export { toBroughtReach, type BroughtReach } from './authoring/to-brought-reach.ts';
 export { refuse } from './authoring/refuse.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
 export { systemActor } from './authoring/system-actor.ts';

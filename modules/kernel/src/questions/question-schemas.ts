@@ -23,6 +23,7 @@ const takesEdits = z.boolean().exactOptional();
 export const QUESTION_SCHEMAS = {
   actionID: z.custom<ActionID>(isNonEmptyString),
   questionID: z.custom<QuestionID>(isNonEmptyString),
+  uses: z.array(subjectRef),
   sendID,
 
   // The part of a reason that holds only IDs, versions and counts, kept in the clear so it outlives
@@ -42,6 +43,7 @@ export const QUESTION_SCHEMAS = {
   withdrawnBy: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('stop'), cause: subjectRef }),
     z.object({ kind: z.literal('forget'), subject: subjectRef }),
+    z.object({ kind: z.literal('changed'), subject: subjectRef }),
   ]),
   raisedClear: z.object({
     actionID: z.string(),
@@ -52,6 +54,7 @@ export const QUESTION_SCHEMAS = {
     expiresAtMs: z.number().nullable(),
     expirySource: z.enum(['operation', 'policy']).nullable(),
     descriptionVersion: z.string().nullable(),
+    uses: z.array(subjectRef).exactOptional(),
   }),
   raisedPayload: z.object({
     descriptionJSON: z.string().exactOptional(),

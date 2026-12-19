@@ -60,6 +60,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
       installed,
       actor: view.actor,
       cause: view.cause,
+      onlyUses: view.onlyUses,
       presence: request.answerer.presence,
       value: input.value,
       inputDigest,
@@ -268,6 +269,7 @@ async function writeApproved(
     installed: approved.installed,
     actor: view.actor,
     cause: view.cause,
+    onlyUses: view.onlyUses,
     presence: request.answerer.presence,
     value: approved.value,
     inputDigest: approved.inputDigest,
@@ -304,6 +306,7 @@ async function writeApproved(
       installed: approved.installed,
       value: approved.value,
       ruling: judged.ruling,
+      impact: judged.impact,
     });
   }
 

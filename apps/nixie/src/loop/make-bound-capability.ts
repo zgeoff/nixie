@@ -23,6 +23,9 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     get reach() {
       return bound().reach;
     },
+    get onlyUses() {
+      return bound().onlyUses;
+    },
     get journal() {
       return bound().journal;
     },
@@ -31,7 +34,7 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
-    narrowUnchecked: (reach, cause) => bound().narrowUnchecked(reach, cause),
+    narrowUnchecked: (reach, cause, onlyUses) => bound().narrowUnchecked(reach, cause, onlyUses),
     follow: (afterSeq, signal) => bound().follow(afterSeq, signal),
   };
 }

@@ -18,6 +18,7 @@ import type {
   WriteTransaction,
 } from '../../core-tier/types.ts';
 import { wiredKey } from '../../feature-kit/wired-key.ts';
+import { createInstalledOperations } from '../../host/create-installed-operations.ts';
 import { mintShortID } from '../../host/mint-short-id.ts';
 import type {
   KernelContext,
@@ -233,7 +234,12 @@ function startKernel(
         reason: { text: 'the questions tests ask no policy', credits: [] },
       }),
     policyTimeoutMs: 1000,
-    operations: new Map(),
+    operations: createInstalledOperations({
+      fixed: new Map(),
+      bringers: [],
+      taken: new Set(),
+      owners: new Map(),
+    }),
     outbox: { get: () => outbox },
     signal: new AbortController().signal,
     grants: createCauseGrants(),

@@ -18,7 +18,7 @@ import type {
 } from '../types.ts';
 import { bindKits } from './bind-kits.ts';
 import { pickCoreSubjectsIssue } from './collect-cause-types.ts';
-import { collectFeatures } from './collect-features.ts';
+import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
 import { createHost } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
@@ -153,6 +153,14 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     policyTimeoutMs: plan.policyTimeoutMs,
     outbox: plan.outbox,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
+
+    // A conversion reaches nothing outside, so it takes no brought feature, which could send.
+    bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),
+    taken: new Set([
+      ...plan.features.map((feature) => feature.name),
+      ...RESERVED_NAMES,
+      ...plan.coreSubjects.map((core) => core.namespace),
+    ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
     wired,

@@ -1,4 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
+import { toBroughtReach } from '../authoring/to-brought-reach.ts';
 import type { ReadTransaction, Store } from '../core-tier/types.ts';
 import type {
   Actor,
@@ -114,6 +115,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         actor,
         reach,
         cause: cause?.cause ?? [],
+        onlyUses: [],
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
       },
@@ -180,15 +182,26 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
           return erased ? null : subject;
         }),
     },
-    effects: () => new Map([...context.operations].map(([name, entry]) => [name, entry.effects])),
+    effects: () => new Map(context.operations.values().map((entry) => [entry.name, entry.effects])),
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
+
+    // Every operation there from the start, and whatever each feature brings.
     capabilityAllExcept: (actor, exclude, options) => {
       const excluded = new Set<string>(exclude);
+
+      const reach = [
+        ...context.operations
+          .values()
+          .flatMap((entry) => (entry.broughtBy === null ? [entry.name] : [])),
+        ...plan.features
+          .map((feature) => toBroughtReach(feature.name))
+          .filter((name) => context.operations.findBringer(name) !== null),
+      ];
 
       return typeCapability(
         grant(
           actor,
-          [...context.operations.keys()].filter((name) => !excluded.has(name)),
+          reach.filter((name) => !excluded.has(name)),
           options,
         ),
       );

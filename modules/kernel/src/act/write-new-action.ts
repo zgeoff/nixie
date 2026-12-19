@@ -1,7 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import type { EventEnvelope, JsonValue } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
-import type { ActionID, ActionResult, Ruling } from '../types.ts';
+import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED } from './constants.ts';
@@ -25,7 +25,12 @@ export interface NewAction {
   readonly signal: AbortSignal;
   readonly routine: boolean;
   readonly before:
-    | { readonly kind: 'ruled'; readonly ruling: Ruling; readonly prepared: Prepared | null }
+    | {
+        readonly kind: 'ruled';
+        readonly ruling: Ruling;
+        readonly impact: Impact;
+        readonly prepared: Prepared | null;
+      }
     | Exclude<Checked, { kind: 'invalid' }>;
 }
 
@@ -76,6 +81,14 @@ function writeStarted(
       operation: action.installed.name,
       actorID: action.request.actor.id,
       cause: action.request.cause.map((ref) => ({ type: ref.type, id: ref.id })),
+      ...(action.request.onlyUses.length === 0
+        ? {}
+        : {
+            onlyUses: action.request.onlyUses.map((limit) => ({
+              type: limit.type,
+              in: [...limit.in],
+            })),
+          }),
       inputDigest: action.inputDigest,
       askedAtMs: action.askedAtMs,
       journal:
@@ -138,6 +151,7 @@ async function writeAfterStart(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, before.ruling),
+      impact: before.impact,
     });
   }
 
@@ -188,6 +202,7 @@ async function writeAtCommit(
     installed: action.installed,
     actor: action.request.actor,
     cause: action.request.cause,
+    onlyUses: action.request.onlyUses,
     presence: action.request.presence,
     value: action.value,
     inputDigest: action.inputDigest,
@@ -224,6 +239,7 @@ async function writeAtCommit(
       installed: action.installed,
       value: action.value,
       ruling: pickOutsideRuling(action.installed, judged.ruling),
+      impact: judged.impact,
     });
   }
 

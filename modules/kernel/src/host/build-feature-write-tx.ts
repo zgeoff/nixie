@@ -65,6 +65,11 @@ export function buildFeatureWriteTx(
 
       return scope.forget(tx, subject);
     },
+    withdrawQuestions: (subject) => {
+      refuseForeign(scope.feature, 'subject type', subject.type);
+
+      return scope.withdrawQuestions(tx, subject);
+    },
   };
 }
 

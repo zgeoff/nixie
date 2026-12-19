@@ -29,6 +29,7 @@ import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readOpenQuestionCount } from './read-open-question-count.ts';
 import type { QuestionRow } from './types.ts';
+import { withdrawUsing } from './withdraw-using.ts';
 
 export function createQuestions(context: KernelContext, parts: KernelParts): Questions {
   return {
@@ -60,6 +61,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     },
     answer: (answerer, answer) => answerQuestion({ context, parts }, answerer, answer),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
+    withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
     readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
     expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
@@ -96,6 +98,9 @@ async function raiseQuestion(
       expiresAtMs: expiry?.atMs ?? null,
       expirySource: expiry?.source ?? null,
       descriptionVersion: description.kind === 'drawn' ? description.version : null,
+      ...(draft.uses === undefined || draft.uses.length === 0
+        ? {}
+        : { uses: draft.uses.map((used) => ({ type: used.type, id: used.id })) }),
     },
     payload: {
       ...(description.kind === 'drawn'

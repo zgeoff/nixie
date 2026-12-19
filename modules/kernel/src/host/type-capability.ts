@@ -1,9 +1,8 @@
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { Capability, OperationMap, UntypedCapability } from '../types.ts';
 
 export interface TypedShape extends UntypedCapability {
   readonly act: UntypedCapability['actUnchecked'];
-  readonly narrow: (reach: readonly string[], cause: readonly SubjectRef[]) => UntypedCapability;
+  readonly narrow: UntypedCapability['narrowUnchecked'];
 }
 
 // The checks all run in the untyped capability; this only gives it the types of the operations in
@@ -16,6 +15,7 @@ export function typeCapability(untyped: UntypedCapability): TypedShape {
   return {
     ...untyped,
     act: untyped.actUnchecked,
-    narrow: (reach, cause) => typeCapability(untyped.narrowUnchecked(reach, cause)),
+    narrow: (reach, cause, onlyUses) =>
+      typeCapability(untyped.narrowUnchecked(reach, cause, onlyUses)),
   };
 }

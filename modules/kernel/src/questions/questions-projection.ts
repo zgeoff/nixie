@@ -59,6 +59,7 @@ async function writeQuestionEvent(
           withdrawn_by_json: null,
           closed_at_ms: null,
           raised_event_id: event.eventID,
+          uses: clear.uses === undefined ? null : JSON.stringify(clear.uses),
         })
         .onConflict((conflict) => conflict.column('question_id').doNothing())
         .execute();

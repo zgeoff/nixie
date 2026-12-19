@@ -61,6 +61,21 @@ export interface Impact {
   readonly undoable: boolean;
   readonly destinations: readonly Destination[];
   readonly widensAccess: boolean;
+
+  // What this one call does, out of the operation's declared effects and those another feature
+  // declares on an operation of its own. Left out, the call does everything the operation declares.
+  readonly effects?: readonly Effect[];
+
+  // The things this one call uses, such as one connected account, which a rule can name.
+  readonly uses?: readonly SubjectRef[];
+
+  // What it costs, in the distribution's one currency, or null when no rate is known, so the rules
+  // ask. Left out, it costs nothing.
+  readonly price?: number | null;
+
+  // A newer proposal about the same thing: when this action raises a question, the open question of
+  // the same actor, in work of the same cause, about any of uses closes.
+  readonly replacesOlder?: true;
 }
 
 export type Effect = `${string}.${string}`;
@@ -238,6 +253,10 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
   readonly stopCause: (cause: OwnSubject<S>) => Promise<CauseStopped>;
+
+  // Withdraws each open question whose action uses the subject, because it changed and what the
+  // card shows no longer holds. It returns how many it withdrew.
+  readonly withdrawQuestions: (subject: OwnSubject<S>) => Promise<number>;
 }
 
 export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
@@ -472,9 +491,22 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   readonly search: readonly SearchDeclaration[];
   readonly operations: Ops;
   readonly workers: readonly Worker<S>[];
+
+  // The features it brings now, which come and go while nixie runs, or null for one that brings none.
+  readonly features: (() => readonly AnyFeature[]) | null;
+
+  // Who may use what it brings, by the caller names of the capabilities table.
+  readonly usableBy: readonly string[];
 }
 
 export type AnyFeature = Feature;
+
+// A feature that brings others says who may use them, because nobody can name them before they come.
+// The kernel asks for them each time it lists operations, so features must not throw, and must read
+// only memory the feature fills from its own events.
+export type Brings =
+  | { readonly features: () => readonly AnyFeature[]; readonly usableBy: readonly string[] }
+  | { readonly features?: undefined; readonly usableBy?: undefined };
 
 export interface FeatureParts<S extends Scope, Ops> {
   readonly operations: Ops;
@@ -499,7 +531,7 @@ export interface FeatureKit<S extends Scope> {
   readonly projection: (projection: Projection<ScopeTables<S>>) => Projection<ScopeTables<S>>;
   readonly worker: (worker: Worker<S>) => Worker<S>;
   readonly feature: <const Ops extends Readonly<Record<`${S['name']}.${string}`, AnyOperation>>>(
-    parts: FeatureParts<S, Ops>,
+    parts: FeatureParts<S, Ops> & Brings,
   ) => Feature<S, Ops>;
   readonly port: <Args extends readonly unknown[], R>(
     impl: (tx: WriteTx<S>, ...args: Args) => Promise<R | Declined<R>>,

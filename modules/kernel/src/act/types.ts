@@ -1,3 +1,4 @@
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
@@ -6,6 +7,7 @@ import type { Actor, CauseStopped, ForgetResult, JournalKey, Presence } from '..
 export interface ActRequest {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
+  readonly onlyUses: readonly UseLimit[];
   readonly operation: string;
   readonly input: unknown;
   readonly inspection: boolean;
@@ -23,6 +25,13 @@ export interface ActionsEnv {
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
   readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
+  readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
+}
+
+interface ChangeRequest {
+  readonly subject: SubjectRef;
+  readonly actorID: string;
+  readonly atMs: number;
 }
 
 interface StopRequest {

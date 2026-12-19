@@ -51,5 +51,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     readOpenQuestionCount: deps.env.readOpenQuestionCount,
     stopCause: (tx, cause) =>
       deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
+    withdrawQuestions: (tx, subject) =>
+      deps.env.withdrawQuestions(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
   };
 }

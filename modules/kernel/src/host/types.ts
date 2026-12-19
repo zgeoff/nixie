@@ -1,3 +1,4 @@
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, JsonValue, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
@@ -92,7 +93,10 @@ export type QuestionReason =
 
 export type WithdrawnBy =
   | { readonly kind: 'stop'; readonly cause: SubjectRef }
-  | { readonly kind: 'forget'; readonly subject: SubjectRef };
+  | { readonly kind: 'forget'; readonly subject: SubjectRef }
+
+  // The subject, which the action uses, changed, or a newer action that uses it asked.
+  | { readonly kind: 'changed'; readonly subject: SubjectRef };
 
 export type QuestionState<Choice extends string> =
   | { readonly kind: 'open' }
@@ -314,6 +318,9 @@ export interface UntypedCapability {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
   readonly reach: readonly string[];
+
+  // What its actions may use, beside what they may do. Narrowing only adds limits.
+  readonly onlyUses: readonly UseLimit[];
   readonly actUnchecked: (
     name: string,
     input: unknown,
@@ -329,6 +336,7 @@ export interface UntypedCapability {
   readonly narrowUnchecked: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
+    onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
   readonly journal: {
     readonly script: (toolUseID: string, script: string) => Promise<'new' | 'same' | 'changed'>;
@@ -348,6 +356,7 @@ export interface Capability<Ops extends OperationMap> extends UntypedCapability 
   readonly narrow: <Name extends keyof Ops & string>(
     reach: readonly Name[],
     cause: readonly SubjectRef[],
+    onlyUses?: readonly UseLimit[],
   ) => Capability<Pick<Ops, Name>>;
 }
 

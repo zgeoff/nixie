@@ -17,12 +17,13 @@ import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
-import type { Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import type { AnyFeature, Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildKernelReadTx, buildKernelWriteTx } from './build-kernel-write-tx.ts';
 import { buildTxScope } from './build-tx-scope.ts';
+import { createInstalledOperations } from './create-installed-operations.ts';
 import type { WiredRegistry } from './create-wired-registry.ts';
 
 export interface KernelOpening {
@@ -35,6 +36,10 @@ export interface KernelOpening {
   readonly policyTimeoutMs: number;
   readonly outbox: Deferred<Outbox>;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
+
+  // The features that bring others, and the names none of those may take.
+  readonly bringers: readonly AnyFeature[];
+  readonly taken: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wired: WiredRegistry;
@@ -53,7 +58,18 @@ export interface OpenedKernel {
 // Wires the kernel's areas to one another through a late-bound parts table, so each area takes the
 // others without an import cycle.
 export function openKernel(opening: KernelOpening): OpenedKernel {
-  const operations = new Map(opening.operations);
+  const fixed = new Map(opening.operations);
+
+  // One map for the transaction scopes and the brought features, so a brought operation has a scope
+  // from the commit that brings it.
+  const owners = new Map([...opening.owners, ['kernel', KERNEL_OWNER]]);
+
+  const operations = createInstalledOperations({
+    fixed,
+    bringers: opening.bringers,
+    taken: new Set([...opening.taken, 'kernel']),
+    owners,
+  });
 
   const wakes = createCommitWakes();
 
@@ -102,7 +118,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   };
 
   const env: ActionsEnv = {
-    owners: new Map([...opening.owners, ['kernel', KERNEL_OWNER]]),
+    owners,
     shortIDPrefixes: opening.shortIDPrefixes,
     wired: opening.wired,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
@@ -132,6 +148,20 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
           wire: opening.wired.wireWrite,
         }),
         request.cause,
+      ),
+    withdrawQuestions: (tx, request) =>
+      parts().questions.withdrawUsing(
+        buildKernelWriteTx(tx, {
+          owner: KERNEL_OWNER,
+          log,
+          ids: opening.ids,
+          actorID: request.actorID,
+          nowMs: request.atMs,
+          shortIDPrefixes: opening.shortIDPrefixes,
+          wire: opening.wired.wireWrite,
+        }),
+        request.subject,
+        null,
       ),
     readOpenQuestionCount: (tx, cause) =>
       parts().questions.readOpenCount(
@@ -173,7 +203,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
   };
 
   for (const [name, entry] of buildKernelOperations(kit)) {
-    operations.set(name, {
+    fixed.set(name, {
       name,
       feature: 'kernel',
       operation: entry.operation,
@@ -181,6 +211,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       outside: entry.outside,
       kernelImpact: entry.impact,
       storesResult: entry.storesResult !== false,
+      broughtBy: null,
     });
   }
 

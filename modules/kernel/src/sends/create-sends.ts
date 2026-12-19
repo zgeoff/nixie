@@ -3,7 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { KernelContext, KernelParts, KernelWriteTx, Sends } from '../kernel-parts.ts';
-import type { ActionID, Outcome, SendID } from '../types.ts';
+import type { ActionID, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import { hasOnlyRefusals } from './has-only-refusals.ts';
 import { readSendRow } from './steps/read-send-row.ts';
@@ -263,7 +263,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       await (hasOnlyRefusals(row)
         ? writeSendOutcome(ktx, deps, row, {
             kind: 'abandoned',
-            by: state === 'expired' || by === null ? 'ruling' : by.kind,
+            by: pickAbandonedBy(state, by),
           })
         : writeUnknownForOwner(ktx, deps, row, 'attempt-closed'));
     },
@@ -299,4 +299,13 @@ function readQueued(ktx: KernelWriteTx): Promise<SendRow[]> {
 
 function isSameSubject(left: SubjectRef, right: SubjectRef): boolean {
   return left.type === right.type && left.id === right.id;
+}
+
+// A change in what the send uses calls the send off as a stop does.
+function pickAbandonedBy(state: 'expired' | 'withdrawn', by: WithdrawnBy | null): AbandonedBy {
+  if (state === 'expired' || by === null) {
+    return 'ruling';
+  }
+
+  return by.kind === 'forget' ? 'forget' : 'stop';
 }
