@@ -16,7 +16,7 @@ export type OnceReplay =
   | { readonly kind: 'unsettled'; readonly actionID: ActionID }
   | { readonly kind: 'result'; readonly result: ActionResult };
 
-export const SECRET_RESULT_REASON = 'this ran, and nixie keeps no copy of its secret result';
+const SECRET_RESULT_REASON = 'this ran, and nixie keeps no copy of its secret result';
 
 // Reads the action under the key as it stands now. Other input under the key is diverged; a caller
 // that only looks passes a null digest, so no input is compared. A forget that erased the result

@@ -9,7 +9,7 @@ export interface OnceFlight {
   readonly ended: Promise<void>;
 }
 
-export type FlightEntry =
+type FlightEntry =
   | { readonly kind: 'free' }
   | { readonly kind: 'own'; readonly flight: OnceFlight }
   | { readonly kind: 'busy'; readonly flight: OnceFlight };

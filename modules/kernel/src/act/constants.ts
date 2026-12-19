@@ -53,12 +53,6 @@ export const ACTION_SETTLED_CLEAR = z.object({
   routine: z.literal(true).optional(),
 });
 
-export const ACTION_DESCRIBED_CLEAR = z.object({
-  // Whether the operation keeps this action's result from everyone but the actor who asked, so its
-  // words are kept from them too.
-  isPrivate: z.boolean(),
-});
-
 export const CAUSE_STOPPED_CLEAR = z.object({
   cause: subjectRef,
   stoppedAtMs: z.int(),
