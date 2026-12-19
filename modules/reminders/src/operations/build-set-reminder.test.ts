@@ -115,6 +115,7 @@ test('it lets an asked set expire at its due time and arms no timer', async () =
       operation: 'reminders.set',
       cause: [],
       result: { kind: 'expired', actionID: asked.actionID, source: 'operation' },
+      hasSend: false,
     },
   ]);
 
