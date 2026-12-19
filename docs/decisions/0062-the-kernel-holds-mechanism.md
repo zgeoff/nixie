@@ -1,6 +1,7 @@
 # 0062: The kernel holds mechanism; consent is the distribution's choice
 
 - Date: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
@@ -9,6 +10,8 @@
 The kernel runs every action through one path and holds the mechanisms of consent: rulings,
 questions, answers and capabilities. It asks the policy at every check, and it enforces only the
 ruling and the capability's reach. It holds no roles, no consent choice and no reason of its own.
+
+Here "holds" means "keeps". A hold that stops work, such as a pause, is a different thing.
 
 The distribution decides every consent question: whether a rules feature exists, what widening
 access needs, which capability reaches what, who may answer a question, and how presence is handled.

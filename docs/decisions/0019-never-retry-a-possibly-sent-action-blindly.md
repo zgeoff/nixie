@@ -17,6 +17,9 @@ minutes later:
   key.
 - `unknown`, or no probe, raises a question with the choices retry, happened and drop.
 
+After a restore, each send that waited in the copy counts as one whose attempt may have gone, so
+nixie settles it this way and never sends it as new.
+
 Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
 the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
 When you answer happened, nixie records the send as done with no reply, confirmed by you. Before

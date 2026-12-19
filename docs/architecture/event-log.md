@@ -147,6 +147,12 @@ the log holds sealed keys but no key check, because the file is then damaged. At
 the check matches, because content sealed under another root key could never be opened with the
 bound one. `openLocalKeyRing(rootKey)` takes the 32-byte root key.
 
+A copy of the store keeps the key tables, which `KEY_TABLES` lists, in a second file, and a restore
+joins the copy's data with the newest keys. On the first start after a restore, call
+`log.eraseKeyless(tx, by)` before `syncProjections`. It marks each event whose key is gone as
+erased, takes it out of the projections, and drops each key no event uses, so content forgotten
+after the copy stays forgotten.
+
 To store a digest of user text, such as a key for deduplication, call
 `keyRing.fingerprint(purpose, value)`. It returns 32 bytes of HMAC-SHA-256 under a key derived from
 the root key for that purpose, so nobody without the root key can test a guess against the stored
