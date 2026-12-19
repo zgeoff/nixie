@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { rules } from './rules.ts';
@@ -85,8 +85,11 @@ async function setupTest() {
 
   const ruling = rules();
 
+  // brings a stall for each one the owner opens, after the rules are bound
+  const market = buildMarket();
+
   const testHost = await startTestHost({
-    features: [ruling.feature, notebook, devices],
+    features: [ruling.feature, notebook, devices, market],
     coreSubjects: [{ namespace: 'tasks', subjects: ['run', 'job'] }],
     actors: [
       { id: 'owner', label: 'you' },
@@ -121,6 +124,7 @@ async function setupTest() {
     'rules.propose-job',
     'rules.propose-always',
     'rules.test',
+    'market.open',
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
@@ -130,8 +134,15 @@ async function setupTest() {
 
   return {
     bind: () => {
-      ruling.bind(testHost.host, [ruling.feature, notebook, devices]);
+      ruling.bind(testHost.host, [ruling.feature, notebook, devices, market]);
     },
+    openStall: async (name: string, words: readonly string[]) => {
+      const opened = await owner.act('market.open', { name, words: [...words] });
+
+      invariant(opened.kind === 'done', `the stall ${name} did not open`);
+    },
+    asAssistantInMarket: () =>
+      testHost.host.capabilityAllExcept({ id: 'assistant', label: 'the assistant' }, []),
     bindWithout: (operation: string) => {
       ruling.bind(
         {
@@ -870,6 +881,74 @@ test('it lets an always-allow rule it proposed allow the same action and ask abo
   const other = await ctx.assistant.act('notebook.write', { title: 'chores', body: 'bread' });
 
   expect([same.kind, other.kind]).toStrictEqual(['done', 'asked']);
+});
+
+test('it knows the effect of an operation a feature brought after the rules were bound', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.openStall('stall', ['wave']);
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'waving', ruling: 'allow', effects: ['stall.wave'] },
+  });
+
+  const listed = await ctx.owner.act('rules.list', {});
+
+  invariant(listed.kind === 'done', 'the owner can list the rules');
+
+  expect(listed.value.map((rule) => rule.issues)).toStrictEqual([[]]);
+});
+
+test('it lets a rule allow an operation a feature brought after the rules were bound', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.openStall('stall', ['wave']);
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'waving', ruling: 'allow', effects: ['stall.wave'] },
+  });
+
+  const waved = await ctx.asAssistantInMarket().actUnchecked('stall.wave', {});
+
+  expect(waved.kind).toBe('done');
+});
+
+test('it proposes an always-allow rule that names a brought operation by its own name', async () => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  await ctx.openStall('stall', ['wave']);
+
+  const proposed = await ctx.owner.act('rules.propose-always', {
+    operation: 'stall.wave',
+    actorID: 'assistant',
+    input: { to: 'north' },
+    destinations: [],
+  });
+
+  expect(proposed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'rule',
+      body: {
+        name: 'always stall.wave',
+        ruling: 'allow',
+        effects: ['stall.wave'],
+        actors: ['assistant'],
+        checks: [{ arg: 'to', op: 'eq', value: 'north' }],
+        impact: { destinations: 'none' },
+      },
+    },
+    sources: [],
+  });
 });
 
 test('it shows the rule as it stands in the description of a retire', async () => {
