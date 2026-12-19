@@ -1,24 +1,30 @@
 # 0074: Short IDs are global, minted by the kernel
 
 - Date: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
 The kernel mints a short ID when an event first names a subject, records it in the envelope, and
-keeps it through rebuilds. A short ID is a one-letter type prefix plus four characters, unique
-across nixie. Start refuses two features that claim one prefix. The kernel claims `q` for questions
-and `a` for actions.
+keeps it through rebuilds. A short ID is a three-letter type prefix, an underscore and 4 base-36
+characters, such as `msg_3k9a`, unique across nixie. Start refuses a prefix that isn't three
+lowercase letters, and two kinds of subject that claim one prefix. The kernel claims `act` for
+actions and `qst` for questions.
 
 You and the model share short IDs. The regular tools and the typed client translate full IDs to
 short IDs and back, so a feature never sees a short ID. An erased subject's short ID resolves to
-"not found". Imported short IDs keep their prefixes, and new prefixes avoid them.
+"not found". Lookup takes the whole string, so a short ID imported from v1, which has no underscore,
+still resolves, and a new ID never takes its shape.
 
 ## Why
 
 - One ID names a subject everywhere: in chat, in activity and across threads.
 - One place mints IDs, so no feature handles a collision.
+- Three letters cost a few characters, but they make IDs that read well wherever they show, and a
+  reader can tell a message from a note by its ID.
+- The underscore keeps the kind apart from the random part.
 
 ## Rejected alternatives
 
@@ -26,3 +32,8 @@ short IDs and back, so a feature never sees a short ID. An erased subject's shor
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | short IDs per feature, with retries on a collision | Each feature would copy the minting and the retries.                                                          |
 | short IDs per thread                               | One subject would get a different ID in each thread, so an ID from one conversation means nothing in another. |
+| a one-letter prefix, such as `m3k9a`               | One letter runs out at 26 kinds, and v1 has more.                                                             |
+| several kinds sharing one letter                   | An ID would no longer name its kind.                                                                          |
+| a two-letter prefix                                | It reads less well than three letters.                                                                        |
+| no prefix                                          | An ID would give no hint of what it names.                                                                    |
+| no separator, such as `msg3k9a`                    | The kind blurs into the random part.                                                                          |
