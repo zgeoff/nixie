@@ -1,6 +1,6 @@
-// The heavy test runs this as nixie's process. `act` and `answer` post a note or fill in a code,
-// then hold until the test kills them. `post` and `resume` post or start, then print the send once
-// it settles.
+// nixie's process in the heavy test. `act` and `answer` post or fill in a code, then hold for the
+// kill. `post` and `resume` print the send once it settles. `repeat` starts, posts again under the
+// one key every post uses once the send settles, and prints the send with what the repeat answered.
 import { z } from 'zod';
 import { readSendState, startSendHost } from './start-send-host.ts';
 import type { StartedSendHost } from './start-send-host.ts';
@@ -69,9 +69,17 @@ if (mode === 'resume') {
   await writeSettled(started);
 }
 
+if (mode === 'repeat') {
+  await writeSettled(started, () => started.post('north'));
+}
+
 // Waits until the send is settled for now, when nothing is running and nothing is due at this
-// time, then stops the host and prints the send.
-async function writeSettled(host: StartedSendHost): Promise<void> {
+// time, posts again when asked to, then stops the host and prints the send with what the repeat
+// answered.
+async function writeSettled(
+  host: StartedSendHost,
+  repeat?: () => Promise<{ readonly kind: string }>,
+): Promise<void> {
   const deadlineMs = Date.now() + settleLimitMs;
 
   let state = await readSendState(host.store);
@@ -93,7 +101,9 @@ async function writeSettled(host: StartedSendHost): Promise<void> {
     state = await readSendState(host.store);
   }
 
+  const repeated = repeat === undefined ? {} : { repeat: await repeat() };
+
   await host.host.stop();
 
-  console.log(JSON.stringify(state));
+  console.log(JSON.stringify({ ...state, ...repeated }));
 }

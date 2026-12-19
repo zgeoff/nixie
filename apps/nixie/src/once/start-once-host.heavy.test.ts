@@ -3,15 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { JournalRetry, JournalStep } from './run-journal-steps.ts';
+import type { OnceRetry, OnceStep } from './run-once-steps.ts';
+import type { HoldPoint } from './start-once-host.ts';
 import { collectPrinted } from './test-utils/collect-printed.ts';
-import { parseJournalLine } from './test-utils/parse-journal-line.ts';
-import type { JournalLine } from './test-utils/parse-journal-line.ts';
+import { parseOnceLine } from './test-utils/parse-once-line.ts';
+import type { OnceLine } from './test-utils/parse-once-line.ts';
 
 function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'nixie-journal-'));
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-once-'));
   const dataPath = join(folder, 'nixie.db');
-  const childPath = join(import.meta.dir, 'run-journal-child.ts');
+  const childPath = join(import.meta.dir, 'run-once-child.ts');
   const requests: { key: string | null; text: string }[] = [];
   const arrivals: { count: number; resolve: () => void }[] = [];
 
@@ -66,7 +67,12 @@ function setupTest() {
   };
 
   // Starts nixie as its own process at a time, runs the steps, and collects each line it prints.
-  const spawnNixie = (atMs: number, retry: JournalRetry, steps: readonly JournalStep[]) => {
+  const spawnNixie = (
+    atMs: number,
+    retry: OnceRetry,
+    steps: readonly OnceStep[],
+    holdAt: HoldPoint | null,
+  ) => {
     const child = Bun.spawn(
       [
         'bun',
@@ -76,6 +82,7 @@ function setupTest() {
         String(atMs),
         JSON.stringify(retry),
         JSON.stringify(steps),
+        holdAt ?? '',
       ],
       { stdout: 'pipe', stderr: 'inherit' },
     );
@@ -84,8 +91,8 @@ function setupTest() {
       child.kill('SIGKILL');
     });
 
-    const lines: JournalLine[] = [];
-    const lineWaiters: { count: number; resolve: () => void }[] = [];
+    const lines: OnceLine[] = [];
+    const lineWaiters: { isReached: (printed: OnceLine[]) => boolean; resolve: () => void }[] = [];
 
     const reading = (async () => {
       let buffered = '';
@@ -98,40 +105,38 @@ function setupTest() {
         buffered = parts.pop() ?? '';
 
         for (const part of parts.filter((text) => text.trim() !== '')) {
-          lines.push(parseJournalLine(part));
+          lines.push(parseOnceLine(part));
         }
 
-        for (const waiting of lineWaiters.filter(
-          (each) => collectPrinted(lines).results.length >= each.count,
-        )) {
+        for (const waiting of lineWaiters.filter((each) => each.isReached(lines))) {
           waiting.resolve();
         }
       }
     })();
 
-    const resultPrinted = (count: number) => {
+    const linePrinted = (isReached: (printed: OnceLine[]) => boolean) => {
       const printed = Promise.withResolvers<undefined>();
 
       lineWaiters.push({
-        count,
+        isReached,
         resolve: () => {
           printed.resolve(undefined);
         },
       });
 
-      if (collectPrinted(lines).results.length >= count) {
+      if (isReached(lines)) {
         printed.resolve(undefined);
       }
 
       return printed.promise;
     };
 
-    return { child, lines, reading, resultPrinted };
+    return { child, lines, reading, linePrinted };
   };
 
   // Runs nixie to the end of its steps and returns what it printed.
-  const runNixie = async (atMs: number, retry: JournalRetry, steps: readonly JournalStep[]) => {
-    const spawned = spawnNixie(atMs, retry, steps);
+  const runNixie = async (atMs: number, retry: OnceRetry, steps: readonly OnceStep[]) => {
+    const spawned = spawnNixie(atMs, retry, steps, null);
 
     const exitCode = await spawned.child.exited;
 
@@ -142,18 +147,23 @@ function setupTest() {
     return collectPrinted(spawned.lines);
   };
 
-  // Runs nixie until it has printed the given number of results and the service has the given
-  // number of requests, then kills it with SIGKILL.
+  // Runs nixie until it has printed the given number of results, reached the given hold point, and
+  // the service has the given number of requests, then kills it with SIGKILL.
   const killNixieAfter = async (
     atMs: number,
-    retry: JournalRetry,
-    steps: readonly JournalStep[],
+    retry: OnceRetry,
+    steps: readonly OnceStep[],
     counts: KillPoint,
   ) => {
-    const spawned = spawnNixie(atMs, retry, [...steps, { kind: 'hold' }]);
+    const holdAt = counts.holdAt ?? null;
+    const spawned = spawnNixie(atMs, retry, [...steps, { kind: 'hold' }], holdAt);
 
     const reachKillPoint = async () => {
-      await spawned.resultPrinted(counts.results);
+      await spawned.linePrinted(
+        (printed) =>
+          collectPrinted(printed).results.length >= counts.results &&
+          (holdAt === null || collectPrinted(printed).holding.includes(holdAt)),
+      );
 
       await requestArrived(counts.requests);
 
@@ -189,22 +199,24 @@ function setupTest() {
   };
 }
 
-// Nixie is killed once it printed this many results and the service got this many requests.
+// Nixie is killed once it printed this many results, a dig reached the hold point, and the service
+// got this many requests.
 interface KillPoint {
   readonly results: number;
   readonly requests: number;
+  readonly holdAt?: HoldPoint;
 }
 
-test('it replays a send that committed before nixie was killed as the same action at its current state, sending nothing new', async () => {
+test('it repeats a send that committed before nixie was killed as the same action at its current state, sending nothing new', async () => {
   const ctx = setupTest();
   const retry = { kind: 'with-key', windowMs: 3_600_000 } as const;
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'thread-1/call-1';
 
   const replay = {
     kind: 'act',
     operation: 'post.deliver',
     input: { text: 'north' },
-    journal,
+    once,
   } as const;
 
   ctx.holdRequest(0);
@@ -239,12 +251,12 @@ test('it replays a send that committed before nixie was killed as the same actio
   });
 });
 
-test('it replays a held call the owner approved before nixie was killed as its approved result, asking nothing new', async () => {
+test('it repeats a held call the owner approved before nixie was killed as its approved result, asking nothing new', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.held', count: 0 };
+  const once = 'thread-1/call-1';
 
   const asked = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
@@ -260,7 +272,7 @@ test('it replays a held call the owner approved before nixie was killed as its a
   );
 
   const replayed = await ctx.runNixie(2000, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   expect({
@@ -274,22 +286,22 @@ test('it replays a held call the owner approved before nixie was killed as its a
   });
 });
 
-test('it replays a send whose attempt a kill cut with an unknown outcome, never done', async () => {
+test('it repeats a send whose attempt a kill cut with an unknown outcome, never done', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'thread-1/call-1';
 
   ctx.holdRequest(0);
 
   const killed = await ctx.killNixieAfter(
     0,
     { kind: 'never' },
-    [{ kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal }],
+    [{ kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once }],
     { results: 1, requests: 1 },
   );
 
   const replayed = await ctx.runNixie(0, { kind: 'never' }, [
     { kind: 'settle' },
-    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once },
   ]);
 
   const actionID = z.string().parse(killed.results[0]?.actionID);
@@ -311,48 +323,107 @@ test('it replays a send whose attempt a kill cut with an unknown outcome, never 
   });
 });
 
-test('it answers still running for a replay while its journalled approval runs, and the settled result after a kill and restart', async () => {
+test('it settles an approved action whose prepare a kill cut as failed, saying part of it may have run, and never runs it again', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'kernel.answer', count: 0 };
+  const once = 'thread-1/call-1';
+  const held = { kind: 'act', operation: 'post.held', input: { text: 'hang' }, once } as const;
 
-  const asked = await ctx.runNixie(0, { kind: 'never' }, [
-    { kind: 'act', operation: 'post.held', input: { text: 'hang' } },
-  ]);
+  const asked = await ctx.runNixie(0, { kind: 'never' }, [held]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
-  const answer = { kind: 'answer', questionID, choice: 'approve', journal } as const;
 
-  const running = await ctx.killNixieAfter(
+  await ctx.killNixieAfter(
     1000,
     { kind: 'never' },
-    [{ ...answer, background: true }, { kind: 'settle' }, answer],
-    { results: 1, requests: 0 },
+    [{ kind: 'answer', questionID, choice: 'approve', background: true }],
+    { results: 0, requests: 0, holdAt: 'prepare' },
   );
 
-  const replayed = await ctx.runNixie(2000, { kind: 'never' }, [{ kind: 'settle' }, answer]);
-
-  const actionID = z.string().parse(running.results[0]?.actionID);
+  const repeated = await ctx.runNixie(2000, { kind: 'never' }, [held]);
 
   expect({
-    running: running.results,
-    replayed: replayed.results,
-    questions: replayed.rows[0]?.questions.map((question) => question.state),
+    repeated: repeated.results,
+    questions: repeated.rows[0]?.questions.map((question) => question.state),
   }).toStrictEqual({
-    running: [
+    repeated: [
       {
         kind: 'failed',
-        actionID,
-        reason: 'the call this step made is still running; run the script again once it ends',
-      },
-    ],
-    replayed: [
-      {
-        kind: 'failed',
-        actionID,
+        actionID: asked.results[0]?.actionID,
         reason:
-          'The host stopped before this answer was recorded. The question shows what happened.',
+          'nixie stopped after it began this approved action, so part of it may have run. nixie will not run it again on its own; check what it did.',
       },
     ],
-    questions: ['open'],
+    questions: ['answered'],
+  });
+});
+
+test('it acts for the first time under a key that a kill cut before its prepare began', async () => {
+  const ctx = setupTest();
+
+  const dig = {
+    kind: 'act',
+    operation: 'post.dig',
+    input: { bed: 'north' },
+    once: 'thread-1/call-1',
+  } as const;
+
+  const killed = await ctx.killNixieAfter(0, { kind: 'never' }, [dig], {
+    results: 0,
+    requests: 0,
+    holdAt: 'check',
+  });
+
+  const repeated = await ctx.runNixie(1000, { kind: 'never' }, [dig]);
+
+  expect({
+    killed: killed.prepared,
+    repeated: repeated.results,
+    prepared: repeated.prepared,
+    actions: repeated.rows[0]?.actions.map((action) => action.state),
+  }).toStrictEqual({
+    killed: [],
+    repeated: [
+      { kind: 'done', actionID: expect.any(String), value: { bed: 'north' }, sources: [] },
+    ],
+    prepared: ['north'],
+    actions: ['done'],
+  });
+});
+
+test("it settles an action under a key whose prepare a kill cut as failed in v1's words, and never prepares it again", async () => {
+  const ctx = setupTest();
+
+  const dig = {
+    kind: 'act',
+    operation: 'post.dig',
+    input: { bed: 'north' },
+    once: 'thread-1/call-1',
+  } as const;
+
+  const killed = await ctx.killNixieAfter(0, { kind: 'never' }, [dig], {
+    results: 0,
+    requests: 0,
+    holdAt: 'prepare',
+  });
+
+  const repeated = await ctx.runNixie(1000, { kind: 'never' }, [dig]);
+
+  expect({
+    killed: killed.prepared,
+    repeated: repeated.results,
+    prepared: repeated.prepared,
+    actions: repeated.rows[0]?.actions.map((action) => action.state),
+  }).toStrictEqual({
+    killed: ['north'],
+    repeated: [
+      {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason:
+          'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      },
+    ],
+    prepared: [],
+    actions: ['failed'],
   });
 });

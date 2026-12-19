@@ -109,7 +109,7 @@ async function writeAction(
 
   await writeEndedSessions(scope);
 
-  invariant(result.kind !== 'diverged', 'an act with no journal key came back diverged');
+  invariant(result.kind !== 'diverged', 'an act with no key came back diverged');
 
   return result;
 }

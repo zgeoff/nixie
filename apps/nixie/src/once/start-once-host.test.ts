@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
-import { runJournalSteps } from './run-journal-steps.ts';
-import type { JournalStep } from './run-journal-steps.ts';
+import { runOnceSteps } from './run-once-steps.ts';
+import type { OnceStep } from './run-once-steps.ts';
 import { collectPrinted } from './test-utils/collect-printed.ts';
-import { parseJournalLine } from './test-utils/parse-journal-line.ts';
-import type { JournalLine } from './test-utils/parse-journal-line.ts';
+import { parseOnceLine } from './test-utils/parse-once-line.ts';
+import type { OnceLine } from './test-utils/parse-once-line.ts';
 
 function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'nixie-journal-'));
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-once-'));
   const requests: { key: string | null; text: string }[] = [];
 
   onTestFinished(() => {
@@ -39,17 +39,18 @@ function setupTest() {
 
     // Starts nixie at a time on the test's store, runs the steps, stops it, and returns what it
     // printed.
-    runNixie: async (atMs: number, steps: readonly JournalStep[]) => {
-      const lines: JournalLine[] = [];
+    runNixie: async (atMs: number, steps: readonly OnceStep[]) => {
+      const lines: OnceLine[] = [];
 
-      await runJournalSteps({
+      await runOnceSteps({
         dataPath: join(folder, 'nixie.db'),
         serviceURL: server.url.href,
         atMs,
         retry: { kind: 'never' },
+        holdAt: null,
         steps,
         printLine: (line) => {
-          lines.push(parseJournalLine(JSON.stringify(line)));
+          lines.push(parseOnceLine(JSON.stringify(line)));
         },
         clock: systemClock,
         fetch,
@@ -60,7 +61,7 @@ function setupTest() {
   };
 }
 
-test('it makes two actions for two explicit sends with the same text in one script, and a third for a fresh script', async () => {
+test('it makes an action for each key of three sends with the same text', async () => {
   const ctx = setupTest();
 
   const printed = await ctx.runNixie(0, [
@@ -68,19 +69,19 @@ test('it makes two actions for two explicit sends with the same text in one scri
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
+      once: 'use-1/1',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-2', operation: 'post.deliver', count: 0 },
+      once: 'use-2/0',
     },
     { kind: 'settle' },
   ]);
@@ -100,7 +101,7 @@ test('it makes two actions for two explicit sends with the same text in one scri
   });
 });
 
-test('it replays two explicit sends after a restart as their own two actions, sending nothing new', async () => {
+test('it repeats two sends after a restart as their own two actions, sending nothing new', async () => {
   const ctx = setupTest();
 
   const steps = [
@@ -108,13 +109,13 @@ test('it replays two explicit sends after a restart as their own two actions, se
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 1 },
+      once: 'use-1/1',
     },
     { kind: 'settle' },
   ] as const;
@@ -133,17 +134,17 @@ test('it replays two explicit sends after a restart as their own two actions, se
   });
 });
 
-test('it answers diverged for a journal key replayed with other input, and sends nothing', async () => {
+test('it answers diverged, naming the operation and the key, for a key repeated with other input, and sends nothing', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.deliver', count: 0 };
+  const once = 'use-1/0';
 
   await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'north' }, once },
     { kind: 'settle' },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.deliver', input: { text: 'south' }, journal },
+    { kind: 'act', operation: 'post.deliver', input: { text: 'south' }, once },
   ]);
 
   expect({
@@ -151,15 +152,15 @@ test('it answers diverged for a journal key replayed with other input, and sends
     actions: replayed.rows[0]?.actions.length,
     requests: ctx.requests.map((request) => request.text),
   }).toStrictEqual({
-    replayed: [{ kind: 'diverged', key: journal }],
+    replayed: [{ kind: 'diverged', operation: 'post.deliver', once }],
     actions: 1,
     requests: ['north'],
   });
 });
 
-test('it stops the replay of a read the owner forgot since, without reading again', async () => {
+test('it answers a repeated read the owner forgot since as failed, without reading again', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
+  const once = 'use-1/0';
 
   const written = await ctx.runNixie(0, [
     { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
@@ -168,13 +169,13 @@ test('it stops the replay of a read the owner forgot since, without reading agai
   const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
 
   const read = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
     { kind: 'rows' },
     { kind: 'act', operation: 'post.forget-note', input: { noteID } },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
   ]);
 
   expect({
@@ -189,7 +190,7 @@ test('it stops the replay of a read the owner forgot since, without reading agai
       {
         kind: 'failed',
         actionID: read.results[0]?.actionID,
-        reason: 'a record this step read has since been forgotten, so the script stops here',
+        reason: 'the record of this action was forgotten',
       },
     ],
     prepared: [],
@@ -197,9 +198,9 @@ test('it stops the replay of a read the owner forgot since, without reading agai
   });
 });
 
-test('it replays a completed read with its first result after the note changed, without reading again', async () => {
+test('it gives a repeated read its first answer after the note changed, without reading again', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.read-note', count: 0 };
+  const once = 'use-1/0';
 
   const written = await ctx.runNixie(0, [
     { kind: 'act', operation: 'post.write-note', input: { text: 'pear' } },
@@ -208,12 +209,12 @@ test('it replays a completed read with its first result after the note changed, 
   const noteID = z.object({ noteID: z.string() }).parse(written.results[0]?.['value']).noteID;
 
   const read = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
     { kind: 'act', operation: 'post.edit-note', input: { noteID, text: 'plum' } },
   ]);
 
   const replayed = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.read-note', input: { noteID }, journal },
+    { kind: 'act', operation: 'post.read-note', input: { noteID }, once },
   ]);
 
   const fresh = await ctx.runNixie(0, [
@@ -240,17 +241,17 @@ test('it replays a completed read with its first result after the note changed, 
   });
 });
 
-test('it replays a held call whose question expired on a started host as expired, refuses a later answer, and gives the outbox one notice', async () => {
+test('it repeats a held call whose question expired on a started host as expired, refuses a later answer, and gives the outbox one notice', async () => {
   const ctx = setupTest();
-  const journal = { toolUseID: 'use-1', operation: 'post.held', count: 0 };
+  const once = 'use-1/0';
 
   const asked = await ctx.runNixie(0, [
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const replayed = await ctx.runNixie(60_001, [
     { kind: 'settle' },
-    { kind: 'act', operation: 'post.held', input: { text: 'north' }, journal },
+    { kind: 'act', operation: 'post.held', input: { text: 'north' }, once },
   ]);
 
   const questionID = z.object({ questionID: z.string() }).parse(asked.results[0]).questionID;
@@ -292,7 +293,7 @@ test('it replays a held call whose question expired on a started host as expired
   });
 });
 
-test('it keeps two calls of different operations under one tool use and count as two actions across a restart', async () => {
+test('it keeps two calls of different operations under one key as two actions across a restart', async () => {
   const ctx = setupTest();
 
   const steps = [
@@ -300,13 +301,13 @@ test('it keeps two calls of different operations under one tool use and count as
       kind: 'act',
       operation: 'post.write-note',
       input: { text: 'pear' },
-      journal: { toolUseID: 'use-1', operation: 'post.write-note', count: 0 },
+      once: 'use-1/0',
     },
     {
       kind: 'act',
       operation: 'post.deliver',
       input: { text: 'north' },
-      journal: { toolUseID: 'use-1', operation: 'post.deliver', count: 0 },
+      once: 'use-1/0',
     },
     { kind: 'settle' },
   ] as const;

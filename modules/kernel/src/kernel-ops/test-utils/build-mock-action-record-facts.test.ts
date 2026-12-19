@@ -12,7 +12,6 @@ test('it builds the facts of a done action and takes overrides', () => {
     cause: [{ type: 'agent.thread', id: 't-1' }],
     askedAtMs: 100,
     state: 'denied',
-    journal: null,
     rulings: [],
     reads: [],
     sources: null,

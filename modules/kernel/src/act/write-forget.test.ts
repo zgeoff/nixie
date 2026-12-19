@@ -164,13 +164,7 @@ async function setupTest() {
       return listed.kind === 'done' ? listed.value.map((question) => question.id) : listed.kind;
     },
     look: (eventID: string, count: number) =>
-      testHost
-        .capability()
-        .act(
-          'garden.look',
-          { eventID },
-          { journal: { toolUseID: 'tool-1', operation: 'garden.look', count } },
-        ),
+      testHost.capability().act('garden.look', { eventID }, { once: `thread-1/look-${count}` }),
   };
 }
 
@@ -280,7 +274,7 @@ test('#forget leaves an event no erased event was copied from', async () => {
   expect(kinds).toStrictEqual(['present']);
 });
 
-test('#forget erases the record of an action whose result came from the subject', async () => {
+test('#forget erases the record of an action whose result came from the subject, so a repeat under its key answers failed', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
 
@@ -294,7 +288,7 @@ test('#forget erases the record of an action whose result came from the subject'
     replay: {
       kind: 'failed',
       actionID: expect.any(String),
-      reason: 'a record this step read has since been forgotten, so the script stops here',
+      reason: 'the record of this action was forgotten',
     },
   });
 });
@@ -342,7 +336,7 @@ test('#forget leaves open a question whose cause names another subject', async (
   expect({ asked: asked.kind, open }).toStrictEqual({ asked: 'asked', open: [expect.any(String)] });
 });
 
-test('#forget erases a held action, and withdraws its card, when its description read the subject', async () => {
+test('#forget erases a held action and the words it keeps, and withdraws its card, when its description read the subject', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const actionID = await ctx.askToLabel(planted.eventID);
@@ -351,7 +345,7 @@ test('#forget erases a held action, and withdraws its card, when its description
   const withdrawn = await ctx.readQuestions('withdrawn');
 
   expect({ result, started: payloads.started, withdrawn }).toStrictEqual({
-    result: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 1, abandonedSends: 0 },
+    result: { erasedEvents: 2, erasedResults: 1, withdrawnQuestions: 1, abandonedSends: 0 },
     started: { kind: 'erased', erasedAtMs: 0 },
     withdrawn: [
       {

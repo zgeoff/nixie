@@ -2,7 +2,7 @@
   "name": "@heynixie/kernel",
   "version": "0.0.0",
   "private": true,
-  "description": "runs operations under the owner's policy: actions, questions, sends, the journal and the feature kit",
+  "description": "runs operations under the owner's policy: actions, keyed repeats, questions, sends and the feature kit",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

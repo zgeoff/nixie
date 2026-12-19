@@ -152,14 +152,6 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
     askedAtMs: row.asked_at_ms,
     state: row.state,
-    journal:
-      row.tool_use_id === null || row.journal_operation === null || row.journal_count === null
-        ? null
-        : {
-            toolUseID: row.tool_use_id,
-            operation: row.journal_operation,
-            count: row.journal_count,
-          },
     rulings: rulings.map((ruling) => ({
       check: ruling.check,
       phase: ruling.phase,

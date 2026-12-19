@@ -47,10 +47,11 @@ export interface ActOptions {
   readonly signal?: AbortSignal;
 }
 
-// Only a journalled replay of a script diverges, and the transport passes no journal key.
+// Only a repeat under a key diverges, and the transport passes no key.
 interface Diverged {
   readonly kind: 'diverged';
-  readonly key: unknown;
+  readonly operation: string;
+  readonly once: string;
 }
 
 // What the transport needs of a capability. The kernel's capability fits it as it is.

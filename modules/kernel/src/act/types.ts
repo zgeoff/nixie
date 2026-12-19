@@ -2,7 +2,7 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type { FeatureTxScope, ForgetRequest, KernelContext, KernelParts } from '../kernel-parts.ts';
-import type { Actor, CauseStopped, ForgetResult, JournalKey, Presence } from '../types.ts';
+import type { Actor, CauseStopped, ForgetResult, Presence } from '../types.ts';
 
 export interface ActRequest {
   readonly actor: Actor;
@@ -12,7 +12,7 @@ export interface ActRequest {
   readonly input: unknown;
   readonly inspection: boolean;
   readonly presence: Presence | null;
-  readonly journal: JournalKey | null;
+  readonly once: string | null;
   readonly waitForOutcomeMs: number | null;
   readonly signal: AbortSignal | null;
 }

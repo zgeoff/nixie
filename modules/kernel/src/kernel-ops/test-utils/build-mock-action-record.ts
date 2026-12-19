@@ -14,7 +14,6 @@ export function buildMockActionRecord(overrides: Partial<ActionRecord> = {}): Ac
     sources: [],
     result: 'done',
     sends: [],
-    journal: null,
     ...overrides,
   };
 }

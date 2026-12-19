@@ -13,6 +13,10 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     return capability;
   };
 
+  const readFoundAction = (name: string, once: string) =>
+    read()?.findAction(name, once) ??
+    Promise.resolve({ kind: 'stopped', hasBegun: false } as const);
+
   return {
     get actor() {
       return bound().actor;
@@ -26,14 +30,15 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     get onlyUses() {
       return bound().onlyUses;
     },
-    get journal() {
-      return bound().journal;
+    get stopped() {
+      return bound().stopped;
     },
     actUnchecked: (name, input, options) =>
       read()?.actUnchecked(name, input, options) ??
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
+    findAction: readFoundAction,
     narrowUnchecked: (reach, cause, onlyUses) => bound().narrowUnchecked(reach, cause, onlyUses),
     follow: (afterSeq, signal) => bound().follow(afterSeq, signal),
   };

@@ -206,7 +206,9 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   // The host stopped the action before it committed. hasBegun is true once prepare had started,
   // so work it did outside the store may have run; false means nothing of the action ran.
   | { readonly kind: 'stopped'; readonly hasBegun: boolean }
-  | { readonly kind: 'diverged'; readonly key: JournalKey };
+
+  // Other input came under a key that already acted.
+  | { readonly kind: 'diverged'; readonly operation: string; readonly once: string };
 
 export type ResultOf<O> = ActionResult<OutputOf<O>, RefusalOf<O>, SentOf<O>>;
 
@@ -296,13 +298,6 @@ export interface ActionRecord {
     readonly outcome: Outcome<unknown>['kind'] | 'pending';
     readonly sources: readonly SubjectRef[];
   }[];
-  readonly journal: JournalKey | null;
-}
-
-export interface JournalKey {
-  readonly toolUseID: string;
-  readonly operation: string;
-  readonly count: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -310,8 +305,12 @@ export interface JournalKey {
 export interface ActOptions {
   readonly presence?: Presence;
   readonly waitForOutcomeMs?: number;
-  readonly journal?: JournalKey;
   readonly signal?: AbortSignal;
+
+  // Names this action for good, such as a thread's call. The same key with the same operation acts
+  // at most once: a repeat, after a crash too, returns what the first became, as it stands now. The
+  // key is unique across the whole store, so a caller prefixes it with its own ID.
+  readonly once?: string;
 }
 
 export interface Listing {
@@ -322,6 +321,10 @@ export interface Listing {
   readonly output: Record<string, unknown>;
   readonly refusal: Record<string, unknown> | null;
   readonly effects: readonly Effect[];
+
+  // False when a repeat under the same key can't give the result again, such as a secret one. A
+  // caller that may have to repeat its work refuses such an operation before it acts.
+  readonly keepsResult: boolean;
 }
 
 export type OperationMap = Readonly<Record<string, AnyOperation>>;
@@ -345,16 +348,18 @@ export interface UntypedCapability {
     | { readonly kind: 'parsed'; readonly inputDigest: string }
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
   readonly list: () => readonly Listing[];
+
+  // What the action under the key became, or null when none began. It never acts, and compares no
+  // input, so an operation whose input schema changed since still finds it.
+  readonly findAction: (name: string, once: string) => Promise<ActionResult | null>;
+
+  // Aborts once a subject of the capability's cause is stopped, so work done in its name can end.
+  readonly stopped: AbortSignal;
   readonly narrowUnchecked: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
     onlyUses?: readonly UseLimit[],
   ) => UntypedCapability;
-  readonly journal: {
-    readonly script: (toolUseID: string, script: string) => Promise<'new' | 'same' | 'changed'>;
-    readonly clock: (toolUseID: string, count: number) => Promise<number>;
-    readonly random: (toolUseID: string, count: number, bytes: number) => Promise<Uint8Array>;
-  };
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
 

@@ -1,16 +1,20 @@
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
-import type { Actions, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
+import type { Actions, KernelReadTx, KernelWriteTx, PolicyCheckRequest } from '../kernel-parts.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
-import type { Ruling } from '../types.ts';
+import type { ActionID, ActionResult, Question, Ruling } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
+import { createOnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
+import { readFoundAction } from './read-found-action.ts';
+import type { OnceKey } from './read-once-replay.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
 import { runCheck } from './run-check.ts';
@@ -21,11 +25,21 @@ import { writeSettled } from './write-settled.ts';
 
 export interface KernelActions extends Actions {
   readonly act: (request: ActRequest) => ReturnType<typeof runAct>;
+
+  // What the action under the key became, or null when none began. The signal ends a wait for one
+  // that runs now.
+  readonly findAction: (key: OnceKey, signal: AbortSignal) => Promise<ActionResult | null>;
 }
 
 export function createActions(deps: ActDeps): KernelActions {
+  const flights = createOnceFlights();
+
+  const readFound = (key: OnceKey, signal: AbortSignal) =>
+    readFoundAction(deps, flights, key, signal);
+
   return {
-    act: (request) => runAct(deps, request),
+    act: (request) => runAct(deps, flights, request),
+    findAction: readFound,
     resume: (request) => resumeAction(deps, request),
     redraw: async (ktx, actionID, input) => {
       const view = await readActionView(deps, ktx, actionID);
@@ -35,7 +49,7 @@ export function createActions(deps: ActDeps): KernelActions {
       const installed = deps.context.operations.get(view.operation);
 
       if (installed === undefined) {
-        return { kind: 'failed' };
+        return readKeptWords(deps, ktx, actionID);
       }
 
       const parsed = parseActInput(installed.operation, input);
@@ -180,6 +194,37 @@ export function createActions(deps: ActDeps): KernelActions {
       await writeSettled(ktx, actionID, result, reads ?? []);
     },
   };
+}
+
+const KEPT_FIELD = z.object({ label: z.string(), value: z.string() });
+const KEPT_WORDS = z.object({ sentence: z.string(), fields: z.array(KEPT_FIELD) });
+
+// The sentence and plain lines an action was described with as it ran, for one whose operation has
+// gone since. Nothing redraws them, so their version names the event that keeps them.
+async function readKeptWords(
+  deps: ActDeps,
+  ktx: KernelReadTx | KernelWriteTx,
+  actionID: ActionID,
+): Promise<Question['description']> {
+  const row = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('described_event_id')
+    .where('action_id', '=', actionID)
+    .executeTakeFirst();
+
+  const eventID = row?.described_event_id ?? null;
+
+  if (eventID === null) {
+    return { kind: 'failed' };
+  }
+
+  const read = await deps.context.log.readPayload(ktx.tx, eventID);
+
+  const words = read.kind === 'present' ? KEPT_WORDS.safeParse(read.payload) : null;
+
+  return words?.success === true
+    ? { kind: 'drawn', value: words.data, version: `kept/${eventID}` }
+    : { kind: 'failed' };
 }
 
 // Asks the policy again for an action already recorded, such as before a send's next attempt. An
