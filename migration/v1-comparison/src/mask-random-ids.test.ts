@@ -1,0 +1,23 @@
+import { expect, test } from 'bun:test';
+import { maskRandomIDs } from './mask-random-ids.ts';
+
+test.each([
+  ['{"actionID":"2e60da16-e3c9-43b0-813a-6d4bbd6bb958"}', '{"actionID":"<uuid>"}'],
+  [
+    '<pasted id="cc566ef4b897">Sow them.</pasted id="cc566ef4b897">',
+    '<pasted id="<hex>">Sow them.</pasted id="<hex>">',
+  ],
+  ['<tool-result fence="415926535897">', '<tool-result fence="<hex>">'],
+  ['Waiting for approval as `zq00000002`.', 'Waiting for approval as `<id>`.'],
+])('it masks the random ID in %p', (text, expected) => {
+  expect(maskRandomIDs(text)).toStrictEqual(expected);
+});
+
+test.each([
+  ['<owner-message id="11" from="your human">'],
+  ['call the nursery on +614123456789'],
+  ['the seed code is decafbadbeef'],
+  ['zq000000012 has one digit too many'],
+])('it leaves %p as it is', (text) => {
+  expect(maskRandomIDs(text)).toStrictEqual(text);
+});
