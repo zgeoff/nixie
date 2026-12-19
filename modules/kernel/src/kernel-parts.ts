@@ -228,7 +228,7 @@ export type ResumeResult =
   | { readonly kind: 'closed'; readonly result: AnswerResult }
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
-export type EditedCheck = Extract<
+type EditedCheck = Extract<
   ActionResult,
   { kind: 'invalid' } | { kind: 'refused' } | { kind: 'failed' }
 >;
