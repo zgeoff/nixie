@@ -59,15 +59,9 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
   };
 }
 
-const FEATURE_NAME = /^[a-z][a-z0-9]{0,31}$/u;
-
-// The part of a brought operation's name after its feature's, as a server may name a tool.
-const OPERATION_WORD = /^[A-Za-z0-9._-]{1,128}$/u;
-const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
-
 // Every operation the bringers bring now, and what they brought that nixie can't take. Of two that
 // clash, the one listed first stays.
-export function collectBrought(
+function collectBrought(
   plan: Pick<InstalledOperationsPlan, 'fixed' | 'bringers' | 'taken'>,
 ): Brought {
   const operations = new Map<string, InstalledOperation>();
@@ -126,6 +120,8 @@ export function collectBrought(
   return { operations, leftOut };
 }
 
+const FEATURE_NAME = /^[a-z][a-z0-9]{0,31}$/u;
+
 // A brought feature has operations only, because whatever else a feature has is set up as nixie
 // starts.
 function findFeatureIssue(
@@ -169,6 +165,10 @@ interface BroughtOperation {
   readonly operation: InstalledOperation['operation'];
   readonly toolName: string;
 }
+
+// The part of a brought operation's name after its feature's, as a server may name a tool.
+const OPERATION_WORD = /^[A-Za-z0-9._-]{1,128}$/u;
+const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 
 function findOperationIssue(
   brought: BroughtOperation,
