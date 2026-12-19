@@ -110,9 +110,13 @@ test('it skips, postpones, changes and takes down a time through the feature tha
 
   const afterSwitch = await readWhen();
 
+  // The old wait's timer is gone, and not only unheard.
+  const oldTime = await ctx.act('time.skip', { waitID });
+
   await ctx.pass(DAY_MS);
 
-  expect({ skipped, postponed }).toMatchObject({
+  expect({ skipped, postponed, oldTime }).toMatchObject({
+    oldTime: { value: { result: 'not-pending' } },
     skipped: { value: { result: 'skipped' } },
     postponed: { value: { result: 'postponed' } },
   });
