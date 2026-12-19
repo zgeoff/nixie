@@ -14,6 +14,12 @@ export interface ServerTool {
   };
 }
 
+export interface ServerEvent {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: JsonSchema;
+}
+
 // What a server gives back for one request of a tool: the answer, or what it needs from the user
 // before it can go on, with a state it wants back beside the answers.
 export type ToolReply =

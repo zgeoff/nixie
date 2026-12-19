@@ -1,10 +1,12 @@
 import { defineFeature, done, field } from '@heynixie/kernel';
 import type { AnyFeature, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
-import { messageType, messages, wakeRules } from '@heynixie/threads';
+import { messageType, messages, triggers, wakeRules } from '@heynixie/threads';
+import type { AnyTrigger } from '@heynixie/threads';
 import { z } from 'zod';
 import { buildServerFeature } from './build-server-feature.ts';
-import { createServerList, listedTool } from './create-server-list.ts';
-import type { EventPage, McpClient, ServerTool } from './types.ts';
+import { createServerList, listedEvent, listedTool } from './create-server-list.ts';
+import { toInputSchema } from './to-input-schema.ts';
+import type { EventPage, McpClient, ServerEvent, ServerTool } from './types.ts';
 
 interface McpTables {
   // The state a server wants back with the user's answers, by the send that asked.
@@ -23,7 +25,13 @@ interface McpScope extends Scope {
 
 const jsonObject = z.record(z.string(), z.json());
 const serverTools = z.array(listedTool);
-const LISTING = z.object({ server: z.string(), tools: serverTools });
+const serverEvents = z.array(listedEvent);
+
+const LISTING = z.object({
+  server: z.string(),
+  tools: serverTools,
+  events: serverEvents.optional(),
+});
 
 // What a thread waits for: one kind of event of one server, as the server lets it be narrowed.
 const SERVER = z.object({ server: z.string() });
@@ -78,6 +86,8 @@ export interface McpOptions {
 
 // A stand-in for MCP. Each server the user connects is a feature of its own, which this one brings.
 export function createMcpFeature(options: McpOptions) {
+  const list = createServerList();
+
   const kit = defineFeature<McpTables>()({
     name: 'mcp',
     subjects: { server: {}, call: {}, event: {}, watch: {} },
@@ -109,10 +119,11 @@ export function createMcpFeature(options: McpOptions) {
     uses: {
       threads: messages({ happened, skipped, toolsChanged }),
       rules: wakeRules({ match: WATCH }),
+
+      // Each kind of event that a server lists is a trigger, under the server's name.
+      triggers: triggers<McpScope>({ offers: {}, brings: () => buildEventTriggers(list.events) }),
     },
   });
-
-  const list = createServerList();
 
   // A server's half-finished question is MCP's to keep, in MCP's own tables.
   const asks = {
@@ -203,10 +214,22 @@ export function createMcpFeature(options: McpOptions) {
         payload: { data: item.kind === 'happened' ? item.data : '' },
       });
 
-      const wakes = await kit.uses.rules.resolveWakes(tx.wired, {
+      const on = `${watch.server}.${watch.event}`;
+
+      const heard =
+        list.events.get(watch.server)?.some((event) => event.name === watch.event) === true
+          ? await kit.uses.triggers.fire(tx.wired, on, {
+              atMs: tx.nowMs,
+              fits: (match) => JSON.stringify(match) === JSON.stringify(watch.arguments),
+            })
+          : [];
+
+      const ruled = await kit.uses.rules.resolveWakes(tx.wired, {
         atMs: item.atMs,
         fits: (match) => toWatchKey(match) === key,
       });
+
+      const wakes = [...ruled, ...heard];
 
       for (const woken of wakes) {
         const threadID = woken.threadID;
@@ -384,11 +407,42 @@ export function createMcpFeature(options: McpOptions) {
 
   const readWatches = async (tx: ReadTx<McpScope>): Promise<readonly Watch[]> => {
     const rules = await kit.uses.rules.readRules(tx.wired);
+    const waits = await kit.uses.triggers.readWaits(tx.wired);
 
-    return [...new Map(rules.map((rule) => [JSON.stringify(rule.match), rule.match])).values()];
+    const watches = [
+      ...rules.map((rule) => rule.match),
+      ...waits.map((wait): Watch => {
+        const [server = '', event = ''] = wait.on.split('.');
+
+        return { server, event, arguments: jsonObject.parse(wait.match) };
+      }),
+    ];
+
+    return [...new Map(watches.map((watch) => [JSON.stringify(watch), watch])).values()];
   };
 
   return feature;
+}
+
+function buildEventTriggers(
+  events: ReadonlyMap<string, readonly ServerEvent[]>,
+): Readonly<Record<string, AnyTrigger>> {
+  return Object.fromEntries(
+    [...events].flatMap(([server, kinds]) =>
+      kinds.flatMap((event): [string, AnyTrigger][] => {
+        const match = toInputSchema(event.inputSchema);
+
+        return match === null
+          ? []
+          : [
+              [
+                `${server}.${event.name}`,
+                { description: event.description, match, whileRunning: 'count' },
+              ],
+            ];
+      }),
+    ),
+  );
 }
 
 const ASKED = z.object({ requestState: z.string() });
