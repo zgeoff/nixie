@@ -21,8 +21,10 @@ export async function startTaskHost(replies: readonly ScriptedReply[]) {
     return read.value;
   };
 
+  // Lands on the job's slot at the top of the hour. A whole hour from a start past the half would make
+  // the run more than half an hour late, and nixie skips one that late.
   const advanceToNextRun = () => {
-    testHost.advanceClock(HOUR_MS);
+    testHost.advanceClock(HOUR_MS - (testHost.clock.now() % HOUR_MS));
   };
 
   const waitForRuns = (taskID: string, count: number) =>
