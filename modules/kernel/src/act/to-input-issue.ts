@@ -27,7 +27,7 @@ export function toInputIssue(issue: z.core.$ZodIssue): Issue {
       ...(found.inclusive === undefined ? {} : { inclusive: found.inclusive }),
     }))
     .with({ code: 'invalid_format' }, (found) => ({ ...base, format: found.format }))
-    .with({ code: 'not_multiple_of' }, (found) => ({ ...base, divisor: Number(found.divisor) }))
+    .with({ code: 'not_multiple_of' }, (found) => ({ ...base, divisor: found.divisor }))
     .with({ code: 'invalid_union' }, (found) => ({
       ...base,
       branches: found.errors.map((branch) => branch.map((inner) => toInputIssue(inner))),
