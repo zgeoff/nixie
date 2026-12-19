@@ -1,6 +1,7 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { AnyFeature, AnyOperation } from '../types.ts';
+import type { AnyFeature } from '../types.ts';
+import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
 export type CollectedFeatures =
@@ -182,8 +183,4 @@ function findOperationIssue(
   }
 
   return null;
-}
-
-function hasSecretFields(operation: AnyOperation): boolean {
-  return (operation.secret?.input?.length ?? 0) > 0 || (operation.secret?.output?.length ?? 0) > 0;
 }

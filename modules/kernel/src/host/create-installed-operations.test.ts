@@ -41,7 +41,18 @@ test('it offers what a brought feature can do from the commit that brings it', a
 
   await ctx.open({ name: 'stall', words: ['wave', 'nodYes'] });
 
-  expect(ctx.listNames()).toStrictEqual(['kiosk.greet', 'stall.wave', 'stall.nodYes']);
+  const listed = ctx.owner
+    .list()
+    .filter((entry) => entry.operation.startsWith('stall.'))
+    .map((entry) => [entry.operation, entry.toolName, entry.effects]);
+
+  expect({ names: ctx.listNames(), listed }).toStrictEqual({
+    names: ['kiosk.greet', 'stall.wave', 'stall.nodYes'],
+    listed: [
+      ['stall.wave', 'stall_wave', ['stall.wave']],
+      ['stall.nodYes', 'stall_nodYes', ['stall.nodYes']],
+    ],
+  });
 });
 
 test('it records an action of a brought feature under its own name', async () => {
@@ -124,6 +135,39 @@ test.each([
   expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
     leftOut: [{ name: 'stall', reason: why }],
     names: ['kiosk.greet'],
+  });
+});
+
+test('it leaves out a brought operation that keeps secret fields and sends, and says why', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open({ name: 'stall', words: ['wave'], extra: 'secret-send' });
+
+  expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+    leftOut: [
+      {
+        name: 'stall.wave',
+        reason:
+          'it keeps secret fields and declares a send, whose later checks need its input and result whole',
+      },
+    ],
+    names: ['kiosk.greet'],
+  });
+});
+
+test('it leaves out a brought operation whose name a server could not give, and says why', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open({ name: 'stall', words: ['wave', 'wave hello'] });
+
+  expect({ leftOut: ctx.testHost.listLeftOut(), names: ctx.listNames() }).toStrictEqual({
+    leftOut: [
+      {
+        name: 'stall.wave hello',
+        reason: 'name it as stall.<action>, in letters, digits, dots, hyphens and underscores',
+      },
+    ],
+    names: ['kiosk.greet', 'stall.wave'],
   });
 });
 

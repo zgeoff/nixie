@@ -14,7 +14,7 @@ const stallSchema = z.object({
   effects: z.array(effectSchema).exactOptional(),
 
   // something a brought feature must not have, so the kernel leaves the stall out
-  extra: z.enum(['subject', 'brings']).exactOptional(),
+  extra: z.enum(['subject', 'brings', 'secret-send']).exactOptional(),
 });
 
 export type StallSpec = z.input<typeof stallSchema>;
@@ -92,7 +92,23 @@ export function buildStall(spec: StallSpec): AnyFeature {
     apply: () => done('hello'),
   });
 
-  const operations = Object.fromEntries(spec.words.map((word) => [`${spec.name}.${word}`, greet]));
+  // keeps a field secret and sends, which no operation may do
+  const secretSend: AnyOperation = {
+    ...greet,
+    secret: { input: ['code'] },
+    send: {
+      intent: z.object({}),
+      attempt: () => Promise.resolve(null),
+      retry: { kind: 'never' },
+      record: () => Promise.resolve(),
+    },
+  };
+
+  const operation = spec.extra === 'secret-send' ? secretSend : greet;
+
+  const operations = Object.fromEntries(
+    spec.words.map((word) => [`${spec.name}.${word}`, operation]),
+  );
 
   return spec.extra === 'brings'
     ? kit.feature({ operations, features: () => [], usableBy: ['you'] })

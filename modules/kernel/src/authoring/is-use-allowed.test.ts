@@ -136,6 +136,20 @@ test('it denies an action that uses a thing the work was not given, and asks no 
   });
 });
 
+test('it gives the policy the things an allowed action uses', async () => {
+  const ctx = await setupTest();
+
+  const given = ctx.capability.narrowUnchecked(
+    ['shed.take'],
+    [],
+    [{ type: 'shed.tool', in: ['rake'] }],
+  );
+
+  await given.actUnchecked('shed.take', { tool: 'rake' });
+
+  expect(ctx.asked.at(-1)?.impact.uses).toStrictEqual([{ type: 'shed.tool', id: 'rake' }]);
+});
+
 test('it never widens what an outer limit allows', async () => {
   const ctx = await setupTest();
 

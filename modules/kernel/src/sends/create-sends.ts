@@ -302,6 +302,7 @@ function isSameSubject(left: SubjectRef, right: SubjectRef): boolean {
 }
 
 // A change in what the send uses calls the send off as a stop does.
+// Taking a question back, and a change in what the send uses, both call the send off as a stop does.
 function pickAbandonedBy(state: 'expired' | 'withdrawn', by: WithdrawnBy | null): AbandonedBy {
   if (state === 'expired' || by === null) {
     return 'ruling';

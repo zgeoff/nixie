@@ -9,6 +9,7 @@ import type {
 } from '../kernel-parts.ts';
 import type { AnyFeature, AnyScope } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
+import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
 export interface InstalledOperationsPlan {
@@ -181,6 +182,10 @@ function findOperationIssue(
 
   if (!isOperation(brought.operation)) {
     return 'it needs a description, input and output schemas, and impact, describe and apply functions';
+  }
+
+  if (hasSecretFields(brought.operation) && brought.operation.send !== undefined) {
+    return 'it keeps secret fields and declares a send, whose later checks need its input and result whole';
   }
 
   if (!TOOL_NAME.test(brought.toolName)) {
