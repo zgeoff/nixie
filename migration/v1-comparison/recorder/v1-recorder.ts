@@ -3,9 +3,13 @@
 // renders the requests it writes.
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
+// @boundaries-ignore a v1 package, which v1's server lists
 import { setShortIDDrawer } from '@heynixie/db/database';
+// @boundaries-ignore a v1 package, which v1's server lists
 import { waitForCondition } from '@heynixie/testing';
+// @boundaries-ignore a v1 package, which v1's server lists
 import { loopHostFrameSchema } from '@heynixie/wire/loop';
+// @boundaries-ignore v1's server lists it
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createTestClient } from './test-utils/create-test-client';
