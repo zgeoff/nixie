@@ -26,6 +26,7 @@ import type {
   OperationsOf,
   Outbox,
   Policy,
+  ReadFileFacts,
   ReadTx,
   Scope,
   WriteTx,
@@ -47,6 +48,9 @@ export interface TestHostOptions<Features extends readonly AnyFeature[]> {
 
   // Receives each late notice; by default the test outbox records it and delivers.
   readonly outbox?: Outbox;
+
+  // Reads the name and type of a file a card shows; by default a card shows no file's name.
+  readonly readFileFacts?: ReadFileFacts;
 
   // The core-tier subject types the plan lists, such as agent.thread; none by default.
   readonly coreSubjects?: HostPlan<readonly AnyFeature[]>['coreSubjects'];
@@ -182,6 +186,7 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
     },
     coreSubjects: options.coreSubjects ?? [],
     bind: () => {},
+    ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
   };
 
   const started = await startKernelHost(plan, {

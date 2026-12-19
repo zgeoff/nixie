@@ -39,6 +39,7 @@ const isPrivate = z.literal(true).exactOptional();
 const withdrawnBy = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
   z.object({ kind: z.literal('forget'), subject: subjectRef }),
+  z.object({ kind: z.literal('asker') }),
   z.object({ kind: z.literal('changed'), subject: subjectRef }),
 ]);
 
@@ -63,7 +64,12 @@ const actionResult = z.discriminatedUnion('kind', [
     sentence: z.string().exactOptional(),
   }),
   z.object({ kind: z.literal('denied'), actionID, reason: rulingReason }),
-  z.object({ kind: z.literal('rejected'), actionID, byActorID: z.string() }),
+  z.object({
+    kind: z.literal('rejected'),
+    actionID,
+    byActorID: z.string(),
+    note: z.string().exactOptional(),
+  }),
   z.object({
     kind: z.literal('asked'),
     actionID,
@@ -97,13 +103,28 @@ const actionResult = z.discriminatedUnion('kind', [
 
 const editKind = z.enum(['text', 'time', 'list']);
 const editSchema = z.record(z.string(), z.unknown());
+const clears = z.array(path).exactOptional();
 
 const fieldEdit = z.union([
-  z.object({ path, kind: editKind }),
-  z.object({ path, kind: z.literal('schema'), schema: editSchema }),
+  z.object({ path, clears, kind: editKind }),
+  z.object({ path, clears, kind: z.literal('schema'), schema: editSchema }),
 ]);
 
-const field = z.object({ label: z.string(), value: z.string(), edit: fieldEdit.exactOptional() });
+const label = z.string();
+const point = z.object({ x: z.number(), y: z.number() });
+const fileFacts = z.object({ name: z.string(), type: z.string() });
+
+const field = z.union([
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
+  z.object({ label, edit: fieldEdit }),
+  z.object({ label, html: z.string() }),
+  z.object({
+    label,
+    file: subjectRef,
+    point: point.exactOptional(),
+    facts: fileFacts.exactOptional(),
+  }),
+]);
 
 const description = z.object({
   sentence: z.string(),
@@ -166,6 +187,7 @@ const question = z.object({
   description: questionDescription,
   raisedAtMs: z.number(),
   expiry,
+  laterUntilMs: z.number().nullable(),
   state: questionState,
 }) satisfies z.ZodType<Question>;
 
@@ -230,6 +252,9 @@ const limit = z.int().min(1).max(200).exactOptional();
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
+// v1's longest note beside an answer.
+const ANSWER_NOTE_MOST = 500;
+
 export const KERNEL_OP_SCHEMAS = {
   nothing: z.null(),
   onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
@@ -243,11 +268,14 @@ export const KERNEL_OP_SCHEMAS = {
     choice: z.string(),
     seenDescriptionVersion: z.string().nullable(),
     edits: z.array(edit).exactOptional(),
+    note: z.string().min(1).max(ANSWER_NOTE_MOST).exactOptional(),
+    laterUntilMs: z.int().exactOptional(),
   }) satisfies z.ZodType<Answer>,
   answerResult: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('answered'), result: actionResult }),
     z.object({ kind: z.literal('not-run'), result: actionResult }),
     z.object({ kind: z.literal('held'), by: z.array(hold) }),
+    z.object({ kind: z.literal('later'), untilMs: atMs }),
     z.object({ kind: z.literal('stale'), current: description }),
     z.object({ kind: z.literal('closed'), state: closedState, result: actionResult.nullable() }),
     z.object({ kind: z.literal('invalid-edit'), issues }),
@@ -279,6 +307,15 @@ export const KERNEL_OP_SCHEMAS = {
     nextBeforeSeq: z.int().min(0).nullable(),
     hasMore: z.boolean(),
   }) satisfies z.ZodType<ActivityPage>,
+  withdrawRequest: z.strictObject({
+    proposalID: z.string().min(1).describe('The short ID of the approval you asked for.'),
+  }),
+  withdrawResult: z.object({ status: z.enum(['withdrawn', 'closed']) }),
+  withdrawRefusal: z.object({
+    code: z.enum(['not-yours', 'not-withdrawable']),
+    message: z.string(),
+  }),
+  markSeenRequest: z.strictObject({ questionID }),
   forgetRequest: z.strictObject({ subject: subjectRef }) satisfies z.ZodType<ForgetRequest>,
   forgetResult: z.object({
     erasedEvents: z.int(),

@@ -19,7 +19,18 @@ test('it refuses an answer with a field it does not know', () => {
     questionID: 'q-1',
     choice: 'approve',
     seenDescriptionVersion: null,
-    note: 'extra',
+    reason: 'extra',
+  });
+
+  expect(parsed.success).toBe(false);
+});
+
+test('it refuses a note longer than 500 characters', () => {
+  const parsed = KERNEL_OP_SCHEMAS.answer.safeParse({
+    questionID: 'q-1',
+    choice: 'reject',
+    seenDescriptionVersion: null,
+    note: 'a'.repeat(501),
   });
 
   expect(parsed.success).toBe(false);

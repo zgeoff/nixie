@@ -19,6 +19,8 @@ import type {
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
+import type { PutOff } from './questions/read-later.ts';
+import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { KernelSubjectType, KernelTables } from './schema/kernel-tables.ts';
 import type {
   ActionID,
@@ -38,6 +40,7 @@ import type {
   Description,
   Destination,
   Effect,
+  FileFacts,
   ForgetResult,
   Hold,
   IDSource,
@@ -105,7 +108,10 @@ export interface FeatureTxScope {
   readonly wireRead: (tx: ReadTransaction) => WiredRead;
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
-  readonly readOpenQuestionCount: (tx: ReadTransaction, cause: SubjectRef) => Promise<number>;
+
+  // The cause of the action the transaction runs for, or empty outside an action.
+  readonly cause: readonly SubjectRef[];
+  readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
@@ -132,6 +138,10 @@ export interface InstalledOperation {
 
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
+
+  // True for a kernel operation whose only change records what the user looked at, such as a card
+  // they saw. Inspection leaves it out of activity like a read.
+  readonly isLook?: true;
 
   // The feature that brings the one this operation belongs to, so it can come and go while nixie
   // runs; null for one that is there from the start.
@@ -188,6 +198,7 @@ export interface KernelOperationEntry {
 
   // False keeps only the result's kind, for a view the client reads live.
   readonly storesResult?: false;
+  readonly isLook?: true;
 }
 
 // What a kernel operation reaches: the kernel's areas, and a kernel transaction over the store
@@ -211,6 +222,9 @@ export interface KernelContext {
   readonly policyTimeoutMs: number;
   readonly operations: InstalledOperations;
   readonly outbox: Deferred<Outbox>;
+
+  // The name and type of a file a card shows, or null when the distribution reads none.
+  readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
   readonly signal: AbortSignal;
   readonly grants: CauseGrants;
 
@@ -388,6 +402,8 @@ export interface Answerer {
   readonly presence: Presence | null;
 }
 
+export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
+
 export interface Questions {
   readonly raise: (
     ktx: KernelWriteTx,
@@ -408,8 +424,21 @@ export interface Questions {
     subject: SubjectRef,
     asker: Asker | null,
   ) => Promise<number>;
+
+  // Withdraws the question with the short ID for whoever asked it.
+  readonly withdrawAsked: (
+    ktx: KernelWriteTx,
+    shortID: string,
+    asker: Pick<ActionView, 'actor' | 'cause'>,
+  ) => Promise<WithdrawnAsked>;
+
+  // Records the first time a client showed the question's card. A later time changes nothing.
+  readonly markSeen: (ktx: KernelWriteTx, questionID: QuestionID) => Promise<void>;
+
+  // When and why the user put the action's open question off, or null.
+  readonly readLater: (ktx: KernelReadTx, actionID: ActionID) => Promise<PutOff | null>;
   readonly read: (ktx: KernelReadTx, filter: QuestionsFilter) => Promise<readonly Question[]>;
-  readonly readOpenCount: (ktx: KernelReadTx, cause: SubjectRef) => Promise<number>;
+  readonly readOpen: (ktx: KernelReadTx, cause: SubjectRef) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it.
   readonly runHeld: (write: KernelContext['write']) => Promise<void>;

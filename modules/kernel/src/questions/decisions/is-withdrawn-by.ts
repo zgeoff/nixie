@@ -14,8 +14,9 @@ export interface WithdrawalCandidate {
 // except one about an unknown send: it may have happened, and every read draws it again. A forget
 // also takes questions it names, or whose event it erased.
 export function isWithdrawnBy(by: WithdrawnBy, candidate: WithdrawalCandidate): boolean {
-  // A change names its questions by what their actions use, so it takes none by cause.
-  if (by.kind === 'changed') {
+  // A change names its questions by what their actions use, and an asker names its own question,
+  // so neither takes any by cause.
+  if (by.kind === 'changed' || by.kind === 'asker') {
     return false;
   }
 

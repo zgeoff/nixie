@@ -302,6 +302,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
         nowMs: ktx.nowMs,
         reads,
         writes: scope.writes,
+        cause: request.cause,
       },
     ),
   );

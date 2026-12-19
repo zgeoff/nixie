@@ -186,7 +186,7 @@ async function runNew(
     return readStop(deps, request);
   }
 
-  const action = { ...common, routine: isRoutine(request, judged) };
+  const action = { ...common, routine: isRoutine(request, judged, installed.isLook === true) };
 
   if (judged.kind === 'failed') {
     return writeActionOrStop(deps, { ...action, before: judged });

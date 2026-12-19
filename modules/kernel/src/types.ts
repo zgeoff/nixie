@@ -19,7 +19,15 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
-import type { ActionResult, OperationMap, Policy, PolicyInput, Ruling } from './host/types.ts';
+import type {
+  ActionResult,
+  FileFacts,
+  OperationMap,
+  Policy,
+  PolicyInput,
+  Question,
+  Ruling,
+} from './host/types.ts';
 import type { Send } from './sends/types.ts';
 
 export type * from './host/types.ts';
@@ -82,19 +90,40 @@ export interface Impact {
 
 export type Effect = `${string}.${string}`;
 
-export type FieldEdit =
-  | { readonly path: readonly (string | number)[]; readonly kind: 'text' | 'time' | 'list' }
-  | {
-      readonly path: readonly (string | number)[];
-      readonly kind: 'schema';
-      readonly schema: Record<string, unknown>;
-    };
+interface FieldEditFacts {
+  readonly path: readonly (string | number)[];
 
-export interface DescriptionField {
-  readonly label: string;
-  readonly value: string;
-  readonly edit?: FieldEdit;
+  // Inputs that an edit of this field makes wrong, such as the HTML of a letter whose text changed.
+  // The kernel takes them out of the edited input before the schema, the check and the rules see it.
+  readonly clears?: readonly (readonly (string | number)[])[];
 }
+
+export type FieldEdit =
+  | (FieldEditFacts & { readonly kind: 'text' | 'time' | 'list' })
+  | (FieldEditFacts & { readonly kind: 'schema'; readonly schema: Record<string, unknown> });
+
+// A point on a picture, from 0 to 1 across and down, so it holds at any size.
+export interface PicturePoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+// One line of a card: words, a form with no words of its own yet, HTML as it will look, or a
+// stored file, which a client shows by its name and type. A forget of the file withdraws the
+// question.
+export type DescriptionField =
+  | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
+  | { readonly label: string; readonly edit: FieldEdit }
+  | { readonly label: string; readonly html: string }
+  | {
+      readonly label: string;
+      readonly file: SubjectRef;
+      readonly point?: PicturePoint;
+
+      // The file's name and type, which the kernel reads in when it lists the question; an
+      // operation's own value is never kept.
+      readonly facts?: FileFacts;
+    };
 
 export interface Description {
   readonly sentence: string;
@@ -240,9 +269,12 @@ export interface ReadTx<S extends Scope> {
   // Pass it to another feature's read port, which reads in this same transaction.
   readonly wired: WiredRead;
 
-  // How many questions are open on actions whose cause names the subject, which must be one of
-  // this feature's own.
-  readonly readOpenQuestionCount: (cause: SubjectRef) => Promise<number>;
+  // The open questions on actions whose cause names the subject, oldest first, each with when a
+  // client first showed its card, or null. The subject is one of this feature's own, or one in the
+  // cause of the action that reads.
+  readonly readOpenQuestions: (
+    cause: SubjectRef,
+  ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {

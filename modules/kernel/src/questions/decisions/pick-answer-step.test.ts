@@ -6,10 +6,12 @@ function setupTest() {
   const question: AnswerSnapshot = {
     state: 'open',
     expiry: { atMs: 10_000, source: 'operation' },
+    deadlineMs: 10_000,
     target: 'action',
     choices: [
       { choice: 'approve', label: 'Approve', takesEdits: true },
       { choice: 'reject', label: 'Reject' },
+      { choice: 'later', label: 'Ask me later' },
     ],
   };
 
@@ -51,7 +53,7 @@ test.each([
     facts: { nowMs: 1000, input: 'present', current: 'drawn' },
     expected: {
       kind: 'invalid',
-      issues: [{ path: ['choice'], message: 'choose one of: approve, reject' }],
+      issues: [{ path: ['choice'], message: 'choose one of: approve, reject, later' }],
     },
   },
   {
@@ -223,6 +225,114 @@ test.each([
       current: 'none',
     },
     expected: { kind: 'reject-action' },
+  },
+  {
+    name: 'reject-action for a rejection with a note',
+    question: {},
+    answer: { choice: 'reject', seenDescriptionVersion: 'v1', note: 'Not the roses.' },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'reject-action' },
+  },
+  {
+    name: 'invalid for a note on an approval',
+    question: {},
+    answer: { choice: 'approve', seenDescriptionVersion: 'v1', note: 'Go ahead.' },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'invalid', issues: [{ path: ['note'], message: 'approve takes no note' }] },
+  },
+  {
+    name: 'later for a time ahead and before the deadline',
+    question: {},
+    answer: {
+      choice: 'later',
+      seenDescriptionVersion: null,
+      laterUntilMs: 5000,
+      note: 'After lunch.',
+    },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'later', untilMs: 5000 },
+  },
+  {
+    name: 'invalid for a later with no time',
+    question: {},
+    answer: { choice: 'later', seenDescriptionVersion: null },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['laterUntilMs'],
+          message: 'later takes a time to ask again, and nothing else does',
+        },
+      ],
+    },
+  },
+  {
+    name: 'invalid for a time to ask again on a rejection',
+    question: {},
+    answer: { choice: 'reject', seenDescriptionVersion: null, laterUntilMs: 5000 },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['laterUntilMs'],
+          message: 'later takes a time to ask again, and nothing else does',
+        },
+      ],
+    },
+  },
+  {
+    name: 'invalid for a later in the past',
+    question: {},
+    answer: { choice: 'later', seenDescriptionVersion: null, laterUntilMs: 1000 },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [{ path: ['laterUntilMs'], message: 'the time to ask again must be ahead' }],
+    },
+  },
+  {
+    name: 'invalid for a later at the deadline',
+    question: {},
+    answer: { choice: 'later', seenDescriptionVersion: null, laterUntilMs: 10_000 },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['laterUntilMs'],
+          message: "the time to ask again must come before the action's deadline",
+        },
+      ],
+    },
+  },
+  {
+    name: 'invalid for a later more than 30 days ahead',
+    question: { expiry: null, deadlineMs: null },
+    answer: {
+      choice: 'later',
+      seenDescriptionVersion: null,
+      laterUntilMs: 1000 + 30 * 24 * 60 * 60 * 1000 + 1,
+    },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: {
+      kind: 'invalid',
+      issues: [
+        { path: ['laterUntilMs'], message: 'the time to ask again must be at most 30 days ahead' },
+      ],
+    },
+  },
+  {
+    name: 'later for exactly 30 days ahead with no deadline',
+    question: { expiry: null, deadlineMs: null },
+    answer: {
+      choice: 'later',
+      seenDescriptionVersion: null,
+      laterUntilMs: 1000 + 30 * 24 * 60 * 60 * 1000,
+    },
+    facts: { nowMs: 1000, input: 'present', current: 'drawn' },
+    expected: { kind: 'later', untilMs: 1000 + 30 * 24 * 60 * 60 * 1000 },
   },
 ] as const)('#pickAnswerStep gives $name', (row) => {
   const ctx = setupTest();

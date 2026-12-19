@@ -9,13 +9,24 @@ const detail = z.json().exactOptional();
 const pathPart = z.union([z.string(), z.number()]);
 const path = z.array(pathPart);
 const editSchema = z.record(z.string(), z.unknown());
+const clears = z.array(path).exactOptional();
 
 const fieldEdit = z.union([
-  z.object({ path, kind: z.enum(['text', 'time', 'list']) }),
-  z.object({ path, kind: z.literal('schema'), schema: editSchema }),
+  z.object({ path, clears, kind: z.enum(['text', 'time', 'list']) }),
+  z.object({ path, clears, kind: z.literal('schema'), schema: editSchema }),
 ]);
 
-const field = z.object({ label: z.string(), value: z.string(), edit: fieldEdit.exactOptional() });
+const label = z.string();
+const point = z.object({ x: z.number(), y: z.number() }).exactOptional();
+
+// A kept file line holds only the file and its point: its name and type are read in on each list.
+const field = z.union([
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
+  z.object({ label, edit: fieldEdit }),
+  z.object({ label, html: z.string() }),
+  z.object({ label, file: subjectRef, point }),
+]);
+
 const takesEdits = z.boolean().exactOptional();
 
 // Kernel tables keep these values as JSON text that only the kernel writes; each read parses them
@@ -44,6 +55,7 @@ export const QUESTION_SCHEMAS = {
   withdrawnBy: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('stop'), cause: subjectRef }),
     z.object({ kind: z.literal('forget'), subject: subjectRef }),
+    z.object({ kind: z.literal('asker') }),
     z.object({ kind: z.literal('changed'), subject: subjectRef }),
   ]),
   raisedClear: z.object({
@@ -56,7 +68,18 @@ export const QUESTION_SCHEMAS = {
     expirySource: z.enum(['operation', 'policy']).nullable(),
     descriptionVersion: z.string().nullable(),
     uses: z.array(subjectRef).exactOptional(),
+
+    // The operation's own deadline, which the expiry may come before, and which putting the
+    // question off never moves.
+    deadlineMs: z.number().nullable().exactOptional(),
   }),
+  laterClear: z.object({
+    untilMs: z.number(),
+    expiresAtMs: z.number().nullable(),
+    expirySource: z.enum(['operation', 'policy']).nullable(),
+  }),
+  laterPayload: z.object({ note: z.string().exactOptional() }),
+  seenClear: z.object({ atMs: z.number() }),
   raisedPayload: z.object({
     descriptionJSON: z.string().exactOptional(),
     reasonJSON: z.string().exactOptional(),

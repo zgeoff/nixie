@@ -252,6 +252,7 @@ function startKernel(
       owners: new Map(),
     }),
     outbox: { get: () => outbox },
+    readFileFacts: () => Promise.resolve(null),
     signal: new AbortController().signal,
     grants: createCauseGrants(),
     allHeld: { isHeld: false },

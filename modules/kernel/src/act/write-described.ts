@@ -13,7 +13,7 @@ export interface DescribedAction {
   readonly isPrivate: boolean;
 }
 
-// Keeps the sentence and plain lines an action was described with, so they outlive its operation.
+// Keeps the sentence and the text lines an action was described with, so they outlive its operation.
 // An operation with secret input keeps no words, because they could quote the secret, and a
 // description that failed to draw keeps none.
 export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction): Promise<void> {
@@ -37,7 +37,9 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
     clear: { isPrivate: action.isPrivate },
     payload: {
       sentence: shown.sentence,
-      fields: shown.fields.map((field) => ({ label: field.label, value: field.value })),
+      fields: shown.fields.flatMap((field) =>
+        'value' in field ? [{ label: field.label, value: field.value }] : [],
+      ),
     },
   });
 }

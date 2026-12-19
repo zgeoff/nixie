@@ -23,6 +23,10 @@ export async function createQuestionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('closed_at_ms', 'integer')
     .addColumn('raised_event_id', 'text', (column) => column.notNull())
     .addColumn('uses', 'text')
+    .addColumn('deadline_ms', 'integer')
+    .addColumn('later_until_ms', 'integer')
+    .addColumn('later_event_id', 'text')
+    .addColumn('seen_at_ms', 'integer')
     .execute();
 
   await db.schema

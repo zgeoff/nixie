@@ -28,10 +28,14 @@ import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
-import { readOpenQuestionCount } from './read-open-question-count.ts';
+import { readFileFacts } from './read-file-facts.ts';
+import { readLater } from './read-later.ts';
+import { readOpenQuestions } from './read-open-questions.ts';
 import { readRaisedText } from './read-raised-text.ts';
 import type { QuestionRow } from './types.ts';
+import { withdrawAsked } from './withdraw-asked.ts';
 import { withdrawUsing } from './withdraw-using.ts';
+import { writeSeen } from './write-seen.ts';
 
 export function createQuestions(context: KernelContext, parts: KernelParts): Questions {
   return {
@@ -65,8 +69,11 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     runHeld: (write) => runHeldAnswers(context, parts, write),
     withdraw: (ktx, by, erasedEventIDs) => withdrawQuestions(ktx, parts, by, erasedEventIDs),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
+    withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
+    markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
+    readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
-    readOpenCount: (ktx, cause) => readOpenQuestionCount(ktx, parts, cause),
+    readOpen: (ktx, cause) => readOpenQuestions(ktx, parts, cause),
     expireDue: (write = context.write) => expireDueQuestions({ ...context, write }, parts),
     readNextExpiryAtMs: async (ktx) => {
       const next = await ktx.db
@@ -104,6 +111,7 @@ async function raiseQuestion(
       expiresAtMs: expiry?.atMs ?? null,
       expirySource: expiry?.source ?? null,
       descriptionVersion: description.kind === 'drawn' ? description.version : null,
+      deadlineMs: draft.expiry.operationAtMs,
       ...(draft.uses === undefined || draft.uses.length === 0
         ? {}
         : { uses: draft.uses.map((used) => ({ type: used.type, id: used.id })) }),
@@ -250,7 +258,10 @@ async function readQuestions(
 
       const opened = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
       const description = opened?.description ?? buildStoredDescription(row, raised);
-      const question = buildQuestion(row, action, description, raised);
+
+      const shown = await readFileFacts(ktx, context, description);
+
+      const question = buildQuestion(row, action, shown, raised);
 
       // Nothing of a gone operation can run, so its card offers only what starts nothing.
       const choices =

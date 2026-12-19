@@ -355,9 +355,11 @@ test('#forget erases a held action and the words it keeps, and withdraws its car
         choices: [
           { choice: 'approve', label: 'Approve' },
           { choice: 'reject', label: 'Reject' },
+          { choice: 'later', label: 'Ask me later' },
         ],
         description: { kind: 'failed' },
         expiry: null,
+        laterUntilMs: null,
         id: expect.any(String),
         operation: 'garden.label',
         raisedAtMs: 0,

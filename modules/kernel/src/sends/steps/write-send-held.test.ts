@@ -94,7 +94,7 @@ async function setupTest() {
     askForCode: () =>
       Promise.reject(
         new NeedsUserError('mail.test asks: What is the sign-in code?', {
-          fields: [{ label: 'Code', value: '', edit: { path: ['code'], kind: 'text' } }],
+          fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
         }),
       ),
     hangUntilCut: (request: CourierRequest) =>
@@ -164,7 +164,7 @@ test("it shows you the service's question with the fields it asks you to fill in
       kind: 'drawn',
       value: {
         sentence: 'mail.test asks: What is the sign-in code?',
-        fields: [{ label: 'Code', value: '', edit: { path: ['code'], kind: 'text' } }],
+        fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
       },
       version: expect.any(String),
     },

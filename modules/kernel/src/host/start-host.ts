@@ -154,6 +154,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
     outbox: plan.outbox,
+    readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
 
     // A conversion reaches nothing outside, so it takes no brought feature, which could send.

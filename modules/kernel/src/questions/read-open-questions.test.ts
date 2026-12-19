@@ -83,14 +83,21 @@ async function setupTest() {
 
       await testHost.runWorker('kernel.due');
     },
-    countFor: (bedID: string) =>
-      testHost.read(garden, (tx) => tx.readOpenQuestionCount({ type: 'garden.bed', id: bedID })),
-    countForeign: (bedID: string) =>
-      testHost.read(garden, (tx) => tx.readOpenQuestionCount({ type: 'shed.tool', id: bedID })),
+    markSeen: (questionID: QuestionID) =>
+      testHost.capability().act('kernel.mark-seen', { questionID }),
+    readFor: async (bedID: string) => {
+      const open = await testHost.read(garden, (tx) =>
+        tx.readOpenQuestions({ type: 'garden.bed', id: bedID }),
+      );
+
+      return open.map((question) => ({ id: question.id, seenAtMs: question.seenAtMs }));
+    },
+    readForeign: (bedID: string) =>
+      testHost.read(garden, (tx) => tx.readOpenQuestions({ type: 'shed.tool', id: bedID })),
   };
 }
 
-test('#readOpenQuestionCount counts the open questions of actions whose cause names the subject, and no others', async () => {
+test('#readOpenQuestions lists the open questions of actions whose cause names the subject, and no others', async () => {
   const ctx = await setupTest();
   const north = await ctx.digBed();
   const south = await ctx.digBed();
@@ -99,24 +106,48 @@ test('#readOpenQuestionCount counts the open questions of actions whose cause na
   await ctx.askToPlant(north.id);
   await ctx.askToPlant(south.id);
 
-  const count = await ctx.countFor(north.id);
+  const [first, second] = await ctx.readOpenQuestionIDs();
 
-  expect(count).toBe(2);
+  invariant(first !== undefined && second !== undefined, 'both held plants raised a question');
+
+  const open = await ctx.readFor(north.id);
+
+  expect(open).toStrictEqual([
+    { id: first, seenAtMs: null },
+    { id: second, seenAtMs: null },
+  ]);
 });
 
-test('#readOpenQuestionCount leaves out a question that is no longer open', async () => {
+test('#readOpenQuestions gives the time a client first showed the card', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.digBed();
+
+  await ctx.askToPlant(north.id);
+
+  const [questionID] = await ctx.readOpenQuestionIDs();
+
+  invariant(questionID !== undefined, 'the held plant raised a question');
+
+  await ctx.markSeen(questionID);
+
+  const open = await ctx.readFor(north.id);
+
+  expect(open).toStrictEqual([{ id: questionID, seenAtMs: 1_000_000 }]);
+});
+
+test('#readOpenQuestions leaves out a question that is no longer open', async () => {
   const ctx = await setupTest();
   const north = await ctx.digBed();
 
   await ctx.askToPlant(north.id);
   await ctx.forgetBed(north.id);
 
-  const count = await ctx.countFor(north.id);
+  const open = await ctx.readFor(north.id);
 
-  expect(count).toBe(0);
+  expect(open).toStrictEqual([]);
 });
 
-test('#readOpenQuestionCount leaves out a question once it is answered', async () => {
+test('#readOpenQuestions leaves out a question once it is answered', async () => {
   const ctx = await setupTest();
   const north = await ctx.digBed();
 
@@ -128,32 +159,32 @@ test('#readOpenQuestionCount leaves out a question once it is answered', async (
 
   await ctx.reject(questionID);
 
-  const count = await ctx.countFor(north.id);
+  const open = await ctx.readFor(north.id);
 
-  expect(count).toBe(0);
+  expect(open).toStrictEqual([]);
 });
 
-test('#readOpenQuestionCount leaves out a question once it expired', async () => {
+test('#readOpenQuestions leaves out a question once it expired', async () => {
   const ctx = await setupTest();
   const north = await ctx.digBed();
 
   await ctx.askToPlant(north.id);
   await ctx.expireDue();
 
-  const count = await ctx.countFor(north.id);
+  const open = await ctx.readFor(north.id);
 
-  expect(count).toBe(0);
+  expect(open).toStrictEqual([]);
 });
 
-test("#readOpenQuestionCount refuses a subject that is not one of the feature's own", async () => {
+test("#readOpenQuestions refuses a subject that is neither the feature's own nor in its action's cause", async () => {
   const ctx = await setupTest();
 
-  expect(ctx.countForeign('tool-1')).rejects.toThrow(
-    "garden may count only the questions its own subjects caused, not shed.tool's",
+  expect(ctx.readForeign('tool-1')).rejects.toThrow(
+    "garden may read only the questions its own subjects or its action's cause caused, not shed.tool's",
   );
 });
 
-test("#readOpenQuestionCount keeps a feature's read transaction usable where any feature's is", () => {
+test("#readOpenQuestions keeps a feature's read transaction usable where any feature's is", () => {
   interface Shed {
     readonly name: 'shed';
     readonly tables: Record<string, never>;
