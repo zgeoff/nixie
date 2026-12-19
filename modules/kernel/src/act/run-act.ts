@@ -1,7 +1,8 @@
+import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { ActionResult } from '../types.ts';
+import type { ActionID, ActionResult } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { CALLED_OFF_REASON, CUT_OFF_REASON } from './constants.ts';
 import type { OnceFlight, OnceFlights } from './create-once-flights.ts';
@@ -131,8 +132,17 @@ async function runNew(
     return { kind: 'revoked', cause: stopped };
   }
 
+  // An action under a key takes its ID before any of the operation's code runs, so a call from
+  // inside it that repeats the key hears which action it would wait on.
+  const actionID = flight === null ? null : toTagged<ActionID>(deps.context.ids.uuid());
+
+  if (flight !== null) {
+    flight.actionID = actionID;
+  }
+
   const common = {
     ...keyed,
+    actionID,
     askedAtMs: deps.context.clock.now(),
     claimed: null,
   };
@@ -204,10 +214,6 @@ async function runNew(
     return claimed.result;
   }
 
-  if (flight !== null && claimed !== null) {
-    flight.actionID = claimed.actionID;
-  }
-
   const prepared = await runPrepare(deps, {
     installed,
     actor: request.actor,
@@ -253,10 +259,6 @@ async function writeActionOrStop(
 
   if (written.kind !== 'run-outside') {
     return written;
-  }
-
-  if (flight !== null) {
-    flight.actionID = written.actionID;
   }
 
   const outside = action.installed.outside;

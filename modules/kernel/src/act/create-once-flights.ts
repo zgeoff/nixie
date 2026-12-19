@@ -4,7 +4,7 @@ import type { OnceKey } from './read-once-replay.ts';
 
 // An action under a key that runs in this process now.
 export interface OnceFlight {
-  // Known once the action's start is recorded.
+  // Known before the operation's own code runs, and never for a flight that only reads the key.
   actionID: ActionID | null;
   readonly ended: Promise<void>;
 }

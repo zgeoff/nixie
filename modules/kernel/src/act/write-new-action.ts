@@ -33,6 +33,9 @@ export interface NewAction {
   readonly signal: AbortSignal;
   readonly routine: boolean;
 
+  // The ID an action under a key took before its own code ran, or null to draw one with its start.
+  readonly actionID: ActionID | null;
+
   // The start this call wrote before its prepare, or null when the commit writes it.
   readonly claimed: ClaimedStart | null;
   readonly before:
@@ -69,7 +72,7 @@ export function writeNewAction(
       return earlier;
     }
 
-    const actionID = toTagged<ActionID>(ktx.newID());
+    const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
     const started = await writeStarted(deps, ktx, actionID, action);
 

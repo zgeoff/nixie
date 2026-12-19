@@ -9,6 +9,7 @@ async function setupTest() {
     digs: 0,
     dig: () => Promise.resolve('dug'),
     tools: 0,
+    counting: () => {},
     inspected: () => {},
   };
 
@@ -177,6 +178,28 @@ test('it answers failed to a repeat that waited while a forget erased the record
       kind: 'failed',
       actionID: expect.any(String),
       reason: 'the record of this action was forgotten',
+    },
+  });
+});
+
+test('it answers failed at once to a repeat of the key from inside an apply that has no prepare', async () => {
+  const ctx = await setupTest();
+
+  const inner = Promise.withResolvers<ActionResult>();
+
+  ctx.outside.counting = () => {
+    inner.resolve(ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' }));
+  };
+
+  const outer = await ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' });
+
+  expect({ outer, inner: await inner.promise }).toStrictEqual({
+    outer: { kind: 'done', actionID: expect.any(String), value: 0, sources: [] },
+    inner: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason:
+        'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
     },
   });
 });

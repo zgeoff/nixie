@@ -3,11 +3,13 @@ import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 
 // What the shed reaches outside for, which a test sets: how many digs began, what one does, how
-// many tools the shed holds now, and what runs once an inspection's record commits.
+// many tools the shed holds now, what runs as a count applies, and what runs once an inspection's
+// record commits.
 export interface ShedOutside {
   digs: number;
   dig: (signal: AbortSignal) => Promise<string>;
   tools: number;
+  counting: () => void;
   inspected: () => void;
 }
 
@@ -72,7 +74,11 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     output: z.number(),
     impact: () => READS,
     describe: () => ({ sentence: 'Count the tools.', fields: [] }),
-    apply: () => Promise.resolve(done(outside.tools)),
+    apply: () => {
+      outside.counting();
+
+      return Promise.resolve(done(outside.tools));
+    },
   });
 
   const unlock = kit.operation({

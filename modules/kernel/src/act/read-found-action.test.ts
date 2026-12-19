@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildTestTower } from '../sends/test-utils/build-test-tower.ts';
 import type { Belfry } from '../sends/test-utils/build-test-tower.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { ActionResult } from '../types.ts';
 import { buildTestShed } from './test-utils/build-test-shed.ts';
 import type { ShedOutside } from './test-utils/build-test-shed.ts';
 
@@ -10,6 +11,7 @@ async function setupTest() {
     digs: 0,
     dig: () => Promise.resolve('dug'),
     tools: 0,
+    counting: () => {},
     inspected: () => {},
   };
 
@@ -122,5 +124,27 @@ test('it answers a repeat under a key with what the first became after its opera
   expect({ first, repeat }).toStrictEqual({
     first: { kind: 'done', actionID: expect.any(String), value: 'dong', sources: [] },
     repeat: first,
+  });
+});
+
+test('it answers failed at once to a find of the key from inside the action that runs under it', async () => {
+  const ctx = await setupTest();
+
+  const inner = Promise.withResolvers<ActionResult | null>();
+
+  ctx.outside.counting = () => {
+    inner.resolve(ctx.you.findAction('shed.count', 'thread-1/call-1'));
+  };
+
+  const outer = await ctx.you.act('shed.count', {}, { once: 'thread-1/call-1' });
+
+  expect({ outer, inner: await inner.promise }).toStrictEqual({
+    outer: { kind: 'done', actionID: expect.any(String), value: 0, sources: [] },
+    inner: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason:
+        'this action repeats a key that is still running in the same call, and an action cannot wait on itself',
+    },
   });
 });

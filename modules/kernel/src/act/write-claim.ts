@@ -17,7 +17,7 @@ export function writeClaim(
       return { kind: 'replayed', result: earlier };
     }
 
-    const actionID = toTagged<ActionID>(ktx.newID());
+    const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
     const started = await writeStarted(deps, ktx, actionID, action);
 

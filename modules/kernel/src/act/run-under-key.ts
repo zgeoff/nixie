@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import type { ActionResult } from '../types.ts';
 import { SELF_WAIT_REASON } from './constants.ts';
 import type { OnceFlight, OnceFlights } from './create-once-flights.ts';
@@ -36,9 +37,9 @@ export async function runUnderKey(
 }
 
 function refuseSelfWait(flight: OnceFlight): ActionResult {
-  return flight.actionID === null
-    ? { kind: 'invalid', issues: [{ path: [], message: SELF_WAIT_REASON }] }
-    : { kind: 'failed', actionID: flight.actionID, reason: SELF_WAIT_REASON };
+  invariant(flight.actionID !== null, 'only a new action runs code that can repeat its key');
+
+  return { kind: 'failed', actionID: flight.actionID, reason: SELF_WAIT_REASON };
 }
 
 async function waitForEnd(flight: OnceFlight, signal: AbortSignal): Promise<'ended' | 'stopped'> {
