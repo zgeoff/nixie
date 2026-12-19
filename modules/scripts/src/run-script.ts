@@ -52,9 +52,6 @@ export interface ScriptRan {
   readonly isPrivate: boolean;
 }
 
-const FORGOTTEN =
-  'something this script read or did has been forgotten or has expired since, so the script stops here';
-
 type Picked = { readonly answers: readonly Answered[] } | { readonly stop: string };
 
 // Replays the script, does what it wants, and replays it with the answers, until it ends or all that it
@@ -118,7 +115,7 @@ export async function runScript(run: ScriptRun): Promise<ScriptRan> {
       }
 
       if (now.answer === null || now.kind !== next.kind) {
-        return { stop: now.kind === 'diverged' ? describeChangedPath(next) : FORGOTTEN };
+        return { stop: describeLost(next, now.kind) };
       }
 
       answers.push({ ...want, answer: now.answer });
@@ -128,6 +125,12 @@ export async function runScript(run: ScriptRun): Promise<ScriptRan> {
 
     for (const key of arrived.splice(0)) {
       const want = wanted.get(key);
+
+      // The kernel knows this use with other input, so the script isn't where it was.
+      if (want !== undefined && became.get(key)?.kind === 'diverged') {
+        return { stop: describeChangedPath(want) };
+      }
+
       const answer = became.get(key)?.answer;
 
       if (want !== undefined && answer !== undefined && answer !== null) {
@@ -240,6 +243,20 @@ function toKey(want: Pick<Want, 'operation' | 'count'>): string {
 
 function describeChangedPath(at: Pick<Want, 'operation' | 'count'>): string {
   return `this script took another path than it took before, at use ${String(at.count)} of ${at.operation}, so it stops here`;
+}
+
+const FORGOTTEN =
+  'something this script read or did has been forgotten or has expired since, so the script stops here';
+
+// An answer that the script heard, and that can't be had again as it was.
+function describeLost(heard: Heard, kind: string): string {
+  if (kind === 'diverged') {
+    return describeChangedPath(heard);
+  }
+
+  return kind === 'failed'
+    ? FORGOTTEN
+    : `nixie has changed since this script began, and ${heard.operation} no longer takes what the script gave it, so the script stops here`;
 }
 
 // A busy computer can make a good script late, so one late replay decides nothing.

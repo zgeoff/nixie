@@ -17,15 +17,29 @@ export const BEAN_SCRIPT = `
   return { text, chance, reply, sameReminder: JSON.stringify(left).includes(set.reminderID) };
 `;
 
+// Many reads, some side by side and some in a row, then one write, a question and an end.
+export const LARGE_SCRIPT = `
+  const beds = Array.from({ length: 8 }, (_, bed) => bed);
+  const boxes = await Promise.all(beds.map(async (bed) => {
+    const { letters } = await nixie.post.box();
+    return (await nixie.post.box()).letters + letters + bed;
+  }));
+  let total = 0;
+  for (const box of boxes.slice(0, 6)) total += box + (await nixie.post.box()).letters;
+  await nixie.reminders.set({ text: 'Counted the beans ' + total, dueAtMs: Date.now() + 3_600_000 });
+  const reply = await nixie.post.letter({ to: 'robin@garden.test', text: 'Total ' + total });
+  return { total, reply };
+`;
+
 // A folder to copy from, when the test starts where another process left off.
 export function setupScriptFolder(script: string, from: string | null = null) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-script-'));
 
-  writeFileSync(join(folder, 'script.ts'), script);
-
   if (from !== null) {
     cpSync(from, folder, { recursive: true });
   }
+
+  writeFileSync(join(folder, 'script.ts'), script);
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
@@ -48,7 +62,12 @@ export function setupScriptFolder(script: string, from: string | null = null) {
 
   onTestFinished(() => server.stop(true));
 
-  const spawn = (steps: readonly string[], killedKind: string | null, speed = 1) => {
+  const spawn = (
+    steps: readonly string[],
+    killedKind: string | null,
+    speed = 1,
+    killedTime = 1,
+  ) => {
     const preload =
       killedKind === null
         ? []
@@ -73,6 +92,7 @@ export function setupScriptFolder(script: string, from: string | null = null) {
           ...Bun.env,
           NIXIE_KILL_MARK: join(folder, 'mark.json'),
           NIXIE_KILL_KIND: killedKind ?? '',
+          NIXIE_KILL_TIME: String(killedTime),
           NIXIE_SPEED: String(speed),
         },
       },
@@ -89,8 +109,12 @@ export function setupScriptFolder(script: string, from: string | null = null) {
     readLetters: () => [...letters.values()],
 
     // Runs nixie until a step or a commit of the kind kills it.
-    runUntilDead: async (steps: readonly string[], killedKind: string | null = null) => {
-      const child = spawn(steps, killedKind);
+    runUntilDead: async (
+      steps: readonly string[],
+      killedKind: string | null = null,
+      killedTime = 1,
+    ) => {
+      const child = spawn(steps, killedKind, 1, killedTime);
 
       await child.exited;
 
@@ -124,9 +148,12 @@ export function readReturned(heard: readonly string[]) {
 }
 
 // A nixie that was killed while its script waited for an approval, with the note changed since.
-export const WAITING_FOLDER = await writeWaitingFolder();
+export const WAITING_FOLDER = await writeFolder(['note', 'run', 'asked', 'told', 'edit', 'die']);
 
-async function writeWaitingFolder(): Promise<string> {
+// A nixie with its note written and nothing run yet.
+export const INSTALLED_FOLDER = await writeFolder(['note', 'die']);
+
+async function writeFolder(steps: readonly string[]): Promise<string> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-script-waiting-'));
 
   process.on('exit', () => {
@@ -134,8 +161,6 @@ async function writeWaitingFolder(): Promise<string> {
   });
 
   writeFileSync(join(folder, 'script.ts'), BEAN_SCRIPT);
-
-  const steps = ['note', 'run', 'asked', 'told', 'edit', 'die'];
 
   // Nothing is sent before the approval, so no service has to answer.
   const child = Bun.spawn(

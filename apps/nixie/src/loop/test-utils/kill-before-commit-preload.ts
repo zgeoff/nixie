@@ -6,7 +6,11 @@ import invariant from 'tiny-invariant';
 
 const markPath = process.env['NIXIE_KILL_MARK'] ?? '';
 const killedKind = process.env['NIXIE_KILL_KIND'] ?? '';
+
+// Which commit of the kind it dies in, counted from 1.
+const killedTime = Number(process.env['NIXIE_KILL_TIME'] ?? '1');
 const held: string[] = [];
+let seen = 0;
 let isArmed = false;
 const nativePostMessage: unknown = Reflect.get(Worker.prototype, 'postMessage');
 
@@ -45,7 +49,10 @@ function watchQuery(message: unknown): void {
 
     held.push(...kinds);
 
-    isArmed ||= kinds.includes(killedKind);
+    if (kinds.includes(killedKind)) {
+      seen += 1;
+      isArmed ||= seen >= killedTime;
+    }
   }
 
   if (isArmed && sql === 'commit') {

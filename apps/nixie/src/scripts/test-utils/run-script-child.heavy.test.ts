@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import {
   BEAN_SCRIPT,
+  INSTALLED_FOLDER,
+  LARGE_SCRIPT,
   WAITING_FOLDER,
   readReturned,
   setupScriptFolder,
@@ -94,3 +96,29 @@ test('it stops where it is when what it read was forgotten, even if the script c
   expect(JSON.stringify(report)).not.toContain('returned');
   expect(JSON.stringify(report.reminders)).not.toContain('After');
 });
+
+// A commit of a batch of answers, the one write, and the commit in which the script comes to wait.
+test.each([
+  ['scripts.heard', 1],
+  ['scripts.heard', 5],
+  ['reminders.set', 1],
+  ['scripts.waits', 1],
+] as const)(
+  'it ends a large script the same way once when nixie dies in the commit of %s, time %d',
+  async (kind, time) => {
+    const ctx = setupTest(LARGE_SCRIPT, INSTALLED_FOLDER);
+
+    await ctx.runUntilDead(['run', 'asked', 'told', 'hold'], kind, time);
+
+    const report = await ctx.run(['asked', 'approve', 'ended']);
+
+    expect(readReturned(report.heard)).toContain('"total":87,"reply":"sent"');
+
+    expect(report.heard.at(-1)?.replaceAll('\\', '')).toContain(
+      '{"operation":"post.box","became":"done","times":22}',
+    );
+
+    expect(ctx.readLetters()).toHaveLength(1);
+    expect(JSON.stringify(report.reminders).match(/Counted the beans/gu)).toHaveLength(1);
+  },
+);

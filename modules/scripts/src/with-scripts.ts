@@ -29,7 +29,6 @@ export interface ScriptsSurface {
 
 const RUN_TOOL = 'scripts_run';
 const RESULT_TOOL = 'scripts_result';
-const END_TOOL = 'turn_end_silently';
 
 // Puts the typed client beside the regular tools, or in their place: one tool that runs a script. A
 // thread that may not run scripts sees no change.
@@ -54,7 +53,7 @@ export function withScripts(
         }
 
         return shown
-          .filter((spec) => options.isAlone !== true || [RUN_TOOL, END_TOOL].includes(spec.name))
+          .filter((spec) => options.isAlone !== true || spec.name === RUN_TOOL)
           .map((spec) => (spec.name === RUN_TOOL ? buildRunSpec(thread) : spec));
       },
       use: makeRunner(surface, thread, scripts, options),

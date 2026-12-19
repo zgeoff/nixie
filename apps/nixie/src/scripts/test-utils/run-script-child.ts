@@ -57,7 +57,7 @@ async function waitUntil(check: () => Promise<boolean>): Promise<void> {
       return;
     }
 
-    await Bun.sleep(20);
+    await Bun.sleep(60);
   }
 
   const heard = await nixie.readHeard();

@@ -51,9 +51,10 @@ type Outcome = z.infer<typeof OUTCOME>;
 
 const start = messageType({ value: z.object({ scriptID: z.string() }) });
 
-const ended = messageType({
+const news = messageType({
   value: OUTCOME,
-  words: (shown) => `The script that waited has ended: ${JSON.stringify(shown)}`,
+  words: (shown) =>
+    `${shown.state === 'waits' ? 'The script still waits' : 'The script that waited has ended'}: ${JSON.stringify(shown)}`,
 });
 
 // One tool that runs a script against nixie's operations. Each script is a thread of its own, which
@@ -83,7 +84,7 @@ export function scripts(options: ScriptsOptions) {
     subjects: { script: {}, outcome: {} },
     migrations: [{ name: 'create-scripts', up: createScriptsTables }],
     uses: {
-      threads: messages({ start, ended }),
+      threads: messages({ start, news }),
       work: runner<ScriptsScope>({ slots: 4, step: (step) => runStep(step) }),
     },
   });
@@ -159,13 +160,13 @@ export function scripts(options: ScriptsOptions) {
       payload: outcome,
     });
 
-    if (ran.end.kind === 'waits') {
-      return;
-    }
+    const isOver = ran.end.kind !== 'waits';
+    const unknown = outcome.actions.filter((line) => line.became === 'unknown');
 
-    if (row.is_told === 1) {
-      await kit.uses.threads.deliver(tx.wired, row.starter_id, 'ended', {
-        key: scriptID,
+    // A script that only goes on waiting is no news, until nobody can say whether something was sent.
+    if (row.is_told === 1 && (isOver || unknown.length > 0)) {
+      await kit.uses.threads.deliver(tx.wired, row.starter_id, 'news', {
+        key: isOver ? scriptID : `${scriptID}:unknown:${JSON.stringify(unknown)}`,
         value: outcome.isPrivate
           ? {
               state: outcome.state,
@@ -183,7 +184,9 @@ export function scripts(options: ScriptsOptions) {
       });
     }
 
-    await kit.uses.work.finish(tx.wired, threadID, { leave: 'ended' });
+    if (isOver) {
+      await kit.uses.work.finish(tx.wired, threadID, { leave: 'ended' });
+    }
   };
 
   const feature = kit.feature({
