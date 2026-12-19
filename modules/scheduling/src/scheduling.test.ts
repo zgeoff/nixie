@@ -102,6 +102,8 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
       return rows.map((row) => ({ kind: row.kind, target: `${row.target_type}/${row.target_id}` }));
     },
     forget: (subject: SubjectRef) => started.capability().act('kernel.forget', { subject }),
+    pause: () => live.testHost.capability().act('kernel.pause', {}),
+    resume: () => live.testHost.capability().act('kernel.resume', {}),
     readStoreText: () => Buffer.from(started.store.readBytes()).toString('latin1'),
     runWork: async () => {
       live.testHost.clock.advance(1000);
@@ -149,6 +151,23 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
   const timer = await ctx.readTimer('garden/a1');
 
   expect(timer?.state).toBe('fired');
+});
+
+test('it delivers no due timer while nixie is paused, and delivers it once nixie resumes', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+  await ctx.pause();
+  await ctx.runWork();
+
+  const during = await ctx.readDeliveries();
+
+  await ctx.resume();
+  await ctx.runWork();
+
+  const after = await ctx.readDeliveries();
+
+  expect({ during: during.length, after: after.length }).toStrictEqual({ during: 0, after: 1 });
 });
 
 test('it delivers an overdue timer in its first round with its original due time', async () => {
