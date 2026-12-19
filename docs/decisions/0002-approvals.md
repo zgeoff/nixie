@@ -11,13 +11,28 @@ Give standing consent for eligible actions through [rules](0059-the-rules-are-th
 the policy asks about an action, nixie records a question in
 [the event log](../architecture/event-log.md), and the assistant keeps working while you decide.
 
-Whoever raises a question declares its choices. A question about an action offers approve or reject,
-and you can edit the fields its description marks editable. A question about a send with an unknown
-outcome offers retry, happened or drop. A question that a send's attempt raises, because the service
-needs something from you, shows the attempt's sentence and the fields it asks you to fill in. It
-offers approve, which hands what you filled in to the next attempt, or reject, which calls the
-action off. nixie records with each question the version of the description it showed you. When your
-answer names an older version, nixie replies `stale`, with the current description.
+Whoever raises a question declares its choices. A question about an action offers approve, reject or
+later. A reject or a later can carry a note, which the asker reads word for word, and an approve
+takes none. A later names a time from now to at most 30 days ahead, and before the action's own
+deadline. The question stays open, comes back at that time, and its time to answer starts again
+then. A question waits 72 hours for an answer. A change to skills, rules or instructions waits 14
+days, and an operation can set a deadline of its own.
+
+A question's description shows each field as words, as a form with no words of its own, as HTML the
+way it will look, or as a stored file by its name and type. You can edit the fields the description
+marks editable. An edit can clear other inputs, such as the HTML drawn from the words you change,
+and nixie removes them before the schema, the check and the rules see the new input.
+
+A question about a send with an unknown outcome offers retry, happened or drop. A question that a
+send's attempt raises, because the service needs something from you, shows the attempt's sentence
+and the fields it asks you to fill in. It offers approve, which hands what you filled in to the next
+attempt, or reject, which calls the action off. nixie records with each question the version of the
+description it showed you. When your answer names an older version, nixie replies `stale`, with the
+current description.
+
+The actor that asked can withdraw its question, in work of the same cause. nixie withdraws a
+question itself when what its action would use changes, and the asker reads only that the question
+was withdrawn.
 
 When a hold covers the action or anything it uses, such as a pause, an approval answers `held`. The
 question stays open, and nixie runs the action once nothing holds it, after a restart too. When the
