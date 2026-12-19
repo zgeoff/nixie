@@ -17,6 +17,7 @@ async function setupTest() {
   const mailbox: Mailbox = {
     deliver: () => Promise.reject(new Error('the test set no answer')),
     look: () => Promise.resolve({ kind: 'missing' }),
+    file: () => Promise.resolve(),
     requests: [],
     looks: [],
   };

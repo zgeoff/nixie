@@ -17,10 +17,12 @@ export interface CourierRequest {
 }
 
 // A stand-in for a mail service that shows a sent mail only minutes later: each attempt and each
-// probe answers as the test sets it.
+// probe answers as the test sets it. The record step files each mail that went, with its message ID
+// when the service gave one, and fails when filing fails.
 export interface Mailbox {
   deliver: (request: CourierRequest) => Promise<string>;
   look: (key: string) => Promise<ProbeResult<string>>;
+  file: (messageID: string | null) => Promise<void>;
   readonly requests: CourierRequest[];
   readonly looks: string[];
 }
@@ -109,12 +111,14 @@ export function buildTestCourier(mailbox: Mailbox) {
 
         return mailbox.look(context.key);
       },
-      record: (_tx, _intent, outcome) => {
-        if (outcome.kind !== 'done' || outcome.sent === null) {
-          return Promise.resolve();
+      record: async (_tx, _intent, outcome) => {
+        if (outcome.kind !== 'done') {
+          return;
         }
 
-        return Promise.resolve(done({ messageID: outcome.sent }));
+        await mailbox.file(outcome.sent);
+
+        return outcome.sent === null ? undefined : done({ messageID: outcome.sent });
       },
     },
   });

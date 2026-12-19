@@ -73,7 +73,19 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
   const runProbe = async (due: SendRow): Promise<void> => {
     const found = await readProbeResult(due);
 
-    await deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, found));
+    const writeFound = (result: ProbeResult<unknown>): Promise<void> =>
+      deps.context.write((ktx) => writeProbeResult(ktx, deps, due.send_id, result));
+
+    try {
+      await writeFound(found);
+    } catch (error) {
+      if (signal.aborted) {
+        throw error;
+      }
+
+      // The probe found the send and nixie could not record it, so the outcome is unknown, not lost.
+      await writeFound({ kind: 'unknown' });
+    }
   };
 
   // A send whose operation or intent is gone cannot be probed, so its outcome stays unknown.

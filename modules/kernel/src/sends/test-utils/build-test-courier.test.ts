@@ -7,6 +7,7 @@ test('it returns the message ID the mail service answered, and notes the send', 
   const mailbox: Mailbox = {
     deliver: () => Promise.resolve('msg-1'),
     look: () => Promise.resolve({ kind: 'missing' }),
+    file: () => Promise.resolve(),
     requests: [],
     looks: [],
   };

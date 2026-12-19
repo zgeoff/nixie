@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { buildTestCourier } from '../test-utils/build-test-courier.ts';
@@ -9,6 +10,7 @@ async function setupTest() {
   const mailbox: Mailbox = {
     deliver: () => Promise.reject(new Error('the test set no answer')),
     look: () => Promise.reject(new Error('the test set no answer')),
+    file: () => Promise.resolve(),
     requests: [],
     looks: [],
   };
@@ -175,5 +177,103 @@ test('it asks you, and mails nothing again, when the service gives no answer abo
     requests: 1,
     result: expect.objectContaining({ kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } }),
     questions: [expect.objectContaining({ kind: 'unknown-send' })],
+  });
+});
+
+test('it asks you once, and looks no more, when the probe finds the mail and nixie cannot file it', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.hangUntilCut;
+  ctx.mailbox.look = () => Promise.resolve({ kind: 'landed', sent: 'msg-1' });
+  ctx.mailbox.file = () => Promise.reject(new Error('the mail archive is full'));
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  await waitFor(() => {
+    expect(ctx.mailbox.requests).toHaveLength(1);
+  });
+
+  const restarted = await ctx.restart([ctx.buildCourier()]);
+
+  await restarted.clock.advance(300_000);
+
+  await waitFor(async () => {
+    await restarted.runWorker('kernel.due');
+
+    expect(restarted.notices.map((notice) => notice.result.kind)).toStrictEqual(['sent']);
+  });
+
+  await restarted.clock.advance(60_000);
+  await restarted.runWorker('kernel.due');
+  await restarted.clock.advance(60_000);
+  await restarted.runWorker('kernel.due');
+  await restarted.clock.advance(60_000);
+  await restarted.runWorker('kernel.due');
+
+  const questions = await restarted.capability().act('kernel.questions', { state: 'open' });
+
+  expect({
+    looks: ctx.mailbox.looks.length,
+    requests: ctx.mailbox.requests.length,
+    result: restarted.notices[0]?.result,
+    questions: questions.kind === 'done' ? questions.value.map((question) => question.reason) : [],
+  }).toStrictEqual({
+    looks: 1,
+    requests: 1,
+    result: expect.objectContaining({ kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } }),
+    questions: [expect.objectContaining({ kind: 'unknown-send' })],
+  });
+});
+
+test('it ends the mail as done when you say it happened, even when nixie cannot file it', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.hangUntilCut;
+  ctx.mailbox.look = () => Promise.resolve({ kind: 'unknown' });
+  ctx.mailbox.file = () => Promise.reject(new Error('the mail archive is full'));
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  await waitFor(() => {
+    expect(ctx.mailbox.requests).toHaveLength(1);
+  });
+
+  const restarted = await ctx.restart([ctx.buildCourier()]);
+
+  const owner = restarted.capability();
+
+  await restarted.clock.advance(300_000);
+
+  const question = await waitFor(async () => {
+    await restarted.runWorker('kernel.due');
+
+    const listed = await owner.act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    const [open] = listed.value;
+
+    invariant(open?.description.kind === 'drawn', 'the send asked a readable question');
+
+    return { id: open.id, version: open.description.version };
+  });
+
+  const answered = await owner.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'happened',
+    seenDescriptionVersion: question.version,
+  });
+
+  const send = await ctx.readSend();
+
+  expect({ answered, state: send.state }).toMatchObject({
+    answered: {
+      kind: 'done',
+      value: {
+        kind: 'answered',
+        result: { kind: 'sent', outcome: { kind: 'done', sent: null, confirmedBy: 'owner' } },
+      },
+    },
+    state: 'done',
   });
 });

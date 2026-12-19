@@ -7,7 +7,7 @@ import type { ActionID, Outcome, SendID, WithdrawnBy } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
 import { hasOnlyRefusals } from './has-only-refusals.ts';
 import { readSendRow } from './steps/read-send-row.ts';
-import { writeSendOutcome } from './steps/write-send-outcome.ts';
+import { writeOwnerConfirmedOutcome, writeSendOutcome } from './steps/write-send-outcome.ts';
 import { writeSendUnknown, writeUnknownForOwner } from './steps/write-send-unknown.ts';
 import type { AbandonedBy, QueuedSend, SendRow, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
@@ -223,9 +223,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
 
           ktx.afterCommit(deps.wake);
         })
-        .with('happened', () =>
-          writeSendOutcome(ktx, deps, row, { kind: 'done', sent: null, confirmedBy: answer.by.id }),
-        )
+        .with('happened', () => writeOwnerConfirmedOutcome(ktx, deps, row, answer.by.id))
         .with('drop', () => writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by: 'owner' }))
         .exhaustive();
     },

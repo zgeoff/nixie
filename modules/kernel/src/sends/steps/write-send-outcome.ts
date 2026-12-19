@@ -17,24 +17,43 @@ import { callerGraceMs } from '../constants.ts';
 import type { SendRow, SendsDeps } from '../types.ts';
 import { readSendIntent } from './read-send-intent.ts';
 
-// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
-interface SendEnd {
-  readonly touched: TouchedSubjects;
-  readonly answer: {
-    readonly installed: InstalledOperation;
-    readonly applied: Applied<unknown, unknown>;
-  } | null;
-}
-
-const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
-
 // Ends a send in ktx: the feature's record, the outcome event, the action's result and its late
 // notice. The caller checks the send has not ended.
-export async function writeSendOutcome(
+export function writeSendOutcome(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   row: SendRow,
   outcome: FinalOutcome<unknown>,
+): Promise<void> {
+  return writeOutcome(ktx, deps, row, { outcome, standsWithoutRecord: false });
+}
+
+// Ends a send the owner said happened. A record that fails keeps nothing, and the action settles as
+// sent with the plain outcome.
+export function writeOwnerConfirmedOutcome(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  confirmedBy: string,
+): Promise<void> {
+  return writeOutcome(ktx, deps, row, {
+    outcome: { kind: 'done', sent: null, confirmedBy },
+    standsWithoutRecord: true,
+  });
+}
+
+// How a send ends. An owner's word stands even when record fails; any other outcome needs record
+// to keep the answer.
+interface Ending {
+  readonly outcome: FinalOutcome<unknown>;
+  readonly standsWithoutRecord: boolean;
+}
+
+async function writeOutcome(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  ending: Ending,
 ): Promise<void> {
   // A forget can erase the action while its attempt is out. The outcome still lands, so the fact of
   // the send stays, but it keeps none of the words the forget erased.
@@ -43,32 +62,12 @@ export async function writeSendOutcome(
     id: row.action_id,
   });
 
-  const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
-  const installed = deps.context.operations.get(row.operation);
-  const send = installed?.operation.send;
-  let ended = NOTHING_RECORDED;
+  const kept = isForgotten ? pickForgottenOutcome(ending.outcome) : ending.outcome;
+  const recording = { kept, isForgotten };
 
-  if (installed !== undefined && send !== undefined) {
-    const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
-
-    if (intent.kind === 'present') {
-      const touched: TouchedSubjects = { reads: [], writes: [] };
-
-      const recorded = await send.record(
-        deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
-        intent.value,
-        kept,
-      );
-
-      // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
-      const hasAnswer = recorded !== undefined && kept.kind === 'done' && !isForgotten;
-
-      ended = {
-        touched: isForgotten ? ended.touched : touched,
-        answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
-      };
-    }
-  }
+  const ended = ending.standsWithoutRecord
+    ? await runRecordOrNothing(ktx, deps, row, recording)
+    : await runRecord(ktx, deps, row, recording);
 
   // A failure's reason can quote the service or the input, so it stays sealed, and a later forget
   // that erases the action erases this event with it.
@@ -87,16 +86,6 @@ export async function writeSendOutcome(
   await writeEndedResult(ktx, deps, row, { outcome: kept, ...ended });
 }
 
-// Tells the action's caller how its send stands when no record ran, such as an unknown outcome.
-export function writeSendResult(
-  ktx: KernelWriteTx,
-  deps: SendsDeps,
-  row: SendRow,
-  outcome: Outcome<unknown>,
-): Promise<void> {
-  return writeEndedResult(ktx, deps, row, { outcome, ...NOTHING_RECORDED });
-}
-
 // The reason a failed send gives once a forget has erased its action.
 const FORGOTTEN_REASON = 'The reason was erased with the action.';
 
@@ -106,6 +95,87 @@ function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unkn
     .with({ kind: 'failed' }, () => ({ kind: 'failed', reason: FORGOTTEN_REASON }))
     .with({ kind: 'abandoned' }, (abandoned) => abandoned)
     .exhaustive();
+}
+
+// The outcome record runs on, and whether a forget erased the action while the attempt was out.
+interface Recording {
+  readonly kept: FinalOutcome<unknown>;
+  readonly isForgotten: boolean;
+}
+
+// What record left behind: the subjects it read and wrote, and the answer it returned, if any.
+interface SendEnd {
+  readonly touched: TouchedSubjects;
+  readonly answer: {
+    readonly installed: InstalledOperation;
+    readonly applied: Applied<unknown, unknown>;
+  } | null;
+}
+
+const NOTHING_RECORDED: SendEnd = { answer: null, touched: { reads: [], writes: [] } };
+
+// Runs record in a savepoint, so a record that fails leaves none of its writes.
+async function runRecordOrNothing(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  recording: Recording,
+): Promise<SendEnd> {
+  try {
+    return await ktx.tx.withSavepoint((inner) =>
+      runRecord({ ...ktx, tx: inner }, deps, row, recording),
+    );
+  } catch {
+    return NOTHING_RECORDED;
+  }
+}
+
+// Runs the feature's record on the outcome, and keeps what it read, wrote and returned.
+async function runRecord(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  recording: Recording,
+): Promise<SendEnd> {
+  const installed = deps.context.operations.get(row.operation);
+  const send = installed?.operation.send;
+
+  if (installed === undefined || send === undefined) {
+    return NOTHING_RECORDED;
+  }
+
+  const intent = await readSendIntent(ktx.tx, deps.context.log, row, send);
+
+  if (intent.kind !== 'present') {
+    return NOTHING_RECORDED;
+  }
+
+  const touched: TouchedSubjects = { reads: [], writes: [] };
+
+  const recorded = await send.record(
+    deps.parts().actions.featureWriteTx(ktx, installed.feature, touched),
+    intent.value,
+    recording.kept,
+  );
+
+  // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
+  const hasAnswer =
+    recorded !== undefined && recording.kept.kind === 'done' && !recording.isForgotten;
+
+  return {
+    touched: recording.isForgotten ? NOTHING_RECORDED.touched : touched,
+    answer: hasAnswer ? { installed, applied: checkApplied(installed, recorded) } : null,
+  };
+}
+
+// Tells the action's caller how its send stands when no record ran, such as an unknown outcome.
+export function writeSendResult(
+  ktx: KernelWriteTx,
+  deps: SendsDeps,
+  row: SendRow,
+  outcome: Outcome<unknown>,
+): Promise<void> {
+  return writeEndedResult(ktx, deps, row, { outcome, ...NOTHING_RECORDED });
 }
 
 function pickOutcomePayload(outcome: FinalOutcome<unknown>): JsonObject {
