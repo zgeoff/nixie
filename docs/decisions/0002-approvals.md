@@ -13,10 +13,10 @@ the policy asks about an action, nixie records a question in
 
 Whoever raises a question declares its choices. A question about an action offers approve, reject or
 later. A reject or a later can carry a note, which the asker reads word for word, and an approve
-takes none. A later names a time from now to at most 30 days ahead, and before the action's own
-deadline. The question stays open, comes back at that time, and its time to answer starts again
-then. A question waits 72 hours for an answer. A change to skills, rules or instructions waits 14
-days, and an operation can set a deadline of its own.
+takes none. When you answer later, name a time from now to at most 30 days ahead, and before the
+action's own deadline. The question stays open, comes back at that time, and its time to answer
+starts again then. A question waits 72 hours for an answer. A change to skills, rules or
+instructions waits 14 days, and an operation can set a deadline of its own.
 
 A question's description shows each field as words, as a form with no words of its own, as HTML the
 way it will look, or as a stored file by its name and type. You can edit the fields the description
