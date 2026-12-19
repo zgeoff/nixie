@@ -3960,6 +3960,7 @@ export interface Operations {
       readonly name: string;
       readonly brief: string;
       readonly tools?: readonly string[];
+      readonly context?: 'fresh' | 'continuing';
       readonly at?: string;
       readonly schedule?: Readonly<Record<string, unknown>>;
       readonly limits?: {
@@ -4055,6 +4056,12 @@ export interface Operations {
         readonly turns?: number;
         readonly dollars?: number;
       };
+      readonly model?: {
+        readonly provider: string;
+        readonly model: string;
+        readonly effort?: string;
+      };
+      readonly memory?: 'none' | 'read';
     };
     readonly output: {
       readonly kind: 'started';

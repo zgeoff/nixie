@@ -710,6 +710,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -767,6 +790,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
@@ -1564,6 +1592,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -1621,6 +1672,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
@@ -2420,6 +2476,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -2477,6 +2556,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
@@ -3278,6 +3362,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -3335,6 +3442,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
@@ -4187,6 +4299,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -4244,6 +4379,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
@@ -5049,6 +5189,29 @@
                 }
               },
               "description": "The most each run may use, such as { \"turns\": 40, \"dollars\": 2 }. Leave a meter out for its default. A run that reaches a limit pauses until {{ owner.name }} raises it."
+            },
+            "model": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["provider", "model"],
+              "description": "The model the task runs on. Leave it out for the usual one."
+            },
+            "memory": {
+              "description": "none for a task that is told nothing nixie remembers. Leave it out for read.",
+              "type": "string",
+              "enum": ["none", "read"]
             }
           },
           "required": ["name", "brief"]
@@ -5106,6 +5269,11 @@
               "items": {
                 "type": "string"
               }
+            },
+            "context": {
+              "description": "continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.",
+              "type": "string",
+              "enum": ["fresh", "continuing"]
             },
             "at": {
               "description": "One time, as an ISO 8601 date and time with its offset.",
