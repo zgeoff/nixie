@@ -35,6 +35,7 @@ import { REMINDERS_REACH, buildNixieReminders } from '../reminders/build-nixie-r
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { fillOwnerName } from '../tools/fill-owner-name.ts';
 import { makeToolSurface } from '../tools/make-tool-surface.ts';
 import { renderOutsideText } from '../tools/render/render-outside-text.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';
@@ -293,7 +294,14 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
           },
           threads: [thread],
           pools: [tasked.pool],
-          tools: makeToolSurface(surfaceOptions),
+          tools: (forThread) => {
+            const surface = makeToolSurface(surfaceOptions)(forThread);
+
+            return {
+              specs: () => fillOwnerName(surface.specs(), ownerName),
+              use: surface.use,
+            };
+          },
           system: '',
           context: [
             skilling.catalog,
