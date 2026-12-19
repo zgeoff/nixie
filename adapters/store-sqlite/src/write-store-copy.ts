@@ -6,7 +6,7 @@ export const COPY_FILES = { data: 'nixie.db', apart: 'keys.db' } as const;
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
-  'copyID' | 'takenAtMs' | 'apart' | 'seqFrom'
+  'copyID' | 'takenAtMs' | 'apart' | 'seqFrom' | 'lineID'
 > {
   // A folder that doesn't exist yet. It appears only once both files are whole.
   readonly folder: string;
@@ -26,6 +26,7 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
     takenAtMs: request.takenAtMs,
     apart: request.apart,
     seqFrom: request.seqFrom,
+    lineID: request.lineID,
     dataPath: join(partial, COPY_FILES.data),
     apartPath: join(partial, COPY_FILES.apart),
   });

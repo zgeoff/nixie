@@ -17,18 +17,40 @@ async function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await openTestStore(join(folder, 'store.db'), {
-    owners: [demoOwner],
-    onCommitHookError: () => {},
-  });
-
   const encoder = new TextEncoder();
+
+  // Opens a store on a file under the test's folder, with ways to write to it and copy it.
+  const openAt = async (file: string) => {
+    const store = await openTestStore(join(folder, file), {
+      owners: [demoOwner],
+      onCommitHookError: () => {},
+    });
+
+    onTestFinished(() => store.close());
+
+    return {
+      write: (work: (tables: Transaction<DemoTables>) => Promise<unknown>) =>
+        store.withWriteTransaction((tx) => work(demoOwner.toTables(tx))),
+      copy: (name: string, takenAtMs: number) =>
+        writeStoreCopy(store, {
+          folder: join(folder, name),
+          copyID: name,
+          takenAtMs,
+          apart: ['demo_blobs'],
+          seqFrom: { table: 'demo_counters', column: 'total' },
+          lineID: `${file}-line`,
+        }),
+    };
+  };
+
+  const original = await openAt('store.db');
 
   return {
     folder,
     encoder,
-    write: (work: (tables: Transaction<DemoTables>) => Promise<unknown>) =>
-      store.withWriteTransaction((tx) => work(demoOwner.toTables(tx))),
+    openAt,
+    write: original.write,
+    copy: original.copy,
 
     // Reads one of the test's files by its path under the test's folder.
     readRows: (path: readonly string[], query: string) => {
@@ -40,22 +62,15 @@ async function setupTest() {
 
       return db.query(query).all();
     },
-    copy: (name: string, takenAtMs: number) =>
-      writeStoreCopy(store, {
-        folder: join(folder, name),
-        copyID: name,
-        takenAtMs,
-        apart: ['demo_blobs'],
-        seqFrom: { table: 'demo_counters', column: 'total' },
-      }),
-    restore: (data: string, keys: string) =>
+    restore: (data: string, keys: string, file = 'restored.db') =>
       restoreStoreCopy({
         dataPath: join(folder, data, COPY_FILES.data),
         apartPath: join(folder, keys, COPY_FILES.apart),
         apart: ['demo_blobs'],
-        storePath: join(folder, 'restored.db'),
+        storePath: join(folder, file),
+        lineID: `${file}-line`,
       }),
-    probeRestored: () => existsSync(join(folder, 'restored.db')),
+    probeRestored: (file = 'restored.db') => existsSync(join(folder, file)),
   };
 }
 
@@ -76,7 +91,14 @@ test('#writeStoreCopy keeps the rows kept apart out of the data file, in the sec
   expect({ data, apart, mark }).toStrictEqual({
     data: [],
     apart: [{ id: 'gate' }],
-    mark: [{ copy_id: 'copy', taken_at_ms: 10_000, seq: 1 }],
+    mark: [
+      {
+        copy_id: 'copy',
+        taken_at_ms: 10_000,
+        seq: 1,
+        lines: '[{"lineID":"store.db-line","fromSeq":0}]',
+      },
+    ],
   });
 });
 
@@ -181,4 +203,93 @@ test('#restoreStoreCopy refuses to replace a store that exists', async () => {
   const again = await ctx.restore('copy', 'copy');
 
   expect(again).toStrictEqual({ kind: 'refused', reason: 'store-exists' });
+});
+
+test('#restoreStoreCopy refuses keys from before an earlier restore, joined with data from the restored store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) =>
+    seedBlobs(tables, { id: 'gate', body: ctx.encoder.encode('the gate code') }),
+  );
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('first', 10_000);
+  await ctx.restore('first', 'first', 'second.db');
+
+  // The restored store forgets the gate code, while the store it came from keeps it.
+  const second = await ctx.openAt('second.db');
+
+  await second.write((tables) => seedEmptyTable(tables, 'demo_blobs'));
+  await second.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+  await second.copy('second-copy', 20_000);
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 3 }));
+  await ctx.copy('first-later', 30_000);
+
+  const restored = await ctx.restore('second-copy', 'first-later');
+
+  expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-other-line' });
+  expect(ctx.probeRestored()).toBe(false);
+});
+
+test('#restoreStoreCopy refuses data from the old store after the copy, joined with later keys from the restored store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('first', 10_000);
+  await ctx.restore('first', 'first', 'second.db');
+
+  // The old store keeps a note the restored store never had a key for.
+  await ctx.write((tables) => seedBlobs(tables, { id: 'plan', body: ctx.encoder.encode('plan') }));
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+  await ctx.copy('first-later', 20_000);
+
+  const second = await ctx.openAt('second.db');
+
+  await second.write((tables) => seedCounters(tables, { id: 'log', total: 3 }));
+  await second.copy('second-copy', 30_000);
+
+  const restored = await ctx.restore('first-later', 'second-copy');
+
+  expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-other-line' });
+  expect(ctx.probeRestored()).toBe(false);
+});
+
+test('#restoreStoreCopy joins old data from a restored store with its newest keys, and what it forgot stays gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) =>
+    seedBlobs(tables, { id: 'gate', body: ctx.encoder.encode('the gate code') }),
+  );
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+  await ctx.copy('first', 10_000);
+  await ctx.restore('first', 'first', 'second.db');
+
+  const second = await ctx.openAt('second.db');
+
+  await second.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
+  await second.copy('second-copy', 20_000);
+  await second.write((tables) => seedEmptyTable(tables, 'demo_blobs'));
+  await second.write((tables) => seedCounters(tables, { id: 'log', total: 3 }));
+  await second.copy('second-later', 30_000);
+
+  const restored = await ctx.restore('second-copy', 'second-later');
+
+  expect(restored).toStrictEqual({ kind: 'joined' });
+  expect(ctx.readRows(['restored.db'], 'select id from demo_blobs')).toStrictEqual([]);
+});
+
+test('#restoreStoreCopy starts the restored store on a new line at the seq after the copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  expect(
+    ctx.readRows(['restored.db'], 'select line_id, from_seq from storage_lines order by from_seq'),
+  ).toStrictEqual([
+    { line_id: 'store.db-line', from_seq: 0 },
+    { line_id: 'restored.db-line', from_seq: 5 },
+  ]);
 });

@@ -11,6 +11,9 @@ export interface RestoreRequest {
   readonly apartPath: string;
   readonly apart: readonly string[];
   readonly storePath: string;
+
+  // A random ID for the line of history the restored store starts.
+  readonly lineID: string;
 }
 
 // Builds a store from a copy's data and keys beside where it goes, then moves it into place, so a
@@ -46,7 +49,11 @@ export async function restoreStoreCopy(
   let joined: Joined;
 
   try {
-    joined = await writeJoined(db, request.apartPath, request.apart);
+    joined = await writeJoined(db, {
+      apartPath: request.apartPath,
+      tables: request.apart,
+      lineID: request.lineID,
+    });
   } finally {
     await db.destroy();
   }

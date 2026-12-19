@@ -57,6 +57,7 @@ async function setupTest() {
         takenAtMs: Date.UTC(2026, 11, 16, 12),
         apart: KEY_TABLES,
         seqFrom: LOG_SEQ,
+        lineID: crypto.randomUUID(),
       });
 
       await opened.store.close();
@@ -68,6 +69,7 @@ async function setupTest() {
         apartPath: join(copyFolder, COPY_FILES.apart),
         apart: KEY_TABLES,
         storePath: dataPath,
+        lineID: crypto.randomUUID(),
       });
 
       invariant(joined.kind === 'joined', `the restore ended ${joined.kind}`);

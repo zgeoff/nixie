@@ -120,6 +120,17 @@ export interface CopyMark {
   // The highest seq of the log when the copy was taken, which orders copies even when the clock went
   // backwards between them.
   readonly seq: number;
+
+  // The lines of history the store was on, oldest first. Each restore starts a new line, so two
+  // copies with the same seq can hold different histories.
+  readonly lines: readonly StoreLine[];
+}
+
+export interface StoreLine {
+  readonly lineID: string;
+
+  // The first seq of the log on this line.
+  readonly fromSeq: number;
 }
 
 export interface CopyRequest {
@@ -127,6 +138,9 @@ export interface CopyRequest {
   readonly takenAtMs: number;
   readonly dataPath: string;
   readonly apartPath: string;
+
+  // A random ID for the first line of a store that has none yet.
+  readonly lineID: string;
 
   // The tables whose rows go in the second file alone, such as the keys of sealed content.
   readonly apart: readonly string[];

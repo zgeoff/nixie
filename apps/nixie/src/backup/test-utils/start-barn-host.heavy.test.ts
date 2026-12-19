@@ -47,6 +47,7 @@ function setupTest() {
       takenAtMs,
       apart: KEY_TABLES,
       seqFrom: LOG_SEQ,
+      lineID: crypto.randomUUID(),
     });
 
   return {
@@ -60,6 +61,7 @@ function setupTest() {
         apartPath: join(folder, keys, COPY_FILES.apart),
         apart: KEY_TABLES,
         storePath: join(folder, 'restored.db'),
+        lineID: crypto.randomUUID(),
       }),
     readDataFile: (name: string) => readFileSync(join(folder, name, COPY_FILES.data)),
 
