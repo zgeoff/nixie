@@ -12,11 +12,11 @@ key with each action. In a script, the key is the tool use, the operation and it
 of that operation in the tool use. A repeat of a key that committed returns the first action's
 result, or its current state while it is pending. A repeat that comes while the first action still
 runs in the same process waits for it. A repeat from inside the first action's own run fails at
-once, because it would wait for itself. When a crash cut the first action, the repeat says the call
-was interrupted and leaves the check to the caller. A key that never committed runs. The same key
-with different input returns `diverged`, and the script stops. When the first action's result was
-forgotten or never kept, such as a secret, the repeat fails and says why, and never runs the action
-again.
+once, because waiting for the first action would never end. When a crash cut the first action, the
+repeat says the call was interrupted and leaves the check to the caller. A key that never committed
+runs. The same key with different input returns `diverged`, and the script stops. When the first
+action's result was forgotten or never kept, such as a secret, the repeat fails and says why, and
+never runs the action again.
 
 Each fresh invocation creates a distinct action, even with identical arguments, in one script or in
 one turn. nixie never infers intent from matching arguments. Replaying a committed action never
