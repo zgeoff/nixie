@@ -118,7 +118,7 @@ async function setupTest() {
       return page.value.records
         .filter((record) => record.operation === 'chores.mow')
         .map((record) => [record.cause[0]?.id, record.result])
-        .toSorted();
+        .toSorted((left, right) => String(left).localeCompare(String(right)));
     },
     readOpenQuestions: async () => {
       const listed = await owner.act('kernel.questions', { state: 'open' });
