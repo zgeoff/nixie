@@ -4,14 +4,18 @@ import type { NixieOperations } from './build-nixie-features.ts';
 export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
   readonly hasCode: boolean;
+
+  // Whether scripts have somewhere to run. Without it, no thread gets the one tool that runs them.
+  readonly hasScripts?: boolean;
 }
 
 // Who may ask for each operation. The columns are you, the host command, sign-in, each kind of
 // thread by its feature's name, and context, for the reads nixie makes as a turn begins. The order
 // of the rows is the order of the model's tools.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
-  const threads = ['conversation', 'tasks'] as const;
+  const threads = ['conversation', 'tasks', 'scripts'] as const;
   const coders = options.hasCode ? threads : [];
+  const scripters = options.hasScripts === true ? (['conversation', 'tasks'] as const) : [];
 
   return defineCapabilities<NixieOperations>()({
     'notebook.write': ['you', ...threads],
@@ -39,16 +43,19 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
-    'tasks.start': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation'],
-    'tasks.stop': ['you', 'conversation'],
-    'tasks.schedule': ['you', 'conversation'],
-    'tasks.jobs': ['you', 'conversation'],
-    'tasks.unschedule': ['you', 'conversation'],
-    'tasks.message': ['you', 'conversation'],
+    'tasks.start': ['you', 'conversation', 'scripts'],
+    'tasks.list': ['you', 'conversation', 'scripts'],
+    'tasks.stop': ['you', 'conversation', 'scripts'],
+    'tasks.schedule': ['you', 'conversation', 'scripts'],
+    'tasks.jobs': ['you', 'conversation', 'scripts'],
+    'tasks.unschedule': ['you', 'conversation', 'scripts'],
+    'tasks.message': ['you', 'conversation', 'scripts'],
 
     // It shares its tool name with tasks.message, so only a task holds it.
     'tasks.send': ['tasks'],
+
+    'scripts.run': [...scripters],
+    'scripts.result': [...scripters],
 
     'memory.context': ['you', 'context'],
 

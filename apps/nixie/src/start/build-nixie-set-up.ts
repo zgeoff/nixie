@@ -1,6 +1,7 @@
 import type { CopyLimits, WriteUpdate } from '@heynixie/agent';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostSetUp, IDSource, OpenedInstallation } from '@heynixie/kernel';
+import type { ScriptRuntime } from '@heynixie/scripts';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -28,6 +29,9 @@ export interface NixieHostDeps {
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
+
+  // Where the model's scripts run. Left out, no thread gets the tool.
+  readonly scriptRuntime?: ScriptRuntime;
 
   // How long copies of model requests stay. Left out, nixie keeps none. They need the files service.
   readonly copies?: CopyLimits;
@@ -57,12 +61,19 @@ export function buildNixieSetUp(
 ) {
   const actors = pickNixieActors(installation.actors);
   const readZone = () => options.zone;
-  const capabilities = buildNixieCapabilities({ hasCode: deps.code !== undefined });
+
+  const capabilities = buildNixieCapabilities({
+    hasCode: deps.code !== undefined,
+    hasScripts: deps.scriptRuntime !== undefined,
+  });
 
   const built = buildNixieFeatures({
     actors,
     operationsFor: capabilities.forKind,
-    grantableOperations: buildNixieCapabilities({ hasCode: true }).for('tasks'),
+    grantableOperations: buildNixieCapabilities({
+      hasCode: true,
+      hasScripts: deps.scriptRuntime !== undefined,
+    }).for('tasks'),
     zone: readZone,
     ownerName: options.ownerName ?? null,
     model: deps.model ?? null,
@@ -72,6 +83,7 @@ export function buildNixieSetUp(
     clock: deps.clock,
     ...(deps.readCarriedJob === undefined ? {} : { readCarriedJob: deps.readCarriedJob }),
     ...(deps.encoder === undefined ? {} : { encoder: deps.encoder }),
+    ...(deps.scriptRuntime === undefined ? {} : { scriptRuntime: deps.scriptRuntime }),
     ...(deps.copies === undefined ? {} : { copies: deps.copies }),
     ...(deps.onUpdate === undefined ? {} : { onUpdate: deps.onUpdate }),
   });

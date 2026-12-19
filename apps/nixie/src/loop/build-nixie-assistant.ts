@@ -1,4 +1,12 @@
-import type { CopyLimits, Harness, IdleWake, ModelProvider, WriteUpdate } from '@heynixie/agent';
+import type {
+  CopyLimits,
+  Harness,
+  IdleWake,
+  ModelProvider,
+  ToolHolder,
+  ToolSurfaceFor,
+  WriteUpdate,
+} from '@heynixie/agent';
 import { agent, formatClockText } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import type { ConversationOptions } from '@heynixie/conversation';
@@ -76,6 +84,9 @@ export interface NixieAssistantOptions {
 
   // The clock the code feature stamps its records with.
   readonly clock: Clock;
+
+  // Adds to the regular tools, such as the one that runs scripts.
+  readonly wrapTools?: (tools: ToolSurfaceFor<ToolHolder>) => ToolSurfaceFor<ToolHolder>;
 
   // Gets each step of every thread's running turn as the loop takes it, such as the conversation's
   // previews for the served live stream. Left out, nobody watches.
@@ -187,7 +198,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       };
 
       return {
-        tools: makeToolSurface(surface),
+        tools: options.wrapTools?.(makeToolSurface(surface)) ?? makeToolSurface(surface),
         wordMessage: makeMessageWording({ surface, ownerName: options.ownerName }),
       };
     },

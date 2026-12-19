@@ -6,6 +6,8 @@ import type { ProviderProfile } from '@heynixie/model-provider';
 import { models } from '@heynixie/models';
 import type { FirstModel, Provider } from '@heynixie/models';
 import { rules } from '@heynixie/rules';
+import { scripts, withScripts } from '@heynixie/scripts';
+import type { ScriptRuntime } from '@heynixie/scripts';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import type { KeyedFetch } from '@heynixie/secrets';
@@ -35,6 +37,9 @@ export interface NixieFeatureOptions extends Omit<
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
+
+  // Where the model's scripts run. Left out, every script is refused.
+  readonly scriptRuntime?: ScriptRuntime;
 }
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -44,6 +49,7 @@ export type NixieOperations = OperationsOf<NixieFeatures['features'], NixieFeatu
 // The features and core services the standard distribution installs, built fresh for each host.
 export function buildNixieFeatures(options: NixieFeatureOptions) {
   const ruling = rules();
+  const scripting = scripts({ runtime: options.scriptRuntime ?? null });
   const signIn = devices();
 
   const modelChoice = models<ProviderProfile>({
@@ -55,6 +61,7 @@ export function buildNixieFeatures(options: NixieFeatureOptions) {
   const assistant = buildNixieAssistant({
     ...options,
     readSessionLabel: signIn.readSessionLabel,
+    wrapTools: (tools) => withScripts(tools, scripting, options.clock),
     model:
       options.model === null
         ? null
@@ -89,7 +96,13 @@ export function buildNixieFeatures(options: NixieFeatureOptions) {
     taskTools: assistant.taskTools,
     taskToolNames: assistant.taskToolNames,
     services: [timers(), threading, assistant.agent, searching] as const,
-    features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
+    features: [
+      ruling.feature,
+      signIn.feature,
+      modelChoice.feature,
+      ...assistant.features,
+      scripting.feature,
+    ] as const,
   };
 }
 

@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "a throwaway trial of scripts that a model writes against nixie's operations",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

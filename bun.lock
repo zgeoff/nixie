@@ -123,6 +123,7 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/sandbox-imp": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/scripts": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
@@ -611,6 +612,19 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/scripts": {
+      "name": "@heynixie/scripts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "modules/search": {
       "name": "@heynixie/search",
       "version": "0.0.0",
@@ -984,6 +998,8 @@
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
 
     "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
+
+    "@heynixie/scripts": ["@heynixie/scripts@workspace:modules/scripts"],
 
     "@heynixie/search": ["@heynixie/search@workspace:modules/search"],
 

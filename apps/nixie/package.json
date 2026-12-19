@@ -34,6 +34,7 @@
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/sandbox-imp": "workspace:*",
     "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/scripts": "workspace:*",
     "@heynixie/search": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/skills": "workspace:*",

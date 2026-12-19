@@ -32,11 +32,11 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/secrets`           | core         | secrets a holder never sees: bound fetch, scrubbing, and a feature's stored secrets with compare-and-set             | `./test-utils`                 |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change |                                |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations   | `./test-utils`                 |
-| `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                       | `./test-utils`                 |
+| `modules/threads`           | core         | threads that features deliver messages to, and the steps of whatever runs them                                       | `./import`, `./test-utils`     |
 | `modules/timers`            | core         | timers that call a feature back when they come due                                                                   | `./test-utils`                 |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history               | `./import`                     |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                 | `./import`, `./test-utils`     |
-| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                    |                                |
+| `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                    | `./test-utils`                 |
 | `modules/devices`           | feature      | enrolled devices and their sessions                                                                                  |                                |
 | `modules/instructions`      | feature      | the owner's persona and prompt overrides, and the prompts built from them                                            | `./import`                     |
 | `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                       |                                |
@@ -45,6 +45,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                           |                                |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                             |                                |
 | `modules/sandboxes`         | feature      | sandboxes that features open, kept or used once, and the clean-up of what nobody holds                               | `./test-utils`                 |
+| `modules/scripts`           | feature      | a throwaway trial of scripts that a model writes against nixie's operations                                          | `./test-utils`                 |
 | `modules/skills`            | feature      | the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers             | `./import`                     |
 | `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                       | `./test-utils`                 |
 | `modules/time`              | feature      | the time tool                                                                                                        |                                |
