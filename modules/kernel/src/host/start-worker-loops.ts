@@ -5,7 +5,7 @@ import type { CommitWakes } from '../wake/types.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
 
 // isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
-export interface LoopWake extends NextWake {
+interface LoopWake extends NextWake {
   readonly isWaiting?: boolean;
 }
 
