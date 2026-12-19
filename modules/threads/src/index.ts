@@ -5,4 +5,7 @@ export { runner } from './runner.ts';
 export { StepOverError } from './steps/step-over-error.ts';
 export { wakeRules } from './wake-rules.ts';
 export { threads, type ThreadsOperations, type ThreadsService } from './threads.ts';
+export { triggers } from './triggers/triggers.ts';
+export { waits } from './triggers/waits.ts';
+export type * from './triggers/types.ts';
 export type * from './types.ts';

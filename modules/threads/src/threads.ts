@@ -34,6 +34,10 @@ import { readNextThread } from './steps/read-next-thread.ts';
 import { runStep } from './steps/run-step.ts';
 import type { RunningStep } from './steps/run-step.ts';
 import { writeTaken } from './steps/write-taken.ts';
+import { createTriggerParts } from './triggers/create-trigger-parts.ts';
+import type { MayWait } from './triggers/create-trigger-parts.ts';
+import type { TriggerListing } from './triggers/types.ts';
+import { WAITS_PROJECTION } from './triggers/waits-projection.ts';
 import type { AnyMessageType, GiveFiles, ThreadsScope, ThreadsTables } from './types.ts';
 import { readLiveRules } from './wakes/read-live-rules.ts';
 import { WAKE_RULES_PROJECTION } from './wakes/wake-rules-projection.ts';
@@ -56,6 +60,10 @@ export interface ThreadsOptions {
   // Lets messages carry files: files().give. Left out, a message that names one isn't delivered.
   readonly giveFiles?: GiveFiles;
 
+  // Whether a kind of caller, such as tasks or you, may wait for a trigger, by its full name. Left
+  // out, nobody may.
+  readonly mayWait?: MayWait;
+
   // Offers threads.read, and needs search() in the plan. Left out, nothing reads the record.
   readonly isRecordSearchable?: true;
 }
@@ -73,6 +81,9 @@ export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsO
 
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
+
+  // What a kind of caller may wait for now, for the surface that offers it.
+  readonly listTriggers: (kind: string) => readonly TriggerListing[];
 }
 
 const STEP_EVERY_MS = 60_000;
@@ -88,6 +99,7 @@ export function threads(options: ThreadsOptions): ThreadsService {
       thread: { shortIDPrefix: 'h' },
       message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
       rule: { shortIDPrefix: 'z' },
+      wait: { shortIDPrefix: 'g' },
     },
     migrations: THREADS_MIGRATIONS,
     uses: record === null ? {} : { record },
@@ -109,8 +121,18 @@ export function threads(options: ThreadsOptions): ThreadsService {
     giveFiles: options.giveFiles ?? null,
   };
 
+  const triggers = createTriggerParts(options.mayWait ?? (() => false));
+
   // An ended run's step hears at once, once the end has committed.
   const ports: ThreadsPorts = {
+    triggers: {
+      fire: kit.port(triggers.fire),
+      readWaits: kit.readPort(triggers.readWaits),
+      setWait: kit.port(triggers.setWait),
+      checkWait: kit.readPort(triggers.checkWait),
+      stopWait: kit.port(triggers.stopWait),
+      readWait: kit.readPort(triggers.readWait),
+    },
     wakeRules: {
       set: kit.port(writeRuleSet),
       cancel: kit.port(async (tx, source: string, ruleID: string) => {
@@ -238,13 +260,18 @@ export function threads(options: ThreadsOptions): ThreadsService {
 
   const owner = kit.feature({
     operations: record === null ? {} : { 'threads.read': kit.operation(buildReadRecord(record)) },
-    projections: [kit.projection(THREADS_PROJECTION), kit.projection(WAKE_RULES_PROJECTION)],
+    projections: [
+      kit.projection(THREADS_PROJECTION),
+      kit.projection(WAKE_RULES_PROJECTION),
+      kit.projection(WAITS_PROJECTION),
+    ],
   });
 
   return {
     key: THREADS_SERVICE,
     owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, deliveryRules, notice)),
+    listTriggers: triggers.list,
     access: 'handlers',
     check: (uses) => findUsesIssue(uses, options.operationsFor),
     start: (uses, context) => {
@@ -259,6 +286,8 @@ export function threads(options: ThreadsOptions): ThreadsService {
       fileFields.setTypes(types);
 
       known.types = types;
+
+      triggers.setUses(uses);
 
       const workers = uses.flatMap((installed): Worker<ThreadsScope>[] => {
         const use: object = installed.use;

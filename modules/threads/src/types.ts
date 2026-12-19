@@ -500,10 +500,30 @@ export interface ThreadsTables {
 
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
+
+  // Who waits for which trigger.
+  threads_waits: {
+    wait_id: string;
+
+    // The event that holds what the wait asks for.
+    event_id: string;
+
+    // The feature that waits, and its own key.
+    feature: string;
+    key: string;
+    trigger_name: string;
+
+    // The kind of thread that set it, or you, whose right to the trigger counts each time it fires.
+    caller_kind: string;
+    since_ms: number;
+    until_ms: number | null;
+    window_ms: number;
+    last_wake_at_ms: number | null;
+  };
 }
 
 export interface ThreadsScope {
   readonly name: 'threads';
   readonly tables: ThreadsTables;
-  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.rule';
+  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.rule' | 'threads.wait';
 }

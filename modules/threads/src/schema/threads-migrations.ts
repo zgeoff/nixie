@@ -72,4 +72,22 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       ) STRICT`.execute(db);
     },
   },
+  {
+    name: 'create-waits',
+    up: async (db) => {
+      await sql`CREATE TABLE threads_waits (
+        wait_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        feature TEXT NOT NULL,
+        key TEXT NOT NULL,
+        trigger_name TEXT NOT NULL,
+        caller_kind TEXT NOT NULL,
+        since_ms INTEGER NOT NULL,
+        until_ms INTEGER,
+        window_ms INTEGER NOT NULL,
+        last_wake_at_ms INTEGER,
+        UNIQUE (feature, key)
+      ) STRICT`.execute(db);
+    },
+  },
 ];

@@ -1,5 +1,6 @@
 import type { InstalledUse, JsonValue, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { DeliveryRequest } from './messages/write-delivery.ts';
+import type { Firing, HeardFiring, NewWait, SetWait, Wait, WaitView } from './triggers/types.ts';
 import type {
   Delivered,
   MessageTypes,
@@ -41,8 +42,21 @@ export interface RulePorts {
   ) => Promise<readonly PickedWake[]>;
 }
 
+export interface TriggerPorts {
+  readonly fire: (wired: WiredTx, on: string, firing: Firing) => Promise<readonly HeardFiring[]>;
+  readonly readWaits: (wired: WiredRead, feature: string) => Promise<readonly Wait[]>;
+  readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
+  readonly checkWait: (
+    wired: WiredRead,
+    wait: NewWait,
+  ) => Promise<Extract<SetWait, { readonly kind: 'refused' }> | null>;
+  readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
+  readonly readWait: (wired: WiredRead, feature: string, key: string) => Promise<WaitView | null>;
+}
+
 export interface ThreadsPorts {
   readonly wakeRules: RulePorts;
+  readonly triggers: TriggerPorts;
   readonly deliver: (wired: WiredTx, request: DeliveryRequest) => Promise<Delivered>;
   readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
   readonly open: (wired: WiredTx, owner: ThreadOwner, thread: NewThread) => Promise<void>;
@@ -76,7 +90,7 @@ export function readAttachable(installed: InstalledUse): Attachable {
 
   if (!isAttachable(use)) {
     throw new TypeError(
-      `${installed.feature} lists a threads use that messages(), runner() or wakeRules() did not build`,
+      `${installed.feature} lists a threads use that messages(), runner(), wakeRules(), triggers() or waits() did not build`,
     );
   }
 
