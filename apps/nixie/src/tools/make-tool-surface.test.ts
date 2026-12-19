@@ -246,15 +246,15 @@ async function setupTest() {
       retry: { kind: 'repeatable' },
       waitMs: 5000,
       record: async (tx, _intent, outcome) => {
-        if (outcome.kind !== 'done' || outcome.sent === null) {
-          return;
-        }
-
         const subject = tx.newSubject('garden.plant');
 
-        await tx.append({ kind: 'garden.planted', subject, payload: {} });
+        if (outcome.kind === 'done' && outcome.sent !== null) {
+          await tx.append({ kind: 'garden.planted', subject, payload: {} });
+        }
 
-        return done({ plantID: subject.id, entry: outcome.sent.entry });
+        return outcome.kind === 'done' && outcome.sent !== null
+          ? done({ plantID: subject.id, entry: outcome.sent.entry })
+          : undefined;
       },
     },
   });

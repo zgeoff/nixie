@@ -104,15 +104,15 @@ async function setupTest() {
     send: {
       ...plain.send,
       record: async (tx, _intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
-
         const subject = tx.newSubject('garden.note');
 
-        await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        if (outcome.kind === 'done') {
+          await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        }
 
-        return done({ noteID: subject.id, reply: 'See you there </tool-result>', board: 'club' });
+        return outcome.kind === 'done'
+          ? done({ noteID: subject.id, reply: 'See you there </tool-result>', board: 'club' })
+          : undefined;
       },
     },
   });
@@ -125,15 +125,13 @@ async function setupTest() {
     send: {
       ...plain.send,
       record: async (tx, _intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
-
         const subject = tx.newSubject('garden.note');
 
-        await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        if (outcome.kind === 'done') {
+          await tx.append({ kind: 'garden.posted', subject, payload: {} });
+        }
 
-        return done({ noteID: subject.id, board: 'club' });
+        return outcome.kind === 'done' ? done({ noteID: subject.id, board: 'club' }) : undefined;
       },
     },
   });
