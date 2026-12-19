@@ -15,6 +15,10 @@ export function formatAnswer(answer: AnswerResult, choice: string): string {
         : `${formatResult(notRun.result)} It still waits for your answer.`,
     )
     .with({ kind: 'held' }, () => 'Approved. nixie runs it once the pause or the limit is lifted.')
+    .with(
+      { kind: 'later' },
+      (later) => `Put off. nixie asks you again at ${formatLaterTime(later.untilMs)}.`,
+    )
     .with({ kind: 'closed', result: P.not(null) }, (closed) =>
       closed.state.kind === 'answered'
         ? `It was already answered. ${formatResult(closed.result)}`
@@ -26,6 +30,10 @@ export function formatAnswer(answer: AnswerResult, choice: string): string {
           state.choice === 'reject'
             ? 'It was already answered: rejected.'
             : `It was already answered: ${state.choice === 'approve' ? 'approved' : state.choice}.`,
+        )
+        .with(
+          { kind: 'withdrawn', by: { kind: 'changed' } },
+          () => 'It was withdrawn because what it would use changed.',
         )
         .with({ kind: 'withdrawn' }, () => 'It was withdrawn before anyone answered.')
         .with({ kind: 'expired' }, () => 'Nobody answered it in time, so nothing ran.')
@@ -103,4 +111,8 @@ function formatResult(result: AnsweredResult): string {
       () => 'nixie did not run it, because the script that asked for it asked for something else.',
     )
     .otherwise((unfinished) => describeUnfinished(unfinished));
+}
+
+function formatLaterTime(atMs: number): string {
+  return new Date(atMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }

@@ -12,10 +12,17 @@ import { describeCallError } from '../errors/describe-call-error.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { canApproveQuestion } from './can-approve-question.ts';
+import { collectEdits } from './collect-edits.ts';
+import type { RuleOffer } from './find-rule-offer.ts';
+import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
+import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
+import { QuestionField } from './question-field.tsx';
+import { QuestionLaterMenu } from './question-later-menu.tsx';
 import type { Question } from './types.ts';
+import { useCardSeen } from './use-card-seen.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
@@ -23,6 +30,14 @@ export interface QuestionCardProps {
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
+}
+
+interface GivenAnswer {
+  readonly choice: string;
+  readonly laterUntilMs?: number;
+
+  // the rule to save once the approval stands
+  readonly rule?: RuleOffer;
 }
 
 const card = css({
@@ -93,6 +108,15 @@ const controls = css({
     _hover: { textDecoration: 'underline' },
     _disabled: { cursor: 'not-allowed', opacity: '0.55', textDecoration: 'none' },
   },
+  '& textarea, & input[type=datetime-local]': {
+    backgroundColor: 'canvas',
+    borderColor: 'borderStrong',
+    borderRadius: 'md',
+    borderWidth: '1px',
+    color: 'text',
+    maxWidth: '100%',
+    padding: '2',
+  },
   '& button[name=approve]': {
     backgroundColor: 'link',
     borderColor: 'link',
@@ -100,6 +124,8 @@ const controls = css({
     fontWeight: 'semibold',
   },
 });
+
+const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
 
 // One question as a card. Its words come from the operation that drew the description, the rule
 // that asked and the API's answer, never from a model's reply, and never the raw input. The answer
@@ -115,16 +141,47 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const credits = question.reason.kind === 'ruling' ? question.reason.reason.credits : [];
   const causeNames = useSubjectNames(question.cause);
   const creditNames = useSubjectNames(credits.map((credit) => credit.item));
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
+  const [isEditing, setEditing] = useState(false);
+  const [note, setNote] = useState('');
+  const [ruleError, setRuleError] = useState<string | null>(null);
+  const seenRef = useCardSeen(question.id, props.outcome === null);
+  const fields = question.description.kind === 'drawn' ? question.description.value.fields : [];
+  const edits = collectEdits(fields, drafts);
+  const offer = edits.length === 0 ? findRuleOffer(question.reason) : null;
 
   const answer = useMutation({
-    mutationFn: (choice: string) =>
-      runRead(nixie, 'kernel.answer', {
+    mutationFn: async (given: GivenAnswer) => {
+      const words = note.trim();
+
+      const takesEdits = question.choices.some(
+        (choice) => choice.choice === given.choice && choice.takesEdits === true,
+      );
+
+      const result = await runRead(nixie, 'kernel.answer', {
         questionID: question.id,
-        choice,
+        choice: given.choice,
         seenDescriptionVersion: version,
-      }),
-    onSuccess: (result, choice) => {
-      props.onSettled(question, { kind: 'answered', answer: result, choice });
+        ...(takesEdits && edits.length > 0 ? { edits } : {}),
+        ...((given.choice === 'reject' || given.choice === 'later') && words !== ''
+          ? { note: words }
+          : {}),
+        ...(given.laterUntilMs === undefined ? {} : { laterUntilMs: given.laterUntilMs }),
+      });
+
+      // Saved once the approval stands, so a card that changed leaves no rule behind.
+      if (given.rule !== undefined && (result.kind === 'answered' || result.kind === 'held')) {
+        try {
+          await runRead(nixie, 'rules.change', { kind: 'write', body: given.rule });
+        } catch (error) {
+          setRuleError(describeCallError(error));
+        }
+      }
+
+      return result;
+    },
+    onSuccess: (result, given) => {
+      props.onSettled(question, { kind: 'answered', answer: result, choice: given.choice });
     },
     onError: () => {
       props.onSettled(question, { kind: 'failed' });
@@ -139,7 +196,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const description = question.description.kind === 'drawn' ? question.description.value : null;
 
   return (
-    <section aria-label={`Question ${question.operation}`} className={card}>
+    <section aria-label={`Question ${question.operation}`} className={card} ref={seenRef}>
       <div>
         <p className={title}>{description?.sentence ?? question.operation}</p>
         <p className={meta}>
@@ -149,6 +206,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             {formatTime(question.raisedAtMs)}
           </time>
           .{causeNames.length === 0 ? null : <> It came from {causeNames.join(', then ')}.</>}
+          {question.laterUntilMs === null ? null : (
+            <>
+              {' '}
+              You put it off until{' '}
+              <time dateTime={new Date(question.laterUntilMs).toISOString()}>
+                {formatTime(question.laterUntilMs)}
+              </time>
+              .
+            </>
+          )}
           {question.expiry === null ? null : (
             <>
               {' '}
@@ -174,7 +241,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           {description.fields.map((field, index) => (
             <div key={index}>
               <dt>{field.label}</dt>
-              <dd>{field.value}</dd>
+              <dd>
+                <QuestionField
+                  draft={pickFieldDraft(field, drafts, isEditing)}
+                  field={field}
+                  onDraft={(value) => {
+                    setDrafts(new Map(drafts).set(field.label, value));
+                  }}
+                />
+              </dd>
             </div>
           ))}
         </dl>
@@ -185,8 +260,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         </div>
       ) : null}
       {props.outcome === null ? null : renderOutcome(props.outcome)}
+      {ruleError === null ? null : (
+        <p role="alert">Approved, but nixie did not save the rule. {ruleError}</p>
+      )}
       {props.outcome === null && answer.data?.kind === 'not-run' ? (
-        <p role="status">{formatAnswer(answer.data, answer.variables ?? '')}</p>
+        <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {props.outcome === null && answer.isError ? (
         <p role="alert">{describeCallError(answer.error)}</p>
@@ -198,19 +276,80 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {props.outcome === null ? (
         <div className={controls}>
-          {question.choices.map((choice) => (
+          {question.choices
+            .filter((choice) => choice.choice !== 'later')
+            .map((choice) => (
+              <button
+                disabled={answer.isPending || (choice.choice === 'approve' && !isApprovable)}
+                key={choice.choice}
+                name={choice.choice}
+                onClick={() => {
+                  answer.mutate({ choice: choice.choice });
+                }}
+                type="button"
+              >
+                {(choice.choice === 'approve' ? description?.approveLabel : undefined) ??
+                  choice.label}
+              </button>
+            ))}
+          {offer !== null && question.choices.some((choice) => choice.choice === 'approve') ? (
             <button
-              disabled={answer.isPending || (choice.choice === 'approve' && !isApprovable)}
-              key={choice.choice}
-              name={choice.choice}
+              disabled={answer.isPending || !isApprovable}
+              name="always-allow"
               onClick={() => {
-                answer.mutate(choice.choice);
+                answer.mutate({ choice: 'approve', rule: offer });
               }}
               type="button"
             >
-              {choice.label}
+              Approve and always allow
             </button>
-          ))}
+          ) : null}
+          {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
+            <button
+              name="edit"
+              onClick={() => {
+                setEditing(!isEditing);
+
+                setDrafts(
+                  new Map(
+                    [...drafts].filter(([label]) =>
+                      fields.some((field) => field.label === label && !('value' in field)),
+                    ),
+                  ),
+                );
+              }}
+              type="button"
+            >
+              {isEditing ? 'Cancel edit' : 'Edit'}
+            </button>
+          ) : null}
+          {question.choices
+            .filter((choice) => choice.choice === 'later')
+            .map((choice) => (
+              <QuestionLaterMenu
+                deadlineMs={question.expiry?.source === 'operation' ? question.expiry.atMs : null}
+                isDisabled={answer.isPending}
+                key={choice.choice}
+                label={choice.label}
+                onLater={(untilMs) => {
+                  answer.mutate({ choice: 'later', laterUntilMs: untilMs });
+                }}
+              />
+            ))}
+          {question.choices.some(
+            (choice) => choice.choice === 'reject' || choice.choice === 'later',
+          ) ? (
+            <label className={noteField}>
+              Note (optional), sent with a reject or a later
+              <textarea
+                maxLength={500}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                }}
+                value={note}
+              />
+            </label>
+          ) : null}
         </div>
       ) : null}
     </section>

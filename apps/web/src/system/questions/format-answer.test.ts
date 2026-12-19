@@ -140,6 +140,22 @@ test.each<[AnswerResult, string]>([
     { kind: 'unknown', questionID: 'question-1' },
     'nixie has no record of it. It may be gone already.',
   ],
+  [
+    {
+      kind: 'closed',
+      state: {
+        kind: 'withdrawn',
+        by: { kind: 'changed', subject: { type: 'garden.bed', id: 'bed-1' } },
+        atMs: 1,
+      },
+      result: null,
+    },
+    'It was withdrawn because what it would use changed.',
+  ],
+  [
+    { kind: 'closed', state: { kind: 'withdrawn', by: { kind: 'asker' }, atMs: 1 }, result: null },
+    'It was withdrawn before anyone answered.',
+  ],
 ])('it describes the answer %o', (answer, expected) => {
   expect(formatAnswer(answer, 'approve')).toBe(expected);
 });
@@ -176,4 +192,17 @@ test.each<[string, AnswerResult, string]>([
   ],
 ])('it never calls a %p of a send an approval: %o', (choice, answer, expected) => {
   expect(formatAnswer(answer, choice)).toBe(expected);
+});
+
+test('it says when a put-off question comes back', () => {
+  const untilMs = Date.UTC(2031, 4, 9, 18);
+
+  const shown = new Date(untilMs).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  expect(formatAnswer({ kind: 'later', untilMs }, 'later')).toBe(
+    `Put off. nixie asks you again at ${shown}.`,
+  );
 });
