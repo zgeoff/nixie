@@ -57,7 +57,7 @@ function formatIssue(
     return [`${formatErrorPath(path.slice(0, -1), context.names)} has a key name that is invalid`];
   }
 
-  const schema = findScopedSchema(path, context) ?? {};
+  const schema = mergeNullable(findScopedSchema(path, context) ?? {});
   const where = formatErrorPath(path, context.names);
 
   // a value of the wrong type fails an enum or a constant too, and the text names both rules
@@ -124,6 +124,25 @@ function collectBranches(schema: SchemaNode | null): readonly SchemaNode[] {
   return branches.filter((branch) => isRecord(branch));
 }
 
+// zod writes a field that may be null as an anyOf of the field and null. v1's words read it as the
+// field with a list of types, so its pattern, constant and options stay in reach.
+function mergeNullable(schema: SchemaNode): SchemaNode {
+  const branches = collectBranches(schema);
+  const [field, empty] = branches;
+
+  if (
+    schema['anyOf'] === undefined ||
+    branches.length !== 2 ||
+    field === undefined ||
+    typeof field['type'] !== 'string' ||
+    empty?.['type'] !== 'null'
+  ) {
+    return schema;
+  }
+
+  return { ...field, type: [field['type'], 'null'] };
+}
+
 function hasDeclaredType(schema: SchemaNode, value: unknown): boolean {
   const declared = collectDeclaredTypes(schema);
 
@@ -136,8 +155,6 @@ function hasDeclaredType(schema: SchemaNode, value: unknown): boolean {
   return declared.some((type) => type === found || (type === 'number' && found === 'integer'));
 }
 
-// The types a schema declares: its own type or list of types, or the type of a field that may be
-// null, which zod writes as an anyOf of the field and null.
 function collectDeclaredTypes(schema: SchemaNode): readonly string[] {
   const declared = schema['type'];
 
@@ -145,20 +162,7 @@ function collectDeclaredTypes(schema: SchemaNode): readonly string[] {
     return [declared];
   }
 
-  if (Array.isArray(declared)) {
-    return declared.filter((type) => typeof type === 'string');
-  }
-
-  const branches = collectBranches(schema);
-  const types = branches.map((branch) => branch['type']);
-
-  const isNullable =
-    schema['anyOf'] !== undefined &&
-    branches.length === 2 &&
-    types[1] === 'null' &&
-    typeof types[0] === 'string';
-
-  return isNullable ? types.filter((type) => typeof type === 'string') : [];
+  return Array.isArray(declared) ? declared.filter((type) => typeof type === 'string') : [];
 }
 
 function describeType(value: unknown): string {

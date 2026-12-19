@@ -129,6 +129,24 @@ test.each([
     text: 'data/id must match pattern "^k[0-9]+$"',
   },
   {
+    name: 'a nullable string that misses its pattern',
+    fields: { id: z.string().regex(/^k/u).nullable() },
+    sent: { id: 'x' },
+    text: 'data/id must match pattern "^k"',
+  },
+  {
+    name: 'a nullable constant',
+    fields: { kind: z.literal('a').nullable() },
+    sent: { kind: 'b' },
+    text: 'data/kind must be equal to constant',
+  },
+  {
+    name: 'a value under a key the schema does not declare',
+    fields: { fields: z.record(z.string(), z.number()) },
+    sent: { fields: { anything: 'x' } },
+    text: 'data/fields/* must be number',
+  },
+  {
     name: 'the type and the allowed values of a value of the wrong type',
     fields: { confidence: z.enum(['low', 'high']) },
     sent: { confidence: 1 },
