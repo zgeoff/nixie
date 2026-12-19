@@ -14,16 +14,14 @@ copy is asked again.
 
 ## Why
 
-- A copy is older than what nixie did since. A send that waited in the copy may have gone out after
-  the copy was taken, so sending it as new could send it twice.
-- You chose the restore, so you see what it brought back before any work goes on.
+- A send that waited in the copy may have gone out after the copy was taken, so sending it as new
+  could send it twice.
 - A send's key comes from its action, so a send approved again after a restore reaches the service
   under the same key, and a service that drops repeats drops it.
+- v1 pauses after a restore too.
 
 ## Rejected alternatives
 
-| Option                                    | Why not                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| start a restored store running            | Work would go on from an old state before you see what the restore undid. |
-| send each waiting send as one never tried | A send that went out after the copy was taken would go out twice.         |
-| keep approvals given before the restore   | You approved them against what nixie knew then, which the restore undid.  |
+| Option                                    | Why not                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| send each waiting send as one never tried | A send that went out after the copy was taken would go out twice. |

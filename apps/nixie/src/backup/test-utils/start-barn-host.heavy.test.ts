@@ -95,9 +95,11 @@ test('it starts a restored store held, and asks about a letter that may have gon
   await restored.capability.act('kernel.resume', {});
 
   const sends = await restored.readSends();
+  const resumedHolds = await restored.readHolds();
 
-  expect({ holds, questions, sends, posted: ctx.posted.length }).toStrictEqual({
+  expect({ holds, resumedHolds, questions, sends, posted: ctx.posted.length }).toStrictEqual({
     holds: ['kernel.paused', 'kernel.restored'],
+    resumedHolds: [],
     questions: ['unknown-send'],
     sends: ['unknown'],
     posted: 1,
