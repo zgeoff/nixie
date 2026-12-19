@@ -11,8 +11,10 @@
 
 ## Decisions
 
-Each record holds a choice the user agreed, with its reason. A record written before the rebuild
-links the architecture docs of that time at the last commit that held them.
+Each record holds a choice the user agreed, with its reason. Open the record whose title matches the
+choice you want to look up, and follow its links for the related choices. A record written before
+the rebuild links the architecture docs of that time at the last commit that held them. The
+architecture docs above describe what is built now.
 
 - [0001: nixie owns durable task execution](decisions/0001-durable-layer.md)
 - [0002: The assistant keeps working while a question waits](decisions/0002-approvals.md)
