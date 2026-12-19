@@ -40,6 +40,7 @@ import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
 import { TASKS_MIGRATIONS } from './schema/tasks-migrations.ts';
 import { tasksSettings } from './settings/tasks-settings.ts';
+import { parseModelColumn } from './state/parse-model-column.ts';
 import { readTaskRow } from './state/read-task-row.ts';
 import { tasksProjection } from './state/tasks-projection.ts';
 import { buildLiveTurns } from './thread/build-live-turns.ts';
@@ -320,7 +321,14 @@ export function tasks(options: TasksOptions) {
     readNoticeThread(tx, notice),
   );
 
-  return { feature, pool, threadInbox, resolveNoticeThread };
+  // The model that a thread's task was started on, or null for the one tasks run on.
+  const readModel = kit.readPort(async (tx, threadID: string) => {
+    const row = await readTaskRow(tx, threadID.slice('tasks/'.length));
+
+    return parseModelColumn(row?.model ?? null);
+  });
+
+  return { feature, pool, threadInbox, resolveNoticeThread, readModel };
 }
 
 // A running system carries no job over.

@@ -13,6 +13,7 @@ import { createConnectTables } from './sign-in/create-connect-tables.ts';
 import { runSignIns } from './sign-in/run-sign-ins.ts';
 import { SIGN_IN_PROJECTION } from './sign-in/sign-in-projection.ts';
 import type {
+  AskedModel,
   FirstModel,
   ModelRole,
   ModelsTables,
@@ -100,15 +101,21 @@ export function models<Profile>(options: ModelsOptions<Profile>) {
     ],
   });
 
-  const readRole = kit.readPort((tx, role: ModelRole): Promise<RoleModel<Profile>> =>
-    readRoleModel(tx, deps, role),
+  const readRole = kit.readPort(
+    (tx, role: ModelRole, asked?: AskedModel | null): Promise<RoleModel<Profile>> =>
+      readRoleModel(tx, deps, role, asked ?? null),
   );
 
   // A request's price in dollars, or null when none applies to it. A change of the role's model while
   // the request ran gives null, so a capped run stops and never counts the usage as free.
   const priceAnswer = kit.readPort(
-    async (tx, role: ModelRole, answer: PricedAnswer): Promise<number | null> => {
-      const picked = await readChoice(tx, first, role);
+    async (
+      tx,
+      role: ModelRole,
+      answer: PricedAnswer,
+      asked?: AskedModel | null,
+    ): Promise<number | null> => {
+      const picked = await readChoice(tx, deps, role, asked ?? null);
 
       const choice = picked.choice;
 
@@ -127,15 +134,17 @@ export function models<Profile>(options: ModelsOptions<Profile>) {
   );
 
   // It asks nothing of the connection, so a task with a limit waits for its provider and doesn't fail.
-  const hasPrices = kit.readPort(async (tx, role: ModelRole): Promise<boolean> => {
-    const picked = await readChoice(tx, first, role);
+  const hasPrices = kit.readPort(
+    async (tx, role: ModelRole, asked?: AskedModel | null): Promise<boolean> => {
+      const picked = await readChoice(tx, deps, role, asked ?? null);
 
-    const offered = providers
-      .find((candidate) => candidate.id === picked.choice?.provider)
-      ?.models.find((model) => model.id === picked.choice?.model);
+      const offered = providers
+        .find((candidate) => candidate.id === picked.choice?.provider)
+        ?.models.find((model) => model.id === picked.choice?.model);
 
-    return offered !== undefined && offered.prices !== null;
-  });
+      return offered !== undefined && offered.prices !== null;
+    },
+  );
 
   return { feature, readRole, priceAnswer, hasPrices };
 }

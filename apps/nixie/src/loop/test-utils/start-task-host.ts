@@ -50,3 +50,8 @@ export async function startTaskHost(replies: readonly ScriptedReply[]) {
 export function readWords(request: ModelRequest | undefined): string {
   return JSON.stringify(request?.messages ?? []);
 }
+
+// Whether a request is the named task's, whose prompt carries the name.
+export function isOf(name: string) {
+  return (request: ModelRequest) => request.system.includes(name);
+}

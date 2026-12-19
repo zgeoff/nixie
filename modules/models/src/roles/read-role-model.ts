@@ -4,7 +4,15 @@ import type { KeyedFetch } from '@heynixie/secrets';
 import { readConnection } from '../providers/read-connection.ts';
 import type { Keyrings } from '../providers/read-connection.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
-import type { Choice, FirstModel, ModelRole, ModelsScope, Provider, RoleModel } from '../types.ts';
+import type {
+  AskedModel,
+  Choice,
+  FirstModel,
+  ModelRole,
+  ModelsScope,
+  Provider,
+  RoleModel,
+} from '../types.ts';
 
 export interface RoleModelDeps<Profile> {
   readonly providers: readonly Provider<Profile>[];
@@ -18,13 +26,27 @@ export interface PickedChoice {
   readonly changedAtMs: number | null;
 }
 
-// What a role runs on: its own choice, else the conversation's for a task, else what the deployment
-// set up. Settings that can't be read count as no choice.
-export async function readChoice(
+// What a role runs on: the model asked for this once, such as for one task, else the role's own choice,
+// else the conversation's for a task, else what the deployment set up. Settings that can't be read
+// count as no choice.
+export async function readChoice<Profile>(
   tx: ReadTx<ModelsScope>,
-  first: FirstModel | null,
+  deps: Pick<RoleModelDeps<Profile>, 'first' | 'providers'>,
   role: ModelRole,
+  asked: AskedModel | null,
 ): Promise<PickedChoice> {
+  if (asked !== null) {
+    const offered = deps.providers
+      .find((provider) => provider.id === asked.provider)
+      ?.models.find((model) => model.id === asked.model);
+
+    const effort = asked.effort ?? offered?.efforts[0] ?? '';
+
+    return { choice: { ...asked, effort }, changedAtMs: null };
+  }
+
+  const first = deps.first;
+
   const read = await modelsSettings.read(tx);
 
   const values = read.values;
@@ -45,8 +67,9 @@ export async function readRoleModel<Profile>(
   tx: ReadTx<ModelsScope>,
   deps: RoleModelDeps<Profile>,
   role: ModelRole,
+  asked: AskedModel | null = null,
 ): Promise<RoleModel<Profile>> {
-  const picked = await readChoice(tx, deps.first, role);
+  const picked = await readChoice(tx, deps, role, asked);
 
   const choice = picked.choice;
 

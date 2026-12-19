@@ -29,6 +29,7 @@ export type {
   TaskIDs,
   TaskFrame,
   TaskLimits,
+  TaskModel,
   TasksOptions,
   TaskState,
   TaskTool,

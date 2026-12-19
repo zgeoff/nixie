@@ -67,9 +67,12 @@ export interface ChosenModel<Profile> {
 export interface AgentOptions<Profile> {
   readonly harness: Harness<Profile>;
 
-  // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until
-  // the user sets one up.
-  readonly readModel: WiredReadPort<[feature: string], ChosenModel<Profile> | null>;
+  // Finds the model that one of the feature's threads runs on now. null leaves the turn waiting, such as
+  // until the user sets one up.
+  readonly readModel: WiredReadPort<
+    [feature: string, threadID: string],
+    ChosenModel<Profile> | null
+  >;
   readonly surface: (shortIDs: ShortIDs) => AgentSurface;
 
   // Words for the start of a turn, such as the memories that match what was asked.
@@ -188,7 +191,7 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
                   contextCapability.actUnchecked(operation, input),
                 modelFor: async () => {
                   const chosen = await read((wired) =>
-                    options.readModel(wired, runs.binding.feature),
+                    options.readModel(wired, runs.binding.feature, step.thread.id),
                   );
 
                   return chosen === null ? null : toLoopModel(options.harness, chosen);

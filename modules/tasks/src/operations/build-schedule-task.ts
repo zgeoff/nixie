@@ -104,7 +104,7 @@ export function buildScheduleTask(
         return done(repeat);
       }
 
-      const isPriced = await ports.hasPrices(tx.wired);
+      const isPriced = await ports.hasPrices(tx.wired, null);
       const settings = await readLimitSettings(tx);
 
       const limitCheck = pickStartLimits(input.limits, { ...settings, isPriced });
