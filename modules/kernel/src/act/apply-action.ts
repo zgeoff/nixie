@@ -119,41 +119,46 @@ export async function applyAction(
   markWaitStage(request.marks, 'apply');
 
   try {
-    applied = await ktx.tx.withSavepoint(async (inner) => {
-      // The list of writes misses a forget and a stop, which the log records as events.
-      const headSeq = request.impact.changesData ? null : await deps.context.log.readHeadSeq(inner);
+    applied = await ktx.tx.withSavepoint(
+      async (inner) => {
+        // The list of writes misses a forget and a stop, which the log records as events.
+        const headSeq = request.impact.changesData
+          ? null
+          : await deps.context.log.readHeadSeq(inner);
 
-      const outcome = await runApply(
-        buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
-        request,
-        {
-          reads,
-          writes,
-        },
-      );
-
-      if (outcome.kind === 'refused') {
-        throw new RefusedApplyError(outcome.refusal);
-      }
-
-      if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
-        throw new Error(
-          `${request.installed.name} changed data, but its impact says it changes none`,
+        const outcome = await runApply(
+          buildApplyTx(deps, { ktx, inner, request, reads, writes, intents }),
+          request,
+          {
+            reads,
+            writes,
+          },
         );
-      }
 
-      if (intents.length > 0 && request.impact.destinations.length === 0) {
-        throw new Error(`${request.installed.name} sends, but its impact names no destination`);
-      }
+        if (outcome.kind === 'refused') {
+          throw new RefusedApplyError(outcome.refusal);
+        }
 
-      if (intents.length > 0 && outcome.kind === 'done') {
-        throw new Error(
-          `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
-        );
-      }
+        if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
+          throw new Error(
+            `${request.installed.name} changed data, but its impact says it changes none`,
+          );
+        }
 
-      return outcome;
-    });
+        if (intents.length > 0 && request.impact.destinations.length === 0) {
+          throw new Error(`${request.installed.name} sends, but its impact names no destination`);
+        }
+
+        if (intents.length > 0 && outcome.kind === 'done') {
+          throw new Error(
+            `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
+          );
+        }
+
+        return outcome;
+      },
+      { covers: true },
+    );
   } catch (error) {
     sends.discard(ktx, request.actionID);
 

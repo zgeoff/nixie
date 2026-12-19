@@ -139,39 +139,43 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       const payload = buildStoredPayload(draft.payload);
 
-      // A savepoint keeps a failed append from leaving a key, a short ID or a reference behind when
-      // the caller catches the error and commits the rest of its transaction.
-      return tx.withSavepoint(async (inner) => {
-        const envelope = await writeEventRecord(
-          inner,
-          { keyRing, ids },
-          {
-            eventID: draft.eventID,
-            seq: null,
-            atMs: draft.atMs,
-            actorID: draft.actorID,
-            kind: draft.kind,
-            subject: { type: draft.subject.type, id: draft.subject.id },
-            shortID: draft.shortID ?? null,
-            references: draft.references ?? [],
-            clear: draft.clear ?? {},
-            origin: 'native',
-            content: {
-              kind: 'present',
-              payload,
-              attachments: draft.attachments ?? [],
-              keyID: null,
+      // The append joins the write transaction or covering savepoint it runs in, which rolls back
+      // whole when an append fails, so a caught failure leaves no key, short ID or reference behind.
+      // Inside a savepoint that covers nothing, it opens a savepoint of its own.
+      return tx.withSavepoint(
+        async (inner) => {
+          const envelope = await writeEventRecord(
+            inner,
+            { keyRing, ids },
+            {
+              eventID: draft.eventID,
+              seq: null,
+              atMs: draft.atMs,
+              actorID: draft.actorID,
+              kind: draft.kind,
+              subject: { type: draft.subject.type, id: draft.subject.id },
+              shortID: draft.shortID ?? null,
+              references: draft.references ?? [],
+              clear: draft.clear ?? {},
+              origin: 'native',
+              content: {
+                kind: 'present',
+                payload,
+                attachments: draft.attachments ?? [],
+                keyID: null,
+              },
             },
-          },
-        );
+          );
 
-        await applyToProjections(inner, projections, envelope, payload);
-        await writeAbsentProjectionsStale(inner, projections, envelope.kind);
+          await applyToProjections(inner, projections, envelope, payload);
+          await writeAbsentProjectionsStale(inner, projections, envelope.kind);
 
-        memory.queueApply(inner, { ...envelope, data: payload });
+          memory.queueApply(inner, { ...envelope, data: payload });
 
-        return envelope;
-      });
+          return envelope;
+        },
+        { joins: true },
+      );
     },
 
     erase: async (tx, target, by) => {

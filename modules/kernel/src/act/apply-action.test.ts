@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -241,6 +242,26 @@ async function setupTest() {
       'garden.smuggle': smuggle,
       'garden.hush': hush,
       'garden.post': post,
+      'garden.relabel': kit.operation({
+        ...shape,
+        description: 'Writes a plant label twice, and goes on when the second write fails.',
+        apply: async (tx) => {
+          const subject = tx.newSubject('garden.label');
+
+          await tx.append({ kind: 'garden.label-written', subject });
+
+          // The labels projection refuses the second, after the log wrote its key and reference.
+          await tx
+            .append({
+              kind: 'garden.label-written',
+              subject,
+              references: [{ role: 'cause', target: subject }],
+            })
+            .catch(() => null);
+
+          return done({ labelID: subject.id });
+        },
+      }),
     },
     projections: [labels],
   });
@@ -312,6 +333,41 @@ async function setupTest() {
         const rows = await tx.db.selectFrom('garden_labels').select('label_id').execute();
 
         return rows.length;
+      }),
+    readLabelLeftovers: () =>
+      testHost.store.withReadTransaction(async (tx) => {
+        const tables = EVENTS_OWNER.toTables(tx);
+
+        const events = await tables
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('subject_type', '=', 'garden.label')
+          .execute();
+
+        const shortIDs = await tables
+          .selectFrom('events_short_ids')
+          .select('short_id')
+          .where('subject_type', '=', 'garden.label')
+          .execute();
+
+        const references = await tables
+          .selectFrom('events_references')
+          .select('event_id')
+          .where('target_type', '=', 'garden.label')
+          .execute();
+
+        const keptKeys = tables
+          .selectFrom('events_log')
+          .select('key_id')
+          .where('key_id', 'is not', null);
+
+        const orphanKeys = await tables
+          .selectFrom('events_keys')
+          .select('key_id')
+          .where('key_id', 'not in', keptKeys)
+          .execute();
+
+        return { events, shortIDs, references, orphanKeys };
       }),
     fingerprint: (value: string) =>
       testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(value))),
@@ -601,5 +657,16 @@ test('#act queues the send of an action that names its destination', async () =>
     actionID: expect.any(String),
     sendID: expect.any(String),
     sources: [],
+  });
+});
+
+test('#act fails an apply that caught a failed append, and leaves no key, short ID or reference of it behind', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('garden.relabel', 'basil');
+  const leftovers = await ctx.readLabelLeftovers();
+
+  expect({ result, leftovers }).toStrictEqual({
+    result: { kind: 'failed', actionID: expect.any(String), reason: expect.any(String) },
+    leftovers: { events: [], shortIDs: [], references: [], orphanKeys: [] },
   });
 });

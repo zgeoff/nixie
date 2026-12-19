@@ -6,11 +6,25 @@ export interface ReadTransaction {
   readonly [transactionBrand]: 'read' | 'write';
 }
 
+export interface SavepointOptions {
+  // Lets a write inside that joins it run with no savepoint of its own. When a joined write throws,
+  // the savepoint rolls back at its end and rethrows that error, even when work caught it. A write
+  // transaction covers the writes on its own handle the same way.
+  readonly covers?: boolean;
+
+  // Runs work in the covering savepoint or write transaction this handle belongs to, with no
+  // savepoint of its own, and opens one as usual on a handle of a savepoint that covers nothing.
+  readonly joins?: boolean;
+}
+
 export interface WriteTransaction extends ReadTransaction {
   // Rolls back only work's writes when work throws, drops the commit hooks queued inside it, then
   // rethrows. Work that waits outside the database fails the whole write transaction, never the
   // savepoint alone: the savepoint's promise is left with the abandoned work.
-  readonly withSavepoint: <T>(work: (tx: WriteTransaction) => Promise<T>) => Promise<T>;
+  readonly withSavepoint: <T>(
+    work: (tx: WriteTransaction) => Promise<T>,
+    options?: SavepointOptions,
+  ) => Promise<T>;
 
   // Runs hook after the transaction commits, in queue order, before the store starts its next
   // transaction. Never runs after a rollback, or for a savepoint that rolled back.

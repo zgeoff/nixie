@@ -14,6 +14,7 @@ export type {
   OwnerRevision,
   OwnerSchema,
   ReadTransaction,
+  SavepointOptions,
   Store,
   StoreEngine,
   TableShapes,

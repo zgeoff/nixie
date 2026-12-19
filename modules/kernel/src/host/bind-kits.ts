@@ -73,16 +73,19 @@ async function runPortWork<R>(
   const writesBefore = scope.writes?.length ?? 0;
 
   try {
-    return await tx.withSavepoint(async (inner) => {
-      const answer = await work(buildFeatureWriteTx(inner, scope));
+    return await tx.withSavepoint(
+      async (inner) => {
+        const answer = await work(buildFeatureWriteTx(inner, scope));
 
-      if (isDeclined(answer)) {
-        declinedWith.push({ value: answer.value });
-        throw new PortDeclinedError();
-      }
+        if (isDeclined(answer)) {
+          declinedWith.push({ value: answer.value });
+          throw new PortDeclinedError();
+        }
 
-      return answer;
-    });
+        return answer;
+      },
+      { covers: true },
+    );
   } catch (error) {
     // The savepoint rolled the port's appends back, so the action wrote none of their subjects.
     scope.writes?.splice(writesBefore);
