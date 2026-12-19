@@ -2,6 +2,7 @@ import type { JsonValue } from '../core-tier/types.ts';
 import type { AnyOperation, Issue } from '../types.ts';
 import { freezeDeep } from './freeze-deep.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { toInputIssue } from './to-input-issue.ts';
 
 export type ActInput =
   | { readonly kind: 'parsed'; readonly value: unknown; readonly plain: JsonValue }
@@ -22,11 +23,7 @@ export function parseActInput(operation: AnyOperation, input: unknown): ActInput
   if (!parsed.success) {
     return {
       kind: 'invalid',
-      issues: parsed.error.issues.map((issue) => ({
-        path: issue.path.filter((key) => typeof key !== 'symbol'),
-        message: issue.message,
-        code: issue.code,
-      })),
+      issues: parsed.error.issues.map((issue) => toInputIssue(issue)),
     };
   }
 

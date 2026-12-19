@@ -7,7 +7,11 @@ import type { AnyOperation } from '../types.ts';
 import { parseActInput } from './parse-act-input.ts';
 
 function setupTest() {
-  const waterInput = z.object({ bed: z.string().trim().min(1), litres: z.number().max(20) });
+  const waterInput = z.strictObject({
+    bed: z.string().trim().min(1),
+    litres: z.number().max(20),
+    spray: z.union([z.literal('mist'), z.int()]).optional(),
+  });
 
   const operation: AnyOperation = {
     description: 'Waters one bed.',
@@ -52,7 +56,37 @@ test.each([
   [
     'a value the schema refuses',
     { bed: 'north', litres: 30 },
-    { path: ['litres'], message: expect.any(String), code: 'too_big' },
+    {
+      path: ['litres'],
+      message: expect.any(String),
+      code: 'too_big',
+      origin: 'number',
+      maximum: 20,
+      inclusive: true,
+    },
+  ],
+  [
+    'a value of the wrong type',
+    { bed: 7, litres: 3 },
+    { path: ['bed'], message: expect.any(String), code: 'invalid_type', expected: 'string' },
+  ],
+  [
+    'a key the schema lacks, without the key',
+    { bed: 'north', litres: 3, sowEverything: true },
+    { path: [], message: expect.any(String), code: 'unrecognized_keys' },
+  ],
+  [
+    'a value no branch of a union takes, with the issues of each branch',
+    { bed: 'north', litres: 3, spray: 'fog' },
+    {
+      path: ['spray'],
+      message: expect.any(String),
+      code: 'invalid_union',
+      branches: [
+        [{ path: [], message: expect.any(String), code: 'invalid_value' }],
+        [{ path: [], message: expect.any(String), code: 'invalid_type', expected: 'number' }],
+      ],
+    },
   ],
 ])('it returns invalid for %s', (_name, input, issue) => {
   const ctx = setupTest();

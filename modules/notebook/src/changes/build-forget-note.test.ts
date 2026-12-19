@@ -6,17 +6,39 @@ function setupTest() {
 }
 
 test.each([
-  [{ noteID: 'n', version: 0 }, 'set version to the version notebook.read returned'],
-  [{ noteID: 'n', version: 1.5 }, 'set version to the version notebook.read returned'],
-  [{ noteID: 'n', version: 1, extra: true }, 'remove extra; send only noteID and version'],
+  [
+    { noteID: 'n', version: 0 },
+    {
+      path: ['version'],
+      message: 'set version to the version notebook.read returned',
+      code: 'too_small',
+      origin: 'number',
+      minimum: 1,
+      inclusive: true,
+    },
+  ],
+  [
+    { noteID: 'n', version: 1.5 },
+    {
+      path: ['version'],
+      message: 'set version to the version notebook.read returned',
+      code: 'invalid_type',
+      expected: 'int',
+    },
+  ],
+  [
+    { noteID: 'n', version: 1, extra: true },
+    {
+      path: [],
+      message: 'remove extra; send only noteID and version',
+      code: 'unrecognized_keys',
+    },
+  ],
 ] as const)('it refuses the forget input %p', async (input, issue) => {
   const ctx = await setupTest();
   const result = await ctx.owner().actUnchecked('notebook.forget', input);
 
-  expect(result).toStrictEqual({
-    kind: 'invalid',
-    issues: [{ path: expect.any(Array), message: issue, code: expect.any(String) }],
-  });
+  expect(result).toStrictEqual({ kind: 'invalid', issues: [issue] });
 });
 
 test('it erases the content of every event about a forgotten note and keeps its version list', async () => {

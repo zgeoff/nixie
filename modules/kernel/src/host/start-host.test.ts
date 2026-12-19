@@ -144,7 +144,16 @@ test('#act returns invalid for input the schema refuses, and writes nothing', as
   expect({ result, beds }).toStrictEqual({
     result: {
       kind: 'invalid',
-      issues: [{ path: ['name'], message: expect.any(String), code: 'too_small' }],
+      issues: [
+        {
+          path: ['name'],
+          message: expect.any(String),
+          code: 'too_small',
+          origin: 'string',
+          minimum: 1,
+          inclusive: true,
+        },
+      ],
     },
     beds: [],
   });

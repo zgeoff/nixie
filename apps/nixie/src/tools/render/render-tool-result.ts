@@ -2,7 +2,7 @@ import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
-import type { FieldSlot } from '../types.ts';
+import type { FieldSlot, SchemaNode } from '../types.ts';
 import { renderFenced } from './render-fenced.ts';
 import { renderInputIssues } from './render-input-issues.ts';
 import { renderOutsideFields } from './render-outside-fields.ts';
@@ -10,6 +10,11 @@ import { renderOutsideFields } from './render-outside-fields.ts';
 export interface ResultView {
   // The names the input schema declares, which a refusal may repeat.
   readonly names: ReadonlySet<string>;
+
+  // The input as the model sent it, and the schema the model reads for it, which word a refusal of
+  // the input.
+  readonly sentInput: unknown;
+  readonly inputSchema: SchemaNode;
 
   // The fence ID for text from outside nixie: a send's failure, and the value when isOutside.
   readonly fence: string;
@@ -68,7 +73,11 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     .with({ kind: 'sent' }, (sent) => renderSent(sent, view))
     .with({ kind: 'invalid' }, (invalid) => ({
       isError: true,
-      text: `The input was refused: ${renderInputIssues(invalid.issues, view.names)}`,
+      text: renderInputIssues(invalid.issues, {
+        value: view.sentInput,
+        schema: view.inputSchema,
+        names: view.names,
+      }),
     }))
     .with({ kind: 'unreachable' }, (unreachable) => ({
       isError: true,

@@ -589,7 +589,7 @@ test('it refuses the short ID of another kind of subject, naming the field and n
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'The input was refused: input.plantID is the ID of something else',
+    text: 'data/plantID is the ID of something else',
     isError: true,
     sources: [],
     isPrivate: false,
@@ -662,7 +662,7 @@ test('it refuses the short ID of a record a subject field does not take, and run
 
   expect([outcome.kind, outcome.text]).toStrictEqual([
     'invalid',
-    'The input was refused: input.bed is the ID of something else',
+    'data/bed is the ID of something else',
   ]);
 });
 
@@ -675,7 +675,7 @@ test('it refuses text in a subject field that is no short ID, and runs nothing',
 
   expect([outcome.kind, outcome.text]).toStrictEqual([
     'invalid',
-    'The input was refused: input.source is no short ID nixie knows',
+    'data/source is no short ID nixie knows',
   ]);
 
   expect(ctx.cited).toStrictEqual([]);
@@ -692,7 +692,7 @@ test('it refuses a time the clocks skip in the zone, and runs nothing', async ()
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'The input was refused: input.plantedAtMs is skipped when clocks change in Australia/Sydney; pick another time',
+    text: 'data/plantedAtMs is skipped when clocks change in Australia/Sydney; pick another time',
     isError: true,
     sources: [],
     isPrivate: false,
@@ -712,7 +712,7 @@ test('it refuses input with a key the schema lacks without repeating the key', a
 
   expect(outcome).toStrictEqual({
     kind: 'invalid',
-    text: 'The input was refused: input has a field it lacks',
+    text: 'data must NOT have additional properties',
     isError: true,
     sources: [],
     isPrivate: false,

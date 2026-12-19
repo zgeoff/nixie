@@ -99,6 +99,19 @@ export interface Issue {
 
   // The schema library's code for the issue, such as invalid_type, when it gave one.
   readonly code?: string;
+
+  // What the schema library found wrong, as values that hold nothing the call sent, so a surface
+  // can word the issue itself: the type wanted, a limit and what it limits, or a string format.
+  readonly expected?: string;
+  readonly origin?: string;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly inclusive?: boolean;
+  readonly format?: string;
+  readonly divisor?: number;
+
+  // The issues of each branch of a union that no branch matched, in the union's order.
+  readonly branches?: readonly (readonly Issue[])[];
 }
 
 // One thing wrong with a call's input, as a check returns it.
