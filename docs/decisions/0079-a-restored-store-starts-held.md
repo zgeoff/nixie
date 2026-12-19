@@ -1,14 +1,16 @@
 # 0079: A restored store starts held
 
 - Date: 2026-12-20
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-After you restore a store from a copy, nothing runs until you resume nixie. The restore holds
-everything under the reason `kernel.restored`, the same kind of hold as a pause, so the resume
-button in the banner across the app lifts both together.
+After you restore a store from a copy, no task, timer, approval or send runs until you resume nixie,
+and the conversation still answers you. The restore holds them under the reason `kernel.restored`,
+the same kind of hold as a pause, so the resume button in the banner across the app lifts both
+together.
 
 Each send that waited in the copy counts as one whose attempt may have gone. nixie settles it as
 [decision 0019](0019-never-retry-a-possibly-sent-action-blindly.md) settles an unknown send: the
