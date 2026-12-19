@@ -126,6 +126,7 @@ test('it writes no action and no event, and asks no policy, however often the th
       'kernel.action-ruled',
       'kernel.action-ruled',
       'conversation.posted',
+      'kernel.action-described',
       'kernel.action-settled',
     ],
     judgedWhilePolling: 0,

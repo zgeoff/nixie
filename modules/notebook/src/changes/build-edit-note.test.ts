@@ -209,6 +209,7 @@ test('it erases the record of a stale edit, with the words it carried, when the 
     ['kernel.action-started', true],
     ['kernel.action-ruled', true],
     ['kernel.action-ruled', true],
+    ['kernel.action-described', true],
     ['kernel.action-settled', true],
     ['events.erased', false],
   ]);
