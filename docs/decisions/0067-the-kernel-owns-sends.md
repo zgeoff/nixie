@@ -14,6 +14,11 @@ supplies the attempt, an optional probe, how long the service takes to show what
 step that records the outcome, whose return becomes the action's result. The kernel owns the intent,
 the attempts, the outcomes, the sweep at start and the questions about an unknown outcome.
 
+[`modules/kernel/src/sends/types.ts`](../../modules/kernel/src/sends/types.ts) defines the send
+contract, including the probe, and
+[`modules/kernel/src/types.ts`](../../modules/kernel/src/types.ts) defines an operation's `prepare`
+step.
+
 Sends carry outward effects that must never take effect twice. The journal that replays a script is
 a separate mechanism, and the model loop never uses sends. Web fetch is the first real user of
 sends.

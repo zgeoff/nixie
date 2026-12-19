@@ -8,8 +8,8 @@
 ## Decision
 
 Give standing consent for eligible actions through [rules](0059-the-rules-are-the-consent.md). When
-the policy asks about an action, nixie records a question in the event log, and the assistant keeps
-working while you decide.
+the policy asks about an action, nixie records a question in
+[the event log](../architecture/event-log.md), and the assistant keeps working while you decide.
 
 Whoever raises a question declares its choices. A question about an action offers approve or reject,
 and you can edit the fields its description marks editable. A question about a send with an unknown
