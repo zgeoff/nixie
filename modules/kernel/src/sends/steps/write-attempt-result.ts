@@ -6,7 +6,7 @@ import type { AttemptResult, SendsDeps } from '../types.ts';
 import { readSendRow } from './read-send-row.ts';
 import { writeSendHeld } from './write-send-held.ts';
 import { writeSendOutcome } from './write-send-outcome.ts';
-import { writeSendUnknown } from './write-send-unknown.ts';
+import { writeSendUnknown, writeUnknownForOwner } from './write-send-unknown.ts';
 
 // The outcome transaction of one attempt. A send that has moved on since its claim, such as one the
 // start sweep already marked unknown, keeps its state.
@@ -57,5 +57,6 @@ export async function writeAttemptResult(
       }),
     )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))
+    .with({ kind: 'ask-owner' }, (asked) => writeUnknownForOwner(ktx, deps, row, asked.reason))
     .exhaustive();
 }

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestPost } from '../sends/test-utils/build-test-post.ts';
 import type { Outside, OutsideAnswer } from '../sends/test-utils/build-test-post.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
@@ -46,8 +47,14 @@ async function setupTest() {
       'post.reply',
       'post.pay',
       'kernel.forget',
+      'kernel.questions',
+      'kernel.answer',
     ]),
     readNotices: () => testHost.notices.map((notice) => notice.result.kind),
+    readSend: () =>
+      testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx).selectFrom('kernel_sends').selectAll().executeTakeFirstOrThrow(),
+      ),
   };
 }
 
@@ -136,6 +143,99 @@ test('it reports a send the service refused as failed, with the reason', async (
   expect(result).toMatchObject({
     kind: 'sent',
     outcome: { kind: 'failed', reason: 'the page is gone' },
+  });
+});
+
+test('it asks the owner, and fails nothing, after five refusals that could clear', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { waitForOutcomeMs: 1 },
+  );
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('unknown');
+  });
+
+  await acting;
+
+  const send = await ctx.readSend();
+  const listed = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+  expect({
+    asked: ctx.outside.asked.length,
+    send: { state: send.state, attempts: send.attempts, refused: send.refused_count },
+    questions: listed.value,
+  }).toMatchObject({
+    asked: 5,
+    send: { state: 'unknown', attempts: 5, refused: 5 },
+    questions: [
+      {
+        reason: { kind: 'unknown-send', sendID: send.send_id, attempts: 5 },
+        choices: [{ choice: 'retry' }, { choice: 'happened' }, { choice: 'drop' }],
+      },
+    ],
+  });
+});
+
+test('it tries once more when the owner answers retry after five refusals that could clear', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { waitForOutcomeMs: 1 },
+  );
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('unknown');
+  });
+
+  await acting;
+
+  const listed = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+  const [question] = listed.value;
+
+  invariant(question?.description.kind === 'drawn', 'one question waits, with a description');
+
+  ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Sow in April' });
+
+  await ctx.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'retry',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(async () => {
+    const sent = await ctx.readSend();
+
+    expect(sent.state).toBe('done');
+  });
+
+  const send = await ctx.readSend();
+
+  expect({ asked: ctx.outside.asked.length, attempts: send.attempts }).toStrictEqual({
+    asked: 6,
+    attempts: 6,
   });
 });
 

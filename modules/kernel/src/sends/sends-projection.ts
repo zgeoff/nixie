@@ -32,6 +32,7 @@ export const sendClearSchemas = {
         'key-expired',
         'probe-unknown',
         'retries-exhausted',
+        'refusals-exhausted',
         'intent-missing',
         'attempt-closed',
       ])
@@ -177,14 +178,22 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .where('send_id', '=', sendID)
         .execute();
     })
-    .with('kernel.send-unknown', (kind) => {
+    .with('kernel.send-unknown', async (kind) => {
       const unknown = sendClearSchemas[kind].parse(clear);
 
-      return update({
-        state: 'unknown',
-        unknown_streak: unknown.streak,
-        next_attempt_at_ms: unknown.probeAtMs,
-      });
+      // The last refusal schedules no retry, so it counts here, and the send still shows no effect.
+      const refusedCount = unknown.reason === 'refusals-exhausted' ? 1 : 0;
+
+      await db
+        .updateTable('kernel_sends')
+        .set((eb) => ({
+          state: 'unknown',
+          unknown_streak: unknown.streak,
+          next_attempt_at_ms: unknown.probeAtMs,
+          refused_count: eb('refused_count', '+', refusedCount),
+        }))
+        .where('send_id', '=', sendID)
+        .execute();
     })
     .with('kernel.send-probed', () => update({ next_attempt_at_ms: null }))
     .with('kernel.send-outcome', (kind) =>

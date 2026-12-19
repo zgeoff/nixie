@@ -176,6 +176,7 @@ export type UnknownReason =
   | 'key-expired'
   | 'probe-unknown'
   | 'retries-exhausted'
+  | 'refusals-exhausted'
   | 'intent-missing'
   | 'attempt-closed';
 

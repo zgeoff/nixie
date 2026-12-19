@@ -33,13 +33,25 @@ test.each([
   ).toStrictEqual({ kind: 'retry', atMs: row.atMs });
 });
 
-test('it fails a send refused on its fifth attempt', () => {
+test.each([{ attempt: 5 }, { attempt: 6 }])(
+  'it asks the owner, and fails nothing, when a refusal that can clear ends attempt $attempt',
+  (row) => {
+    expect(
+      pickAttemptStep(
+        { kind: 'refused', reason: 'busy', canClear: true, retryAfterMs: null },
+        { attempt: row.attempt, nowMs: 1000 },
+      ),
+    ).toStrictEqual({ kind: 'ask-owner', reason: 'refusals-exhausted' });
+  },
+);
+
+test('it fails a refusal with no effect on the fifth attempt too', () => {
   expect(
     pickAttemptStep(
-      { kind: 'refused', reason: 'busy', canClear: true, retryAfterMs: null },
+      { kind: 'refused', reason: 'mailbox full', canClear: false, retryAfterMs: null },
       { attempt: 5, nowMs: 1000 },
     ),
-  ).toStrictEqual({ kind: 'failed', reason: 'retries-exhausted' });
+  ).toStrictEqual({ kind: 'failed', reason: 'mailbox full' });
 });
 
 test('it waits longer when the service names a later retry time', () => {

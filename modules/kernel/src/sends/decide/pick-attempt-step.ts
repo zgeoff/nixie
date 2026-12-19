@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { DescriptionField } from '../../types.ts';
 import { retryDelaysMs } from '../constants.ts';
-import type { AttemptResult } from '../types.ts';
+import type { AttemptResult, UnknownReason } from '../types.ts';
 
 export type AttemptStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent }
@@ -12,7 +12,8 @@ export type AttemptStep<Sent> =
       readonly sentence: string;
       readonly fields: readonly DescriptionField[];
     }
-  | { readonly kind: 'unknown'; readonly reason: string };
+  | { readonly kind: 'unknown'; readonly reason: string }
+  | { readonly kind: 'ask-owner'; readonly reason: UnknownReason };
 
 export interface AttemptFacts {
   // the attempts that count toward the retry schedule, this one included
@@ -40,7 +41,7 @@ export function pickAttemptStep<Sent>(
       const delayMs = retryDelaysMs[facts.attempt - 1];
 
       if (delayMs === undefined) {
-        return { kind: 'failed', reason: 'retries-exhausted' };
+        return { kind: 'ask-owner', reason: 'refusals-exhausted' };
       }
 
       // A service's hint can be NaN or Infinity, such as an HTTP-date Retry-After read as a number.

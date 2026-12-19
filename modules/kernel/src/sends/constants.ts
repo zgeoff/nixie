@@ -1,7 +1,7 @@
 import type { AskChoice, ChoiceSpec, UnknownSendChoice } from '../types.ts';
 
 // v1's schedule after a refusal that can clear: 30 s, then 4 times longer, at most 30 min. The 5th
-// failed attempt is final.
+// refused attempt asks the owner.
 export const retryDelaysMs: readonly number[] = [30_000, 120_000, 480_000, 1_800_000];
 
 // A probe that finds nothing is trusted only once this long has passed since the attempt started,
