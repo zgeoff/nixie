@@ -27,7 +27,7 @@ export interface OnceFlights {
 // whose first action has not settled waits here, and reads what the first became once it ends.
 export function createOnceFlights(): OnceFlights {
   const running = new Map<string, OnceFlight>();
-  const chain = new AsyncLocalStorage<ReadonlySet<string>>();
+  const chain = new AsyncLocalStorage<ReadonlySet<OnceFlight>>();
 
   return {
     pickEntry: (key) => {
@@ -38,7 +38,7 @@ export function createOnceFlights(): OnceFlights {
         return { kind: 'free' };
       }
 
-      return chain.getStore()?.has(name) === true
+      return chain.getStore()?.has(flight) === true
         ? { kind: 'own', flight }
         : { kind: 'busy', flight };
     },
@@ -50,7 +50,7 @@ export function createOnceFlights(): OnceFlights {
       running.set(name, flight);
 
       try {
-        return await chain.run(new Set([...(chain.getStore() ?? []), name]), () => work(flight));
+        return await chain.run(new Set([...(chain.getStore() ?? []), flight]), () => work(flight));
       } finally {
         running.delete(name);
         ended.resolve(undefined);

@@ -164,7 +164,7 @@ async function runNew(
   }
 
   if (checked !== null) {
-    return writeActionOrStop(deps, { ...common, routine: false, before: checked }, flight);
+    return writeActionOrStop(deps, { ...common, routine: false, before: checked });
   }
 
   const judged = await deps.context.read((ktx) =>
@@ -189,18 +189,14 @@ async function runNew(
   const action = { ...common, routine: isRoutine(request, judged) };
 
   if (judged.kind === 'failed') {
-    return writeActionOrStop(deps, { ...action, before: judged }, flight);
+    return writeActionOrStop(deps, { ...action, before: judged });
   }
 
   if (judged.ruling.kind !== 'allow') {
-    return writeActionOrStop(
-      deps,
-      {
-        ...action,
-        before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared: null },
-      },
-      flight,
-    );
+    return writeActionOrStop(deps, {
+      ...action,
+      before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared: null },
+    });
   }
 
   // Only an action under a key, whose prepare may reach outside, records its start before the
@@ -224,34 +220,26 @@ async function runNew(
   });
 
   if (prepared.kind === 'stopped') {
-    return writeCalledOff(deps, { ...action, claimed }, prepared.hasBegun, flight);
+    return writeCalledOff(deps, { ...action, claimed }, prepared.hasBegun);
   }
 
-  const result = await writeActionOrStop(
-    deps,
-    {
-      ...action,
-      claimed,
-      before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
-    },
-    flight,
-  );
+  const result = await writeActionOrStop(deps, {
+    ...action,
+    claimed,
+    before: { kind: 'ruled', ruling: judged.ruling, impact: judged.impact, prepared },
+  });
 
   return readOutcomeOnce(deps, result, pickWaitMs(request, installed), signal);
 }
 
-async function writeActionOrStop(
-  deps: ActDeps,
-  action: NewAction,
-  flight: OnceFlight | null,
-): Promise<ActionResult> {
+async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<ActionResult> {
   let written: ActionResult | RunOutside;
 
   try {
     written = await writeNewAction(deps, action);
   } catch (error) {
     if (error instanceof ActionStoppedError) {
-      return writeCalledOff(deps, action, hasPrepared(action), flight);
+      return writeCalledOff(deps, action, hasPrepared(action));
     }
 
     throw error;
@@ -284,7 +272,6 @@ async function writeCalledOff(
   deps: ActDeps,
   action: Omit<NewAction, 'before'>,
   hasBegun: boolean,
-  flight: OnceFlight | null,
 ): Promise<ActionResult> {
   if (deps.context.signal.aborted) {
     return { kind: 'stopped', hasBegun };
@@ -293,15 +280,14 @@ async function writeCalledOff(
   const cause = await deps.context.read((ktx) => readStoppedCause(ktx, action.request.cause));
 
   if (cause !== null) {
-    return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } }, flight);
+    return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } });
   }
 
   if (action.claimed !== null) {
-    await writeActionOrStop(
-      deps,
-      { ...action, before: { kind: 'failed', reason: CALLED_OFF_REASON } },
-      flight,
-    );
+    await writeActionOrStop(deps, {
+      ...action,
+      before: { kind: 'failed', reason: CALLED_OFF_REASON },
+    });
   }
 
   return { kind: 'stopped', hasBegun };
