@@ -266,3 +266,90 @@ test("it asks you a rule's question after you answer the service, and keeps your
     given: [null, { code: '4521' }],
   });
 });
+
+test("it calls the mail off as a stop, and sends nothing, when a change withdraws a rule's question before the attempt", async () => {
+  const ctx = await setupTest();
+
+  ctx.rule.asksBeforeAttempt = true;
+  ctx.mailbox.deliver = () => Promise.resolve('msg-1');
+
+  const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+  const ask = await ctx.readNextAsk();
+
+  invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
+
+  await ctx.withdrawQuestion(ask.id, {
+    kind: 'changed',
+    subject: { type: 'courier.note', id: 'nte-1' },
+  });
+
+  await ctx.runWorker('kernel.due');
+
+  const send = await ctx.readSend();
+
+  expect({
+    requests: ctx.mailbox.requests.length,
+    state: send.state,
+    notices: ctx.notices,
+  }).toStrictEqual({
+    requests: 0,
+    state: 'abandoned',
+    notices: [
+      {
+        actionID: mailed.actionID,
+        operation: 'courier.mail',
+        cause: [],
+        result: {
+          kind: 'sent',
+          actionID: mailed.actionID,
+          outcome: { kind: 'abandoned', by: 'stop' },
+          sources: [],
+        },
+        hasSend: true,
+      },
+    ],
+  });
+});
+
+test("it calls the mail off as a stop, and sends nothing more, when a change withdraws the service's question", async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.askForCode;
+
+  const mailed = await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+  const ask = await ctx.readNextAsk();
+
+  invariant(mailed.kind === 'sending', `the mail ended ${mailed.kind}`);
+
+  await ctx.withdrawQuestion(ask.id, {
+    kind: 'changed',
+    subject: { type: 'courier.note', id: 'nte-1' },
+  });
+
+  await ctx.runWorker('kernel.due');
+
+  const send = await ctx.readSend();
+
+  expect({
+    requests: ctx.mailbox.requests.length,
+    state: send.state,
+    notices: ctx.notices,
+  }).toStrictEqual({
+    requests: 1,
+    state: 'abandoned',
+    notices: [
+      {
+        actionID: mailed.actionID,
+        operation: 'courier.mail',
+        cause: [],
+        result: {
+          kind: 'sent',
+          actionID: mailed.actionID,
+          outcome: { kind: 'abandoned', by: 'stop' },
+          sources: [],
+        },
+        hasSend: true,
+      },
+    ],
+  });
+});
