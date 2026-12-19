@@ -32,7 +32,7 @@ export function buildIdleConversation(actors: ConversationActors = DEFAULT_ACTOR
           },
           wordMessage: () => Promise.reject(new Error('this test runs no model')),
         }),
-        context: [],
+        context: () => Promise.resolve([]),
         zone: 'UTC',
         ownerName: 'Robin',
       }),

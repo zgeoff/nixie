@@ -68,6 +68,8 @@ export function createTaskRuns(
           ],
           ...(row.starter_thread === null ? {} : { startedBy: row.starter_thread }),
         });
+      } else if (row.context === 'fresh') {
+        await work.startFresh(tx.wired, threadID);
       }
 
       await work.begin(tx.wired, threadID, {

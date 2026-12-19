@@ -14,7 +14,7 @@ import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type { Clock, IDSource, WiredRead } from '@heynixie/kernel';
 import { memory, readMemoryContext } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelRole, RoleModel } from '@heynixie/models';
+import type { AskedModel, ModelRole, RoleModel } from '@heynixie/models';
 import { notebook } from '@heynixie/notebook';
 import { skills } from '@heynixie/skills';
 import type { CarriedJob } from '@heynixie/tasks';
@@ -37,7 +37,11 @@ import { readRoleModel } from './read-role-model.ts';
 // Where each request's model comes from: what the role runs on in the models feature, and a provider
 // built for that profile.
 interface NixieModelSource {
-  readonly readRole: (wired: WiredRead, role: ModelRole) => Promise<RoleModel<ProviderProfile>>;
+  readonly readRole: (
+    wired: WiredRead,
+    role: ModelRole,
+    asked: AskedModel | null,
+  ) => Promise<RoleModel<ProviderProfile>>;
   readonly makeProvider: Harness<ProviderProfile>;
 }
 
@@ -174,20 +178,32 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   const running = agent({
     harness: source?.makeProvider ?? refuseModel,
     ...(options.copies === undefined ? {} : { copies: options.copies }),
-    context: [skilling.catalog, readMemoryContext],
+    context: async (wired, feature, threadID) => {
+      if (feature !== 'tasks') {
+        return [skilling.catalog, readMemoryContext];
+      }
+
+      const choices = await tasked.readChoices(wired, threadID);
+
+      return choices.memory === 'none' ? [] : [readMemoryContext];
+    },
     contextOperations: options.operationsFor('context'),
     resultsKeptMs: RESULTS_KEPT_MS,
     zone: options.zone(),
     ownerName,
     ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
-    readModel: (wired, feature) => {
+    readModel: async (wired, feature, threadID) => {
       if (source === null) {
-        return Promise.resolve(null);
+        return null;
       }
 
-      const role = feature === 'tasks' ? 'task' : 'conversation';
+      if (feature !== 'tasks') {
+        return readRoleModel(wired, (at) => source.readRole(at, 'conversation', null));
+      }
 
-      return readRoleModel(wired, (at) => source.readRole(at, role));
+      const choices = await tasked.readChoices(wired, threadID);
+
+      return readRoleModel(wired, (at) => source.readRole(at, 'task', choices.model));
     },
     surface: (shortIDs) => {
       const surface: ToolSurfaceOptions = {

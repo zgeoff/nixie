@@ -1,6 +1,6 @@
 import { collectCauseThreads } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { JsonObject, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { startTaskInput } from '../inputs/start-task-input.ts';
@@ -13,7 +13,7 @@ import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import type { TaskRuns } from '../thread/create-task-runs.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { TaskStartedClear, TaskTool, TasksOptions, TasksScope } from '../types.ts';
+import type { TaskModel, TaskStartedClear, TaskTool, TasksOptions, TasksScope } from '../types.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
 
 const startTaskOutput = z.object({
@@ -102,7 +102,7 @@ export function buildStartTask(
         } as const);
       }
 
-      const isPriced = await ports.hasPrices(tx.wired);
+      const isPriced = await ports.hasPrices(tx.wired, input.model ?? null);
       const settings = await readLimitSettings(tx);
 
       const limits = pickStartLimits(input.limits, { ...settings, isPriced });
@@ -130,17 +130,14 @@ export function buildStartTask(
         hop,
         starterThread: collectCauseThreads(tx.action.cause)[0] ?? null,
         limits: limits.limits,
+        ...(input.model === undefined ? {} : { model: input.model }),
+        ...(input.memory === undefined ? {} : { memory: input.memory }),
       };
 
       await tx.append({
         kind: 'tasks.started',
         subject: task,
-        clear: {
-          ...clear,
-          tools: [...clear.tools],
-          reach: [...clear.reach],
-          limits: { ...clear.limits },
-        },
+        clear: toStartedJSON(clear),
         payload: { name: input.name, brief: input.brief },
       });
 
@@ -154,6 +151,24 @@ export function buildStartTask(
       } as const);
     },
   };
+}
+
+function toStartedJSON(clear: TaskStartedClear): JsonObject {
+  const { model, ...rest } = clear;
+
+  return {
+    ...rest,
+    tools: [...clear.tools],
+    reach: [...clear.reach],
+    limits: { ...clear.limits },
+    ...(model === undefined ? {} : { model: toModelJSON(model) }),
+  };
+}
+
+function toModelJSON(model: TaskModel): JsonObject {
+  const { effort, ...named } = model;
+
+  return effort === undefined ? named : { ...named, effort };
 }
 
 // The operations the named tools reach.

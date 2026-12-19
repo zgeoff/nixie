@@ -9,6 +9,7 @@ import { writeIdleWake } from '../state/write-idle-wake.ts';
 import type { LoopModel } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { findCursor } from './find-cursor.ts';
+import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { Step, TurnStop } from './pick-step.ts';
 import { readModelRequest } from './read-model-request.ts';
@@ -53,10 +54,11 @@ export async function runThreadWork(
   const surface = runtime.tools(thread);
 
   for (let count = 0; count < MAX_STEPS_PER_ROUND && !ctx.signal.aborted; count += 1) {
-    const read = await ctx.read(async (tx) => ({
-      records: await readThreadRecords(tx, thread.threadID),
-      nowMs: tx.nowMs,
-    }));
+    const read = await ctx.read(async (tx) => {
+      const all = await readThreadRecords(tx, thread.threadID);
+
+      return { records: pickCurrentTranscript(all), nowMs: tx.nowMs };
+    });
 
     const model = collectOpenTurn(read.records) === null ? null : await runtime.modelFor(thread);
     const stepRuntime = buildStepRuntime(runtime, model);

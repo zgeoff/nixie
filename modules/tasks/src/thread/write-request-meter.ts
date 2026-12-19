@@ -2,6 +2,7 @@ import type { RequestEnded, RequestVerdict } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE } from '../constants.ts';
 import { pickReachedMeter } from '../limits/pick-reached-meter.ts';
+import { parseModelColumn } from '../state/parse-model-column.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import type { PriceAnswer, TasksScope } from '../types.ts';
 import type { TurnRun } from './types.ts';
@@ -32,7 +33,12 @@ export async function writeRequestMeter(
   const price =
     end.usage === null || end.source === null
       ? 0
-      : await priceAnswer(tx.wired, end.usage, end.source, end.startedAtMs);
+      : await priceAnswer(tx.wired, {
+          usage: end.usage,
+          source: end.source,
+          startedAtMs: end.startedAtMs,
+          model: parseModelColumn(row.model),
+        });
 
   const dollars = price ?? 0;
   const turns = end.purpose === 'turn' ? 1 : 0;

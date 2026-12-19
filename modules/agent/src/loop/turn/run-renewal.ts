@@ -4,7 +4,7 @@ import { LOOP_KINDS } from '../constants.ts';
 import { readFileMarkers } from '../pictures/read-file-markers.ts';
 import { toPlainSpans } from '../render/render-typed-text.ts';
 import { toBlockID } from '../render/to-block-id.ts';
-import type { RenewalReason } from '../state/types.ts';
+import type { LoopRecord, RenewalReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
@@ -19,12 +19,13 @@ import type { Moved, StepRun } from './types.ts';
 export async function runRenewal(run: StepRun, reason: RenewalReason): Promise<Moved> {
   const anchor = pickHistoryAnchor(run.records);
   const end = pickHistoryEnd(run.records);
-  const messages = end === null ? [] : await readThreadMessages(run, anchor, end);
+  const past = end === null ? [] : await readThreadMessages(run, anchor, end);
 
-  if (messages === null) {
+  if (past === null) {
     return 'recheck';
   }
 
+  const messages = dropEarlierTranscripts(run.records, past);
   const recent = pickRecentMessages(messages, end, run.runtime.settings.recentTokens);
   const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
 
@@ -92,6 +93,28 @@ async function readThreadMessages(
   }
 
   return messages;
+}
+
+// A transcript that started afresh holds nothing the thread heard or said before its first message.
+function dropEarlierTranscripts(
+  records: readonly LoopRecord[],
+  messages: readonly ThreadMessage[],
+): readonly ThreadMessage[] {
+  const [start] = records;
+  const first = records.find((record) => record.kind === 'input' && !record.wake);
+
+  if (
+    start?.kind !== 'cleared' ||
+    start.reason !== 'fresh' ||
+    first?.kind !== 'input' ||
+    first.wake
+  ) {
+    return messages;
+  }
+
+  const index = messages.findIndex((message) => message.messageID === first.messageID);
+
+  return index === -1 ? [] : messages.slice(index);
 }
 
 // A delivered message gets its block ID now, from the host's ID source, so every request that

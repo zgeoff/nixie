@@ -40,6 +40,7 @@ import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
 import { TASKS_MIGRATIONS } from './schema/tasks-migrations.ts';
 import { tasksSettings } from './settings/tasks-settings.ts';
+import { parseModelColumn } from './state/parse-model-column.ts';
 import { readTaskRow } from './state/read-task-row.ts';
 import { tasksProjection } from './state/tasks-projection.ts';
 import { buildLiveTurns } from './thread/build-live-turns.ts';
@@ -57,6 +58,7 @@ import { writeRequestMeter } from './thread/write-request-meter.ts';
 import { writeTaskEnd } from './thread/write-task-end.ts';
 import type {
   MakeCapability,
+  TaskChoices,
   TasksOptions,
   TasksScope,
   TasksTables,
@@ -320,7 +322,14 @@ export function tasks(options: TasksOptions) {
     readNoticeThread(tx, notice),
   );
 
-  return { feature, pool, threadInbox, resolveNoticeThread };
+  // What the start of a thread's task chose. A thread whose task is gone has the usual of each.
+  const readChoices = kit.readPort(async (tx, threadID: string): Promise<TaskChoices> => {
+    const row = await readTaskRow(tx, threadID.slice('tasks/'.length));
+
+    return { model: parseModelColumn(row?.model ?? null), memory: row?.memory ?? 'read' };
+  });
+
+  return { feature, pool, threadInbox, resolveNoticeThread, readChoices };
 }
 
 // A running system carries no job over.

@@ -50,13 +50,38 @@ export interface LimitSettings {
   readonly max: TaskLimits;
 }
 
+// The model a start names for its task. Tasks keeps it and knows nothing of what it names.
+export interface TaskModel {
+  readonly provider: string;
+  readonly model: string;
+  readonly effort?: string | undefined;
+}
+
+// What the start of a task chose for it, for whoever runs its thread.
+export interface TaskChoices {
+  // null: the model that tasks run on.
+  readonly model: TaskModel | null;
+
+  // Whether the task is told what nixie remembers.
+  readonly memory: TaskMemory;
+}
+
+export type JobContext = 'fresh' | 'continuing';
+
+export type TaskMemory = 'none' | 'read';
+
+// One request's end as a run meters it, with the model the task named, or null for the one tasks run on.
+export interface TaskAnswer {
+  readonly usage: ModelUsage;
+  readonly source: AnswerSource;
+  readonly startedAtMs: number;
+  readonly model: TaskModel | null;
+}
+
 // Prices one model request in US dollars at the prices quoted when it started, or gives null when
 // the stored prices don't cover the model that answered or changed since. Tasks calls it inside a
 // write transaction, so it does no outside I/O.
-export type PriceAnswer = WiredReadPort<
-  [usage: ModelUsage, source: AnswerSource, startedAtMs: number],
-  number | null
->;
+export type PriceAnswer = WiredReadPort<[answer: TaskAnswer], number | null>;
 
 export interface AnswerSource {
   readonly provider: string;
@@ -135,7 +160,7 @@ export interface TasksOptions {
   readonly priceAnswer: PriceAnswer;
 
   // false while no prices are stored, which refuses every dollar limit at start and schedule.
-  readonly hasPrices: WiredReadPort<[], boolean>;
+  readonly hasPrices: WiredReadPort<[model: TaskModel | null], boolean>;
 
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
@@ -203,6 +228,13 @@ interface TaskItemsTable {
 
   // The meter a limited run stopped at.
   limit_meter: LimitMeter | null;
+
+  // The model the start named, as JSON, or null for the one tasks run on.
+  model: string | null;
+  memory: TaskMemory;
+
+  // fresh: each run of a job knows nothing of the one before. continuing: it goes on from it.
+  context: JobContext;
 }
 
 interface TaskJobsTable {
@@ -294,6 +326,12 @@ export interface TaskStartedClear {
   readonly hop?: number;
   readonly starterThread: string | null;
   readonly limits: TaskLimits;
+
+  // Left out, the task runs on what tasks run on.
+  readonly model?: TaskModel;
+
+  // Left out, the task reads memory.
+  readonly memory?: TaskMemory;
 }
 
 // A run opened on its own subject: a start's only run, or a job's fire.

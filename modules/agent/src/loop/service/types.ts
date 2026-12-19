@@ -48,4 +48,8 @@ export interface ModelThreadsOptions<S extends Scope>
 // What a feature does with the threads a model runs for it.
 export interface ModelThreads extends OwnThreads {
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<void>;
+
+  // The thread's next turn knows nothing of what it heard and said before. That stays in the thread's
+  // transcript, where the user still reads it and a forget still erases it.
+  readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
 }

@@ -1,12 +1,15 @@
 import type { WiredReadPort } from '@heynixie/kernel';
-import type { ModelRole, PricedAnswer } from '@heynixie/models';
+import type { AskedModel, ModelRole, PricedAnswer } from '@heynixie/models';
 import { tasks } from '@heynixie/tasks';
 import type { CarriedJob, RenderTaskSystem, TaskIDs, TaskTool } from '@heynixie/tasks';
 
 // The models feature's prices, read for a role inside the caller's transaction.
 export interface NixieTaskPrices {
-  readonly priceAnswer: WiredReadPort<[role: ModelRole, answer: PricedAnswer], number | null>;
-  readonly hasPrices: WiredReadPort<[role: ModelRole], boolean>;
+  readonly priceAnswer: WiredReadPort<
+    [role: ModelRole, answer: PricedAnswer, asked: AskedModel | null],
+    number | null
+  >;
+  readonly hasPrices: WiredReadPort<[role: ModelRole, asked: AskedModel | null], boolean>;
 }
 
 export interface NixieTasksOptions {
@@ -38,8 +41,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
   return tasks({
     ...rest,
     isOnThreads: true,
-    priceAnswer: (wired, usage, source, startedAtMs) =>
-      prices.priceAnswer(wired, 'task', { usage, source, startedAtMs }),
-    hasPrices: (wired) => prices.hasPrices(wired, 'task'),
+    priceAnswer: (wired, answer) => prices.priceAnswer(wired, 'task', answer, answer.model),
+    hasPrices: (wired, model) => prices.hasPrices(wired, 'task', model),
   });
 }

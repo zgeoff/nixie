@@ -442,7 +442,7 @@ function pickRenewalReason(
   const window = records.slice(windowStart);
   const cleared = window.findLast((record) => record.kind === 'cleared');
 
-  if (cleared?.kind === 'cleared') {
+  if (cleared?.kind === 'cleared' && cleared.reason !== 'fresh') {
     return cleared.reason;
   }
 

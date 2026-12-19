@@ -8,6 +8,7 @@ import type { CallRef, LoopRecord, LoopTables, RenewalReason, RequestPurpose } f
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
 const RENEWAL_REASONS = ['forget', 'import', 'age'] as const satisfies readonly RenewalReason[];
+const CLEARED_REASONS = [...RENEWAL_REASONS, 'fresh'] as const;
 
 const TURN_OUTCOMES = [
   'finished',
@@ -232,7 +233,7 @@ export function parseLoopRecord(row: LoopRow): LoopRecord {
     return {
       ...base,
       kind: 'cleared',
-      reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
+      reason: pickLiteral(field('reason'), CLEARED_REASONS, eventID),
     };
   }
 

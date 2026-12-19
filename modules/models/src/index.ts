@@ -3,6 +3,7 @@ export type { ModelsOptions } from './models.ts';
 
 export type {
   AnswerSource,
+  AskedModel,
   Choice,
   CodeSignIn,
   FirstModel,

@@ -17,7 +17,7 @@ import type { TaskEvent } from './parse-task-event.ts';
 // event for a task whose tasks.started was erased finds no row and changes nothing.
 export const tasksProjection: Projection<TasksTables> = {
   name: 'items',
-  version: '5',
+  version: '6',
   kinds: TASK_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('tasks_items').execute();
@@ -64,6 +64,9 @@ async function applyTaskEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
           used_turns: 0,
           used_dollars: 0,
           limit_meter: null,
+          model: started.clear.model === undefined ? null : JSON.stringify(started.clear.model),
+          memory: started.clear.memory ?? 'read',
+          context: 'fresh',
         })
         .execute();
     })

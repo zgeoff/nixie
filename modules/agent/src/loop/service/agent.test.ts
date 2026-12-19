@@ -97,7 +97,7 @@ async function setupTest() {
             });
           },
         }),
-        context: [],
+        context: () => Promise.resolve([]),
         zone: 'UTC',
         ownerName: 'Robin',
       }),

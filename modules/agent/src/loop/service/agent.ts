@@ -13,6 +13,7 @@ import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { CopyLimits } from '../copies/types.ts';
 import { readTranscript } from '../operations/read-transcript.ts';
+import { writeFreshStart } from '../state/write-fresh-start.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { ThreadRoundEnd } from '../turn/run-thread-work.ts';
 import type { LoopRuntime } from '../turn/types.ts';
@@ -67,13 +68,17 @@ export interface ChosenModel<Profile> {
 export interface AgentOptions<Profile> {
   readonly harness: Harness<Profile>;
 
-  // Finds the model that the feature's threads run on now. null leaves the turn waiting, such as until
-  // the user sets one up.
-  readonly readModel: WiredReadPort<[feature: string], ChosenModel<Profile> | null>;
+  // Finds the model that one of the feature's threads runs on now. null leaves the turn waiting, such as
+  // until the user sets one up.
+  readonly readModel: WiredReadPort<
+    [feature: string, threadID: string],
+    ChosenModel<Profile> | null
+  >;
   readonly surface: (shortIDs: ShortIDs) => AgentSurface;
 
-  // Words for the start of a turn, such as the memories that match what was asked.
-  readonly context: readonly ContextSource[];
+  // What gives one of the feature's threads words for the start of a turn, such as the memories that match
+  // what was asked.
+  readonly context: WiredReadPort<[feature: string, threadID: string], readonly ContextSource[]>;
 
   // The operations a context source may run. None when left out.
   readonly contextOperations?: readonly string[];
@@ -132,9 +137,8 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
 
       held.uses = attached;
 
-      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'contextActFor'> = {
+      const runtime: Omit<LoopRuntime, 'modelFor' | 'tools' | 'context' | 'contextActFor'> = {
         system: '',
-        context: options.context,
         onUpdate: options.onUpdate ?? (() => {}),
         settings: DEFAULT_LOOP_SETTINGS,
         zone: options.zone,
@@ -150,9 +154,14 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
 
       const ports: AgentPorts = {
         eraseTranscript: loop.runtime.eraseTranscript,
+        startFresh: (wired, threadID) => loop.runPort(wired, (tx) => writeFreshStart(tx, threadID)),
         runTurns: async (step, runs) => {
           const system = await read((wired) =>
             runs.options.system(runs.binding.enterRead(wired), step.thread.id),
+          );
+
+          const sources = await read((wired) =>
+            options.context(wired, runs.binding.feature, step.thread.id),
           );
 
           const actorID = step.capability.actor.id;
@@ -182,13 +191,14 @@ export function agent<Profile>(options: AgentOptions<Profile>): AgentService {
               },
               {
                 ...runtime,
+                context: sources,
                 tools: surface.tools,
                 toolsFor: (useKey) => surface.tools(holdTools(step, useKey)),
                 contextActFor: () => (operation, input) =>
                   contextCapability.actUnchecked(operation, input),
                 modelFor: async () => {
                   const chosen = await read((wired) =>
-                    options.readModel(wired, runs.binding.feature),
+                    options.readModel(wired, runs.binding.feature, step.thread.id),
                   );
 
                   return chosen === null ? null : toLoopModel(options.harness, chosen);

@@ -59,7 +59,12 @@ export function buildModelRequest(
   if (compacted === undefined || compacted.kind !== 'compacted') {
     messages.push(...collectMessages(records, payloads, inputs, plan));
 
-    return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
+    return {
+      cacheKey: pickCacheKey(records, plan),
+      system: plan.system,
+      tools: plan.tools,
+      messages,
+    };
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.zone);
@@ -369,6 +374,13 @@ function buildResult(
     isError: isError === true,
     text: typeof text === 'string' ? text : '(This result could not be opened.)',
   };
+}
+
+// The thread's own key, or a fresh start's, so two transcripts of one thread never share a cache.
+function pickCacheKey(records: readonly LoopRecord[], plan: RequestPlan): string {
+  const [first] = records;
+
+  return first?.kind === 'cleared' && first.reason === 'fresh' ? first.eventID : plan.threadID;
 }
 
 function pickTurnID(record: LoopRecord): string | null {

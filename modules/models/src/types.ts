@@ -88,6 +88,13 @@ export interface OfferedModel {
 
 export type Choice = z.infer<typeof choiceSchema>;
 
+// A model asked for outside the settings, such as for one task. Its usual effort when left out.
+export interface AskedModel {
+  readonly provider: string;
+  readonly model: string;
+  readonly effort?: string | undefined;
+}
+
 export type ModelsValues = z.infer<typeof modelsValuesSchema>;
 
 // What the deployment sets nixie up with, until the user chooses.

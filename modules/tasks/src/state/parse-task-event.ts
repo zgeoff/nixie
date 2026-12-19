@@ -42,6 +42,15 @@ const skipReason = z.enum([
 const messageState = z.enum(['sent', 'held', 'next-run']);
 const deliveredState = z.enum(['sent', 'next-run']);
 
+export const taskModelSchema = z.object({
+  provider: id,
+  model: id,
+  effort: id.optional(),
+});
+
+const taskMemory = z.enum(['none', 'read']);
+const jobContext = z.enum(['fresh', 'continuing']);
+
 const started = z.object({
   nameDigest: id,
   briefDigest: id,
@@ -50,6 +59,8 @@ const started = z.object({
   hop: hop.optional(),
   starterThread,
   limits,
+  model: taskModelSchema.optional(),
+  memory: taskMemory.optional(),
 });
 
 const scheduled = z.object({
@@ -63,6 +74,7 @@ const scheduled = z.object({
   limits,
   afterMs: z.number(),
   armed,
+  context: jobContext.optional(),
 });
 
 const skipped = z.object({ ...slot, reason: skipReason });

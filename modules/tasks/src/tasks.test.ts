@@ -90,11 +90,13 @@ async function setupTest() {
       readZone: () => zone.current,
       readCarriedJob: () => carried.job,
       readLastOwnerMessageAtMs: () => Promise.resolve(ownerSpoke.atMs),
-      priceAnswer: (_wired, usage, source, startedAtMs) => {
+      priceAnswer: (_wired, answer) => {
         const isCovered =
-          prices.isPriced && source.model !== 'unpriced-model' && startedAtMs > prices.changedAtMs;
+          prices.isPriced &&
+          answer.source.model !== 'unpriced-model' &&
+          answer.startedAtMs > prices.changedAtMs;
 
-        const price = isCovered ? usage.outputTokens / 1000 : null;
+        const price = isCovered ? answer.usage.outputTokens / 1000 : null;
 
         return Promise.resolve(price);
       },

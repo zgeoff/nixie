@@ -25,6 +25,7 @@ export function modelThreads<S extends Scope>(
     service: AGENT_SERVICE,
     runsOn: running,
     eraseTranscript: (wired, threadID) => attachment.readPorts().eraseTranscript(wired, threadID),
+    startFresh: (wired, threadID) => attachment.readPorts().startFresh(wired, threadID),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, interrupt: running.interrupt },
   };

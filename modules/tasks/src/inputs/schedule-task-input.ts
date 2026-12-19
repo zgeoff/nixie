@@ -26,6 +26,12 @@ export const scheduleTaskInput = z
     tools: toolsField
       .optional()
       .describe('The tools each run may use, by name, as tasks_start takes them.'),
+    context: z
+      .enum(['fresh', 'continuing'])
+      .optional()
+      .describe(
+        'continuing for runs that each go on from the last. Leave it out for fresh, where a run knows nothing of the ones before.',
+      ),
     at: z.string().optional().describe('One time, as an ISO 8601 date and time with its offset.'),
     schedule: z.unknown().optional().meta({ type: 'object' }).describe(SCHEDULE_DESCRIPTION),
     limits: limitsField.optional(),

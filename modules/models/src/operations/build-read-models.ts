@@ -79,7 +79,7 @@ export function buildReadModels<Profile>(
       const stored = await modelsSettings.read(tx);
 
       const readRole = async (role: ModelRole) => {
-        const picked = await readChoice(tx, deps.first, role);
+        const picked = await readChoice(tx, deps, role, null);
         const model = await readRoleModel(tx, deps, role);
 
         return {

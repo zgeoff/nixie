@@ -68,7 +68,7 @@ async function setupTest() {
             source: { type: 'threads.message', id: message.id },
           }),
       }),
-      context: [],
+      context: () => Promise.resolve([]),
       zone: 'UTC',
       ownerName: 'Robin',
     });

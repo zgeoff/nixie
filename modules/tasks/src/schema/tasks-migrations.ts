@@ -34,7 +34,10 @@ export const TASKS_MIGRATIONS: readonly Migration[] = [
         limit_dollars REAL,
         used_turns INTEGER NOT NULL,
         used_dollars REAL NOT NULL,
-        limit_meter TEXT CHECK (limit_meter IN ('turns', 'dollars', 'unpriced'))
+        limit_meter TEXT CHECK (limit_meter IN ('turns', 'dollars', 'unpriced')),
+        model TEXT,
+        memory TEXT NOT NULL CHECK (memory IN ('none', 'read')),
+        context TEXT NOT NULL CHECK (context IN ('fresh', 'continuing'))
       ) STRICT`.execute(db);
 
       await sql`CREATE INDEX tasks_items_state ON tasks_items (state, created_at_ms)`.execute(db);
