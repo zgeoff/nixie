@@ -58,7 +58,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `apps/nixie`                | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                            |                                |
 | `migration/v1-cli`          | migration    | the `nixie-v1-import` bin                                                                                                            |                                |
 | `migration/v1-code`         | migration    | the import extension for v1's code files and their sends                                                                             | `./test-utils`                 |
-| `migration/v1-comparison`   | migration    | what v1 sends the model in one scripted conversation, and the command that records it                                                |                                |
+| `migration/v1-comparison`   | migration    | what v1 sends the model in one scripted conversation, and `comparison:record-v1`, which records it                                   |                                |
 | `migration/v1-conversation` | migration    | the import extension for v1's conversation                                                                                           |                                |
 | `migration/v1-definitions`  | migration    | the import extension for v1's definitions: written skills, and the owner's persona, prompt overrides and skills                      |                                |
 | `migration/v1-import`       | migration    | the offline reader of a stopped v1 store, and the import into a new store                                                            | `./extension`, `./test-utils`  |
