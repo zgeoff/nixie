@@ -1,17 +1,21 @@
-# 0068: Replay keys an action by operation and count; a mismatch is a fault
+# 0068: An action runs once under its caller's key; a mismatch is a fault
 
 - Date: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-Inside a typed client's script, the kernel keys each action by the tool use, the operation and its
-count: the nth use of that operation in the tool use. When the script runs again after a crash, a
-key that committed returns the original result of a completed read and the current state of a
-pending action. A key that never committed runs. The same key with different input returns
-`diverged`, and the script stops. When a read the script needs was erased, replay stops the script
-and says why, and never repeats the read.
+A caller that can make the same call again after a crash, such as a typed client's script, passes a
+key with each action. In a script, the key is the tool use, the operation and its count: the nth use
+of that operation in the tool use. A repeat of a key that committed returns the first action's
+result, or its current state while it is pending. A repeat that comes while the first action still
+runs in the same process waits for it. When a crash cut the first action, the repeat says the call
+was interrupted and leaves the check to the caller. A key that never committed runs. The same key
+with different input returns `diverged`, and the script stops. When the first action's result was
+forgotten or never kept, such as a secret, the repeat fails and says why, and never runs the action
+again.
 
 Each fresh invocation creates a distinct action, even with identical arguments, in one script or in
 one turn. nixie never infers intent from matching arguments. Replaying a committed action never

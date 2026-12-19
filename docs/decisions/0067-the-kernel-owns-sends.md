@@ -19,9 +19,9 @@ contract, including the probe, and
 [`modules/kernel/src/types.ts`](../../modules/kernel/src/types.ts) defines an operation's `prepare`
 step.
 
-Sends carry outward effects that must never take effect twice. The journal that replays a script is
-a separate mechanism, and the model loop never uses sends. Web fetch is the first real user of
-sends.
+Sends carry outward effects that must never take effect twice. The key a caller passes so that a
+repeated call returns the first action's result is a separate mechanism, and the model loop never
+uses sends. Web fetch is the first real user of sends.
 
 ## Why
 
