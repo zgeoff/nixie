@@ -3,10 +3,13 @@ export { createStore } from './create-store.ts';
 export { readOwnerRevisions } from './migrations/read-owner-revisions.ts';
 export { NestedTransactionError } from './nested-transaction-error.ts';
 export { OutsideWaitError } from './outside-wait-error.ts';
+export { writeJoined, type Joined } from './copy/write-joined.ts';
 
 export type {
   AppliedRevision,
   CatalogEntry,
+  CopyMark,
+  CopyRequest,
   Migration,
   MigrationRefusal,
   MigrationResult,
