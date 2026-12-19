@@ -3,6 +3,7 @@ import { done } from '../../authoring/done.ts';
 import type { JsonObject } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import type { ProbeResult } from '../../types.ts';
+import { whenDone } from './when-done.ts';
 
 interface CourierTables {
   readonly courier_notes: { note_id: string; send_key: string; text: string };
@@ -59,8 +60,8 @@ export function buildTestCourier(mailbox: Mailbox) {
         .insertInto('courier_notes')
         .values({
           note_id: event.subject.id,
-          send_key: String(event.clear['key'] ?? ''),
-          text: String(event.clear['text'] ?? ''),
+          send_key: pickText(event.clear['key']),
+          text: pickText(event.clear['text']),
         })
         .execute();
     },
@@ -111,17 +112,18 @@ export function buildTestCourier(mailbox: Mailbox) {
 
         return mailbox.look(context.key);
       },
-      record: async (_tx, _intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
+      record: (_tx, _intent, outcome) =>
+        whenDone(outcome, async (sent) => {
+          await mailbox.file(sent);
 
-        await mailbox.file(outcome.sent);
-
-        return outcome.sent === null ? undefined : done({ messageID: outcome.sent });
-      },
+          return sent === null ? undefined : done({ messageID: sent });
+        }),
     },
   });
 
   return kit.feature({ projections: [notes], operations: { 'courier.mail': mail } });
+}
+
+function pickText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

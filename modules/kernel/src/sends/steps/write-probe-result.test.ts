@@ -54,11 +54,11 @@ test('it looks for a mail a kill cut only once the five minutes the service take
 
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
-  await restarted.clock.advance(240_000);
+  restarted.clock.advance(240_000);
 
   const atFourMinutes = { looks: ctx.mailbox.looks.length, send: await ctx.readSend() };
 
-  await restarted.clock.advance(60_000);
+  restarted.clock.advance(60_000);
 
   await waitFor(async () => {
     await restarted.runWorker('kernel.due');
@@ -100,7 +100,7 @@ test('it mails again under the same key when the service shows no mail after fiv
 
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
-  await restarted.clock.advance(300_000);
+  restarted.clock.advance(300_000);
 
   await waitFor(async () => {
     await restarted.runWorker('kernel.due');
@@ -159,7 +159,7 @@ test('it asks you, and mails nothing again, when the service gives no answer abo
 
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
-  await restarted.clock.advance(300_000);
+  restarted.clock.advance(300_000);
 
   await waitFor(async () => {
     await restarted.runWorker('kernel.due');
@@ -195,7 +195,7 @@ test('it asks you once, and looks no more, when the probe finds the mail and nix
 
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
-  await restarted.clock.advance(300_000);
+  restarted.clock.advance(300_000);
 
   await waitFor(async () => {
     await restarted.runWorker('kernel.due');
@@ -203,11 +203,16 @@ test('it asks you once, and looks no more, when the probe finds the mail and nix
     expect(restarted.notices.map((notice) => notice.result.kind)).toStrictEqual(['sent']);
   });
 
-  await restarted.clock.advance(60_000);
+  restarted.clock.advance(60_000);
+
   await restarted.runWorker('kernel.due');
-  await restarted.clock.advance(60_000);
+
+  restarted.clock.advance(60_000);
+
   await restarted.runWorker('kernel.due');
-  await restarted.clock.advance(60_000);
+
+  restarted.clock.advance(60_000);
+
   await restarted.runWorker('kernel.due');
 
   const questions = await restarted.capability().act('kernel.questions', { state: 'open' });
@@ -242,7 +247,7 @@ test('it ends the mail as done when you say it happened, even when nixie cannot 
 
   const owner = restarted.capability();
 
-  await restarted.clock.advance(300_000);
+  restarted.clock.advance(300_000);
 
   const question = await waitFor(async () => {
     await restarted.runWorker('kernel.due');

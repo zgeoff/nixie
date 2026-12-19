@@ -3,6 +3,7 @@ import { done } from '../../authoring/done.ts';
 import { field } from '../../authoring/field.ts';
 import { refuse } from '../../authoring/refuse.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { whenDone } from './when-done.ts';
 
 interface PostTables {
   readonly post_items: { item_id: string; event_id: string; url: string };
@@ -58,7 +59,7 @@ export function buildTestPost(outside: Outside) {
         .values({
           item_id: event.subject.id,
           event_id: event.eventID,
-          url: String(event.clear['url'] ?? ''),
+          url: pickText(event.clear['url']),
         })
         .execute();
     },
@@ -85,30 +86,27 @@ export function buildTestPost(outside: Outside) {
       },
       retry: { kind: 'repeatable' },
       waitMs: 30_000,
-      record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
+      record: (tx, intent, outcome) =>
+        whenDone(outcome, async (sent) => {
+          if (sent?.kind === 'moved') {
+            return refuse({ kind: 'moved' as const, to: sent.to });
+          }
 
-        if (outcome.sent?.kind === 'moved') {
-          return refuse({ kind: 'moved' as const, to: outcome.sent.to });
-        }
+          if (sent?.kind !== 'page') {
+            return refuse({ kind: 'no-answer' as const });
+          }
 
-        if (outcome.sent?.kind !== 'page') {
-          return refuse({ kind: 'no-answer' as const });
-        }
+          const page = tx.newSubject('post.item');
 
-        const page = tx.newSubject('post.item');
+          await tx.append({
+            kind: 'post.fetched',
+            subject: page,
+            clear: { url: intent.url },
+            payload: { text: sent.text },
+          });
 
-        await tx.append({
-          kind: 'post.fetched',
-          subject: page,
-          clear: { url: intent.url },
-          payload: { text: outcome.sent.text },
-        });
-
-        return done({ page: page.id, text: outcome.sent.text });
-      },
+          return done({ page: page.id, text: sent.text });
+        }),
     },
   });
 
@@ -126,23 +124,20 @@ export function buildTestPost(outside: Outside) {
       attempt: (intent, context) => outside.answer(intent.url, context.attempt, context.signal),
       retry: { kind: 'repeatable' },
       waitMs: 30_000,
-      record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
+      record: (tx, intent, outcome) =>
+        whenDone(outcome, async () => {
+          const saved = await tx.db
+            .selectFrom('post_items')
+            .select('event_id')
+            .where('url', '=', intent.url)
+            .executeTakeFirstOrThrow();
 
-        const saved = await tx.db
-          .selectFrom('post_items')
-          .select('event_id')
-          .where('url', '=', intent.url)
-          .executeTakeFirstOrThrow();
+          const opened = await tx.readPayload(saved.event_id);
 
-        const opened = await tx.readPayload(saved.event_id);
+          const text = opened.kind === 'present' ? pickText(opened.payload['text']) : '';
 
-        const text = opened.kind === 'present' ? String(opened.payload['text'] ?? '') : '';
-
-        return done({ text });
-      },
+          return done({ text });
+        }),
     },
   });
 
@@ -167,21 +162,18 @@ export function buildTestPost(outside: Outside) {
       attempt: (intent, context) => outside.answer(intent.text, context.attempt, context.signal),
       retry: { kind: 'with-key', windowMs: 86_400_000 },
       waitMs: 5000,
-      record: async (tx, _intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
+      record: (tx, _intent, outcome) =>
+        whenDone(outcome, async (sent) => {
+          if (sent?.kind === 'page') {
+            throw new Error('the reply came back as a page');
+          }
 
-        if (outcome.sent?.kind === 'page') {
-          throw new Error('the reply came back as a page');
-        }
+          const receipt = tx.newSubject('post.sent');
 
-        const sent = tx.newSubject('post.sent');
+          await tx.append({ kind: 'post.sent', subject: receipt, clear: {}, payload: {} });
 
-        await tx.append({ kind: 'post.sent', subject: sent, clear: {}, payload: {} });
-
-        return done({ sent: sent.id });
-      },
+          return done({ sent: receipt.id });
+        }),
     },
   });
 
@@ -227,6 +219,10 @@ export function buildTestPost(outside: Outside) {
       'post.pay': pay,
     },
   });
+}
+
+function pickText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function goesTo(id: string) {

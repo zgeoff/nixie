@@ -71,7 +71,9 @@ test('it tells the thread nothing more once the caller has the answer', async ()
   ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Sow in April' });
 
   await ctx.you.act('post.fetch', { url: 'https://garden.test/peas' });
-  await ctx.clock.advance(60_000);
+
+  ctx.clock.advance(60_000);
+
   await ctx.runWorker('kernel.due');
 
   expect(ctx.readNotices()).toStrictEqual([]);
@@ -90,7 +92,7 @@ test('it answers that the answer is still to come, then tells the thread, when t
     expect(ctx.outside.asked).toHaveLength(1);
   });
 
-  await ctx.clock.advance(30_000);
+  ctx.clock.advance(30_000);
 
   const early = await acting;
 
@@ -194,8 +196,8 @@ test('it reads again after a restart cut the attempt, and tells the thread', asy
 
   const restarted = await ctx.restart([ctx.buildPost()]);
 
-  await waitFor(async () => {
-    await restarted.clock.advance(60_000);
+  await waitFor(() => {
+    restarted.clock.advance(60_000);
 
     expect(restarted.notices.map((notice) => notice.result.kind)).toStrictEqual(['done']);
   });

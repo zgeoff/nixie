@@ -147,7 +147,7 @@ test('it hands what you filled in to the next attempt, after a restart too', asy
 
   const restarted = await ctx.restart([ctx.buildCourier()]);
 
-  await restarted.clock.advance(300_000);
+  restarted.clock.advance(300_000);
 
   await waitFor(() => {
     expect(ctx.mailbox.requests).toHaveLength(3);
