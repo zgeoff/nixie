@@ -11,14 +11,16 @@ The kernel runs every action through one path and holds the mechanisms of consen
 questions, answers and capabilities. It asks the policy at every check, and it enforces only the
 ruling and the capability's reach. It holds no roles, no consent choice and no reason of its own.
 
-Here "holds" means "keeps". A hold that stops work, such as a pause, is a different thing.
+Here "holds" means "keeps". A hold that stops work, such as a pause or the one a restore starts
+([decision 0079](0079-a-restored-store-starts-held.md)), is a different thing.
 
 The distribution decides every consent question: whether a rules feature exists, what widening
 access needs, which capability reaches what, who may answer a question, and how presence is handled.
-A host with no policy does not start, and a distribution that wants no consent passes `allowAll`.
-Put each cautious default in the standard distribution's configuration, never in the kernel or a
-feature. A feature still declares the facts it knows about its own operations, such as its impact or
-whether its send is safe to retry.
+In the standard distribution, [the rules are the consent](0059-the-rules-are-the-consent.md). A host
+with no policy does not start, and a distribution that wants no consent passes `allowAll`. Put each
+cautious default in the standard distribution's configuration, never in the kernel or a feature. A
+feature still declares the facts it knows about its own operations, such as its impact or whether
+its send is safe to retry.
 
 ## Why
 

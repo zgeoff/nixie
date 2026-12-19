@@ -18,7 +18,8 @@ minutes later:
 - `unknown`, or no probe, raises a question with the choices retry, happened and drop.
 
 After a restore, each send that waited in the copy counts as one whose attempt may have gone, so
-nixie settles it this way and never sends it as new.
+nixie settles it by the steps above and never sends it as new.
+[Decision 0079](0079-a-restored-store-starts-held.md) says what else a restore does.
 
 Without a probe's `missing`, nixie retries only when the service deduplicates by the send's key and
 the attempt is inside the service's window, or when a repeat has no further effect, such as a read.
