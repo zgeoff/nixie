@@ -2,15 +2,20 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { $ } from 'bun';
+import { buildMaskedTranscript } from '../transcript/build-masked-transcript.ts';
+import { maskRandomIDs } from '../transcript/mask-random-ids.ts';
+import { renderTranscript } from '../transcript/render-transcript.ts';
 import { findChangedLine } from './find-changed-line.ts';
-import { maskRandomIDs } from './mask-random-ids.ts';
+import { formatRecordedRequests } from './format-recorded-requests.ts';
+import { parseRecordedRequests } from './parse-recorded-requests.ts';
 import { parseRecordingArgs } from './parse-recording-args.ts';
-import { parseV1Frames } from './parse-v1-frames.ts';
-import { renderTranscript } from './render-transcript.ts';
+import { parseV1Recording } from './parse-v1-recording.ts';
 
 const RECORDING_PATH = fileURLToPath(new URL('v1-transcript.txt', import.meta.url));
-const RECORDER_PATH = fileURLToPath(new URL('../recorder/v1-recorder.ts', import.meta.url));
+const REQUESTS_PATH = fileURLToPath(new URL('v1-requests.json', import.meta.url));
+const RECORDER_PATH = fileURLToPath(new URL('../../recorder/v1-recorder.ts', import.meta.url));
 
 // where the recorder lands in the v1 checkout, beside the test helpers it imports
 const RECORDER_IN_V1 = 'apps/server/src/record-comparison-requests.test.ts';
@@ -66,42 +71,63 @@ export async function runV1Recording(args: readonly string[], io: RecordingIO): 
     const framesText = await readFile(framesPath, 'utf8');
 
     const frames: unknown = JSON.parse(framesText);
+    const transcript = buildMaskedTranscript(parseV1Recording(frames), maskRandomIDs);
 
-    const rendered = renderTranscript(
-      'What nixie v1 sends the model in the comparison conversation',
-      parseV1Frames(frames),
-    );
+    const recording = {
+      // The commit goes last, so a check against another commit names the first line that changed.
+      text: `${renderTranscript(TITLE, transcript)}\nRecorded from v1 at ${commit}.\n`,
 
-    // The commit goes last, so a check against another commit names the first line that changed.
-    const text = `${maskRandomIDs(rendered)}\nRecorded from v1 at ${commit}.\n`;
+      // The comparison reads the requests from here.
+      requests: formatRecordedRequests(transcript),
+    };
 
-    return parsed.isCheck ? await runCheck(text, io) : await runWrite(text, io);
+    return parsed.isCheck ? await runCheck(recording, io) : await runWrite(recording, io);
   } finally {
     await rm(recorderPath, { force: true });
     await rm(folder, { recursive: true, force: true });
   }
 }
 
-async function runCheck(text: string, io: RecordingIO): Promise<number> {
-  const recorded = await readFile(RECORDING_PATH, 'utf8');
+const TITLE = 'What nixie v1 sends the model in the comparison conversation';
 
-  const line = findChangedLine(recorded, text);
+interface Recording {
+  readonly text: string;
+  readonly requests: string;
+}
 
-  if (line === null) {
+async function runCheck(recording: Recording, io: RecordingIO): Promise<number> {
+  const recordedText = await readFile(RECORDING_PATH, 'utf8');
+  const recordedRequests = await readFile(REQUESTS_PATH, 'utf8');
+
+  const line = findChangedLine(recordedText, recording.text);
+
+  // The repo's formatter lays the JSON out again, so the check compares what it holds.
+  const isSameRequests = isDeepStrictEqual(
+    parseRecordedRequests(recordedRequests),
+    parseRecordedRequests(recording.requests),
+  );
+
+  if (line === null && isSameRequests) {
     io.print('v1 gives the recorded text.');
 
     return 0;
   }
 
-  io.print(`v1 differs from the recording, first at line ${line}.`);
+  const message =
+    line === null
+      ? `v1 gives the recorded text, and differs from the recorded requests in ${REQUESTS_PATH}.`
+      : `v1 differs from the recording, first at line ${line}.`;
+
+  io.print(message);
 
   return 1;
 }
 
-async function runWrite(text: string, io: RecordingIO): Promise<number> {
-  await writeFile(RECORDING_PATH, text);
+async function runWrite(recording: Recording, io: RecordingIO): Promise<number> {
+  await writeFile(RECORDING_PATH, recording.text);
+  await writeFile(REQUESTS_PATH, recording.requests);
 
-  io.print(`Wrote ${RECORDING_PATH}.`);
+  io.print(`Wrote ${RECORDING_PATH} and ${REQUESTS_PATH}.`);
 
   return 0;
 }

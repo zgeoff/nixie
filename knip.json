@@ -11,8 +11,6 @@
   "workspaces": {
     // the store's tests start the writer helper as a child process by its path
     "adapters/store-sqlite": { "entry": ["src/test-utils/run-store-writer.ts"] },
-    // the record command runs by its path
-    "migration/v1-comparison": { "entry": ["src/run-v1-recording.ts"] },
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path

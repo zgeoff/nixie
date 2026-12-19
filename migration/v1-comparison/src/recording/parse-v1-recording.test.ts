@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { parseV1Frames } from './parse-v1-frames.ts';
+import { parseV1Recording } from './parse-v1-recording.ts';
 
-test('it reads each request frame, and names each result by its call', () => {
+test('it reads each step and request frame, and names each result by its call', () => {
   const frames = [
     {
       type: 'request',
@@ -34,35 +34,40 @@ test('it reads each request frame, and names each result by its call', () => {
     { type: 'abort', request: 7 },
   ];
 
-  expect(parseV1Frames(frames)).toStrictEqual([
-    {
-      thread: 'conversation',
-      system: 'You keep a garden.',
-      tools: [{ name: 'reminder_set', description: 'Sets a reminder.', inputSchema: {} }],
-      messages: [
-        {
-          role: 'user',
-          blocks: [
-            { kind: 'text', text: 'Here is the tray.' },
-            { kind: 'image', mediaType: 'image/png', bytes: 4, digest: '054edec1' },
-          ],
-        },
-        {
-          role: 'assistant',
-          blocks: [
-            { kind: 'call', name: 'time_now', input: {} },
-            { kind: 'call', name: 'reminder_set', input: { at: '18:00' } },
-          ],
-        },
-        {
-          role: 'result',
-          name: 'reminder_set',
-          isError: false,
-          blocks: [{ kind: 'text', text: 'Set.' }],
-        },
-      ],
-    },
-  ]);
+  expect(
+    parseV1Recording({ steps: [{ name: 'a reminder', firstRequest: 0 }], frames }),
+  ).toStrictEqual({
+    steps: [{ name: 'a reminder', firstRequest: 0 }],
+    requests: [
+      {
+        thread: 'conversation',
+        system: 'You keep a garden.',
+        tools: [{ name: 'reminder_set', description: 'Sets a reminder.', inputSchema: {} }],
+        messages: [
+          {
+            role: 'user',
+            blocks: [
+              { kind: 'text', text: 'Here is the tray.' },
+              { kind: 'image', mediaType: 'image/png', bytes: 4, digest: '054edec1' },
+            ],
+          },
+          {
+            role: 'assistant',
+            blocks: [
+              { kind: 'call', name: 'time_now', input: {} },
+              { kind: 'call', name: 'reminder_set', input: { at: '18:00' } },
+            ],
+          },
+          {
+            role: 'result',
+            name: 'reminder_set',
+            isError: false,
+            blocks: [{ kind: 'text', text: 'Set.' }],
+          },
+        ],
+      },
+    ],
+  });
 });
 
 test("it names a request whose system prompt is a task's as the task's", () => {
@@ -77,14 +82,17 @@ test("it names a request whose system prompt is a task's as the task's", () => {
     },
   ];
 
-  expect(parseV1Frames(frames)).toStrictEqual([
-    {
-      thread: 'task',
-      system: 'You are a task working for your human.',
-      tools: [],
-      messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Count the seeds.' }] }],
-    },
-  ]);
+  expect(parseV1Recording({ steps: [], frames })).toStrictEqual({
+    steps: [],
+    requests: [
+      {
+        thread: 'task',
+        system: 'You are a task working for your human.',
+        tools: [],
+        messages: [{ role: 'user', blocks: [{ kind: 'text', text: 'Count the seeds.' }] }],
+      },
+    ],
+  });
 });
 
 test('it refuses a result whose call no message before made', () => {
@@ -99,7 +107,7 @@ test('it refuses a result whose call no message before made', () => {
     },
   ];
 
-  expect(() => parseV1Frames(frames)).toThrow(
+  expect(() => parseV1Recording({ steps: [], frames })).toThrow(
     'a result names call 0, which no message before made',
   );
 });
