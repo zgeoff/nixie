@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { SendRefusedError } from '@heynixie/kernel';
 import { COPY_FILES, restoreStoreCopy, writeStoreCopy } from '@heynixie/store-sqlite';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -176,6 +177,71 @@ test('it settles a letter that the service says has landed, once resumed', async
     asked: ctx.posted,
     questions: [],
   });
+});
+
+test('it asks about a letter the service kept refusing, which may have gone after you said try again', async () => {
+  const ctx = setupTest();
+  const service = { isRefusing: true };
+
+  ctx.plan.post = (key) => {
+    ctx.posted.push(key);
+
+    return service.isRefusing
+      ? Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }))
+      : Promise.resolve('posted');
+  };
+
+  const first = await ctx.start('nixie.db', 1000);
+
+  await first.capability.act('barn.post', { letter: 'north' });
+
+  // Each start comes just past the retry the last refusal set, until the fifth refusal asks you.
+  let original = first;
+
+  for (const [index, atMs] of [32_000, 153_000, 634_000, 2_435_000].entries()) {
+    await waitFor(() => {
+      expect(ctx.posted).toHaveLength(index + 1);
+    });
+
+    await original.stop();
+
+    original = await ctx.start('nixie.db', atMs);
+  }
+
+  const asked = await waitFor(async () => {
+    const listed = await original.capability.act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+    expect(listed.value.map((question) => question.reason.kind)).toStrictEqual(['refused-send']);
+
+    return listed.value[0];
+  });
+
+  invariant(asked?.description.kind === 'drawn', 'the refused letter asks a readable question');
+
+  await ctx.copy(original, 'copy', 2_500_000);
+
+  service.isRefusing = false;
+
+  await original.capability.act('kernel.answer', {
+    questionID: asked.id,
+    choice: 'retry',
+    seenDescriptionVersion: asked.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.posted).toHaveLength(6);
+  });
+
+  await original.stop();
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.start('restored.db', 86_400_000);
+  const questions = await restored.readQuestions();
+  const sends = await restored.readSends();
+
+  expect({ questions, sends }).toStrictEqual({ questions: ['unknown-send'], sends: ['unknown'] });
 });
 
 test.each([

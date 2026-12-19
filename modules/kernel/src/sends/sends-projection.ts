@@ -109,10 +109,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-restored', async (kind) => {
       const restored = sendClearSchemas[kind].parse(clear);
 
-      // The send may have gone since the copy was taken, so it counts as tried once from then on.
+      // The send may have gone since the copy was taken, so it counts as tried once from then on, and
+      // a hold after its last refusal no longer shows that nothing went out.
       await db
         .updateTable('kernel_sends')
         .set((eb) => ({
+          held_by: eb.fn('nullif', ['held_by', eb.val('refusals')]),
           attempts: eb('attempts', '+', 1),
           last_attempt_at_ms: restored.takenAtMs,
           key_first_attempt_at_ms: eb.fn.coalesce(
