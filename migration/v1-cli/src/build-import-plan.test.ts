@@ -1193,6 +1193,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.list',
     'rules.propose-job',
     'rules.test',
+    'scripts.result',
+    'scripts.run',
     'skills.list',
     'tasks.forget',
     'tasks.forget-job',
