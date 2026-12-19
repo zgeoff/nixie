@@ -246,8 +246,9 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   startStep('a forget of the first message');
 
-  await you.act('conversation.forget', { messageID: firstMessageID });
+  const forgotten = await you.act('conversation.forget', { messageID: firstMessageID });
 
+  invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
   startStep('a turn that puts the next one past the threshold');
   addConversationReplies({ text: 'Watered.', usage: OVER_THRESHOLD });
 

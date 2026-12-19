@@ -25,6 +25,7 @@ const partSchema = z.strictObject({
   thread: nonEmptySchema,
   part: nonEmptySchema,
   digest: z.string().regex(/^[\da-f]{12}$/u),
+  steps: z.array(z.int().positive()).min(1),
 });
 
 const differenceSchema = z.strictObject({

@@ -14,6 +14,7 @@ test('it reads the done steps and each entry with its reason and parts', () => {
             thread: 'conversation',
             part: 'a message',
             digest: 'a1b2c3d4e5f6',
+            steps: [1],
           },
         ],
       },
@@ -33,7 +34,15 @@ test.each([
       {
         what: 'v1 opens with status lines',
         why,
-        parts: [{ side: 'v1', thread: 'conversation', part: 'a message', digest: 'a1b2c3d4e5f6' }],
+        parts: [
+          {
+            side: 'v1',
+            thread: 'conversation',
+            part: 'a message',
+            digest: 'a1b2c3d4e5f6',
+            steps: [1],
+          },
+        ],
       },
     ],
   };

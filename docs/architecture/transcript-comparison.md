@@ -14,12 +14,18 @@ package is `migration/v1-comparison`.
 | v2's half            | `src/test-utils/run-v2-conversation.ts`                                | the same script, run through the standard distribution's test host                                             |
 | Expected differences | `src/comparison/expected-differences.json`                             | each difference the comparison accepts, with its reason, and `doneSteps`, the steps of the build that are done |
 
-The comparison lines the two runs up by the steps of the script. Each system prompt and tool that
-only one side sent counts as a difference, and so does each message that only one side added in a
-step of the script. A message whose text differs counts twice: once for each side.
+The comparison lines the two runs up by the steps of the script, numbered from 1. In each step, each
+system prompt and tool that only one side's requests had counts as a difference, and so does each
+message that only one side added. A message whose text differs counts twice: once for each side.
 
-Each entry of the expected differences lists its parts, and pins each part's exact text by its
-`digest`, the start of the text's SHA-256. Give each entry one of these reasons:
+Each entry of the expected differences lists its parts. Each part pins its exact text by its
+`digest`, the start of the text's SHA-256, and lists in `steps` the step of each time it differs. A
+part that differs once more than its `steps` say fails the comparison.
+
+v2's short IDs after the task starts change from one run to the next, so the comparison masks every
+short ID in v2's half. It can't tell whether v2 cites the right record.
+
+Give each entry one of these reasons:
 
 - a decision of the repo's owner;
 - the step of the build that removes it;

@@ -2,514 +2,6 @@
   "doneSteps": ["1a", "1b"],
   "differences": [
     {
-      "what": "A task gets every tool of the actions it may take, where v1 gave it five",
-      "why": {
-        "kind": "decision",
-        "decision": "A task gets every action and memory unless the assistant narrows it"
-      },
-      "parts": [
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_write",
-          "digest": "9d715686eb3e"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_edit",
-          "digest": "1d482f8ebd7d"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_read",
-          "digest": "072c505b936c"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_list",
-          "digest": "4ff6bf96bfb2"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_find",
-          "digest": "e56ac50fb856"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_link",
-          "digest": "1408fc50e968"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_retire",
-          "digest": "52e3a33d0bc6"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_forget",
-          "digest": "fca5edfd2633"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_read",
-          "digest": "9644c30bb860"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "78e6c97508f1"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "25e8bc996079"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "fd66f7892411"
-        },
-        { "side": "v2", "thread": "task", "part": "the tool time_now", "digest": "485123797d55" },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_set",
-          "digest": "0cf963c7455d"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_list",
-          "digest": "7717867914d8"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_reschedule",
-          "digest": "b269a9c9051a"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_cancel",
-          "digest": "7dff20add70c"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_remember",
-          "digest": "48096a13561c"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_edit",
-          "digest": "503d74743eb1"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_recall",
-          "digest": "c45a67da1be2"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_retire",
-          "digest": "f7a1e3ae3616"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_restore",
-          "digest": "fec02bdd72a4"
-        },
-        { "side": "v2", "thread": "task", "part": "the tool memory_pin", "digest": "4df6a57c6c44" },
-        { "side": "v2", "thread": "task", "part": "the tool code_run", "digest": "c300970e48fd" },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool code_send_file",
-          "digest": "0d95627d4f11"
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool tasks_message",
-          "digest": "9c6be4fcf040"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 word a call that waits for the user's answer differently",
-      "why": { "kind": "step", "step": "2f" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "24db1f2c56e0" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5c6f4d3bdb28" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "24db1f2c56e0" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5c6f4d3bdb28" }
-      ]
-    },
-    {
-      "what": "v1 lets the conversation list and withdraw its open proposals",
-      "why": { "kind": "step", "step": "2f" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__proposal_list_pending",
-          "digest": "ccaf90ce54f6"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__proposal_withdraw",
-          "digest": "88420cc2a071"
-        }
-      ]
-    },
-    {
-      "what": "v1 lets the user put a question off, and tells the assistant",
-      "why": { "kind": "step", "step": "2f" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "01ba369febcf" }
-      ]
-    },
-    {
-      "what": "v2 offers its own code tools, and v1 sends a file with file_send",
-      "why": { "kind": "step", "step": "4b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__code_run",
-          "digest": "44d7bf07aab0"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__file_send",
-          "digest": "b9a2b4a44d72"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool code_run",
-          "digest": "c300970e48fd"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool code_send_file",
-          "digest": "0d95627d4f11"
-        }
-      ]
-    },
-    {
-      "what": "v1 offers rule_list and rule_propose_mandate",
-      "why": { "kind": "step", "step": "5c" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__rule_propose_mandate",
-          "digest": "a1380512233a"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__rule_list",
-          "digest": "e18e55872256"
-        }
-      ]
-    },
-    {
-      "what": "v2 asks before a task starts and before it reports, because its starter rules ask before anything that can't be undone",
-      "why": { "kind": "step", "step": "5c" },
-      "parts": [
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "6a78cad3bdbe" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "d75f504aac9c" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "1d6663195b47" },
-        { "side": "v2", "thread": "task", "part": "a message", "digest": "94b0dd4f9f67" },
-        { "side": "v2", "thread": "task", "part": "a message", "digest": "9e77664bd99e" },
-        { "side": "v2", "thread": "task", "part": "a message", "digest": "3a2f0b005df5" }
-      ]
-    },
-    {
-      "what": "v1 writes each of the user's messages with the device and the time since the last turn, and numbers it",
-      "why": { "kind": "step", "step": "7a" },
-      "parts": [
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "415f28060f10" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "d52339be2250" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "09db49d2f9e4" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "921720bb041d" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "ff8d1b71c037" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "a585eb8e106b" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "6250b7b2f5ce" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "a3ad7be7894a" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "98e36f4c137b" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "f6036a0b8725" }
-      ]
-    },
-    {
-      "what": "v1 offers log_read, and v2 has no way to read its record yet",
-      "why": { "kind": "step", "step": "7d" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__log_read",
-          "digest": "e46ca6e03fe8"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__log_read_image",
-          "digest": "0f237bd42ccb"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 compact differently: v2 keeps the recent exchanges word for word after the summary, and words its notices differently",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "19700308bfc8" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "8c117195d197" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "776000875b7f" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "9cbebd2d695f" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "b150356c07aa" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "a213c5bdd602" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "f8f3fbb96c79" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "0787584fcb6c" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "09db49d2f9e4" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5eaa8be53278" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "ff8d1b71c037" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "ead154a92c8f" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "6250b7b2f5ce" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "be69c57ed029" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "98e36f4c137b" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "06641ef10e9a" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "d75f504aac9c" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "1d6663195b47" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "61da89ce8760" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "8d18dc1dc270" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "efe78d7986fe" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "d89ed94da11e" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5a3179d9771b" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "ea7c68256842" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "f6036a0b8725" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5373e0352346" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "776000875b7f" }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the task and time tools differently, and v2 has no task_report or task_close",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__time_now",
-          "digest": "3eb34c77ba41"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list",
-          "digest": "8dd834061a0b"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_message",
-          "digest": "58f154b3d20f"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_start",
-          "digest": "0a0a81a4b0ad"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_close",
-          "digest": "74fc93cd47d6"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list_definitions",
-          "digest": "ad62f3ba957d"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list_runs",
-          "digest": "55c74458c45b"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_define",
-          "digest": "046f85d8e06b"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_undefine",
-          "digest": "d138e9506270"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__task_report",
-          "digest": "db61a137da8a"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool time_now",
-          "digest": "485123797d55"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_start",
-          "digest": "7640e388859a"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_list",
-          "digest": "a26663119a49"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_stop",
-          "digest": "288eeac54d40"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_schedule",
-          "digest": "74434634abf6"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_jobs",
-          "digest": "1a9361021d42"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_unschedule",
-          "digest": "875b6862133c"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool tasks_message",
-          "digest": "2052c53d83fb"
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool mcp__nixie__task_list",
-          "digest": "8dd834061a0b"
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool mcp__nixie__task_message",
-          "digest": "58f154b3d20f"
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool mcp__nixie__task_report",
-          "digest": "db61a137da8a"
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool mcp__nixie__time_now",
-          "digest": "3eb34c77ba41"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 start a task, pass it its brief, and carry its report and its end to the conversation differently, and deliver a reminder differently",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "631521e1bc90" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "dd01518f7f28" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "db373880ae0d" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "858538d83284" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "61da89ce8760" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "8d18dc1dc270" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "efe78d7986fe" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "8d18dc1dc270" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "ad40b7b4b4bd" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "d89ed94da11e" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5a3179d9771b" },
-        { "side": "v1", "thread": "task", "part": "a message", "digest": "90f0fd36e6be" },
-        { "side": "v1", "thread": "task", "part": "a message", "digest": "97673db6dc14" },
-        { "side": "v1", "thread": "task", "part": "a message", "digest": "997f00064dc7" },
-        { "side": "v2", "thread": "task", "part": "a message", "digest": "861c4f297811" },
-        { "side": "v2", "thread": "task", "part": "a message", "digest": "c8e168b97454" }
-      ]
-    },
-    {
-      "what": "v1 and v2 tell the assistant differently that a forget rebuilt its history",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "933586f343ff" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "410dc22b427b" }
-      ]
-    },
-    {
-      "what": "v1 and v2 word the task's system prompt differently",
-      "why": { "kind": "step", "step": "8b" },
-      "parts": [
-        { "side": "v1", "thread": "task", "part": "the system prompt", "digest": "65ec12f2883a" },
-        { "side": "v2", "thread": "task", "part": "the system prompt", "digest": "3dc6666cf1d5" }
-      ]
-    },
-    {
-      "what": "v1 offers the list of models",
-      "why": { "kind": "step", "step": "8d" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__model_list",
-          "digest": "3eb12490be16"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 word a late result differently",
-      "why": { "kind": "step", "step": "8e" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "21e8cbb5ba75" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "f8f3fbb96c79" }
-      ]
-    },
-    {
       "what": "v1 and v2 word the conversation's system prompt differently",
       "why": { "kind": "step", "step": "8e" },
       "parts": [
@@ -517,513 +9,15 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "7281b3ad7eac"
+          "digest": "7281b3ad7eac",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "e49e48b3f583"
-        }
-      ]
-    },
-    {
-      "what": "v1 offers turn_end_silently, prompt_read and the forget tools, which v2 lacks",
-      "why": { "kind": "step", "step": "8e" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_message",
-          "digest": "8b41d18fc52e"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__prompt_read",
-          "digest": "bc997bd88f7f"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_list_stuck",
-          "digest": "a3cf7de0f7ff"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_retry",
-          "digest": "081f6bc08004"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__turn_end_silently",
-          "digest": "d01ef62e7ef3"
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool mcp__nixie__turn_end_silently",
-          "digest": "d01ef62e7ef3"
-        }
-      ]
-    },
-    {
-      "what": "v1 opens a transcript with status lines and the pinned memory",
-      "why": { "kind": "step", "step": "8e" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "3b23c66bddaa" },
-        { "side": "v1", "thread": "task", "part": "a message", "digest": "c82f02dd95e1" }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the memory tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_recall",
-          "digest": "ff71d0eba399"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_list_unused",
-          "digest": "5e9c23637312"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_remember",
-          "digest": "fec698185997"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_edit",
-          "digest": "e833ec586c75"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_retire",
-          "digest": "738667938196"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_pin",
-          "digest": "a1cdc9ee0d40"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_unpin",
-          "digest": "20929c6db3c6"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_retopic",
-          "digest": "5ed006c949f5"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_set_fold",
-          "digest": "5516d8e4449d"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_remember",
-          "digest": "48096a13561c"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_edit",
-          "digest": "503d74743eb1"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_recall",
-          "digest": "c45a67da1be2"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_retire",
-          "digest": "f7a1e3ae3616"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_restore",
-          "digest": "fec02bdd72a4"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool memory_pin",
-          "digest": "4df6a57c6c44"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the notebook tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "the notebook, until its port" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_write",
-          "digest": "843673667dc6"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_edit",
-          "digest": "5e5a3d2cd515"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_edit_checklist",
-          "digest": "4e196476df56"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_read",
-          "digest": "6f160905d5b8"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_read_history",
-          "digest": "5679530acc5b"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_find",
-          "digest": "93c15a120a72"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_check",
-          "digest": "b0a63c83f5f8"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_link",
-          "digest": "b21e1aa7f29f"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_unlink",
-          "digest": "445439ba8ff5"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_walk",
-          "digest": "f664c1c98beb"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_forget",
-          "digest": "ecedb1f2674c"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_retire",
-          "digest": "125c909901e2"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_unretire",
-          "digest": "bbd95a691b7c"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_write",
-          "digest": "9d715686eb3e"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_edit",
-          "digest": "1d482f8ebd7d"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_read",
-          "digest": "072c505b936c"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_list",
-          "digest": "4ff6bf96bfb2"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_find",
-          "digest": "e56ac50fb856"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_link",
-          "digest": "1408fc50e968"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_retire",
-          "digest": "52e3a33d0bc6"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_forget",
-          "digest": "fca5edfd2633"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
-      "why": { "kind": "feature", "feature": "reminders, until their port" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_set",
-          "digest": "a4d5c56790ce"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_update",
-          "digest": "68da6a93f23e"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_cancel",
-          "digest": "46a08b8131e0"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_snooze",
-          "digest": "f23698dfd35e"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_skip",
-          "digest": "208383e98e03"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_list",
-          "digest": "028ecaf07524"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool reminders_set",
-          "digest": "0cf963c7455d"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool reminders_list",
-          "digest": "7717867914d8"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool reminders_reschedule",
-          "digest": "b269a9c9051a"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool reminders_cancel",
-          "digest": "7dff20add70c"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 name and describe the skill tools differently",
-      "why": { "kind": "feature", "feature": "skills, until their port" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_read",
-          "digest": "41ff82c3c71b"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_write",
-          "digest": "0f1de57e3dba"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_edit",
-          "digest": "58e610f8f32f"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_retire",
-          "digest": "2a916dd6b310"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool skills_read",
-          "digest": "9644c30bb860"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool skills_write",
-          "digest": "78e6c97508f1"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool skills_edit",
-          "digest": "25e8bc996079"
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool skills_retire",
-          "digest": "fd66f7892411"
-        }
-      ]
-    },
-    {
-      "what": "v1 and v2 take and answer a reminder differently",
-      "why": { "kind": "feature", "feature": "reminders, until their port" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "cd3c1f273f14" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "23b267305a30" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "f1c72e0c388a" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "a2bc33212eb0" }
-      ]
-    },
-    {
-      "what": "v1 and v2 take and answer memory calls differently",
-      "why": { "kind": "feature", "feature": "memory, until its port" },
-      "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "3d48cf1fdd9c" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "9a9e60fa8ec2" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "97387693d0a0" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "9010addcae4f" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "ca9b7c04e8b3" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "5b2a14a57f89" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "e048986eb945" },
-        { "side": "v2", "thread": "conversation", "part": "a message", "digest": "b4094bed9dcb" }
-      ]
-    },
-    {
-      "what": "v1 offers the contact tool",
-      "why": { "kind": "feature", "feature": "contacts" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__contact_mark_known",
-          "digest": "b0d6dfe44dbf"
-        }
-      ]
-    },
-    {
-      "what": "v1 offers the moment tools",
-      "why": { "kind": "feature", "feature": "moments" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_keep",
-          "digest": "6eb2948c12c3"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_edit",
-          "digest": "76c5a92ad353"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_link",
-          "digest": "9025d536f84c"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_retire",
-          "digest": "04089a85df39"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_find",
-          "digest": "25bebd6a3376"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_read",
-          "digest": "956532ba9274"
-        }
-      ]
-    },
-    {
-      "what": "v1 offers the place tools",
-      "why": { "kind": "feature", "feature": "places" },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__place_propose",
-          "digest": "d284822f55eb"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__place_narrow",
-          "digest": "c95583fdc684"
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__place_list",
-          "digest": "487b0a099369"
+          "digest": "e49e48b3f583",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     },
@@ -1035,7 +29,833 @@
           "side": "v1",
           "thread": "conversation",
           "part": "the tool mcp__nixie__web_fetch",
-          "digest": "f05ce99ec411"
+          "digest": "f05ce99ec411",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers its own code tools, and v1 sends a file with file_send",
+      "why": { "kind": "step", "step": "4b" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__code_run",
+          "digest": "44d7bf07aab0",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__file_send",
+          "digest": "b9a2b4a44d72",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool code_run",
+          "digest": "c300970e48fd",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool code_send_file",
+          "digest": "0d95627d4f11",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 name and describe the task and time tools differently, and v2 has no task_report or task_close",
+      "why": { "kind": "step", "step": "8b" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__time_now",
+          "digest": "3eb34c77ba41",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_list",
+          "digest": "8dd834061a0b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_message",
+          "digest": "58f154b3d20f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_start",
+          "digest": "0a0a81a4b0ad",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_close",
+          "digest": "74fc93cd47d6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_list_definitions",
+          "digest": "ad62f3ba957d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_list_runs",
+          "digest": "55c74458c45b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_define",
+          "digest": "046f85d8e06b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_undefine",
+          "digest": "d138e9506270",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__task_report",
+          "digest": "db61a137da8a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool time_now",
+          "digest": "485123797d55",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_start",
+          "digest": "7640e388859a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_list",
+          "digest": "a26663119a49",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_stop",
+          "digest": "288eeac54d40",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_schedule",
+          "digest": "74434634abf6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_jobs",
+          "digest": "1a9361021d42",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_unschedule",
+          "digest": "875b6862133c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_message",
+          "digest": "2052c53d83fb",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool mcp__nixie__task_list",
+          "digest": "8dd834061a0b",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool mcp__nixie__task_message",
+          "digest": "58f154b3d20f",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool mcp__nixie__task_report",
+          "digest": "db61a137da8a",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool mcp__nixie__time_now",
+          "digest": "3eb34c77ba41",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers log_read, and v2 has no way to read its record yet",
+      "why": { "kind": "step", "step": "7d" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__log_read",
+          "digest": "e46ca6e03fe8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__log_read_image",
+          "digest": "0f237bd42ccb",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers turn_end_silently, prompt_read and the forget tools, which v2 lacks",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__forget_message",
+          "digest": "8b41d18fc52e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__prompt_read",
+          "digest": "bc997bd88f7f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__forget_list_stuck",
+          "digest": "a3cf7de0f7ff",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__forget_retry",
+          "digest": "081f6bc08004",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__turn_end_silently",
+          "digest": "d01ef62e7ef3",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool mcp__nixie__turn_end_silently",
+          "digest": "d01ef62e7ef3",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 name and describe the skill tools differently",
+      "why": { "kind": "feature", "feature": "skills, until their port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__skill_read",
+          "digest": "41ff82c3c71b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__skill_write",
+          "digest": "0f1de57e3dba",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__skill_edit",
+          "digest": "58e610f8f32f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__skill_retire",
+          "digest": "2a916dd6b310",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool skills_read",
+          "digest": "9644c30bb860",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool skills_write",
+          "digest": "78e6c97508f1",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool skills_edit",
+          "digest": "25e8bc996079",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool skills_retire",
+          "digest": "fd66f7892411",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 name and describe the memory tools differently, and v2 lacks some of them",
+      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_recall",
+          "digest": "ff71d0eba399",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_list_unused",
+          "digest": "5e9c23637312",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_remember",
+          "digest": "fec698185997",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_edit",
+          "digest": "e833ec586c75",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_retire",
+          "digest": "738667938196",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_pin",
+          "digest": "a1cdc9ee0d40",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_unpin",
+          "digest": "20929c6db3c6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_retopic",
+          "digest": "5ed006c949f5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__memory_set_fold",
+          "digest": "5516d8e4449d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_remember",
+          "digest": "48096a13561c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_edit",
+          "digest": "503d74743eb1",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_recall",
+          "digest": "c45a67da1be2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_retire",
+          "digest": "f7a1e3ae3616",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_restore",
+          "digest": "fec02bdd72a4",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_pin",
+          "digest": "4df6a57c6c44",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers the moment tools",
+      "why": { "kind": "feature", "feature": "moments" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_keep",
+          "digest": "6eb2948c12c3",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_edit",
+          "digest": "76c5a92ad353",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_link",
+          "digest": "9025d536f84c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_retire",
+          "digest": "04089a85df39",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_find",
+          "digest": "25bebd6a3376",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__moment_read",
+          "digest": "956532ba9274",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 lets the conversation list and withdraw its open proposals",
+      "why": { "kind": "step", "step": "2f" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__proposal_list_pending",
+          "digest": "ccaf90ce54f6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__proposal_withdraw",
+          "digest": "88420cc2a071",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 name and describe the notebook tools differently, and v2 lacks some of them",
+      "why": { "kind": "feature", "feature": "the notebook, until its port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_write",
+          "digest": "843673667dc6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_edit",
+          "digest": "5e5a3d2cd515",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_edit_checklist",
+          "digest": "4e196476df56",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_read",
+          "digest": "6f160905d5b8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_read_history",
+          "digest": "5679530acc5b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_find",
+          "digest": "93c15a120a72",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_check",
+          "digest": "b0a63c83f5f8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_link",
+          "digest": "b21e1aa7f29f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_unlink",
+          "digest": "445439ba8ff5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_walk",
+          "digest": "f664c1c98beb",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_forget",
+          "digest": "ecedb1f2674c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_retire",
+          "digest": "125c909901e2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__notebook_unretire",
+          "digest": "bbd95a691b7c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_write",
+          "digest": "9d715686eb3e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_edit",
+          "digest": "1d482f8ebd7d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_read",
+          "digest": "072c505b936c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_list",
+          "digest": "4ff6bf96bfb2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_find",
+          "digest": "e56ac50fb856",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_link",
+          "digest": "1408fc50e968",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_retire",
+          "digest": "52e3a33d0bc6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_forget",
+          "digest": "fca5edfd2633",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers the list of models",
+      "why": { "kind": "step", "step": "8d" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__model_list",
+          "digest": "3eb12490be16",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
+      "why": { "kind": "feature", "feature": "reminders, until their port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_set",
+          "digest": "a4d5c56790ce",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_update",
+          "digest": "68da6a93f23e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_cancel",
+          "digest": "46a08b8131e0",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_snooze",
+          "digest": "f23698dfd35e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_skip",
+          "digest": "208383e98e03",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__reminder_list",
+          "digest": "028ecaf07524",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_set",
+          "digest": "0cf963c7455d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_list",
+          "digest": "7717867914d8",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_reschedule",
+          "digest": "b269a9c9051a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_cancel",
+          "digest": "7dff20add70c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers the contact tool",
+      "why": { "kind": "feature", "feature": "contacts" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__contact_mark_known",
+          "digest": "b0d6dfe44dbf",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers the place tools",
+      "why": { "kind": "feature", "feature": "places" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__place_propose",
+          "digest": "d284822f55eb",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__place_narrow",
+          "digest": "c95583fdc684",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__place_list",
+          "digest": "487b0a099369",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 offers rule_list and rule_propose_mandate",
+      "why": { "kind": "step", "step": "5c" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__rule_propose_mandate",
+          "digest": "a1380512233a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool mcp__nixie__rule_list",
+          "digest": "e18e55872256",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 opens a transcript with status lines and the pinned memory",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "3b23c66bddaa",
+          "steps": [1]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "c82f02dd95e1",
+          "steps": [6]
         }
       ]
     },
@@ -1043,9 +863,837 @@
       "what": "v1 tells the assistant the news since its last turn",
       "why": { "kind": "feature", "feature": "news since the last turn" },
       "parts": [
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "f3eb7cbf8834" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "7f01f0dd6947" },
-        { "side": "v1", "thread": "conversation", "part": "a message", "digest": "3b49c42c2617" }
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f3eb7cbf8834",
+          "steps": [1]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "7f01f0dd6947",
+          "steps": [9]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "3b49c42c2617",
+          "steps": [9]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 take and answer memory calls differently",
+      "why": { "kind": "feature", "feature": "memory, until its port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "3d48cf1fdd9c",
+          "steps": [1]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "9a9e60fa8ec2",
+          "steps": [1]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "97387693d0a0",
+          "steps": [4]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "9010addcae4f",
+          "steps": [4]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ca9b7c04e8b3",
+          "steps": [4]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5b2a14a57f89",
+          "steps": [4]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "e048986eb945",
+          "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "b4094bed9dcb",
+          "steps": [5]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 word a call that waits for the user's answer differently",
+      "why": { "kind": "step", "step": "2f" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "24db1f2c56e0",
+          "steps": [1, 5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5c6f4d3bdb28",
+          "steps": [1, 5]
+        }
+      ]
+    },
+    {
+      "what": "v1 writes each of the user's messages with the device and the time since the last turn, and numbers it",
+      "why": { "kind": "step", "step": "7a" },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "415f28060f10",
+          "steps": [1]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d52339be2250",
+          "steps": [3]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "09db49d2f9e4",
+          "steps": [3]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "921720bb041d",
+          "steps": [4]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ff8d1b71c037",
+          "steps": [4]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a585eb8e106b",
+          "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "6250b7b2f5ce",
+          "steps": [5]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a3ad7be7894a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "98e36f4c137b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f6036a0b8725",
+          "steps": [9]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 word a late result differently",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "21e8cbb5ba75",
+          "steps": [2]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f8f3fbb96c79",
+          "steps": [2]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 take and answer a reminder differently",
+      "why": { "kind": "feature", "feature": "reminders, until their port" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "cd3c1f273f14",
+          "steps": [3]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "23b267305a30",
+          "steps": [3]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f1c72e0c388a",
+          "steps": [3]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a2bc33212eb0",
+          "steps": [3]
+        }
+      ]
+    },
+    {
+      "what": "v1 lets the user put a question off, and tells the assistant",
+      "why": { "kind": "step", "step": "2f" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "01ba369febcf",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 start a task, pass it its brief, and carry its report and its end to the conversation differently, and deliver a reminder differently",
+      "why": { "kind": "step", "step": "8b" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "631521e1bc90",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "dd01518f7f28",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "db373880ae0d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "858538d83284",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "61da89ce8760",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "efe78d7986fe",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "90f0fd36e6be",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "97673db6dc14",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "a message",
+          "digest": "997f00064dc7",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "861c4f297811",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "c8e168b97454",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [7]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ad40b7b4b4bd",
+          "steps": [7]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d89ed94da11e",
+          "steps": [7]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5a3179d9771b",
+          "steps": [7]
+        }
+      ]
+    },
+    {
+      "what": "v2 asks before a task starts and before it reports, because its starter rules ask before anything that can't be undone",
+      "why": { "kind": "step", "step": "5c" },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "6a78cad3bdbe",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d75f504aac9c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "1d6663195b47",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "94b0dd4f9f67",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "9e77664bd99e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "3a2f0b005df5",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 word the task's system prompt differently",
+      "why": { "kind": "step", "step": "8b" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the system prompt",
+          "digest": "65ec12f2883a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the system prompt",
+          "digest": "3dc6666cf1d5",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "A task gets every tool of the actions it may take, where v1 gave it five",
+      "why": {
+        "kind": "decision",
+        "decision": "A task gets every action and memory unless the assistant narrows it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_write",
+          "digest": "9d715686eb3e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_edit",
+          "digest": "1d482f8ebd7d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_read",
+          "digest": "072c505b936c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_list",
+          "digest": "4ff6bf96bfb2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_find",
+          "digest": "e56ac50fb856",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_link",
+          "digest": "1408fc50e968",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_retire",
+          "digest": "52e3a33d0bc6",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_forget",
+          "digest": "fca5edfd2633",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_read",
+          "digest": "9644c30bb860",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_write",
+          "digest": "78e6c97508f1",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_edit",
+          "digest": "25e8bc996079",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_retire",
+          "digest": "fd66f7892411",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool time_now",
+          "digest": "485123797d55",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_set",
+          "digest": "0cf963c7455d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_list",
+          "digest": "7717867914d8",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_reschedule",
+          "digest": "b269a9c9051a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_cancel",
+          "digest": "7dff20add70c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_remember",
+          "digest": "48096a13561c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_edit",
+          "digest": "503d74743eb1",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_recall",
+          "digest": "c45a67da1be2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_retire",
+          "digest": "f7a1e3ae3616",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_restore",
+          "digest": "fec02bdd72a4",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_pin",
+          "digest": "4df6a57c6c44",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool code_run",
+          "digest": "c300970e48fd",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool code_send_file",
+          "digest": "0d95627d4f11",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool tasks_message",
+          "digest": "9c6be4fcf040",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 tell the assistant differently that a forget rebuilt its history",
+      "why": { "kind": "step", "step": "8b" },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "933586f343ff",
+          "steps": [9]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "410dc22b427b",
+          "steps": [10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 compact differently: v2 keeps the recent exchanges word for word after the summary, and words its notices differently",
+      "why": { "kind": "step", "step": "8b" },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "19700308bfc8",
+          "steps": [10]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8c117195d197",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "776000875b7f",
+          "steps": [10, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "9cbebd2d695f",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "b150356c07aa",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "a213c5bdd602",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f8f3fbb96c79",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "0787584fcb6c",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "09db49d2f9e4",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5eaa8be53278",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ff8d1b71c037",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ead154a92c8f",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "6250b7b2f5ce",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "be69c57ed029",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "98e36f4c137b",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "06641ef10e9a",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d75f504aac9c",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "1d6663195b47",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "61da89ce8760",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "8d18dc1dc270",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "efe78d7986fe",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d89ed94da11e",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5a3179d9771b",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ea7c68256842",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "f6036a0b8725",
+          "steps": [10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "5373e0352346",
+          "steps": [10]
+        }
       ]
     }
   ]

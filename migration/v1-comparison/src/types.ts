@@ -57,6 +57,9 @@ export interface ExpectedPart {
   readonly thread: string;
   readonly part: string;
   readonly digest: string;
+
+  // the step of the script for each time the part differs, counted from 1
+  readonly steps: readonly number[];
 }
 
 export interface ExpectedDifference {
