@@ -39,8 +39,8 @@ the user, goes in the distribution's configuration and never in the kernel or a 
 [0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason.
 
 The standard distribution's starter rules let reads and undoable changes inside nixie run, and ask
-before any other action that can't be undone. The user's own actions skip the rules. So declare
-`impact` truthfully, and the ask follows from it.
+before any other action that can't be undone. So declare `impact` truthfully, and the ask follows
+from it.
 
 ## Operations
 
