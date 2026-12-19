@@ -24,7 +24,7 @@ import { z } from 'zod';
 
 // Where a process waits for the test to kill it: before, after the action commits and before the
 // claim; after, once the service answered and before the outcome commits.
-export type HoldPoint = 'none' | 'before' | 'after';
+type HoldPoint = 'none' | 'before' | 'after';
 
 export interface SendHostPlan {
   readonly dataPath: string;
