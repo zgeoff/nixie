@@ -1,9 +1,10 @@
-// The places where v2 writes a short ID: an element's id attribute, and a field of a result whose
-// name ends in ID. A task draws IDs while the conversation does, so which ID each draw gets changes
-// from run to run.
+// The places where v2 writes a short ID: an element's id attribute, a field of a result whose name
+// ends in ID, and code in a sentence. A task draws IDs while the conversation does, so which ID
+// each draw gets changes from run to run.
 const SHORT_ID_PLACES: readonly RegExp[] = [
   /(?<lead>\bid=")[a-z]{3}_[\da-z]{4}(?=")/gu,
   /(?<lead>"\w*ID":")[a-z]{3}_[\da-z]{4}(?=")/gu,
+  /(?<lead>`)[a-z]{3}_[\da-z]{4}(?=`)/gu,
 ];
 
 // Replaces each of v2's short IDs in the text with the mark that v1's side uses for its own.
