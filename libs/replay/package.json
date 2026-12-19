@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/replay",
+  "version": "0.0.0",
+  "private": true,
+  "description": "a throwaway trial of replaying a script against what its actions already gave",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@zgeoff/std": "catalog:",
+    "quickjs-wasi": "catalog:",
+    "zod": "catalog:"
+  }
+}

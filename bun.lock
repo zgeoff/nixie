@@ -62,6 +62,13 @@
         "zod": "catalog:",
       },
     },
+    "adapters/replay-process": {
+      "name": "@heynixie/replay-process",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/replay": "workspace:*",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -183,6 +190,15 @@
       },
       "devDependencies": {
         "@zgeoff/std": "catalog:",
+      },
+    },
+    "libs/replay": {
+      "name": "@heynixie/replay",
+      "version": "0.0.0",
+      "dependencies": {
+        "@zgeoff/std": "catalog:",
+        "quickjs-wasi": "catalog:",
+        "zod": "catalog:",
       },
     },
     "libs/sandbox": {
@@ -618,6 +634,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/replay": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -794,6 +811,7 @@
     "@zgeoff/testing": "0.5.8",
     "kysely": "0.29.9",
     "onnxruntime-node": "1.31.1",
+    "quickjs-wasi": "3.7.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
@@ -988,6 +1006,10 @@
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
+
+    "@heynixie/replay": ["@heynixie/replay@workspace:libs/replay"],
+
+    "@heynixie/replay-process": ["@heynixie/replay-process@workspace:adapters/replay-process"],
 
     "@heynixie/rules": ["@heynixie/rules@workspace:modules/rules"],
 
@@ -2168,6 +2190,8 @@
     "pvutils": ["pvutils@1.2.0", "", {}, "sha512-BbubeCEyTuQjVMakvJQ/Sxbc93F2pwmbsxONT/ZRrwU7Ua38d8unYTwXpTVLAKJ4BDuH9IGztCjQcd/N/39Dvg=="],
 
     "qified": ["qified@0.10.1", "", { "dependencies": { "hookified": "^2.1.1" } }, "sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA=="],
+
+    "quickjs-wasi": ["quickjs-wasi@3.7.1", "", {}, "sha512-AvvDOUb3vKb58DvoR3CdzbstkgKyJEnIbGWSACDfN/2KoSGIGnqEVC2/7XNF4erCPs3i6sHtJO9xFWzIMb8R/Q=="],
 
     "react": ["react@19.3.1", "", {}, "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
 

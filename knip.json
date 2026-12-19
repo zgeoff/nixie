@@ -19,6 +19,8 @@
     // by its path
     // the image build downloads the encoder's model with this script, by its path
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
+    // nixie starts the process that holds the script engine by its path
+    "adapters/replay-process": { "entry": ["src/run-replay-child.ts"] },
     "apps/nixie": {
       "entry": [
         "src/start/test-utils/run-start-child.ts",

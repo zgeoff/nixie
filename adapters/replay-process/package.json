@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/replay-process",
+  "version": "0.0.0",
+  "private": true,
+  "description": "a throwaway trial of the process that replays scripts, with its timer outside",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/replay": "workspace:*"
+  }
+}

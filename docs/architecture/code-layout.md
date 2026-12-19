@@ -50,11 +50,13 @@ Find what each tag may depend on under [Tags](#tags).
 | `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                       | `./test-utils`                 |
 | `modules/time`              | feature      | the time tool                                                                                                        |                                |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                            |                                |
+| `libs/replay`               | lib          | a throwaway trial of replaying a script against what its actions already gave                                        |                                |
 | `libs/sandbox`              | lib          | what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out                   | `./test-utils`                 |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                             |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                 |                                |
 | `adapters/model-provider`   | adapter      | the model APIs, called from a guest through the host's broker                                                        | `./test-utils`, `./guest-main` |
 | `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                         |                                |
+| `adapters/replay-process`   | adapter      | a throwaway trial of the process that replays scripts, with its timer outside                                        |                                |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                     | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                    | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                              | `./test-utils`                 |

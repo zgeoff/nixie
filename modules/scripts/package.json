@@ -14,6 +14,7 @@
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/replay": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

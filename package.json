@@ -41,6 +41,7 @@
       "@zgeoff/testing": "0.5.8",
       "kysely": "0.29.9",
       "onnxruntime-node": "1.31.1",
+      "quickjs-wasi": "3.7.1",
       "react": "19.3.1",
       "react-dom": "19.3.1",
       "react-markdown": "10.1.0",
