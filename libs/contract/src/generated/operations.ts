@@ -1101,7 +1101,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, the conversation still answers, and what has begun ends on its own. Name one subject, such as a thread, to pause only its work. A second pause changes nothing.
+  // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, the conversation still answers, and what has begun ends on its own. Name one subject, such as a thread, to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.
   // effects: kernel.pause
   readonly 'kernel.pause': {
     readonly input: {
@@ -1253,7 +1253,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject, such as a thread, to resume only its work while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
+  // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject, such as a thread, to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
   // effects: kernel.resume
   readonly 'kernel.resume': {
     readonly input: {
