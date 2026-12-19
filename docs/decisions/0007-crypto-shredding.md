@@ -13,7 +13,9 @@ local erasure and erasure from its configured backups separately. Model provider
 they retain.
 
 A copy of the store keeps its keys in a second file. A restore joins the copy's data with the newest
-keys, so what was forgotten after the copy stays forgotten, and it refuses keys older than the data.
+keys, so what was forgotten after the copy stays forgotten. Each restore starts a new line of
+history. A restore refuses keys older than the data, and keys from another line, because those keys
+hold what another history kept or forgot.
 
 Forget is narrow. It erases the item, the data derived from it, and the tool results of actions that
 read it. It never chases text the model wrote, as [decision 0072](0072-forget-is-narrow.md) says.
