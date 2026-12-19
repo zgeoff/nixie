@@ -30,9 +30,9 @@ test.each([
   ],
 ])(
   'it says a send the service turned down %p times went nowhere, with its last reason',
-  (attempts, refusal, expected) => {
+  (refusals, refusal, expected) => {
     expect(
-      formatQuestionReason({ kind: 'refused-send', sendID: 'send-1', attempts, refusal }),
+      formatQuestionReason({ kind: 'refused-send', sendID: 'send-1', refusals, refusal }),
     ).toBe(expected);
   },
 );

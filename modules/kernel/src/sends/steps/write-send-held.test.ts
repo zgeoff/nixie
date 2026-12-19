@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
+import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { QuestionID, Ruling } from '../../types.ts';
@@ -25,9 +26,10 @@ async function setupTest() {
   // Whether a rule asks before each attempt. As the rules' consent does, an attempt the user
   // approved goes without asking again.
   const rule = { asksBeforeAttempt: false };
+  const courier = buildTestCourier(mailbox);
 
   const testHost = await startTestHost({
-    features: [buildTestCourier(mailbox)],
+    features: [courier],
     policy: (_wired, input) => {
       const asks =
         rule.asksBeforeAttempt &&
@@ -71,6 +73,13 @@ async function setupTest() {
     owner,
     buildCourier: () => buildTestCourier(mailbox),
     you: testHost.capability(['courier.mail', 'kernel.forget']),
+    inRun: (runID: string) =>
+      testHost.capability(['courier.mail'], { cause: [{ type: 'courier.note', id: runID }] }),
+    stopRun: (runID: string) =>
+      testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
+
+    // The service turns the mail down with a refusal that could clear, so nothing went out.
+    refuseBusy: () => Promise.reject(new SendRefusedError('mail.test is busy', { canClear: true })),
 
     // The service wants a code before it takes the mail, and says where to put it.
     askForCode: () =>
@@ -308,6 +317,131 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
         hasSend: true,
       },
     ],
+  });
+});
+
+test('it asks whether the mail went out, and never says nothing went out, when an earlier attempt may have gone out before five refusals', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = (request) =>
+    request.attempt === 1 ? Promise.reject(new Error('socket hang up')) : ctx.refuseBusy();
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    await ctx.runWorker('kernel.due');
+
+    const waiting = await ctx.readSend();
+
+    expect({ requests: ctx.mailbox.requests.length, state: waiting.state }).toStrictEqual({
+      requests: 5,
+      state: 'unknown',
+    });
+  });
+
+  const questions = await ctx.readOpenQuestions();
+
+  expect(questions.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
+});
+
+test('it calls the mail off, and never reads it as unknown, when its run stops while you decide after five refusals', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.refuseBusy;
+
+  const mailed = await ctx.inRun('run-7').act('courier.mail', { to: 'fern@example.test' });
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    await ctx.runWorker('kernel.due');
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('waiting-answer');
+  });
+
+  await ctx.stopRun('run-7');
+  await ctx.runWorker('kernel.due');
+
+  const send = await ctx.readSend();
+
+  expect({
+    mailed: mailed.kind,
+    requests: ctx.mailbox.requests.length,
+    state: send.state,
+    outcomes: ctx.notices.map((notice) => notice.result),
+  }).toMatchObject({
+    mailed: 'sending',
+    requests: 5,
+    state: 'abandoned',
+    outcomes: [{ kind: 'sent', outcome: { kind: 'abandoned', by: 'stop' } }],
+  });
+});
+
+test('it sends again under the same key when you try again after five refusals', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.refuseBusy;
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    await ctx.runWorker('kernel.due');
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.state).toBe('waiting-answer');
+  });
+
+  const ask = await ctx.readNextAsk();
+
+  ctx.mailbox.deliver = () => Promise.resolve('message-1');
+
+  await ctx.answer(ask, 'retry');
+  await ctx.runWorker('kernel.due');
+
+  const keys = ctx.mailbox.requests.map((request) => request.key);
+
+  expect({ count: keys.length, isSameKey: keys[5] === keys[0] }).toStrictEqual({
+    count: 6,
+    isSameKey: true,
+  });
+});
+
+test('it counts only the refusals, never the questions the service asked you, in the number it shows', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = ctx.askForCode;
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  const asked = await ctx.readNextAsk();
+
+  ctx.mailbox.deliver = ctx.refuseBusy;
+
+  await ctx.answer(asked, 'approve', '1234');
+
+  await waitFor(async () => {
+    ctx.clock.advance(1_800_000);
+
+    await ctx.runWorker('kernel.due');
+
+    const waiting = await ctx.readSend();
+
+    expect(waiting.held_by).toBe('refusals');
+  });
+
+  const refused = await ctx.readNextAsk();
+  const send = await ctx.readSend();
+
+  expect({ attempts: send.attempts, reason: refused.question.reason }).toMatchObject({
+    attempts: 6,
+    reason: { kind: 'refused-send', refusals: 5, refusal: 'mail.test is busy' },
   });
 });
 

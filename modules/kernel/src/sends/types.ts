@@ -139,9 +139,10 @@ export interface SendsTables {
     next_attempt_at_ms: number | null;
     answered_at_ms: number | null;
 
-    // who asked the latest question before an attempt: the rules, or the attempt itself with
-    // NeedsUserError; only an answer to the rules counts as an approval
-    held_by: 'ruling' | 'attempt' | null;
+    // who asked the latest question before an attempt: the rules, the attempt itself with
+    // NeedsUserError, or the service's last refusal once the tries ran out; only an answer to the
+    // rules counts as an approval
+    held_by: 'ruling' | 'attempt' | 'refusals' | null;
 
     // when the owner last chose to send it again after an unknown outcome
     owner_retry_at_ms: number | null;
@@ -193,6 +194,10 @@ export interface SendClears {
 
     // whether an attempt had started, and asked the user before it changed anything
     readonly isRefusal: boolean;
+
+    // set when the service refused the last try the schedule allows; such a hold counts the
+    // refusal, never an ask
+    readonly isLastRefusal?: true;
   };
   readonly 'kernel.send-answered': {
     readonly choice: 'approve' | 'retry';

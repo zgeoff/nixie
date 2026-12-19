@@ -284,7 +284,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         .exhaustive();
     },
 
-    // An unknown send stays unknown when its question closes: its attempt may have happened.
+    // An unknown send stays unknown when its question closes: its attempt may have happened. A send
+    // held after its last refusal sent nothing, so it is always called off.
     onQuestionClosed: async (ktx, sendID, state, by) => {
       const row = await readSendRow(ktx, sendID);
 
@@ -292,7 +293,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      await (hasOnlyRefusals(row)
+      await (row.held_by === 'refusals' || hasOnlyRefusals(row)
         ? writeSendOutcome(ktx, deps, row, {
             kind: 'abandoned',
             by: pickAbandonedBy(state, by),

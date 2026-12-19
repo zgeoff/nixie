@@ -120,10 +120,15 @@ async function raiseQuestion(
 function pickClearReason(reason: QuestionReason): JsonObject {
   return match(reason)
     .returnType<JsonObject>()
-    .with({ kind: 'unknown-send' }, { kind: 'refused-send' }, (send) => ({
-      kind: send.kind,
-      sendID: send.sendID,
-      attempts: send.attempts,
+    .with({ kind: 'unknown-send' }, (unknown) => ({
+      kind: unknown.kind,
+      sendID: unknown.sendID,
+      attempts: unknown.attempts,
+    }))
+    .with({ kind: 'refused-send' }, (refused) => ({
+      kind: refused.kind,
+      sendID: refused.sendID,
+      refusals: refused.refusals,
     }))
     .with({ kind: 'ruling' }, (ruling) => ({
       kind: ruling.kind,

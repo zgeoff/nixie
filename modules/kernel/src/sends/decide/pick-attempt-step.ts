@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { DescriptionField } from '../../types.ts';
 import { retryDelaysMs } from '../constants.ts';
-import type { AttemptResult } from '../types.ts';
+import type { AttemptResult, UnknownReason } from '../types.ts';
 
 export type AttemptStep<Sent> =
   | { readonly kind: 'done'; readonly sent: Sent }
@@ -14,12 +14,22 @@ export type AttemptStep<Sent> =
     }
   | { readonly kind: 'unknown'; readonly reason: string }
 
-  // The service turned down the last scheduled try, so the user decides whether to try again.
-  | { readonly kind: 'ask-refused'; readonly refusal: string };
+  // The service turned down the last scheduled try and every attempt before it, so nothing went out
+  // and the user decides whether to try again.
+  | { readonly kind: 'ask-refused'; readonly refusals: number; readonly refusal: string }
+
+  // The tries ran out, and an earlier attempt may have gone out.
+  | { readonly kind: 'ask-unknown'; readonly reason: UnknownReason };
 
 export interface AttemptFacts {
   // the attempts that count toward the retry schedule, this one included
   readonly attempt: number;
+
+  // the earlier attempts the service turned down, never counting one that asked the user
+  readonly earlierRefusals: number;
+
+  // every earlier attempt was refused or asked the user, so none of them went out
+  readonly hasOnlyEarlierRefusals: boolean;
   readonly nowMs: number;
 }
 
@@ -43,7 +53,9 @@ export function pickAttemptStep<Sent>(
       const delayMs = retryDelaysMs[facts.attempt - 1];
 
       if (delayMs === undefined) {
-        return { kind: 'ask-refused', refusal: refused.reason };
+        return facts.hasOnlyEarlierRefusals
+          ? { kind: 'ask-refused', refusals: facts.earlierRefusals + 1, refusal: refused.reason }
+          : { kind: 'ask-unknown', reason: 'retries-exhausted' };
       }
 
       // A service's hint can be NaN or Infinity, such as an HTTP-date Retry-After read as a number.

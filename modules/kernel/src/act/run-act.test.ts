@@ -185,7 +185,7 @@ test('it asks the owner to try again or drop it after five refusals that could c
         {
           kind: 'refused-send',
           sendID: toTagged<SendID>(send.send_id),
-          attempts: 5,
+          refusals: 5,
           refusal: 'busy',
         },
         [

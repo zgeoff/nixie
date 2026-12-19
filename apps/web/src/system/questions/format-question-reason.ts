@@ -16,7 +16,7 @@ export function formatQuestionReason(reason: Question['reason']): string {
     .with(
       { kind: 'refused-send' },
       (refused) =>
-        `The service turned this down ${refused.attempts} ${refused.attempts === 1 ? 'time' : 'times'}, so nothing went out. Its last reason: ${refused.refusal.replace(/\.$/u, '')}`,
+        `The service turned this down ${refused.refusals} ${refused.refusals === 1 ? 'time' : 'times'}, so nothing went out. Its last reason: ${refused.refusal.replace(/\.$/u, '')}`,
     )
     .exhaustive();
 }

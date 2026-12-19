@@ -751,7 +751,7 @@ test.each(['retry', 'drop'] as const)(
       operation: 'reminders.set',
       input: { text: 'book the plumber', dueAtMs: 9_000_000 },
       cause: [],
-      reason: { kind: 'refused-send', sendID, attempts: 5, refusal: 'the diary is full' },
+      reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
       choices: [
         { choice: 'retry', label: 'Try again' },
         { choice: 'drop', label: 'Drop it' },
@@ -785,7 +785,7 @@ test("#read gives a refused send's reason from its sealed event, and keeps it ou
     operation: 'reminders.set',
     input: { text: 'book the plumber', dueAtMs: 9_000_000 },
     cause: [],
-    reason: { kind: 'refused-send', sendID, attempts: 5, refusal: 'the diary is full' },
+    reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
     choices: [
       { choice: 'retry', label: 'Try again' },
       { choice: 'drop', label: 'Drop it' },
@@ -799,7 +799,7 @@ test("#read gives a refused send's reason from its sealed event, and keeps it ou
     reason: question?.reason,
     clear: JSON.stringify(tables.questions).includes('the diary is full'),
   }).toStrictEqual({
-    reason: { kind: 'refused-send', sendID, attempts: 5, refusal: 'the diary is full' },
+    reason: { kind: 'refused-send', sendID, refusals: 5, refusal: 'the diary is full' },
     clear: false,
   });
 });

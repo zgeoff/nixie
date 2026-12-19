@@ -167,6 +167,40 @@ test('it holds a send for an attempt question, then queues it once the owner app
   });
 });
 
+test("it counts the last refusal as a refusal, never an ask, while the send waits on the owner's answer", async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-queued',
+    atMs: 1000,
+    clear: { actionID: 'a-1', operation: 'garden.water', askedAtMs: null, approvedAtMs: null },
+    payload: { intent: { bed: 'north' } },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-attempt-started',
+    atMs: 1000,
+    clear: { attempt: 1, key: 'a-1.0' },
+  });
+
+  await ctx.appendSendEvent('s-1', {
+    kind: 'kernel.send-held',
+    atMs: 2000,
+    clear: { attempt: 1, isRefusal: true, isLastRefusal: true },
+  });
+
+  const send = await ctx.readSend('s-1');
+
+  expect(send).toMatchObject({
+    state: 'waiting-answer',
+    attempts: 1,
+    refused_count: 1,
+    asked_count: 0,
+    asked_at_ms: null,
+    held_by: 'refusals',
+  });
+});
+
 test('it counts an attempt that asked the user apart, and keeps the event that holds the answer', async () => {
   const ctx = await setupTest();
 

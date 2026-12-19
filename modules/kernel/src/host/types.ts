@@ -93,11 +93,13 @@ export type QuestionReason =
   | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
   | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number }
 
-  // The service turned every attempt down with a refusal that could clear, so nothing went out.
+  // The service turned down every attempt that reached it, so nothing went out.
   | {
       readonly kind: 'refused-send';
       readonly sendID: SendID;
-      readonly attempts: number;
+
+      // the attempts the service turned down; an attempt that asked the user never counts
+      readonly refusals: number;
 
       // the service's reason for its last refusal
       readonly refusal: string;

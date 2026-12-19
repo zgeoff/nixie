@@ -14,7 +14,11 @@ export const sendClearSchemas = {
     askedAtMs: timeMs.nullable(),
     approvedAtMs: timeMs.nullable(),
   }),
-  'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
+  'kernel.send-held': z.object({
+    attempt: z.int(),
+    isRefusal: z.boolean(),
+    isLastRefusal: z.literal(true).exactOptional(),
+  }),
   'kernel.send-answered': z.object({
     choice: z.enum(['approve', 'retry']),
     hasGiven: z.boolean(),
@@ -99,8 +103,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .execute();
     })
     .with('kernel.send-held', async (kind) => {
-      const isAttemptAsk = sendClearSchemas[kind].parse(clear).isRefusal;
-      const askedCount = isAttemptAsk ? 1 : 0;
+      const held = sendClearSchemas[kind].parse(clear);
+      const isLastRefusal = held.isLastRefusal === true;
+      const refusedCount = held.isRefusal ? 1 : 0;
+
+      // A hold after the last refusal counts the refusal, and never as an ask.
+      const askedCount = held.isRefusal && !isLastRefusal ? 1 : 0;
 
       // Only the rules' question covers the attempt, so the attempt's own leaves its time alone.
       await db
@@ -108,9 +116,9 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .set((eb) => ({
           state: 'waiting-answer',
           next_attempt_at_ms: null,
-          held_by: isAttemptAsk ? 'attempt' : 'ruling',
-          ...(isAttemptAsk ? {} : { asked_at_ms: event.atMs }),
-          refused_count: eb('refused_count', '+', askedCount),
+          held_by: pickHeldBy(held.isRefusal, isLastRefusal),
+          ...(held.isRefusal ? {} : { asked_at_ms: event.atMs }),
+          refused_count: eb('refused_count', '+', refusedCount),
           asked_count: eb('asked_count', '+', askedCount),
         }))
         .where('send_id', '=', sendID)
@@ -195,4 +203,12 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       }),
     )
     .otherwise(async () => {});
+}
+
+function pickHeldBy(isRefusal: boolean, isLastRefusal: boolean): SendRow['held_by'] {
+  if (isLastRefusal) {
+    return 'refusals';
+  }
+
+  return isRefusal ? 'attempt' : 'ruling';
 }

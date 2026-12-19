@@ -133,7 +133,7 @@ const questionReason = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('refused-send'),
     sendID,
-    attempts: z.number(),
+    refusals: z.number(),
     refusal: z.string(),
   }),
 ]);

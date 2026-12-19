@@ -22,7 +22,14 @@ export type HeldAttempt =
     }
 
   // The service turned down the last scheduled try, so nothing went out and the user decides.
-  | { readonly kind: 'refused'; readonly attempt: number; readonly refusal: string };
+  | {
+      readonly kind: 'refused';
+      readonly attempt: number;
+
+      // the attempts the service turned down, this one included
+      readonly refusals: number;
+      readonly refusal: string;
+    };
 
 // Puts the send back to the user. An approval or a try again queues it again, a rejection abandons
 // it, and dropping a refused send fails it.
@@ -56,7 +63,7 @@ export async function writeSendHeld(
       reason: {
         kind: 'refused-send',
         sendID,
-        attempts: refused.attempt,
+        refusals: refused.refusals,
         refusal: refused.refusal,
       },
       choices: refusedSendChoices,
@@ -71,7 +78,10 @@ export async function writeSendHeld(
   await ktx.append({
     kind: 'kernel.send-held',
     subject: { type: 'kernel.send', id: row.send_id },
-    clear: { attempt: held.attempt, isRefusal: held.kind !== 'ruling' },
+    clear:
+      held.kind === 'refused'
+        ? { attempt: held.attempt, isRefusal: true, isLastRefusal: true }
+        : { attempt: held.attempt, isRefusal: held.kind === 'asked' },
   });
 }
 
