@@ -192,6 +192,10 @@ async function setupTest() {
       return result.value.taskID;
     },
     listThreads,
+    actInCause: (cause: readonly SubjectRef[], name: string, input: Record<string, unknown>) =>
+      live.testHost.host
+        .capability(owner, ['bench.note', 'tasks.questions', 'kernel.withdraw'], { cause })
+        .actUnchecked(name, input),
 
     // Runs a call, with how many reads the store ran for it.
     countReads: async <T>(run: () => Promise<T>) => {
@@ -2315,6 +2319,154 @@ test('it keeps a task running, and reports nothing, when its turn ends while one
     messages,
     threadIDs: threads.map((listedThread) => listedThread.threadID),
   }).toStrictEqual({ states: ['running'], messages: [], threadIDs: [`tasks/${taskID}`] });
+});
+
+test("it lists the questions of the caller's own thread and of the tasks it started, and never another task's", async () => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  const startedID = await ctx.start({ name: 'Kettles', brief: 'Compare.' }, conversation);
+
+  const otherID = await ctx.start({ name: 'Mugs', brief: 'Count.' }, [
+    { type: 'agent.thread', id: 'elsewhere' },
+  ]);
+
+  const started = await ctx.readThread(startedID);
+  const other = await ctx.readThread(otherID);
+
+  ctx.askNotes(Date.parse('2026-03-05T08:00:00+11:00'));
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
+  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await other.capability.actUnchecked('bench.note', { text: 'Buy the blue mug.' });
+
+  const listed = await ctx.actInCause(conversation, 'tasks.questions', {});
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      proposals: [
+        {
+          shortID: expect.any(String),
+          family: 'action',
+          task: null,
+          state: 'pending',
+          lapsesAt: '2026-03-04T21:00:00.000Z',
+          seen: 'not seen yet',
+          sentence: 'Note "Fold the towels."',
+        },
+        {
+          shortID: expect.any(String),
+          family: 'action',
+          task: 'Kettles',
+          state: 'pending',
+          lapsesAt: '2026-03-04T21:00:00.000Z',
+          seen: 'not seen yet',
+          sentence: 'Note "Buy the steel one."',
+        },
+      ],
+    },
+    sources: [{ type: 'tasks.task', id: startedID }],
+  });
+});
+
+test.each([
+  ['me', ['Note "Fold the towels."']],
+  ['tasks', ['Note "Buy the steel one."']],
+] as const)('it lists only the questions by %s when asked', async (by, sentences) => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  const startedID = await ctx.start({ name: 'Kettles', brief: 'Compare.' }, conversation);
+  const started = await ctx.readThread(startedID);
+
+  ctx.askNotes();
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
+  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+
+  const listed = await ctx.actInCause(conversation, 'tasks.questions', { by });
+
+  invariant(listed.kind === 'done', 'the conversation lists its questions');
+
+  const proposal = z.object({ sentence: z.string() });
+  const parsed = z.object({ proposals: z.array(proposal) }).parse(listed.value);
+
+  expect(parsed.proposals.map((listedOne) => listedOne.sentence)).toStrictEqual([...sentences]);
+});
+
+test('it lists none of a family no question is in', async () => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  ctx.askNotes();
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
+
+  const listed = await ctx.actInCause(conversation, 'tasks.questions', { family: 'skill' });
+
+  expect(listed).toMatchObject({ kind: 'done', value: { proposals: [] } });
+});
+
+test("it keeps the conversation's question open when a task it started asks the same", async () => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  const startedID = await ctx.start({ name: 'Kettles', brief: 'Compare.' }, conversation);
+  const started = await ctx.readThread(startedID);
+
+  ctx.askNotes();
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Buy the steel one.' });
+  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+
+  const open = await ctx.readOpenQuestions();
+
+  expect(open.map((question) => question.cause[0])).toStrictEqual([
+    { type: 'agent.thread', id: 'conversation' },
+    { type: 'agent.thread', id: `tasks/${startedID}` },
+  ]);
+});
+
+test('it lists a question the owner put off as deferred, and when the owner first saw it', async () => {
+  const ctx = await setupTest();
+
+  const conversation = [{ type: 'agent.thread', id: 'conversation' }] as const;
+
+  ctx.askNotes(Date.parse('2026-03-05T08:00:00+11:00'));
+
+  await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
+
+  const [question] = await ctx.readOpenQuestions();
+
+  invariant(question !== undefined, 'the note waits for the owner');
+
+  await ctx.act('kernel.mark-seen', { questionID: question.id });
+
+  ctx.advance(60_000);
+
+  await ctx.act('kernel.mark-seen', { questionID: question.id });
+
+  await ctx.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'later',
+    seenDescriptionVersion: null,
+    laterUntilMs: Date.parse('2026-03-03T08:00:00+11:00'),
+  });
+
+  const listed = await ctx.actInCause(conversation, 'tasks.questions', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      proposals: [{ state: 'deferred', seen: 'seen 2026-03-01T21:00:00.000Z' }],
+    },
+  });
 });
 
 test.each(['approve', 'reject'] as const)(

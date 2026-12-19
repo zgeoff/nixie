@@ -308,7 +308,9 @@ export const KERNEL_OP_SCHEMAS = {
     hasMore: z.boolean(),
   }) satisfies z.ZodType<ActivityPage>,
   withdrawRequest: z.strictObject({
-    proposalID: z.string().min(1).describe('The short ID of the approval you asked for.'),
+    proposalID: z
+      .string()
+      .describe('The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.'),
   }),
   withdrawResult: z.object({ status: z.enum(['withdrawn', 'closed']) }),
   withdrawRefusal: z.object({

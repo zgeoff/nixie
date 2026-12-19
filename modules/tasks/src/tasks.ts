@@ -20,6 +20,7 @@ import { runZoneRearm } from './jobs/run-zone-rearm.ts';
 import { buildForgetJob } from './operations/build-forget-job.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
 import { buildListJobs } from './operations/build-list-jobs.ts';
+import { buildListQuestions } from './operations/build-list-questions.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
@@ -115,6 +116,7 @@ export function tasks(options: TasksOptions) {
     operations: {
       'tasks.start': kit.operation(buildStartTask(startPorts)),
       'tasks.list': kit.operation(buildListTasks()),
+      'tasks.questions': kit.operation(buildListQuestions(options.family ?? {})),
       'tasks.stop': kit.operation(buildStopTask(slotPorts)),
       'tasks.forget': kit.operation(buildForgetTask(forgetPorts)),
       'tasks.schedule': kit.operation(
