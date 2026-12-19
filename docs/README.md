@@ -22,7 +22,7 @@ links the architecture docs of that time at the last commit that held them.
 - [0006: nixie's own client handles conversation and approvals](decisions/0006-own-client.md)
 - [0007: Forget a memory item by destroying its keys](decisions/0007-crypto-shredding.md)
 - [0008: You set the rules for memory writes](decisions/0008-memory-write-review.md)
-- [0009: The assistant calls external MCP tools through nixie's proxy](decisions/0009-mcp-proxy.md)
+- [0009: Each connected MCP server is a feature, and its tools are nixie's actions](decisions/0009-mcp-proxy.md)
 - [0010: Deployments use their own OAuth clients for connectors](decisions/0010-oauth-clients.md)
 - [0011: SQLite for application state on one host](decisions/0011-sqlite-on-one-host.md)
 - [0012: Per-task limits in nixie; caps outside nixie cover overall spending](decisions/0012-spending-stop.md)
