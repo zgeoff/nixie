@@ -114,7 +114,8 @@ export async function judgeAction(
   }
 
   // A borrowed impact says what the other action does, not what this one does.
-  // An empty list would reach the rules as the operation's own name, which no operation declares.
+  // The rules read an empty list as the operation's own name, which can miss a rule written
+  // against the declared effects, so an empty list counts as all of them.
   const reported = impact.effects ?? [];
 
   const effects: readonly Effect[] =
