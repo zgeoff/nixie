@@ -86,20 +86,18 @@ export function PauseBanner(): ReactNode {
       {paused.by === 'a restore' ? (
         <p>Approvals you gave before the restore will be asked again.</p>
       ) : null}
-      {paused.canResume ? (
-        <div>
-          <button
-            className={button}
-            disabled={resume.isPending}
-            onClick={() => {
-              resume.mutate();
-            }}
-            type="button"
-          >
-            Resume nixie
-          </button>
-        </div>
-      ) : null}
+      <div>
+        <button
+          className={button}
+          disabled={resume.isPending}
+          onClick={() => {
+            resume.mutate();
+          }}
+          type="button"
+        >
+          Resume nixie
+        </button>
+      </div>
       {resume.isError ? <p role="alert">The resume did not finish. Try again.</p> : null}
     </section>
   );

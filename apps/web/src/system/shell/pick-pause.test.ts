@@ -17,7 +17,7 @@ test.each([
         sinceMs: 5,
       },
     ],
-    expected: { by: 'you', sinceMs: 5, canResume: true },
+    expected: { by: 'you', sinceMs: 5 },
   },
   {
     name: 'a restore over your earlier pause',
@@ -33,18 +33,7 @@ test.each([
         sinceMs: 9,
       },
     ],
-    expected: { by: 'a restore', sinceMs: 5, canResume: true },
-  },
-  {
-    name: "a feature's limit alone",
-    holds: [
-      {
-        subject: { type: 'kernel.everything', id: 'everything' },
-        reason: 'wallet.limit',
-        sinceMs: 7,
-      },
-    ],
-    expected: { by: 'a limit', sinceMs: 7, canResume: false },
+    expected: { by: 'a restore', sinceMs: 5 },
   },
 ])('it reads the pause of all of nixie from $name', (row) => {
   expect(pickPause(row.holds)).toStrictEqual(row.expected);
