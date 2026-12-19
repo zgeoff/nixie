@@ -78,16 +78,19 @@ test.each([
   expect(ctx.readLetters()).toHaveLength(1);
 });
 
-test('it stops where it is when what it read was forgotten while it waited', async () => {
-  const ctx = setupTest(
-    `${BEAN_SCRIPT.replace('return {', 'await nixie.reminders.set({ text: "After", dueAtMs: Date.now() + 9e6 }); return {')}`,
-  );
+test('it stops where it is when what it read was forgotten, even if the script catches every error', async () => {
+  const ctx = setupTest(`
+    const read = await nixie.notebook.read({ noteID: 'NOTE' }).catch(() => null);
+    const reply = await nixie.post.letter({ to: 'robin@garden.test', text: 'Hello' });
+    await nixie.reminders.set({ text: 'After ' + (read === null), dueAtMs: Date.now() + 9_000_000 });
+    return reply;
+  `);
 
   await ctx.runThenKill(['note', 'run', 'asked', 'told']);
 
   const report = await ctx.run(['forget', 'approve', 'ended']);
 
-  expect(report.heard.at(-1)).toContain('forgotten');
+  expect(report.heard.at(-1)).toContain('has been forgotten or has expired since');
   expect(JSON.stringify(report)).not.toContain('returned');
   expect(JSON.stringify(report.reminders)).not.toContain('After');
 });
