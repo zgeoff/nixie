@@ -7,12 +7,13 @@ import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED } from './constants.ts';
 import { judgeAction } from './judge-action.ts';
 import { readJournalReplay } from './read-journal-replay.ts';
+import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
-import { writeSettled } from './write-settled.ts';
+import { writeSettled, writeSettledAs } from './write-settled.ts';
 
 export interface NewAction {
   readonly request: ActRequest;
@@ -25,7 +26,7 @@ export interface NewAction {
   readonly routine: boolean;
   readonly before:
     | { readonly kind: 'ruled'; readonly ruling: Ruling; readonly prepared: Prepared | null }
-    | { readonly kind: 'failed'; readonly reason: string };
+    | Exclude<Checked, { kind: 'invalid' }>;
 }
 
 // An allowed kernel operation whose work runs after this transaction commits.
@@ -108,6 +109,18 @@ async function writeAfterStart(
 
   if (before.kind === 'failed') {
     return writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: before.reason }, []);
+  }
+
+  if (before.kind === 'refused') {
+    const { reads, ...refused } = before;
+
+    return writeSettledAs(ktx, {
+      actionID,
+      result: { ...refused, actionID },
+      reads,
+      stored: { kind: 'whole' },
+      sources: reads,
+    });
   }
 
   await writeRuled(ktx, {

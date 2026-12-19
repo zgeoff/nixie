@@ -12,6 +12,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { resumeAction } from './resume-action.ts';
 import { runAct } from './run-act.ts';
+import { runCheck } from './run-check.ts';
 import type { ActDeps, ActRequest } from './types.ts';
 import { writeForget } from './write-forget.ts';
 import { writeRuled } from './write-ruled.ts';
@@ -78,6 +79,42 @@ export function createActions(deps: ActDeps): KernelActions {
             ? { ok: true, value: parsed.plain }
             : { ok: false, issues: parsed.issues };
         },
+      };
+    },
+    checkEdited: async (ktx, actionID, input) => {
+      const view = await readActionView(deps, ktx, actionID);
+
+      const installed = view === null ? undefined : deps.context.operations.get(view.operation);
+
+      if (view === null || installed === undefined) {
+        return null;
+      }
+
+      const parsed = parseActInput(installed.operation, input);
+
+      if (parsed.kind === 'invalid') {
+        return parsed;
+      }
+
+      const checked = await runCheck(deps, ktx.tx, {
+        installed,
+        origin: { actor: view.actor, cause: view.cause },
+        value: parsed.value,
+      });
+
+      if (checked === null || checked.kind === 'invalid') {
+        return checked;
+      }
+
+      if (checked.kind === 'failed') {
+        return { ...checked, actionID };
+      }
+
+      return {
+        kind: 'refused',
+        actionID,
+        refusal: checked.refusal,
+        ...(checked.sentence === undefined ? {} : { sentence: checked.sentence }),
       };
     },
     readResult: (ktx, actionID) => readActionResult(deps, ktx, actionID),

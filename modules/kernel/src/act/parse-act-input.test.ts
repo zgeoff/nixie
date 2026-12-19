@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { invalid } from '../authoring/invalid.ts';
 import type { AnyOperation } from '../types.ts';
 import { parseActInput } from './parse-act-input.ts';
 
@@ -13,7 +14,7 @@ function setupTest() {
     input: waterInput,
     output: z.null(),
     check: (value: z.infer<typeof waterInput>) =>
-      value.litres === 13 ? [{ path: ['litres'], message: 'pick another amount' }] : [],
+      value.litres === 13 ? invalid('litres', 'pick another amount') : undefined,
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Water a bed.', fields: [] }),
     apply: () => done(null),
@@ -53,13 +54,18 @@ test.each([
     { bed: 'north', litres: 30 },
     { path: ['litres'], message: expect.any(String), code: 'too_big' },
   ],
-  [
-    'a value the check refuses',
-    { bed: 'north', litres: 13 },
-    { path: ['litres'], message: expect.any(String) },
-  ],
 ])('it returns invalid for %s', (_name, input, issue) => {
   const ctx = setupTest();
 
   expect(ctx.parse(input)).toStrictEqual({ kind: 'invalid', issues: [issue] });
+});
+
+test("it parses a value the operation's check would refuse, and leaves the check to the action", () => {
+  const ctx = setupTest();
+
+  expect(ctx.parse({ bed: 'north', litres: 13 })).toStrictEqual({
+    kind: 'parsed',
+    value: { bed: 'north', litres: 13 },
+    plain: { bed: 'north', litres: 13 },
+  });
 });

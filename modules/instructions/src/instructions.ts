@@ -1,4 +1,4 @@
-import type { Description, Issue, ReadTx, SubjectRef } from '@heynixie/kernel';
+import type { Description, InvalidInput, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -193,7 +193,7 @@ function toReadOutput(stored: readonly StoredPrompt[]): ReadOutput {
   };
 }
 
-function collectChangeIssues(input: ChangeInput): readonly Issue[] {
+function collectChangeIssues(input: ChangeInput): readonly InvalidInput[] {
   return input.kind === 'override'
     ? collectOverrideIssues(input.prompt, { parts: input.parts, template: input.template })
     : [];

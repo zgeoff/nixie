@@ -101,6 +101,13 @@ export interface Issue {
   readonly code?: string;
 }
 
+// One thing wrong with a call's input, as a check returns it.
+export interface InvalidInput {
+  readonly kind: 'invalid';
+  readonly path: Issue['path'];
+  readonly message: string;
+}
+
 export type Applied<Output, Refusal> =
   | { readonly kind: 'done'; readonly value: Output }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
@@ -276,8 +283,18 @@ export interface Send<S extends Scope, Intent, Sent> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Who acts, and the subjects that led to it.
+export interface ActionOrigin {
+  readonly actor: Actor;
+  readonly cause: readonly SubjectRef[];
+}
+
+export interface CheckTx<S extends Scope> extends ReadTx<S> {
+  readonly action: ActionOrigin;
+}
+
 export interface PrepareContext<S extends Scope> {
-  readonly action: { readonly actor: Actor; readonly cause: readonly SubjectRef[] };
+  readonly action: ActionOrigin;
   readonly signal: AbortSignal;
   readonly read: <T>(work: (tx: ReadTx<S>) => Promise<T>) => Promise<T>;
 }
@@ -303,7 +320,19 @@ interface OperationFields<
 
   // The sentence a client shows the user for a refusal. The model never reads it.
   readonly describeRefusal?: DescribeRefusal<Refusal>;
-  readonly check?: (input: Input) => readonly Issue[];
+
+  // Says whether this call can work, from its input and the store, before the policy is asked, so
+  // nobody is asked to approve a call that can't. It runs once when the call is made, and again only
+  // on an input the user edited. Apply still refuses for what changed while a question waited.
+  readonly check?: (
+    input: Input,
+    tx: CheckTx<S>,
+  ) => Awaitable<
+    | InvalidInput
+    | readonly InvalidInput[]
+    | { readonly kind: 'refused'; readonly refusal: Refusal }
+    | undefined
+  >;
   readonly impact: (input: Input, tx: ReadTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;

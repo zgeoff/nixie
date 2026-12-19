@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, invalid } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SKILL_SUBJECT_TYPE } from './constants.ts';
@@ -67,13 +67,8 @@ export function skills(options: SkillsOptions) {
       output: readOutputSchema,
       check: (input) =>
         input.path === undefined || isInsideFolder(input.path)
-          ? []
-          : [
-              {
-                path: ['path'],
-                message: "write a path inside the skill's folder, such as references/fields.md",
-              },
-            ],
+          ? undefined
+          : invalid('path', "write a path inside the skill's folder, such as references/fields.md"),
       impact: () => READ_IMPACT,
       describe: (input) => ({
         sentence: `Read the skill ${input.name}`,
@@ -148,8 +143,8 @@ export function skills(options: SkillsOptions) {
       output: editOutputSchema,
       check: (input) =>
         (input.body === undefined) === (input.append === undefined)
-          ? [{ path: [], message: 'give body or append, one of them' }]
-          : [],
+          ? invalid([], 'give body or append, one of them')
+          : undefined,
       impact: () => CHANGE_IMPACT,
       describe: (input) => ({
         sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
