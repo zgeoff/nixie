@@ -53,6 +53,37 @@ export async function runV2Conversation(): Promise<Transcript> {
     }
   };
 
+  // Background work draws short IDs in an order that differs between machines, so a remember
+  // that cites the message just posted reads its short ID from the request, then answers.
+  const addCitingRemember = (input: Readonly<Record<string, string>>, posted: string) => {
+    const opened = Promise.withResolvers<void>();
+    let cited = '';
+
+    testHost.scripted.push({
+      when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
+      gate: opened.promise,
+      get calls() {
+        return [{ name: 'memory_remember', input: { ...input, from: [cited] } }];
+      },
+    });
+
+    return async () => {
+      await waitFor(() => {
+        const shown = testHost.scripted.requests
+          .flatMap((request) => request.messages)
+          .flatMap((message) => (message.role === 'user' ? [message.text] : []))
+          .flatMap((text) => text.split('<owner-message '))
+          .findLast((element) => element.includes(`>\n${posted}\n`));
+
+        cited = /^id="(?<id>\w+)"/u.exec(shown ?? '')?.groups?.['id'] ?? '';
+
+        expect(cited).not.toBe('');
+      });
+
+      opened.resolve();
+    };
+  };
+
   const waitForReply = async (text: string) => {
     await waitFor(async () => {
       const read = await you.act('conversation.read', {});
@@ -102,26 +133,21 @@ export async function runV2Conversation(): Promise<Transcript> {
   invariant(wrote.kind === 'done', `the rule write ended ${wrote.kind}`);
   startStep('a pasted text and pictures, and a memory write that asks');
 
-  addConversationReplies(
+  const citeFirstMessage = addCitingRemember(
     {
-      calls: [
-        {
-          name: 'memory_remember',
-          input: {
-            gist: 'Broad beans go 5 cm deep',
-            topic: 'garden',
-            text: 'Broad beans are sown 5 cm deep and 15 cm apart.',
-            subject: 'owner',
-            from: ['mzwv5'],
-          },
-        },
-      ],
+      gist: 'Broad beans go 5 cm deep',
+      topic: 'garden',
+      text: 'Broad beans are sown 5 cm deep and 15 cm apart.',
+      subject: 'owner',
     },
-    { text: 'I asked you before I keep the depth.' },
+    FIRST_MESSAGE,
   );
+
+  addConversationReplies({ text: 'I asked you before I keep the depth.' });
 
   const firstMessageID = await post(FIRST_MESSAGE);
 
+  await citeFirstMessage();
   await waitForReply('I asked you before I keep the depth.');
 
   startStep('a late answer');
@@ -159,25 +185,20 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   startStep('a question put off');
 
-  addConversationReplies(
+  const citeKeyMessage = addCitingRemember(
     {
-      calls: [
-        {
-          name: 'memory_remember',
-          input: {
-            gist: 'The shed key is under the blue pot',
-            topic: 'home',
-            text: 'The shed key is kept under the blue pot by the door.',
-            subject: 'owner',
-            from: ['mr6t0'],
-          },
-        },
-      ],
+      gist: 'The shed key is under the blue pot',
+      topic: 'home',
+      text: 'The shed key is kept under the blue pot by the door.',
+      subject: 'owner',
     },
-    { text: 'I asked you before I keep where the key is.' },
+    'The shed key is under the blue pot.',
   );
 
+  addConversationReplies({ text: 'I asked you before I keep where the key is.' });
+
   await post('The shed key is under the blue pot.');
+  await citeKeyMessage();
   await waitForReply('I asked you before I keep where the key is.');
 
   startStep('a task, whose report wakes the conversation');
