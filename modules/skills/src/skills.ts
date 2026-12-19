@@ -1,4 +1,4 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { Impact, ReadTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -58,6 +58,19 @@ export function skills(options: SkillsOptions) {
   const readLayer = (actorID: string): SkillLayer =>
     actorID === options.readAssistantActorID() ? 'assistant' : 'owner';
 
+  // A newer proposal for a skill closes the older one's card. A skill that isn't written yet has only
+  // its name.
+  const toChangeImpact = (name: string): Impact => ({
+    ...CHANGE_IMPACT,
+    uses: [
+      {
+        type: SKILL_SUBJECT_TYPE,
+        id: held.list().find((skill) => skill.name === name)?.item.id ?? name,
+      },
+    ],
+    replacesOlder: true,
+  });
+
   const operations = {
     'skills.read': kit.operation({
       toolName: 'skills_read',
@@ -116,7 +129,7 @@ export function skills(options: SkillsOptions) {
         'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
       input: writeInputSchema,
       output: writeOutputSchema,
-      impact: () => CHANGE_IMPACT,
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence: `Write the skill ${input.name}`,
         fields: input.files.map((entry) => ({ label: entry.path, value: entry.text })),
@@ -145,7 +158,7 @@ export function skills(options: SkillsOptions) {
         (input.body === undefined) === (input.append === undefined)
           ? invalid([], 'give body or append, one of them')
           : undefined,
-      impact: () => CHANGE_IMPACT,
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
         fields: [{ label: 'Text', value: input.body ?? input.append ?? '' }],
@@ -190,7 +203,7 @@ export function skills(options: SkillsOptions) {
         'Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You cannot retire a skill from the definitions folder.',
       input: retireInputSchema,
       output: retireOutputSchema,
-      impact: () => CHANGE_IMPACT,
+      impact: (input) => toChangeImpact(input.name),
       describe: (input) => ({
         sentence:
           input.retired === false
