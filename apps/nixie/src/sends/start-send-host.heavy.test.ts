@@ -39,6 +39,9 @@ function setupTest() {
   const arrivals: { count: number; resolve: () => void }[] = [];
   const holds: { point: string; resolve: () => void }[] = [];
 
+  // How many notes the service had when the process said where it was.
+  const requestsAtHold = new Map<string, number>();
+
   // How the service treats each note it gets, by its position: a null status holds the request open,
   // as a service that never answers before nixie dies, and lands says whether the note was kept.
   // The first is held and lost unless a test says otherwise; every later one is kept and answered.
@@ -56,6 +59,8 @@ function setupTest() {
 
     // The process says where it waits to be killed.
     if (path.startsWith('/holds/')) {
+      requestsAtHold.set(path.slice('/holds/'.length), requests.length);
+
       for (const held of holds.filter((waiting) => path === `/holds/${waiting.point}`)) {
         held.resolve();
       }
@@ -91,6 +96,8 @@ function setupTest() {
     if (response.status === null) {
       return new Promise<Response>(() => {});
     }
+
+    await response.answersAfter;
 
     return new Response(null, { status: response.status });
   };
@@ -176,10 +183,25 @@ function setupTest() {
     return { exitCode, ...sendStateSchema.parse(parsed) };
   };
 
+  const heldAt = (point: string) => {
+    const held = Promise.withResolvers<undefined>();
+
+    holds.push({
+      point,
+      resolve: () => {
+        held.resolve(undefined);
+      },
+    });
+
+    return held.promise;
+  };
+
   return {
     requests,
     codes,
     probes,
+    requestsAtHold,
+    heldAt,
     respondTo: (position: number, response: ServiceResponse) => {
       responses[position] = response;
     },
@@ -196,6 +218,25 @@ function setupTest() {
     // commits.
     postThenKillAt: (point: 'before' | 'after', options: SendOptions) =>
       killAtHold(spawnChild('act', 0, options, point), point),
+
+    // Starts nixie, pauses it, posts one note, and kills the process once the post returns.
+    pausedPostThenKill: async (options: SendOptions) => {
+      const child = spawnChild('paused-act', 0, options);
+
+      await child.stdout.getReader().read();
+
+      child.kill('SIGKILL');
+
+      return child.exited;
+    },
+
+    // Starts nixie again, still paused, then resumes it and reads the send once it settles.
+    unpauseAt: (atMs: number, options: SendOptions) =>
+      readSettled(spawnChild('unpause', atMs, options)),
+
+    // Starts nixie, posts one note, pauses nixie once its attempt is under way, and reads the send
+    // once it settles.
+    pauseMidAttempt: (options: SendOptions) => readSettled(spawnChild('pause-mid', 0, options)),
 
     // Starts nixie, posts one note, and reads the send once it settles.
     postAndSettle: (options: SendOptions) => readSettled(spawnChild('post', 0, options)),
@@ -223,6 +264,9 @@ function setupTest() {
 interface ServiceResponse {
   readonly status: number | null;
   readonly lands: boolean;
+
+  // The service answers only once this settles.
+  readonly answersAfter?: Promise<undefined>;
 }
 
 interface SendOptions {
@@ -691,5 +735,40 @@ test('it answers a repeat of the key with an unknown outcome, and sends nothing 
       sources: [],
     },
     requests: 1,
+  });
+});
+
+test('it starts no attempt while nixie is paused, across a kill, and sends once under the same key after the resume', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  ctx.respondTo(0, { status: 200, lands: true });
+
+  await ctx.pausedPostThenKill(options);
+
+  const restarted = await ctx.unpauseAt(1000, options);
+
+  expect({
+    beforeResume: ctx.requestsAtHold.get('resuming'),
+    state: restarted.send.state,
+    requests: ctx.requests,
+  }).toStrictEqual({
+    beforeResume: 0,
+    state: 'done',
+    requests: [{ key: `${restarted.send.action_id}.0`, text: 'north' }],
+  });
+});
+
+test('it lets an attempt under way run on when nixie is paused', async () => {
+  const ctx = setupTest();
+  const options = { retry: { kind: 'never' } };
+
+  ctx.respondTo(0, { status: 200, lands: true, answersAfter: ctx.heldAt('paused') });
+
+  const settled = await ctx.pauseMidAttempt(options);
+
+  expect({ state: settled.send.state, recorded: settled.recorded }).toStrictEqual({
+    state: 'done',
+    recorded: 1,
   });
 });

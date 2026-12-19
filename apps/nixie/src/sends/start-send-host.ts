@@ -47,6 +47,8 @@ export interface StartedSendHost {
 
   // Fills in the code the service asked for, and approves the next attempt.
   readonly answerAsk: (code: string) => Promise<{ readonly kind: string }>;
+  readonly pause: () => Promise<{ readonly kind: string }>;
+  readonly resume: () => Promise<{ readonly kind: string }>;
 }
 
 // What a test reads back of the one send, the questions open about it, and how many outcomes the
@@ -143,12 +145,16 @@ export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost
     'post.deliver',
     'kernel.questions',
     'kernel.answer',
+    'kernel.pause',
+    'kernel.resume',
   ]);
 
   return {
     host: started.host,
     store: opened.store,
     post: (text) => owner.act('post.deliver', { text }, { once: 'thread-1/call-1' }),
+    pause: () => owner.act('kernel.pause', {}),
+    resume: () => owner.act('kernel.resume', {}),
     answerAsk: async (code) => {
       const listed = await owner.act('kernel.questions', { state: 'open' });
 

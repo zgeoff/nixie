@@ -69,6 +69,56 @@ if (mode === 'resume') {
   await writeSettled(started);
 }
 
+// Pauses nixie, posts, then holds for the kill.
+if (mode === 'paused-act') {
+  await started.pause();
+
+  const result = await started.post('north');
+
+  console.log(JSON.stringify({ kind: result.kind }));
+
+  await new Promise(() => {});
+}
+
+// Tells the service it is about to resume, resumes, and prints the send once it settles.
+if (mode === 'unpause') {
+  await fetch(new URL('/holds/resuming', serviceURL), { method: 'POST' });
+
+  await started.resume();
+
+  await writeSettled(started);
+}
+
+// Posts, pauses once the attempt is under way, tells the service, and prints the send once it
+// settles.
+if (mode === 'pause-mid') {
+  await started.post('north');
+
+  await waitForAttempt(started);
+
+  await started.pause();
+
+  await fetch(new URL('/holds/paused', serviceURL), { method: 'POST' });
+  await writeSettled(started);
+}
+
+// Waits until the send's attempt is under way.
+async function waitForAttempt(host: StartedSendHost): Promise<void> {
+  const deadlineMs = Date.now() + settleLimitMs;
+
+  let state = await readSendState(host.store);
+
+  while (state.send.state !== 'attempting') {
+    if (Date.now() > deadlineMs) {
+      throw new Error(`the send never began within ${settleLimitMs} ms: ${JSON.stringify(state)}`);
+    }
+
+    await Bun.sleep(settleCheckMs);
+
+    state = await readSendState(host.store);
+  }
+}
+
 if (mode === 'repeat') {
   await writeSettled(started, () => started.post('north'));
 }

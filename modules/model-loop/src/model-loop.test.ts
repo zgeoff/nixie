@@ -123,6 +123,7 @@ async function setupTest(wiring: LoopWiring = {}) {
     readLines: (threadID = 'chat') => parts.chat.readLines(threadID),
     readMeter: (threadID = 'chat') => parts.chat.readMeter(threadID),
     runWork: () => host.runWorker('loop.thread-chat'),
+    pause: () => host.capability().act('kernel.pause', {}),
     runTasks: (slot = 1) => host.runWorker(`loop.pool-tasks-${String(slot)}`),
     interrupt: () => host.capability().actUnchecked('loop.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
@@ -191,6 +192,20 @@ test("it answers the owner's message, delivers the reply and sends the owner's m
       },
     ],
   });
+});
+
+test("it answers the owner's message while nixie is paused", async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello, Robin.' });
+
+  await ctx.pause();
+  await ctx.say('Hi.');
+  await ctx.runWork();
+
+  const lines = await ctx.readLines();
+
+  expect(lines.map((line) => line.text)).toStrictEqual(['Hi.', 'Hello, Robin.']);
 });
 
 test("it frames a delivered message in v1's element for its type", async () => {
