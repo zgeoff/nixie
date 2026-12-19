@@ -92,6 +92,7 @@ function buildGoneListing(operation: string): Listing {
     output: outside,
     refusal: outside,
     effects: [],
+    keepsResult: true,
   };
 }
 

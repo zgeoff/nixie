@@ -291,6 +291,10 @@ export interface Listing {
   readonly output: Record<string, unknown>;
   readonly refusal: Record<string, unknown> | null;
   readonly effects: readonly Effect[];
+
+  // false when a repeat under the same key can't have the result again, such as a secret one. A caller
+  // that may have to repeat itself asks before it acts.
+  readonly keepsResult: boolean;
 }
 
 export type OperationMap = Readonly<Record<string, AnyOperation>>;

@@ -221,6 +221,7 @@ export function buildListing(entry: InstalledOperation): Listing {
     output: z.toJSONSchema(operation.output, { io: 'output' }),
     refusal: operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal),
     effects: entry.effects,
+    keepsResult: entry.storesResult && (operation.secret?.output?.length ?? 0) === 0,
   };
 }
 

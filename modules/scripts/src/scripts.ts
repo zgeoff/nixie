@@ -93,6 +93,8 @@ export function scripts(options: ScriptsOptions) {
       };
     });
 
+    const listings = step.capability.list();
+
     const ran: ScriptRan =
       kept.code === null
         ? {
@@ -103,8 +105,12 @@ export function scripts(options: ScriptsOptions) {
         : await runScript({
             runtime: options.runtime,
             code: kept.code,
-            operations: step.capability.list().map((listing) => listing.operation),
-            unkept: new Set(),
+            operations: listings.map((listing) => listing.operation),
+            unkept: new Set(
+              listings
+                .filter((listing) => !listing.keepsResult)
+                .map((listing) => listing.operation),
+            ),
             atMs: kept.row.started_at_ms,
             seed: scriptID,
             heard: kept.heard,

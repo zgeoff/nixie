@@ -192,6 +192,22 @@ test('it lets a script of a task do only what the task may, and judges each acti
   });
 });
 
+test('it refuses an action whose result nixie does not keep, before it runs', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runScript(`
+    try { return await nixie.post.code(); } catch (error) { return error.message; }
+  `);
+
+  await waitFor(async () => {
+    const heard = await ctx.readLast();
+
+    expect(heard).toContain('keeps no result of post.code');
+  });
+
+  expect(ctx.asked).toStrictEqual([]);
+});
+
 test('it goes on when the user says no, and runs in order what it started at once', async () => {
   const ctx = await setupTest();
 
