@@ -183,3 +183,38 @@ test('it refuses two runs whose steps differ', () => {
     ),
   ).toThrow('v1 and v2 ran the same steps of the script');
 });
+
+test('it marks a tool that one side drops partway through a step', () => {
+  const tool = { name: 'time_now', description: 'Tells the time.', inputSchema: {} };
+
+  const greeting = {
+    thread: 'conversation',
+    system: 'You keep a garden.',
+    tools: [tool],
+    messages: [{ role: 'user' as const, blocks: [{ kind: 'text' as const, text: 'Hello.' }] }],
+  };
+
+  const steps = [{ name: 'a compaction', firstRequest: 0 }];
+
+  const differences = collectDifferences(
+    { steps, requests: [greeting, greeting] },
+    { steps, requests: [greeting, { ...greeting, tools: [] }] },
+  );
+
+  expect(differences).toStrictEqual([
+    {
+      side: 'v1',
+      thread: 'conversation',
+      part: 'the tool time_now',
+      step: 1,
+      text: '#### time_now\n\nTells the time.\n\n{}',
+    },
+    {
+      side: 'v2',
+      thread: 'conversation',
+      part: 'the tool time_now',
+      step: 1,
+      text: "#### time_now\n\nTells the time.\n\n{}\n\n(in some of the step's requests only)",
+    },
+  ]);
+});

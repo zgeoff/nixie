@@ -16,7 +16,9 @@ package is `migration/v1-comparison`.
 
 The comparison lines the two runs up by the steps of the script, numbered from 1. In each step, each
 system prompt and tool that only one side's requests had counts as a difference, and so does each
-message that only one side added. A message whose text differs counts twice: once for each side.
+message that only one side added. A message whose text differs counts twice: once for each side. A
+prompt or a tool that only some of a step's requests had is marked as such, so a tool that one side
+drops partway through a step differs too.
 
 Each entry of the expected differences lists its parts. Each part pins its exact text by its
 `digest`, the start of the text's SHA-256, and lists in `steps` the step of each time it differs. A

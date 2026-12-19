@@ -84,22 +84,46 @@ interface Part {
   readonly text: string;
 }
 
-// Each system prompt the step's requests had, once each.
 function collectSystems(requests: readonly IndexedRequest[]): readonly Part[] {
-  const systems = new Set(requests.map((indexed) => indexed.request.system));
+  const systems = requests.map((indexed) => indexed.request.system);
 
-  return [...systems].map((system) => ({ part: 'the system prompt', text: system }));
+  return [...new Set(systems)].map((system) => ({
+    part: 'the system prompt',
+    text: markPartial(system, systems.filter((other) => other === system).length, requests),
+  }));
 }
 
-// Each tool the step's requests offered, once each, as its name, description and input schema.
-function collectTools(requests: readonly IndexedRequest[]): readonly Part[] {
-  const tools = new Map<string, TranscriptTool>();
+// v1 and v2 send different numbers of requests in a step, so a prompt or a tool counts once per
+// step. One that only some of the step's requests had says so, and a drop partway through shows.
+const IN_SOME_REQUESTS = "\n\n(in some of the step's requests only)";
 
-  for (const tool of requests.flatMap((indexed) => indexed.request.tools)) {
-    tools.set(renderTool(tool), tool);
+function markPartial(text: string, count: number, requests: readonly IndexedRequest[]): string {
+  return count < requests.length ? `${text}${IN_SOME_REQUESTS}` : text;
+}
+
+// Each tool the step's requests offered, as its name, description and input schema.
+function collectTools(requests: readonly IndexedRequest[]): readonly Part[] {
+  const tools = new Map<string, { readonly name: string; count: number }>();
+
+  for (const indexed of requests) {
+    const names = indexed.request.tools.map((tool) => tool.name);
+
+    invariant(new Set(names).size === names.length, 'a request names each tool once');
+
+    for (const tool of indexed.request.tools) {
+      const text = renderTool(tool);
+      const seen = tools.get(text) ?? { name: tool.name, count: 0 };
+
+      seen.count += 1;
+
+      tools.set(text, seen);
+    }
   }
 
-  return [...tools].map(([text, tool]) => ({ part: `the tool ${tool.name}`, text }));
+  return [...tools].map(([text, tool]) => ({
+    part: `the tool ${tool.name}`,
+    text: markPartial(text, tool.count, requests),
+  }));
 }
 
 function renderTool(tool: TranscriptTool): string {
