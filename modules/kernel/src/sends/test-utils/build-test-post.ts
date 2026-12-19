@@ -112,6 +112,40 @@ export function buildTestPost(outside: Outside) {
     },
   });
 
+  // Asks the page's site whether the page changed, and quotes the saved copy when it did not, so its
+  // answer rests on what the record step read.
+  const quote = kit.operation({
+    description: 'Quotes a page saved earlier, once its site says it is unchanged.',
+    input: z.object({ url: z.string() }),
+    output: z.object({ text: field.outsideText() }),
+    impact: (input) => goesTo(new URL(input.url).host),
+    describe: (input) => ({ sentence: `Quote ${input.url}`, fields: [] }),
+    apply: (tx, input) => tx.send({ url: input.url }),
+    send: {
+      intent: z.object({ url: z.string() }),
+      attempt: (intent, context) => outside.answer(intent.url, context.attempt, context.signal),
+      retry: { kind: 'repeatable' },
+      waitMs: 30_000,
+      record: async (tx, intent, outcome) => {
+        if (outcome.kind !== 'done') {
+          return;
+        }
+
+        const saved = await tx.db
+          .selectFrom('post_items')
+          .select('event_id')
+          .where('url', '=', intent.url)
+          .executeTakeFirstOrThrow();
+
+        const opened = await tx.readPayload(saved.event_id);
+
+        const text = opened.kind === 'present' ? String(opened.payload['text'] ?? '') : '';
+
+        return done({ text });
+      },
+    },
+  });
+
   // Names the saved mail, so the rules read who it goes to from the store.
   const reply = kit.operation({
     description: 'Replies to a saved mail.',
@@ -186,7 +220,12 @@ export function buildTestPost(outside: Outside) {
 
   return kit.feature({
     projections: [items],
-    operations: { 'post.fetch': fetchPage, 'post.reply': reply, 'post.pay': pay },
+    operations: {
+      'post.fetch': fetchPage,
+      'post.quote': quote,
+      'post.reply': reply,
+      'post.pay': pay,
+    },
   });
 }
 

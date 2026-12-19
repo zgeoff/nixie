@@ -40,7 +40,13 @@ async function setupTest() {
     judged,
     post,
     buildPost: () => buildTestPost(outside),
-    you: testHost.capability(['post.fetch', 'post.reply', 'post.pay', 'kernel.forget']),
+    you: testHost.capability([
+      'post.fetch',
+      'post.quote',
+      'post.reply',
+      'post.pay',
+      'kernel.forget',
+    ]),
     readNotices: () => testHost.notices.map((notice) => notice.result.kind),
   };
 }
@@ -223,6 +229,31 @@ test('it erases the result that showed a page when the page is forgotten', async
     payloads.settled?.kind,
     JSON.stringify(outcomes).includes('Sow in April'),
   ]).toStrictEqual([1, 'erased', false]);
+});
+
+test('it erases a result that rests on what the record step read when that is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Sow in April' });
+
+  const fetched = await ctx.you.act('post.fetch', { url: 'https://garden.test/peas' });
+
+  invariant(fetched.kind === 'done', `the fetch ended ${fetched.kind}`);
+
+  ctx.outside.answer = () => Promise.resolve({ kind: 'ok', id: 'unchanged' });
+
+  const quoted = await ctx.you.act('post.quote', { url: 'https://garden.test/peas' });
+
+  invariant(quoted.kind === 'done', `the quote ended ${quoted.kind}`);
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'post.item', id: fetched.value.page } });
+
+  const payloads = await ctx.readActionPayloads(quoted.actionID);
+
+  expect({ text: quoted.value.text, settled: payloads.settled?.kind }).toStrictEqual({
+    text: 'Sow in April',
+    settled: 'erased',
+  });
 });
 
 test('it counts an answer it could not record as unknown', async () => {
