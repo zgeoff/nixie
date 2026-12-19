@@ -51,6 +51,11 @@ export const field = {
       ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
       ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
     }),
+
+  // Something to wait for, by the name of a trigger. A tool surface shows the triggers that its caller
+  // may wait for now, each with what it can match.
+  trigger: () =>
+    z.object({ on: z.string(), match: z.json().default({}) }).meta({ meaning: 'trigger' }),
   limit: () =>
     z
       .object({
