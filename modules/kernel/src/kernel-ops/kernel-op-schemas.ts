@@ -38,6 +38,7 @@ const isPrivate = z.literal(true).exactOptional();
 const withdrawnBy = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
   z.object({ kind: z.literal('forget'), subject: subjectRef }),
+  z.object({ kind: z.literal('changed'), subject: subjectRef }),
 ]);
 
 const expirySource = z.enum(['operation', 'policy']);
