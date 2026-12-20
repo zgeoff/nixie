@@ -132,7 +132,12 @@ async function startNixie(
       }),
       sessions: buildSessionPort({
         signIn,
-        you: host.capability(actors.owner, ['devices.sign-out']),
+        you: host.capability(
+          actors.owner,
+          capabilities
+            .for('you')
+            .filter((name): name is 'devices.sign-out' => name === 'devices.sign-out'),
+        ),
         recordUse: (sessionID) =>
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
