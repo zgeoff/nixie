@@ -1,0 +1,68 @@
+# Run the imp isolation tests
+
+Run the `*.imp.test.ts` suites when you change the imp runtime in `adapters/sandbox-imp/`, or the
+sandboxes service it runs. The suites create real imps on an impd you choose, and check what a guest
+can reach, what survives a sleep, and how each sandbox kind lives. CI never runs them, because CI
+has no impd.
+
+| Suite                                                                                                            | What it checks                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, each network policy, the reverse forward and idle sleep |
+| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle        |
+| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files          |
+
+## Set up the impd
+
+You need an impd that enforces egress policies and offers public egress, and a token that may
+create, sleep, wake and destroy imps.
+
+1. Pick an image that holds `sh` and `curl`, and whose filesystem fits in 4 GiB.
+2. Add the same image a second time under another name, so a test can change a sandbox's image:
+
+   ```bash
+   impz image add <image_ref> --name <next_image_name>
+   ```
+
+   Expect: `impz image ls` lists both names.
+
+## Set the variables
+
+The lane refuses to start while any of these is unset.
+
+| Variable                        | Holds                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `NIXIE_IMP_TEST_URL`            | the impd's URL                                                           |
+| `NIXIE_IMP_TEST_TOKEN`          | the impd token, read from 1Password into the command that runs the tests |
+| `NIXIE_IMP_TEST_IMAGE`          | the first image name                                                     |
+| `NIXIE_IMP_TEST_NEXT_IMAGE`     | the second image name                                                    |
+| `NIXIE_IMP_TEST_HOST_ADDRESSES` | this machine's addresses that an imp could route to, separated by commas |
+
+A public sandbox must reach none of the host addresses, and none of the impd's own addresses, so
+list every address of this machine that the impd's network can see.
+
+## Run a suite
+
+Run one suite at a time, from the repo root:
+
+```bash
+NIXIE_IMP_TEST_TOKEN="$(op read 'op://nixie/<item>/<field>')" bun run test:imp <suite>
+```
+
+Expect: every test passes. Each test destroys the imps it made, even when it fails.
+
+impd sleeps an idle imp after about a minute, which is longer than the lane's 60 s limit for one
+test. The suites sleep an imp behind the runtime's back to stand in for that. To check impd's own
+idle sleep, leave an imp with an open reverse forward idle for longer than its idle timeout, and
+check that the forward answers again after the runtime opens the sandbox.
+
+## Clean up
+
+When a run is killed before its tests finish, imps can stay behind. List them, and destroy each one
+whose name starts with `nixie-sbx-` or `nixie-test-`:
+
+```bash
+impz ls
+impz rm <imp_name>
+```
+
+Leave every other imp alone, because another nixie may own it.
