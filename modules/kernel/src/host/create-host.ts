@@ -80,13 +80,31 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       ? [...buildWorkerLoops(plan, parts.opened, kitDeps, fence), buildScrubLoop(parts.scrubber)]
       : [];
 
+  const loggedFailures = new Set<string>();
+
   const recordFailure = async (failure: WorkerFailure): Promise<void> => {
     // Work abandoned at stop fails after the host is gone; the stop report already names it.
     if (fence.isClosed()) {
       return;
     }
 
-    await writeWorkerFailure(context, failure).catch(() => {});
+    const reason = context.scrubText(failure.reason);
+    const earlier = context.failing.get(failure.worker);
+
+    context.failing.set(failure.worker, {
+      worker: failure.worker,
+      times: (earlier?.times ?? 0) + 1,
+      sinceMs: earlier?.sinceMs ?? plan.clock.now(),
+      reason,
+    });
+
+    // Only the first failure of each worker in this run is logged, so a worker that keeps failing
+    // can't grow the log without end. kernel.status reads the rest from memory.
+    if (!loggedFailures.has(failure.worker)) {
+      loggedFailures.add(failure.worker);
+
+      await writeWorkerFailure(context, { worker: failure.worker, reason }).catch(() => {});
+    }
 
     parts.onWorkerFailure(failure);
   };
@@ -96,6 +114,9 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     fence,
     wakes: parts.opened.wakes,
     onFailure: recordFailure,
+    onSuccess: (worker: string) => {
+      context.failing.delete(worker);
+    },
   };
 
   const running = { workers: startWorkerLoops([], loopsDeps) };

@@ -30,6 +30,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [courier],
+    scrubText: (text) => text.replaceAll('hose-key-77', '[cut]'),
     policy: (_wired, input) => {
       const asksAttempt =
         rule.asksBeforeAttempt &&
@@ -169,6 +170,21 @@ test("it shows you the service's question with the fields it asks you to fill in
       version: expect.any(String),
     },
     choices: ['approve', 'reject'],
+  });
+});
+
+test("it scrubs the service's question before you see it", async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = () =>
+    Promise.reject(new NeedsUserError('mail.test asks you to confirm hose-key-77'));
+
+  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
+
+  const ask = await ctx.readNextAsk();
+
+  expect(ask.question.description).toMatchObject({
+    value: { sentence: 'mail.test asks you to confirm [cut]' },
   });
 });
 

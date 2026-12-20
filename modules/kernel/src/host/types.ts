@@ -182,6 +182,12 @@ export type KernelOperations = {
   readonly 'kernel.mark-seen': Operation<KernelScope, { readonly questionID: QuestionID }, null>;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
+  readonly 'kernel.result': Operation<
+    KernelScope,
+    { readonly actionID: ActionID },
+    { readonly result: ActionResult | null },
+    { readonly code: 'unknown-action' }
+  >;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
   readonly 'kernel.pause': HoldOperation;
   readonly 'kernel.resume': HoldOperation;
@@ -201,10 +207,21 @@ type HoldOperation = Operation<
   { readonly code: 'unknown-subject'; readonly subject: SubjectRef }
 >;
 
-// What stands in the way of work: what is held, and what a feature brought that nixie left out.
+// What stands in the way of work: what is held, the background work whose rounds keep failing, and
+// what a feature brought that nixie left out.
 export interface Status {
   readonly holds: readonly Hold[];
+  readonly failing: readonly FailingWorker[];
   readonly leftOut: readonly LeftOut[];
+}
+
+// A worker whose rounds failed since its last success in this run of the host: how many in a row,
+// since when, and the latest reason. A round that succeeds takes it off the list.
+export interface FailingWorker {
+  readonly worker: string;
+  readonly times: number;
+  readonly sinceMs: number;
+  readonly reason: string;
 }
 
 export interface LeftOut {
@@ -231,6 +248,13 @@ export interface ActivityRequest {
   readonly newestFirst?: true;
   readonly beforeSeq?: number;
   readonly limit?: number;
+
+  // Only the actions asked from fromMs on, and before toMs.
+  readonly fromMs?: number;
+  readonly toMs?: number;
+
+  // Only the actions done for this subject, as their cause, or that drew on it, as their source.
+  readonly about?: SubjectRef;
 }
 
 // nextAfterSeq is the newest seq on the page, to follow new records from; nextBeforeSeq is the
@@ -248,6 +272,13 @@ export interface ActionRecord {
   readonly id: ActionID;
   readonly shortID: string;
   readonly operation: string;
+
+  // What the action does, in the words its feature described it with as it ran. Null when none were
+  // kept, when a forget erased them, or when only the actor who asked may read them.
+  readonly summary: {
+    readonly sentence: string;
+    readonly fields: readonly { readonly label: string; readonly value: string }[];
+  } | null;
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];
   readonly atMs: number;
@@ -398,6 +429,14 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   readonly features: Features;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // How long the log keeps what each action returned. After it, the record of the action stays,
+  // and its result reads as expired. Left out, a result stays until the user forgets it.
+  readonly resultsKeptMs?: number;
+
+  // Cuts every known secret out of each result, send outcome and failure reason, before a caller
+  // reads it or the log keeps it. Left out, nothing is cut.
+  readonly scrubText?: (text: string) => string;
 
   // The roles this distribution acts as. The installation keeps one stable actor ID for each.
   readonly actors: readonly ActorRole[];

@@ -43,6 +43,12 @@ interface TestActor extends Actor {
 export interface TestHostOptions<Features extends readonly AnyFeature[]> {
   readonly features: Features;
   readonly policy?: Policy;
+
+  // How long each result is kept; until a forget by default.
+  readonly resultsKeptMs?: number;
+
+  // Cuts known secrets from each result, outcome and failure reason; nothing by default.
+  readonly scrubText?: (text: string) => string;
   readonly actors?: readonly TestActor[];
   readonly startMs?: number;
 
@@ -174,6 +180,8 @@ async function startOnStore<const Features extends readonly AnyFeature[]>(
     features: options.features,
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
+    ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
+    ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
     actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
     outbox: {
       get: () => (wired, notice) => {

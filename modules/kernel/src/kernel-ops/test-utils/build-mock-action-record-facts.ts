@@ -9,6 +9,7 @@ export function buildMockActionRecordFacts(
     actionID: toTagged<ActionID>('a-1'),
     shortID: 'a1234',
     operation: 'notes.add',
+    summary: null,
     actorID: 'assistant',
     cause: [{ type: 'agent.thread', id: 't-1' }],
     askedAtMs: 100,

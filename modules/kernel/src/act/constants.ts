@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { systemActor } from '../authoring/system-actor.ts';
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
 const useLimit = z.object({ type: z.string(), in: z.array(z.string()) });
@@ -9,6 +10,11 @@ export const ACTION_SETTLED = 'kernel.action-settled';
 export const ACTION_EDITED = 'kernel.action-edited';
 export const ACTION_DESCRIBED = 'kernel.action-described';
 export const CAUSE_STOPPED = 'kernel.cause-stopped';
+
+// The loop that erases old results, and the actor it erases them as, so a read can tell a result
+// that expired from one a forget erased.
+export const RESULT_EXPIRY_LOOP = 'kernel.result-expiry';
+export const RESULT_EXPIRY_ACTOR = systemActor(RESULT_EXPIRY_LOOP);
 
 // Clear fields hold only IDs, names, digests, states and times: never the user's words.
 export const ACTION_STARTED_CLEAR = z.object({
@@ -52,6 +58,9 @@ export const ACTION_SETTLED_CLEAR = z.object({
   sources: z.array(subjectRef).optional(),
   routine: z.literal(true).optional(),
 });
+
+// The operation may keep its result from everyone but the actor who asked, so its summary too.
+export const ACTION_DESCRIBED_CLEAR = z.object({ isPrivate: z.boolean().optional() });
 
 export const CAUSE_STOPPED_CLEAR = z.object({
   cause: subjectRef,

@@ -99,6 +99,7 @@ function setupTest() {
       features,
       policy: allowAll,
       policyTimeoutMs: 5000,
+      scrubText: (text) => text.replaceAll('turnip-7', '[cut]'),
       actors: [{ role: 'owner', label: 'Owner' }],
       outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
       coreSubjects: [],
@@ -160,6 +161,10 @@ function setupTest() {
             })),
           );
         }),
+      readStatus: () =>
+        started.host
+          .capability({ id: 'owner', label: 'Owner' }, ['kernel.status'])
+          .act('kernel.status', {}),
       readWeedingCount: () =>
         started.host
           .capability({ id: 'owner', label: 'Owner' }, ['garden.count'])
@@ -231,13 +236,25 @@ test("#start reports a worker's failing round and runs the worker again at its n
   ]);
 });
 
-test("#start records each worker's failing round in the log as its own subject, with the reason sealed", async () => {
+test("#start logs a worker's first failure once, under one subject, with the reason sealed and cut", async () => {
   const ctx = setupTest();
 
-  const started = await ctx.start(() => Promise.reject(new Error('the hoe broke')));
+  const started = await ctx.start(() => Promise.reject(new Error('the hoe broke on turnip-7')));
 
   await waitFor(() => {
     expect(ctx.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(2);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(3);
   });
 
   const events = await started.readWorkerEvents();
@@ -247,9 +264,65 @@ test("#start records each worker's failing round in the log as its own subject, 
       subject: { type: 'kernel.worker', id: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-/u) },
       kind: 'kernel.worker-failed',
       clear: { worker: 'garden.weeder' },
-      payload: { kind: 'present', payload: { reason: 'the hoe broke' } },
+      payload: { kind: 'present', payload: { reason: 'the hoe broke on [cut]' } },
     },
   ]);
+});
+
+test('#start lists a worker that keeps failing in the status, with its count and first time', async () => {
+  const ctx = setupTest();
+
+  ctx.clock.advance(5000);
+
+  const started = await ctx.start(() => Promise.reject(new Error('the hoe broke on turnip-7')));
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(2);
+  });
+
+  const status = await started.readStatus();
+
+  expect(status).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      holds: [],
+      failing: [
+        { worker: 'garden.weeder', times: 2, sinceMs: 5000, reason: 'the hoe broke on [cut]' },
+      ],
+      leftOut: [],
+    },
+  });
+});
+
+test('#start takes a worker off the failing list once a round succeeds', async () => {
+  const ctx = setupTest();
+  const weeder = { fails: true };
+
+  const started = await ctx.start(() =>
+    weeder.fails ? Promise.reject(new Error('the hoe broke')) : Promise.resolve(),
+  );
+
+  await waitFor(() => {
+    expect(ctx.failures).toHaveLength(1);
+  });
+
+  weeder.fails = false;
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(async () => {
+    const status = await started.readStatus();
+
+    expect(status).toMatchObject({ value: { failing: [] } });
+  });
 });
 
 test('#start runs the worker again after a failure report that throws', async () => {

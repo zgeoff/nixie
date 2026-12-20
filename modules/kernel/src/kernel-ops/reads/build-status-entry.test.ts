@@ -21,6 +21,7 @@ test('it lists each feature nixie left out, with the reason, beside the holds', 
     sources: [],
     value: {
       holds: [],
+      failing: [],
       leftOut: [{ name: 'stall', reason: 'a brought feature may not bring others' }],
     },
   });
@@ -30,5 +31,5 @@ test('it reads the status of a store with nothing held as no holds', async () =>
   const ctx = await setupTest();
   const status = await ctx.owner.act('kernel.status', {});
 
-  expect(status).toMatchObject({ kind: 'done', value: { holds: [], leftOut: [] } });
+  expect(status).toMatchObject({ kind: 'done', value: { holds: [], failing: [], leftOut: [] } });
 });

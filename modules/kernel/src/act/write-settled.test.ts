@@ -24,10 +24,31 @@ async function setupTest() {
       Promise.resolve(done({ token: `token-${input.code}`, timer: input.timer })),
   });
 
-  const garden = kit.feature({ operations: { 'garden.pair': pair } });
+  const stamp = kit.operation({
+    description: 'Stamps when the timer last ran.',
+    input: z.object({}),
+    output: z.object({ lastRan: z.date() }),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Stamp the timer.', fields: [] }),
+    apply: () => Promise.resolve(done({ lastRan: new Date(5000) })),
+  });
+
+  const note = kit.operation({
+    description: 'Notes what the timer said.',
+    input: z.object({ text: z.string() }),
+    output: z.object({ heard: z.string() }),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Note the timer.', fields: [] }),
+    apply: (_tx, input) => Promise.resolve(done({ heard: input.text })),
+  });
+
+  const garden = kit.feature({
+    operations: { 'garden.pair': pair, 'garden.stamp': stamp, 'garden.note': note },
+  });
 
   const testHost = await startTestHost({
     features: [garden],
+    scrubText: (text) => text.replaceAll('hose-key-77', '[cut]'),
     policy: (_wired, input) => {
       if (input.operation === 'garden.pair' && JSON.stringify(input.input).includes('held')) {
         return Promise.resolve({
@@ -44,6 +65,8 @@ async function setupTest() {
     ...testHost,
     pair: (code: string, timer: string) =>
       testHost.capability().act('garden.pair', { code, timer }),
+    stamp: () => testHost.capability().act('garden.stamp', {}),
+    note: (text: string) => testHost.capability().act('garden.note', { text }),
     pairOnce: (code: string, timer: string) =>
       testHost.capability().act('garden.pair', { code, timer }, { once: 'thread-1/call-1' }),
     readDigest: (text: string) =>
@@ -165,5 +188,42 @@ test('it answers a repeat under its key of an operation that keeps no result as 
     kind: 'failed',
     actionID: expect.any(String),
     reason: 'nixie keeps no result of this action',
+  });
+});
+
+test('it settles a result that holds a date as failed, with a scrubber set, and never as an empty object', async () => {
+  const ctx = await setupTest();
+  const stamped = await ctx.stamp();
+
+  expect(stamped).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: expect.stringMatching(/^the result is not plain data/u),
+  });
+});
+
+test('it scrubs the text of a result before the log keeps it', async () => {
+  const ctx = await setupTest();
+  const noted = await ctx.note('the hose takes hose-key-77');
+  const payloads = await ctx.readPayloads(noted);
+
+  expect({ noted, settled: payloads.settled }).toStrictEqual({
+    noted: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { heard: 'the hose takes [cut]' },
+      sources: [],
+    },
+    settled: {
+      kind: 'present',
+      payload: {
+        result: {
+          kind: 'done',
+          actionID: expect.any(String),
+          value: { heard: 'the hose takes [cut]' },
+          sources: [],
+        },
+      },
+    },
   });
 });

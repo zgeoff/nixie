@@ -97,6 +97,7 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     | 'kernel.mark-seen'
     | 'kernel.questions'
     | 'kernel.activity'
+    | 'kernel.result'
     | 'kernel.forget'
     | 'kernel.actors'
     | 'kernel.pause'

@@ -23,6 +23,7 @@ test('it lists the kernel operations with their tool names and input schemas', a
     ['kernel.mark-seen', 'kernel_mark_seen', 'object'],
     ['kernel.questions', 'kernel_questions', 'object'],
     ['kernel.activity', 'kernel_activity', 'object'],
+    ['kernel.result', 'kernel_result', 'object'],
     ['kernel.forget', 'kernel_forget', 'object'],
     ['kernel.actors', 'kernel_actors', 'object'],
     ['kernel.pause', 'kernel_pause', 'object'],

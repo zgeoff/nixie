@@ -114,6 +114,7 @@ async function setupTest() {
     },
     wired: registry.wireWrite(tx),
     wire: registry.wireWrite,
+    scrubText: (text: string) => text,
   });
 
   const write = <T>(work: (ktx: KernelWriteTx) => Promise<T>) =>
@@ -129,6 +130,8 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
+      resultsKeptMs: null,
+      scrubText: (text) => text,
       operations: createInstalledOperations({
         fixed: operations,
         bringers: [],
@@ -141,6 +144,7 @@ async function setupTest() {
       grants: createCauseGrants(),
       allHeld: { isHeld: false },
       prepares: createPreparesInFlight(),
+      failing: new Map(),
       write,
       read: (work) =>
         store.withReadTransaction((tx) =>

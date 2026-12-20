@@ -24,6 +24,7 @@ export interface ActionRecordFacts {
   readonly actionID: ActionID;
   readonly shortID: string;
   readonly operation: string;
+  readonly summary: ActionRecord['summary'];
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];
   readonly askedAtMs: number;
@@ -36,13 +37,14 @@ export interface ActionRecordFacts {
   readonly sends: readonly { readonly sendID: SendID; readonly state: SendState }[];
 }
 
-// What nixie did and why, from the kernel's rows alone. It holds no input and no result value, so a
-// private result shows only its kind.
+// What nixie did and why. It holds no input and no result value, so a private result shows only its
+// kind. Its summary is what the feature said the action does.
 export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
   return {
     id: facts.actionID,
     shortID: facts.shortID,
     operation: facts.operation,
+    summary: facts.summary,
     actorID: facts.actorID,
     cause: facts.cause,
     atMs: facts.askedAtMs,

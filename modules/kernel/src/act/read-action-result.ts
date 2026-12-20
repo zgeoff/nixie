@@ -1,6 +1,9 @@
+import { ERASED_KIND } from '@heynixie/events';
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
+import { RESULT_EXPIRY_ACTOR } from './constants.ts';
+import { readSubjectEvents } from './read-subject-events.ts';
 import type { ActDeps } from './types.ts';
 
 const STORED_RESULT = z.union([
@@ -13,8 +16,15 @@ const STORED_RESULT = z.union([
   z.object({ kept: z.literal('kind') }),
 ]);
 
-// The latest settled result of an action. A forgotten record reads as failed, naming why, so a
-// caller that replays the action never learns what it returned.
+// v1's log says an entry's text went because it grew old, and that this is no error, apart from one
+// a forget erased.
+const EXPIRED_REASON =
+  'the result of this action is old enough that it was removed, which is no error';
+
+const FORGOTTEN_REASON = 'the record of this action was forgotten';
+
+// The latest settled result of an action. A forgotten or expired result reads as failed, naming
+// which, so a caller that replays the action never learns what it returned.
 export async function readActionResult(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
@@ -47,8 +57,33 @@ export async function readActionResult(
   }
 
   if (read.kind === 'erased') {
-    return { kind: 'failed', actionID, reason: 'the record of this action was forgotten' };
+    const isExpired = await readIsExpired(deps, ktx, actionID, row.settled_event_id);
+
+    return { kind: 'failed', actionID, reason: isExpired ? EXPIRED_REASON : FORGOTTEN_REASON };
   }
 
   return { kind: 'failed', actionID, reason: `the record of this action is ${read.kind}` };
+}
+
+// The log keeps who erased each event, and the result expiry erases as an actor of its own.
+async function readIsExpired(
+  deps: ActDeps,
+  ktx: KernelReadTx | KernelWriteTx,
+  actionID: ActionID,
+  settledEventID: string,
+): Promise<boolean> {
+  const events = await readSubjectEvents(deps.context.log, ktx.tx, {
+    type: 'kernel.action',
+    id: actionID,
+  });
+
+  const erasure = events.find(
+    (event) =>
+      event.kind === ERASED_KIND &&
+      event.references.some(
+        (reference) => reference.role === 'erases' && reference.target.id === settledEventID,
+      ),
+  );
+
+  return erasure?.actorID === RESULT_EXPIRY_ACTOR.id;
 }

@@ -5,6 +5,7 @@ import { checkApplied } from '../../act/apply-action.ts';
 import { collectSources, collectTouched } from '../../act/collect-sources.ts';
 import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
+import { scrubOutcome } from '../../act/scrub-result.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
 import type {
   ActionView,
@@ -88,6 +89,9 @@ async function writeOutcome(
     ? await runRecordOrNothing(ktx, deps, row, recording)
     : await runRecord(ktx, deps, row, recording);
 
+  // The log and any waiter get the outcome with known secrets cut; record saw it whole.
+  const scrubbed = scrubOutcome(kept, ktx.scrubText);
+
   // A failure's reason can quote the service or the input, so it stays sealed, and a later forget
   // that erases the action erases this event with it.
   await ktx.append({
@@ -99,10 +103,10 @@ async function writeOutcome(
       by: kept.kind === 'abandoned' ? kept.by : null,
       confirmedBy: kept.kind === 'done' ? kept.confirmedBy : null,
     },
-    payload: ended.answer === null ? pickOutcomePayload(kept) : {},
+    payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
-  await writeEndedResult(ktx, deps, row, { outcome: kept, ...ended });
+  await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
 }
 
 // The reason a failed send gives once a forget has erased its action.
@@ -279,7 +283,7 @@ function buildAnsweredResult(
         kind: 'done',
         actionID,
         value: done.value,
-        sources: collectSources(operation, done.value, touched),
+        sources: collectSources(answer.installed, done.value, touched),
         ...(isPrivate ? { isPrivate: true as const } : {}),
       };
     })

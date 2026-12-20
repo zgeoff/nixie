@@ -12,6 +12,7 @@ export interface KernelTxScope {
   readonly nowMs: number;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wire: (tx: WriteTransaction) => WiredTx;
+  readonly scrubText: (text: string) => string;
 }
 
 // The kernel writes its own tables the way a feature does: only by appending kernel events, whose
@@ -39,6 +40,7 @@ export function buildKernelWriteTx(tx: WriteTransaction, scope: KernelTxScope): 
     },
     wired: scope.wire(tx),
     wire: scope.wire,
+    scrubText: scope.scrubText,
   };
 }
 

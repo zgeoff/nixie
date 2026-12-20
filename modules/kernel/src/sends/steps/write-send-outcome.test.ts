@@ -120,7 +120,10 @@ async function setupTest() {
     ],
   });
 
-  const testHost = await startTestHost({ features: [post] });
+  const testHost = await startTestHost({
+    features: [post],
+    scrubText: (text) => text.replaceAll('hose-key-77', '[cut]'),
+  });
 
   return {
     ...testHost,
@@ -239,6 +242,19 @@ test('it gives the caller the reason a send failed', async () => {
     outcome: { kind: 'failed', reason: 'the service says the bed is flooded' },
     sources: [board.subject],
   });
+});
+
+test('it scrubs the reason a send failed before the log keeps it', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+
+  await ctx.refuse('south', 'the service wants hose-key-77', board.eventID);
+
+  const outcomes = await ctx.readOutcomePayloads();
+
+  expect(outcomes).toStrictEqual([
+    { kind: 'present', payload: { reason: 'the service wants [cut]' } },
+  ]);
 });
 
 test('it keeps the reason a send failed out of the database file', async () => {

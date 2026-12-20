@@ -158,6 +158,7 @@ function startKernel(
         },
         wired,
         wire: () => wired,
+        scrubText: (text) => text,
       };
 
       try {
@@ -245,6 +246,8 @@ function startKernel(
         reason: { text: 'the questions tests ask no policy', credits: [] },
       }),
     policyTimeoutMs: 1000,
+    resultsKeptMs: null,
+    scrubText: (text) => text,
     operations: createInstalledOperations({
       fixed: new Map(),
       bringers: [],
@@ -257,6 +260,7 @@ function startKernel(
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
     prepares: createPreparesInFlight(),
+    failing: new Map(),
     write,
     read,
   };

@@ -235,7 +235,7 @@ async function runApply(
     return applied;
   }
 
-  const sources = collectSources(operation, applied.value, touched);
+  const sources = collectSources(installed, applied.value, touched);
   const isPrivate = operation.isPrivate?.(request.value, applied.value) === true;
 
   return {

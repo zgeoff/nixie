@@ -52,6 +52,9 @@ export interface WorkerLoopsDeps {
   readonly fence: WorkerFence;
   readonly wakes: CommitWakes;
   readonly onFailure: (failure: WorkerFailure) => Promise<void>;
+
+  // A round that ran and succeeded, so the worker no longer fails.
+  readonly onSuccess: (worker: string) => void;
 }
 
 // Does each loop's work at once, then again after everyMs, at the due time the work returned or at
@@ -157,6 +160,11 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
 async function runWork(loop: WorkerLoop, deps: LoopDeps, atMs: number): Promise<LoopWake | null> {
   try {
     const ended = await loop.work(atMs, deps.signal);
+
+    // A round a hold kept from running neither failed nor succeeded.
+    if (ended?.isWaiting !== true) {
+      deps.onSuccess(loop.name);
+    }
 
     return ended ?? { nextAtMs: null };
   } catch (error) {

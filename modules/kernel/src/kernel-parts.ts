@@ -40,6 +40,7 @@ import type {
   Description,
   Destination,
   Effect,
+  FailingWorker,
   FileFacts,
   ForgetResult,
   Hold,
@@ -84,6 +85,9 @@ export interface KernelWriteTx {
 
   // Wires a savepoint's handle, so a port called inside the savepoint writes through it.
   readonly wire: (tx: WriteTransaction) => WiredTx;
+
+  // Cuts every known secret out of the text, before a caller reads it or the log keeps it.
+  readonly scrubText: (text: string) => string;
 }
 
 export interface KernelReadTx {
@@ -220,6 +224,10 @@ export interface KernelContext {
   readonly ids: IDSource;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
+
+  // How long the log keeps what each action returned, or null to keep it until a forget.
+  readonly resultsKeptMs: number | null;
+  readonly scrubText: (text: string) => string;
   readonly operations: InstalledOperations;
   readonly outbox: Deferred<Outbox>;
 
@@ -232,6 +240,10 @@ export interface KernelContext {
   // each round. Only one process holds the store, so memory can't fall behind it.
   readonly allHeld: { isHeld: boolean };
   readonly prepares: PreparesInFlight;
+
+  // The workers whose rounds failed since their last success, by name. Only this process runs
+  // them, so memory is enough.
+  readonly failing: Map<string, FailingWorker>;
   readonly write: <T>(work: (ktx: KernelWriteTx) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (ktx: KernelReadTx) => Promise<T>) => Promise<T>;
 }
