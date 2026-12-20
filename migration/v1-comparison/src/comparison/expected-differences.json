@@ -229,7 +229,7 @@
       ]
     },
     {
-      "what": "v1 offers log_read, and v2 has no way to read its record yet",
+      "what": "v1 offers log_read, and v2 reads its record through kernel_activity",
       "why": { "kind": "step", "step": "7d" },
       "parts": [
         {
