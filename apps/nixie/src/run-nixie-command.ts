@@ -12,7 +12,7 @@ import type { ModelFromSettings, ModelHostPorts } from './model-guest/start-mode
 import { pickNixieEncoder } from './search/pick-nixie-encoder.ts';
 import { openStartingServer } from './serve/open-starting-server.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
-import { openNixieHost } from './start/open-nixie-host.ts';
+import { openCopiedHost } from './start/open-copied-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
 import { openNixieStore } from './start/open-nixie-store.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
@@ -215,7 +215,7 @@ async function runStart(
     return 1;
   }
 
-  const hosted = await openNixieHost(opened.store, { keyRing: opened.keyRing }, settings, {
+  const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
     onUpdate: previews.writeUpdate,
     onWorkerFailure: (failure) => {
