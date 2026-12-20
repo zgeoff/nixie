@@ -7,7 +7,7 @@ export {
   type NixieHostPlan,
 } from './start/build-nixie-host-plan.ts';
 
-export { buildNixieStarterRules } from './rules/build-nixie-starter-rules.ts';
+export { buildNixieBaseRules, buildNixieStarterRules } from './rules/build-nixie-starter-rules.ts';
 export { collectNixieOperationEffects } from './start/collect-nixie-operation-effects.ts';
 export { openNixieKeyRing, type OpenedKeyRing } from './start/open-nixie-key-ring.ts';
 export type { NixieOperations } from './start/open-nixie-host.ts';

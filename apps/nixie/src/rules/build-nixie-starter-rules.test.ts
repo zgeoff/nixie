@@ -10,6 +10,13 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 
+interface RulingRow {
+  readonly operation: string;
+  readonly changesData: boolean;
+  readonly undoable: boolean;
+  readonly kind: 'allow' | 'ask';
+}
+
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const fake = buildFakeCodeSandboxes(runFakeLines);
 
@@ -48,6 +55,40 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     ownerWriteSkill: (text: string) =>
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
     post: (text: string) => nixie.you.act('conversation.post', { text }),
+    remember: (text: string) =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['memory.remember'], { cause })
+        .act('memory.remember', { text, subject: 'owner' }),
+    actAsAssistant: (
+      operation:
+        | 'tasks.start'
+        | 'notebook.retire'
+        | 'notebook.forget'
+        | 'skills.retire'
+        | 'memory.forget',
+      input: unknown,
+    ) =>
+      nixie.host
+        .capability(nixie.actors.assistant, [operation], { cause })
+        .actUnchecked(operation, input),
+
+    // How the rules in force decide one action of the assistant's in the conversation.
+    testRuling: (row: RulingRow) =>
+      nixie.you.act('rules.test', {
+        draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
+        action: {
+          operation: row.operation,
+          actorID: nixie.actors.assistant.id,
+          input: {},
+          cause,
+          impact: {
+            changesData: row.changesData,
+            undoable: row.undoable,
+            widensAccess: false,
+            destinations: [],
+          },
+        },
+      }),
     runCode: (threadID: string, program: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['code.run'], { cause: [toThreadRef(threadID)] })
@@ -98,10 +139,10 @@ test.each([
   { ruling: 'deny', cause: 'agent.thread', result: 'denied' },
   { ruling: 'deny', cause: 'tasks.run', result: 'asked' },
 ] as const)(
-  'it answers $result to the assistant writing a skill from the conversation under your $ruling rule for $cause, once the starter rule that asks is retired',
+  'it answers $result to the assistant writing a skill from the conversation under your $ruling rule for $cause, once the starter rule that allows skills is retired',
   async (row) => {
     const ctx = await setupTest();
-    const retired = await ctx.retireRule("can't undo");
+    const retired = await ctx.retireRule('allow-skills');
 
     const rule = await ctx.writeRule({
       name: 'skill writes',
@@ -120,7 +161,7 @@ test.each([
   },
 );
 
-test('it holds a skill the model writes under the rule that asks before what it cannot undo, and runs its read in the same turn', async () => {
+test('it holds a skill the model writes under your ask rule, and runs its read in the same turn', async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -149,6 +190,7 @@ test('it holds a skill the model writes under the rule that asks before what it 
 
   invariant(written.kind === 'done', `the owner's skill write ended ${written.kind}`);
 
+  await ctx.writeRule({ name: 'ask skills', ruling: 'ask', effects: ['skills.write'] });
   await ctx.post('Change the garden skill to water before nine.');
 
   await waitFor(() => {
@@ -169,6 +211,8 @@ test('it holds a skill the model writes under the rule that asks before what it 
 
 test('it runs a call you approve after you wrote a deny rule for it while it waited, since your answer is the latest word, and refuses the next one', async () => {
   const ctx = await setupTest([{ text: 'The skill is saved.' }]);
+
+  await ctx.writeRule({ name: 'ask skills', ruling: 'ask', effects: ['skills.write'] });
 
   const asked = await ctx.writeSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -197,7 +241,7 @@ test('it runs a call you approve after you wrote a deny rule for it while it wai
 });
 
 test.each(['conversation', 'tasks/gardenrun1'])(
-  'it runs the code the assistant runs in the %s thread under the rule that allows undoable changes inside nixie',
+  'it runs the code the assistant runs in the %s thread under the starter rule allow-undoable-changes',
   async (threadID) => {
     const ctx = await setupTest();
     const ran = await ctx.runCode(threadID, 'echo sprouted');
@@ -412,5 +456,101 @@ test('it shows you the rule and the card of a call you approved, with the answer
         state: { kind: 'answered', choice: 'approve' },
       },
     ],
+  });
+});
+
+test('it lets the assistant start a task, write a skill and retire a note in a new nixie without asking', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.writeNote('Garlic');
+
+  invariant(note.kind === 'done', `the note write ended ${note.kind}`);
+
+  const started = await ctx.actAsAssistant('tasks.start', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles.',
+  });
+
+  const skill = await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  const retired = await ctx.actAsAssistant('notebook.retire', { noteID: note.value.noteID });
+  const questions = await ctx.readQuestions('open');
+
+  expect({
+    kinds: [started.kind, skill.kind, retired.kind],
+    questions,
+  }).toStrictEqual({
+    kinds: ['done', 'done', 'done'],
+    questions: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
+  });
+});
+
+// One row for each operation v1's starter rules decided, from v1's read-starter-decision-point
+// tests, with the impact the v2 operation declares.
+test.each<RulingRow>([
+  { operation: 'tasks.start', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'tasks.message', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'tasks.send', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'tasks.stop', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'tasks.schedule', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'tasks.unschedule', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'skills.write', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'skills.edit', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'skills.retire', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'notebook.link', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'notebook.retire', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'notebook.forget', changesData: true, undoable: false, kind: 'allow' },
+  { operation: 'notebook.write', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'notebook.edit', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'memory.remember', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'memory.edit', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'reminders.set', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'reminders.reschedule', changesData: true, undoable: true, kind: 'allow' },
+  { operation: 'memory.forget', changesData: true, undoable: false, kind: 'ask' },
+  { operation: 'reminders.forget', changesData: true, undoable: false, kind: 'ask' },
+  { operation: 'notebook.read', changesData: false, undoable: true, kind: 'allow' },
+  { operation: 'memory.recall', changesData: false, undoable: true, kind: 'allow' },
+])("it rules $operation $kind under the starter rules, as v1's starter rules did", async (row) => {
+  const ctx = await setupTest();
+  const tested = await ctx.testRuling(row);
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test('it forgets a note and retires a skill of the assistant without asking, since no starter rule asks before what cannot be undone', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.writeNote('Garlic');
+
+  const skill = await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  invariant(note.kind === 'done' && skill.kind === 'done', 'the note and the skill are written');
+
+  const forgotten = await ctx.actAsAssistant('notebook.forget', {
+    noteID: note.value.noteID,
+    version: note.value.version,
+  });
+
+  const retired = await ctx.actAsAssistant('skills.retire', { name: 'garden' });
+
+  expect([forgotten.kind, retired.kind]).toStrictEqual(['done', 'done']);
+});
+
+test('it asks before the assistant forgets a memory, because no starter rule allows it', async () => {
+  const ctx = await setupTest();
+  const remembered = await ctx.remember('The hedge is trimmed in spring.');
+
+  invariant(remembered.kind === 'done', `the memory write ended ${remembered.kind}`);
+
+  const forgotten = await ctx.actAsAssistant('memory.forget', {
+    item: remembered.value.itemID,
+    version: remembered.value.version,
+  });
+
+  expect(forgotten).toMatchObject({
+    kind: 'asked',
+    reason: { text: 'no rule allows memory.forget', credits: [] },
   });
 });

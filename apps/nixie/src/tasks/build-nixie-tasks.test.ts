@@ -238,8 +238,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(stopped.kind === 'done', `the stop ended ${stopped.kind}`);
     },
 
-    // Starts Compare kettles, whose call to the conversation the starter rules hold for you.
+    // Starts Compare kettles, whose call to the conversation a rule of yours holds for you.
     holdTask: async () => {
+      await readYou().act('rules.change', {
+        kind: 'write',
+        body: { name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] },
+      });
+
       testHost.scripted.push(
         {
           calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
@@ -581,7 +586,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   });
 });
 
-test("it passes a task's message for the conversation to the rules, which hold tasks.send for you", async () => {
+test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks, as v1 did", async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -610,9 +615,7 @@ test("it passes a task's message for the conversation to the rules, which hold t
   expect(result).toMatchObject({
     name: 'tasks_message',
     isError: false,
-    text: expect.stringContaining(
-      "You can keep working; you will hear the answer in your inbox. Held because the rule can't undo asks before tasks.send",
-    ),
+    text: expect.not.stringContaining('Waiting for approval'),
   });
 });
 
@@ -660,7 +663,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
   expect(result).toMatchObject({ name: 'tasks_start', isError: true });
 });
 
-test('it runs a task the model starts, once you approve, with only the tools it names, and reports to you', async () => {
+test('it runs a task the model starts under your ask rule, once you approve, with only the tools it names, and reports to you', async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -691,6 +694,7 @@ test('it runs a task the model starts, once you approve, with only the tools it 
     { text: 'Nothing more.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
+  await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.start'] });
   await ctx.post('Which kettle is quietest?');
 
   await waitFor(() => {
@@ -1182,6 +1186,8 @@ test("it keeps a job's run whose call waits for you, and skips the slots that co
     { text: 'Asked to save it.', when: (request) => request.system.includes('Compare kettles') },
     { text: 'It is saved.', when: (request) => request.system.includes('Compare kettles') },
   ]);
+
+  await ctx.writeRule({ name: 'ask skills', ruling: 'ask', effects: ['skills.write'] });
 
   const scheduled = await ctx.scheduleHourly();
 

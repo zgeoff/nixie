@@ -218,6 +218,12 @@ async function setupTest() {
           cause: [{ type: 'agent.thread', id: 'conversation' }],
         })
         .act('time.now', {}),
+    startTaskAsAssistant: (name: string) =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['tasks.start'], {
+          cause: [{ type: 'agent.thread', id: 'conversation' }],
+        })
+        .act('tasks.start', { name, brief: `${name}.` }),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -883,6 +889,21 @@ test('it still lets the assistant read the time unasked, as the starter rules al
   const read = await ctx.readTimeAsAssistant();
 
   expect(read).toMatchObject({ kind: 'done' });
+});
+
+test('it asks before the assistant starts a task in an imported nixie, since an import gets only the base rules and v1 allowed no task start', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.rules).not.toContainEqual(
+    expect.objectContaining({ tools: expect.arrayContaining(['tasks.start']) }),
+  );
+
+  const started = await ctx.startTaskAsAssistant('Compare kettles');
+
+  expect(started).toMatchObject({
+    kind: 'asked',
+    reason: { text: 'no rule allows tasks.start' },
+  });
 });
 
 test.each([

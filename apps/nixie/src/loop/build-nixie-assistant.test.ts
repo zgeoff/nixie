@@ -29,6 +29,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
   });
 
+  // The starter rules let the assistant write a skill, and these tests need a question.
+  await testHost.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask skills', ruling: 'ask', effects: ['skills.write'] },
+  });
+
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
 
@@ -94,7 +100,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(
         asked.kind === 'asked',
-        `the starter rules ask before the assistant writes a skill, got ${asked.kind}`,
+        `your ask rule asks before the assistant writes a skill, got ${asked.kind}`,
       );
 
       const listed = await readYou().act('kernel.questions', { state: 'open' });
@@ -613,7 +619,7 @@ test('it tells the model a call it made waits for the owner, without running it'
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule can't undo asks before skills\.write/u,
+      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule ask skills asks before skills\.write/u,
     ),
     skill: null,
   });
