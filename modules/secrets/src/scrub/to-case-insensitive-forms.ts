@@ -7,8 +7,16 @@ export function toCaseInsensitiveForms(forms: readonly ValueForm[]): readonly Re
   return forms
     .filter((form) => form !== '')
     .map((form) => {
-      const pattern = typeof form === 'string' ? buildLiteralPattern(form) : form;
+      const pattern = toPattern(form);
 
       return new RegExp(pattern.source, `${pattern.flags.replace('i', '')}i`);
     });
+}
+
+function toPattern(form: ValueForm): RegExp {
+  if (typeof form === 'string') {
+    return buildLiteralPattern(form);
+  }
+
+  return form instanceof RegExp ? form : form.encoded;
 }

@@ -2,6 +2,7 @@ import type { SecretScrub } from '../types.ts';
 import { buildValueForms } from './build-value-forms.ts';
 import type { ValueForm } from './build-value-forms.ts';
 import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
+import { resolvePatternSet } from './resolve-pattern-set.ts';
 import { scrubText } from './scrub-text.ts';
 
 // One per host. Each use adds the value it reads, and the distribution passes every result and
@@ -9,7 +10,8 @@ import { scrubText } from './scrub-text.ts';
 export function createSecretScrub(): SecretScrub {
   const values = new Set<string>();
 
-  let forms: readonly ValueForm[] = [];
+  // one list that only grows, so each scrub compiles only the forms added since the last
+  const forms: ValueForm[] = [];
 
   const held = new Map<symbol, readonly ValueForm[]>();
 
@@ -20,8 +22,7 @@ export function createSecretScrub(): SecretScrub {
       }
 
       values.add(value);
-
-      forms = [...forms, ...buildValueForms(value)];
+      forms.push(...buildValueForms(value));
     },
     hold: (value, cardPart) => {
       if (value === '' || isTooShortToScrub(value, cardPart)) {
@@ -44,6 +45,14 @@ export function createSecretScrub(): SecretScrub {
       }
 
       return scrubbed;
+    },
+    prepare: () => {
+      // the engine compiles a pattern on its first run, whatever the text
+      for (const group of resolvePatternSet(forms).groups) {
+        group.any.lastIndex = 0;
+
+        group.any.exec('');
+      }
     },
   };
 }

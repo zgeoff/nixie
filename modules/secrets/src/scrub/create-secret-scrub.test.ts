@@ -12,6 +12,31 @@ test('it scrubs every value added, in each of its forms', () => {
   );
 });
 
+test('it scrubs a value added after an earlier scrub and a prepare', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('sow-deep-7');
+  scrub.scrubText('rows of beans');
+  scrub.prepare();
+  scrub.add('water/at+dawn');
+
+  expect(scrub.scrubText('a sow-deep-7 b water%2Fat%2Bdawn c')).toBe(
+    'a [secret removed] b [secret removed] c',
+  );
+});
+
+test('it scrubs the first and the last of 300 values', () => {
+  const scrub = createSecretScrub();
+
+  for (const index of Array.from({ length: 300 }, (_, at) => at)) {
+    scrub.add(`bean-row-${String(index).padStart(3, '0')}`);
+  }
+
+  expect(scrub.scrubText('a bean-row-000 b bean-row-299 c bean-row-300')).toBe(
+    'a [secret removed] b [secret removed] c bean-row-300',
+  );
+});
+
 test('it leaves text alone before any value is added', () => {
   const scrub = createSecretScrub();
 

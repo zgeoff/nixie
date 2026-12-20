@@ -1,7 +1,13 @@
 import type { CardPart } from '../types.ts';
 
+// A pattern that finds more than the bare value only where it holds a % or a +, as a URL-encoded
+// value does. The bare value is a form of its own, so a scrub skips this in a text with neither.
+export interface EncodedForm {
+  readonly encoded: RegExp;
+}
+
 // A form a scrub finds: a literal text, or a pattern over the bytes read as latin1.
-export type ValueForm = string | RegExp;
+export type ValueForm = string | RegExp | EncodedForm;
 
 // The forms a value takes in a header, a body, a page or an error: as written, URL-encoded, escaped
 // for HTML and JSON, and as base64 at each of its 3 alignments. A card's number also takes the gaps
@@ -30,7 +36,12 @@ export function buildValueForms(value: string, cardPart?: CardPart): readonly Va
     (form) => form !== value,
   );
 
-  return [value, ...escaped, buildPercentPattern(value), ...buildBase64Patterns(value)];
+  return [
+    value,
+    ...escaped,
+    { encoded: buildPercentPattern(value) },
+    ...buildBase64Patterns(value),
+  ];
 }
 
 // Each digit plain or percent-encoded, with no digit of either kind on either side.
@@ -75,29 +86,33 @@ function buildBase64Patterns(value: string): readonly RegExp[] {
   });
 }
 
-const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const urlSafeAlphabet = `${base64Alphabet.slice(0, 62)}-_`;
 
 function buildBase64Class(bits: string, start: number, index: number): string {
+  // the 6 bits of this character that the value sets, and what it sets them to
+  let knownMask = 0;
+  let knownBits = 0;
+
+  for (let position = 0; position < 6; position += 1) {
+    const bit = bits[index * 6 + position - start];
+
+    if (bit !== undefined) {
+      knownMask |= 1 << (5 - position);
+      knownBits |= (bit === '1' ? 1 : 0) << (5 - position);
+    }
+  }
+
   const chars = new Set<string>();
 
   for (let candidate = 0; candidate < 64; candidate += 1) {
-    const isMatch = [0, 1, 2, 3, 4, 5].every((position) => {
-      const bit = String((candidate >> (5 - position)) & 1);
-      const bitIndex = index * 6 + position;
-
-      return (
-        bitIndex < start || bits[bitIndex - start] === undefined || bits[bitIndex - start] === bit
-      );
-    });
-
-    if (isMatch) {
+    if ((candidate & knownMask) === knownBits) {
       chars.add(base64Alphabet[candidate] ?? '');
       chars.add(urlSafeAlphabet[candidate] ?? '');
     }
   }
 
-  return `[${[...chars].map((char) => (char === '-' ? String.raw`\-` : char)).join('')}]`;
+  return `[${[...chars].map((char) => (/[-/\\\]^]/u.test(char) ? `\\${char}` : char)).join('')}]`;
 }
 
 function escapeHTML(text: string): string {

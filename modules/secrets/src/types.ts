@@ -59,4 +59,7 @@ export interface SecretScrub {
   // knowing, such as a value on a page that the tab has left.
   readonly hold: (value: string, cardPart?: CardPart) => () => void;
   readonly scrubText: (text: string) => string;
+
+  // Compiles the patterns of every value added so far, which a first scrub would do otherwise.
+  readonly prepare: () => void;
 }

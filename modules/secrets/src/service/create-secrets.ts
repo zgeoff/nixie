@@ -443,11 +443,17 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         scrub,
       });
 
-      const known = context.read(async (tx) => {
-        await stored.readIntoScrub(tx);
+      const readKnown = async () => {
+        await context.read(async (tx) => {
+          await stored.readIntoScrub(tx);
 
-        await readSignIns(tx.wired);
-      });
+          await readSignIns(tx.wired);
+        });
+
+        scrub.prepare();
+      };
+
+      const known = readKnown();
 
       state.running = { door, context };
 

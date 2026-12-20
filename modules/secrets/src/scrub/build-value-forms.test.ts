@@ -61,6 +61,17 @@ test.each([0, 1, 2])(
   },
 );
 
+test.each(['base64', 'base64url'] as const)(
+  'it scrubs a value whose %s holds the last 2 characters of its alphabet',
+  (encoding) => {
+    const text = Buffer.from('garden>>>???>>>').toString(encoding);
+
+    expect(scrubText(`a ${text} b`, buildValueForms('garden>>>???>>>'))).toBe(
+      'a [secret removed] b',
+    );
+  },
+);
+
 test('it scrubs the value in URL-safe base64 text', () => {
   const ctx = setupTest();
   const text = Buffer.from(`user:${ctx.value}`).toString('base64url');
