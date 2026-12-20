@@ -12,6 +12,7 @@
     "3a",
     "3b",
     "3c",
+    "3d",
     "5a",
     "5b",
     "5c",
@@ -670,6 +671,13 @@
         {
           "side": "v2",
           "thread": "conversation",
+          "part": "the tool notebook_versions",
+          "digest": "cf731720b899",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
           "part": "the tool notebook_list",
           "digest": "4ff6bf96bfb2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
@@ -1189,7 +1197,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1a801284c8c2",
+          "digest": "162fa1a48a4e",
           "steps": [6]
         },
         {
@@ -1310,6 +1318,13 @@
           "thread": "task",
           "part": "the tool notebook_read",
           "digest": "072c505b936c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_versions",
+          "digest": "cf731720b899",
           "steps": [6]
         },
         {

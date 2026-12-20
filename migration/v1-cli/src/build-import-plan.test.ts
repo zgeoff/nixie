@@ -10,6 +10,7 @@ import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
+import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
@@ -1236,6 +1237,18 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
     .map(([name]) => name);
 
   expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
+});
+
+test("it grants a task v1's note history tool as notebook_versions, so a v1 schedule that lists it imports", () => {
+  const renames = collectToolRenames(
+    V1_TOOL_NAMES,
+    buildNixieFeatures(LISTED_ACTORS).assistant.taskTools,
+  );
+
+  expect({
+    v1Name: renames['notebook.read_history'],
+    sdkName: renames['notebook_read_history'],
+  }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
