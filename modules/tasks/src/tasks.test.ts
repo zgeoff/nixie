@@ -747,7 +747,7 @@ test('it keeps the time of a job scheduled again at a new time, and says to unsc
       nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
       isRepeat: true,
       sentence:
-        'It is already scheduled for 2026-03-01T22:00:00.000Z. Unschedule it first to change the time.',
+        'It is already scheduled as this result shows. Unschedule it first to change the time.',
     },
   });
 });
@@ -805,7 +805,7 @@ test('it names the tools and limits that a job scheduled again would change', as
       nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
       isRepeat: true,
       sentence:
-        'It is already scheduled for 2026-03-01T22:00:00.000Z. Unschedule it first to change the tools and the limits.',
+        'It is already scheduled as this result shows. Unschedule it first to change the tools and the limits.',
     },
   });
 });

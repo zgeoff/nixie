@@ -32,9 +32,9 @@ export function pickRepeatSentence(job: ScheduledJob, asked: AskedJob): string |
     return null;
   }
 
-  const when = job.nextFireAtMs === null ? '' : ` for ${new Date(job.nextFireAtMs).toISOString()}`;
-
-  return `It is already scheduled${when}. Unschedule it first to change ${joinChanges(changes)}.`;
+  // The time stays out of the sentence: the result's own time field reaches the model in the user's
+  // zone, in a form it can pass back.
+  return `It is already scheduled as this result shows. Unschedule it first to change ${joinChanges(changes)}.`;
 }
 
 type Change = 'time' | 'schedule' | 'tools' | 'limits';

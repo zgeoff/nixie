@@ -67,9 +67,7 @@ test('it tells a call at a new time that the job keeps its time', () => {
         limits: { turns: null, dollars: null },
       },
     ),
-  ).toBe(
-    'It is already scheduled for 2026-12-21T09:00:00.000Z. Unschedule it first to change the time.',
-  );
+  ).toBe('It is already scheduled as this result shows. Unschedule it first to change the time.');
 });
 
 test.each([
@@ -83,7 +81,7 @@ test.each([
       limits: { turns: null, dollars: null },
     },
     sentence:
-      'It is already scheduled for 2026-12-21T09:00:00.000Z. Unschedule it first to change the schedule.',
+      'It is already scheduled as this result shows. Unschedule it first to change the schedule.',
   },
   {
     differs: 'the tools',
@@ -93,7 +91,7 @@ test.each([
       limits: { turns: null, dollars: null },
     },
     sentence:
-      'It is already scheduled for 2026-12-21T09:00:00.000Z. Unschedule it first to change the tools.',
+      'It is already scheduled as this result shows. Unschedule it first to change the tools.',
   },
   {
     differs: 'the time, the tools and the limits',
@@ -103,7 +101,7 @@ test.each([
       limits: { turns: null, dollars: 2 },
     },
     sentence:
-      'It is already scheduled for 2026-12-21T09:00:00.000Z. Unschedule it first to change the time, the tools and the limits.',
+      'It is already scheduled as this result shows. Unschedule it first to change the time, the tools and the limits.',
   },
 ] as const)('it names $differs that a call would change', (row) => {
   expect(
