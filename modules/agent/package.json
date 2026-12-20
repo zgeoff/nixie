@@ -2,15 +2,22 @@
   "name": "@heynixie/agent",
   "version": "0.0.0",
   "private": true,
-  "description": "the agent layer: the thread, context, delivery, model tool and harness contracts that features implement and the model loop consumes",
+  "description": "the agent: the model loop that runs each thread, and the thread, context, delivery, model tool and harness contracts that features implement",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/loop/import/index.ts",
+    "./test-utils": "./src/loop/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/kernel": "workspace:*"
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   }
 }

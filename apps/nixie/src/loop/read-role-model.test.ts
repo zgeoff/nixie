@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import invariant from 'tiny-invariant';
 import { buildNixieModels } from '../start/build-nixie-models.ts';

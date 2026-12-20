@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { toThreadRef } from '@heynixie/agent';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';

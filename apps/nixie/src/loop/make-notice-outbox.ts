@@ -1,4 +1,4 @@
-import { findThreadInbox } from '@heynixie/agent';
+import { findThreadInbox, formatMessageTime } from '@heynixie/agent';
 import type { ResolveNoticeThread, ThreadInbox } from '@heynixie/agent';
 import { field } from '@heynixie/kernel';
 import type {
@@ -10,7 +10,6 @@ import type {
   UntypedCapability,
   WiredTx,
 } from '@heynixie/kernel';
-import { formatMessageTime } from '@heynixie/model-loop';
 import { z } from 'zod';
 import { resolveToolOutcome } from '../tools/resolve-tool-outcome.ts';
 import type { ToolSurfaceOptions } from '../tools/types.ts';

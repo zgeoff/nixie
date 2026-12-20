@@ -1,6 +1,6 @@
+import type { LoopUpdate } from '@heynixie/agent';
 import type { WirePreview } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { LoopUpdate } from '@heynixie/model-loop';
 import { match } from 'ts-pattern';
 
 // The web client follows the conversation's turns, so an update of another thread, such as a

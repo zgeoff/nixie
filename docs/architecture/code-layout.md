@@ -29,7 +29,7 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 
 | Package                     | Tag          | Holds                                                                                                                                            | Subpaths beside `.`            |
 | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `modules/agent`             | core         | the agent layer: the thread, context, delivery, model tool and harness contracts that features implement and the model loop consumes             |                                |
+| `modules/agent`             | core         | the agent: the model loop that runs each thread, and the thread, context, delivery, model tool and harness contracts that features implement     | `./import`, `./test-utils`     |
 | `modules/events`            | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                            | `./import`, `./test-utils`     |
 | `modules/kernel`            | core         | runs operations under the owner's policy: actions, keyed repeats, questions, sends and the feature kit                                           | `./test-utils`                 |
 | `modules/sandboxes`         | core         | the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds                             |                                |
@@ -44,7 +44,6 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/devices`           | feature      | enrolled devices and their sessions                                                                                                              |                                |
 | `modules/instructions`      | feature      | the owner's persona and prompt overrides, and the prompts built from them                                                                        | `./import`                     |
 | `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                                                   |                                |
-| `modules/model-loop`        | feature      | the loop that runs the model on each thread, with its transcript, compaction and wakes                                                           | `./import`, `./test-utils`     |
 | `modules/models`            | feature      | model profiles, the profile each role runs on, and their prices                                                                                  |                                |
 | `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                                         | `./import`                     |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                                       |                                |

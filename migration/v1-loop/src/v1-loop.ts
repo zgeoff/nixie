@@ -1,7 +1,7 @@
+import { LOOP_THREAD_TYPE } from '@heynixie/agent/import';
 import { CONVERSATION_THREAD_ID, POSTED_KIND, RECEIVED_KIND } from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { LOOP_THREAD_TYPE } from '@heynixie/model-loop/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
   FeatureImporter,

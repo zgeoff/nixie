@@ -11,9 +11,9 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/agent": "workspace:*",
     "@heynixie/code": "workspace:*",
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/model-loop": "workspace:*",
     "@heynixie/nixie": "workspace:*",
     "@heynixie/v1-definitions": "workspace:*",
     "@zgeoff/testing": "catalog:",

@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { startAssistantTestHost } from '@heynixie/nixie/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';

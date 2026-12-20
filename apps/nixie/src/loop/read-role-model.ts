@@ -1,6 +1,5 @@
-import type { ModelProvider } from '@heynixie/agent';
+import type { LoopModel, ModelProvider } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
-import type { LoopModel } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { RoleProfile } from '@heynixie/models';
 
