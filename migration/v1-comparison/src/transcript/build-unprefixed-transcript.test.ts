@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Transcript } from '../types.ts';
 import { buildUnprefixedTranscript } from './build-unprefixed-transcript.ts';
 
-test('#buildUnprefixedTranscript drops the prefix from tools, calls and results', () => {
+test('it drops the prefix from tools, calls and results', () => {
   const transcript: Transcript = {
     steps: [{ name: 'a watering', firstRequest: 0 }],
     requests: [
