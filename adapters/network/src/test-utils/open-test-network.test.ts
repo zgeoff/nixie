@@ -68,9 +68,11 @@ test('#connect reaches a wss site under its name, after one lookup', async () =>
 
   const first = await socket.messages[Symbol.asyncIterator]().next();
 
+  const heard: unknown = first.value;
+
   socket.close();
 
-  expect({ first: first.value, lookups: ctx.lookups, hosts: ctx.hosts }).toStrictEqual({
+  expect({ first: heard, lookups: ctx.lookups, hosts: ctx.hosts }).toStrictEqual({
     first: 'heard one',
     lookups: ['shed.test'],
     hosts: [`shed.test:${String(ctx.port)}`],
@@ -82,8 +84,7 @@ test('#fetch fails an https site whose certificate names another host', async ()
 
   const sent = ctx.network.fetch(`https://other.test:${String(ctx.port)}/`);
 
-  await expect(sent).rejects.toThrow("does not match certificate's altnames");
-
+  expect(sent).rejects.toThrow("does not match certificate's altnames");
   expect(ctx.hosts).toStrictEqual([]);
 });
 
@@ -95,7 +96,6 @@ test('#connect fails a wss site whose certificate names another host', async () 
     signal: new AbortController().signal,
   });
 
-  await expect(opening).rejects.toThrow("does not match certificate's altnames");
-
+  expect(opening).rejects.toThrow("does not match certificate's altnames");
   expect(ctx.hosts).toStrictEqual([]);
 });
