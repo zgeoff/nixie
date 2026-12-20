@@ -96,7 +96,6 @@ test('it keeps an exception only when its file sits in a core package', () => {
     'modules/kernel/src/questions/question-schemas.ts',
     'modules/kernel/src/types.ts',
     'modules/kernel/src',
-    'modules/kernel/src/host/collect-features.ts',
   ]);
 });
 

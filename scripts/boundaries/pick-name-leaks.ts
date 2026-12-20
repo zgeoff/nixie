@@ -57,11 +57,6 @@ const exceptions = [
     reason: 'the kernel holds the search declarations until 4a makes search a service',
   },
   {
-    where: 'modules/kernel/src/host/collect-features.ts',
-    names: ['agent'],
-    reason: 'the agent is a reserved feature name until 3c makes it a service',
-  },
-  {
     where: 'modules/agent/src',
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",
