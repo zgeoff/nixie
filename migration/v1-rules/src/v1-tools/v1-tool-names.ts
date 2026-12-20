@@ -26,6 +26,8 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
   'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
   'file.send': { kind: 'renamed', operation: 'code.send-file' },
+  'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
+  'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task with tasks.list and its schedule with tasks.jobs, so name those',
