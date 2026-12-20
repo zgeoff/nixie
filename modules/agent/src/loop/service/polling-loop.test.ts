@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import type { PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
 import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -70,10 +71,20 @@ async function setupTest() {
     }),
   });
 
+  // The cause of each stall the context source opened, as the policy was asked.
+  const causes: (readonly SubjectRef[])[] = [];
+
   const host = await startTestHost({
     features: [chat.feature, buildMarket()],
     services: [loop],
     workers: 'running',
+    policy: (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
+      if (input.operation === 'market.open' && input.check.kind === 'new') {
+        causes.push(input.cause);
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
   });
 
   onTestFinished(() => host.host.stop());
@@ -86,6 +97,7 @@ async function setupTest() {
   return {
     requests: scripted.requests,
     actions,
+    causes,
     builtAtMs,
     script: scripted.push,
     nowMs: () => host.clock.now(),
@@ -144,7 +156,7 @@ test('it builds the fixed thread on its first round, once the host has started',
   expect(ctx.builtAtMs).toStrictEqual([ctx.nowMs()]);
 });
 
-test("it keeps an action the thread caused when it forgets the thread's transcript", async () => {
+test("it keeps an action whose cause names the thread when it forgets the thread's transcript", async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello Robin.' });
@@ -165,7 +177,12 @@ test("it keeps an action the thread caused when it forgets the thread's transcri
   const payloads = await ctx.readActionPayloads(actionID);
 
   expect({
+    causes: [...new Set(ctx.causes.map((cause) => JSON.stringify(cause)))],
     isErased: records.length > 0 && records.every((record) => record.erased),
     action: payloads.started.kind,
-  }).toStrictEqual({ isErased: true, action: 'present' });
+  }).toStrictEqual({
+    causes: [JSON.stringify([{ type: 'agent.thread', id: 'chat' }])],
+    isErased: true,
+    action: 'present',
+  });
 });
