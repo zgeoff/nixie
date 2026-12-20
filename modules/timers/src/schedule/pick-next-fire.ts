@@ -15,7 +15,7 @@ import type { Hours, NextFire, NormalizedSchedule, Repeat, Trigger } from './typ
 // The first slot of the trigger strictly after the watermark, or null when none is left. Pure, over
 // the runtime's zone data. The zone is an IANA zone: the caller has resolved owner.
 export function pickNextFire(
-  jobID: string,
+  key: string,
   trigger: Trigger,
   afterMs: number,
   zone: string,
@@ -23,14 +23,14 @@ export function pickNextFire(
   if ('at' in trigger) {
     const scheduledFor = Date.parse(trigger.at);
 
-    return { scheduledFor, dedupeKey: buildInstantKey(jobID, scheduledFor) };
+    return { scheduledFor, dedupeKey: buildInstantKey(key, scheduledFor) };
   }
 
-  return pickScheduleFire(jobID, toNormalizedSchedule(trigger.schedule), afterMs, zone);
+  return pickScheduleFire(key, toNormalizedSchedule(trigger.schedule), afterMs, zone);
 }
 
 export function pickScheduleFire(
-  jobID: string,
+  key: string,
   schedule: NormalizedSchedule,
   afterMs: number,
   zone: string,
@@ -38,8 +38,8 @@ export function pickScheduleFire(
   const frequency = schedule.repeat.frequency;
 
   return frequency === 'minutely' || frequency === 'hourly'
-    ? pickElapsedFire(jobID, schedule, afterMs, zone)
-    : pickCalendarFire(jobID, schedule, afterMs, zone);
+    ? pickElapsedFire(key, schedule, afterMs, zone)
+    : pickCalendarFire(key, schedule, afterMs, zone);
 }
 
 const MINUTE_MS = 60_000;
@@ -51,7 +51,7 @@ const MAX_SEARCH_STEPS = 10_000;
 
 // A fire of a calendar frequency: a local date and time, which the zone maps onto its clock.
 function pickCalendarFire(
-  jobID: string,
+  key: string,
   schedule: NormalizedSchedule,
   afterMs: number,
   zone: string,
@@ -84,7 +84,7 @@ function pickCalendarFire(
       if (scheduledFor > afterMs) {
         return {
           scheduledFor,
-          dedupeKey: buildSlotKey(jobID, date, formatClock(minute)),
+          dedupeKey: buildSlotKey(key, date, formatClock(minute)),
         };
       }
     }
@@ -102,7 +102,7 @@ function formatClock(minute: number): string {
 // A fire of a minute or hour frequency: an instant, counted in elapsed time, so a change of the
 // clock never moves it.
 function pickElapsedFire(
-  jobID: string,
+  key: string,
   schedule: NormalizedSchedule,
   afterMs: number,
   zone: string,
@@ -117,7 +117,7 @@ function pickElapsedFire(
       if (isWithinHours(schedule.hours, parts.hour * 60 + parts.minute)) {
         return {
           scheduledFor: candidate,
-          dedupeKey: buildInstantKey(jobID, candidate),
+          dedupeKey: buildInstantKey(key, candidate),
         };
       }
 

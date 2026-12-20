@@ -46,7 +46,9 @@ export async function runJobDue(
   const next = readZonedNext(row, ports.readZone());
 
   const step = pickDueFire({
-    ...next,
+    key: next.jobID,
+    trigger: next.trigger,
+    zone: next.zone,
     afterMs: row.after_ms,
     nowMs: tx.nowMs,
     lastMessageAtMs: await readLastMessageAtMs(tx, ports, next.trigger),

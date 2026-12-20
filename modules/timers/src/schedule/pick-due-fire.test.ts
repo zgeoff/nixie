@@ -6,7 +6,7 @@ function setupTest() {
   return {
     pick: (trigger: unknown, after: string, now: string, lastMessageAt: string | null = null) =>
       pickDueFire({
-        jobID: 'water-the-tomatoes',
+        key: 'water-the-tomatoes',
         trigger: buildTrigger(trigger),
         afterMs: Date.parse(after),
         zone: 'UTC',
@@ -223,7 +223,7 @@ test('it counts every missed slot of a day of downtime and keeps the newest 20',
 
 test('it walks the local slots across a daylight-saving change once each', () => {
   const due = pickDueFire({
-    jobID: 'water-the-tomatoes',
+    key: 'water-the-tomatoes',
     trigger: buildTrigger({
       schedule: { repeat: { frequency: 'daily', at: ['08:00'] }, zone: 'Australia/Sydney' },
     }),
@@ -395,7 +395,7 @@ test.each([
   const [, hours, at, now, expected] = row;
 
   const due = pickDueFire({
-    jobID: 'water-the-tomatoes',
+    key: 'water-the-tomatoes',
     trigger: buildTrigger({
       schedule: {
         repeat: { frequency: 'daily', at: [at] },

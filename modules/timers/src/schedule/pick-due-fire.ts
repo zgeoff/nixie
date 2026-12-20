@@ -9,7 +9,7 @@ import { toNormalizedSchedule } from './to-normalized-schedule.ts';
 import type { Hours, NextFire, NormalizedSchedule, Trigger } from './types.ts';
 
 export interface DueFireFacts {
-  readonly jobID: string;
+  readonly key: string;
   readonly trigger: Trigger;
 
   // the newest slot the job has fired or skipped, or the time it was scheduled
@@ -55,7 +55,7 @@ export function pickDueFire(facts: DueFireFacts): DueFire {
 
 // A one-shot fires however late it is, and never skips.
 function pickOneShotFire(facts: DueFireFacts): DueFire {
-  const slot = pickNextFire(facts.jobID, facts.trigger, facts.afterMs, facts.zone);
+  const slot = pickNextFire(facts.key, facts.trigger, facts.afterMs, facts.zone);
 
   if (slot === null || slot.scheduledFor > facts.nowMs) {
     return { kind: 'none' };
@@ -74,7 +74,7 @@ function walkDueSlots(facts: DueFireFacts, schedule: NormalizedSchedule): DueSlo
   const missed: number[] = [];
 
   for (;;) {
-    const slot = pickScheduleFire(facts.jobID, schedule, afterMs, facts.zone);
+    const slot = pickScheduleFire(facts.key, schedule, afterMs, facts.zone);
 
     if (slot === null || slot.scheduledFor > facts.nowMs) {
       break;

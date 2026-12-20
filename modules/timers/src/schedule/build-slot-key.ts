@@ -3,6 +3,6 @@ import { formatLocalDate } from './format-local-date.ts';
 
 // The key of a fire of a calendar frequency: the local date and time of the slot, so a change of
 // zone between fires never fires one local date twice.
-export function buildSlotKey(jobID: string, date: LocalDate, clockTime: string): string {
-  return `${jobID}|${formatLocalDate(date)}T${clockTime}`;
+export function buildSlotKey(key: string, date: LocalDate, clockTime: string): string {
+  return `${key}|${formatLocalDate(date)}T${clockTime}`;
 }

@@ -39,7 +39,7 @@ export function pickMissedRuns(facts: MissedRunsFacts): MissedRuns {
   }
 
   const due = pickDueFire({
-    jobID: facts.jobID,
+    key: facts.jobID,
     trigger: checked.trigger,
     afterMs: facts.afterMs,
     zone: resolveZone(checked.trigger, facts.ownerZone),

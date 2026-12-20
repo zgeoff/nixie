@@ -36,7 +36,7 @@ export async function runRepeatDue(
   const zone = content.schedule.zone === 'owner' ? await readZone(tx.wired) : content.schedule.zone;
 
   const step = pickDueFire({
-    jobID: repeat.key,
+    key: repeat.key,
     trigger: { schedule: content.schedule },
     afterMs: repeat.after_ms,
     zone,
