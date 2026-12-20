@@ -96,7 +96,7 @@ async function setupTest() {
 
   const contacted: string[] = [];
   const web = buildTestFetch({ moves, contacted });
-  const ruling = createRules();
+  const ruling = createRules({ maxMandateHours: 24 });
 
   // the hosts the test keeper lists as @known
   const knownHosts = new Set<string>();
@@ -917,7 +917,7 @@ test('it lets the offered rule allow the same action and ask about another', asy
 });
 
 test('it offers rules only through questions, with no operation that builds one', () => {
-  const operations = Object.keys(createRules().feature.operations);
+  const operations = Object.keys(createRules({ maxMandateHours: 24 }).feature.operations);
 
   expect(operations).not.toContain('rules.propose-always');
 });

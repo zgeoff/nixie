@@ -5,9 +5,6 @@ import { mandateRuleSchema } from '../schema/rule-body-schema.ts';
 export const PROPOSE_MANDATE_OPERATION = 'rules.propose-mandate';
 export const MANDATE_RULE_WRITTEN_KIND = 'rules.mandate-rule-written';
 
-// v1's default for the longest mandate, which a distribution may change.
-export const DEFAULT_MAX_MANDATE_HOURS = 24;
-
 // How many mandates the list shows, and how many proposals it reads to find them, since other
 // callers' proposals and those that never reached a card share the operation.
 export const MANDATE_LIST_LIMIT = 50;

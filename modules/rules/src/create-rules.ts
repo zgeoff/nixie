@@ -11,7 +11,6 @@ import { LAPSE_EVERY_MS, RULE_LAPSED_KIND } from './constants.ts';
 import { collectDraftRules } from './draft/collect-draft-rules.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
 import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
-import { DEFAULT_MAX_MANDATE_HOURS } from './mandate/constants.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
@@ -62,11 +61,11 @@ const OWN_ACTION_ISSUE =
 
 export interface RulesOptions {
   // the longest a mandate may last
-  readonly maxMandateHours?: number;
+  readonly maxMandateHours: number;
 }
 
-export function createRules(options: RulesOptions = {}) {
-  const maxMandateHours = options.maxMandateHours ?? DEFAULT_MAX_MANDATE_HOURS;
+export function createRules(options: RulesOptions) {
+  const maxMandateHours = options.maxMandateHours;
 
   const items = versioned<RulesTables>()({
     owner: 'rules',
