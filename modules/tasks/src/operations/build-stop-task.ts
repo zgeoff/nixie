@@ -3,7 +3,6 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_TASKS, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { taskIDInput } from '../inputs/task-id-input.ts';
-import type { QueuedSlotPorts } from '../jobs/write-queued-slot.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import { writeRunEnd } from '../thread/write-run-end.ts';
 import type { TasksScope } from '../types.ts';
@@ -21,9 +20,7 @@ const notFound = z.object({ kind: z.literal('not-found') });
 
 // Stopping the run's cause withdraws its waiting calls and revokes its capability. A job's task
 // stops only its run, and rests until the job's next one.
-export function buildStopTask(
-  ports: QueuedSlotPorts,
-): Operation<
+export function buildStopTask(): Operation<
   TasksScope,
   z.infer<typeof taskIDInput>,
   z.infer<typeof stopTaskOutput>,
@@ -57,7 +54,7 @@ export function buildStopTask(
         await tx.stopCause({ type: RUN_SUBJECT_TYPE, id: row.run_id });
       }
 
-      await writeRunEnd(tx, ports, { taskID: row.task_id, jobID: row.job_id, state: 'stopped' });
+      await writeRunEnd(tx, { taskID: row.task_id, jobID: row.job_id, state: 'stopped' });
 
       return done({ kind: 'stopped' } as const);
     },

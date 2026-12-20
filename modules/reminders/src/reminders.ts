@@ -1,4 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
+import { timers } from '@heynixie/timers';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { runReceiver } from './delivery/run-receiver.ts';
 import { writeDueReminder } from './delivery/write-due-reminder.ts';
 import { buildCancelReminder } from './operations/build-cancel-reminder.ts';
@@ -8,9 +11,9 @@ import { buildRescheduleReminder } from './operations/build-reschedule-reminder.
 import { buildSetReminder } from './operations/build-set-reminder.ts';
 import { REMINDER_MIGRATIONS } from './schema/reminder-migrations.ts';
 import { reminderProjection } from './state/reminder-projection.ts';
-import type { DueHandler, ReminderOptions, RemindersTables } from './types.ts';
+import type { ReminderOptions, RemindersScope, RemindersTables } from './types.ts';
 
-// One-time reminders. timers arms and cancels each occurrence's timer; deliver hands a due
+// One-time reminders. Each occurrence sets a time on the timers service; deliver hands a due
 // occurrence to the receiver, in the timer's transaction. Each call builds its own kit, so every
 // host installs a fresh reminders feature.
 export function reminders(options: ReminderOptions) {
@@ -18,27 +21,29 @@ export function reminders(options: ReminderOptions) {
     name: 'reminders',
     subjects: { reminder: { shortIDPrefix: 'rem' } },
     migrations: REMINDER_MIGRATIONS,
+    uses: { due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }) },
   });
+
+  const receive = kit.port(runReceiver);
+
+  const ring = (tx: WriteTx<RemindersScope>, due: DueTime): Promise<DueResult> =>
+    writeDueReminder(tx, due, {
+      deliver: (wired, item) => receive(wired, options.deliver, item),
+      zone: options.readZone(),
+    });
+
+  const due = kit.uses.due;
 
   const feature = kit.feature({
     operations: {
-      'reminders.set': kit.operation(buildSetReminder(options.timers)),
+      'reminders.set': kit.operation(buildSetReminder(due)),
       'reminders.list': kit.operation(buildListReminders(options.seesAll)),
-      'reminders.reschedule': kit.operation(
-        buildRescheduleReminder(options.timers, options.seesAll),
-      ),
-      'reminders.cancel': kit.operation(buildCancelReminder(options.timers, options.seesAll)),
+      'reminders.reschedule': kit.operation(buildRescheduleReminder(due, options.seesAll)),
+      'reminders.cancel': kit.operation(buildCancelReminder(due, options.seesAll)),
       'reminders.forget': kit.operation(buildForgetReminder(options.seesAll)),
     },
     projections: [kit.projection(reminderProjection)],
   });
 
-  // The distribution passes it to scheduling as the handler for topic 'reminders'.
-  const receive = kit.port(runReceiver);
-
-  const onDue: DueHandler = kit.port((tx, due) =>
-    writeDueReminder(tx, due, (wired, item) => receive(wired, options.deliver, item)),
-  );
-
-  return { feature, onDue };
+  return { feature };
 }

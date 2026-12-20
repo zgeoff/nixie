@@ -15,9 +15,9 @@
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/settings": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "rrule-temporal": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

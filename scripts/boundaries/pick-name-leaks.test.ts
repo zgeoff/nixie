@@ -53,7 +53,7 @@ test('it checks the src folder of each core package for each feature name and se
     plainWords: ['code', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
-    owned: { agent: [], sandboxes: [], search: [], secrets: [] },
+    owned: { agent: [], sandboxes: [], search: [], secrets: [], timers: [] },
   });
 });
 
@@ -69,7 +69,13 @@ test('it lets a core package that holds a service name that service', () => {
         exportKeys: ['.'],
       },
     ]).owned,
-  ).toStrictEqual({ agent: [], sandboxes: [], search: ['modules/search/src'], secrets: [] });
+  ).toStrictEqual({
+    agent: [],
+    sandboxes: [],
+    search: ['modules/search/src'],
+    secrets: [],
+    timers: [],
+  });
 });
 
 test('it keeps an exception only when its file sits in a core package', () => {
@@ -102,7 +108,7 @@ test.each<{ source: string; leaks: string[] }>([
   { source: 'export const timeMs = 1;', leaks: [] },
   { source: 'export const codeRunner = 1;', leaks: ['code'] },
   { source: 'export const memoryItems = 1;', leaks: ['memory'] },
-  { source: 'export const timeZone = 1;', leaks: ['time'] },
+  { source: 'export const timeZone = 1;', leaks: [] },
   { source: "export const kind = 'time';", leaks: ['time'] },
   { source: 'export const url = new URL("https://example.test").searchParams;', leaks: [] },
   { source: 'export const secret = 1;', leaks: [] },

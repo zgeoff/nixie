@@ -1,14 +1,13 @@
 import type { Deliver } from '@heynixie/agent';
 import type { JsonObject, WriteTx } from '@heynixie/kernel';
+import { pickDueFire, pickNextFire } from '@heynixie/timers';
+import type { DueFire, DueResult, DueSlots, DueTime, SkipReason } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
-import { pickDueFire } from '../schedule/pick-due-fire.ts';
-import type { DueFire, DueSlots, SkipReason } from '../schedule/pick-due-fire.ts';
-import { pickNextFire } from '../schedule/pick-next-fire.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
-import type { ArmedTimer, Due, DueResult, JobRow, TasksScope, Timers } from '../types.ts';
+import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
 import { readJobRunLimits } from './read-job-run-limits.ts';
 import type { RunLimitPorts } from './read-job-run-limits.ts';
 import { readLastMessageAtMs } from './read-last-message-at-ms.ts';
@@ -29,12 +28,12 @@ export interface JobDuePorts extends RunLimitPorts, QuietPorts {
 
 const DONE: DueResult = { kind: 'done' };
 
-// Runs in scheduling's transaction for the timer, so the run it opens, its record and the next
-// timer commit with the timer's own fired mark, or none of them do.
+// Runs in the timer's own transaction, so the run it opens, its record and the next timer commit
+// with the timer's own fired mark, or none of them do.
 export async function runJobDue(
   ports: JobDuePorts,
   tx: WriteTx<TasksScope>,
-  due: Due,
+  due: DueTime,
 ): Promise<DueResult> {
   const jobID = due.payload['jobID'];
   const row = typeof jobID === 'string' ? await readJobRow(tx, jobID) : null;
@@ -59,7 +58,7 @@ export async function runJobDue(
 interface DueStep {
   readonly row: JobRow;
   readonly next: Omit<ZonedNextTimer, 'afterMs'>;
-  readonly due: Due;
+  readonly due: DueTime;
   readonly step: DueFire;
 }
 
@@ -82,7 +81,6 @@ function writeStep(
       await writeSlotWait(tx, ports.timers, row, {
         slot: wait.slot,
         retryAtMs: wait.retryAtMs,
-        isQueued: false,
       });
 
       return DONE;
@@ -123,7 +121,6 @@ async function writeLostWait(
       : await writeSlotWait(tx, timers, row, {
           slot,
           retryAtMs: slot.scheduledFor,
-          isQueued: false,
         });
 
   await appendJobEvent(tx, row, {
@@ -155,7 +152,7 @@ async function writeLostRearm(
 
 type JobEventDraft =
   | {
-      readonly kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.queued';
+      readonly kind: 'tasks.fired' | 'tasks.skipped';
       readonly clear: JsonObject;
     }
   | { readonly kind: 'tasks.unscheduled' };
@@ -173,7 +170,7 @@ async function appendJobEvent(
 }
 
 // The slot a wait timer waits for, which its payload carries.
-function readWaitSlotMs(due: Due): number {
+function readWaitSlotMs(due: DueTime): number {
   const slotMs = due.payload['slotMs'];
 
   invariant(typeof slotMs === 'number', `wait timer ${due.key} names no slot`);
@@ -181,10 +178,13 @@ function readWaitSlotMs(due: Due): number {
   return slotMs;
 }
 
+// Why a slot ran nothing: its schedule ruled it out, or the job's task couldn't take it.
+type JobSkipReason = SkipReason | 'still-running' | 'task-held';
+
 async function writeSkip(
   tx: WriteTx<TasksScope>,
   timers: Timers,
-  step: SlotStep & { readonly reason: SkipReason },
+  step: SlotStep & { readonly reason: JobSkipReason },
 ): Promise<void> {
   const armed = await writeNextTimer(tx, timers, {
     ...step.next,
@@ -209,9 +209,9 @@ const UNPRICED_RETRY: DueResult = {
   reason: 'the run has a dollar limit and the task model has no prices',
 };
 
-// A job's runs share one task, so a slot that comes due while a run works waits for that run to
-// end, as v1 ran the newest unread fire of a definition's task. An unpriced dollar limit leaves the
-// slot due, so the timer tries again and the run opens metered once prices are set.
+// A job's runs share one task, so a slot that comes due while a run still works is skipped, as v1
+// did, and a busy job builds no backlog. An unpriced dollar limit leaves the slot due, so the timer
+// tries again and the run opens metered once prices are set.
 async function writeFire(
   tx: WriteTx<TasksScope>,
   ports: JobDuePorts,
@@ -226,14 +226,19 @@ async function writeFire(
     return DONE;
   }
 
+  if (task.state !== 'idle') {
+    const reason = task.state === 'limited' ? 'task-held' : 'still-running';
+
+    await writeSkip(tx, ports.timers, { ...step, reason });
+
+    return DONE;
+  }
+
   const limits = await readJobRunLimits(tx, ports, step.row);
 
   // The notice's key is the slot's, so each retry of the slot tells the main thread nothing new.
-  if (task.state === 'idle' && limits.kind === 'unpriced') {
-    await writeUnpricedNotice(tx, ports.deliver, step.row, {
-      slotMs: step.slots.slot.scheduledFor,
-      isSkipped: false,
-    });
+  if (limits.kind === 'unpriced') {
+    await writeUnpricedNotice(tx, ports.deliver, step.row, step.slots.slot.scheduledFor);
 
     return UNPRICED_RETRY;
   }
@@ -248,12 +253,6 @@ async function writeFire(
     missedCount: step.slots.missedCount,
     armed: { ...armed },
   };
-
-  if (task.state !== 'idle' || limits.kind !== 'limits') {
-    await appendJobEvent(tx, step.row, { kind: 'tasks.queued', clear: slot });
-
-    return DONE;
-  }
 
   await appendJobEvent(tx, step.row, {
     kind: 'tasks.fired',

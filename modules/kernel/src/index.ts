@@ -70,6 +70,7 @@ export type {
   Service,
   ServiceAccess,
   ServiceContext,
+  ServiceUse,
   ShortIDs,
   UntypedCapability,
   UseProjection,

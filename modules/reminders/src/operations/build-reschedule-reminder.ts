@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { rescheduleReminderInput } from '../inputs/reschedule-reminder-input.ts';
-import type { ReminderOptions, RemindersScope, Timers } from '../types.ts';
+import type { ReminderOptions, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { isInThePast } from './is-in-the-past.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
@@ -29,7 +29,7 @@ type RescheduleRefusal = z.infer<typeof rescheduleRefusal>;
 // Keeps the occurrence ID: the occurrence was never accepted, so its delivery key is still unused.
 // A waiting or failing reminder goes back to scheduled, which is how the owner recovers one.
 export function buildRescheduleReminder(
-  timers: Timers,
+  timers: ReminderTimers,
   seesAll: ReminderOptions['seesAll'],
 ): Operation<
   RemindersScope,

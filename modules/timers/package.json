@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/timers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the timers service: times that call a feature back when they come due, once or on a schedule",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "rrule-temporal": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*"
+  }
+}

@@ -12,7 +12,6 @@ export type JobEvent = Extract<
       | 'tasks.scheduled'
       | 'tasks.fired'
       | 'tasks.skipped'
-      | 'tasks.queued'
       | 'tasks.waited'
       | 'tasks.rearmed'
       | 'tasks.unscheduled';
@@ -22,8 +21,7 @@ export type JobEvent = Extract<
 type TasksDb = Transaction<TasksTables>;
 
 // Reads only the event and its own tables. A timer event of a job that is no longer scheduled
-// changes nothing, so a late fire never revives a job the owner took off. A queued slot always runs
-// when its run ends, so the fire that opens that run applies to a spent job too.
+// changes nothing, so a late fire never revives a job the owner took off.
 export async function applyJobEvent(
   db: TasksDb,
   event: EventEnvelope,
@@ -52,7 +50,6 @@ export async function applyJobEvent(
           fires: 0,
           skips: 0,
           task_id: clear.taskID,
-          queued_slot_ms: null,
           limit_turns: clear.limits.turns,
           limit_dollars: clear.limits.dollars,
           created_at_ms: event.atMs,
@@ -101,7 +98,6 @@ export async function applyJobEvent(
           armed_key: sql`CASE WHEN state = 'scheduled' THEN ${armed.key} ELSE NULL END`,
           armed_zone: sql`CASE WHEN state = 'scheduled' THEN ${armed.zone ?? null} ELSE NULL END`,
           fires: (eb) => eb('fires', '+', 1),
-          queued_slot_ms: null,
         })
         .where('job_id', '=', jobID)
         .execute();
@@ -152,12 +148,11 @@ export async function applyJobEvent(
     .with({ kind: 'tasks.skipped' }, async (skipped) => {
       const armed = skipped.clear.armed;
 
-      // A queued slot judged again at its run's end, or a slot a zone move lost, leaves the timer as
-      // it was.
-      if (skipped.clear.queued === true || skipped.clear.reason === 'not-a-slot') {
+      // A slot that a zone move lost leaves the timer as it was.
+      if (skipped.clear.reason === 'not-a-slot') {
         await db
           .updateTable('tasks_jobs')
-          .set({ queued_slot_ms: null, skips: (eb) => eb('skips', '+', 1) })
+          .set({ skips: (eb) => eb('skips', '+', 1) })
           .where('job_id', '=', jobID)
           .execute();
 
@@ -178,31 +173,8 @@ export async function applyJobEvent(
         .where('state', '=', 'scheduled')
         .execute();
     })
-    .with({ kind: 'tasks.queued' }, async (queued) => {
-      const armed = queued.clear.armed;
-
-      // A newer slot replaces one that still waits, which counts as skipped.
-      await db
-        .updateTable('tasks_jobs')
-        .set({
-          state: pickArmedState(armed),
-          after_ms: queued.clear.slotMs,
-          next_fire_at_ms: armed.dueAtMs,
-          armed_key: armed.key,
-          armed_zone: armed.zone ?? null,
-          skips: sql`skips + (queued_slot_ms IS NOT NULL)`,
-          queued_slot_ms: queued.clear.slotMs,
-        })
-        .where('job_id', '=', jobID)
-        .where('state', '=', 'scheduled')
-        .execute();
-    })
     .with({ kind: 'tasks.waited' }, async (waited) => {
       const clear = waited.clear;
-
-      // A queued slot that waits is due again, so the job's slots count from just before it.
-      const queued =
-        clear.queued === true ? { after_ms: clear.slotMs - 1, queued_slot_ms: null } : {};
 
       await db
         .updateTable('tasks_jobs')
@@ -211,7 +183,6 @@ export async function applyJobEvent(
           next_fire_at_ms: clear.armed.dueAtMs,
           armed_key: clear.armed.key,
           armed_zone: null,
-          ...queued,
         })
         .where('job_id', '=', jobID)
         .where('state', 'in', ['scheduled', 'spent'])
@@ -240,7 +211,6 @@ export async function applyJobEvent(
           next_fire_at_ms: null,
           armed_key: null,
           armed_zone: null,
-          queued_slot_ms: null,
         })
         .where('job_id', '=', jobID)
         .where('state', '=', 'scheduled')

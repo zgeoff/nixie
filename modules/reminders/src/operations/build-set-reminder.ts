@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { setReminderInput } from '../inputs/set-reminder-input.ts';
-import type { ReminderSetPayload, RemindersScope, Timers } from '../types.ts';
+import type { ReminderSetPayload, ReminderTimers, RemindersScope } from '../types.ts';
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { isInThePast } from './is-in-the-past.ts';
 
@@ -18,7 +18,7 @@ const inThePast = z.object({ kind: z.literal('in-the-past'), nowMs: field.time()
 
 // An approval that lands after the due time is refused as in-the-past, never set in the past.
 export function buildSetReminder(
-  timers: Timers,
+  timers: ReminderTimers,
 ): Operation<
   RemindersScope,
   z.infer<typeof setReminderInput>,

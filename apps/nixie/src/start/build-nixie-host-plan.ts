@@ -6,6 +6,7 @@ import type { WriteUpdate } from '@heynixie/model-loop';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { CarriedJob } from '@heynixie/tasks';
+import { timers } from '@heynixie/timers';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieSearch } from '../search/build-nixie-search.ts';
 import { closeNixieSearch } from '../search/close-nixie-search.ts';
@@ -128,6 +129,7 @@ export function buildNixieHostPlan(
       clock: deps.clock,
       ids: deps.ids,
       features: built.features,
+      services: [timers.create({ readZone: () => Promise.resolve(options.zone) })],
       policy: built.ruling.policy(
         buildNixieConsent(
           () => bound,

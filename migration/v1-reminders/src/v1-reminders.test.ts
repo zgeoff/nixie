@@ -439,8 +439,8 @@ test.each([
   },
   {
     stray: 'a timer under the reminders topic that no imported reminder set',
-    kind: 'scheduling.set',
-    subject: { type: 'scheduling.timer', id: 'reminders/o-99' },
+    kind: 'timers.set',
+    subject: { type: 'timers.timer', id: 'reminders/o-99' },
     payload: { key: 'reminders/o-99', topic: 'reminders', dueAtMs: 0, payload: {} },
   },
 ])('it reports $stray in the staged store', async (row) => {

@@ -5,9 +5,9 @@ import { importEvents } from '@heynixie/events/import';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { reminders } from '@heynixie/reminders';
-import { scheduling } from '@heynixie/scheduling';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { timers } from '@heynixie/timers';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
 
@@ -15,37 +15,44 @@ type TablesOf<Projections> = Projections extends readonly Projection<infer Table
   ? Tables
   : never;
 
-// A real store and event log with the reminders and scheduling tables and projections, behind the
+interface TimerTables {
+  readonly timers_timers: {
+    readonly topic: string;
+    readonly due_at_ms: number;
+    readonly next_try_at_ms: number;
+    readonly state: string;
+  };
+}
+
+// A real store and event log with the reminders and timers tables and projections, behind the
 // staged surface an importer gets. An import folds each event into these projections, and
 // syncProjections replays the log into them again, as a start does after a projection changes.
 export async function createStagedStore() {
-  const timing = scheduling({ handlers: {} });
+  const timerOwner = timers.create().owner;
+
+  invariant(timerOwner !== undefined, 'the timers service owns its tables');
 
   const reminding = reminders({
-    timers: timing.timers,
     deliver: () => Promise.resolve({ kind: 'accepted', receipt: 'unused' }),
+    readZone: () => 'UTC',
     seesAll: () => true,
   });
 
-  const schemas = listOwnerSchemas([reminding.feature, timing.feature]);
+  const schemas = listOwnerSchemas([reminding.feature, timerOwner]);
 
   const store = await createTestStore(schemas);
 
   const remindersSchema = schemas.find((schema) => schema.name === 'reminders');
-  const schedulingSchema = schemas.find((schema) => schema.name === 'scheduling');
+  const timersSchema = schemas.find((schema) => schema.name === 'timers');
 
-  invariant(remindersSchema !== undefined && schedulingSchema !== undefined, 'both owners migrate');
+  invariant(remindersSchema !== undefined && timersSchema !== undefined, 'both owners migrate');
 
   const remindersOwner = buildOwner<TablesOf<typeof reminding.feature.projections>>(
     remindersSchema.name,
     remindersSchema.migrations,
   );
 
-  const schedulingOwner = buildOwner<TablesOf<typeof timing.feature.projections>>(
-    schedulingSchema.name,
-    schedulingSchema.migrations,
-  );
-
+  const timersOwner = buildOwner<TimerTables>(timersSchema.name, timersSchema.migrations);
   const ids = createTestIDs();
   const rootKey = ids.bytes(32);
 
@@ -54,7 +61,7 @@ export async function createStagedStore() {
     ids,
     projections: [
       buildOwnedProjections(remindersOwner, reminding.feature.projections),
-      buildOwnedProjections(schedulingOwner, timing.feature.projections),
+      buildOwnedProjections(timersOwner, timerOwner.projections),
     ],
     inMemory: [],
   });
@@ -87,9 +94,9 @@ export async function createStagedStore() {
       store.withReadTransaction((tx) => log.resolveShortID(tx, shortID)),
     readTimerRows: () =>
       store.withReadTransaction((tx) =>
-        schedulingOwner
+        timersOwner
           .toTables(tx)
-          .selectFrom('scheduling_timers')
+          .selectFrom('timers_timers')
           .select(['topic', 'due_at_ms', 'next_try_at_ms', 'state'])
           .orderBy('due_at_ms')
           .execute(),

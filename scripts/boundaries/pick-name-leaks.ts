@@ -14,6 +14,7 @@ const ignoredIdentifiers = [
   'memoryMiB',
   'searchParams',
   'timeMs',
+  'timeZone',
 ];
 
 // The kernel knows a service only by the key a use names, so a core package holds no service's
@@ -26,6 +27,7 @@ const owned = {
   sandboxes: ['modules/sandboxes/src'],
   search: ['modules/search/src'],
   secrets: ['modules/secrets/src'],
+  timers: ['modules/timers/src'],
 };
 
 const exceptions = [

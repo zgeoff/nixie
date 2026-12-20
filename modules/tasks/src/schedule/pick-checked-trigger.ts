@@ -1,6 +1,6 @@
+import { checkSchedule } from '@heynixie/timers';
+import type { Trigger } from '@heynixie/timers';
 import { MIN_GAP_MINUTES } from '../constants.ts';
-import { checkSchedule } from './check-schedule.ts';
-import type { Trigger } from './types.ts';
 
 type TriggerRefusal =
   | { readonly kind: 'in-the-past'; readonly nowMs: number }

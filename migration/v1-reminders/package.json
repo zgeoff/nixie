@@ -14,8 +14,8 @@
   "dependencies": {
     "@heynixie/events": "workspace:*",
     "@heynixie/reminders": "workspace:*",
-    "@heynixie/scheduling": "workspace:*",
     "@heynixie/storage": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "ts-pattern": "catalog:"
   },
