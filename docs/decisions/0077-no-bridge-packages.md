@@ -9,11 +9,11 @@
 
 Features never share a bridge package or a contract lib. Each consumer declares the port it needs,
 and the distribution wires a provider to it. The agent layer holds contracts many features implement
-for another part to consume. A service is a core package that the distribution turns on, and each
-feature that uses it lists its use. The kernel knows a use only by its service key. The core tier's
-own mechanisms, such as events, settings and secrets, take registrations from every feature and name
-none. A lib holds no state, no registry and no feature's domain: no `*-schema.ts` file and no
-module-level mutable state.
+for another part to consume. A service is the kernel's one plug-in point for a part that is core and
+optional, such as timers or search. The kernel knows a use only by its service key, and names no
+service. The core tier's own mechanisms, such as events, settings and secrets, take registrations
+from every feature and name none. A lib holds no state, no registry and no feature's domain: no
+`*-schema.ts` file and no module-level mutable state.
 
 Treat copied code as a defect when a layer of glue could provide it and the boundaries still hold.
 
