@@ -19,7 +19,7 @@ const versionsOutput = z.discriminatedUnion('kind', [
 
 // Every version of a note, oldest first. Whoever may see the note sees each of its versions. A
 // version that was private shows anyone but the assistant only its number, time and author, and its
-// event is not opened. The assistant reaches no tool for it; the owner's app does.
+// event is not opened. The assistant reaches it as a tool, and the owner's app reads it too.
 export function buildReadVersions(context: NotebookContext) {
   return context.kit.operation({
     description: 'Lists every version of a note, oldest first, with the text you may read.',

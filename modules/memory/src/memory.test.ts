@@ -1,11 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createSearch } from '@heynixie/search';
 import { waitFor } from '@zgeoff/testing';
-import { MEMORY_ASSISTANT_REACH } from './constants.ts';
-import { memory } from './memory.ts';
-import { MEMORY_SEARCH_OWNER } from './search/memory-search-owner.ts';
 import { buildMeaningEncoder } from './test-utils/build-meaning-encoder.ts';
-import { buildWordIndex } from './test-utils/build-word-index.ts';
 import { readDone, readDoneValue } from './test-utils/read-done.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
 
@@ -37,36 +32,6 @@ test('it keeps no item text, label or trigger in the store, and finds items agai
     stored.includes('food/drinks'),
     stored.includes('flat white'),
   ]).toStrictEqual([false, false, false, false]);
-});
-
-test('it gives the assistant no tool that forgets, lists notices or undoes', () => {
-  expect(MEMORY_ASSISTANT_REACH).not.toIncludeAnyMembers([
-    'memory.forget',
-    'memory.notices',
-    'memory.undo',
-    'memory.context',
-  ]);
-});
-
-test('it gives each operation the assistant reaches a unique tool name', () => {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
-    openKeywordIndex: buildWordIndex,
-    encoder: null,
-    report: () => {},
-  });
-
-  const feature = memory({ search: search.for('memory'), isOwner: () => true });
-  const toolNames = MEMORY_ASSISTANT_REACH.map((name) => feature.operations[name]?.toolName);
-
-  expect(toolNames).toStrictEqual([
-    'memory_remember',
-    'memory_edit',
-    'memory_recall',
-    'memory_retire',
-    'memory_restore',
-    'memory_pin',
-  ]);
 });
 
 test('it opens no encoder to start, finds an item by meaning once its encode worker runs, and reuses the stored vector after a restart', async () => {

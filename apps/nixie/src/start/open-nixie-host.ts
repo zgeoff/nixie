@@ -1,28 +1,22 @@
-import type { Capability, Host, KeyRing, OpenedInstallation, OperationsOf } from '@heynixie/kernel';
+import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { TASK_ONLY_OPERATIONS } from '../loop/build-nixie-assistant.ts';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
+import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
-import type { Nixie, NixieFeatures, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
-import {
-  HOST_CODE_OPERATIONS,
-  LONG_QUESTION_OPERATIONS,
-  NIXIE_ROLES,
-  NIXIE_STOP_TIMEOUT_MS,
-  SIGN_IN_OPERATIONS,
-} from './constants.ts';
+import type { Nixie, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
+import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import type { Actors, NixieRole } from './types.ts';
 
-export type NixieOperations = OperationsOf<NixieFeatures['features'], NixieFeatures['services']>;
+export type { NixieOperations } from './build-nixie-features.ts';
 
-type HostCodeOperation = (typeof HOST_CODE_OPERATIONS)[number];
+// The host command's: the codes that sign a device in while nobody can.
+type HostCodeOperation = 'devices.issue-operator-code';
 
-type SignInOperation = (typeof SIGN_IN_OPERATIONS)[number];
-
-type TaskOnlyOperation = (typeof TASK_ONLY_OPERATIONS)[number];
+// The task's own, and what only the host command and sign-in reach.
+type NotYoursOperation = HostCodeOperation | 'devices.enrol' | 'devices.check' | 'tasks.send';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
 
@@ -33,9 +27,7 @@ export interface NixieHost {
   readonly host: Host<NixieOperations>;
 
   // Yours, as a signed-in client reaches it. Your own reads through it are routine.
-  readonly you: Capability<
-    Omit<NixieOperations, HostCodeOperation | SignInOperation | TaskOnlyOperation>
-  >;
+  readonly you: Capability<Omit<NixieOperations, NotYoursOperation>>;
   readonly sessions: SessionPort;
 
   // The host command's, which issues a sign-in code while nobody is signed in.
@@ -121,8 +113,9 @@ async function startNixie(
 
   const host = started.host;
   const actors = installation.actors;
+  const capabilities = nixie.capabilities;
 
-  const signIn = host.capability(actors['sign-in'], [...SIGN_IN_OPERATIONS], {
+  const signIn = host.capability(actors['sign-in'], capabilities.for('sign-in'), {
     transport: 'http',
     inspection: true,
   });
@@ -133,21 +126,17 @@ async function startNixie(
       installationID: installation.id,
       actors,
       host,
-      you: host.capabilityAllExcept(
-        actors.owner,
-        [...HOST_CODE_OPERATIONS, ...SIGN_IN_OPERATIONS, ...TASK_ONLY_OPERATIONS],
-        {
-          transport: 'http',
-          inspection: true,
-        },
-      ),
+      you: host.capability(actors.owner, capabilities.for('you'), {
+        transport: 'http',
+        inspection: true,
+      }),
       sessions: buildSessionPort({
         signIn,
         you: host.capability(actors.owner, ['devices.sign-out']),
         recordUse: (sessionID) =>
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
-      hostCodes: host.capability(actors.host, [...HOST_CODE_OPERATIONS]),
+      hostCodes: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         const stopped = await host.stop().catch(async (error: unknown) => {
           await nixie.closeSearch();

@@ -1,14 +1,18 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
+import type { OperationsOf } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import { systemClock } from '@zgeoff/std';
+import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
+import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
-import type { NixieAssistantOptions } from '../loop/build-nixie-assistant.ts';
 import { buildNixieSearch } from '../search/build-nixie-search.ts';
+import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
+import { MAX_MANDATE_HOURS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import type { Actors } from './types.ts';
 
@@ -22,7 +26,22 @@ export interface NixieModelDeps {
 export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model' | 'prices'> {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
+
+  // Rows for the operations of a feature a test adds to the plan.
+  readonly addedRows?: Readonly<Record<string, readonly string[]>>;
 }
+
+type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
+
+type NixieAssistant = ReturnType<typeof buildNixieAssistant>;
+
+// Every operation the standard distribution installs, which the capabilities table has a row for.
+// It reads the features before the table and what the assistant wires after it, so the table's type
+// never depends on the table.
+export type NixieOperations = OperationsOf<
+  readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
+  readonly [...ReturnType<typeof buildNixieServices>, NixieAssistant['agent']]
+>;
 
 // With no model, no turn runs, and every feature's tables and operations are still there. Search
 // runs on keywords alone, since nothing runs a turn to search.
@@ -36,34 +55,64 @@ const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
   clock: systemClock,
 };
 
-// The features and services the standard distribution installs for the installation's actors,
-// built fresh for each host. Start and the migration snapshot both read these lists, so
-// revisions.txt names every migration a start applies.
+// The features, services and capabilities table the standard distribution installs, built fresh
+// for each host. Start and the migration snapshot both read these lists, so revisions.txt names
+// every migration a start applies.
 export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) {
   const options = given ?? {
     ...NO_MODEL,
     search: buildNixieSearch({ owners: [MEMORY_SEARCH_OWNER], encoder: null, report: () => {} }),
   };
 
-  const ruling = createRules();
-  const signIn = devices();
-  const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
+  const parts = buildNixieFeatureParts(actors, options);
 
-  const assistant = buildNixieAssistant(actors, {
+  const capabilities = buildNixieCapabilities({
+    hasCode: options.codeRunner !== null,
+    features: parts.features,
+    ...(options.addedRows === undefined ? {} : { addedRows: options.addedRows }),
+  });
+
+  const grantable = buildNixieCapabilities({ hasCode: true, features: parts.features });
+
+  const assistantOptions = {
     ...options,
     model:
       options.model === null
         ? null
-        : { readRole: modelChoice.readRole, makeProvider: options.model.makeProvider },
-    prices: { priceAnswer: modelChoice.priceAnswer, hasPrices: modelChoice.hasPrices },
-  });
+        : { readRole: parts.modelChoice.readRole, makeProvider: options.model.makeProvider },
+    prices: { priceAnswer: parts.modelChoice.priceAnswer, hasPrices: parts.modelChoice.hasPrices },
+  };
+
+  const assistant = buildNixieAssistant(
+    actors,
+    parts.assistant,
+    { forKind: capabilities.forKind, grantable: grantable.forKind('tasks') },
+    assistantOptions,
+  );
+
+  return {
+    ruling: parts.ruling,
+    signIn: parts.signIn,
+    modelChoice: parts.modelChoice,
+    assistant,
+    capabilities,
+    features: [...parts.features, assistant.tasks] as const,
+    services: [...buildNixieServices(options.zone()), assistant.agent] as const,
+  };
+}
+
+// The features that the capabilities table types against, built before it.
+function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
+  const ruling = createRules({ maxMandateHours: MAX_MANDATE_HOURS });
+  const signIn = devices();
+  const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
+  const assistant = buildNixieAssistantFeatures(actors, options);
 
   return {
     ruling,
     signIn,
-    assistant,
     modelChoice,
+    assistant,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
-    services: [...buildNixieServices(options.zone()), assistant.agent] as const,
   };
 }

@@ -41,7 +41,7 @@ test('it gives the conversation the activity, and never the value of a past resu
   const ctx = setupTest();
   const built = ctx.build();
 
-  const conversation = new Set<string>(built.built.assistant.reach);
+  const conversation = new Set(built.capabilities.forKind('conversation'));
   const tasks = new Set(built.built.assistant.taskTools.map((tool) => tool.operation));
 
   expect({
@@ -50,6 +50,15 @@ test('it gives the conversation the activity, and never the value of a past resu
     ),
     tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
   }).toStrictEqual({ conversation: [true, false], tasks: [false, false] });
+});
+
+test('it lets a mandate the conversation proposes last at most 24 hours', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.built.ruling.feature.operations['rules.propose-mandate'].description).toInclude(
+    'A mandate lasts at most 24 hours,',
+  );
 });
 
 test('it installs every operation the consent config waits 14 days on', () => {

@@ -1,0 +1,212 @@
+import { expect, test } from 'bun:test';
+import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
+import { buildNixieFeatures } from './build-nixie-features.ts';
+import { buildMockActors } from './test-utils/build-mock-actors.ts';
+
+function setupTest() {
+  const built = buildNixieFeatures(buildMockActors());
+
+  return {
+    build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
+    startHost: () => {
+      const fake = buildFakeCodeSandboxes(runFakeLines);
+
+      return startAssistantTestHost([{ text: 'Noted.' }], {
+        codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+      });
+    },
+  };
+}
+
+test("it offers the conversation's model its tools in the table's order, the code ones included, when a code runner is set", async () => {
+  const ctx = setupTest();
+
+  const testHost = await ctx.startHost();
+
+  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
+
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(1);
+  });
+
+  expect(testHost.scripted.requests[0]?.tools.map((tool) => tool.name)).toStrictEqual([
+    'notebook_write',
+    'notebook_edit',
+    'notebook_read',
+    'notebook_versions',
+    'notebook_list',
+    'notebook_find',
+    'notebook_link',
+    'notebook_retire',
+    'notebook_forget',
+    'skills_read',
+    'skills_write',
+    'skills_edit',
+    'skills_retire',
+    'time_now',
+    'reminders_set',
+    'reminders_list',
+    'reminders_reschedule',
+    'reminders_cancel',
+    'memory_remember',
+    'memory_edit',
+    'memory_recall',
+    'memory_retire',
+    'memory_restore',
+    'memory_pin',
+    'code_run',
+    'code_send_file',
+    'tasks_start',
+    'tasks_list',
+    'tasks_stop',
+    'tasks_schedule',
+    'tasks_jobs',
+    'tasks_unschedule',
+    'tasks_message',
+    'proposal_list_pending',
+    'proposal_withdraw',
+    'kernel_activity',
+    'rule_list',
+    'rule_propose_mandate',
+  ]);
+});
+
+test('it gives the conversation and a task their operations in order, the code ones included', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  expect({
+    conversation: capabilities.forKind('conversation'),
+    tasks: capabilities.forKind('tasks'),
+  }).toStrictEqual({
+    conversation: [
+      'notebook.write',
+      'notebook.edit',
+      'notebook.read',
+      'notebook.versions',
+      'notebook.list',
+      'notebook.find',
+      'notebook.link',
+      'notebook.retire',
+      'notebook.forget',
+      'skills.read',
+      'skills.write',
+      'skills.edit',
+      'skills.retire',
+      'time.now',
+      'reminders.set',
+      'reminders.list',
+      'reminders.reschedule',
+      'reminders.cancel',
+      'memory.remember',
+      'memory.edit',
+      'memory.recall',
+      'memory.retire',
+      'memory.restore',
+      'memory.pin',
+      'code.run',
+      'code.send-file',
+      'tasks.start',
+      'tasks.list',
+      'tasks.stop',
+      'tasks.schedule',
+      'tasks.jobs',
+      'tasks.unschedule',
+      'tasks.message',
+      'tasks.questions',
+      'kernel.withdraw',
+      'kernel.activity',
+      'rules.list-standing',
+      'rules.propose-mandate',
+    ],
+    tasks: [
+      'notebook.write',
+      'notebook.edit',
+      'notebook.read',
+      'notebook.versions',
+      'notebook.list',
+      'notebook.find',
+      'notebook.link',
+      'notebook.retire',
+      'notebook.forget',
+      'skills.read',
+      'skills.write',
+      'skills.edit',
+      'skills.retire',
+      'time.now',
+      'reminders.set',
+      'reminders.list',
+      'reminders.reschedule',
+      'reminders.cancel',
+      'memory.remember',
+      'memory.edit',
+      'memory.recall',
+      'memory.retire',
+      'memory.restore',
+      'memory.pin',
+      'code.run',
+      'code.send-file',
+      'tasks.send',
+      'kernel.withdraw',
+    ],
+  });
+});
+
+test('it keeps the code operations from the conversation and a task with no code runner, and leaves them to you', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(false);
+
+  expect({
+    conversation: capabilities.forKind('conversation').filter((name) => name.startsWith('code.')),
+    tasks: capabilities.forKind('tasks').filter((name) => name.startsWith('code.')),
+    you: capabilities.forKind('you').filter((name) => name.startsWith('code.')),
+  }).toStrictEqual({
+    conversation: [],
+    tasks: [],
+    you: ['code.run', 'code.send-file', 'code.read-file', 'code.forget'],
+  });
+});
+
+test('it keeps from you only what a task, the host command and sign-in do', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const yours = new Set(capabilities.forKind('you'));
+
+  expect(capabilities.rows.filter((name) => !yours.has(name))).toStrictEqual([
+    'tasks.send',
+    'devices.issue-operator-code',
+    'devices.enrol',
+    'devices.check',
+  ]);
+});
+
+test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const assistant = new Set([
+    ...capabilities.forKind('conversation'),
+    ...capabilities.forKind('tasks'),
+  ]);
+
+  expect({
+    assistant: ['memory.forget', 'memory.notices', 'memory.undo', 'memory.context'].filter((name) =>
+      assistant.has(name),
+    ),
+    context: capabilities.forKind('context'),
+  }).toStrictEqual({ assistant: [], context: ['memory.context'] });
+});
+
+test('it gives the conversation and a task each some rows of the table', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(false);
+
+  expect({
+    conversation: capabilities.forKind('conversation').length > 0,
+    tasks: capabilities.forKind('tasks').length > 0,
+  }).toStrictEqual({ conversation: true, tasks: true });
+});

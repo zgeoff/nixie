@@ -5,7 +5,6 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
-import { NOTEBOOK_REACH } from './build-nixie-notebook.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -18,9 +17,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   const nixie = testHost.nixie;
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, [...NOTEBOOK_REACH], {
-    cause: [toThreadRef(CONVERSATION_THREAD_ID)],
-  });
+  const assistant = nixie.host.capability(
+    nixie.actors.assistant,
+    ['notebook.write', 'notebook.edit', 'notebook.read', 'notebook.list', 'notebook.find'],
+    { cause: [toThreadRef(CONVERSATION_THREAD_ID)] },
+  );
 
   return {
     requests: testHost.scripted.requests,
@@ -270,6 +271,33 @@ test("it hides a private note's words from the owner's transcript and shows a pu
     isPrivateShown: text.includes('under the boot'),
     isPublicShown: text.includes('Buy oats and honey.'),
   }).toStrictEqual({ isPrivateShown: false, isPublicShown: true });
+});
+
+test("it lets the conversation's model list a note's versions and read an older one's words", async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeAsYou({ title: 'Seeds', body: 'Sow the peas in March.' });
+
+  const edited = await ctx.you.act('notebook.edit', {
+    noteID: written.noteID,
+    body: 'Sow the peas in April.',
+  });
+
+  invariant(edited.kind === 'done', `your edit ended ${edited.kind}`);
+
+  ctx.reply(
+    { calls: [{ name: 'notebook_versions', input: { noteID: written.noteID } }], stop: 'calls' },
+    { text: 'The first version said March.' },
+  );
+
+  await ctx.post('What did my seed note say before?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const text = await ctx.readTranscriptText();
+
+  expect(text.includes('Sow the peas in March.')).toBeTrue();
 });
 
 test("it erases a note's words from the owner's transcript once the owner forgets the note the model read", async () => {
