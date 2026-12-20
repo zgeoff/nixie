@@ -66,7 +66,6 @@ export type {
   Outbox,
   OutboxReceipt,
   OutputOf,
-  PayloadOpened,
   Policy,
   PolicyInput,
   PrepareContext,
@@ -108,7 +107,11 @@ export type {
   MemoryProjection,
   Migration,
   NewEvent,
+  PayloadOpened,
   Projection,
   ReadDb,
   SubjectRef,
 } from './core-tier/types.ts';
+
+export type { ActionState } from './schema/kernel-tables.ts';
+export type { ActionInput, OwnAction, ReadOwnActions } from './act/types.ts';

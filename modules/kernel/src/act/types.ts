@@ -9,7 +9,40 @@ import type {
   KernelParts,
   OpenQuestions,
 } from '../kernel-parts.ts';
-import type { Actor, CauseStopped, ForgetResult, Presence } from '../types.ts';
+import type { ActionState } from '../schema/kernel-tables.ts';
+import type { ActionID, Actor, CauseStopped, ForgetResult, Presence } from '../types.ts';
+
+// The newest actions of one of a feature's own operations first, at most limit of them, each with
+// what its record holds.
+export type ReadOwnActions = (
+  operation: string,
+  options: OwnActionsOptions,
+) => Promise<readonly OwnAction[]>;
+
+interface OwnActionsOptions {
+  readonly limit: number;
+}
+
+// One action as its record holds it. The input is the one it ran with, as the log keeps it: each
+// secret field is its digest, and a forgotten input reads as erased.
+export interface OwnAction {
+  readonly id: ActionID;
+  readonly shortID: string;
+  readonly actorID: string;
+  readonly askedAtMs: number;
+  readonly state: ActionState;
+  readonly input: ActionInput;
+}
+
+export type ActionInput =
+  | { readonly kind: 'present'; readonly value: unknown }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
+export interface ActionsRequest {
+  readonly operation: string;
+  readonly limit: number;
+}
 
 export interface ActRequest {
   readonly actor: Actor;
@@ -31,6 +64,10 @@ export interface ActionsEnv {
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
   readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
+  readonly readActions: (
+    tx: ReadTransaction,
+    request: ActionsRequest,
+  ) => Promise<readonly OwnAction[]>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;

@@ -2,15 +2,17 @@ import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { freezeDeep } from '../act/freeze-deep.ts';
 import type {
+  AttachmentOpened,
   DerivedRead,
   EventEnvelope,
+  PayloadOpened,
   PayloadRead,
   ReadTransaction,
   Reference,
   SubjectRef,
 } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
-import type { AnyScope, AttachmentOpened, PayloadOpened, ReadTx } from '../types.ts';
+import type { AnyScope, ReadTx } from '../types.ts';
 
 // A feature reads its own tables and opens only its own events' payloads; it changes its tables
 // only by appending its own events, so its projections write them in this same transaction.
@@ -32,6 +34,15 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       );
 
       return scope.readOpenQuestions(tx, cause);
+    },
+    readOwnActions: (operation, options) => {
+      if (!operation.startsWith(`${scope.feature}.`)) {
+        throw new Error(
+          `${scope.feature} may not read the actions of ${operation}, which another owner holds`,
+        );
+      }
+
+      return scope.readActions(tx, { operation, limit: options.limit });
     },
     wired: scope.wireRead(tx),
   };

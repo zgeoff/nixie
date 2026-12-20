@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { seedDamagedAttachment, seedDamagedPayload } from '@heynixie/events/test-utils';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type { SubjectRef } from '../core-tier/types.ts';
@@ -34,8 +35,25 @@ async function setupTest() {
     },
   });
 
+  const plant = gardenKit.operation({
+    description:
+      'Plants a crop in a new bed behind the gate, whose code the log keeps as a digest.',
+    input: z.strictObject({ crop: z.string(), code: z.string() }),
+    output: z.string(),
+    secret: { input: ['code'] },
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Plant ${input.crop}`, fields: [] }),
+    apply: async (tx, input) => {
+      const bed = tx.newSubject('garden.bed');
+
+      await tx.append({ kind: 'garden.sown', subject: bed, payload: { crop: input.crop } });
+
+      return done(bed.id);
+    },
+  });
+
   const garden = gardenKit.feature({
-    operations: { 'garden.survey': survey },
+    operations: { 'garden.survey': survey, 'garden.plant': plant },
     projections: [
       gardenKit.projection({
         name: 'beds',
@@ -123,6 +141,12 @@ async function setupTest() {
         return { bedID: subject.id, eventID: envelope.eventID };
       }),
     survey: (eventIDs: string[]) => testHost.capability().act('garden.survey', { eventIDs }),
+    plant: (crop: string, code: string) =>
+      testHost.capability().act('garden.plant', { crop, code }),
+    readOwnActions: (operation: string, limit: number) =>
+      testHost.read(garden, (tx) => tx.readOwnActions(operation, { limit })),
+    fingerprint: (text: string) =>
+      testHost.write(garden, (tx) => Promise.resolve(tx.fingerprint(text))),
     readPayload: (eventID: string) => testHost.read(garden, (tx) => tx.readPayload(eventID)),
     readPayloads: (eventIDs: string[]) => testHost.read(garden, (tx) => tx.readPayloads(eventIDs)),
     readKernelEventID: async () => {
@@ -370,5 +394,77 @@ test("#readAttachment refuses an attachment of the kernel's own event to a featu
 
   expect(ctx.readAttachment(eventID, 'any-attachment')).rejects.toThrow(
     `garden may not read the event ${eventID}, which another owner holds`,
+  );
+});
+
+test('#readOwnActions lists the newest actions of the operation first, up to the limit, with what each record holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant('bean', '1111');
+  await ctx.plant('pea', '2222');
+  await ctx.plant('kale', '3333');
+  await ctx.survey([]);
+
+  const listed = await ctx.readOwnActions('garden.plant', 2);
+
+  expect(listed).toStrictEqual([
+    {
+      id: expect.any(String),
+      shortID: expect.any(String),
+      actorID: expect.any(String),
+      askedAtMs: expect.any(Number),
+      state: 'done',
+      input: { kind: 'present', value: { crop: 'kale', code: expect.any(String) } },
+    },
+    {
+      id: expect.any(String),
+      shortID: expect.any(String),
+      actorID: expect.any(String),
+      askedAtMs: expect.any(Number),
+      state: 'done',
+      input: { kind: 'present', value: { crop: 'pea', code: expect.any(String) } },
+    },
+  ]);
+});
+
+test('#readOwnActions gives a secret field as the digest the log keeps, never its value', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant('bean', '1111');
+
+  const digest = await ctx.fingerprint('1111');
+  const [listed] = await ctx.readOwnActions('garden.plant', 1);
+
+  expect(listed?.input).toStrictEqual({
+    kind: 'present',
+    value: { crop: 'bean', code: digest },
+  });
+});
+
+test("#readOwnActions reads a forgotten action's input as erased, never its old input", async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plant('bean', '1111');
+
+  invariant(planted.kind === 'done', 'the bean was planted');
+
+  await ctx.forgetBed(String(planted.value));
+
+  const [listed] = await ctx.readOwnActions('garden.plant', 1);
+
+  expect(listed).toStrictEqual({
+    id: expect.any(String),
+    shortID: expect.any(String),
+    actorID: expect.any(String),
+    askedAtMs: expect.any(Number),
+    state: 'done',
+    input: { kind: 'erased' },
+  });
+});
+
+test("#readOwnActions refuses an operation that another feature owns, by name, as derived bytes refuse another owner's event", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.readOwnActions('shed.lend', 5)).rejects.toThrow(
+    'garden may not read the actions of shed.lend, which another owner holds',
   );
 });
