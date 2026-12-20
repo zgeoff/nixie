@@ -210,12 +210,13 @@ To install the feature:
 3. Run `bun install`, `bun run package-map`, `bun run schema:revisions` and
    `bun run contract:operations`, and commit `bun.lock`, the code layout,
    `apps/nixie/src/schema/revisions.txt` and `libs/contract/src/generated/operations.ts`.
-4. To let the assistant call an operation, add its name, such as `water.log`, to `REGULAR_REACH` in
-   `apps/nixie/src/loop/build-nixie-assistant.ts`. The conversation can then call it, and a task can
-   be given it as a tool. To keep it from tasks, add it to `ASSISTANT_REACH` instead. Leave out an
-   operation that only the user calls. Nothing fails when you forget this step, so prove it with
-   `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check that
-   the scripted model's first request lists the tool.
+4. Add a row for each operation to the capabilities table in
+   `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
+   refuses a table that misses an installed operation. To let the assistant call the operation, add
+   `conversation` to its row, and add `tasks` to let a task be given it as a tool. Put the row where
+   the tool goes in the model's tool list, because the rows' order is the tools' order. Prove it
+   with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check
+   that the scripted model's first request lists the tool.
 
 The feature writes no tool. The distribution generates the assistant's regular tools from the
 operations in its reach. From `water.log` it makes a tool named `water_log`, with the operation's

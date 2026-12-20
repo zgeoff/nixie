@@ -7,15 +7,17 @@
 ## Decision
 
 A capability decides what an actor can reach, and it is the handle the actor acts through. The
-kernel keeps each actor as an identity with no role. Your capability reaches every operation except
-a short list the distribution keeps for the host. The assistant's capability is an explicit list, so
-a new power for the model is a deliberate choice. A capability derived for a task can only narrow
-the reach of the capability it came from, and stopping the task's cause revokes it.
+kernel keeps each actor as an identity with no role. The distribution's capabilities table has one
+row for each installed operation, and the row names who may ask for it: you, the conversation, a
+task, the host command, sign-in, or the context a turn starts with. Each capability reaches one
+column of the table, so a new power for you or for the model is a deliberate choice. A capability
+derived for a task can only narrow the reach of the capability it came from, and stopping the task's
+cause revokes it.
 
 ## Why
 
 - One place decides reach, so the policy never checks again what the capability settled.
-- A new operation reaches the model only when the distribution adds it to the assistant's list.
+- A new operation reaches the model only when its row in the table names the model's thread.
 - A task holds only the reach it needs, and loses it when it stops.
 
 ## Rejected alternatives
