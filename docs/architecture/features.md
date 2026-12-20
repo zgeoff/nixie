@@ -67,9 +67,9 @@ field is optional.
   of several items of a versioned type, pass them all to the type's `readMany`. Call the type's
   `read` in a loop only when the loop stops early, so it opens no item past the one it stops at.
 - Read the actions of one of the feature's own operations, newest first, with
-  `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, its state and the input
-  its record holds, with each secret field as its digest and a forgotten input as erased. Another
-  feature's operation throws.
+  `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, the short ID of the
+  latest question it raised, its state and the input its record holds, with each secret field as its
+  digest and a forgotten input as erased. Another feature's operation throws.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew

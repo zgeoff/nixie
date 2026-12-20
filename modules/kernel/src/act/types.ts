@@ -28,6 +28,10 @@ interface OwnActionsOptions {
 export interface OwnAction {
   readonly id: ActionID;
   readonly shortID: string;
+
+  // the short ID of the latest question the action raised, which its caller was given; null when
+  // it raised none
+  readonly questionShortID: string | null;
   readonly actorID: string;
   readonly askedAtMs: number;
   readonly state: ActionState;

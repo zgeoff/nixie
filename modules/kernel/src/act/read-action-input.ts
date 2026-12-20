@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EventLog, ReadTransaction } from '../core-tier/types.ts';
+import type { EventLog, PayloadRead, ReadTransaction } from '../core-tier/types.ts';
 import type { Actor } from '../types.ts';
 import type { ActionInput } from './types.ts';
 
@@ -10,7 +10,7 @@ const STARTED_PAYLOAD = z.object({
 
 const EDITED_PAYLOAD = z.object({ input: z.unknown() });
 
-interface ActionEvents {
+export interface ActionEvents {
   readonly startedEventID: string;
 
   // the event that holds the input an approval edited the action to, or null
@@ -31,33 +31,39 @@ export async function readActionInput(
   tx: ReadTransaction,
   events: ActionEvents,
 ): Promise<ReadInput> {
-  const read = await log.readPayload(tx, events.startedEventID);
+  const started = await log.readPayload(tx, events.startedEventID);
 
-  if (read.kind === 'damaged') {
-    return { input: { kind: 'damaged', detail: read.detail }, actor: null };
+  const edited =
+    events.editedEventID === null ? null : await log.readPayload(tx, events.editedEventID);
+
+  return pickActionInput(started, edited);
+}
+
+// edited: the read of the approval's edit, or null for an action no approval edited
+export function pickActionInput(started: PayloadRead, edited: PayloadRead | null): ReadInput {
+  if (started.kind === 'damaged') {
+    return { input: { kind: 'damaged', detail: started.detail }, actor: null };
   }
 
-  if (read.kind !== 'present') {
+  if (started.kind !== 'present') {
     return { input: { kind: 'erased' }, actor: null };
   }
 
-  const started = STARTED_PAYLOAD.parse(read.payload);
+  const asked = STARTED_PAYLOAD.parse(started.payload);
 
-  if (events.editedEventID === null) {
-    return { input: { kind: 'present', value: started.input }, actor: started.actor };
+  if (edited === null) {
+    return { input: { kind: 'present', value: asked.input }, actor: asked.actor };
   }
 
-  const edited = await log.readPayload(tx, events.editedEventID);
-
   if (edited.kind === 'damaged') {
-    return { input: { kind: 'damaged', detail: edited.detail }, actor: started.actor };
+    return { input: { kind: 'damaged', detail: edited.detail }, actor: asked.actor };
   }
 
   if (edited.kind !== 'present') {
-    return { input: { kind: 'erased' }, actor: started.actor };
+    return { input: { kind: 'erased' }, actor: asked.actor };
   }
 
   const value = EDITED_PAYLOAD.parse(edited.payload).input;
 
-  return { input: { kind: 'present', value }, actor: started.actor };
+  return { input: { kind: 'present', value }, actor: asked.actor };
 }

@@ -1,9 +1,10 @@
 import { toTagged } from '@zgeoff/std';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
-import { readActionInput } from './read-action-input.ts';
+import { pickActionInput } from './read-action-input.ts';
 import type { ActionsRequest, OwnAction, ReadActions } from './types.ts';
 
 // The newest actions of one operation first, at most the limit, each with what its record holds,
@@ -31,23 +32,36 @@ export async function readActions(
     .limit(request.limit)
     .execute();
 
-  const actions: OwnAction[] = [];
+  if (rows.length === 0) {
+    return { actions: [], drawnOn: [] };
+  }
 
-  for (const row of rows) {
-    const read = await readActionInput(log, ktx.tx, {
-      startedEventID: row.started_event_id,
-      editedEventID: row.input_event_id,
-    });
+  const payloads = await log.readPayloads(ktx.tx, [
+    ...rows.map((row) => row.started_event_id),
+    ...rows.flatMap((row) => (row.input_event_id === null ? [] : [row.input_event_id])),
+  ]);
 
-    actions.push({
+  const questions = await readQuestionShortIDs(
+    ktx,
+    rows.map((row) => row.action_id),
+  );
+
+  const actions = rows.map((row): OwnAction => {
+    const started = payloads.get(row.started_event_id);
+    const edited = row.input_event_id === null ? null : payloads.get(row.input_event_id);
+
+    invariant(started !== undefined && edited !== undefined, 'a batch holds each ID it was given');
+
+    return {
       id: toTagged<ActionID>(row.action_id),
       shortID: row.short_id,
+      questionShortID: questions.get(row.action_id) ?? null,
       actorID: row.actor_id,
       askedAtMs: row.asked_at_ms,
       state: row.state,
-      input: read.input,
-    });
-  }
+      input: pickActionInput(started, edited).input,
+    };
+  });
 
   const withInput = actions
     .filter((action) => action.input.kind === 'present')
@@ -63,4 +77,19 @@ export async function readActions(
           .execute();
 
   return { actions, drawnOn };
+}
+
+// The short ID of the latest question each action raised.
+async function readQuestionShortIDs(
+  ktx: KernelReadTx,
+  actionIDs: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const raised = await ktx.db
+    .selectFrom('kernel_questions')
+    .select(['action_id', 'short_id'])
+    .where('action_id', 'in', actionIDs)
+    .orderBy('raised_at_ms', 'asc')
+    .execute();
+
+  return new Map(raised.map((row) => [row.action_id, row.short_id]));
 }

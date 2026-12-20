@@ -425,6 +425,7 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
     {
       id: expect.any(String),
       shortID: expect.any(String),
+      questionShortID: null,
       actorID: expect.any(String),
       askedAtMs: expect.any(Number),
       state: 'done',
@@ -433,6 +434,7 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
     {
       id: expect.any(String),
       shortID: expect.any(String),
+      questionShortID: null,
       actorID: expect.any(String),
       askedAtMs: expect.any(Number),
       state: 'done',
@@ -468,6 +470,7 @@ test("#readOwnActions reads a forgotten action's input as erased, never its old 
   expect(listed).toStrictEqual({
     id: expect.any(String),
     shortID: expect.any(String),
+    questionShortID: null,
     actorID: expect.any(String),
     askedAtMs: expect.any(Number),
     state: 'done',
