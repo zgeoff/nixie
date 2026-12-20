@@ -56,7 +56,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   if (unknownCause !== undefined) {
     throw new Error(
-      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a core package in the host plan's coreSubjects declares each cause type`,
+      `the cause type ${unknownCause.type} is not declared: the kernel, a feature or a service's owner declares each cause type`,
     );
   }
 
@@ -206,6 +206,7 @@ export function buildListing(entry: InstalledOperation): Listing {
     output: z.toJSONSchema(operation.output, { io: 'output' }),
     refusal: operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal),
     effects: entry.effects,
+    content: operation.content ?? null,
     keepsResult: entry.storesResult && (operation.secret?.output?.length ?? 0) === 0,
   };
 }

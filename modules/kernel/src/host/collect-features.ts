@@ -43,7 +43,6 @@ export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatu
 }
 
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
-  'agent',
   'events',
   'kernel',
   'search',

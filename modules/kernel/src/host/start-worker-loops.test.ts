@@ -3,14 +3,14 @@ import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
-import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { createInstallation } from '../installation/create-installation.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { AnyFeature, HostPlan } from '../types.ts';
+import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
+import type { AnyFeature } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
-import { startHost } from './start-host.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 
 interface GardenTables {
@@ -84,31 +84,40 @@ function setupTest() {
 
     const store = await createTestStore(listOwnerSchemas(features));
 
-    const plan: HostPlan<readonly AnyFeature[]> = {
-      store: {
-        ...store,
-        close: () => {
-          steps.push('store closed');
+    const plan = buildTestPlan({
+      features,
+      scrubText: (text) => text.replaceAll('turnip-7', '[cut]'),
+    });
 
-          return Promise.resolve();
-        },
-      },
+    const opening = {
       keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
       clock,
       ids: createTestIDs(),
-      features,
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      scrubText: (text) => text.replaceAll('turnip-7', '[cut]'),
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+      roles: { owner: 'Owner' },
     };
 
-    const started = await startHost(plan, {
-      mode: 'install',
-      importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+    await createInstallation(
+      { ...store, close: () => Promise.resolve() },
+      {
+        ...opening,
+        build: () => plan,
+        imports: [],
+        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+      },
+    );
+
+    const closing = {
+      ...store,
+      close: () => {
+        steps.push('store closed');
+
+        return Promise.resolve();
+      },
+    };
+
+    const started = await startInstalledHost(closing, {
+      ...opening,
+      ...plan,
       onWorkerFailure:
         options.onWorkerFailure ??
         ((failure) => {
@@ -127,7 +136,7 @@ function setupTest() {
       readWeedingActors: () =>
         store.withReadTransaction(async (tx) => {
           const log = openEventLog({
-            keyRing: plan.keyRing,
+            keyRing: opening.keyRing,
             ids: createTestIDs(),
             projections: [],
             inMemory: [],
@@ -142,7 +151,7 @@ function setupTest() {
       readWorkerEvents: () =>
         store.withReadTransaction(async (tx) => {
           const log = openEventLog({
-            keyRing: plan.keyRing,
+            keyRing: opening.keyRing,
             ids: createTestIDs(),
             projections: [],
             inMemory: [],

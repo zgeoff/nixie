@@ -10,7 +10,11 @@ import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startKernelHost } from '../host/start-host.ts';
+import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
+import { createInstallation } from '../installation/create-installation.ts';
+import { installationKey } from '../installation/installation-key.ts';
+import { openInstallation } from '../installation/open-installation.ts';
+import type { Opening } from '../installation/open-installation.ts';
 import type {
   Actor,
   AnyFeature,
@@ -65,8 +69,9 @@ export interface TestHostOptions<
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
-  // The core-tier subject types the plan lists, such as agent.thread; none by default.
-  readonly coreSubjects?: HostPlan<readonly AnyFeature[]>['coreSubjects'];
+  // Runs on a restart whose features bring new migrations, before any of them, and returns the
+  // step that ends the upgrade once the host is whole.
+  readonly beforeUpgrade?: Opening['beforeUpgrade'];
 
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
@@ -150,7 +155,7 @@ export async function startTestHost<
     ]),
   );
 
-  return startOnStore(options, 'install', {
+  return startOnStore(options, 'create', {
     store,
     clock: manualClock(options.startMs ?? 0),
     ids: options.ids ?? createTestIDs(),
@@ -170,14 +175,14 @@ interface SharedParts {
 const OWNER: TestActor = { id: 'owner', label: 'Owner' };
 const TEST_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 
-// Each test actor's ID doubles as its role unless it names one, and is kept through importedActors, so a test's actors
-// stay the same on every run and every restart.
+// Each test actor's ID doubles as its role unless it names one, and the installation keeps it as an
+// imported actor, so a test's actors stay the same on every run and every restart.
 async function startOnStore<
   const Features extends readonly AnyFeature[],
   const Services extends readonly Service[],
 >(
   options: TestHostOptions<Features, Services>,
-  mode: 'install' | 'start',
+  step: 'create' | 'start',
   shared: SharedParts,
 ): Promise<TestHost<OperationsOf<Features, Services>>> {
   const actors = options.actors ?? [OWNER];
@@ -197,17 +202,12 @@ async function startOnStore<
   };
 
   const plan: HostPlan<Features, Services> = {
-    store: hostStore,
-    keyRing: openLocalKeyRing(TEST_ROOT_KEY),
-    clock: shared.clock,
-    ids: shared.ids,
     features: options.features,
     ...(options.services === undefined ? {} : { services: options.services }),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
-    ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
-    actors: actors.map((actor) => ({ role: actor.role ?? actor.id, label: actor.label })),
+    scrubText: options.scrubText ?? keepText,
     outbox: {
       get: () => (wired, notice) => {
         shared.notices.push(notice);
@@ -217,19 +217,44 @@ async function startOnStore<
           : options.outbox(wired, notice);
       },
     },
-    coreSubjects: options.coreSubjects ?? [],
-    bind: () => {},
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
   };
 
-  const started = await startKernelHost(plan, {
+  const opening: Opening = {
+    keyRing: openLocalKeyRing(TEST_ROOT_KEY),
+    clock: shared.clock,
+    ids: shared.ids,
+    roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
+    ...(options.beforeUpgrade === undefined ? {} : { beforeUpgrade: options.beforeUpgrade }),
+  };
+
+  if (step === 'create') {
+    const created = await createInstallation(hostStore, {
+      ...opening,
+      build: () => plan,
+      imports: [],
+      importedActors: actors.map((actor) => ({
+        role: actor.role ?? actor.id,
+        id: actor.id,
+        label: actor.label,
+      })),
+    });
+
+    if (created.kind === 'refused') {
+      throw new Error(`the test installation was not created: ${JSON.stringify(created)}`);
+    }
+  }
+
+  const installation = await openInstallation(hostStore, opening);
+
+  if (installation.kind === 'refused') {
+    throw new Error(`the test installation did not open: ${JSON.stringify(installation)}`);
+  }
+
+  const started = await startKernelHost(toKernelPlan(installation, plan), {
+    step: 'start',
     workers: options.workers ?? 'manual',
-    mode,
-    importedActors: actors.map((actor) => ({
-      role: actor.role ?? actor.id,
-      id: actor.id,
-      label: actor.label,
-    })),
+    upgrade: installation[installationKey],
   });
 
   if (started.result.kind === 'refused' || started.opened === null) {
@@ -344,4 +369,8 @@ async function startOnStore<
       );
     },
   };
+}
+
+function keepText(text: string): string {
+  return text;
 }

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { buildSubjectsService } from '../../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { QuestionID, Ruling } from '../../types.ts';
 
@@ -27,7 +28,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [garden],
-    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
+    services: [buildSubjectsService('agent', ['thread'])],
     policy: (_wired, input) => {
       const ruling: Ruling =
         input.operation === 'garden.plant' && input.check.kind === 'new'

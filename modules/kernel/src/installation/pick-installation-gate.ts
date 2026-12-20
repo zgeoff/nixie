@@ -15,8 +15,8 @@ export const UNKEYED_DETAIL =
 export const STAGED_DETAIL =
   'an install or import staged this store and never finished; move the file aside, then run the install or import again';
 
-// Which steps each installation state allows: install and stage need an empty store, start an
-// active one, and conversion a staged one.
+// Which steps each installation state allows: stage needs an empty store, start an active one, and
+// conversion a staged one.
 export function pickInstallationGate(
   step: InstallationStep,
   state: InstallationState,
@@ -33,14 +33,6 @@ export function pickInstallationGate(
   const exists = `installation ${installationID ?? 'unknown'} exists`;
 
   return match(step)
-    .with('install', () =>
-      match(state)
-        .returnType<InstallationGate>()
-        .with('empty', () => ({ kind: 'create', state: 'active' }))
-        .with('staged', () => ({ kind: 'refused', reason: 'staged', detail: STAGED_DETAIL }))
-        .with('active', () => ({ kind: 'refused', reason: 'already-installed', detail: exists }))
-        .exhaustive(),
-    )
     .with('stage', () =>
       match(state)
         .returnType<InstallationGate>()

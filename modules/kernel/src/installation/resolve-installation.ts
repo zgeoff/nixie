@@ -27,9 +27,9 @@ export interface ResolvedInstallation {
   readonly actors: ReadonlyMap<string, Actor>;
 }
 
-// Runs inside start's readiness transaction, before anything else writes: refuses a store in the
-// wrong state for the step, creates the installation on an empty store and binds the key there,
-// then keeps the actors as pickActorChanges decides. A refusal has written nothing.
+// Runs before anything else writes: refuses a store in the wrong state for the step, creates the
+// installation on an empty store and binds the key there, and mints actors only for a new
+// installation. A refusal has written nothing.
 export async function resolveInstallation(
   tx: WriteTransaction,
   log: EventLog,
@@ -60,6 +60,17 @@ export async function resolveInstallation(
 
   if (changes.kind === 'refused') {
     return changes;
+  }
+
+  // Only creating an installation makes actors, so a start never meets someone new.
+  const [unmade] = gate.kind === 'create' ? [] : changes.mint;
+
+  if (unmade !== undefined) {
+    return {
+      kind: 'refused',
+      reason: 'actors',
+      detail: `the installation has no actor for the role ${unmade.role}; create a new installation, or import one that holds the role`,
+    };
   }
 
   const db = KERNEL_OWNER.toTables(tx);

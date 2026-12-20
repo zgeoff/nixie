@@ -7,7 +7,6 @@ import {
 } from './pick-installation-gate.ts';
 
 test.each([
-  { step: 'install', state: 'empty', gate: { kind: 'create', state: 'active' } },
   { step: 'stage', state: 'empty', gate: { kind: 'create', state: 'staged' } },
   { step: 'start', state: 'active', gate: { kind: 'open' } },
   { step: 'conversion', state: 'staged', gate: { kind: 'open' } },
@@ -21,19 +20,9 @@ test.each([
     },
   },
   {
-    step: 'install',
-    state: 'active',
-    gate: { kind: 'refused', reason: 'already-installed', detail: 'installation inst-7 exists' },
-  },
-  {
     step: 'stage',
     state: 'active',
     gate: { kind: 'refused', reason: 'already-installed', detail: 'installation inst-7 exists' },
-  },
-  {
-    step: 'install',
-    state: 'staged',
-    gate: { kind: 'refused', reason: 'staged', detail: STAGED_DETAIL },
   },
   {
     step: 'stage',
@@ -58,11 +47,6 @@ test.each([
       reason: 'not-staged',
       detail: 'the import is activated; start the installation instead',
     },
-  },
-  {
-    step: 'install',
-    state: 'partial',
-    gate: { kind: 'refused', reason: 'partial', detail: PARTIAL_DETAIL },
   },
   {
     step: 'stage',

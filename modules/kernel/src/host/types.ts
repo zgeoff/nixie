@@ -322,6 +322,9 @@ export interface Listing {
   readonly refusal: Record<string, unknown> | null;
   readonly effects: readonly Effect[];
 
+  // The input's fields that hold free text, or null when the operation marks none.
+  readonly content: readonly string[] | null;
+
   // False when a repeat under the same key can't give the result again, such as a secret one. A
   // caller that may have to repeat its work refuses such an operation before it acts.
   readonly keepsResult: boolean;
@@ -425,14 +428,12 @@ export interface Deferred<T> {
   readonly get: () => T;
 }
 
+// What a distribution starts on an opened installation, which already holds the store, the clock,
+// the ID source, the key ring and the actors.
 export interface HostPlan<
   Features extends readonly AnyFeature[],
   Services extends readonly Service[] = readonly Service[],
 > {
-  readonly store: Store;
-  readonly keyRing: KeyRing;
-  readonly clock: Clock;
-  readonly ids: IDSource;
   readonly features: Features;
 
   // The services this distribution turns on; none when left out.
@@ -445,21 +446,27 @@ export interface HostPlan<
   readonly resultsKeptMs?: number;
 
   // Cuts every known secret out of each result, send outcome and failure reason, before a caller
-  // reads it or the log keeps it. Left out, nothing is cut.
-  readonly scrubText?: (text: string) => string;
-
-  // The roles this distribution acts as. The installation keeps one stable actor ID for each.
-  readonly actors: readonly ActorRole[];
+  // reads it or the log keeps it. A distribution that keeps no secret passes text back unchanged.
+  readonly scrubText: (text: string) => string;
   readonly outbox: Deferred<Outbox>;
-
-  // The subject types of core-tier packages, such as the agent's thread, each declared by its own
-  // package. A feature's types come from the feature, so they never appear here.
-  readonly coreSubjects: readonly CoreSubjects[];
-  readonly bind: (host: Host<OperationsOf<Features, Services>>) => void;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.
   readonly readFileFacts?: ReadFileFacts;
+}
+
+// The plan with what the installation holds, as the kernel starts it.
+export interface KernelPlan<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly Service[],
+> extends HostPlan<Features, Services> {
+  readonly store: Store;
+  readonly keyRing: KeyRing;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+
+  // The roles this distribution acts as. The installation keeps one stable actor ID for each.
+  readonly actors: readonly ActorRole[];
 }
 
 export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
@@ -467,13 +474,6 @@ export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
 export interface FileFacts {
   readonly name: string;
   readonly type: string;
-}
-
-// A core-tier package's subject types, such as namespace agent with subjects ['thread'] for
-// agent.thread. The package exports it, and the distribution passes it on unchanged.
-export interface CoreSubjects {
-  readonly namespace: string;
-  readonly subjects: readonly string[];
 }
 
 export interface ActorRole {
@@ -487,10 +487,6 @@ export interface ImportedActor {
   readonly id: string;
   readonly label: string;
 }
-
-// install: an empty store only. start: an active store only. conversion: a staged store only, with
-// no worker, no send and no operation that declares one.
-export type StartMode = 'install' | 'start' | 'conversion';
 
 // Each read runs in its own read transaction, or inside the caller's transaction when it passes the
 // wired handle, as a port that renders a short ID inside a write must.
@@ -559,7 +555,6 @@ export type StartResult<Ops extends OperationMap> =
         | 'migrate'
         | 'projection'
         | 'prefix-clash'
-        | 'core-subjects'
         | 'duplicate-feature'
         | 'not-installed'
         | 'partial'

@@ -134,11 +134,6 @@ test.each([
     'the feature name kernel is reserved',
   ],
   [
-    'the agent feature name',
-    (ctx) => [ctx.buildFeature('agent', {}, { operations: {} })],
-    'the feature name agent is reserved',
-  ],
-  [
     'the events feature name',
     (ctx) => [ctx.buildFeature('events', {}, { operations: {} })],
     'the feature name events is reserved',
