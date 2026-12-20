@@ -214,7 +214,9 @@ async function runStart<
     outbox: plan.outbox,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
-    inputChecks: start.services.flatMap((service) => service.checkInput ?? []),
+    inputChecks: start.services.flatMap((service) =>
+      service.checkInput === undefined ? [] : [{ service: service.key, check: service.checkInput }],
+    ),
 
     // A conversion reaches nothing outside, so it takes no brought feature, which could send.
     bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),

@@ -58,9 +58,9 @@ export async function runCheck(
     ),
   );
 
-  try {
-    for (const checkInput of inputChecks) {
-      const issues = await checkInput({
+  for (const inputCheck of inputChecks) {
+    try {
+      const issues = await inputCheck.check({
         schema: installed.operation.input,
         value: request.value,
         tx: { wired: ftx.wired, action: request.origin },
@@ -69,8 +69,15 @@ export async function runCheck(
       if (issues.length > 0) {
         return toInvalid(issues);
       }
+    } catch (error) {
+      return {
+        kind: 'failed',
+        reason: `the ${inputCheck.service} service failed to check the input of ${installed.name}: ${describeError(error)}`,
+      };
     }
+  }
 
+  try {
     const found = await check?.(request.value, { ...ftx, action: request.origin });
 
     if (found === undefined) {

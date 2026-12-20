@@ -218,6 +218,12 @@ export interface KernelOpsKit {
   readonly featureRead: (ktx: KernelReadTx, feature: string) => ReadTx<AnyScope>;
 }
 
+// A service's check of every input, under the service's key, so a failure names the service.
+export interface InputCheck {
+  readonly service: string;
+  readonly check: NonNullable<Service['checkInput']>;
+}
+
 export interface KernelContext {
   readonly store: Store;
   readonly log: EventLog;
@@ -232,7 +238,7 @@ export interface KernelContext {
   readonly operations: InstalledOperations;
 
   // What the services ask of every input, before the operation's own check.
-  readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
+  readonly inputChecks: readonly InputCheck[];
   readonly outbox: Deferred<Outbox>;
 
   // The name and type of a file a card shows, or null when the distribution reads none.

@@ -332,6 +332,29 @@ test('it asks each service about an input before the operation checks it', async
   });
 });
 
+test("it names the service whose input check throws in the action's failure", async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    checkInput: () => Promise.reject(new Error('the notebook is locked')),
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.plant', { name: 'rose' });
+
+  expect({ result, checks: ctx.counts.checks }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'the notes service failed to check the input of garden.plant: the notebook is locked',
+    },
+    checks: 0,
+  });
+});
+
 test("it hands a service the action's word on access with the transaction", async () => {
   const ctx = setupTest();
   const notes = buildTestService({ key: 'notes' });
