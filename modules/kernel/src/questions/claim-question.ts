@@ -54,7 +54,6 @@ export async function claimQuestion(
       { kind: 'reject-action' },
       { kind: 'attempt' },
       { kind: 'unknown-send' },
-      { kind: 'refused-send' },
       async (route) => {
         await ktx.append({
           kind: 'kernel.question-answered',
@@ -181,7 +180,7 @@ export function buildAnswerSnapshot(row: QuestionRow): AnswerSnapshot {
 }
 
 function pickTarget(row: QuestionRow): QuestionTarget {
-  if (row.reason === 'unknown-send' || row.reason === 'refused-send') {
+  if (row.reason === 'unknown-send') {
     return row.reason;
   }
 

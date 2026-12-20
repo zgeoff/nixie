@@ -4,7 +4,7 @@ import type { WithdrawnBy } from '../../types.ts';
 export interface WithdrawalCandidate {
   readonly actionID: string;
   readonly questionID: string;
-  readonly reason: 'ruling' | 'unknown-send' | 'refused-send';
+  readonly reason: 'ruling' | 'unknown-send';
   readonly cause: readonly SubjectRef[];
   readonly inputErased: boolean;
   readonly raisedEventErased: boolean;

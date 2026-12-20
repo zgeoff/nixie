@@ -138,11 +138,6 @@ function pickClearReason(reason: QuestionReason): JsonObject {
       sendID: unknown.sendID,
       attempts: unknown.attempts,
     }))
-    .with({ kind: 'refused-send' }, (refused) => ({
-      kind: refused.kind,
-      sendID: refused.sendID,
-      refusals: refused.refusals,
-    }))
     .with({ kind: 'ruling' }, (ruling) => ({
       kind: ruling.kind,
       sendID: ruling.sendID,
@@ -154,15 +149,11 @@ function pickClearReason(reason: QuestionReason): JsonObject {
     .exhaustive();
 }
 
-// A ruling's text quotes the owner's rules, its detail is free data, and a refusal's reason is the
-// service's own text, so each stays sealed.
+// A ruling's text quotes the owner's rules and its detail is free data, so both stay sealed.
 function pickSealedReason(reason: QuestionReason): { readonly reasonJSON?: string } {
   return match(reason)
     .returnType<{ readonly reasonJSON?: string }>()
     .with({ kind: 'unknown-send' }, () => ({}))
-    .with({ kind: 'refused-send' }, (refused) => ({
-      reasonJSON: JSON.stringify({ text: refused.refusal }),
-    }))
     .with({ kind: 'ruling' }, (ruling) => {
       const sealed =
         ruling.reason.detail === undefined
