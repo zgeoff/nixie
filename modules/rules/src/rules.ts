@@ -14,8 +14,11 @@ import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
+import { readPlaces } from './policy/read-places.ts';
+import { readUses } from './policy/read-uses.ts';
+import type { ReadShortID } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
-import type { RulesPolicyConfig } from './policy/types.ts';
+import type { ListKeeper, RulesPolicyConfig } from './policy/types.ts';
 import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
@@ -39,9 +42,11 @@ import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { RuledAction, StoredRule } from './types.ts';
 
-// The part of a started host the rules read: every operation there is now, with its effects.
+// The part of a started host the rules read: every operation there is now, with its effects, and
+// the short ID of each thing an action uses, which a rule names it by.
 export interface InstalledEffects {
   readonly effects: () => ReadonlyMap<string, readonly string[]>;
+  readonly shortIDs: { readonly readShortID: ReadShortID };
 }
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
@@ -77,8 +82,17 @@ export function rules() {
 
   let content: ReadonlyMap<string, readonly string[] | null> = new Map();
 
+  // the features that bring others, asked at each call, because what they bring comes and goes
+  let bringers: readonly AnyFeature[] = [];
+  let readShortID: ReadShortID | null = null;
   let readZone: (() => string) | null = null;
   let readYouID: (() => string) | null = null;
+  let placeLists: Readonly<Record<string, ListKeeper>> = {};
+
+  const isBrought = (operation: string): boolean =>
+    bringers.some((bringer) =>
+      (bringer.features?.() ?? []).some((brought) => Object.hasOwn(brought.operations, operation)),
+    );
 
   const readKnown = (): ReadonlySet<string> | null => {
     if (readInstalled === null) {
@@ -104,6 +118,9 @@ export function rules() {
     state: 'active' | 'retired' | 'any',
   ): Promise<readonly ListedRule[]> => {
     const known = readKnown();
+
+    const kept = new Set(Object.keys(placeLists));
+
     const stored: ListedRule[] = [];
 
     const heads = await items.list(tx, { state });
@@ -126,7 +143,7 @@ export function rules() {
       };
 
       if (read.kind === 'found') {
-        const issues = collectRuleIssues(read.item.body, known);
+        const issues = collectRuleIssues(read.item.body, known, kept);
 
         stored.push({
           ...base,
@@ -347,7 +364,7 @@ export function rules() {
         const stored = await readStoredRules(tx, 'active');
 
         const known = readKnown();
-        const issues = collectRuleIssues(input.draft.body, known);
+        const issues = collectRuleIssues(input.draft.body, known, new Set(Object.keys(placeLists)));
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -356,13 +373,21 @@ export function rules() {
         }
 
         const marked = content.get(input.action.operation);
+        const tested = input.action.impact;
 
         const action: RuledAction = {
           operation: input.action.operation,
           actorID: input.action.actorID,
           effects: readEffects(input.action.operation),
           cause: input.action.cause ?? [],
-          impact: input.action.impact,
+          impact: {
+            changesData: tested.changesData,
+            undoable: tested.undoable,
+            widensAccess: tested.widensAccess,
+            destinations: await readPlaces(tx.wired, tested.destinations, placeLists),
+            ...(tested.uses === undefined ? {} : { uses: tested.uses }),
+            ...(tested.price === undefined ? {} : { price: tested.price }),
+          },
           input: input.action.input,
           contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
           atMs: tx.nowMs,
@@ -441,11 +466,18 @@ export function rules() {
   const policy = (config: RulesPolicyConfig) => {
     readZone = config.readZone;
     readYouID = () => config.you;
+    placeLists = config.placeLists ?? {};
 
     return kit.policy(async (input, tx) => {
       const stored = input.actor.id === config.you ? [] : await readStoredRules(tx, 'active');
       const known = readKnown();
-      const action = toRuledAction(input, config.readZone());
+
+      const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
+
+      const uses =
+        readShortID === null ? [] : await readUses(tx.wired, input.impact.uses ?? [], readShortID);
+
+      const action = toRuledAction(input, config.readZone(), { places, uses });
       const condition = toConditionInput(action);
 
       const ruleRuling = (latestAfterMs: number | null) => {
@@ -464,7 +496,14 @@ export function rules() {
       const answer = input.check.kind === 'answer' ? input.check.presence : null;
       const isAnswerTapped = answer !== null && config.isFreshTap(answer, input.inputDigest);
 
-      return pickConsent(config, { input, isTapped, isAnswerTapped, ruleRuling });
+      return pickConsent(config, {
+        input,
+        isTapped,
+        isAnswerTapped,
+        ruleRuling,
+        uses,
+        isBrought: isBrought(input.operation),
+      });
     });
   };
 
@@ -472,9 +511,12 @@ export function rules() {
     feature,
     policy,
 
-    // features: every installed feature, for the arguments each operation marks as free text
+    // features: every installed feature, for the arguments each operation marks as free text and
+    // the features each brings
     bind: (host: InstalledEffects, features: readonly AnyFeature[]) => {
       readInstalled = host.effects;
+      readShortID = host.shortIDs.readShortID;
+      bringers = features.filter((installedFeature) => installedFeature.features !== null);
 
       content = new Map(
         features.flatMap((installedFeature) =>

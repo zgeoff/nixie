@@ -86,6 +86,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return readYou().act('models.set-roles', { conversation: 'chosen' });
     },
+    writeAskRule: async (name: string, effect: string) => {
+      const written = await readYou().act('rules.change', {
+        kind: 'write',
+        body: { name, ruling: 'ask', effects: [effect] },
+      });
+
+      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+    },
     askToWriteSkill: async (text: string) => {
       const asked = await assistant().act('skills.write', {
         name: 'garden',
@@ -94,7 +102,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(
         asked.kind === 'asked',
-        `the starter rules ask before the assistant writes a skill, got ${asked.kind}`,
+        `your ask rule asks before the assistant writes a skill, got ${asked.kind}`,
       );
 
       const listed = await readYou().act('kernel.questions', { state: 'open' });
@@ -435,6 +443,7 @@ test('it tells the model a call that waited for you ran once you approve it, and
     { text: 'The garden skill is saved.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
   await ctx.post('Save a skill for watering the garden.');
 
   await waitFor(() => {
@@ -460,6 +469,8 @@ test('it tells the conversation once that the owner rejected a held call, across
     { text: 'Nothing else.' },
     { text: 'Still nothing.' },
   ]);
+
+  await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -498,6 +509,8 @@ test('it tells the conversation what the owner decided after a forget renews the
     { text: 'Good, the skill is saved.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
+
   const ferns = await ctx.post('Remind me to water the ferns.');
 
   await waitFor(() => {
@@ -533,6 +546,8 @@ test('it keeps a held call outcome out of your conversation, page by page, while
     { text: 'Noted.' },
     { text: 'Noted again.' },
   ]);
+
+  await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -603,6 +618,7 @@ test('it tells the model a call it made waits for the owner, without running it'
     { text: 'I asked you to approve the skill.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
   await ctx.post('Save a skill for watering the garden.');
 
   await waitFor(() => {
@@ -613,7 +629,7 @@ test('it tells the model a call it made waits for the owner, without running it'
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule can't undo asks before skills\.write/u,
+      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule ask skills asks before skills\.write/u,
     ),
     skill: null,
   });

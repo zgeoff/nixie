@@ -1,4 +1,9 @@
-import type { Presence } from '@heynixie/kernel';
+import type { PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+
+type Place = PolicyInput['impact']['destinations'][number];
+
+// Whether a list that another feature keeps holds the place, read in the policy's own transaction.
+export type ListKeeper = (wired: WiredRead, place: Place) => Promise<boolean>;
 
 interface WidenByRule {
   readonly actorID: string;
@@ -16,6 +21,9 @@ export interface RulesPolicyConfig {
 
   // whether the presence a transport verified is a fresh tap bound to this input
   readonly isFreshTap: (presence: Presence, inputDigest: string) => boolean;
+
+  // the keeper of each list of places a rule can name, such as @known for the places the user knows
+  readonly placeLists?: Readonly<Record<string, ListKeeper>>;
 
   // ask: an action of the assistant's that widens access always becomes a question
   readonly widensAccess: 'ask' | 'by-rule';

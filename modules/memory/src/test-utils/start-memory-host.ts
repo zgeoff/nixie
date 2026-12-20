@@ -20,7 +20,7 @@ export interface MemoryHostOptions {
   // the policy asks the owner before each change the assistant makes
   readonly asksBeforeAssistantChanges?: true;
 
-  // the policy asks before every action that can't be undone, as the starter rules do
+  // the policy asks before every action that can't be undone, as no starter rule allows a forget
   readonly asksWhatCannotBeUndone?: true;
 }
 

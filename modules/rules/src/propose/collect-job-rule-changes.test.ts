@@ -77,6 +77,7 @@ test.each<[string, Partial<RuleBody>]>([
   ['an allow that expires', { expiresAtMs: 10 }],
   ['an allow with an except block', { except: [{ actors: ['partner'] }] }],
   ['an allow with checks', { checks: [{ arg: 'title', op: 'eq', value: 'x' }] }],
+  ['an allow on one thing used', { uses: [{ type: 'wallet.card', in: ['crd2'] }] }],
 ])('it still proposes an allow past %s', (_title, extra) => {
   const allow = buildMockStoredRule({
     name: 'allow-notes',
@@ -123,6 +124,27 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
       atMs: 0,
     }),
   ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
+});
+
+test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {
+  const ask = buildMockStoredRule({
+    name: 'ask-shared-card',
+    ruling: 'ask',
+    uses: [{ type: 'wallet.card', in: ['crd2'] }],
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectJobRuleChanges({
+      rules: [ask, allow],
+      job: { type: 'tasks.job', id: 'weekly-seeds' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'wallet.pay', effects: ['wallet.pay'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: ['wallet.pay'], refused: [] });
 });
 
 test('it leaves a rule that cannot be read out of the changes', () => {

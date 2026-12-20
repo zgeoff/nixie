@@ -1,23 +1,25 @@
 # 0061: A job's yes is a rule change
 
 - Date: 2026-12-09
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-When the assistant defines a job whose actions would ask at every job run, nixie asks you once, when
-it defines the job. Your yes is a change to your rules and nothing else. The question proposes these
-rule changes:
+When the assistant defines a job (a task's scheduled work) whose actions would ask at every job run,
+nixie asks you once, when it defines the job. Your yes is a change to your rules and nothing else.
+The question proposes these rule changes:
 
-- an exception that names the job on each ask rule that the job's actions always meet;
-- an allow rule that names the job for each action that no rule covers.
+- an exception that names the job, added to each ask rule that matches every action the job takes;
+- an allow rule that names the job, for each action that no rule covers.
 
-Each exception and each allow rule matches the job's own subject in the cause, as well as the
-`tasks.run` type, so it covers that job's runs and no other job. The yes never touches a deny rule,
-or a rule whose match depends on arguments, destinations, sources or a condition. Those rules keep
-deciding each action.
+Each exception and each allow rule matches the job's own subject in the action's cause, which is the
+list of subjects that led to the action, as
+[decision 0065](0065-a-cause-is-a-list-of-subject-references.md) defines it. It also matches the
+`tasks.run` subject type that the cause of every job run holds. So it covers that job's runs and no
+other job. The yes never touches a deny rule, or a rule whose match depends on arguments,
+destinations, a price, what an action uses or a condition. Those rules keep deciding each action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens
 access. The rules stay the one place that decides an action, as

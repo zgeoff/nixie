@@ -2,43 +2,72 @@ import type { RuleBody } from '@heynixie/rules';
 import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
 import type { NixieActors } from '../start/pick-nixie-actors.ts';
 
-// The generic rules install writes once, naming no person: an undoable change inside nixie runs,
-// one that can't be undone asks, and sign-in and the host's codes run unasked for a fresh install.
-export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
-  const signIn = { actors: [actors.signIn.id], effects: [...SIGN_IN_OPERATIONS] };
-  const hostCodes = { actors: [actors.host.id], effects: [...HOST_CODE_OPERATIONS] };
-
+// The generic rules every installation starts with, naming no person: reads and undoable changes
+// inside nixie run, and sign-in and the host's codes run unasked for a fresh install. Anything
+// else asks because no rule allows it, so the user can allow it from its card.
+export function buildNixieBaseRules(actors: NixieActors): readonly RuleBody[] {
   return [
     {
-      name: 'reads',
+      name: 'allow-reads',
       ruling: 'allow',
       impact: { changesData: false, destinations: 'none' },
       note: 'Reading inside nixie never asks.',
     },
     {
-      name: 'undoable changes inside nixie',
+      name: 'allow-undoable-changes',
       ruling: 'allow',
       impact: { undoable: true, destinations: 'none' },
       note: 'A change that stays inside nixie and can be undone never asks.',
     },
     {
-      name: "can't undo",
-      ruling: 'ask',
-      impact: { undoable: false },
-      except: [signIn, hostCodes],
-      note: "An action that can't be undone always asks, except signing a device in and issuing a code from the host.",
-    },
-    {
-      name: 'sign-in',
+      name: 'allow-sign-in',
       ruling: 'allow',
-      ...signIn,
+      actors: [actors.signIn.id],
+      effects: [...SIGN_IN_OPERATIONS],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
     },
     {
-      name: 'host-issued codes',
+      name: 'allow-host-codes',
       ruling: 'allow',
-      ...hostCodes,
+      actors: [actors.host.id],
+      effects: [...HOST_CODE_OPERATIONS],
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
+    },
+  ];
+}
+
+// What a new nixie also starts with: the work it does in the background, allowed by name. An import
+// leaves these out, because the user's own v1 rules decide.
+export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
+  return [
+    ...buildNixieBaseRules(actors),
+    {
+      name: 'allow-tasks',
+      ruling: 'allow',
+      effects: [
+        'tasks.start',
+        'tasks.message',
+        'tasks.send',
+        'tasks.stop',
+        'tasks.schedule',
+        'tasks.unschedule',
+      ],
+      impact: { destinations: 'none' },
+      note: 'Starting, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-skills',
+      ruling: 'allow',
+      effects: ['skills.write', 'skills.edit', 'skills.retire'],
+      impact: { destinations: 'none' },
+      note: 'Keeping skills never asks, and every version stays.',
+    },
+    {
+      name: 'allow-notebook',
+      ruling: 'allow',
+      effects: ['notebook.link', 'notebook.retire', 'notebook.forget'],
+      impact: { destinations: 'none' },
+      note: 'Linking, retiring and forgetting a note never asks.',
     },
   ];
 }

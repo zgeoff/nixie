@@ -28,6 +28,20 @@ export interface StoredRule {
   readonly issues: readonly string[];
 }
 
+// A place an action reaches, with the name of each list that holds it, such as @known.
+export interface RuledPlace {
+  readonly kind: string;
+  readonly id: string;
+  readonly lists?: readonly string[];
+}
+
+// A thing an action uses, by the short ID a rule names it with; null for one that has none yet,
+// such as a skill not written yet, which only a rule that names its type alone can match.
+export interface RuledUse {
+  readonly type: string;
+  readonly id: string | null;
+}
+
 // One action as the rules read it.
 export interface RuledAction {
   readonly operation: string;
@@ -38,7 +52,11 @@ export interface RuledAction {
     readonly changesData: boolean;
     readonly undoable: boolean;
     readonly widensAccess: boolean;
-    readonly destinations: readonly { readonly kind: string; readonly id: string }[];
+    readonly destinations: readonly RuledPlace[];
+    readonly uses?: readonly RuledUse[];
+
+    // in the distribution's one currency; null when nixie has no rate, left out when it costs nothing
+    readonly price?: number | null;
   };
   readonly input: unknown;
   readonly contentArgs: ReadonlySet<string> | 'all';

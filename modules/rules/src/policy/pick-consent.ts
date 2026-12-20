@@ -3,6 +3,7 @@ import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildAlwaysAllowRule } from '../propose/build-always-allow-rule.ts';
+import type { RuledUse } from '../types.ts';
 import type { RulesPolicyConfig } from './types.ts';
 
 export type ConsentConfig = Pick<
@@ -25,6 +26,11 @@ export interface ConsentFacts {
 
   // the rules' ruling on this action; null when the installed effects are not read yet
   readonly ruleRuling: (latestAfterMs: number | null) => RulesRuling | null;
+
+  // what an offered rule pins: the things the action uses, by short ID, and whether a feature that
+  // another feature brought declares the operation
+  readonly uses: readonly RuledUse[];
+  readonly isBrought: boolean;
 }
 
 // What the standard consent decides before and around the rules: your own action runs, needing a
@@ -112,7 +118,7 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
   return match(ruled.kind)
-    .with('ask', () => buildRuledAsk(config, input, ruled.text, credits))
+    .with('ask', () => buildRuledAsk(config, facts, ruled.text, credits))
     .with('allow', () => ({ kind: 'allow' as const, reason: { text: ruled.text, credits } }))
     .exhaustive();
 }
@@ -133,10 +139,11 @@ function buildAsk(
 // raised offers none.
 function buildRuledAsk(
   config: ConsentConfig,
-  input: PolicyInput,
+  facts: ConsentFacts,
   text: string,
   credits: Ruling['reason']['credits'],
 ): Ruling {
+  const input = facts.input;
   const ask = buildAsk(config, input, text, credits);
 
   if (credits.length > 0) {
@@ -149,7 +156,10 @@ function buildRuledAsk(
     actorID: input.actor.id,
     input: input.input,
     contentArgs: input.contentArgs === null ? 'unmarked' : new Set(input.contentArgs),
+    isBrought: facts.isBrought,
     destinations: input.impact.destinations,
+    uses: facts.uses,
+    ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
   });
 
   if (always.kind === 'none') {

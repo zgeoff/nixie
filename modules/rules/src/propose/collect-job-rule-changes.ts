@@ -126,9 +126,14 @@ function toEffects(operation: JobOperation): string[] {
 }
 
 // A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
-// action never depends on that action's arguments, places, impact or a condition.
+// action never depends on that action's arguments, places, impact, what it uses or a condition.
 function isFixedRule(body: RuleBody): boolean {
-  return body.condition === undefined && body.checks === undefined && body.impact === undefined;
+  return (
+    body.condition === undefined &&
+    body.checks === undefined &&
+    body.impact === undefined &&
+    body.uses === undefined
+  );
 }
 
 function isMatch(body: RuleBody, action: RuledAction): boolean {

@@ -11,7 +11,10 @@ import type { ConsentConfig, ConsentFacts } from './pick-consent.ts';
 
 function setupTest() {
   return {
-    pick: (facts: ConsentFacts, overrides: Partial<ConsentConfig> = {}) =>
+    pick: (
+      facts: Omit<ConsentFacts, 'uses' | 'isBrought'> & Partial<ConsentFacts>,
+      overrides: Partial<ConsentConfig> = {},
+    ) =>
       pickConsent(
         {
           you: 'owner',
@@ -22,7 +25,7 @@ function setupTest() {
           questionLimitMs: 60_000,
           ...overrides,
         },
-        facts,
+        { uses: [], isBrought: false, ...facts },
       ),
   };
 }
