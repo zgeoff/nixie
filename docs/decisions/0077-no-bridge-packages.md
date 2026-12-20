@@ -17,8 +17,9 @@ no feature's domain: no `*-schema.ts` file and no module-level mutable state.
 
 Treat copied code as a defect when a layer of glue could provide it and the boundaries still hold.
 
-The [code layout](../architecture/code-layout.md) lists each package and the checks that enforce
-these rules. The reasons and the options turned down follow in this record.
+Find each package and the checks that enforce these rules in the
+[code layout](../architecture/code-layout.md). The reasons and the options turned down follow in
+this record.
 
 ## Why
 

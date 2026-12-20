@@ -143,9 +143,12 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.
 
-`bun run check:name-leaks` refuses the folder name of a feature package in the `src/` of a core
-package. It also refuses the key of a service, such as `timers` or `search`, in a core package other
-than the one that owns that service.
+`bun run check:name-leaks` refuses:
+
+- the folder name of a feature package in the `src/` of a core package;
+- the key of a service, such as `timers` or `search`, in any core package other than the one that
+  owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
+  the kernel's one plug-in point.
 
 `bun run test` refuses:
 
