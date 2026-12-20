@@ -5,10 +5,18 @@ import { matchRule } from './match-rule.ts';
 
 const MISSING_RATE_TEXT = 'nixie has no exchange rate today, so it does not know what it costs';
 
+export type HeldBy =
+  | { readonly by: 'ask-rule'; readonly rule: string }
+  | { readonly by: 'condition-error'; readonly rule: string }
+  | { readonly by: 'no-rule' };
+
 export interface RulesRuling {
   readonly kind: RulingKind;
   readonly text: string;
   readonly credits: readonly StoredRule[];
+
+  // why an ask held the action, by the rule's name, for the words a client puts on it
+  readonly held?: HeldBy;
 }
 
 // The fixed order, whatever the rules' names or read order: a matching deny refuses; then a rule
@@ -37,7 +45,12 @@ export function pickRuling(
   );
 
   if (asked.length > 0) {
-    return buildRuling('ask', asked, action.operation);
+    const held = pickHeldBy(asked);
+
+    return {
+      ...buildRuling('ask', asked, action.operation),
+      ...(held === null ? {} : { held }),
+    };
   }
 
   if (action.impact.price === null) {
@@ -52,7 +65,12 @@ export function pickRuling(
     return buildRuling('allow', allowed, action.operation);
   }
 
-  return { kind: 'ask', text: `no rule allows ${action.operation}`, credits: [] };
+  return {
+    kind: 'ask',
+    text: `no rule allows ${action.operation}`,
+    credits: [],
+    held: { by: 'no-rule' },
+  };
 }
 
 function pickMatch(
@@ -99,4 +117,20 @@ function renderVerb(kind: RulingKind, operation: string): string {
     .with('ask', () => `asks before ${operation}`)
     .with('allow', () => `allows ${operation}`)
     .exhaustive();
+}
+
+// A matching ask rule names the hold before a rule whose condition failed. A rule that can't be
+// read has no name to give, so it leaves the hold to the text alone.
+function pickHeldBy(asked: readonly Matched[]): HeldBy | null {
+  const rule = asked.find((entry) => entry.result === 'match')?.rule.body;
+
+  if (rule !== undefined && rule !== null) {
+    return { by: 'ask-rule', rule: rule.name };
+  }
+
+  const failed = asked.find((entry) => entry.rule.body !== null)?.rule.body;
+
+  return failed === undefined || failed === null
+    ? null
+    : { by: 'condition-error', rule: failed.name };
 }

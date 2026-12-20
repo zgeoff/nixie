@@ -597,7 +597,7 @@ test('it keeps a held call outcome out of your conversation, page by page, while
   });
 });
 
-test('it tells the model a call it made waits for the owner, without running it', async () => {
+test('it names the ask rule that outranked a matching allow rule in a held call, without running it', async () => {
   const ctx = await setupTest([
     {
       calls: [
@@ -630,10 +630,31 @@ test('it tells the model a call it made waits for the owner, without running it'
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule ask skills asks before skills\.write/u,
+      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask skills`, which asks for calls with the effects skills\.write; an ask rule outranks any allow rule that also matches\./u,
     ),
     skill: null,
   });
+});
+
+test('it names the ask rule in the held result of a memory write', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Waters before nine', subject: 'owner' } }],
+      stop: 'calls',
+    },
+    { text: 'I asked you to approve the memory.' },
+  ]);
+
+  await ctx.writeAskRule('ask-memory-writes', 'memory.remember');
+  await ctx.post('Remember that I water before nine.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
+    /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask-memory-writes`, which asks for calls with the effects memory\.remember; an ask rule outranks any allow rule that also matches\./u,
+  );
 });
 
 test('it sends the conversation to the profile you choose for it, from the next request on', async () => {

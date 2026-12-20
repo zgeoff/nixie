@@ -867,6 +867,7 @@ test('it offers with a question the always-allow rule that pins every argument b
   invariant(asked.kind === 'asked', 'no rule allows the write');
 
   expect(asked.reason?.detail).toStrictEqual({
+    held: { by: 'no-rule', effects: ['notebook.write'] },
     always: {
       name: 'always notebook.write',
       ruling: 'allow',
@@ -884,7 +885,9 @@ test('it offers no always-allow rule for an operation that marks no free text', 
 
   invariant(asked.kind === 'asked', 'no rule allows the tag');
 
-  expect(asked.reason?.detail).toBeUndefined();
+  expect(asked.reason?.detail).toStrictEqual({
+    held: { by: 'no-rule', effects: ['notebook.tag'] },
+  });
 });
 
 test('it lets the offered rule allow the same action and ask about another', async () => {
@@ -909,7 +912,7 @@ test('it offers rules only through questions, with no operation that builds one'
   expect(operations).not.toContain('rules.propose-always');
 });
 
-test('it offers no rule when an ask rule raised the question', async () => {
+test('it offers no rule when an ask rule raised the question, and names that rule as the hold', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('rules.change', {
@@ -921,7 +924,9 @@ test('it offers no rule when an ask rule raised the question', async () => {
 
   invariant(asked.kind === 'asked', 'the ask rule asks');
 
-  expect(asked.reason?.detail).toBeUndefined();
+  expect(asked.reason?.detail).toStrictEqual({
+    held: { by: 'ask-rule', rule: 'ask first', effects: ['notebook.write'] },
+  });
 });
 
 test('it knows the effect of an operation a feature brought after the rules were bound', async () => {
@@ -1520,6 +1525,7 @@ test.each([
         text: 'no rule allows wallet.pay',
         credits: [],
         detail: {
+          held: { by: 'no-rule', effects: ['wallet.pay'] },
           always: {
             name: 'always wallet.pay',
             ruling: 'allow',
@@ -1623,6 +1629,7 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
         text: 'no rule allows wallet.pay',
         credits: [],
         detail: {
+          held: { by: 'no-rule', effects: ['wallet.pay'] },
           always: {
             name: 'always wallet.pay',
             ruling: 'allow',
@@ -1654,6 +1661,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
   invariant(asked.kind === 'asked', 'no rule allows the payment');
 
   expect(asked.reason?.detail).toStrictEqual({
+    held: { by: 'no-rule', effects: ['wallet.pay'] },
     always: {
       name: 'always wallet.pay',
       ruling: 'allow',
@@ -1679,6 +1687,7 @@ test('it offers a rule that names only the effect of an operation a feature brou
   invariant(asked.kind === 'asked', 'no rule allows the wave');
 
   expect(asked.reason?.detail).toStrictEqual({
+    held: { by: 'no-rule', effects: ['stall.wave'] },
     always: {
       name: 'always stall.wave',
       ruling: 'allow',
@@ -1706,7 +1715,11 @@ test('it allows a place once the list a rule names holds it', async () => {
       actionID: expect.any(String),
       questionID: expect.any(String),
       shortID: expect.any(String),
-      reason: { text: 'no rule allows web.open', credits: [] },
+      reason: {
+        text: 'no rule allows web.open',
+        credits: [],
+        detail: { held: { by: 'no-rule', effects: ['web.open'] } },
+      },
     },
     after: {
       kind: 'done',

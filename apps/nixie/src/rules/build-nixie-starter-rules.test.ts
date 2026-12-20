@@ -806,6 +806,10 @@ test('it asks before the assistant forgets a memory, because no starter rule all
     actionID: expect.any(String),
     questionID: expect.any(String),
     shortID: expect.any(String),
-    reason: { text: 'no rule allows memory.forget', credits: [] },
+    reason: {
+      text: 'no rule allows memory.forget',
+      credits: [],
+      detail: { held: { by: 'no-rule', effects: ['memory.forget'] } },
+    },
   });
 });
