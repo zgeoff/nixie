@@ -388,7 +388,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     name: 'remove-secrets',
     everyMs: REMOVE_EVERY_MS,
     backOffMs: REMOVE_BACK_OFF_MS,
-    wakesOnCommit: true,
+
+    // A remove commits its withdrawal on the secret's subject, and the provider is told soon after.
+    wakesOn: { subjectTypes: ['secrets.secret'] },
     work: async (context) => {
       const refs = await context.read((tx) => listRemoving(tx.wired));
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
@@ -10,7 +10,7 @@ import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import type { Network } from '../use/types.ts';
 import { secrets } from './secrets.ts';
 
-async function setupTest() {
+async function setupTest(options: { readonly workers?: 'running' | 'manual' } = {}) {
   const noteSchema = z.object({ text: z.string() });
   const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
   const browser = createStandInBrowser();
@@ -135,6 +135,7 @@ async function setupTest() {
     features: first.features,
     services: [first.service],
     scrubText: (text) => latest.scrubText(text),
+    workers: options.workers ?? 'manual',
   });
 
   return { ...first, host, build, browser, sent, provider };
@@ -569,6 +570,27 @@ test('it tells a provider of a removal once, and erases a sign-in that it never 
     list: { kept: [], removed: [{ ref, outcome: 'unknown' }] },
     told: 1,
     again: false,
+  });
+});
+
+test('it tells a provider of a removal as the removal commits, before the next round is due', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await waitForQuiet();
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  await waitForQuiet();
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({ list, told: ctx.provider.told }).toStrictEqual({
+    list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
+    told: 1,
   });
 });
 
