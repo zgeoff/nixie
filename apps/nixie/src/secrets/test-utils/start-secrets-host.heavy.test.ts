@@ -525,10 +525,17 @@ test('it starts on 500 secrets and scrubs every one of them from a large result'
   // Each limit is several times the time an idle machine takes, so only a real slowdown fails.
   expect({
     isReadySoon: second.readyMs < 2000,
+    isSmallScrubSoon: smallScrub.scrubMs < 25,
     isLargeScrubSoon: largeScrub.scrubMs < 1000,
     smallLeaks: [...current, ...clientSecrets].filter((value) =>
       smallScrub.scrubbed.includes(value),
     ),
     largeLeaks: current.filter((value) => largeScrub.scrubbed.includes(value)),
-  }).toStrictEqual({ isReadySoon: true, isLargeScrubSoon: true, smallLeaks: [], largeLeaks: [] });
+  }).toStrictEqual({
+    isReadySoon: true,
+    isSmallScrubSoon: true,
+    isLargeScrubSoon: true,
+    smallLeaks: [],
+    largeLeaks: [],
+  });
 });
