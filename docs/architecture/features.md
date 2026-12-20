@@ -6,8 +6,9 @@ kernel runs every call on one path: it parses the input, asks the policy, asks t
 policy says to, then prepares, applies and sends. A feature holds the facts of its own domain: its
 input and output, its impact, the sentence that describes one action, and the guidance the model
 reads. A distribution chooses which features run, wires each port a feature declares, and decides
-every consent question. So a new feature brings its operations, and the model's tools and the web
-client pick them up with no change of their own.
+every consent question. So a new feature brings its operations, and the web client picks them up
+with no change of its own. The model's tools need one more step: add each operation's name to the
+assistant's reach, as step 4 of [A feature from start to end](#a-feature-from-start-to-end) says.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and something else implements: another
