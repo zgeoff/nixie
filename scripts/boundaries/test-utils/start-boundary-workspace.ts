@@ -135,6 +135,13 @@ function toResult(exitCode: number): CheckResult {
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
   await workspace.writePackage('modules/agent', 'core', []);
   await workspace.writeFile('modules/agent/src/index.ts', 'export const agentName = "agent";\n');
+
+  // the real agent package names threads, so its name-leaks exception must match a file here too
+  await workspace.writeFile(
+    'modules/agent/src/threads.ts',
+    'export const threads: string[] = [];\n',
+  );
+
   await workspace.writePackage('modules/events', 'core', ['@heynixie/agent']);
 
   await workspace.writeFile(
