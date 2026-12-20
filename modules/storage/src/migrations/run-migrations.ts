@@ -2,21 +2,13 @@ import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { readRowString } from '../rows/read-row-string.ts';
 import { toTypedTables } from '../to-typed-tables.ts';
-import type {
-  DeclaredOwner,
-  DeclaredRevision,
-  LedgerRow,
-  MigrationResult,
-  MigrationStep,
-  OwnerSchema,
-  Refused,
-} from '../types.ts';
+import type { LedgerRow, MigrationResult, MigrationStep, OwnerSchema, Refused } from '../types.ts';
 import { collectForeignChanges } from './collect-foreign-changes.ts';
 import { pickMigrationSteps } from './pick-migration-steps.ts';
 import { readCatalog } from './read-catalog.ts';
-import { readDeclaredRevision } from './read-declared-revision.ts';
+import { readDeclaredOwners } from './read-declared-owners.ts';
 
-interface LedgerTables {
+export interface LedgerTables {
   readonly storage_revisions: LedgerRow & { readonly applied_at_ms: number };
 }
 
@@ -86,37 +78,6 @@ export async function runMigrations(
   } finally {
     await sql`pragma foreign_keys = on`.execute(db);
   }
-}
-
-// Reads each migration's SQL without a database. A migration whose dry run throws, or compiles
-// differently on a second run, is refused before anything runs.
-async function readDeclaredOwners(
-  owners: readonly OwnerSchema[],
-): Promise<{ readonly kind: 'declared'; readonly owners: DeclaredOwner[] } | Refused> {
-  const declared: DeclaredOwner[] = [];
-
-  for (const owner of owners) {
-    const revisions: DeclaredRevision[] = [];
-
-    for (const migration of owner.migrations) {
-      try {
-        const revision = await readDeclaredRevision(migration);
-
-        revisions.push(revision);
-      } catch (error) {
-        return {
-          kind: 'refused',
-          reason: 'revision-failed',
-          owner: owner.name,
-          detail: `${migration.name}: ${error instanceof Error ? error.message : String(error)}`,
-        };
-      }
-    }
-
-    declared.push({ owner: owner.name, revisions });
-  }
-
-  return { kind: 'declared', owners: declared };
 }
 
 // Carries a refusal out of the transaction, so the store rolls back everything before it.
