@@ -18,7 +18,9 @@ the provider when a secret is removed, and scrubs every known value from every r
 sealed secret that another service made opens nothing.
 
 Bootstrap config, meaning the data path, the root key path and the port, comes from a file or the
-environment.
+environment. The distribution reads it once, before the store opens. The
+[Configuration section of the features doc](../architecture/features.md#configuration) says how a
+feature declares each value.
 
 ## Why
 
