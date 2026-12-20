@@ -10,14 +10,16 @@ A capability decides what an actor can reach, and it is the handle the actor act
 kernel keeps each actor as an identity with no role. The distribution's capabilities table has one
 row for each installed operation, and the row names who may ask for it: you, the conversation, a
 task, the host command, sign-in, or the context a turn starts with. Each capability reaches one
-column of the table, so a new power for you or for the model is a deliberate choice. A capability
-derived for a task can only narrow the reach of the capability it came from, and stopping the task's
-cause revokes it.
+column of the table, so a new power for you or for the model is a deliberate choice. A task reaches
+only operations in the task column. The capability derived for a task can only narrow the reach of
+the capability it came from, and stopping the task's cause revokes it.
 
 ## Why
 
 - One place decides reach, so the policy never checks again what the capability settled.
-- A new operation reaches the model only when its row in the table names the model's thread.
+- A new operation reaches the model only when its row in the table names the conversation or a task.
+  [A feature from start to end](../architecture/features.md#a-feature-from-start-to-end) shows how
+  to add a row.
 - A task holds only the reach it needs, and loses it when it stops.
 
 ## Rejected alternatives

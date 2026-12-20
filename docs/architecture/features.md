@@ -6,9 +6,11 @@ kernel runs every call on one path: it parses the input, asks the policy, asks t
 policy says to, then prepares, applies and sends. A feature holds the facts of its own domain: its
 input and output, its impact, the sentence that describes one action, and the guidance the model
 reads. A distribution chooses which features run, wires each port a feature declares, and decides
-every consent question. So a new feature brings its operations, and the web client picks them up
-with no change of its own. The model's tools need one more step: add each operation's name to the
-assistant's reach, as step 4 of [A feature from start to end](#a-feature-from-start-to-end) says.
+every consent question. A new feature brings its operations, and each one needs a row in the
+distribution's capabilities table, which names who may call it, as step 4 of
+[A feature from start to end](#a-feature-from-start-to-end) says. The web client then picks up each
+operation whose row names `you`, and the model each one whose row names `conversation` or `tasks`,
+with no change of their own.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and something else implements: another
@@ -74,8 +76,8 @@ field is optional.
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
   on. A forget of the subject also erases the results drawn from it.
-- Read a result only from the feature's own tables and a forget of its subject leaves that result in
-  place.
+- Expect a forget to leave in place a result that the operation read only from the feature's own
+  tables.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
