@@ -109,7 +109,10 @@ function renderTyped(schema: Record<string, unknown>, type: unknown, depth: numb
   if (type === 'array') {
     const item = renderSchema(schema['items'], depth);
 
-    return isTopLevelUnion(item) ? `readonly (${item})[]` : `readonly ${item}[]`;
+    // A list of lists needs the parentheses too, or the second readonly is a syntax error.
+    return isTopLevelUnion(item) || item.startsWith('readonly ')
+      ? `readonly (${item})[]`
+      : `readonly ${item}[]`;
   }
 
   if (type === 'object') {

@@ -158,7 +158,7 @@ test('it holds a skill the model writes under the rule that asks before what it 
   expect(ctx.requests[1]?.messages.slice(-2)).toStrictEqual([
     expect.objectContaining({
       name: 'skills_write',
-      text: expect.stringMatching(/^This call has not run\. It waits for the owner's approval/u),
+      text: expect.stringMatching(/^Waiting for approval as `qst_\w+`\./u),
     }),
     expect.objectContaining({
       name: 'skills_read',

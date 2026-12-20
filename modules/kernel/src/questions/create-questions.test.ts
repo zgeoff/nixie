@@ -157,6 +157,7 @@ test('#raise records an open question with its description, choices and the earl
     },
     raisedAtMs: 1_000_000,
     expiry: { atMs: 2_000_000, source: 'policy' },
+    laterUntilMs: null,
     state: { kind: 'open' },
   });
 });

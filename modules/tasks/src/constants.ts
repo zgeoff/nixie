@@ -59,6 +59,10 @@ export const MAX_BRIEF_CHARACTERS = 20_000;
 // A task's own message operation, which every task's capability reaches beside its tools.
 export const TASK_MESSAGE_OPERATION = 'tasks.send';
 
+// The kernel's operation that takes back a question, which every task's capability reaches too, so
+// a task can withdraw what it asked.
+export const TASK_WITHDRAW_OPERATION = 'kernel.withdraw';
+
 // What each kind of tasks operation does, for the policy.
 export const CHANGES_TASKS = {
   changesData: true,

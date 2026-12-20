@@ -25,6 +25,7 @@ export function buildMockQuestion(overrides: Partial<Question> = {}): Question {
     },
     raisedAtMs: 1_800_000_000_000,
     expiry: null,
+    laterUntilMs: null,
     state: { kind: 'open' },
     ...overrides,
   };

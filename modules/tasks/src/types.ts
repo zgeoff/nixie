@@ -160,6 +160,10 @@ export interface TasksOptions {
   // false while no prices are stored, which refuses every dollar limit at start and schedule.
   readonly hasPrices: WiredReadPort<[], boolean>;
 
+  // The family each operation's question lists under, for each operation that isn't a plain action,
+  // such as 'skills.write': 'skill'. Leave it out to list every question as an action.
+  readonly family?: Readonly<Record<string, QuestionFamily>>;
+
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
 
@@ -167,6 +171,9 @@ export interface TasksOptions {
   readonly hopLimit?: number;
   readonly cleanupEveryMs?: number;
 }
+
+// The kind of question the assistant lists, in v1's words for a proposal's family.
+export type QuestionFamily = 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
 
 // State.
 

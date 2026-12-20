@@ -28,6 +28,9 @@ import type {
   WiredReadPort,
   WiredTx,
 } from '../types.ts';
+import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
+
+export type * from './asks/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Policy and rulings.
@@ -77,84 +80,6 @@ export type Ruling =
 export type Policy = WiredReadPort<[input: PolicyInput], Ruling>;
 
 // ---------------------------------------------------------------------------------------------
-// Questions and answers.
-export type AskChoice = 'approve' | 'reject';
-
-export type UnknownSendChoice = 'retry' | 'happened' | 'drop';
-
-export type RefusedSendChoice = 'retry' | 'drop';
-
-export interface ChoiceSpec<Choice extends string> {
-  readonly choice: Choice;
-  readonly label: string;
-  readonly takesEdits?: boolean;
-}
-
-export type QuestionReason =
-  | { readonly kind: 'ruling'; readonly reason: RulingReason; readonly sendID: SendID | null }
-  | { readonly kind: 'unknown-send'; readonly sendID: SendID; readonly attempts: number }
-
-  // The service turned down every attempt that reached it, so nothing went out.
-  | {
-      readonly kind: 'refused-send';
-      readonly sendID: SendID;
-
-      // the attempts the service turned down; an attempt that asked the user never counts
-      readonly refusals: number;
-
-      // the service's reason for its last refusal
-      readonly refusal: string;
-    };
-
-export type WithdrawnBy =
-  | { readonly kind: 'stop'; readonly cause: SubjectRef }
-  | { readonly kind: 'forget'; readonly subject: SubjectRef }
-
-  // The subject, which the action uses, changed, or a newer action that uses it asked.
-  | { readonly kind: 'changed'; readonly subject: SubjectRef };
-
-export type QuestionState<Choice extends string> =
-  | { readonly kind: 'open' }
-  | {
-      readonly kind: 'answered';
-      readonly byActorID: string;
-      readonly choice: Choice;
-      readonly atMs: number;
-      readonly presence: Presence | null;
-    }
-  | { readonly kind: 'withdrawn'; readonly by: WithdrawnBy; readonly atMs: number }
-  | { readonly kind: 'expired'; readonly source: 'operation' | 'policy'; readonly atMs: number };
-
-export interface Question<Choice extends string = string> {
-  readonly id: QuestionID;
-  readonly shortID: string;
-  readonly actionID: ActionID;
-  readonly operation: string;
-  readonly actorID: string;
-  readonly cause: readonly SubjectRef[];
-  readonly reason: QuestionReason;
-  readonly choices: readonly ChoiceSpec<Choice>[];
-  readonly description:
-    | { readonly kind: 'drawn'; readonly value: Description; readonly version: string }
-    | { readonly kind: 'failed' };
-  readonly raisedAtMs: number;
-  readonly expiry: { readonly atMs: number; readonly source: 'operation' | 'policy' } | null;
-  readonly state: QuestionState<Choice>;
-}
-
-export interface Edit {
-  readonly path: readonly (string | number)[];
-  readonly value: JsonValue;
-}
-
-export interface Answer<Choice extends string = string> {
-  readonly questionID: QuestionID;
-  readonly choice: Choice;
-  readonly seenDescriptionVersion: string | null;
-  readonly edits?: readonly Edit[];
-}
-
-// ---------------------------------------------------------------------------------------------
 // Action results. One shape for every surface.
 export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
   | {
@@ -171,7 +96,12 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly sentence?: string;
     }
   | { readonly kind: 'denied'; readonly actionID: ActionID; readonly reason: RulingReason }
-  | { readonly kind: 'rejected'; readonly actionID: ActionID; readonly byActorID: string }
+  | {
+      readonly kind: 'rejected';
+      readonly actionID: ActionID;
+      readonly byActorID: string;
+      readonly note?: string;
+    }
   | {
       readonly kind: 'asked';
       readonly actionID: ActionID;
@@ -222,6 +152,9 @@ export type AnswerResult =
 
   // The work is held, so the approval is held too, and the action runs once nothing holds it.
   | { readonly kind: 'held'; readonly by: readonly Hold[] }
+
+  // The question stays open, and comes back at that time.
+  | { readonly kind: 'later'; readonly untilMs: number }
   | { readonly kind: 'stale'; readonly current: Description }
   | {
       readonly kind: 'closed';
@@ -240,6 +173,13 @@ export interface KernelScope {
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type KernelOperations = {
   readonly 'kernel.answer': Operation<KernelScope, Answer, AnswerResult>;
+  readonly 'kernel.withdraw': Operation<
+    KernelScope,
+    { readonly proposalID: string },
+    { readonly status: 'withdrawn' | 'closed' },
+    { readonly code: 'not-yours' | 'not-withdrawable'; readonly message: string }
+  >;
+  readonly 'kernel.mark-seen': Operation<KernelScope, { readonly questionID: QuestionID }, null>;
   readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.forget': Operation<KernelScope, { readonly subject: SubjectRef }, ForgetResult>;
@@ -417,6 +357,15 @@ export interface LateNotice {
   // Whether the action sent, so a done result is the answer its send recorded, and not only the
   // end of a call that waited for the owner.
   readonly hasSend: boolean;
+
+  // The user put the action's question off. isBack says the time came, and it waits for an answer
+  // again.
+  readonly later?: {
+    readonly shortID: string;
+    readonly untilMs: number;
+    readonly isBack: boolean;
+    readonly note?: string;
+  };
 }
 
 export type OutboxReceipt =
@@ -458,6 +407,17 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   // package. A feature's types come from the feature, so they never appear here.
   readonly coreSubjects: readonly CoreSubjects[];
   readonly bind: (host: Host<OperationsOf<Features>>) => void;
+
+  // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
+  // no file's name.
+  readonly readFileFacts?: ReadFileFacts;
+}
+
+export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
+
+export interface FileFacts {
+  readonly name: string;
+  readonly type: string;
 }
 
 // A core-tier package's subject types, such as namespace agent with subjects ['thread'] for

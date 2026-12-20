@@ -75,7 +75,7 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
     attempt: () =>
       Promise.reject(
         new NeedsUserError('garden asks: How deep?', {
-          fields: [{ label: 'depth', value: '', edit: { path: ['depth'], kind: 'text' } }],
+          fields: [{ label: 'depth', edit: { path: ['depth'], kind: 'text' } }],
         }),
       ),
     retry: { kind: 'never' },
@@ -101,7 +101,7 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
   expect(result).toStrictEqual({
     kind: 'held',
     sentence: 'garden asks: How deep?',
-    fields: [{ label: 'depth', value: '', edit: { path: ['depth'], kind: 'text' } }],
+    fields: [{ label: 'depth', edit: { path: ['depth'], kind: 'text' } }],
   });
 });
 

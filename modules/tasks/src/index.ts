@@ -28,6 +28,7 @@ export type {
   LimitSettings,
   MakeCapability,
   PriceAnswer,
+  QuestionFamily,
   RenderTaskSystem,
   RunEndState,
   TaskIDs,

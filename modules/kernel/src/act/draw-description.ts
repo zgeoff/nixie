@@ -2,7 +2,7 @@ import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildTxScope } from '../host/build-tx-scope.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { Question } from '../types.ts';
+import type { Description, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
 import type { ActDeps } from './types.ts';
@@ -42,7 +42,16 @@ export async function drawDescription(
   const expiresAtMs = await readExpiry(installed, value, ftx);
 
   try {
-    const description = await installed.operation.describe(value, ftx);
+    const drawn = await installed.operation.describe(value, ftx);
+
+    const description = buildWithoutFileFacts(drawn);
+
+    // A card that shows a file copies what the file is, so a forget of the file erases the card.
+    for (const field of description.fields) {
+      if ('file' in field) {
+        reads.push({ type: field.file.type, id: field.file.id });
+      }
+    }
 
     const plain = parsePlainData(description);
 
@@ -75,4 +84,21 @@ async function readExpiry(
     // An expiry that fails to compute expires the question at once, so no approval outlives it.
     return ftx.nowMs;
   }
+}
+
+// The kernel reads a file's name and type in each time it lists the card, so the facts an operation
+// gives are dropped, and a rename never makes the card stale.
+function buildWithoutFileFacts(description: Description): Description {
+  return {
+    ...description,
+    fields: description.fields.map((field) =>
+      'file' in field
+        ? {
+            label: field.label,
+            file: field.file,
+            ...(field.point === undefined ? {} : { point: field.point }),
+          }
+        : field,
+    ),
+  };
 }

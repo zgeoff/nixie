@@ -13,6 +13,7 @@ import {
   RUN_SUBJECT_TYPE,
   TASK_MESSAGE_OPERATION,
   TASK_SUBJECT_TYPE,
+  TASK_WITHDRAW_OPERATION,
 } from '../constants.ts';
 import { toThreadID } from '../to-thread-id.ts';
 import type { MakeCapability, RenderTaskSystem } from '../types.ts';
@@ -54,7 +55,7 @@ export interface TaskThreadPorts {
 }
 
 // A task's thread acts through a capability that reaches only the operations its start named, and
-// the task's own message. Its cause names the thread, the task, the run and any job, so a rule
+// the task's own message and withdraw. Its cause names the thread, the task, the run and any job, so a rule
 // that allowed one job allows its runs and no other job's, and a stop of the run revokes it alone.
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
   const threadID = toThreadID(task.taskID);
@@ -70,6 +71,7 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
     [
       ...task.reach.filter((operation) => ports.availableOperations.has(operation)),
       TASK_MESSAGE_OPERATION,
+      TASK_WITHDRAW_OPERATION,
     ],
     cause,
   );

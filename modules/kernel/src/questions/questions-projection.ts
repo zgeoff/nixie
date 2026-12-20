@@ -10,11 +10,13 @@ const QUESTION_EVENT_KINDS = [
   'kernel.question-answered',
   'kernel.question-expired',
   'kernel.question-withdrawn',
+  'kernel.question-put-off',
+  'kernel.question-seen',
 ] as const;
 
 export const QUESTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'kernel-questions',
-  version: '2',
+  version: '3',
   kinds: QUESTION_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('kernel_questions').execute();
@@ -60,6 +62,10 @@ async function writeQuestionEvent(
           closed_at_ms: null,
           raised_event_id: event.eventID,
           uses: clear.uses === undefined ? null : JSON.stringify(clear.uses),
+          deadline_ms: clear.deadlineMs ?? null,
+          later_until_ms: null,
+          later_event_id: null,
+          seen_at_ms: null,
         })
         .onConflict((conflict) => conflict.column('question_id').doNothing())
         .execute();
@@ -95,6 +101,32 @@ async function writeQuestionEvent(
         .updateTable('kernel_questions')
         .set({ state: 'withdrawn', withdrawn_by_json: clear.byJSON, closed_at_ms: event.atMs })
         .where('question_id', '=', questionID)
+        .execute();
+    })
+    .with('kernel.question-put-off', async () => {
+      const clear = QUESTION_SCHEMAS.laterClear.parse(event.clear);
+
+      await db
+        .updateTable('kernel_questions')
+        .set({
+          later_until_ms: clear.untilMs,
+          later_event_id: event.eventID,
+          expires_at_ms: clear.expiresAtMs,
+          expiry_source: clear.expirySource,
+        })
+        .where('question_id', '=', questionID)
+        .execute();
+    })
+
+    // Only the first time a card was on screen counts.
+    .with('kernel.question-seen', async () => {
+      const clear = QUESTION_SCHEMAS.seenClear.parse(event.clear);
+
+      await db
+        .updateTable('kernel_questions')
+        .set({ seen_at_ms: clear.atMs })
+        .where('question_id', '=', questionID)
+        .where('seen_at_ms', 'is', null)
         .execute();
     })
     .otherwise(() => {

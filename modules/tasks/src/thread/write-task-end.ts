@@ -78,7 +78,9 @@ export async function writeTaskEnd(
 
   const runRef = { type: RUN_SUBJECT_TYPE, id: run.runID } as const;
 
-  const heldCalls = await tx.readOpenQuestionCount(runRef);
+  const held = await tx.readOpenQuestions(runRef);
+
+  const heldCalls = held.length;
 
   // A call that waits for the owner keeps the run, as v1 kept a task waiting until the owner
   // decided. The answer reaches the task's thread.

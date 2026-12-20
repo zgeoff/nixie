@@ -18,7 +18,15 @@ import { createNotices } from '../notices/create-notices.ts';
 import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
-import type { AnyFeature, Clock, Deferred, IDSource, Outbox, Policy } from '../types.ts';
+import type {
+  AnyFeature,
+  Clock,
+  Deferred,
+  IDSource,
+  Outbox,
+  Policy,
+  ReadFileFacts,
+} from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
@@ -36,6 +44,7 @@ export interface KernelOpening {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly outbox: Deferred<Outbox>;
+  readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
 
   // The features that bring others, and the names none of those may take.
@@ -87,6 +96,11 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policyTimeoutMs: opening.policyTimeoutMs,
     operations,
     outbox: opening.outbox,
+    readFileFacts: (ktx, file) => {
+      const read = opening.readFileFacts;
+
+      return read === null ? Promise.resolve(null) : read(opening.wired.wireRead(ktx.tx), file);
+    },
     signal: opening.signal,
     grants: createCauseGrants(),
     allHeld: { isHeld: false },
@@ -182,8 +196,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         request.change,
       );
     },
-    readOpenQuestionCount: (tx, cause) =>
-      parts().questions.readOpenCount(
+    readOpenQuestions: (tx, cause) =>
+      parts().questions.readOpen(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),
         cause,
       ),
@@ -230,6 +244,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       outside: entry.outside,
       kernelImpact: entry.impact,
       storesResult: entry.storesResult !== false,
+      ...(entry.isLook === true ? { isLook: true } : {}),
       broughtBy: null,
     });
   }

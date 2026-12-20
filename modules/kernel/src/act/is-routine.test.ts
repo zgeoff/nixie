@@ -8,6 +8,7 @@ test.each([
     once: null,
     ruling: 'allow',
     changesData: false,
+    isLook: false,
     routine: true,
   },
   {
@@ -16,6 +17,7 @@ test.each([
     once: null,
     ruling: 'allow',
     changesData: false,
+    isLook: false,
     routine: false,
   },
   {
@@ -24,6 +26,7 @@ test.each([
     once: 'thread-1/call-1',
     ruling: 'allow',
     changesData: false,
+    isLook: false,
     routine: false,
   },
   {
@@ -32,6 +35,7 @@ test.each([
     once: null,
     ruling: 'ask',
     changesData: false,
+    isLook: false,
     routine: false,
   },
   {
@@ -40,6 +44,25 @@ test.each([
     once: null,
     ruling: 'allow',
     changesData: true,
+    isLook: false,
+    routine: false,
+  },
+  {
+    name: 'an inspection whose only change records the look',
+    inspection: true,
+    once: null,
+    ruling: 'allow',
+    changesData: true,
+    isLook: true,
+    routine: true,
+  },
+  {
+    name: 'a look outside inspection',
+    inspection: false,
+    once: null,
+    ruling: 'allow',
+    changesData: true,
+    isLook: true,
     routine: false,
   },
 ] as const)('it reads $name as routine: $routine', (row) => {
@@ -54,13 +77,13 @@ test.each([
 
   const judged = { kind: 'ruled', ruling, atMs: 0, impact } as const;
 
-  expect(isRoutine({ inspection: row.inspection, once: row.once }, judged)).toStrictEqual(
-    row.routine,
-  );
+  expect(
+    isRoutine({ inspection: row.inspection, once: row.once }, judged, row.isLook),
+  ).toStrictEqual(row.routine);
 });
 
 test('it reads a failed judgement as not routine', () => {
   const judged = { kind: 'failed', reason: 'no impact' } as const;
 
-  expect(isRoutine({ inspection: true, once: null }, judged)).toBe(false);
+  expect(isRoutine({ inspection: true, once: null }, judged, false)).toBe(false);
 });

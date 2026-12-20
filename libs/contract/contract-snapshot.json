@@ -462,6 +462,9 @@
               },
               "byActorID": {
                 "type": "string"
+              },
+              "note": {
+                "type": "string"
               }
             },
             "required": ["kind", "actionID", "byActorID"],
@@ -569,6 +572,17 @@
                       }
                     },
                     "required": ["kind", "subject"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "asker"
+                      }
+                    },
+                    "required": ["kind"],
                     "additionalProperties": false
                   }
                 ]
@@ -1018,6 +1032,9 @@
                 },
                 "byActorID": {
                   "type": "string"
+                },
+                "note": {
+                  "type": "string"
                 }
               },
               "required": ["kind", "actionID", "byActorID"],
@@ -1125,6 +1142,17 @@
                         }
                       },
                       "required": ["kind", "subject"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "asker"
+                        }
+                      },
+                      "required": ["kind"],
                       "additionalProperties": false
                     }
                   ]

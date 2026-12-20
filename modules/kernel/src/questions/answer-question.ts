@@ -78,7 +78,7 @@ export async function answerQuestion(
         heldAtMs,
       });
 
-      return runClaim(ktx, area, claimed, { answerer, given: value });
+      return runClaim(ktx, area, claimed, { answerer, given: value, note: answer.note });
     });
   }
 
@@ -162,6 +162,7 @@ const UNREADABLE_REFUSAL = 'The service refused it, and its reason could not be 
 interface GivenAnswer {
   readonly answerer: Answerer;
   readonly given: JsonObject | null;
+  readonly note: string | undefined;
 }
 
 async function runClaim(
@@ -189,13 +190,19 @@ async function runClaim(
   }
 
   const sendID = claimed.row.send_id;
+  const step = claimed.step;
 
-  await match(claimed.step)
+  if (step.kind === 'later') {
+    return { kind: 'later', untilMs: step.untilMs };
+  }
+
+  await match(step)
     .with({ kind: 'reject-action' }, async () => {
       await parts().actions.settle(ktx, actionID, {
         kind: 'rejected',
         actionID,
         byActorID: answered.answerer.actor.id,
+        ...(answered.note === undefined ? {} : { note: answered.note }),
       });
 
       await parts().notices.notifyLate(ktx, actionID);

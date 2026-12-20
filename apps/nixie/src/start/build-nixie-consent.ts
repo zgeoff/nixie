@@ -2,7 +2,19 @@ import type { RulesPolicyConfig } from '@heynixie/rules';
 import { HOST_CODE_OPERATIONS } from './constants.ts';
 import type { NixieActors } from './pick-nixie-actors.ts';
 
-const QUESTION_LIMIT_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const QUESTION_LIMIT_MS = 72 * HOUR_MS;
+const LONG_QUESTION_LIMIT_MS = 14 * 24 * HOUR_MS;
+
+// A change to what the assistant knows or may do waits two weeks, as v1's skill, rule change,
+// prompt and server proposals did.
+const LONG_QUESTION_OPERATIONS = [
+  'skills.write',
+  'skills.edit',
+  'skills.retire',
+  'rules.change',
+  'instructions.change',
+] as const;
 
 // No transport verifies a passkey tap, so presence is none: your widening runs, any other actor's
 // asks, and the host issues sign-in codes by rule alone. The actor fields read the installation's
@@ -28,5 +40,8 @@ export function buildNixieConsent(
     presence: 'none',
     latestWordWins: true,
     questionLimitMs: QUESTION_LIMIT_MS,
+    questionLimitByOperationMs: Object.fromEntries(
+      LONG_QUESTION_OPERATIONS.map((operation) => [operation, LONG_QUESTION_LIMIT_MS]),
+    ),
   };
 }

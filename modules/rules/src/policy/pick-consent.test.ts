@@ -118,6 +118,28 @@ test('it leaves a widening of the assistant to the rules when the config says so
   expect(ruling.kind).toBe('allow');
 });
 
+test.each([
+  ['notebook.write', 600_000],
+  ['notebook.read', 60_000],
+] as const)(
+  'it gives a question about %s the wait its operation names, or the default',
+  (operation, limitMs) => {
+    const ctx = setupTest();
+
+    const ruling = ctx.pick(
+      {
+        input: buildMockPolicyInput({ operation }),
+        isTapped: false,
+        isAnswerTapped: false,
+        ruleRuling: () => ({ kind: 'ask', text: 'the rule notes asks', credits: [] }),
+      },
+      { questionLimitByOperationMs: { 'notebook.write': 600_000 } },
+    );
+
+    expect(ruling).toMatchObject({ kind: 'ask', expiresAtMs: Date.UTC(2031, 2, 3) + limitMs });
+  },
+);
+
 test('it asks about every action of the assistant until the rules read the installed effects', () => {
   const ctx = setupTest();
 

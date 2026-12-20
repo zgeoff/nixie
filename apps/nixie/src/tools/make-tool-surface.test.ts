@@ -846,7 +846,9 @@ test('it tells the model a call waits for the owner, and why', async () => {
 
   expect(outcome).toStrictEqual({
     kind: 'asked',
-    text: "This call has not run. It waits for the owner's approval, because pruning cuts what grew. Tell the owner what you asked to do; if they approve it, it runs then.",
+    text: expect.stringMatching(
+      /^Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because pruning cuts what grew\.$/u,
+    ),
     isError: false,
     sources: [],
     isPrivate: false,

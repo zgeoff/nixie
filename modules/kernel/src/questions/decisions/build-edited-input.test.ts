@@ -33,6 +33,84 @@ test('#buildEditedInput edits an item inside a list', () => {
   });
 });
 
+test('#buildEditedInput takes out each input an edited field clears', () => {
+  const description = {
+    sentence: 'Send a letter',
+    fields: [
+      {
+        label: 'Text',
+        value: 'Hello',
+        edit: { path: ['text'], kind: 'text', clears: [['html'], ['look', 'css']] },
+      },
+      { label: 'As it will look', html: '<p>Hello</p>' },
+    ],
+  } as const;
+
+  expect(
+    buildEditedInput(
+      { text: 'Hello', html: '<p>Hello</p>', look: { css: 'p {}', font: 'serif' } },
+      description,
+      [{ path: ['text'], value: 'Hello again' }],
+    ),
+  ).toStrictEqual({ kind: 'edited', input: { text: 'Hello again', look: { font: 'serif' } } });
+});
+
+test('#buildEditedInput keeps a cleared input that the user edited too', () => {
+  const description = {
+    sentence: 'Send a letter',
+    fields: [
+      {
+        label: 'Text',
+        value: 'Hello',
+        edit: { path: ['text'], kind: 'text', clears: [['html']] },
+      },
+      { label: 'HTML', value: '<p>Hello</p>', edit: { path: ['html'], kind: 'text' } },
+    ],
+  } as const;
+
+  expect(
+    buildEditedInput({ text: 'Hello', html: '<p>Hello</p>' }, description, [
+      { path: ['text'], value: 'Hi' },
+      { path: ['html'], value: '<p>Hi</p>' },
+    ]),
+  ).toStrictEqual({ kind: 'edited', input: { text: 'Hi', html: '<p>Hi</p>' } });
+});
+
+test('#buildEditedInput clears nothing for a field the user left alone', () => {
+  const description = {
+    sentence: 'Send a letter',
+    fields: [
+      {
+        label: 'Text',
+        value: 'Hello',
+        edit: { path: ['text'], kind: 'text', clears: [['html']] },
+      },
+      { label: 'To', value: 'rosa', edit: { path: ['to'], kind: 'text' } },
+    ],
+  } as const;
+
+  expect(
+    buildEditedInput({ text: 'Hello', html: '<p>Hello</p>', to: 'rosa' }, description, [
+      { path: ['to'], value: 'ines' },
+    ]),
+  ).toStrictEqual({
+    kind: 'edited',
+    input: { text: 'Hello', html: '<p>Hello</p>', to: 'ines' },
+  });
+});
+
+test('#buildEditedInput edits a field that has only a form', () => {
+  const description = {
+    sentence: 'Sign in',
+    fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
+  } as const;
+
+  expect(buildEditedInput({}, description, [{ path: ['code'], value: '4821' }])).toStrictEqual({
+    kind: 'edited',
+    input: { code: '4821' },
+  });
+});
+
 test('#buildEditedInput leaves the stored input unchanged', () => {
   const stored = { text: 'feed the cat' };
 

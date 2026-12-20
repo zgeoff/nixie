@@ -136,6 +136,7 @@ async function setupTest() {
         owners: new Map(),
       }),
       outbox: { get: () => () => Promise.reject(new Error('these tests deliver no notice')) },
+      readFileFacts: () => Promise.resolve(null),
       signal: stopping.signal,
       grants: createCauseGrants(),
       allHeld: { isHeld: false },

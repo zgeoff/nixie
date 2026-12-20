@@ -613,7 +613,7 @@ test('it tells the model a call it made waits for the owner, without running it'
 
   expect({ result: JSON.stringify(ctx.requests[1]?.messages.at(-1)), skill }).toStrictEqual({
     result: expect.stringMatching(
-      /This call has not run\. It waits for the owner's approval, because the rule can't undo asks before skills\.write/u,
+      /Waiting for approval as `qst_\w+`\. You can keep working; you will hear the answer in your inbox\. Held because the rule can't undo asks before skills\.write/u,
     ),
     skill: null,
   });

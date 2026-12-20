@@ -1,5 +1,5 @@
 {
-  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e"],
+  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e", "2f"],
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
@@ -153,7 +153,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_start",
-          "digest": "7640e388859a",
+          "digest": "135233ccd907",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -174,7 +174,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_schedule",
-          "digest": "74434634abf6",
+          "digest": "287dba35ff26",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -518,8 +518,11 @@
       ]
     },
     {
-      "what": "v1 lets the conversation list and withdraw its open proposals",
-      "why": { "kind": "step", "step": "2f" },
+      "what": "v1 names the proposal tools with an mcp__nixie__ prefix, and v2 names them with none",
+      "why": {
+        "kind": "decision",
+        "decision": "v1's tools reached the model through its harness's MCP, and v2's own model loop names tools with no such prefix. The prefix came from the harness, not from anything the model was told"
+      },
       "parts": [
         {
           "side": "v1",
@@ -533,6 +536,20 @@
           "thread": "conversation",
           "part": "the tool mcp__nixie__proposal_withdraw",
           "digest": "88420cc2a071",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool proposal_list_pending",
+          "digest": "0e27787e47e3",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool proposal_withdraw",
+          "digest": "a476e56b03d2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -949,8 +966,8 @@
       ]
     },
     {
-      "what": "v1 and v2 word a call that waits for the user's answer differently",
-      "why": { "kind": "step", "step": "2f" },
+      "what": "v1 and v2 word the rule that holds a call differently: v1 names the rule's effects, and v2 the operation",
+      "why": { "kind": "step", "step": "5c" },
       "parts": [
         {
           "side": "v1",
@@ -963,7 +980,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "5c6f4d3bdb28",
+          "digest": "57126767330e",
           "steps": [1, 5]
         }
       ]
@@ -1099,8 +1116,8 @@
       ]
     },
     {
-      "what": "v1 lets the user put a question off, and tells the assistant",
-      "why": { "kind": "step", "step": "2f" },
+      "what": "v1 numbers the message that a question was put off and sends it as an approval, where v2 sends it as an outcome",
+      "why": { "kind": "step", "step": "7a" },
       "parts": [
         {
           "side": "v1",
@@ -1108,6 +1125,13 @@
           "part": "a message",
           "digest": "01ba369febcf",
           "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "90be431e4e39",
+          "steps": [6, 10]
         }
       ]
     },
@@ -1237,7 +1261,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "6a78cad3bdbe",
+          "digest": "927f204b065a",
           "steps": [6]
         },
         {
@@ -1258,7 +1282,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "94b0dd4f9f67",
+          "digest": "dc0e9e9541a4",
           "steps": [6]
         },
         {
@@ -1485,6 +1509,13 @@
           "part": "the tool tasks_message",
           "digest": "9c6be4fcf040",
           "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool proposal_withdraw",
+          "digest": "a476e56b03d2",
+          "steps": [6]
         }
       ]
     },
@@ -1496,7 +1527,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "933586f343ff",
+          "digest": "07a1a0b6d219",
           "steps": [9]
         },
         {

@@ -6,28 +6,39 @@ export type EditedInput =
   | { readonly kind: 'invalid-edit'; readonly issues: readonly Issue[] };
 
 // Each edit must name a path the description marked editable, at most once, inside the input as it
-// stands. The operation's schema judges the values afterwards. The stored input is never changed.
+// stands. An edited field takes out each input it clears, unless that input is edited too. The
+// operation's schema judges the values afterwards. The stored input is never changed.
 export function buildEditedInput(
   input: JsonValue,
   description: Description,
   edits: readonly Edit[],
 ): EditedInput {
-  const editable = description.fields.flatMap((field) =>
-    field.edit === undefined ? [] : [buildPathKey(field.edit.path)],
+  const fieldEdits = description.fields.flatMap((field) =>
+    'edit' in field && field.edit !== undefined ? [field.edit] : [],
   );
 
+  const editable = fieldEdits.map((edit) => buildPathKey(edit.path));
   const issues = collectEditIssues(input, editable, edits);
 
   if (issues.length > 0) {
     return { kind: 'invalid-edit', issues };
   }
 
+  const edited = new Set(edits.map((edit) => buildPathKey(edit.path)));
+
+  const cleared = fieldEdits
+    .filter((edit) => edited.has(buildPathKey(edit.path)))
+    .flatMap((edit) => edit.clears ?? [])
+    .filter((path) => !edited.has(buildPathKey(path)));
+
+  const changed = edits.reduce<JsonValue>(
+    (current, edit) => buildWithValueAt(current, edit.path, edit.value),
+    input,
+  );
+
   return {
     kind: 'edited',
-    input: edits.reduce<JsonValue>(
-      (current, edit) => buildWithValueAt(current, edit.path, edit.value),
-      input,
-    ),
+    input: cleared.reduce<JsonValue>((current, path) => buildWithoutAt(current, path), changed),
   };
 }
 
@@ -114,4 +125,22 @@ function buildWithValueAt(input: JsonValue, path: Path, value: JsonValue): JsonV
   }
 
   return { ...(isJsonObject(input) ? input : {}), [head]: next };
+}
+
+// Takes the field out, so an optional input reads as never given. A list keeps its entries, since
+// taking one out would move the rest.
+function buildWithoutAt(input: JsonValue, path: Path): JsonValue {
+  const [head, ...rest] = path;
+
+  if (head === undefined || !isJsonObject(input)) {
+    return input;
+  }
+
+  if (rest.length === 0) {
+    return Object.fromEntries(Object.entries(input).filter(([name]) => name !== head));
+  }
+
+  const child = pickChild(input, head);
+
+  return child === undefined ? input : { ...input, [head]: buildWithoutAt(child, rest) };
 }

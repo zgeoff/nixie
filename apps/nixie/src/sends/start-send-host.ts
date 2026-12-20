@@ -269,7 +269,7 @@ function buildPostFeature(plan: SendHostPlan) {
         // The service takes the note only with a code, which it asks the user for.
         if (response.status === 428) {
           throw new NeedsUserError('test-service asks: What is the code?', {
-            fields: [{ label: 'Code', value: '', edit: { path: ['code'], kind: 'text' } }],
+            fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
           });
         }
 

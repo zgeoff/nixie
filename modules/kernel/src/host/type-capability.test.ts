@@ -93,6 +93,8 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
   expectTypeOf<Parameters<typeof capability.act>[0]>().toEqualTypeOf<
     | 'garden.weed'
     | 'kernel.answer'
+    | 'kernel.withdraw'
+    | 'kernel.mark-seen'
     | 'kernel.questions'
     | 'kernel.activity'
     | 'kernel.forget'

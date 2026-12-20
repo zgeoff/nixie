@@ -56,6 +56,10 @@ export interface NixieHostPlan {
   readonly plan: HostPlan<NixieFeatures['features']>;
   readonly built: NixieFeatures;
 
+  // Every operation a capability granted at run time may reach, such as a task's, for a host that
+  // binds the assistant itself.
+  readonly operations: ReadonlySet<string>;
+
   // The installation's actors once a host started from the plan bound them, or null before.
   readonly readActors: () => NixieActors | null;
 
@@ -106,10 +110,15 @@ export function buildNixieHostPlan(
 
   let bound: NixieActors | null = null;
 
-  const operations = new Set(built.features.flatMap((feature) => Object.keys(feature.operations)));
+  // A task's capability reaches the kernel's withdraw beside its features' operations.
+  const operations = new Set([
+    ...built.features.flatMap((feature) => Object.keys(feature.operations)),
+    'kernel.withdraw',
+  ]);
 
   return {
     built,
+    operations,
     readActors: () => bound,
     closeSearch: () =>
       closeNixieSearch(search, { clock: deps.clock, timeoutMs: NIXIE_STOP_TIMEOUT_MS }),

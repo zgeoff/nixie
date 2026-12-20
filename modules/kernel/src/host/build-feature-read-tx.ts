@@ -24,13 +24,14 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
-    readOpenQuestionCount: (cause) => {
+    readOpenQuestions: (cause) => {
       invariant(
-        cause.type.startsWith(`${scope.feature}.`),
-        `${scope.feature} may count only the questions its own subjects caused, not ${cause.type}'s`,
+        cause.type.startsWith(`${scope.feature}.`) ||
+          scope.cause.some((named) => named.type === cause.type && named.id === cause.id),
+        `${scope.feature} may read only the questions its own subjects or its action's cause caused, not ${cause.type}'s`,
       );
 
-      return scope.readOpenQuestionCount(tx, cause);
+      return scope.readOpenQuestions(tx, cause);
     },
     wired: scope.wireRead(tx),
   };

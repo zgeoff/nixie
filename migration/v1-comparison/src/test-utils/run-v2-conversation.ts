@@ -104,8 +104,8 @@ export async function runV2Conversation(): Promise<Transcript> {
     return posted.value.messageID;
   };
 
-  // Approves the open question about the action, which its description names.
-  const approveQuestion = async (action: string) => {
+  // The open question about the action, which its description names.
+  const readQuestion = async (action: string) => {
     const questions = await you.act('kernel.questions', { state: 'open' });
 
     invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
@@ -116,10 +116,29 @@ export async function runV2Conversation(): Promise<Transcript> {
 
     invariant(question?.description.kind === 'drawn', `a question about ${action} is open`);
 
+    return { id: question.id, version: question.description.version };
+  };
+
+  const approveQuestion = async (action: string) => {
+    const question = await readQuestion(action);
+
     const answered = await you.act('kernel.answer', {
       questionID: question.id,
       choice: 'approve',
-      seenDescriptionVersion: question.description.version,
+      seenDescriptionVersion: question.version,
+    });
+
+    invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  };
+
+  const putOffQuestion = async (action: string, untilMs: number) => {
+    const question = await readQuestion(action);
+
+    const answered = await you.act('kernel.answer', {
+      questionID: question.id,
+      choice: 'later',
+      seenDescriptionVersion: question.version,
+      laterUntilMs: untilMs,
     });
 
     invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
@@ -195,13 +214,37 @@ export async function runV2Conversation(): Promise<Transcript> {
     'The shed key is under the blue pot.',
   );
 
-  addConversationReplies({ text: 'I asked you before I keep where the key is.' });
+  // The user puts the question off and writes again while this turn still runs, so the notice and
+  // the next message reach the conversation's next request together.
+  const keyTurnEnded = Promise.withResolvers<void>();
+
+  testHost.scripted.push({
+    text: 'I asked you before I keep where the key is.',
+    gate: keyTurnEnded.promise,
+    when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
+  });
+
+  const requestsBeforeKey = testHost.scripted.requests.length;
 
   await post('The shed key is under the blue pot.');
   await citeKeyMessage();
-  await waitForReply('I asked you before I keep where the key is.');
+
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(requestsBeforeKey + 2);
+  });
 
   startStep('a task, whose report wakes the conversation');
+
+  await putOffQuestion('shed key', Date.parse('2027-05-08T21:00:00Z'));
+
+  const seqAfterPutOff = await testHost.nixie.host.readHeadSeq();
+
+  // The notice reaches the conversation in a commit after the put-off's own.
+  await waitFor(async () => {
+    const headSeq = await testHost.nixie.host.readHeadSeq();
+
+    expect(headSeq).toBeGreaterThan(seqAfterPutOff);
+  });
 
   addConversationReplies(
     {
@@ -238,6 +281,10 @@ export async function runV2Conversation(): Promise<Transcript> {
   );
 
   await post('How many seed packets are on the shelf?');
+
+  keyTurnEnded.resolve();
+
+  await waitForReply('I asked you before I keep where the key is.');
 
   // v2's starter rules ask before an action that can't be undone, such as a task's start.
   await waitFor(async () => {

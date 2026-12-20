@@ -9,6 +9,7 @@ import type { AnswerFacts, AnswerSnapshot, QuestionTarget } from './decisions/pi
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import type { ClaimInput, ClosedState, QuestionRow, WriterClaim } from './types.ts';
+import { writeLater } from './write-later.ts';
 
 // Every answer is claimed under the writer, which repeats each check, so of two answers, an expiry
 // and a withdrawal, the first to commit wins and the action never runs twice.
@@ -43,6 +44,11 @@ export async function claimQuestion(
     })
     .with({ kind: 'invalid' }, (invalid) => ({ kind: 'invalid', issues: invalid.issues }))
     .with({ kind: 'stale' }, (stale) => ({ kind: 'stale', current: stale.current }))
+    .with({ kind: 'later' }, async (later) => {
+      await writeLater(ktx, parts, row, { untilMs: later.untilMs, note: claim.answer.note });
+
+      return { kind: 'claimed', step: later, row };
+    })
     .with(
       { kind: 'approve-action' },
       { kind: 'reject-action' },
@@ -59,9 +65,21 @@ export async function claimQuestion(
             byActorID: claim.answerer.actor.id,
             presenceJSON: JSON.stringify(claim.answerer.presence),
           },
-          payload:
-            (claim.answer.edits ?? []).length > 0 ? { inputJSON: JSON.stringify(claim.input) } : {},
+
+          // The note is the user's own words, so it stays sealed, and a forget of the action
+          // erases it.
+          payload: {
+            ...((claim.answer.edits ?? []).length > 0
+              ? { inputJSON: JSON.stringify(claim.input) }
+              : {}),
+            ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
+          },
         });
+
+        // An answer given while it was put off takes the place of the word that it is back.
+        if (row.later_until_ms !== null) {
+          await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
+        }
 
         return { kind: 'claimed', step: route, row };
       },
@@ -156,6 +174,7 @@ export function buildAnswerSnapshot(row: QuestionRow): AnswerSnapshot {
       row.expires_at_ms === null || row.expiry_source === null
         ? null
         : { atMs: row.expires_at_ms, source: row.expiry_source },
+    deadlineMs: row.deadline_ms,
     target: pickTarget(row),
     choices: QUESTION_SCHEMAS.choices.parse(JSON.parse(row.choices_json)),
   };

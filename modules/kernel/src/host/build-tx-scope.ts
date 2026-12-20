@@ -9,6 +9,9 @@ export interface TxScopeRequest {
   readonly nowMs: number;
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
+
+  // The cause of the action the transaction runs for, whose subjects the feature may ask about.
+  readonly cause?: readonly SubjectRef[];
 }
 
 export interface TxScopeDeps {
@@ -48,7 +51,8 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     fingerprint: deps.env.fingerprint,
     forget: (tx, subject) =>
       deps.env.forget(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
-    readOpenQuestionCount: deps.env.readOpenQuestionCount,
+    cause: request.cause ?? [],
+    readOpenQuestions: deps.env.readOpenQuestions,
     stopCause: (tx, cause) =>
       deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
     withdrawQuestions: (tx, subject) =>

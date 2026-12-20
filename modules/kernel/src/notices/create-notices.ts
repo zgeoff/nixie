@@ -60,7 +60,17 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
       for (const row of due) {
         const outcome = await deliverNotice(ktx, parts, context.outbox.get(), row);
 
-        if (outcome === 'delivered') {
+        // The asker just heard that the question was put off, so it hears again when it is back.
+        if (outcome.backAtMs !== null) {
+          await ktx.append({
+            kind: 'kernel.notice-queued',
+            subject: { type: 'kernel.notice', id: ktx.newID() },
+            references: [{ role: 'about', target: { type: 'kernel.action', id: row.action_id } }],
+            clear: { actionID: row.action_id, dueAtMs: outcome.backAtMs },
+          });
+        }
+
+        if (outcome.kind === 'delivered') {
           delivered += 1;
         }
       }
@@ -81,12 +91,19 @@ export function createNotices(context: KernelContext, parts: KernelParts): Notic
 
 type NoticeRow = NoticesTables['kernel_notices'];
 
+interface NoticeOutcome {
+  readonly kind: 'delivered' | 'waiting' | 'dropped';
+
+  // When a question that was put off comes back, so its asker hears again; null for anything else.
+  readonly backAtMs: number | null;
+}
+
 async function deliverNotice(
   ktx: KernelWriteTx,
   parts: KernelParts,
   outbox: Outbox,
   row: NoticeRow,
-): Promise<'delivered' | 'waiting' | 'dropped'> {
+): Promise<NoticeOutcome> {
   const subject = { type: 'kernel.notice', id: row.notice_id } as const;
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
@@ -97,7 +114,7 @@ async function deliverNotice(
   if (notice === null) {
     await ktx.append({ kind: 'kernel.notice-dropped', subject, clear: { reason: NOTICE_GONE } });
 
-    return 'dropped';
+    return { kind: 'dropped', backAtMs: null };
   }
 
   const receipt = await sendToReceiver(ktx, outbox, notice);
@@ -105,7 +122,12 @@ async function deliverNotice(
   if (receipt.kind === 'delivered') {
     await ktx.append({ kind: 'kernel.notice-delivered', subject, clear: { attempts } });
 
-    return 'delivered';
+    const later = notice.later;
+
+    return {
+      kind: 'delivered',
+      backAtMs: later === undefined || later.isBack ? null : later.untilMs,
+    };
   }
 
   // The receiver's reason can quote the thread, so it stays sealed, and a forget that erases the
@@ -118,7 +140,7 @@ async function deliverNotice(
     payload: { reason: receipt.reason },
   });
 
-  return 'waiting';
+  return { kind: 'waiting', backAtMs: null };
 }
 
 async function readLateNotice(
@@ -140,12 +162,15 @@ async function readLateNotice(
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
+  const later = result?.kind === 'asked' ? await parts().questions.readLater(ktx, actionID) : null;
+
   return {
     actionID,
     operation: action.operation,
     cause: action.cause,
     result,
     hasSend: send !== undefined,
+    ...(later === null ? {} : { later: { ...later, isBack: later.untilMs <= ktx.nowMs } }),
   };
 }
 

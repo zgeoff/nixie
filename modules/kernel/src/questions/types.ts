@@ -25,6 +25,16 @@ export interface QuestionsTables {
 
     // The subjects the held action uses, as JSON, or null when it named none.
     uses: string | null;
+
+    // The operation's own deadline, or null when it set none.
+    deadline_ms: number | null;
+
+    // When the user put the question off until, and the event that kept the note beside it.
+    later_until_ms: number | null;
+    later_event_id: string | null;
+
+    // When a client first showed the question's card.
+    seen_at_ms: number | null;
   };
 }
 
@@ -45,7 +55,15 @@ export type ClosedState = Extract<Claim, { kind: 'closed' }>['state'];
 
 type RouteStep = Extract<
   AnswerStep,
-  { kind: 'approve-action' | 'reject-action' | 'attempt' | 'unknown-send' | 'refused-send' }
+  {
+    kind:
+      | 'approve-action'
+      | 'reject-action'
+      | 'later'
+      | 'attempt'
+      | 'unknown-send'
+      | 'refused-send';
+  }
 >;
 
 export type WriterClaim =
