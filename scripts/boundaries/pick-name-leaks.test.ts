@@ -53,7 +53,7 @@ test('it checks the src folder of each core package for each feature name and se
     plainWords: ['code', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
-    owned: { agent: [], search: [], secrets: [] },
+    owned: { agent: [], sandboxes: [], search: [], secrets: [] },
   });
 });
 
@@ -69,7 +69,7 @@ test('it lets a core package that holds a service name that service', () => {
         exportKeys: ['.'],
       },
     ]).owned,
-  ).toStrictEqual({ agent: [], search: ['modules/search/src'], secrets: [] });
+  ).toStrictEqual({ agent: [], sandboxes: [], search: ['modules/search/src'], secrets: [] });
 });
 
 test('it keeps an exception only when its file sits in a core package', () => {

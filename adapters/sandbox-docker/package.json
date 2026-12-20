@@ -14,6 +14,11 @@
   "dependencies": {
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/wire": "workspace:*",
-    "@zgeoff/std": "catalog:"
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*"
   }
 }

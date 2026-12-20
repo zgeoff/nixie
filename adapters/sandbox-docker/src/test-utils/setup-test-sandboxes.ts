@@ -2,6 +2,7 @@ import { onTestFinished } from 'bun:test';
 import type { Sandbox, SandboxAdapter, SandboxSpec, ToolTargetResolver } from '@heynixie/sandbox';
 import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerSandboxes } from '../docker/start-docker-sandboxes.ts';
+import { readRelayScript } from './read-relay-script.ts';
 
 export interface TestSandboxes {
   readonly adapter: SandboxAdapter;
@@ -10,8 +11,6 @@ export interface TestSandboxes {
   readonly create: (spec: SandboxSpec) => Promise<Sandbox>;
 }
 
-const built: { relay: Promise<string> | null } = { relay: null };
-
 // Real isolation for a test on a host with Docker and no impd: the Docker test sandboxes, whose
 // every sandbox is destroyed when the test finishes.
 // A root profile runs execs as root, as impd's VM does for an image that drops to its own user.
@@ -19,12 +18,10 @@ export async function setupTestSandboxes(
   toolTarget: ToolTargetResolver,
   root: RootProfile | null = null,
 ): Promise<TestSandboxes> {
-  built.relay ??= bundleRelay();
-
   const adapter = startDockerSandboxes({
     dockerPath: 'docker',
     toolTarget,
-    relayScript: await built.relay,
+    relayScript: await readRelayScript(),
     root,
   });
 
@@ -38,20 +35,4 @@ export async function setupTestSandboxes(
       return sandbox;
     },
   };
-}
-
-const RELAY_ENTRY = new URL('../relay/relay-main.ts', import.meta.url).pathname;
-
-async function bundleRelay(): Promise<string> {
-  const output = await Bun.build({ entrypoints: [RELAY_ENTRY], target: 'bun' });
-
-  const [bundle] = output.outputs;
-
-  if (!output.success || bundle === undefined) {
-    throw new Error(
-      `the relay did not bundle: ${output.logs.map((entry) => entry.message).join('\n')}`,
-    );
-  }
-
-  return bundle.text();
 }

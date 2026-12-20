@@ -1,0 +1,747 @@
+import { expect, test } from 'bun:test';
+import { defineFeature } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { SANDBOX_KINDS } from './constants.ts';
+import { sandboxes } from './sandboxes.ts';
+import { readSandboxRows } from './state/read-sandbox-rows.ts';
+import { createFakeRuntime, createPress, createStudio } from './test-utils/index.ts';
+import type { RuntimeMoment } from './test-utils/index.ts';
+import type { SandboxFailure } from './types.ts';
+
+async function setupTest() {
+  const fake = createFakeRuntime();
+  const failures: SandboxFailure[] = [];
+  const settings = { image: 'studio:1', slots: 2, hasStudio: true };
+
+  // The key each answer was called with, in order.
+  const answered: (string | null)[] = [];
+
+  // Never answers once it gets there, as a process that died does.
+  const cut: { at: string | null; reached: PromiseWithResolvers<void> } = {
+    at: null,
+    reached: Promise.withResolvers(),
+  };
+
+  const reach = (moment: string): Promise<void> => {
+    if (moment !== cut.at) {
+      return Promise.resolve();
+    }
+
+    cut.reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  fake.at = reach;
+
+  const answer = (key: string | null) => {
+    answered.push(key);
+
+    return Promise.resolve(new Response(`answered ${String(key)}`));
+  };
+
+  const createParts = () => {
+    const studio = createStudio({ image: settings.image, at: reach });
+    const press = createPress({ slots: settings.slots, answer });
+
+    const modelKit = defineFeature<object>()({
+      name: 'model',
+      subjects: {},
+      migrations: [],
+      uses: {
+        guest: sandboxes.persistent({
+          name: 'guest',
+          image: 'guest:1',
+          limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+          answer,
+        }),
+      },
+    });
+
+    const guest = modelKit.uses.guest;
+    const model = modelKit.feature({ operations: {} });
+
+    const service = sandboxes.create({
+      runtime: fake.runtime,
+      onFailure: (failure) => {
+        failures.push(failure);
+      },
+    });
+
+    return {
+      studio,
+      press,
+      guest,
+      service,
+      features: [...(settings.hasStudio ? [studio.feature] : []), press.feature, model],
+    };
+  };
+
+  const current = { parts: createParts() };
+
+  const first = await startTestHost({
+    features: current.parts.features,
+    services: [current.parts.service],
+  });
+
+  const running = { host: first };
+
+  return {
+    fake,
+    failures,
+    settings,
+    answered,
+    cut,
+    clock: first.clock,
+    getParts: () => current.parts,
+    getHost: () => running.host,
+    cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
+    restart: async () => {
+      cut.at = null;
+      cut.reached = Promise.withResolvers();
+      current.parts = createParts();
+
+      running.host = await running.host.restart(current.parts.features, [current.parts.service]);
+    },
+    readNotes: async () => {
+      const owner = current.parts.service.owner;
+
+      invariant(owner !== undefined, 'the service has an owner');
+
+      const rows = await running.host.read(owner, (tx) => readSandboxRows(tx));
+
+      return rows.map((row) => `${row.kind} ${row.state}`);
+    },
+    countRecords: async () => {
+      const counts: Record<string, number> = {};
+
+      for (const [name, kind] of Object.entries(SANDBOX_KINDS)) {
+        const payloads = await running.host.readKindPayloads(kind);
+
+        counts[name] = payloads.length;
+      }
+
+      return counts;
+    },
+    listHeld: () =>
+      [...fake.held.values()].map(
+        (sandbox) => `${sandbox.spec.image} ${sandbox.isAwake ? 'awake' : 'asleep'}`,
+      ),
+    askGuest: async () => {
+      const [held] = fake.held.values();
+
+      invariant(held?.answer !== undefined && held.answer !== null, 'a guest port listens');
+
+      const response = await held.answer(new Request('http://127.0.0.1/v1/messages'));
+
+      return response.text();
+    },
+    useOnce: async () => {
+      const box = await current.parts.press.runs.open();
+
+      await box.close();
+    },
+  };
+}
+
+test('it destroys a disposable sandbox and its note when it closes', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().press.runs.open();
+
+  await box.close();
+  await box.close();
+
+  const notes = await ctx.readNotes();
+
+  expect({ held: ctx.listHeld(), notes }).toStrictEqual({ held: [], notes: [] });
+});
+
+test('it destroys a disposable sandbox when the signal of its use aborts', async () => {
+  const ctx = await setupTest();
+
+  const stop = new AbortController();
+
+  await ctx.getParts().press.runs.open({ signal: stop.signal });
+
+  stop.abort();
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(0);
+  });
+
+  expect(ctx.listHeld()).toStrictEqual([]);
+});
+
+test('it opens no more disposable sandboxes at once than the slots, and the next once one closes', async () => {
+  const ctx = await setupTest();
+
+  const runs = ctx.getParts().press.runs;
+
+  const first = await runs.open();
+
+  await runs.open();
+
+  const third = runs.open();
+
+  await ctx.readNotes();
+
+  const heldBefore = ctx.fake.held.size;
+
+  await first.close();
+
+  await third;
+
+  expect({ heldBefore, heldAfter: ctx.fake.held.size }).toStrictEqual({
+    heldBefore: 2,
+    heldAfter: 2,
+  });
+});
+
+test('it destroys a sandbox that the runtime makes after its caller gave up', async () => {
+  const ctx = await setupTest();
+
+  const made = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return made.promise;
+  };
+
+  const opening = ctx.getParts().press.runs.open();
+  const outcome = Promise.allSettled([opening]);
+
+  await asked.promise;
+
+  ctx.clock.advance(120_000);
+
+  const [answer] = await outcome;
+
+  made.resolve();
+
+  await waitFor(async () => {
+    const notes = await ctx.readNotes();
+
+    expect(notes).toStrictEqual([]);
+  });
+
+  expect({ answer: answer.status, held: ctx.listHeld() }).toStrictEqual({
+    answer: 'rejected',
+    held: [],
+  });
+});
+
+test.each([
+  { moment: 'create' },
+  { moment: 'created' },
+  { moment: 'destroy' },
+  { moment: 'destroyed' },
+])('it leaves no disposable sandbox when nixie dies at $moment', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.cut.at = row.moment;
+  void ctx.useOnce();
+
+  await ctx.cut.reached.promise;
+
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  const notes = await ctx.readNotes();
+
+  expect({ held: ctx.listHeld(), notes }).toStrictEqual({ held: [], notes: [] });
+});
+
+test('it leaves no disposable sandbox when nixie dies while it is in use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().press.runs.open();
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  const notes = await ctx.readNotes();
+
+  expect({ held: ctx.listHeld(), notes }).toStrictEqual({ held: [], notes: [] });
+});
+
+test('it leaves a disposable sandbox alone while it is in use', async () => {
+  const ctx = await setupTest();
+
+  await using box = await ctx.getParts().press.runs.open();
+
+  await ctx.cleanUp();
+
+  const ran = await box.exec({ argv: ['true'] });
+
+  expect(ran.code).toBe(0);
+});
+
+test('it tries again to destroy a sandbox that would not go, and reports it', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().press.runs.open();
+
+  ctx.fake.at = (moment) =>
+    moment === 'destroy' ? Promise.reject(new Error('busy')) : Promise.resolve();
+
+  await box.close();
+
+  const notes = await ctx.readNotes();
+
+  ctx.fake.at = () => Promise.resolve();
+
+  await ctx.cleanUp();
+
+  expect({
+    notes,
+    doing: ctx.failures.map((failure) => failure.doing),
+    held: ctx.listHeld(),
+  }).toStrictEqual({ notes: ['press.run leaving'], doing: ['destroy'], held: [] });
+});
+
+test('it shares a persistent sandbox between those who open it, and puts it to sleep after the last', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const first = await guest.open('thread-1');
+  const second = await guest.open('thread-1');
+
+  await first.close();
+
+  const between = ctx.listHeld();
+
+  await second.close();
+
+  expect({ between, after: ctx.listHeld() }).toStrictEqual({
+    between: ['guest:1 awake'],
+    after: ['guest:1 asleep'],
+  });
+});
+
+test('it calls the answer of a persistent kind with the key of the sandbox the guest is in', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().guest.open('thread-1');
+
+  const text = await ctx.askGuest();
+
+  expect({ text, answered: ctx.answered }).toStrictEqual({
+    text: 'answered thread-1',
+    answered: ['thread-1'],
+  });
+});
+
+test('it calls the answer of a disposable kind with no key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().press.runs.open();
+
+  const text = await ctx.askGuest();
+
+  expect({ text, answered: ctx.answered }).toStrictEqual({
+    text: 'answered null',
+    answered: [null],
+  });
+});
+
+test('it writes one record for each create, sleep, wake and destroy', async () => {
+  const ctx = await setupTest();
+
+  const guest = ctx.getParts().guest;
+
+  const first = await guest.open('thread-1');
+  const created = await ctx.countRecords();
+
+  await first.close();
+
+  const slept = await ctx.countRecords();
+  const second = await guest.open('thread-1');
+  const woken = await ctx.countRecords();
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().press.feature, (tx) => guest.remove(tx.wired, 'thread-1'));
+
+  await ctx.cleanUp();
+
+  const destroyed = await ctx.countRecords();
+
+  await second.close();
+
+  expect({ created, slept, woken, destroyed }).toStrictEqual({
+    created: { began: 1, ready: 1, slept: 0, woken: 0, leaving: 0, gone: 0 },
+    slept: { began: 1, ready: 1, slept: 1, woken: 0, leaving: 0, gone: 0 },
+    woken: { began: 1, ready: 1, slept: 1, woken: 1, leaving: 0, gone: 0 },
+    destroyed: { began: 1, ready: 1, slept: 1, woken: 1, leaving: 1, gone: 1 },
+  });
+});
+
+test('it records no second sleep when a restart finds a persistent sandbox asleep', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  const records = await ctx.countRecords();
+
+  expect(records).toStrictEqual({
+    began: 1,
+    ready: 1,
+    slept: 1,
+    woken: 0,
+    leaving: 0,
+    gone: 0,
+  });
+});
+
+test('it wakes a persistent sandbox with its files after a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  const asleep = ctx.listHeld();
+
+  const profile = await ctx.getParts().studio.read('profile');
+
+  expect({ asleep, profile, held: ctx.listHeld() }).toStrictEqual({
+    asleep: ['studio:1 asleep'],
+    profile: 'signed in',
+    held: ['studio:1 awake'],
+  });
+});
+
+test('it carries a persistent sandbox over to a new image, then destroys the old one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  const profile = await ctx.getParts().studio.read('profile');
+  const isNew = await ctx.getParts().studio.readIsNew();
+
+  expect({ profile, isNew, held: ctx.listHeld() }).toStrictEqual({
+    profile: 'signed in',
+    isNew: false,
+    held: ['studio:2 awake'],
+  });
+});
+
+test.each([
+  { moment: 'open' },
+  { moment: 'create' },
+  { moment: 'created' },
+  { moment: 'carried' },
+  { moment: 'destroy' },
+  { moment: 'destroyed' },
+])('it loses nothing when nixie dies at $moment of an image change', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  ctx.cut.at = row.moment;
+  void ctx.getParts().studio.read('profile');
+
+  await ctx.cut.reached.promise;
+
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  const profile = await ctx.getParts().studio.read('profile');
+  const notes = await ctx.readNotes();
+
+  expect({ profile, held: ctx.listHeld(), notes }).toStrictEqual({
+    profile: 'signed in',
+    held: ['studio:2 awake'],
+    notes: ['studio.desktop ready'],
+  });
+});
+
+test('it keeps the old sandbox when the carry-over fails, and tries again at the next use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  // The old one stops answering as its files are read.
+  ctx.fake.at = (moment: RuntimeMoment) => {
+    if (moment === 'created') {
+      for (const sandbox of ctx.fake.held.values()) {
+        sandbox.isAwake = sandbox.spec.image === 'studio:2';
+      }
+    }
+
+    return Promise.resolve();
+  };
+
+  const [failed] = await Promise.allSettled([ctx.getParts().studio.read('profile')]);
+
+  const held = ctx.listHeld();
+
+  ctx.fake.at = () => Promise.resolve();
+
+  const profile = await ctx.getParts().studio.read('profile');
+
+  expect({ failed: failed.status, held, profile, after: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    held: ['studio:1 asleep'],
+    profile: 'signed in',
+    after: ['studio:2 awake'],
+  });
+});
+
+test('it puts the old sandbox back to sleep when the runtime refuses the new one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  ctx.fake.at = (moment: RuntimeMoment) =>
+    moment === 'create' ? Promise.reject(new Error('no such image')) : Promise.resolve();
+
+  const [failed] = await Promise.allSettled([ctx.getParts().studio.read('profile')]);
+
+  await waitFor(async () => {
+    const notes = await ctx.readNotes();
+
+    expect(notes).toStrictEqual(['studio.desktop ready']);
+  });
+
+  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    held: ['studio:1 asleep'],
+  });
+});
+
+test('it puts a sandbox back to sleep when the runtime wakes it and then fails the open', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  // The container unpauses, and then its answer never starts listening.
+  ctx.fake.at = (moment: RuntimeMoment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    for (const sandbox of ctx.fake.held.values()) {
+      sandbox.isAwake = true;
+    }
+
+    return Promise.reject(new Error('the answer would not listen'));
+  };
+
+  const [failed] = await Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
+
+  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    held: ['guest:1 asleep'],
+  });
+});
+
+test('it never touches a sandbox that it has no note of', async () => {
+  const ctx = await setupTest();
+
+  ctx.fake.held.set('another-installation', {
+    spec: {
+      image: 'other:1',
+      limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
+      network: 'none',
+    },
+    files: new Map(),
+    isAwake: true,
+    answer: null,
+  });
+
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual(['other:1 awake']);
+});
+
+test('it keeps a persistent sandbox whose feature was left out, and gives it back when the feature returns', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.hasStudio = false;
+
+  await ctx.restart();
+
+  ctx.clock.advance(30 * 24 * 60 * 60 * 1000);
+
+  await ctx.cleanUp();
+
+  const without = ctx.listHeld();
+
+  ctx.settings.hasStudio = true;
+
+  await ctx.restart();
+
+  const profile = await ctx.getParts().studio.read('profile');
+
+  expect({ without, profile }).toStrictEqual({
+    without: ['studio:1 asleep'],
+    profile: 'signed in',
+  });
+});
+
+test('it makes a new sandbox, and says so, when the runtime lost the persistent one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+  await ctx.restart();
+
+  ctx.fake.held.clear();
+
+  const isNew = await ctx.getParts().studio.readIsNew();
+  const notes = await ctx.readNotes();
+
+  expect({ isNew, notes }).toStrictEqual({ isNew: true, notes: ['studio.desktop ready'] });
+});
+
+test('it destroys a persistent sandbox with nothing that matters once nobody opened it for a day', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  ctx.clock.advance(24 * 60 * 60 * 1000 - 1);
+
+  await ctx.cleanUp();
+
+  const before = ctx.listHeld();
+
+  ctx.clock.advance(1);
+
+  await ctx.cleanUp();
+
+  expect({ before, after: ctx.listHeld() }).toStrictEqual({
+    before: ['guest:1 asleep'],
+    after: [],
+  });
+});
+
+test('it counts the day unopened from the last close, across restarts', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  ctx.clock.advance(23 * 60 * 60 * 1000);
+
+  await ctx.restart();
+
+  ctx.clock.advance(60 * 60 * 1000);
+
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual([]);
+});
+
+test('it keeps a persistent sandbox that was open when nixie stopped, however long it slept before', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  ctx.clock.advance(25 * 60 * 60 * 1000);
+
+  await ctx.getParts().guest.open('thread-1');
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+});
+
+test('it destroys a persistent sandbox that was given up, even while it is open, and starts anew', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().studio.feature, (tx) => ctx.getParts().studio.remove(tx.wired));
+
+  await ctx.cleanUp();
+
+  const held = ctx.listHeld();
+
+  await ctx.restart();
+
+  const isNew = await ctx.getParts().studio.readIsNew();
+
+  expect({ held, isNew }).toStrictEqual({ held: [], isNew: true });
+});
+
+test('it gives nobody a sandbox whose key was given up while it was being made', async () => {
+  const ctx = await setupTest();
+
+  const making = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => (moment === 'created' ? making.promise : Promise.resolve());
+
+  const opening = Promise.allSettled([ctx.getParts().studio.readIsNew()]);
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(1);
+  });
+
+  await ctx
+    .getHost()
+    .write(ctx.getParts().studio.feature, (tx) => ctx.getParts().studio.remove(tx.wired));
+
+  making.resolve();
+
+  const [answer] = await opening;
+  const notes = await ctx.readNotes();
+
+  expect({ answer: answer.status, held: ctx.listHeld(), notes }).toStrictEqual({
+    answer: 'rejected',
+    held: [],
+    notes: [],
+  });
+});
+
+test('it cleans up nothing while all of nixie is paused, as after a restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().press.runs.open();
+  await ctx.restart();
+  await ctx.getHost().capability().act('kernel.pause', {});
+  await ctx.cleanUp();
+
+  const paused = ctx.listHeld();
+
+  await ctx.getHost().capability().act('kernel.resume', {});
+  await ctx.cleanUp();
+
+  expect({ paused, resumed: ctx.listHeld() }).toStrictEqual({
+    paused: ['press:1 awake'],
+    resumed: [],
+  });
+});
