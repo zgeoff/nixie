@@ -310,12 +310,15 @@ export const KERNEL_OP_SCHEMAS = {
       newestFirst: z.literal(true).exactOptional(),
       beforeSeq: cursor,
       limit,
-      fromMs: field.time().describe('only the actions asked from this time on').exactOptional(),
-      toMs: field.time().describe('only the actions asked before this time').exactOptional(),
+      fromMs: field
+        .time()
+        .describe('Lists only the actions asked from this time on.')
+        .exactOptional(),
+      toMs: field.time().describe('Lists only the actions asked before this time.').exactOptional(),
       about: field
         .subject()
         .describe(
-          'only the actions done for this one thing, such as a task, and those that drew on it',
+          'Lists only the actions done for this one thing, such as a task, and those that drew on it.',
         )
         .exactOptional(),
     })
