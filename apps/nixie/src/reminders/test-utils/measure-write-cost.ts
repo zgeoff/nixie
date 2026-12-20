@@ -22,7 +22,10 @@ const inAct = new AsyncLocalStorage<true>();
 const counts = { statementsInActs: 0, statementsOutside: 0, workerRounds: 0, isCounting: false };
 
 // Every statement reaches the SQLite worker thread as one posted query message.
-const sendToWorker = Worker.prototype.postMessage;
+const sendToWorker: (this: Worker, message: unknown) => void = Reflect.get(
+  Worker.prototype,
+  'postMessage',
+);
 
 Worker.prototype.postMessage = function postMessage(this: Worker, ...args: [unknown]) {
   const [message] = args;
@@ -35,7 +38,7 @@ Worker.prototype.postMessage = function postMessage(this: Worker, ...args: [unkn
     }
   }
 
-  sendToWorker.apply(this, args);
+  Reflect.apply(sendToWorker, this, args);
 };
 
 // Each worker round ends in one sleep on the clock, until its next wake.

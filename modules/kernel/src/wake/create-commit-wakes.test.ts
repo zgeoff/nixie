@@ -201,7 +201,7 @@ test('it runs a worker that waits on a hold for everything again after any commi
   expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
-test('it refuses to start a worker that wakes on a kind no projection of its feature lists', async () => {
+test('it refuses to start a worker that wakes on a kind no projection of its feature lists', () => {
   const ctx = setupTest();
 
   const started = ctx.start({
@@ -211,7 +211,7 @@ test('it refuses to start a worker that wakes on a kind no projection of its fea
     work: () => Promise.resolve(),
   });
 
-  await expect(started).rejects.toThrow(/wakes on garden\.mulched/u);
+  expect(started).rejects.toThrow(/wakes on garden\.mulched/u);
 });
 
 test('it leaves a worker that did not opt in asleep after a commit', async () => {

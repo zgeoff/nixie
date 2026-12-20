@@ -154,5 +154,5 @@ test('it repeats a time, and skips one', async () => {
 test('it refuses a feature that names two timers', async () => {
   const ctx = await setupTest();
 
-  await expect(ctx.startTwoBells('church')).rejects.toThrow(/church names two timers/u);
+  expect(ctx.startTwoBells('church')).rejects.toThrow(/church names two timers/u);
 });

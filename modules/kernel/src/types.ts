@@ -478,10 +478,7 @@ export interface Worker<S extends Scope> {
   // Does the worker's work again once a transaction commits that appended one of these kinds, or
   // appended or erased an event of one of these subject types, except one its own work wrote. kinds
   // names only the worker's own feature's kinds. A failed round still waits its back-off.
-  readonly wakesOn?: {
-    readonly kinds?: readonly string[];
-    readonly subjectTypes?: readonly string[];
-  };
+  readonly wakesOn?: { kinds?: readonly string[]; subjectTypes?: readonly string[] };
 
   // Wakes the other workers once, when a round ends, for all the transactions it wrote. Set it on
   // a worker whose short rounds deliver a batch, so its reader sees the whole batch at once.

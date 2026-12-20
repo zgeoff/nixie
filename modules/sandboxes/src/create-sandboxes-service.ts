@@ -3,7 +3,7 @@ import type { InstalledUse, Service } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { Attachable } from './attach-key.ts';
-import { SANDBOXES_SERVICE, UNUSED_MS } from './constants.ts';
+import { SANDBOXES_SERVICE, SANDBOX_SUBJECT_TYPE, UNUSED_MS } from './constants.ts';
 import { findKindIssue } from './find-kind-issue.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
@@ -121,7 +121,7 @@ export function createSandboxesService(
         backOffMs: CLEAN_UP_BACK_OFF_MS,
 
         // A remove commits its note, and the sandbox goes soon after.
-        wakesOnCommit: true,
+        wakesOn: { subjectTypes: [SANDBOX_SUBJECT_TYPE] },
         work: async () => {
           await runCleanUp(life, {
             isUnused: readIsUnused,
