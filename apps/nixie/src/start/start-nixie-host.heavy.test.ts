@@ -526,27 +526,6 @@ test('it takes the keys out of a killed upgrade copy at the next good start, whi
   });
 });
 
-test('it never lets a forget made right after a good start that upgrades nothing land in a copy that still holds keys', async () => {
-  const ctx = await setupTest();
-  const ruleID = await ctx.writeRuleAndStop('moss-gate-2291');
-
-  await ctx.upgradeThenCrash();
-
-  const nixie = await ctx.startRunning();
-
-  const atStart = ctx.readUpgradeCopy().files;
-
-  const forgotten = await nixie.you.act('kernel.forget', {
-    subject: { type: 'rules.rule', id: ruleID },
-  });
-
-  expect({ atStart, forgotten: forgotten.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
-    atStart: ['nixie.db'],
-    forgotten: 'done',
-    copy: ['nixie.db'],
-  });
-});
-
 test('it reports a start that cannot take the keys out of the copy, runs on, and the next good start takes them out', async () => {
   const ctx = await setupTest();
 

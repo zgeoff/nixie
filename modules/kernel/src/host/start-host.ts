@@ -387,8 +387,8 @@ async function runStart<
 
   await runAnswerSweep(opened.kit);
 
-  // Only a start on the new version that came up whole ends the upgrade, and before anything
-  // commits, so a forget from the first worker on never lands in a copy that still holds keys.
+  // Every whole start ends the upgrade, even one that migrated nothing, and before any worker
+  // commits, so no forget lands in a copy that still holds keys, a killed upgrade's copy too.
   await runUpgradeEnd(options.upgrade, options.onWorkerFailure ?? (() => {}));
 
   created.begin();

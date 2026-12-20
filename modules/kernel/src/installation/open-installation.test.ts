@@ -382,3 +382,29 @@ test('#openInstallation makes no copy on a start with nothing to migrate, and th
 
   expect(steps).toStrictEqual(['ended']);
 });
+
+test('#startHost ends an earlier upgrade before the first worker does its work on a start with nothing to migrate', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  await ctx.create();
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    ...ctx.buildUpgrade(steps),
+  });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  await ctx.startWithWorker(installation, steps, []);
+
+  await waitFor(() => {
+    expect(steps).toContain('worker');
+  });
+
+  expect(steps).toStrictEqual(['ended', 'worker']);
+});
