@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { networkInterfaces } from 'node:os';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { sandboxes } from '@heynixie/sandboxes';
 import invariant from 'tiny-invariant';
 import { TEST_IMAGE } from '../test-utils/constants.ts';
 import { setupTestRuntime } from '../test-utils/setup-test-runtime.ts';
@@ -30,9 +32,35 @@ async function setupTest() {
     return decoder.decode(result.stdout.bytes).trim();
   };
 
+  // The key each answer of the service's kinds was called with, in order.
+  const answered: (string | null)[] = [];
+
+  const answerWithKey = async (key: string | null, request: Request) => {
+    answered.push(key);
+
+    return new Response(`${String(key)} ${await request.text()}`);
+  };
+
+  const desk = sandboxes.persistent({ name: 'desk', ...spec, answer: answerWithKey });
+  const run = sandboxes.disposable({ name: 'run', ...spec, answer: answerWithKey });
+
+  await startTestHost({
+    features: [],
+    services: [
+      sandboxes.create({
+        runtime: docker.runtime,
+        lent: { desk, run },
+        onFailure: () => {},
+      }),
+    ],
+  });
+
   return {
     spec,
     runtime: docker.runtime,
+    desk,
+    run,
+    answered,
     create: (answer: AnswerGuest | null) =>
       docker.runtime.create(crypto.randomUUID(), spec, answer),
     readFrom,
@@ -126,4 +154,28 @@ test('it answers the guest again once a slept sandbox opens', async () => {
   const answer = await ctx.readAnswer(guest);
 
   expect(answer).toBe('again');
+});
+
+test('it answers the guest of each key of a persistent kind with that key', async () => {
+  const ctx = await setupTest();
+  const garden = await ctx.desk.open('garden');
+  const orchard = await ctx.desk.open('orchard');
+  const gardenAnswer = await ctx.readAnswer(garden);
+  const orchardAnswer = await ctx.readAnswer(orchard);
+
+  expect({ answers: [gardenAnswer, orchardAnswer], answered: ctx.answered }).toStrictEqual({
+    answers: ['garden peas', 'orchard peas'],
+    answered: ['garden', 'orchard'],
+  });
+});
+
+test('it answers the guest of a disposable kind with no key', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.run.open();
+  const answer = await ctx.readAnswer(box);
+
+  expect({ answer, answered: ctx.answered }).toStrictEqual({
+    answer: 'null peas',
+    answered: [null],
+  });
 });
