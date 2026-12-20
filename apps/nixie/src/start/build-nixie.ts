@@ -45,8 +45,9 @@ export interface NixieHostDeps {
   // out, nobody hears of either.
   readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
 
-  // Operations of a feature a test adds to the plan, which the conversation's tools reach too.
-  readonly addedReach?: readonly string[];
+  // Rows of the capabilities table for the operations of a feature a test adds to the plan, each
+  // with its callers, such as the conversation.
+  readonly addedRows?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface NixiePlanOptions {
@@ -65,6 +66,7 @@ export interface NixieParts extends NixiePlanOptions, NixieHostDeps {}
 export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures['services']> {
   readonly built: NixieFeatures;
   readonly services: NixieFeatures['services'];
+  readonly capabilities: NixieFeatures['capabilities'];
 
   // Closes the plan's search. Run it after the host stops, or after it fails to start.
   // Waits at most the host's stop timeout, and returns what is still closing in the stop report's
@@ -101,7 +103,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       codeRunner: parts.code ?? null,
       clock: parts.clock,
       ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-      ...(parts.addedReach === undefined ? {} : { addedReach: parts.addedReach }),
+      ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
     });
   } catch (error) {
     void search.close();
@@ -117,6 +119,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       closeNixieSearch(search, { clock: parts.clock, timeoutMs: NIXIE_STOP_TIMEOUT_MS }),
     features,
     services,
+    capabilities: built.capabilities,
     policy: built.ruling.policy(
       buildNixieConsent(
         actors,

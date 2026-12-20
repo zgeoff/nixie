@@ -6,6 +6,7 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
 import type { AnyFeature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
+import { buildTestCapabilities } from './build-test-capabilities.ts';
 
 export interface InstalledHostOptions<
   Features extends readonly AnyFeature[],
@@ -69,6 +70,7 @@ export function buildTestPlan<
   return {
     features: options.features,
     ...(options.services === undefined ? {} : { services: options.services }),
+    capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: options.policyTimeoutMs ?? 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),

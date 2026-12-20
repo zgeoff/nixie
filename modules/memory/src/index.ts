@@ -1,4 +1,4 @@
-export { MEMORY_ASSISTANT_REACH, MEMORY_ITEM_TYPE } from './constants.ts';
+export { MEMORY_ITEM_TYPE } from './constants.ts';
 export { makeMemoryContext } from './context/make-memory-context.ts';
 export type { MemoryContextOptions } from './context/make-memory-context.ts';
 export type { MemoryContextBlock } from './context/collect-context-blocks.ts';

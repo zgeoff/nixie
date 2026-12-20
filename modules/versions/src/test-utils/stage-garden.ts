@@ -12,6 +12,7 @@ import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import {
   buildTestPlan,
+  capabilityAllExcept,
   createTestIDs,
   manualClock,
   startInstalledHost,
@@ -87,10 +88,9 @@ export async function stageGarden() {
       created.isCreated = true;
     }
 
-    const started = await startInstalledHost(kept, {
-      ...opening,
-      features: [buildGarden().feature],
-    });
+    const garden = buildGarden().feature;
+
+    const started = await startInstalledHost(kept, { ...opening, features: [garden] });
 
     invariant(
       started.kind === 'started',
@@ -103,7 +103,7 @@ export async function stageGarden() {
 
     invariant(owner !== undefined, 'the installation holds no owner');
 
-    return started.host.capabilityAllExcept(owner, []);
+    return capabilityAllExcept(started.host, { features: [garden] }, owner, []);
   };
 
   let capability: Awaited<ReturnType<typeof startGardenHost>> | null = null;

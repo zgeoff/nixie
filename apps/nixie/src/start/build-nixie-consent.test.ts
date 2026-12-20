@@ -9,7 +9,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { Actors } from './types.ts';
 
 async function setupTest() {
-  const ruling = createRules();
+  const ruling = createRules({ maxMandateHours: 24 });
   const attempts: string[] = [];
   let isRefusing = true;
   const note = z.object({ text: z.string() });

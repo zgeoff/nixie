@@ -18,10 +18,6 @@ export interface CodeWiring {
   readonly homeThreadID: string;
 }
 
-// The code operations the assistant's tools reach, in the conversation and in a task, as v1's
-// code.run and file.send were. Reading a file's bytes is the client's, and forgetting a run the owner's.
-export const CODE_REACH = ['code.run', 'code.send-file'] as const;
-
 // The code feature as the distribution wires it. Without a runner every run refuses and says that
 // nixie has no code image.
 export function buildCodeFeature(wiring: CodeWiring) {

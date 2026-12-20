@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done, listOperations } from '@heynixie/kernel';
 import type { ShortIDs } from '@heynixie/kernel';
-import { buildMarket, buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildMarket,
+  buildSubjectsService,
+  capabilityAllExcept,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -91,7 +96,7 @@ async function setupTest() {
 
   const contacted: string[] = [];
   const web = buildTestFetch({ moves, contacted });
-  const ruling = createRules();
+  const ruling = createRules({ maxMandateHours: 24 });
 
   // the hosts the test keeper lists as @known
   const knownHosts = new Set<string>();
@@ -232,7 +237,12 @@ async function setupTest() {
       invariant(opened.kind === 'done', `the stall ${name} did not open`);
     },
     asAssistantInMarket: () =>
-      testHost.host.capabilityAllExcept({ id: 'assistant', label: 'the assistant' }, []),
+      capabilityAllExcept(
+        testHost.host,
+        { features, services },
+        { id: 'assistant', label: 'the assistant' },
+        [],
+      ),
     issueCodeAs: (actorID: string) =>
       testHost.host.capability({ id: actorID, label: actorID }, ['devices.issue-operator-code']),
     describeChange: (
@@ -907,7 +917,7 @@ test('it lets the offered rule allow the same action and ask about another', asy
 });
 
 test('it offers rules only through questions, with no operation that builds one', () => {
-  const operations = Object.keys(createRules().feature.operations);
+  const operations = Object.keys(createRules({ maxMandateHours: 24 }).feature.operations);
 
   expect(operations).not.toContain('rules.propose-always');
 });

@@ -25,7 +25,7 @@ export async function startCitingHost(options: CitingHostOptions) {
     seesAll: (actor) => actor.id === 'owner',
   });
 
-  const ruling = createRules();
+  const ruling = createRules({ maxMandateHours: 24 });
 
   const features = [
     ruling.feature,

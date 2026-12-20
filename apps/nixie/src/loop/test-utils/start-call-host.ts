@@ -88,7 +88,7 @@ export async function startCallHost(plan: CallHostPlan) {
   const nixie = buildNixie(installation.actors, {
     ...config,
     ...DEPS,
-    addedReach: ['probe.wait'],
+    addedRows: { 'probe.wait': ['conversation'] },
     model: {
       bootstrap: {
         profile: {

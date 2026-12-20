@@ -9,6 +9,7 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
+import { capabilityAllExcept } from '../test-utils/capability-all-except.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
@@ -115,7 +116,10 @@ async function setupTest() {
       throw new Error('the host has no owner');
     }
 
-    return host.capabilityAllExcept(owner, []).actUnchecked(operation, input);
+    return capabilityAllExcept(host, { features: [orchard] }, owner, []).actUnchecked(
+      operation,
+      input,
+    );
   };
 
   return {

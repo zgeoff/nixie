@@ -36,7 +36,9 @@ import type {
   Service,
   WriteTx,
 } from '../types.ts';
+import { buildTestCapabilities } from './build-test-capabilities.ts';
 import { createTestIDs } from './create-test-ids.ts';
+import { listAllReach } from './list-all-reach.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
 
@@ -200,6 +202,7 @@ async function startOnStore<
   const plan: HostPlan<Features, Services> = {
     features: options.features,
     ...(options.services === undefined ? {} : { services: options.services }),
+    capabilities: buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -291,7 +294,11 @@ async function startOnStore<
     notices: shared.notices,
     capability: (reach, capabilityOptions) =>
       reach === undefined
-        ? host.capabilityAllExcept(actor, [], capabilityOptions)
+        ? host.capability(
+            actor,
+            listAllReach<OperationsOf<Features, Services>>(plan, []),
+            capabilityOptions,
+          )
         : host.capability(actor, reach, capabilityOptions),
     write: (feature, work) =>
       store.withWriteTransaction((tx) =>
@@ -353,7 +360,7 @@ async function startOnStore<
 
       await host.stop();
 
-      return startOnStore(
+      const restarted = await startOnStore(
         {
           ...options,
           features: features ?? options.features,
@@ -362,8 +369,23 @@ async function startOnStore<
         'start',
         shared,
       );
+
+      return typeRestarted<
+        OperationsOf<Features, Services>,
+        OperationsOf<readonly AnyFeature[], readonly Service[]>
+      >(restarted);
     },
   };
+}
+
+// A restart may start on other features, and a test reads its host by the first host's operations,
+// as each feature it passes is a fresh instance of one the first host had.
+function typeRestarted<Ops extends OperationMap, From extends OperationMap>(
+  restarted: TestHost<From>,
+): TestHost<Ops>;
+
+function typeRestarted<From extends OperationMap>(restarted: TestHost<From>): TestHost<From> {
+  return restarted;
 }
 
 function keepText(text: string): string {

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
-import { startInstalledHost } from '@heynixie/kernel/test-utils';
+import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -54,6 +54,8 @@ export async function startBarnHost(plan: BarnPlan) {
     bytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
   };
 
+  const barn = buildBarnFeature(plan);
+
   const started = await startInstalledHost(store, {
     isNew,
     keyRing: openLocalKeyRing(ROOT_KEY),
@@ -77,7 +79,7 @@ export async function startBarnHost(plan: BarnPlan) {
         }
       : {}),
     roles: { owner: 'Owner' },
-    features: [buildBarnFeature(plan)],
+    features: [barn],
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -87,7 +89,7 @@ export async function startBarnHost(plan: BarnPlan) {
 
   invariant(owner !== undefined, 'the installation keeps its owner');
 
-  const capability = host.capabilityAllExcept(owner, []);
+  const capability = capabilityAllExcept(host, { features: [barn] }, owner, []);
 
   return {
     store: opened.store,

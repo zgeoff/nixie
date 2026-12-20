@@ -41,7 +41,7 @@ test('it gives the conversation the activity, and never the value of a past resu
   const ctx = setupTest();
   const built = ctx.build();
 
-  const conversation = new Set<string>(built.built.assistant.reach);
+  const conversation = new Set(built.capabilities.forKind('conversation'));
   const tasks = new Set(built.built.assistant.taskTools.map((tool) => tool.operation));
 
   expect({

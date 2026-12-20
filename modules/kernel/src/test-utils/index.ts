@@ -7,6 +7,9 @@ export {
 export { createInstallationAt, type CreationPoints } from '../installation/create-installation.ts';
 export { stageImport, stageImportAt, type StagePoints } from '../installation/stage-import.ts';
 export { buildMarket, buildStall, type StallSpec } from './build-market.ts';
+export { buildTestCapabilities } from './build-test-capabilities.ts';
+export { capabilityAllExcept } from './capability-all-except.ts';
+export type { CapabilityPlan } from './types.ts';
 export { buildSubjectsService } from './build-subjects-service.ts';
 
 export {

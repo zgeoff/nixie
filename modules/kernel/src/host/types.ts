@@ -1,4 +1,5 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
+import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { EventEnvelope, JsonValue, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
@@ -428,6 +429,13 @@ export interface Deferred<T> {
   readonly get: () => T;
 }
 
+// What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
+export interface TableFacts {
+  readonly rows: readonly string[];
+  readonly callers: readonly string[];
+  readonly bringers: readonly Pick<AnyFeature, 'name' | 'usableBy'>[];
+}
+
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
@@ -438,6 +446,9 @@ export interface HostPlan<
 
   // The services this distribution turns on; none when left out.
   readonly services?: Services;
+
+  // The table defineCapabilities made, which start refuses when it doesn't fit what is installed.
+  readonly capabilities: TableFacts;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
@@ -519,14 +530,9 @@ export interface Host<Ops extends OperationMap> {
   readonly effects: () => ReadonlyMap<string, readonly Effect[]>;
   readonly capability: <Name extends keyof Ops & string>(
     actor: Actor,
-    reach: readonly Name[],
+    reach: readonly (Name | BroughtReach)[],
     options?: CapabilityOptions,
   ) => Capability<Pick<Ops, Name>>;
-  readonly capabilityAllExcept: <Excluded extends keyof Ops & string>(
-    actor: Actor,
-    exclude: readonly Excluded[],
-    options?: CapabilityOptions,
-  ) => Capability<Omit<Ops, Excluded>>;
 
   // Runs ports in one write transaction outside any action, for the distribution's own upkeep,
   // such as a session's last use. No capability reaches it, and it records no action.
@@ -551,6 +557,7 @@ export type StartResult<Ops extends OperationMap> =
       readonly kind: 'refused';
       readonly reason:
         | 'installation'
+        | 'capabilities'
         | 'key'
         | 'migrate'
         | 'projection'

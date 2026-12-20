@@ -27,7 +27,7 @@ async function setupTest() {
   });
 
   const mail = kit.feature({ operations: { 'mail.send': send, 'mail.read': send } });
-  const ruling = createRules();
+  const ruling = createRules({ maxMandateHours: 24 });
   const features = [ruling.feature, mail];
 
   const testHost = await startTestHost({

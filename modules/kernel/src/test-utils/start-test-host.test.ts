@@ -139,7 +139,7 @@ async function setupTest() {
     workers: [water],
   });
 
-  const started: { host: Host<OperationMap> | null } = { host: null };
+  const started: { host: Pick<Host<OperationMap>, 'shortIDs'> | null } = { host: null };
 
   // A receiver as a conversation would be: it names the planted bed by its short ID and writes a
   // note through a port, both inside the delivery's transaction.

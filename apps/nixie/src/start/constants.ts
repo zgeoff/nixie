@@ -17,11 +17,16 @@ export const LISTED_ACTORS = {
   'sign-in': { id: 'sign-in', label: 'sign-in' },
 };
 
-// The operations a host command reaches: the codes that sign a device in while nobody can.
+// What a host command does, as a rule's effects: issue the codes that sign a device in while
+// nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
-// Reached only through the sign-in capability, never by a signed-in client.
+// What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
+
+// The longest a mandate the conversation proposes may last, v1's default for
+// policy.mandates.maxHours.
+export const MAX_MANDATE_HOURS = 24;
 
 // A change to what the assistant knows or may do waits two weeks for your answer, as v1's skill,
 // rule change, prompt and server proposals did.

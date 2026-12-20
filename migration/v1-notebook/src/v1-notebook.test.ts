@@ -4,6 +4,8 @@ import { importEvents } from '@heynixie/events/import';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
 import {
   activateImport,
+  buildTestCapabilities,
+  capabilityAllExcept,
   createTestIDs,
   manualClock,
   stageImport,
@@ -57,8 +59,11 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     roles: { owner: 'Owner', assistant: 'Assistant' },
   };
 
+  const features = [notebook({ assistantActorID: assistant.id })];
+
   const plan = {
-    features: [notebook({ assistantActorID: assistant.id })],
+    features,
+    capabilities: buildTestCapabilities(features),
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,
@@ -173,8 +178,8 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
 
       hosts.push(started.host);
 
-      const asOwner = started.host.capabilityAllExcept(owner, []);
-      const asAssistant = started.host.capabilityAllExcept(assistant, []);
+      const asOwner = capabilityAllExcept(started.host, plan, owner, []);
+      const asAssistant = capabilityAllExcept(started.host, plan, assistant, []);
 
       return {
         ownerID: owner.id,

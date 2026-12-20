@@ -9,7 +9,7 @@ import type {
   QuestionID,
   ResultOf,
 } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import type { TestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { notebook } from '../notebook.ts';
@@ -62,8 +62,11 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
     startMs: options.startMs,
   });
 
-  const owner = () => testHost.host.capabilityAllExcept(OWNER, []);
-  const assistant = () => testHost.host.capabilityAllExcept(ASSISTANT, []);
+  const owner = () => capabilityAllExcept(testHost.host, { features: [feature] }, OWNER, []);
+
+  const assistant = () =>
+    capabilityAllExcept(testHost.host, { features: [feature] }, ASSISTANT, []);
+
   const store = testHost.store;
 
   const readHistory = async (): Promise<HistoryEvent[]> => {

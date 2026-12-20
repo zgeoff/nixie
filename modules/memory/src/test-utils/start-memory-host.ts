@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { createSearch } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
@@ -43,7 +43,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     ...host,
     reported,
     owner: host.capability(),
-    assistant: host.host.capabilityAllExcept(ASSISTANT, []),
+    assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
         const subject = tx.newSubject('letters.letter');

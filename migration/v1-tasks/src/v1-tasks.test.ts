@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDeferred } from '@heynixie/kernel';
 import type { UntypedCapability } from '@heynixie/kernel';
-import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  capabilityAllExcept,
+  createTestIDs,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { tasks } from '@heynixie/tasks';
 import type { CarriedJob, MakeCapability, TranscriptEraser } from '@heynixie/tasks';
 import { buildBenchFeature } from '@heynixie/tasks/test-utils';
@@ -97,7 +102,13 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     ),
   );
 
-  const ownerCapability = testHost.host.capabilityAllExcept(owner, ['tasks.send']);
+  const ownerCapability = capabilityAllExcept(
+    testHost.host,
+    { features: [delegating.feature, bench.feature], services: [timing.service] },
+    owner,
+    ['tasks.send'],
+  );
+
   const acts: Act[] = [];
 
   // The importer's own tests answer each act as told, so each outcome is reached directly.
