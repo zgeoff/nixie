@@ -31,8 +31,8 @@ export function createSecretScrub(): SecretScrub {
         return;
       }
 
-      // a card's number takes the forms any other value takes, and its expiry takes none
-      if (cardPart === 'expiry' || isTooShortToScrub(value) || values.has(value)) {
+      // a card's number and expiry take the forms of any other value
+      if (isTooShortToScrub(value) || values.has(value)) {
         return;
       }
 

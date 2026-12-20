@@ -93,11 +93,20 @@ async function setupTest() {
             placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
           },
         }),
+        code: secrets.use({
+          type: 'code',
+          sites: {
+            origins: ['https://shop.test'],
+            methods: [],
+            placement: { kind: 'typed', cardPart: 'security-code' },
+          },
+        }),
       },
     });
 
     return {
       purse,
+      code: kit.uses.code,
       account: kit.uses.account,
       signIn: kit.uses.signIn,
       service,
@@ -255,6 +264,38 @@ test('it scrubs a saved card code from a result with no page fill open', async (
         actionID: noted.actionID,
         sources: [],
         value: { text: 'The code is [secret removed], order 45812.' },
+      },
+    },
+  });
+});
+
+test("it scrubs a saved card code that goes to its feature's sites from a result after a restart", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.code.put({ wired }, { value: '9306', label: 'code' }),
+  );
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  const noted = await restarted
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 9306, order 193067.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await restarted.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 193067.' },
       },
     },
   });

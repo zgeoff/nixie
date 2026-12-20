@@ -151,11 +151,3 @@ test('it scrubs an added card code of 3 digits only where it stands alone', () =
 
   expect(scrub.scrubText('code 472, order 54721')).toBe('code [secret removed], order 54721');
 });
-
-test("it leaves an added card's expiry alone, even one as long as the minimum", () => {
-  const scrub = createSecretScrub();
-
-  scrub.add('11 / 2028', 'expiry');
-
-  expect(scrub.scrubText('valid until 11 / 2028')).toBe('valid until 11 / 2028');
-});
