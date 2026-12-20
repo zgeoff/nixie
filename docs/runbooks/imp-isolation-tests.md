@@ -27,7 +27,8 @@ create, sleep, wake and destroy imps.
 
 ## Set the variables
 
-The lane refuses to start while any of these is unset.
+The lane refuses to start while any of these is unset;
+[its prepare script](../../scripts/test-utils/prepare-imp-lane.ts) checks them.
 
 | Variable                        | Holds                                                                    |
 | ------------------------------- | ------------------------------------------------------------------------ |
@@ -42,7 +43,10 @@ list every address of this machine that the impd's network can see.
 
 ## Run a suite
 
-Run one suite at a time, from the repo root:
+Run one suite at a time, from the repo root. Replace `<item>` and `<field>` with the 1Password item
+and field that hold your impd's token. The command takes its settings from
+[`bunfig.imp.toml`](../../bunfig.imp.toml), which leaves out the root preload that refuses requests
+to outside hosts, and its limits from [`rig.config.ts`](../../rig.config.ts):
 
 ```bash
 NIXIE_IMP_TEST_TOKEN="$(op read 'op://nixie/<item>/<field>')" bun run test:imp <suite>
@@ -50,10 +54,10 @@ NIXIE_IMP_TEST_TOKEN="$(op read 'op://nixie/<item>/<field>')" bun run test:imp <
 
 Expect: every test passes. Each test destroys the imps it made, even when it fails.
 
-impd sleeps an idle imp after about a minute, which is longer than the lane's 60 s limit for one
-test. The suites sleep an imp behind the runtime's back to stand in for that. To check impd's own
-idle sleep, leave an imp with an open reverse forward idle for longer than its idle timeout, and
-check that the forward answers again after the runtime opens the sandbox.
+impd sleeps an idle imp after about a minute, which is longer than the 60 s limit that
+`rig.config.ts` sets for one imp test. The suites sleep an imp behind the runtime's back to stand in
+for that. To check impd's own idle sleep, leave an imp with an open reverse forward idle for longer
+than its idle timeout, and check that the forward answers again after the runtime opens the sandbox.
 
 ## Clean up
 
