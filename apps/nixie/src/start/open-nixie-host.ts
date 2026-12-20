@@ -51,9 +51,13 @@ export type OpenedHost =
 export interface NixieOpening {
   readonly keyRing: KeyRing;
 
-  // Runs once before an upgrade changes the store, such as to copy it, and returns the step that
-  // ends the upgrade. Left out, an upgrade keeps no copy.
-  readonly beforeUpgrade?: () => Promise<() => Promise<void>>;
+  // Runs once before an upgrade changes the store, such as to copy it. Left out, an upgrade keeps no
+  // copy.
+  readonly beforeUpgrade?: () => Promise<void>;
+
+  // Ends any upgrade on every good start, once the host is whole, such as to take the keys out of
+  // each copy.
+  readonly endUpgrade?: () => Promise<void>;
 }
 
 // Starts the standard distribution's host on a store that is open and locked. A refusal closes the

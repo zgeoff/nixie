@@ -11,6 +11,7 @@ import {
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
+import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 
 async function setupTest() {
@@ -77,6 +78,9 @@ async function setupTest() {
         writeCopy: writeStoreCopy,
         apartFile: COPY_FILES.apart,
       }),
+    endUpgrade: (name: string) => {
+      removeUpgradeKeys(join(folder, name), COPY_FILES.apart);
+    },
 
     // Restores the copy taken with this many sheds beside the store, and opens it.
     restoreCopy: async (data: string, sheds: number, name: string) => {
@@ -138,12 +142,10 @@ test('it takes the keys out of the copy once the upgrade ends, and the next upgr
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
-
-  const end = await ctx.writeCopy(ctx.store, 'nixie.db');
-
+  await ctx.writeCopy(ctx.store, 'nixie.db');
   await ctx.runSheds(ctx.store, 2);
 
-  await end();
+  ctx.endUpgrade('nixie.db');
 
   const ended = { copies: ctx.readCopies(), hasMark: ctx.readHasMark() };
 
@@ -164,11 +166,10 @@ test('it keeps the copies of the 3 highest versions, and only the newest keeps i
   await ctx.runSheds(ctx.store, 1);
 
   for (const count of [2, 3, 4, 5]) {
-    const end = await ctx.writeCopy(ctx.store, 'nixie.db');
-
+    await ctx.writeCopy(ctx.store, 'nixie.db');
     await ctx.runSheds(ctx.store, count);
 
-    await end();
+    ctx.endUpgrade('nixie.db');
   }
 
   await ctx.writeCopy(ctx.store, 'nixie.db');

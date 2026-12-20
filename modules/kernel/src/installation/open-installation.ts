@@ -16,9 +16,13 @@ export interface Opening<Role extends string = string> {
   readonly roles: Readonly<Record<Role, string>>;
 
   // Runs once before an upgrade changes a store, whether the kernel's tables change or a feature's
-  // do, such as to copy it. It returns the step that ends the upgrade, which runs once a start on
-  // the new version is whole, and never after a failed one. A throw leaves the store as it was.
-  readonly beforeUpgrade?: () => Promise<() => Promise<void>>;
+  // do, such as to copy it. A throw leaves the store as it was.
+  readonly beforeUpgrade?: () => Promise<void>;
+
+  // Ends any upgrade, this start's or one an earlier start left, such as a killed one. It runs on
+  // every start once the host is whole, whether or not the start migrated anything, and never after
+  // a failed start. A throw is reported, and the host still starts.
+  readonly endUpgrade?: () => Promise<void>;
 }
 
 export interface OpenedInstallation<Role extends string = string> {

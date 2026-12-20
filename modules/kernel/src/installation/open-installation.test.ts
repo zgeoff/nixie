@@ -32,17 +32,18 @@ async function setupTest() {
     platform,
 
     // Records the copy as it is made, and the end of the upgrade as it ends.
-    buildUpgrade: (steps: string[]) => () => {
-      steps.push('copied');
+    buildUpgrade: (steps: string[]) => ({
+      beforeUpgrade: () => {
+        steps.push('copied');
 
-      const end = () => {
+        return Promise.resolve();
+      },
+      endUpgrade: () => {
         steps.push('ended');
 
         return Promise.resolve();
-      };
-
-      return Promise.resolve(end);
-    },
+      },
+    }),
     create: (imported: readonly ImportedActor[] = [], wanted: Record<string, string> = roles) =>
       createInstallation(store, {
         ...platform,
@@ -204,7 +205,7 @@ test('#openInstallation copies the store once before an upgrade, whether the ker
     {
       ...ctx.platform,
       roles: ctx.roles,
-      beforeUpgrade: ctx.buildUpgrade(steps),
+      ...ctx.buildUpgrade(steps),
     },
   );
 
@@ -234,7 +235,7 @@ test('#startHost never ends the upgrade when the start fails', async () => {
     {
       ...ctx.platform,
       roles: ctx.roles,
-      beforeUpgrade: ctx.buildUpgrade(steps),
+      ...ctx.buildUpgrade(steps),
     },
   );
 
@@ -271,7 +272,7 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   const installation = await openInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    beforeUpgrade: ctx.buildUpgrade(steps),
+    ...ctx.buildUpgrade(steps),
   });
 
   if (installation.kind !== 'opened') {
@@ -304,7 +305,7 @@ test('#startHost ends the upgrade before the first worker does its work, so noth
   const installation = await openInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    beforeUpgrade: ctx.buildUpgrade(steps),
+    ...ctx.buildUpgrade(steps),
   });
 
   if (installation.kind !== 'opened') {
@@ -336,10 +337,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   const installation = await openInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    beforeUpgrade: () =>
-      Promise.resolve(() => {
-        throw new Error('the copy folder is read-only');
-      }),
+    endUpgrade: () => Promise.reject(new Error('the copy folder is read-only')),
   });
 
   if (installation.kind !== 'opened') {
@@ -363,7 +361,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   });
 });
 
-test('#openInstallation makes no copy on a start with nothing to migrate', async () => {
+test('#openInstallation makes no copy on a start with nothing to migrate, and the start still ends any upgrade an earlier start left', async () => {
   const ctx = await setupTest();
 
   const steps: string[] = [];
@@ -373,7 +371,7 @@ test('#openInstallation makes no copy on a start with nothing to migrate', async
   const installation = await openInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    beforeUpgrade: ctx.buildUpgrade(steps),
+    ...ctx.buildUpgrade(steps),
   });
 
   if (installation.kind !== 'opened') {
@@ -382,5 +380,5 @@ test('#openInstallation makes no copy on a start with nothing to migrate', async
 
   await ctx.startOrchard(installation);
 
-  expect(steps).toStrictEqual([]);
+  expect(steps).toStrictEqual(['ended']);
 });

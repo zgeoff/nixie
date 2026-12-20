@@ -3,12 +3,9 @@ import type { HeldInstallation } from './installation-key.ts';
 import type { Opening } from './open-installation.ts';
 
 // The installation's parts as the opening gives them, with the copy before an upgrade made at most
-// once, and its end step kept until a start succeeds.
+// once.
 export function buildHeldInstallation(store: Store, opening: Opening): HeldInstallation {
-  const upgrade: { isCopied: boolean; end: (() => Promise<void>) | null } = {
-    isCopied: false,
-    end: null,
-  };
+  const upgrade = { isCopied: false };
 
   return {
     store,
@@ -21,16 +18,12 @@ export function buildHeldInstallation(store: Store, opening: Opening): HeldInsta
         return;
       }
 
-      upgrade.end = await opening.beforeUpgrade();
+      await opening.beforeUpgrade();
 
       upgrade.isCopied = true;
     },
     endUpgrade: async () => {
-      const end = upgrade.end;
-
-      upgrade.end = null;
-
-      await end?.();
+      await opening.endUpgrade?.();
     },
   };
 }

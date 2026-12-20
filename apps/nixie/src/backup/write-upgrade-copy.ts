@@ -13,7 +13,6 @@ import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
-import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 
 export interface UpgradeCopyRequest {
   readonly dataPath: string;
@@ -27,11 +26,7 @@ export interface UpgradeCopyRequest {
 
 // Copies the store beside it, named for its schema version, with its keys in a file apart, and keeps
 // the 3 of the highest versions. Until an upgrade starts well, each start reuses the copy it took.
-// Returns the step that ends the upgrade, which takes the keys out of the copy.
-export async function writeUpgradeCopy(
-  store: Store,
-  request: UpgradeCopyRequest,
-): Promise<() => Promise<void>> {
+export async function writeUpgradeCopy(store: Store, request: UpgradeCopyRequest): Promise<void> {
   const mark = `${request.dataPath}.upgrading`;
   const kept = readMarkedCopy(mark);
 
@@ -40,12 +35,6 @@ export async function writeUpgradeCopy(
     : Promise.resolve(kept));
 
   removeOtherCopies(request, folder);
-
-  return () => {
-    removeUpgradeKeys(request.dataPath, request.apartFile);
-
-    return Promise.resolve();
-  };
 }
 
 // The copy an upgrade that has not yet started well took, when it is still whole.

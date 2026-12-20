@@ -140,7 +140,6 @@ async function setupTest() {
         { label: 'the record of the scrub the reader blocks' },
       ),
 
-    // Writes a rule as you on a host that then stops, and returns the rule's ID.
     // Starts while the upgrade copy's folder refuses changes, so its keys can't come out, lists the
     // rules through the running host, and stops it. The folder opens again after.
     startWithLockedCopy: async () => {
@@ -180,6 +179,7 @@ async function setupTest() {
       return { listed: listed.kind, failures };
     },
 
+    // Writes a rule as you on a host that then stops, and returns the rule's ID.
     writeRuleAndStop: async (name: string) => {
       const nixie = await startRunning();
 
@@ -526,6 +526,27 @@ test('it takes the keys out of a killed upgrade copy at the next good start, whi
   });
 });
 
+test('it never lets a forget made right after a good start that upgrades nothing land in a copy that still holds keys', async () => {
+  const ctx = await setupTest();
+  const ruleID = await ctx.writeRuleAndStop('moss-gate-2291');
+
+  await ctx.upgradeThenCrash();
+
+  const nixie = await ctx.startRunning();
+
+  const atStart = ctx.readUpgradeCopy().files;
+
+  const forgotten = await nixie.you.act('kernel.forget', {
+    subject: { type: 'rules.rule', id: ruleID },
+  });
+
+  expect({ atStart, forgotten: forgotten.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    atStart: ['nixie.db'],
+    forgotten: 'done',
+    copy: ['nixie.db'],
+  });
+});
+
 test('it reports a start that cannot take the keys out of the copy, runs on, and the next good start takes them out', async () => {
   const ctx = await setupTest();
 
@@ -541,7 +562,7 @@ test('it reports a start that cannot take the keys out of the copy, runs on, and
     locked: {
       listed: 'done',
       failures: [
-        { worker: 'nixie.upgrade', reason: expect.stringContaining('the upgrade did not end') },
+        { worker: 'kernel.upgrade', reason: expect.stringContaining('the upgrade did not end') },
       ],
     },
     kept: ['keys.db', 'nixie.db'],

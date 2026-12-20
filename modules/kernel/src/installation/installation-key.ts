@@ -16,6 +16,6 @@ export interface HeldInstallation {
   // copy covers the kernel's tables and the features'.
   readonly beforeUpgrade: () => Promise<void>;
 
-  // Runs the copy's end step once, when a copy was made, after the host is whole.
+  // Ends any upgrade the store holds, on every start, after the host is whole.
   readonly endUpgrade: () => Promise<void>;
 }

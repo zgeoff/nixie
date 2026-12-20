@@ -7,6 +7,7 @@ import type { Migration, Store } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { removeUpgradeKeys } from '../remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from '../write-upgrade-copy.ts';
 
 export interface BarnPlan {
@@ -68,6 +69,11 @@ export async function startBarnHost(plan: BarnPlan) {
               writeCopy: writeStoreCopy,
               apartFile: COPY_FILES.apart,
             }),
+          endUpgrade: () => {
+            removeUpgradeKeys(plan.path, COPY_FILES.apart);
+
+            return Promise.resolve();
+          },
         }
       : {}),
     roles: { owner: 'Owner' },
