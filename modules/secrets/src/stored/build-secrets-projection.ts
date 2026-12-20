@@ -1,20 +1,27 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { toTableWriter } from '../tables/to-table-writer.ts';
+import { parseRenewalClear } from './parse-renewal-clear.ts';
 import { parseSecretClear } from './parse-secret-clear.ts';
-import type { SecretAuditRow, SecretRow, SecretTableNames, TableShape } from './types.ts';
+import type {
+  SecretAuditRow,
+  SecretKinds,
+  SecretRow,
+  SecretTableNames,
+  TableShape,
+} from './types.ts';
 
 // Keeps the event that holds each secret's current value, and one audit line per change. Reads only
 // envelopes, so a rebuild gives the same rows. Erasing the current value's event forgets the secret,
 // live and on rebuild alike.
 export function buildSecretsProjection<Tables extends TableShape<Tables>>(
   type: string,
-  kind: string,
+  kinds: SecretKinds,
   names: SecretTableNames,
 ): Projection<Tables> {
   return {
     name: `${type}-secrets`,
     version: '1',
-    kinds: [kind],
+    kinds: [kinds.stored, kinds.renewal],
 
     reset: async (db) => {
       await toTableWriter<SecretRow>(db).deleteFrom(names.current).execute();
@@ -22,6 +29,26 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
     },
 
     apply: async (db, event) => {
+      if (event.kind === kinds.renewal) {
+        const renewal = parseRenewalClear(event.clear, event.eventID);
+
+        // Only a token from the provider settles a mark with neither flag.
+        const isRenewed = !renewal.isUnsure && !renewal.isEnded;
+
+        await toTableWriter<SecretRow>(db)
+          .updateTable(names.current)
+          .set({
+            is_unsure: renewal.isUnsure ? 1 : 0,
+            is_ended: renewal.isEnded ? 1 : 0,
+            ...(isRenewed ? { renewed_at_ms: event.atMs } : {}),
+          })
+          .where('ref', '=', renewal.ref)
+          .where('version', '=', renewal.version)
+          .execute();
+
+        return;
+      }
+
       const clear = parseSecretClear(event.clear, event.eventID);
 
       const row = {
@@ -30,6 +57,9 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         version: clear.version,
         event_id: event.eventID,
         seq: event.seq,
+        is_unsure: clear.isUnsure === true ? 1 : 0,
+        is_ended: 0,
+        renewed_at_ms: event.atMs,
       };
 
       await toTableWriter<SecretRow>(db)
@@ -42,6 +72,11 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
     },
 
     forget: async (db, envelope) => {
+      // a renewal's event holds nothing but the mark, which goes with the version it was for
+      if (envelope.kind === kinds.renewal) {
+        return;
+      }
+
       const clear = parseSecretClear(envelope.clear, envelope.eventID);
 
       const applied = await toTableWriter<SecretAuditRow>(db)

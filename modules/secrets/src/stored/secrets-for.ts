@@ -1,7 +1,8 @@
+import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretsMigration } from './build-secrets-migration.ts';
 import { buildSecretsProjection } from './build-secrets-projection.ts';
-import { findSecretLabel, readSecretValue } from './read-secret-value.ts';
+import { findSecretLabel, readSecretValue, readSecretVersion } from './read-secret-value.ts';
 import type {
   SecretAuditRow,
   SecretRef,
@@ -11,7 +12,12 @@ import type {
   StoredSecrets,
   TableShape,
 } from './types.ts';
-import { writeSecretReplace, writeSecretVersion } from './write-secret-version.ts';
+import { writeRenewalMark } from './write-renewal-mark.ts';
+import {
+  writeSecretReplace,
+  writeSecretVersion,
+  writeSecretWithdrawal,
+} from './write-secret-version.ts';
 
 type SecretsTablesCheck<Tables, Owner extends string, Type extends string> =
   Tables extends SecretsTables<Owner, Type>
@@ -27,9 +33,13 @@ export type SecretsFactory<Tables extends TableShape<Tables>> = <
   spec: SecretsSpec<Owner, Type> & SecretsTablesCheck<Tables, Owner, Type>,
 ) => StoredSecrets<Owner, Type, Tables>;
 
-// A feature declares its stored secrets once, curried on its own tables, and spreads the
-// migrations and projection into its own definition. The feature reads labels and versions, and
-// hands a holder a bound fetch over the source, never the value.
+interface DbHolder {
+  readonly db: object;
+}
+
+// An owner declares its stored secrets once, curried on its own tables, and spreads the migrations
+// and projection into its own definition. The owner reads labels and versions, and hands a use the
+// source, never the value.
 export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<Tables> {
   return (spec) => {
     const names = {
@@ -40,16 +50,32 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
     const context = {
       subjectType: `${spec.owner}.${spec.type}` as const,
       kind: `${spec.owner}.${spec.type}-stored` as const,
+      renewalKind: `${spec.owner}.${spec.type}-renewal` as const,
       names,
       scrub: spec.scrub,
+    };
+
+    // The event of each version that a removal wrote.
+    const readWithdrawnEvents = async (tx: DbHolder): Promise<Set<string>> => {
+      const withdrawn = await toTableReader<SecretAuditRow>(tx.db)
+        .selectFrom(names.audit)
+        .select('event_id')
+        .where('change', '=', 'withdrawn')
+        .execute();
+
+      return new Set(withdrawn.map((line) => line.event_id));
     };
 
     return {
       subjectType: context.subjectType,
       migrations: [buildSecretsMigration(spec.type, names)],
-      projection: buildSecretsProjection<Tables>(spec.type, context.kind, names),
+      projection: buildSecretsProjection<Tables>(
+        spec.type,
+        { stored: context.kind, renewal: context.renewalKind },
+        names,
+      ),
       create: async (tx, value, meta) => {
-        const ref = parseSecretRef(tx.newID());
+        const ref = parseSecretRef(`${meta.prefix ?? ''}${tx.newID()}`);
 
         await writeSecretVersion(
           tx,
@@ -62,24 +88,37 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           },
         );
 
-        return { ref, label: meta.label, version: 1 };
+        return {
+          ref,
+          label: meta.label,
+          version: 1,
+          isEnded: false,
+          isTooShortToScrub: isTooShortToScrub(value),
+        };
       },
       replace: (tx, ref, value, options) =>
         writeSecretReplace(tx, context, { ref, value, base: options.base }),
       list: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select(['ref', 'version', 'event_id'])
+          .select(['ref', 'version', 'event_id', 'is_ended'])
           .orderBy('seq')
           .execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-        return rows.map((row) => ({
-          ref: parseSecretRef(row.ref),
-          label: findSecretLabel(payloads.get(row.event_id)),
-          version: row.version,
-        }));
+        return rows.map((row) => {
+          const opened = payloads.get(row.event_id);
+          const value = opened?.kind === 'present' ? opened.payload['value'] : undefined;
+
+          return {
+            ref: parseSecretRef(row.ref),
+            label: findSecretLabel(opened),
+            version: row.version,
+            isEnded: row.is_ended === 1,
+            isTooShortToScrub: typeof value === 'string' && isTooShortToScrub(value),
+          };
+        });
       },
       audit: async (tx, ref) => {
         const rows = await toTableReader<SecretAuditRow>(tx.db)
@@ -96,23 +135,126 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           actorID: row.actor_id,
         }));
       },
-      readIntoScrub: async (tx) => {
-        const rows = await toTableReader<SecretAuditRow>(tx.db)
+      readKeptVersion: async (tx, ref) => {
+        const row = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['version', 'event_id'])
+          .where('ref', '=', ref)
+          .executeTakeFirst();
+
+        if (row === undefined) {
+          return null;
+        }
+
+        const withdrawn = await toTableReader<SecretAuditRow>(tx.db)
           .selectFrom(names.audit)
           .select('event_id')
-          .orderBy('event_id')
-          .execute();
+          .where('event_id', '=', row.event_id)
+          .where('change', '=', 'withdrawn')
+          .executeTakeFirst();
 
+        return withdrawn === undefined ? row.version : null;
+      },
+      readIntoScrub: async (tx, findCardPart, only) => {
+        const all = toTableReader<SecretAuditRow>(tx.db)
+          .selectFrom(names.audit)
+          .select(['event_id', 'ref'])
+          .orderBy('event_id');
+
+        const rows = await (only === undefined ? all : all.where('ref', '=', only)).execute();
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-        for (const opened of payloads.values()) {
-          if (opened.kind === 'present' && typeof opened.payload['value'] === 'string') {
-            spec.scrub.add(opened.payload['value']);
+        for (const row of rows) {
+          const opened = payloads.get(row.event_id);
+
+          if (opened?.kind === 'present' && typeof opened.payload['value'] === 'string') {
+            spec.scrub.add(opened.payload['value'], findCardPart?.(parseSecretRef(row.ref)));
           }
         }
       },
       source: (ref, read) => ({
         read: () => read((tx) => readSecretValue(tx, names, ref)),
+      }),
+      withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
+      listRenewedAt: async (tx) => {
+        const rows = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['ref', 'event_id', 'renewed_at_ms', 'is_ended'])
+          .orderBy('renewed_at_ms')
+          .execute();
+
+        const withdrawn = await readWithdrawnEvents(tx);
+
+        return rows
+          .filter((row) => !withdrawn.has(row.event_id))
+          .map((row) => ({
+            ref: parseSecretRef(row.ref),
+            renewedAtMs: row.renewed_at_ms,
+            isEnded: row.is_ended === 1,
+          }));
+      },
+      listWithdrawn: async (tx) => {
+        const rows = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['ref', 'event_id'])
+          .orderBy('seq')
+          .execute();
+
+        const ended = await readWithdrawnEvents(tx);
+
+        return rows.filter((row) => ended.has(row.event_id)).map((row) => parseSecretRef(row.ref));
+      },
+      erase: async (tx, ref) => {
+        const row = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['subject_id', 'event_id'])
+          .where('ref', '=', ref)
+          .executeTakeFirst();
+
+        if (row === undefined) {
+          return;
+        }
+
+        // The log refuses to erase a record it can't open, so a damaged version stays, sealed and
+        // unread.
+        const opened = await tx.readPayload(row.event_id);
+
+        if (opened.kind !== 'damaged') {
+          await tx.forget({ type: context.subjectType, id: row.subject_id });
+        }
+      },
+      lastSource: (ref, read) => ({
+        read: async () => {
+          const found = await read((tx) => readSecretVersion(tx, names, ref));
+
+          return found.kind === 'present' && found.isWithdrawn
+            ? { kind: 'present', value: found.value, isUnsure: found.isUnsure }
+            : { kind: 'missing' };
+        },
+      }),
+      slot: (ref, access) => ({
+        read: async () => {
+          const found = await access.read((tx) => readSecretVersion(tx, names, ref));
+
+          return found.kind === 'present' && !found.isWithdrawn
+            ? {
+                kind: 'present',
+                value: found.value,
+                version: found.version,
+                isUnsure: found.isUnsure,
+                isEnded: found.isEnded,
+              }
+            : { kind: 'missing' };
+        },
+        write: async (value, base) => {
+          const replaced = await access.write((tx) =>
+            writeSecretReplace(tx, context, { ref, value, base }),
+          );
+
+          return replaced.kind === 'applied' ? 'saved' : replaced.kind;
+        },
+        mark: (base, mark) =>
+          access.write((tx) => writeRenewalMark(tx, context, { ref, base, ...mark })),
       }),
     };
   };

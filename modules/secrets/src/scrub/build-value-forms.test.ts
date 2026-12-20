@@ -26,22 +26,25 @@ test.each([
   ],
   ['URL-encoded with only some letters escaped', () => "a fak%65-key%2Fwith%2Bchars%3D1+(x)!'* b"],
   ['URL-encoded with mixed-case hex', () => "a fake-key%2fwith%2Bchars%3d1%20(x)%21'%2a b"],
-])('it cuts the value %s', (_name, build) => {
+])('it scrubs the value %s', (_name, build) => {
   const ctx = setupTest();
   const text = build(ctx.value);
 
   expect(scrubText(text, buildValueForms(ctx.value))).toBe('a [secret removed] b');
 });
 
-test.each([0, 1, 2])('it cuts the value in base64 text after %i bytes of prefix', (prefixBytes) => {
-  const ctx = setupTest();
-  const text = Buffer.from(`${'x'.repeat(prefixBytes)}${ctx.value}-tail`).toString('base64');
+test.each([0, 1, 2])(
+  'it scrubs the value in base64 text after %i bytes of prefix',
+  (prefixBytes) => {
+    const ctx = setupTest();
+    const text = Buffer.from(`${'x'.repeat(prefixBytes)}${ctx.value}-tail`).toString('base64');
 
-  expect(scrubText(text, buildValueForms(ctx.value))).toContain('[secret removed]');
-});
+    expect(scrubText(text, buildValueForms(ctx.value))).toContain('[secret removed]');
+  },
+);
 
 test.each([0, 1, 2])(
-  'it cuts a 1-byte value in base64 text after %i bytes of prefix',
+  'it scrubs a1-byte value in base64 text after %i bytes of prefix',
   (prefixBytes) => {
     const text = Buffer.from(`${'?'.repeat(prefixBytes)}x`).toString('base64');
 
@@ -50,7 +53,7 @@ test.each([0, 1, 2])(
 );
 
 test.each([0, 1, 2])(
-  'it cuts a 4-byte value in base64 text after %i bytes of prefix',
+  'it scrubs a4-byte value in base64 text after %i bytes of prefix',
   (prefixBytes) => {
     const text = Buffer.from(`${'x'.repeat(prefixBytes)}ab12-tail`).toString('base64');
 
@@ -58,7 +61,18 @@ test.each([0, 1, 2])(
   },
 );
 
-test('it cuts the value in URL-safe base64 text', () => {
+test.each(['base64', 'base64url'] as const)(
+  'it scrubs a value whose %s holds the last 2 characters of its alphabet',
+  (encoding) => {
+    const text = Buffer.from('garden>>>???>>>').toString(encoding);
+
+    expect(scrubText(`a ${text} b`, buildValueForms('garden>>>???>>>'))).toBe(
+      'a [secret removed] b',
+    );
+  },
+);
+
+test('it scrubs the value in URL-safe base64 text', () => {
   const ctx = setupTest();
   const text = Buffer.from(`user:${ctx.value}`).toString('base64url');
 
@@ -72,6 +86,42 @@ test('it holds no form of an empty value', () => {
 test.each([
   ['HTML-escaped', 'a <b> &amp; "q" \'s\' c', 'a &lt;b&gt; &amp;amp; &quot;q&quot; &#39;s&#39; c'],
   ['JSON-escaped', String.raw`say "hi"\now`, String.raw`say \"hi\"\\now`],
-])('it cuts the value %s', (_name, value, escaped) => {
+])('it scrubs the value %s', (_name, value, escaped) => {
   expect(scrubText(`a ${escaped} b`, buildValueForms(value))).toBe('a [secret removed] b');
+});
+
+test.each([
+  { name: 'in fours with spaces', text: '4000 0012 3456 7899' },
+  { name: 'in fours with hyphens', text: '4000-0012-3456-7899' },
+  { name: 'with no-break spaces', text: '4000\u00A00012\u00A03456\u00A07899' },
+  { name: 'with dots', text: '4000.0012.3456.7899' },
+  { name: 'as a form encodes it', text: 'n=4000+0012%203456%207899' },
+  { name: 'in one run as base64', text: Buffer.from('4000001234567899').toString('base64') },
+])('it finds a card number $name', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('4000001234567899'));
+
+  expect(scrubbed).toContain('[secret removed]');
+});
+
+test.each([
+  { text: 'code 123.', scrubbed: 'code [secret removed].' },
+  { text: 'c=%3123', scrubbed: 'c=[secret removed]' },
+  { text: 'order 412399', scrubbed: 'order 412399' },
+])('it scrubs a card code only where it stands alone, in $text', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('123', 'security-code'));
+
+  expect(scrubbed).toBe(row.scrubbed);
+});
+
+test('it never takes a short value for a card code, so it still finds its base64', () => {
+  const header = `Basic ${Buffer.from('garden:4821').toString('base64')}`;
+  const scrubbed = scrubText(header, buildValueForms('4821'));
+
+  expect(scrubbed).not.toBe(header);
+});
+
+test('it looks for nothing in a card’s expiry', () => {
+  const forms = buildValueForms('09/30', 'expiry');
+
+  expect(forms).toStrictEqual([]);
 });

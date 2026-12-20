@@ -1,9 +1,7 @@
-import type { PayloadOpened } from '@heynixie/kernel';
-import { toTableReader } from '../tables/to-table-reader.ts';
 import type { SecretScrub } from '../types.ts';
+import { findSecretLabel, readCurrentRow } from './read-secret-value.ts';
 import type {
   SecretReplace,
-  SecretRow,
   SecretTableNames,
   SecretsScope,
   SecretsWriteTx,
@@ -13,13 +11,14 @@ import type {
 export interface SecretContext<Owner extends string, Type extends string> {
   readonly subjectType: `${Owner}.${Type}`;
   readonly kind: `${Owner}.${Type}-stored`;
+  readonly renewalKind: `${Owner}.${Type}-renewal`;
   readonly names: SecretTableNames;
   readonly scrub: SecretScrub;
 }
 
 // What the event seals: the value, and the label the user wrote for it, which is null once a
 // replace finds the version before it damaged.
-export interface SealedSecret {
+export interface SecretPayload {
   readonly value: string;
   readonly label: string | null;
 }
@@ -27,7 +26,8 @@ export interface SealedSecret {
 export interface SecretVersion {
   readonly ref: string;
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
+  readonly isUnsure?: boolean;
 }
 
 // Each version sits under a subject of its own, so a later erase of a replaced version leaves the
@@ -39,7 +39,7 @@ export async function writeSecretVersion<
 >(
   tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
   context: SecretContext<Owner, Type>,
-  sealed: SealedSecret,
+  sealed: SecretPayload,
   version: SecretVersion,
 ): Promise<void> {
   if (sealed.value === '') {
@@ -74,13 +74,9 @@ export async function writeSecretReplace<
   context: SecretContext<Owner, Type>,
   request: SecretReplaceRequest,
 ): Promise<SecretReplace> {
-  const row = await toTableReader<SecretRow>(tx.db)
-    .selectFrom(context.names.current)
-    .selectAll()
-    .where('ref', '=', request.ref)
-    .executeTakeFirst();
+  const row = await readCurrentRow(tx, context.names, request.ref);
 
-  if (row === undefined) {
+  if (row === undefined || row.change === 'withdrawn') {
     return { kind: 'missing' };
   }
 
@@ -90,7 +86,7 @@ export async function writeSecretReplace<
 
   const opened = await tx.readPayload(row.event_id);
 
-  const label = readSealedLabel(opened);
+  const label = findSecretLabel(opened);
   const version = row.version + 1;
 
   await writeSecretVersion(
@@ -98,7 +94,7 @@ export async function writeSecretReplace<
     context,
     { value: request.value, label },
     {
-      ref: row.ref,
+      ref: request.ref,
       version,
       change: 'replaced',
     },
@@ -112,10 +108,39 @@ export async function writeSecretReplace<
   return { kind: 'applied', version };
 }
 
-function readSealedLabel(opened: PayloadOpened): string | null {
-  if (opened.kind !== 'present' || typeof opened.payload['label'] !== 'string') {
-    return null;
+// Moves the value to a version that only its last use reads, and forgets the one before it.
+export async function writeSecretWithdrawal<
+  Owner extends string,
+  Type extends string,
+  Tables extends TableShape<Tables>,
+>(
+  tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+  context: SecretContext<Owner, Type>,
+  ref: string,
+): Promise<SecretReplace> {
+  const row = await readCurrentRow(tx, context.names, ref);
+
+  if (row === undefined || row.change === 'withdrawn') {
+    return { kind: 'missing' };
   }
 
-  return opened.payload['label'];
+  const opened = await tx.readPayload(row.event_id);
+
+  if (opened.kind !== 'present' || typeof opened.payload['value'] !== 'string') {
+    return { kind: 'missing' };
+  }
+
+  const version = row.version + 1;
+  const sealed = { value: opened.payload['value'], label: findSecretLabel(opened) };
+
+  await writeSecretVersion(tx, context, sealed, {
+    ref,
+    version,
+    change: 'withdrawn',
+    isUnsure: row.is_unsure === 1,
+  });
+
+  await tx.forget({ type: context.subjectType, id: row.subject_id });
+
+  return { kind: 'applied', version };
 }

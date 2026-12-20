@@ -8,6 +8,8 @@ import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { Binding, BoundFetch, HttpSend, SecretScrub, SecretSource } from '../types.ts';
 import { buildPlacedRequest } from './build-placed-request.ts';
 import { findBindingRefusal } from './find-binding-refusal.ts';
+import { isEventStream } from './is-event-stream.ts';
+import { toCleanError } from './to-clean-error.ts';
 
 export interface BoundFetchPlan {
   readonly binding: Binding;
@@ -17,7 +19,7 @@ export interface BoundFetchPlan {
 }
 
 // The one sender of a secret. It checks the request against the binding before it reads the
-// secret, reads it at each request, sends with no redirect followed, and cuts the value from the
+// secret, reads it at each request, sends with no redirect followed, and scrubs the value from the
 // reply's status, headers and body and from any error, so the holder never sees it.
 export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
   return async (url, init = {}) => {
@@ -95,7 +97,7 @@ async function readScrubbedReply(
     return new Response(null, init);
   }
 
-  if ((reply.headers.get('content-type') ?? '').toLowerCase().startsWith('text/event-stream')) {
+  if (isEventStream(reply.headers)) {
     return new Response(scrubStreamErrors(scrubEventStream(reply.body, forms), forms), init);
   }
 
@@ -139,22 +141,4 @@ function scrubStreamErrors(
     },
     { highWaterMark: 0 },
   );
-}
-
-// Keeps the name and the cleaned message, and drops the cause, which may hold the value: a caller's
-// abort reason reaches here too.
-function toCleanError(error: unknown, forms: readonly ValueForm[]): Error {
-  if (error instanceof SecretRefusedError) {
-    return new SecretRefusedError(scrubText(error.message, forms));
-  }
-
-  if (!(error instanceof Error)) {
-    return new Error(scrubText(String(error), forms));
-  }
-
-  const cleaned = new Error(scrubText(error.message, forms));
-
-  cleaned.name = scrubText(error.name, forms);
-
-  return cleaned;
 }

@@ -1,0 +1,754 @@
+import { expect, test } from 'bun:test';
+import { defineFeature, done } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { withSecrets } from '../sealed/with-secrets.ts';
+import { SecretRefusedError } from '../secret-refused-error.ts';
+import { buildPurse } from '../test-utils/build-purse.ts';
+import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
+import type { Network } from '../use/types.ts';
+import { secrets } from './secrets.ts';
+
+async function setupTest() {
+  const noteSchema = z.object({ text: z.string() });
+  const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
+  const browser = createStandInBrowser();
+
+  browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
+
+  const sent: string[] = [];
+  const renewed: string[] = [];
+
+  // Answers the provider's end of an account. Set it to a promise that never ends to cut nixie
+  // there. renewal answers each renewal, and renewed holds the token each one sent.
+  const provider = {
+    told: 0,
+    answer: () => Promise.resolve(new Response('')),
+    renewed,
+    renewal: () => Response.json({ access_token: 'access-parsnip-1', expires_in: 3600 }),
+  };
+
+  const network: Network = {
+    fetch: (url, init) => {
+      if (url === 'https://accounts.test/revoke') {
+        provider.told += 1;
+
+        return provider.answer();
+      }
+
+      if (url === 'https://accounts.test/token') {
+        const text = typeof init.body === 'string' ? init.body : '';
+
+        renewed.push(new URLSearchParams(text).get('refresh_token') ?? '');
+
+        return Promise.resolve(provider.renewal());
+      }
+
+      const auth = new Headers(init.headers).get('authorization') ?? '';
+
+      sent.push(auth);
+
+      return Promise.resolve(new Response(`You sent ${auth}`));
+    },
+    connect: () => Promise.reject(new Error('the test opens no socket')),
+  };
+
+  // A restart keeps the host's options, so the host scrubs through the service built last.
+  const latest = { scrubText: (text: string) => text };
+
+  const build = () => {
+    const service = secrets.create({ send: network.fetch });
+    const purse = buildPurse(browser.takeSecrets(service.unsealing));
+
+    latest.scrubText = service.scrubText;
+
+    const kit = defineFeature<object>()({
+      name: 'post',
+      subjects: {},
+      migrations: [],
+      uses: {
+        signIn: secrets.use({
+          type: 'sign-in',
+          sites: {
+            origins: ['https://mail.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+          signIn: {
+            tokenURL: 'https://accounts.test/token',
+            revokeURL: 'https://accounts.test/revoke',
+            origins: ['https://accounts.test'],
+            clientID: 'nixie-garden',
+            clientSecret: {
+              read: () => Promise.resolve({ kind: 'present', value: 'client-secret-marrow' }),
+            },
+          },
+        }),
+        account: secrets.use({
+          type: 'account',
+          sites: {
+            origins: ['https://mail.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+        }),
+        code: secrets.use({
+          type: 'code',
+          sites: {
+            origins: ['https://shop.test'],
+            methods: [],
+            placement: { kind: 'typed', cardPart: 'security-code' },
+          },
+        }),
+      },
+    });
+
+    return {
+      purse,
+      code: kit.uses.code,
+      account: kit.uses.account,
+      signIn: kit.uses.signIn,
+      service,
+      web: withSecrets(network, service.unsealing),
+      features: [
+        purse.feature,
+        kit.feature({
+          operations: {
+            'post.note': kit.operation({
+              description: 'Keeps a note.',
+              input: noteSchema,
+              output: noteSchema,
+              impact: () => inside,
+              describe: () => ({ sentence: 'Keep a note', fields: [] }),
+              apply: (_tx, input) => Promise.resolve(done(input)),
+            }),
+          },
+        }),
+      ],
+    };
+  };
+
+  const first = build();
+
+  const host = await startTestHost({
+    features: first.features,
+    services: [first.service],
+    scrubText: (text) => latest.scrubText(text),
+  });
+
+  return { ...first, host, build, browser, sent, provider };
+}
+
+test('it sends a secret the feature never sees, and scrubs it from the answer', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const reply = await ctx.web.fetch('https://mail.test/inbox', {
+    secret: ctx.account.seal(ref),
+  });
+
+  const text = await reply.text();
+
+  expect({ text, sent: ctx.sent }).toStrictEqual({
+    text: 'You sent Bearer [secret removed]',
+    sent: ['Bearer token-turnip-1'],
+  });
+});
+
+test("it refuses a feature another one's secret, and lists only its own", async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
+  );
+
+  const paid = await ctx.host
+    .capability()
+    .actUnchecked('purse.pay', { card: ref, tab: 't1', total: 4 }, {});
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect(() => ctx.purse.cards.seal(ref)).toThrow(new SecretRefusedError('there is no such card'));
+
+  expect({ listed, paid: paid.kind, typed: ctx.browser.typed }).toStrictEqual({
+    listed: { kept: [], removed: [] },
+    paid: 'refused',
+    typed: [],
+  });
+});
+
+test('it keeps a card from an action whose record never holds it, then forgets the card', async () => {
+  const ctx = await setupTest();
+
+  const you = ctx.host.capability();
+
+  const added = await you.actUnchecked(
+    'purse.add',
+    { value: '4000001234567899', label: 'the card' },
+    {},
+  );
+
+  invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+  const forgot = await you.actUnchecked('purse.forget', added.value, {});
+  const again = await you.actUnchecked('purse.forget', added.value, {});
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect({ forgot: forgot.kind, again: again.kind, listed }).toStrictEqual({
+    forgot: 'done',
+    again: 'refused',
+    listed: {
+      kept: [],
+      removed: [{ ref: expect.stringContaining('purse/card/'), outcome: 'pending' }],
+    },
+  });
+});
+
+test('it scrubs every kept value and client secret as soon as a restart is ready', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts(async (wired) => {
+    await ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' });
+
+    return ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
+  });
+
+  const next = ctx.build();
+
+  await ctx.host.restart(next.features, [next.service]);
+
+  const scrubbed = next.service.scrubText('token-turnip-1 and 4000 0012 3456 7899');
+
+  expect(scrubbed).toBe('[secret removed] and [secret removed]');
+});
+
+test('it scrubs a saved card code from a result with no page fill open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  const noted = await restarted
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await restarted.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 45812.' },
+      },
+    },
+  });
+});
+
+test("it scrubs a saved card code that goes to its feature's sites from a result after a restart", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.code.put({ wired }, { value: '9306', label: 'code' }),
+  );
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  const noted = await restarted
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 9306, order 193067.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await restarted.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 193067.' },
+      },
+    },
+  });
+});
+
+test('it scrubs a card code from a result as soon as it is put', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 45812.' },
+      },
+    },
+  });
+});
+
+test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.purse.cards.put({ wired }, { ref, value: '274' }));
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 274, order 52741.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 52741.' },
+      },
+    },
+  });
+});
+
+test('it scrubs a kept value from a result as soon as a put of new sites makes it a card code', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: '693', label: 'pin' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put(
+      { wired, action: { widensAccess: true } },
+      {
+        ref,
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 693, order 46931.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 46931.' },
+      },
+    },
+  });
+});
+
+test("it lists a card's expiry as too short to scrub, and its number as long enough", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts(async (wired) => {
+    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' });
+
+    return ctx.purse.cards.put(
+      { wired },
+      {
+        value: '12/29',
+        label: 'expiry',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'expiry' },
+        },
+      },
+    );
+  });
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect(listed).toStrictEqual({
+    kept: [
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'number',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'number' },
+        },
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'expiry',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'expiry' },
+        },
+        isEnded: false,
+        isTooShortToScrub: true,
+      },
+    ],
+    removed: [],
+  });
+});
+
+test('it lists a saved card code as long enough to scrub', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect(listed).toStrictEqual({
+    kept: [
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+    ],
+    removed: [],
+  });
+});
+
+test('it refuses two uses of one type in one feature before anything starts', async () => {
+  const service = secrets.create({ send: () => Promise.reject(new Error('nothing to send')) });
+
+  const kit = defineFeature<object>()({
+    name: 'twice',
+    subjects: {},
+    migrations: [],
+    uses: {
+      first: secrets.use({ type: 'token' }),
+      second: secrets.use({ type: 'token' }),
+    },
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {} })],
+    services: [service],
+  });
+
+  await Promise.allSettled([starting]);
+
+  expect(starting).rejects.toThrow('two uses are named twice/token; give each its own type');
+});
+
+test('it tells a provider of a removal once, and erases a sign-in that it never answers for', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const removing = ctx.host.runWorker('secrets.remove-secrets');
+
+  await reached.promise;
+
+  ctx.host.clock.advance(30_000);
+
+  await removing;
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+  const again = await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  expect({ list, told: ctx.provider.told, again }).toStrictEqual({
+    list: { kept: [], removed: [{ ref, outcome: 'unknown' }] },
+    told: 1,
+    again: false,
+  });
+});
+
+test('it goes on removing a sign-in after nixie died while the provider was told', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  const reached = Promise.withResolvers<void>();
+
+  ctx.provider.answer = () => {
+    reached.resolve();
+
+    return new Promise(() => {});
+  };
+
+  void ctx.host.runWorker('secrets.remove-secrets');
+
+  await reached.promise;
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  ctx.provider.answer = () => Promise.resolve(new Response(''));
+
+  await restarted.runWorker('secrets.remove-secrets');
+
+  const list = await restarted.host.readPorts((wired) => next.signIn.list({ wired }));
+
+  expect({ list, told: ctx.provider.told }).toStrictEqual({
+    list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
+    told: 2,
+  });
+});
+
+test('it leaves a sign-in that nobody uses alone for 7 days after it was put', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const putAtMs = ctx.host.clock.now();
+
+  ctx.host.clock.advance(604_800_000 - 1);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: putAtMs + 604_800_000,
+    renewed: [],
+  });
+});
+
+test('it renews a sign-in that nobody uses every 7 days, by the time it kept across a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const renewedAtMs = ctx.host.clock.now();
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  restarted.clock.advance(604_800_000 - 60_000);
+
+  const early = await restarted.runWorker('secrets.renew-sign-ins');
+
+  const renewedEarly = [...ctx.provider.renewed];
+
+  restarted.clock.advance(60_000);
+
+  await restarted.runWorker('secrets.renew-sign-ins');
+
+  expect({ early, renewedEarly, renewed: ctx.provider.renewed }).toStrictEqual({
+    early: renewedAtMs + 604_800_000,
+    renewedEarly: ['refresh-parsnip-1'],
+    renewed: ['refresh-parsnip-1', 'refresh-parsnip-1'],
+  });
+});
+
+test('it renews a sign-in 7 days after the provider gave it a new refresh token', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.provider.renewal = () =>
+    Response.json({ access_token: 'access-parsnip-2', refresh_token: 'refresh-parsnip-2' });
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const rotatedAtMs = ctx.host.clock.now();
+
+  ctx.host.clock.advance(604_800_000 - 1);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: rotatedAtMs + 604_800_000,
+    renewed: ['refresh-parsnip-1'],
+  });
+});
+
+test('it never renews a sign-in that was removed', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  ctx.host.clock.advance(604_800_000);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: null,
+    renewed: [],
+  });
+});
+
+test.each([429, 503])(
+  'it keeps a sign-in whose provider answers %i to a renewal, and tries again 30 seconds later',
+  async (status) => {
+    const ctx = await setupTest();
+
+    await ctx.host.host.writePorts((wired) =>
+      ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+    );
+
+    ctx.provider.renewal = () => Response.json({ error: 'invalid_grant' }, { status });
+
+    ctx.host.clock.advance(604_800_000);
+
+    const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+    const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+    expect({
+      retryInMs: (nextAtMs ?? 0) - ctx.host.clock.now(),
+      isEnded: list.kept.map((kept) => kept.isEnded),
+      renewed: ctx.provider.renewed,
+    }).toStrictEqual({ retryInMs: 30_000, isEnded: [false], renewed: ['refresh-parsnip-1'] });
+  },
+);
+
+test('it stops renewing a sign-in that the provider ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.provider.renewal = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({
+    nextAtMs,
+    isEnded: list.kept.map((kept) => kept.isEnded),
+    renewed: ctx.provider.renewed,
+  }).toStrictEqual({ nextAtMs: null, isEnded: [true], renewed: ['refresh-parsnip-1'] });
+});

@@ -1,0 +1,119 @@
+import type { InstalledUse, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { SealedSecret } from '../sealed/create-sealed-secret.ts';
+import type { Binding } from '../types.ts';
+import type { OAuthGrant } from '../use/types.ts';
+import type { RemovalOutcome } from './sites-projection.ts';
+
+// The service key, which is also the owner of the stored secrets.
+export const SECRETS_SERVICE = 'secrets';
+
+// Joins a use to the running service. Only this package holds the symbol.
+export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
+
+// Where a secret may go, and how it is placed there.
+export type Sites = Binding;
+
+// What the provider of a renewing sign-in needs. The stored value is the refresh token.
+export type DefaultSignIn = Omit<OAuthGrant, 'slot'>;
+
+// A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
+export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & { readonly clientSecret?: string };
+
+export interface SecretOptions {
+  // What this secret is to the feature, such as card. Each type of one feature is its own.
+  readonly type: string;
+
+  // For each secret that put gives none of its own.
+  readonly sites?: Sites;
+  readonly signIn?: DefaultSignIn;
+}
+
+interface PutSites {
+  readonly sites?: Sites;
+  readonly signIn?: SignIn;
+}
+
+export type PutSecret =
+  | (PutSites & { readonly ref?: undefined; readonly value: string; readonly label: string })
+
+  // Changes what it names, and keeps the rest.
+  | (PutSites & { readonly ref: string; readonly value?: string });
+
+export interface KeptSecret {
+  readonly ref: string;
+
+  // null when nixie can no longer read it
+  readonly label: string | null;
+
+  // null when nixie can no longer read them, and then it goes nowhere
+  readonly sites: Sites | null;
+
+  // The provider ended this sign-in. Nothing sends it, and a put of a new value brings it back.
+  readonly isEnded: boolean;
+
+  // The scrub leaves this value alone, so a reply or a result that repeats it shows it.
+  readonly isTooShortToScrub: boolean;
+}
+
+export interface RemovedSecret {
+  readonly ref: string;
+
+  // pending: the provider isn't told yet
+  readonly outcome: RemovalOutcome | 'pending';
+}
+
+export interface SecretsList {
+  readonly kept: readonly KeptSecret[];
+  readonly removed: readonly RemovedSecret[];
+}
+
+// The transaction of whoever writes. Only an action's own has action, and a change of sites needs
+// one.
+interface PutTx {
+  readonly wired: WiredTx;
+  readonly action?: { readonly widensAccess: boolean };
+}
+
+interface WriteTx {
+  readonly wired: WiredTx;
+}
+
+interface ReadTx {
+  readonly wired: WiredRead;
+}
+
+// A feature's secrets of one type. It never sees a value.
+export interface SecretHandle {
+  // Adds one, or changes the one ref names, and returns its ref. A change of sites or signIn throws
+  // unless the action's impact says that it widens access, so the rules always see it.
+  readonly put: (tx: PutTx, secret: PutSecret) => Promise<string>;
+
+  // From this commit nobody can use it. The service then tells its provider and erases it, and a
+  // crash in between only delays them. Returns false for one that is gone already.
+  readonly remove: (tx: WriteTx, ref: string) => Promise<boolean>;
+  readonly list: (tx: ReadTx) => Promise<SecretsList>;
+
+  // What a fetch, a socket or a page takes in place of the secret.
+  readonly seal: (ref: string) => SealedSecret;
+}
+
+export interface Attachable {
+  readonly [attachUse]: {
+    readonly options: SecretOptions;
+    readonly attach: (handle: SecretHandle) => () => void;
+  };
+}
+
+export function readAttachable(installed: InstalledUse): Attachable {
+  const use: object = installed.use;
+
+  if (!isAttachable(use)) {
+    throw new TypeError(`${installed.feature} names a secrets use that secrets.use did not build`);
+  }
+
+  return use;
+}
+
+function isAttachable(use: object): use is Attachable {
+  return attachUse in use;
+}

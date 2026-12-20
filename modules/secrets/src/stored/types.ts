@@ -1,5 +1,6 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
-import type { SecretScrub, SecretSource } from '../types.ts';
+import type { CardPart, SecretScrub, SecretSource } from '../types.ts';
+import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
 
@@ -9,6 +10,15 @@ export interface SecretRow {
   readonly version: number;
   readonly event_id: string;
   readonly seq: number;
+
+  // 1 while a renewal was sent and nixie doesn't know what the provider made of it
+  readonly is_unsure: number;
+
+  // 1 once the provider said that it accepts this version no more
+  readonly is_ended: number;
+
+  // When the provider last gave a token for this version, or when it was put, whichever is later
+  readonly renewed_at_ms: number;
 }
 
 export interface SecretAuditRow {
@@ -16,7 +26,7 @@ export interface SecretAuditRow {
   readonly ref: string;
   readonly subject_id: string;
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
   readonly at_ms: number;
   readonly actor_id: string;
 }
@@ -28,6 +38,11 @@ export type SecretsTables<Owner extends string, Type extends string> = Readonly<
 export interface SecretTableNames {
   readonly current: string;
   readonly audit: string;
+}
+
+export interface SecretKinds {
+  readonly stored: string;
+  readonly renewal: string;
 }
 
 export type TableShape<Tables> = { readonly [K in keyof Tables]: object };
@@ -56,12 +71,20 @@ export type ReadWork<S extends Scope> = <T>(
   work: (tx: SecretsReadTx<S>) => Promise<T>,
 ) => Promise<T>;
 
+// The write a worker gets, which opens a write transaction.
+type WriteWork<S extends Scope> = <T>(work: (tx: SecretsWriteTx<S>) => Promise<T>) => Promise<T>;
+
+interface SlotAccess<S extends Scope> {
+  readonly read: ReadWork<S>;
+  readonly write: WriteWork<S>;
+}
+
 export interface SecretsSpec<Owner extends string, Type extends string> {
   readonly owner: Owner;
   readonly type: Type;
 
-  // The host's scrub. Each value created, replaced or found at start is added to it, so a reply that
-  // echoes a value is cut before any request reads it.
+  // The host's scrub. Each value created, replaced or found at start is added to it, so a reply
+  // that echoes a value is scrubbed before any request reads it.
   readonly scrub: SecretScrub;
 }
 
@@ -72,21 +95,37 @@ export type SecretReplace =
 
 // The owner sees the label, never the value. The label is sealed with the value, so it is null when
 // that payload is damaged.
-export interface SecretHead {
+interface SecretHead {
   readonly ref: SecretRef;
   readonly label: string | null;
   readonly version: number;
+
+  // The provider accepts it no more, so nothing sends it until a new value replaces it.
+  readonly isEnded: boolean;
+
+  // The scrub leaves the value alone, so a reply that repeats it shows it. False when the payload
+  // is damaged, because no value of it can be sent.
+  readonly isTooShortToScrub: boolean;
 }
 
-export interface SecretAuditLine {
+interface SecretAuditLine {
   readonly version: number;
-  readonly change: 'created' | 'replaced';
+  readonly change: 'created' | 'replaced' | 'withdrawn';
   readonly atMs: number;
   readonly actorID: string;
 }
 
 interface SecretMeta {
   readonly label: string;
+
+  // Starts the ref, for a store that holds the secrets of several holders.
+  readonly prefix?: string;
+}
+
+export interface RenewedAt {
+  readonly ref: SecretRef;
+  readonly renewedAtMs: number;
+  readonly isEnded: boolean;
 }
 
 interface SecretReplaceOptions {
@@ -120,11 +159,53 @@ export interface StoredSecrets<
     ref: SecretRef,
   ) => Promise<readonly SecretAuditLine[]>;
 
-  // Adds every value the log holds for this feature to the host's scrub, once at start. Returns no
-  // value.
-  readonly readIntoScrub: (tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>) => Promise<void>;
+  // The version of one kept secret, without opening any value; null once it is withdrawn or gone.
+  readonly readKeptVersion: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<number | null>;
+
+  // Adds every value the log holds for this feature to the host's scrub, once at start, each as the
+  // part of a card that its secret is now, and as no card's without findCardPart. Returns no value.
+  // With only, it adds the values of that one secret, as a start would.
+  readonly readIntoScrub: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    findCardPart?: (ref: SecretRef) => CardPart | undefined,
+    only?: SecretRef,
+  ) => Promise<void>;
   readonly source: (
     ref: SecretRef,
     read: ReadWork<SecretsScope<Owner, Type, Tables>>,
   ) => SecretSource;
+
+  // Ends the secret's use: from this commit every source reads it as missing. Its value stays
+  // sealed for one last use, such as revoking it, until erase.
+  readonly withdraw: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<SecretReplace>;
+
+  // When each kept secret was last renewed or put, without opening any value, oldest first.
+  readonly listRenewedAt: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly RenewedAt[]>;
+
+  // Each withdrawn secret that nobody has erased yet, oldest first.
+  readonly listWithdrawn: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly SecretRef[]>;
+  readonly erase: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<void>;
+
+  // Reads a withdrawn secret, and only that, for its last use.
+  readonly lastSource: (
+    ref: SecretRef,
+    read: ReadWork<SecretsScope<Owner, Type, Tables>>,
+  ) => LastSource;
+  readonly slot: (
+    ref: SecretRef,
+    access: SlotAccess<SecretsScope<Owner, Type, Tables>>,
+  ) => SecretSlot;
 }

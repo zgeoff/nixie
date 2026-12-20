@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { Placement } from '../types.ts';
 import type { OutgoingRequest } from './find-binding-refusal.ts';
@@ -25,6 +26,14 @@ export function buildPlacedRequest(
       const placed = header.scheme === 'bearer' ? `Bearer ${value}` : value;
 
       headers.set(header.header, placed);
+    })
+    .with({ kind: 'basic' }, (basic) => {
+      const pair = Buffer.from(`${basic.user}:${value}`, 'utf8').toString('base64');
+
+      headers.set('authorization', `Basic ${pair}`);
+    })
+    .with({ kind: 'typed' }, () => {
+      invariant(false, 'a secret that is typed into a page never goes in a request');
     })
     .exhaustive();
 

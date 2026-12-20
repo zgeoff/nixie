@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createSecretScrub } from './create-secret-scrub.ts';
 
-test('it cuts every value added, in each of its forms', () => {
-  const scrub = createSecretScrub({ minChars: 8 });
+test('it scrubs every value added, in each of its forms', () => {
+  const scrub = createSecretScrub();
 
   scrub.add('sow-deep-7');
   scrub.add('water/at+dawn');
@@ -12,14 +12,39 @@ test('it cuts every value added, in each of its forms', () => {
   );
 });
 
+test('it scrubs a value added after an earlier scrub and a prepare', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('sow-deep-7');
+  scrub.scrubText('rows of beans');
+  scrub.prepare();
+  scrub.add('water/at+dawn');
+
+  expect(scrub.scrubText('a sow-deep-7 b water%2Fat%2Bdawn c')).toBe(
+    'a [secret removed] b [secret removed] c',
+  );
+});
+
+test('it scrubs the first and the last of 300 values', () => {
+  const scrub = createSecretScrub();
+
+  for (const index of Array.from({ length: 300 }, (_, at) => at)) {
+    scrub.add(`bean-row-${String(index).padStart(3, '0')}`);
+  }
+
+  expect(scrub.scrubText('a bean-row-000 b bean-row-299 c bean-row-300')).toBe(
+    'a [secret removed] b [secret removed] c bean-row-300',
+  );
+});
+
 test('it leaves text alone before any value is added', () => {
-  const scrub = createSecretScrub({ minChars: 8 });
+  const scrub = createSecretScrub();
 
   expect(scrub.scrubText('sow-deep-7')).toBe('sow-deep-7');
 });
 
 test('it ignores an empty value', () => {
-  const scrub = createSecretScrub({ minChars: 8 });
+  const scrub = createSecretScrub();
 
   scrub.add('');
 
@@ -39,8 +64,8 @@ test.each([
     text: 'a sow-deep b',
     expected: 'a [secret removed] b',
   },
-])('it cuts $title only when it reaches a minimum of 8', (row) => {
-  const scrub = createSecretScrub({ minChars: 8 });
+])('it scrubs $title only when it reaches a minimum of 8', (row) => {
+  const scrub = createSecretScrub();
 
   scrub.add(row.value);
 
@@ -48,11 +73,81 @@ test.each([
 });
 
 test('it leaves words alone that hold a value shorter than the minimum', () => {
-  const scrub = createSecretScrub({ minChars: 8 });
+  const scrub = createSecretScrub();
 
   scrub.add('ab');
 
   expect(scrub.scrubText('the table has a cab and a crab; abc')).toBe(
     'the table has a cab and a crab; abc',
   );
+});
+
+test('it scrubs a held value until it is released', () => {
+  const scrub = createSecretScrub();
+  const release = scrub.hold('beetroot-key');
+  const during = scrub.scrubText('the beetroot-key');
+
+  release();
+
+  const after = scrub.scrubText('the beetroot-key');
+
+  expect([during, after]).toStrictEqual(['the [secret removed]', 'the beetroot-key']);
+});
+
+test('it keeps a value known while another hold of the same one lasts', () => {
+  const scrub = createSecretScrub();
+  const release = scrub.hold('beetroot-key');
+
+  scrub.hold('beetroot-key');
+
+  release();
+
+  expect(scrub.scrubText('the beetroot-key')).toBe('the [secret removed]');
+});
+
+// v1's leak tests of a settled result, each row named after the v1 test it ports. v2 scrubs the
+// text of a result, so each row's content is the JSON a result keeps.
+test.each([
+  {
+    v1: 'remove-guarded-values: it cuts a value from the content and the typed reply, down to nested lists and keys',
+    content: { text: 'a fake-own-1 b', 'k-fake-own-1': ['fake-own-1', { deep: 'fake-own-1' }] },
+    expected:
+      '{"text":"a [secret removed] b","k-[secret removed]":["[secret removed]",{"deep":"[secret removed]"}]}',
+  },
+  {
+    v1: 'remove-guarded-values: it cuts a card number and a card code that a tool returns as JSON numbers',
+    content: { number: 4_929_111_122_223_333, code: 581, count: 3, nested: [581] },
+    expected:
+      '{"number":[secret removed],"code":[secret removed],"count":3,"nested":[[secret removed]]}',
+  },
+  {
+    v1: 'remove-guarded-values: it leaves a text that holds a value shorter than the minimum as it is',
+    content: { text: 'pea7 is short' },
+    expected: '{"text":"pea7 is short"}',
+  },
+])('it scrubs a result as v1 did: $v1', (row) => {
+  const scrub = createSecretScrub();
+
+  scrub.add('fake-own-1');
+  scrub.add('4929111122223333');
+  scrub.add('pea7');
+  scrub.hold('581', 'security-code');
+
+  expect(scrub.scrubText(JSON.stringify(row.content))).toBe(row.expected);
+});
+
+test('it scrubs a held card code of 3 digits, which no other value of that length is', () => {
+  const scrub = createSecretScrub();
+
+  scrub.hold('123', 'security-code');
+
+  expect(scrub.scrubText('code 123, order 41239')).toBe('code [secret removed], order 41239');
+});
+
+test('it scrubs an added card code of 3 digits only where it stands alone', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('472', 'security-code');
+
+  expect(scrub.scrubText('code 472, order 54721')).toBe('code [secret removed], order 54721');
 });

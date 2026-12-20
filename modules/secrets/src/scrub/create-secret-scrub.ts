@@ -1,30 +1,73 @@
 import type { SecretScrub } from '../types.ts';
 import { buildValueForms } from './build-value-forms.ts';
 import type { ValueForm } from './build-value-forms.ts';
+import { isTooShortToScrub } from './is-too-short-to-scrub.ts';
+import { resolvePatternSet } from './resolve-pattern-set.ts';
 import { scrubText } from './scrub-text.ts';
 
-export interface SecretScrubOptions {
-  // A value shorter than this is never cut, because a letter or two would cut most of any text.
-  readonly minChars: number;
-}
-
-// One per host. Each bound fetch adds the value it reads, and the distribution passes every tool
-// result and reply through it. A value stays known after it rotates, so an old copy is still cut.
-export function createSecretScrub(options: SecretScrubOptions): SecretScrub {
+// One per host. Each use adds the value it reads, and the distribution passes every result and
+// reply through it. A value stays known after it rotates, so an old copy is still scrubbed.
+export function createSecretScrub(): SecretScrub {
   const values = new Set<string>();
 
-  let forms: readonly ValueForm[] = [];
+  // apart from the values, because a code's form differs from the form of the same digits
+  const codes = new Set<string>();
+
+  // one list that only grows, so each scrub compiles only the forms added since the last
+  const forms: ValueForm[] = [];
+
+  const held = new Map<symbol, readonly ValueForm[]>();
 
   return {
-    add: (value) => {
-      if (value.length < options.minChars || value === '' || values.has(value)) {
+    add: (value, cardPart) => {
+      if (cardPart === 'security-code') {
+        if (value === '' || codes.has(value)) {
+          return;
+        }
+
+        codes.add(value);
+        forms.push(...buildValueForms(value, cardPart));
+
+        return;
+      }
+
+      // a card's number and expiry take the forms of any other value
+      if (isTooShortToScrub(value) || values.has(value)) {
         return;
       }
 
       values.add(value);
-
-      forms = [...forms, ...buildValueForms(value)];
+      forms.push(...buildValueForms(value));
     },
-    scrubText: (text) => scrubText(text, forms),
+    hold: (value, cardPart) => {
+      if (value === '' || isTooShortToScrub(value, cardPart)) {
+        return () => {};
+      }
+
+      const id = Symbol('held');
+
+      held.set(id, buildValueForms(value, cardPart));
+
+      return () => {
+        held.delete(id);
+      };
+    },
+    scrubText: (text) => {
+      let scrubbed = scrubText(text, forms);
+
+      for (const heldForms of held.values()) {
+        scrubbed = scrubText(scrubbed, heldForms);
+      }
+
+      return scrubbed;
+    },
+    prepare: () => {
+      // the engine compiles a pattern on its first run, whatever the text
+      for (const group of resolvePatternSet(forms).groups) {
+        group.any.lastIndex = 0;
+
+        group.any.exec('');
+      }
+    },
   };
 }
