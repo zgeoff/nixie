@@ -82,7 +82,7 @@ test('#fetch fails an https site whose certificate names another host', async ()
 
   const sent = ctx.network.fetch(`https://other.test:${String(ctx.port)}/`);
 
-  await expect(sent).rejects.toThrow();
+  await expect(sent).rejects.toThrow("does not match certificate's altnames");
 
   expect(ctx.hosts).toStrictEqual([]);
 });
