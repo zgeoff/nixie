@@ -1,14 +1,14 @@
 import { listOwnerSchemas } from '@heynixie/kernel';
 import type { OwnerSchema } from '@heynixie/storage';
-import { timers } from '@heynixie/timers';
-import invariant from 'tiny-invariant';
 import { buildNixieFeatures } from '../start/build-nixie-features.ts';
+import { buildNixieServices } from '../start/build-nixie-services.ts';
 
-// Each service's owner migrates before the features, as a start installs it.
+// Each service's owner migrates before the features, as a start installs it. The zone changes no
+// table.
 export function listNixieOwners(): readonly OwnerSchema[] {
-  const timerOwner = timers.create().owner;
+  const owners = buildNixieServices('UTC').flatMap((service) =>
+    service.owner === undefined ? [] : [service.owner],
+  );
 
-  invariant(timerOwner !== undefined, 'the timers service owns its tables');
-
-  return listOwnerSchemas([timerOwner, ...buildNixieFeatures().features]);
+  return listOwnerSchemas([...owners, ...buildNixieFeatures().features]);
 }

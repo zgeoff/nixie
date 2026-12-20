@@ -49,6 +49,14 @@ test('it keeps what each action returned for a year', async () => {
   expect(built.plan.resultsKeptMs).toBe(31_536_000_000);
 });
 
+test('it turns on the timers service, so reminders and jobs fire with no timer code in the app', async () => {
+  const ctx = await setupTest();
+
+  const built = ctx.build();
+
+  expect(built.plan.services?.map((service) => service.key)).toStrictEqual(['timers']);
+});
+
 test('it gives the conversation the activity, and never the value of a past result', async () => {
   const ctx = await setupTest();
 

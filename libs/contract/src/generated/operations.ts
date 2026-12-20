@@ -3961,7 +3961,7 @@ export interface Operations {
         };
   };
 
-  // Schedules a task to start later, once or on a repeat, and returns its job ID and the time of its first run. Each run starts a task from the same name, brief and tools, and its report comes back to you as tasks_start reports do. A run that comes while the last run still works is skipped. Set at for one time, or schedule to repeat. Scheduling the same name and brief again returns the job already scheduled. To see jobs, use tasks_jobs.
+  // Schedules a task to start later, once or on a repeat, and returns its job ID and the time of its first run. Each run starts a task from the same name, brief and tools, and its report comes back to you as tasks_start reports do. A run that comes while the last run still works is skipped. Set at for one time, or schedule to repeat. Scheduling the same name and brief again returns the job already scheduled, unchanged. When the call asks for another time, schedule, tools or limits, the result adds a sentence that names them; to change a job, unschedule it with tasks_unschedule, then schedule it again. To see jobs, use tasks_jobs.
   // effects: tasks.schedule
   readonly 'tasks.schedule': {
     readonly input: {
@@ -3983,6 +3983,7 @@ export interface Operations {
       readonly tools: readonly string[];
       readonly nextFireAtMs: number | null;
       readonly isRepeat: boolean;
+      readonly sentence?: string;
     };
     readonly refusal:
       | {

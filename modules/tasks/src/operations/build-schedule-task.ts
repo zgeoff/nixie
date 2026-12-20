@@ -13,8 +13,12 @@ import { toTriggerJson } from '../jobs/to-trigger-json.ts';
 import { writeNextTimer } from '../jobs/write-next-timer.ts';
 import { pickStartLimits } from '../limits/pick-start-limits.ts';
 import { pickCheckedTrigger } from '../schedule/pick-checked-trigger.ts';
+import type { CheckedTrigger } from '../schedule/pick-checked-trigger.ts';
+import { pickRepeatSentence } from '../schedule/pick-repeat-sentence.ts';
+import type { ScheduledJob } from '../schedule/pick-repeat-sentence.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
+import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
 import type { CarriedJob, TaskTool, TasksScope, Timers } from '../types.ts';
 import { pickReach } from './build-start-task.ts';
@@ -27,6 +31,9 @@ const scheduled = z.object({
   tools: z.array(z.string()),
   nextFireAtMs: field.time().nullable(),
   isRepeat: z.boolean(),
+
+  // Set when a call asks again for a job it would change, which keeps the job as it was.
+  sentence: z.string().optional(),
 });
 
 const toolNames = z.array(z.string());
@@ -70,7 +77,10 @@ export function buildScheduleTask(
       'time of its first run. Each run starts a task from the same name, brief and tools, and ' +
       'its report comes back to you as tasks_start reports do. A run that comes while the last ' +
       'run still works is skipped. Set at for one time, or schedule to repeat. Scheduling the ' +
-      'same name and brief again returns the job already scheduled. To see jobs, use tasks_jobs.',
+      'same name and brief again returns the job already scheduled, unchanged. When the call ' +
+      'asks for another time, schedule, tools or limits, the result adds a sentence that names ' +
+      'them; to change a job, unschedule it with tasks_unschedule, then schedule it again. To ' +
+      'see jobs, use tasks_jobs.',
     toolName: 'tasks_schedule',
     input: scheduleTaskInput,
     content: ['name', 'brief'],
@@ -97,11 +107,20 @@ export function buildScheduleTask(
 
       const nameDigest = tx.fingerprint(input.name);
       const briefDigest = tx.fingerprint(input.brief);
+      const ownerZone = ports.readZone();
+      const carried = ports.readCarriedJob();
+      const afterMs = Math.min(carried?.afterMs ?? tx.nowMs, tx.nowMs);
 
       const repeat = await readScheduledRepeat(tx, nameDigest, briefDigest);
 
+      const checked = pickCheckedTrigger(toGivenTrigger(input), {
+        afterMs,
+        nowMs: tx.nowMs,
+        ownerZone,
+      });
+
       if (repeat !== null) {
-        return done(repeat);
+        return done(pickRepeatResult(repeat, input, checked, picked.tools));
       }
 
       const isPriced = await ports.hasPrices(tx.wired);
@@ -113,16 +132,6 @@ export function buildScheduleTask(
       if (limitCheck.kind === 'over-limit') {
         return refuse(limitCheck);
       }
-
-      const ownerZone = ports.readZone();
-      const carried = ports.readCarriedJob();
-      const afterMs = Math.min(carried?.afterMs ?? tx.nowMs, tx.nowMs);
-
-      const checked = pickCheckedTrigger(toGivenTrigger(input), {
-        afterMs,
-        nowMs: tx.nowMs,
-        ownerZone,
-      });
 
       if (checked.kind !== 'ok') {
         return refuse(checked.refusal);
@@ -171,16 +180,20 @@ export function buildScheduleTask(
   };
 }
 
+interface ScheduledRepeat extends ScheduledJob {
+  readonly jobID: SubjectID<'tasks.job'>;
+}
+
 // A job with the same name and brief that is still scheduled, so a model that asks twice defines
 // the job once.
 async function readScheduledRepeat(
   tx: ReadTx<TasksScope>,
   nameDigest: string,
   briefDigest: string,
-): Promise<z.infer<typeof scheduled> | null> {
+): Promise<ScheduledRepeat | null> {
   const row = await tx.db
     .selectFrom('tasks_jobs')
-    .select(['job_id', 'tools', 'next_fire_at_ms'])
+    .select(['job_id', 'tools', 'trigger', 'limit_turns', 'limit_dollars', 'next_fire_at_ms'])
     .where('name_digest', '=', nameDigest)
     .where('brief_digest', '=', briefDigest)
     .where('state', '=', 'scheduled')
@@ -191,11 +204,11 @@ async function readScheduledRepeat(
   }
 
   return {
-    kind: 'scheduled',
     jobID: toSubjectID(row.job_id, 'tasks.job'),
-    tools: [...parseToolsColumn(row.tools)],
+    trigger: parseTriggerColumn(row.trigger),
+    tools: parseToolsColumn(row.tools),
+    limits: { turns: row.limit_turns, dollars: row.limit_dollars },
     nextFireAtMs: row.next_fire_at_ms,
-    isRepeat: true,
   };
 }
 
@@ -209,6 +222,33 @@ function toGivenTrigger(input: ScheduleTaskInput): Trigger {
   }
 
   return parsed.input;
+}
+
+// The job already scheduled, unchanged, with a sentence when the call asks for a different one.
+// A trigger the check refused still differs from the job's.
+function pickRepeatResult(
+  repeat: ScheduledRepeat,
+  input: ScheduleTaskInput,
+  checked: CheckedTrigger,
+  tools: readonly string[],
+): z.infer<typeof scheduled> {
+  const given = toGivenTrigger(input);
+
+  const sentence = pickRepeatSentence(repeat, {
+    trigger: checked.kind === 'ok' ? checked.trigger : given,
+    isStartGiven: 'schedule' in given && given.schedule.repeat.starts !== undefined,
+    tools,
+    limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
+  });
+
+  return {
+    kind: 'scheduled',
+    jobID: repeat.jobID,
+    tools: [...repeat.tools],
+    nextFireAtMs: repeat.nextFireAtMs,
+    isRepeat: true,
+    ...(sentence === null ? {} : { sentence }),
+  };
 }
 
 // The job's own new task, or the task an import carries over, which no task may hold yet: a task

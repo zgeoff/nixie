@@ -688,6 +688,128 @@ test("it runs a job's task when its timer is due, on a thread whose cause names 
   ]);
 });
 
+test('it returns the job already scheduled, with no sentence, to the same call made again', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+  });
+
+  invariant(first.kind === 'done', 'the job is scheduled');
+
+  const again = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+  });
+
+  expect(again).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      kind: 'scheduled',
+      jobID: expect.any(String),
+      tools: ['bench_note', 'bench_post'],
+      nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
+      isRepeat: true,
+    },
+  });
+});
+
+test('it keeps the time of a job scheduled again at a new time, and says to unschedule it first', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+  });
+
+  invariant(first.kind === 'done', 'the job is scheduled');
+
+  const again = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T10:00:00+11:00',
+  });
+
+  expect(again).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      kind: 'scheduled',
+      jobID: expect.any(String),
+      tools: ['bench_note', 'bench_post'],
+      nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
+      isRepeat: true,
+      sentence:
+        'It is already scheduled for 2026-03-01T22:00:00.000Z. Unschedule it first to change the time.',
+    },
+  });
+});
+
+test('it keeps the timer of a job scheduled again at a new time', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+  });
+
+  await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T10:00:00+11:00',
+  });
+
+  const timers = await ctx.readTimers();
+
+  expect(timers.map((timer) => timer.dueAtMs)).toStrictEqual([
+    Date.parse('2026-03-02T09:00:00+11:00'),
+  ]);
+});
+
+test('it names the tools and limits that a job scheduled again would change', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+    tools: ['bench_note'],
+  });
+
+  invariant(first.kind === 'done', 'the job is scheduled');
+
+  const again = await ctx.act('tasks.schedule', {
+    name: 'Kettle check',
+    brief: 'Check the kettles.',
+    at: '2026-03-02T09:00:00+11:00',
+    tools: ['bench_post'],
+    limits: { turns: 3 },
+  });
+
+  expect(again).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      kind: 'scheduled',
+      jobID: expect.any(String),
+      tools: ['bench_note'],
+      nextFireAtMs: Date.parse('2026-03-02T09:00:00+11:00'),
+      isRepeat: true,
+      sentence:
+        'It is already scheduled for 2026-03-01T22:00:00.000Z. Unschedule it first to change the tools and the limits.',
+    },
+  });
+});
+
 test('it keeps a task running when a message woke it after its thread last read, and reads that message next', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });

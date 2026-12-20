@@ -3,8 +3,8 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { reminders } from '@heynixie/reminders';
 import { rules } from '@heynixie/rules';
-import { timers } from '@heynixie/timers';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
+import { buildNixieServices } from '../../start/build-nixie-services.ts';
 import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
 import type { NixieActors } from '../../start/pick-nixie-actors.ts';
 import { buildNixieNotebook } from '../build-nixie-notebook.ts';
@@ -38,7 +38,7 @@ export async function startCitingHost(options: CitingHostOptions) {
 
   const testHost = await startTestHost({
     features,
-    services: [timers.create()],
+    services: buildNixieServices('UTC'),
     policy: ruling.policy(
       buildNixieConsent(
         () => bound,
