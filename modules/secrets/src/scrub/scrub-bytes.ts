@@ -89,8 +89,8 @@ function findNearest(
   let nearest: Found | null = null;
 
   for (const [index, pattern] of patterns.entries()) {
-    const kept = ahead[index] ?? 'unread';
-    const isStale = kept === 'unread' || (kept !== null && kept.index < from);
+    const kept = ahead.at(index);
+    const isStale = kept === undefined || kept === 'unread' || (kept !== null && kept.index < from);
     const match = isStale ? findMatch(text, pattern, from) : kept;
 
     ahead[index] = match;
