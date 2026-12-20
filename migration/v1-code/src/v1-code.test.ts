@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { DeliveryItem } from '@heynixie/agent';
 import { code } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
@@ -8,15 +7,14 @@ import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils'
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
+import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import {
   activateImport,
-  allowAll,
-  field,
-  listOwnerSchemas,
+  buildSubjectsService,
+  createTestIDs,
+  manualClock,
   stageImport,
-  startHost,
-} from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+} from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
@@ -117,26 +115,26 @@ async function setupTest(contents: V1Contents) {
   const log = openEventLog({ keyRing, ids, projections: [], inMemory: [] });
   const owner = { role: 'owner', id: crypto.randomUUID(), label: 'Owner' };
   const assistant = { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' };
+  const kept = { ...store, close: () => Promise.resolve() };
+  const clock = manualClock(1_000_000);
+  const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
 
   const hostPlan = {
-    store: { ...store, close: () => Promise.resolve() },
-    keyRing,
-    clock: manualClock(1_000_000),
-    ids,
     features: [feature],
+    services: [buildSubjectsService('agent', ['thread'])],
     policy: allowAll,
     policyTimeoutMs: 5000,
-    actors: [
-      { role: 'owner', label: 'Owner' },
-      { role: 'assistant', label: 'Assistant' },
-    ],
+    scrubText: (text: string) => text,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
-    coreSubjects: [AGENT_SUBJECTS],
-    bind: () => {},
   };
 
   // Stages the store as the import does, so the first start finds an imported installation.
-  const staged = await stageImport(hostPlan, [owner, assistant]);
+  const staged = await stageImport(kept, {
+    ...opening,
+    features: hostPlan.features,
+    services: hostPlan.services,
+    importedActors: [owner, assistant],
+  });
 
   invariant(staged.kind === 'staged', () => `the store stages: ${JSON.stringify(staged)}`);
 
@@ -219,13 +217,24 @@ async function setupTest(contents: V1Contents) {
 
   const startNixie = async () => {
     const activated = await activateImport(
-      { store: hostPlan.store, clock: hostPlan.clock, actors: hostPlan.actors },
+      {
+        store: kept,
+        clock,
+        actors: [
+          { role: 'owner', label: 'Owner' },
+          { role: 'assistant', label: 'Assistant' },
+        ],
+      },
       { sourceFingerprint: 'synthetic', manifest: {} },
     );
 
     invariant(activated.kind === 'activated', () => `activates: ${JSON.stringify(activated)}`);
 
-    const started = await startHost(hostPlan);
+    const installation = await openInstallation(kept, opening);
+
+    invariant(installation.kind === 'opened', () => `opens: ${JSON.stringify(installation)}`);
+
+    const started = await startHost(installation, hostPlan);
 
     invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
     onTestFinished(() => started.host.stop());
