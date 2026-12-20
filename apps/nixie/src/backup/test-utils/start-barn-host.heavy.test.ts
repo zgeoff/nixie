@@ -181,23 +181,20 @@ test('it settles a letter that the service says has landed, once resumed', async
   });
 });
 
-test('it asks about a letter the service kept refusing, which may have gone after you said try again', async () => {
+test('it fails a letter the service refused on every try, asks nothing, and a copy restores it failed', async () => {
   const ctx = setupTest();
-  const service = { isRefusing: true };
 
   ctx.plan.post = (key) => {
     ctx.posted.push(key);
 
-    return service.isRefusing
-      ? Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }))
-      : Promise.resolve('posted');
+    return Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }));
   };
 
   const first = await ctx.start('nixie.db', 1000);
 
   await first.capability.act('barn.post', { letter: 'north' });
 
-  // Each start comes just past the retry the last refusal set, until the fifth refusal asks you.
+  // Each start comes just past the retry the last refusal set, until the fifth refusal fails it.
   let original = first;
 
   for (const [index, atMs] of [32_000, 153_000, 634_000, 2_435_000].entries()) {
@@ -210,32 +207,13 @@ test('it asks about a letter the service kept refusing, which may have gone afte
     original = await ctx.start('nixie.db', atMs);
   }
 
-  const asked = await waitFor(async () => {
-    const listed = await original.capability.act('kernel.questions', { state: 'open' });
+  await waitFor(async () => {
+    const sends = await original.readSends();
 
-    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-    expect(listed.value.map((question) => question.reason.kind)).toStrictEqual(['refused-send']);
-
-    return listed.value[0];
+    expect(sends).toStrictEqual(['failed']);
   });
-
-  invariant(asked?.description.kind === 'drawn', 'the refused letter asks a readable question');
 
   await ctx.copy(original, 'copy', 2_500_000);
-
-  service.isRefusing = false;
-
-  await original.capability.act('kernel.answer', {
-    questionID: asked.id,
-    choice: 'retry',
-    seenDescriptionVersion: asked.description.version,
-  });
-
-  await waitFor(() => {
-    expect(ctx.posted).toHaveLength(6);
-  });
-
   await original.stop();
   await ctx.restore('copy', 'copy');
 
@@ -243,7 +221,11 @@ test('it asks about a letter the service kept refusing, which may have gone afte
   const questions = await restored.readQuestions();
   const sends = await restored.readSends();
 
-  expect({ questions, sends }).toStrictEqual({ questions: ['unknown-send'], sends: ['unknown'] });
+  expect({ questions, sends, posted: ctx.posted.length }).toStrictEqual({
+    questions: [],
+    sends: ['failed'],
+    posted: 5,
+  });
 });
 
 test.each([

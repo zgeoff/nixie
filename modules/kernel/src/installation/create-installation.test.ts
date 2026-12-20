@@ -2,12 +2,15 @@ import { expect, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { z } from 'zod';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { Actor } from '../types.ts';
+import type { Actor, AnyFeature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
 import type { Import } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
@@ -58,6 +61,11 @@ async function setupTest() {
     built,
     create: (imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, creation(imports)),
+    createBeside: (shed: AnyFeature, imports: readonly Import<'owner' | 'assistant'>[]) =>
+      createInstallation(store, {
+        ...creation(imports),
+        build: () => buildTestPlan({ features: [orchard, shed] }),
+      }),
     createImported: () =>
       createInstallation(store, {
         ...creation([]),
@@ -215,6 +223,39 @@ test('#createInstallation answers an import unreachable for an operation that de
     results: [{ kind: 'unreachable', operation: 'orchard.post' }],
     calls: { attempts: 0, probes: 0 },
   });
+});
+
+test('#createInstallation lets an import act while two installed operations share a tool name', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature<Record<string, never>>()({
+    name: 'shed',
+    subjects: {},
+    migrations: [],
+  });
+
+  const open = kit.operation({
+    description: 'Opens the shed.',
+    toolName: 'shed_open',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Open the shed.', fields: [] }),
+    apply: () => done(null),
+  });
+
+  const shed = kit.feature({ operations: { 'shed.open': open, 'shed.unlock': open } });
+  const results: unknown[] = [];
+
+  await ctx.createBeside(shed, [
+    async (into) => {
+      const planted = await into.act('owner', 'orchard.plant', { name: 'quince' });
+
+      results.push(planted.kind);
+    },
+  ]);
+
+  expect(results).toStrictEqual(['done']);
 });
 
 test('#createInstallation leaves a started send that an import wrote as it was, with no sweep and no probe', async () => {
