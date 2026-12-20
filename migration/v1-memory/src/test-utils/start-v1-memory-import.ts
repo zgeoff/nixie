@@ -8,6 +8,7 @@ import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynix
 import type { SubjectID } from '@heynixie/kernel';
 import {
   activateImport,
+  buildTestCapabilities,
   createTestIDs,
   manualClock,
   stageImport,
@@ -107,13 +108,18 @@ export async function startV1MemoryImport() {
     { role: 'assistant', label: 'Assistant' },
   ];
 
-  const buildPlan = () => ({
-    features: buildFeatures().features,
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    scrubText: (text: string) => text,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
-  });
+  const buildPlan = () => {
+    const features = buildFeatures().features;
+
+    return {
+      features,
+      capabilities: buildTestCapabilities(features),
+      policy: allowAll,
+      policyTimeoutMs: 5000,
+      scrubText: (text: string) => text,
+      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' as const }) },
+    };
+  };
 
   const staged = await stageImport(kept, {
     ...opening,

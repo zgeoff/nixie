@@ -1,6 +1,5 @@
 import { describeError } from '../act/describe-error.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
-import { toBroughtReach } from '../authoring/to-brought-reach.ts';
 import type { Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
@@ -219,28 +218,6 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     shortIDs: buildShortIDs(parts.opened),
     effects: () => new Map(context.operations.values().map((entry) => [entry.name, entry.effects])),
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
-
-    // Every operation there from the start, and whatever each feature brings.
-    capabilityAllExcept: (actor, exclude, options) => {
-      const excluded = new Set<string>(exclude);
-
-      const reach = [
-        ...context.operations
-          .values()
-          .flatMap((entry) => (entry.broughtBy === null ? [entry.name] : [])),
-        ...plan.features
-          .map((feature) => toBroughtReach(feature.name))
-          .filter((name) => context.operations.findBringer(name) !== null),
-      ];
-
-      return typeCapability(
-        grant(
-          actor,
-          reach.filter((name) => !excluded.has(name)),
-          options,
-        ),
-      );
-    },
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
     actors: parts.actors,

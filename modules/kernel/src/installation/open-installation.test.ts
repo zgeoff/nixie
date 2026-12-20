@@ -5,10 +5,12 @@ import { waitFor } from '@zgeoff/testing';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
 import type { WorkerFailure } from '../host/start-worker-loops.ts';
+import { buildMarket } from '../test-utils/build-market.ts';
+import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { ImportedActor } from '../types.ts';
+import type { AnyFeature, ImportedActor, TableFacts } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
@@ -100,6 +102,29 @@ async function setupTest() {
 
       return started;
     },
+
+    // An installation with no feature, which each later start upgrades.
+    installEmpty: () =>
+      createInstallation(store, {
+        ...platform,
+        roles,
+        build: () => buildTestPlan({ features: [] }),
+        imports: [],
+      }),
+    startWithTable: async (
+      installation: OpenedInstallation,
+      features: readonly AnyFeature[],
+      capabilities: TableFacts,
+    ) => {
+      const started = await startHost(installation, buildTestPlan({ features, capabilities }));
+
+      if (started.kind === 'started') {
+        onTestFinished(() => started.host.stop());
+      }
+
+      return started;
+    },
+    orchard,
   };
 }
 
@@ -287,6 +312,121 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   expect({ beforeStart, afterStart: steps }).toStrictEqual({
     beforeStart: [],
     afterStart: ['copied', 'ended'],
+  });
+});
+
+test('#startHost refuses a table with no row for an installed operation, names it, and changes nothing in the store', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  await ctx.installEmpty();
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    ...ctx.buildUpgrade(steps),
+  });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  const table = buildTestCapabilities([ctx.orchard]);
+
+  const refused = await ctx.startWithTable(installation, [ctx.orchard], {
+    ...table,
+    rows: table.rows.filter((row) => row !== 'orchard.post'),
+  });
+
+  const whileRefused = [...steps];
+
+  const fixed = await ctx.startWithTable(installation, [ctx.orchard], table);
+
+  expect({ refused, whileRefused, fixed: fixed.kind, afterStart: steps }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      reason: 'capabilities',
+      detail: 'the capabilities table has no row for orchard.post',
+    },
+    whileRefused: [],
+    fixed: 'started',
+    afterStart: ['copied', 'ended'],
+  });
+});
+
+test('#startHost refuses a table with a row for an operation that nothing installs, by name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.installEmpty();
+
+  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  const table = buildTestCapabilities([ctx.orchard]);
+
+  const refused = await ctx.startWithTable(installation, [ctx.orchard], {
+    ...table,
+    rows: [...table.rows, 'orchard.prune'],
+  });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'capabilities',
+    detail: 'it has a row for orchard.prune, which nothing installs',
+  });
+});
+
+test('#startHost refuses a feature that lets a caller the table knows nothing of use what it brings, by name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.installEmpty();
+
+  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  const market = buildMarket();
+
+  const refused = await ctx.startWithTable(installation, [market], {
+    ...buildTestCapabilities([market]),
+    callers: ['gardener'],
+  });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'capabilities',
+    detail: 'market lets you use what it brings, and the capabilities table knows no you',
+  });
+});
+
+test('#startHost refuses a table made without a feature that brings others', async () => {
+  const ctx = await setupTest();
+
+  await ctx.installEmpty();
+
+  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  const market = buildMarket();
+
+  const refused = await ctx.startWithTable(installation, [market], {
+    ...buildTestCapabilities([market]),
+    bringers: [],
+  });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'capabilities',
+    detail: 'market brings features, and the capabilities table was made without it',
   });
 });
 

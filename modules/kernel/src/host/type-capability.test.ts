@@ -82,33 +82,3 @@ test('#capability narrows to a reach inside its own, typed by the narrower reach
     sources: [],
   });
 });
-
-test('#capabilityAllExcept types act by every operation but the excluded ones', async () => {
-  const ctx = await setupTest();
-
-  const capability = ctx.host.capabilityAllExcept(ctx.owner, ['garden.sow']);
-
-  const result = await capability.act('garden.weed', { rows: 2 });
-
-  expectTypeOf<Parameters<typeof capability.act>[0]>().toEqualTypeOf<
-    | 'garden.weed'
-    | 'kernel.answer'
-    | 'kernel.withdraw'
-    | 'kernel.mark-seen'
-    | 'kernel.questions'
-    | 'kernel.activity'
-    | 'kernel.result'
-    | 'kernel.forget'
-    | 'kernel.actors'
-    | 'kernel.pause'
-    | 'kernel.resume'
-    | 'kernel.status'
-  >();
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: 2,
-    sources: [],
-  });
-});

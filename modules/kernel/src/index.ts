@@ -18,6 +18,7 @@ export {
 
 export { readInstallation, type ImportSummary } from './installation/read-installation.ts';
 export { allowAll } from './authoring/allow-all.ts';
+export { defineCapabilities, type Capabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
 export { RULING_MEANING } from './constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
@@ -85,6 +86,7 @@ export type {
   ServiceContext,
   ServiceUse,
   ShortIDs,
+  TableFacts,
   UntypedCapability,
   UseProjection,
   WiredPort,

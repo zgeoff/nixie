@@ -37,6 +37,8 @@ import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
+import { describeSync } from './describe-sync.ts';
+import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
@@ -432,6 +434,13 @@ async function openStore(
     return { kind: 'refused', reason: 'installation', detail: collected.issue };
   }
 
+  // Before the store opens, so a refused start changes nothing.
+  const capabilitiesIssue = findCapabilitiesIssue(plan.capabilities, plan.features);
+
+  if (capabilitiesIssue !== null) {
+    return { kind: 'refused', reason: 'capabilities', detail: capabilitiesIssue };
+  }
+
   const wakeIssue = findWakeTypeIssue(plan.features, collectCauseTypes(plan.features));
 
   if (wakeIssue !== null) {
@@ -584,16 +593,6 @@ async function readyLog(
 
     throw error;
   }
-}
-
-function describeSync(
-  synced: Exclude<Awaited<ReturnType<EventLog['syncProjections']>>, { kind: 'synced' }>,
-): string {
-  if (synced.kind === 'duplicate-projection') {
-    return `two projections are named ${synced.owner}.${synced.name}`;
-  }
-
-  return `${synced.owner}.${synced.name} failed on ${synced.eventID ?? 'no event'}: ${synced.detail}`;
 }
 
 // Rolls back start's transaction and carries the refusal out of it.

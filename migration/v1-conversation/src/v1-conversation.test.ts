@@ -10,6 +10,7 @@ import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import {
   activateImport,
+  buildTestCapabilities,
   createTestIDs,
   manualClock,
   stageImport,
@@ -64,9 +65,11 @@ async function setupTest() {
 
   const kept = { ...store, close: () => Promise.resolve() };
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
+  const features = [conversation().feature];
 
   const plan = {
-    features: [conversation().feature],
+    features,
+    capabilities: buildTestCapabilities(features),
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,

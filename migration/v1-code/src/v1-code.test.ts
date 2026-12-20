@@ -11,6 +11,7 @@ import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '
 import {
   activateImport,
   buildSubjectsService,
+  buildTestCapabilities,
   createTestIDs,
   manualClock,
   stageImport,
@@ -118,10 +119,12 @@ async function setupTest(contents: V1Contents) {
   const kept = { ...store, close: () => Promise.resolve() };
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
+  const services = [buildSubjectsService('agent', ['thread'])];
 
   const hostPlan = {
     features: [feature],
-    services: [buildSubjectsService('agent', ['thread'])],
+    services,
+    capabilities: buildTestCapabilities([feature], services),
     policy: allowAll,
     policyTimeoutMs: 5000,
     scrubText: (text: string) => text,

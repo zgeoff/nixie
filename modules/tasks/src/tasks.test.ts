@@ -10,7 +10,12 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  capabilityAllExcept,
+  createTestIDs,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type { TimerLine } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
@@ -144,7 +149,15 @@ async function setupTest() {
     return {
       ...parts,
       testHost,
-      ownerCapability: testHost.host.capabilityAllExcept(owner, ['tasks.send']),
+      ownerCapability: capabilityAllExcept(
+        testHost.host,
+        {
+          features: [parts.delegating.feature, parts.bench.feature],
+          services: [parts.timing.service],
+        },
+        owner,
+        ['tasks.send'],
+      ),
     };
   };
 
