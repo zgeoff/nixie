@@ -33,12 +33,14 @@ interface ImpCreateInput {
   readonly policy: ImpPolicyMode;
 }
 
+export type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
+
 interface ImpRow {
   readonly name: string;
   readonly labels: Readonly<Record<string, string>>;
+  readonly image: string;
+  readonly state: ImpState;
 }
-
-export type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
 
 export interface ImpRelayHandlers {
   readonly onData: (data: Uint8Array) => Promise<void> | void;

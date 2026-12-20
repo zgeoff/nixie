@@ -1,6 +1,7 @@
 import type { Guest, RuntimeSpec, SandboxRuntime, SandboxSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sandbox';
 import { P, match } from 'ts-pattern';
+import { SANDBOX_ID_LABEL } from '../constants.ts';
 import type { RouteRegistry } from '../routing/build-route-registry.ts';
 import { buildImpSandbox } from '../sandbox/build-imp-sandbox.ts';
 import type { ImpPolicyMode, ImpPort } from '../types.ts';
@@ -12,10 +13,6 @@ export interface ImpRuntimeOptions {
   // the calls to impd, as buildImpPort makes them
   readonly port: ImpPort;
 }
-
-// The sandboxes service's imps carry a label key of their own, which the older imp sandboxes never
-// list or remove by, so neither touches the other's imps.
-const ID_LABEL = 'nixie-sandbox';
 
 // impd's imps as a sandbox runtime. An answer reaches the guest through a reverse forward to a
 // server on this host's loopback. impd ends the forward whenever it sleeps the imp, idle ones on
@@ -52,7 +49,7 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
         vcpus: spec.limits.vcpus,
         memoryMib: spec.limits.memoryMiB,
         diskMib: spec.limits.diskMiB,
-        labels: { [ID_LABEL]: id },
+        labels: { [SANDBOX_ID_LABEL]: id },
         policy,
       });
 

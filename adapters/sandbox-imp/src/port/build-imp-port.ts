@@ -48,7 +48,12 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
     listImps: async () => {
       const imps = await client.imps.list();
 
-      return imps.map((imp) => ({ name: imp.name, labels: imp.labels ?? {} }));
+      return imps.map((imp) => ({
+        name: imp.name,
+        labels: imp.labels ?? {},
+        image: imp.image,
+        state: imp.state,
+      }));
     },
     removeImp: async (name) => {
       try {
