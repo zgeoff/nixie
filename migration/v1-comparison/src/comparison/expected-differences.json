@@ -1249,54 +1249,6 @@
       ]
     },
     {
-      "what": "v2 asks before a task starts and before it reports, because its starter rules ask before anything that can't be undone",
-      "why": { "kind": "step", "step": "5c" },
-      "parts": [
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "927f204b065a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "d75f504aac9c",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "1d6663195b47",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "dc0e9e9541a4",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "9e77664bd99e",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "3a2f0b005df5",
-          "steps": [6]
-        }
-      ]
-    },
-    {
       "what": "v1 and v2 word the task's system prompt differently",
       "why": { "kind": "step", "step": "8b" },
       "parts": [

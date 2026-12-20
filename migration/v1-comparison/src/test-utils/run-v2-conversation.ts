@@ -281,13 +281,12 @@ export async function runV2Conversation(): Promise<Transcript> {
       ],
     },
     { text: 'Passed to the Seed count task.' },
-    { text: 'The Seed count task is counting.' },
     { text: 'The shelf holds twelve packets.' },
     { text: 'The count is done.' },
   );
 
-  // The task reports only once the conversation has heard that its start was approved, so the two
-  // turns come in the same order on every run.
+  // The task reports only once the conversation's turn that started it has ended, so the two turns
+  // come in the same order on every run.
   const counted = Promise.withResolvers<void>();
 
   addTaskReplies(
@@ -300,7 +299,6 @@ export async function runV2Conversation(): Promise<Transcript> {
       ],
       gate: counted.promise,
     },
-    { text: 'Reported.' },
     { text: 'Sent.' },
   );
 
@@ -309,28 +307,13 @@ export async function runV2Conversation(): Promise<Transcript> {
   keyTurnEnded.resolve();
 
   await waitForReply('I asked you before I keep where the key is.');
-
-  // v2's starter rules ask before an action that can't be undone, such as a task's start.
-  await waitFor(async () => {
-    expect([...picked]).toContain('Passed to the Seed count task.');
-
-    await approveQuestion('Seed count');
-  });
-
-  await waitForReply('The Seed count task is counting.');
+  await waitForReply('Passed to the Seed count task.');
 
   counted.resolve();
 
-  // The same rule asks before the task's report.
-  await waitFor(async () => {
-    expect([...picked]).toContain('Reported.');
-
-    await approveQuestion('The shelf holds 12 packets.');
-  });
-
   await waitForReply('The shelf holds twelve packets.');
 
-  // The task hears its report was approved, and its answer ends it and reaches the conversation.
+  // The task's answer ends it and reaches the conversation.
   await waitForReply('The count is done.');
 
   startStep('the reminder rings');
