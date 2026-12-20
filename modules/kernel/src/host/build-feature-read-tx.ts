@@ -12,6 +12,8 @@ import type {
   Reference,
   SubjectRef,
 } from '../core-tier/types.ts';
+import { EVERYTHING } from '../holds/constants.ts';
+import type { StoreHold } from '../holds/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import type { AnyScope, ReadTx } from '../types.ts';
 
@@ -37,6 +39,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       return scope.readOpenQuestions(tx, cause);
     },
     readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
+    readHolds: () => readOwnHolds(tx, scope),
     wired: scope.wireRead(tx),
   };
 }
@@ -192,6 +195,20 @@ async function readOwnActions(
   scope.reads?.push(...read.drawnOn);
 
   return read.actions;
+}
+
+// A hold's reason is its owner's words, so a feature sees only the holds on all of nixie and those
+// on its own subjects.
+async function readOwnHolds(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+): Promise<readonly StoreHold[]> {
+  const holds = await scope.readHolds(tx);
+
+  return holds.filter(
+    (hold) =>
+      hold.subject.type === EVERYTHING.type || hold.subject.type.startsWith(`${scope.feature}.`),
+  );
 }
 
 // Derived bytes carry their source's words, so using them counts as reading the source. A source

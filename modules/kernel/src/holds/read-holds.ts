@@ -15,12 +15,7 @@ export async function readHolds(
 }
 
 export async function readHoldFacts(ktx: KernelReadTx | KernelWriteTx): Promise<HoldFacts> {
-  const holds = await ktx.db
-    .selectFrom('kernel_holds')
-    .selectAll()
-    .orderBy('since_ms')
-    .orderBy('reason')
-    .execute();
+  const holds = await readHoldRows(ktx);
 
   if (holds.length === 0) {
     return { holds: [], letThrough: [] };
@@ -29,13 +24,25 @@ export async function readHoldFacts(ktx: KernelReadTx | KernelWriteTx): Promise<
   const letThrough = await ktx.db.selectFrom('kernel_let_through').selectAll().execute();
 
   return {
-    holds: holds.map((row) => ({
-      subject: { type: row.subject_type, id: row.subject_id },
-      reason: row.reason,
-      sinceMs: row.since_ms,
-    })),
+    holds,
     letThrough: letThrough.map((row) => ({ type: row.subject_type, id: row.subject_id })),
   };
+}
+
+// Every hold on the store, oldest first, without the subjects let through a pause.
+export async function readHoldRows(ktx: KernelReadTx | KernelWriteTx): Promise<readonly Hold[]> {
+  const rows = await ktx.db
+    .selectFrom('kernel_holds')
+    .selectAll()
+    .orderBy('since_ms')
+    .orderBy('reason')
+    .execute();
+
+  return rows.map((row) => ({
+    subject: { type: row.subject_type, id: row.subject_id },
+    reason: row.reason,
+    sinceMs: row.since_ms,
+  }));
 }
 
 // Whether a hold stands on all of nixie, which keeps every worker without runsWhileHeld waiting.

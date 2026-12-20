@@ -125,6 +125,15 @@ export async function startBarnHost(plan: BarnPlan) {
 
       return status.value.holds.map((hold) => hold.reason).toSorted();
     },
+
+    // The reason of each hold, as a feature reads it in its own transaction.
+    readFeatureHolds: async () => {
+      const read = await capability.act('barn.holds', {});
+
+      invariant(read.kind === 'done', `the feature's hold read ended ${read.kind}`);
+
+      return read.value.toSorted();
+    },
   };
 }
 
@@ -234,8 +243,21 @@ function buildBarnFeature(plan: BarnPlan) {
     },
   });
 
+  const holds = kit.operation({
+    description: 'Lists why the store is held.',
+    input: z.object({}),
+    output: z.array(z.string()),
+    impact: () => ({ ...inside, changesData: false }),
+    describe: () => ({ sentence: 'Read the holds.', fields: [] }),
+    apply: async (tx) => {
+      const held = await tx.readHolds();
+
+      return done(held.map((hold) => hold.reason.kind));
+    },
+  });
+
   return kit.feature({
     projections: [notes],
-    operations: { 'barn.post': post, 'barn.note': note, 'barn.read': read },
+    operations: { 'barn.post': post, 'barn.note': note, 'barn.read': read, 'barn.holds': holds },
   });
 }

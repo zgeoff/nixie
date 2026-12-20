@@ -16,6 +16,7 @@ import type {
   SubjectRef,
   WriteTransaction,
 } from './core-tier/types.ts';
+import type { StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { StoreCopy } from './holds/write-restored.ts';
 import type { Asker } from './questions/decisions/is-replaced-by.ts';
@@ -120,6 +121,7 @@ export interface FeatureTxScope {
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
+  readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;
 }
 
 export interface ForgetRequest {

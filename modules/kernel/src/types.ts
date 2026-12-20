@@ -21,6 +21,7 @@ import type {
 import type { Declined } from './feature-kit/declined.ts';
 import type { KitHandle, kitKey } from './feature-kit/kit-key.ts';
 import type { wiredKey } from './feature-kit/wired-key.ts';
+import type { StoreHold } from './holds/types.ts';
 import type {
   ActionResult,
   FileFacts,
@@ -273,6 +274,9 @@ export interface ReadTx<S extends Scope> {
   // The newest actions of one of this feature's own operations first, at most limit of them, each
   // with what its record holds. Another owner's operation throws.
   readonly readOwnActions: ReadOwnActions;
+
+  // The holds on all of nixie and those on this feature's own subjects, oldest first, no others.
+  readonly readHolds: () => Promise<readonly StoreHold[]>;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {

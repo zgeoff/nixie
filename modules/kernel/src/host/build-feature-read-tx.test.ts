@@ -200,6 +200,20 @@ async function setupTest() {
 
       throw new Error('the action recorded no kernel event');
     },
+    pause: () => testHost.capability().act('kernel.pause', {}),
+    holdBed: (bedID: string, reason: string) =>
+      testHost.write(garden, (tx) => tx.hold({ type: 'garden.bed', id: bedID }, reason)),
+    hangTool: (tool: string) =>
+      testHost.write(shed, async (tx) => {
+        const subject = tx.newSubject('shed.tool');
+
+        await tx.append({ kind: 'shed.stored', subject, payload: { tool } });
+
+        return subject;
+      }),
+    holdTool: (toolID: string, reason: string) =>
+      testHost.write(shed, (tx) => tx.hold({ type: 'shed.tool', id: toolID }, reason)),
+    readHolds: () => testHost.read(garden, (tx) => tx.readHolds()),
     readAttachment: (eventID: string, attachmentID: string) =>
       testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
     readAttachmentText: (eventID: string, attachmentID: string) =>
@@ -212,6 +226,74 @@ async function setupTest() {
       }),
   };
 }
+
+test('#readHolds gives no hold on a store nothing holds', async () => {
+  const ctx = await setupTest();
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([]);
+});
+
+test("#readHolds gives a pause and a hold on the feature's own subject, each with its reason", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  const pausedAtMs = ctx.clock.now();
+
+  await ctx.pause();
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdBed(bed.id, 'frost');
+
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([
+    {
+      subject: { type: 'kernel.everything', id: 'everything' },
+      reason: { kind: 'paused' },
+      sinceMs: pausedAtMs,
+    },
+    {
+      subject: bed,
+      reason: { kind: 'feature', reason: 'garden.frost' },
+      sinceMs: pausedAtMs + 1000,
+    },
+  ]);
+});
+
+test("#readHolds gives a feature no hold on another feature's subject, with its own and the store's", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  const pausedAtMs = ctx.clock.now();
+
+  await ctx.pause();
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdTool(tool.id, 'rust');
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdBed(bed.id, 'frost');
+
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([
+    {
+      subject: { type: 'kernel.everything', id: 'everything' },
+      reason: { kind: 'paused' },
+      sinceMs: pausedAtMs,
+    },
+    {
+      subject: bed,
+      reason: { kind: 'feature', reason: 'garden.frost' },
+      sinceMs: pausedAtMs + 2000,
+    },
+  ]);
+});
 
 test('#readPayload opens a present payload, and reports an erased one', async () => {
   const ctx = await setupTest();
