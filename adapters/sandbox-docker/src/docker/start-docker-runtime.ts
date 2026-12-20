@@ -15,7 +15,7 @@ import { removeContainer } from './remove-container.ts';
 import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
 
-export interface DockerRuntimeConfig {
+export interface DockerRuntimeOptions {
   // the docker CLI, which reaches the daemon the test host is set up for
   readonly dockerPath: string;
 
@@ -37,7 +37,7 @@ interface Listener {
 // Docker containers as a sandbox runtime, for tests on a host with no impd. It enforces no network
 // but none. A sleep pauses the container, which keeps its tmpfs, so a sandbox's files outlive a
 // nixie that dies and a sleep, and are lost when the Docker daemon restarts.
-export function startDockerRuntime(config: DockerRuntimeConfig): SandboxRuntime {
+export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntime {
   const listeners = new Map<string, Promise<Listener>>();
 
   const listen = async (id: string, guest: Guest, answer: AnswerGuest | null): Promise<void> => {
@@ -45,7 +45,7 @@ export function startDockerRuntime(config: DockerRuntimeConfig): SandboxRuntime 
       return;
     }
 
-    const starting = startListener(guest, config.relayScript, answer);
+    const starting = startListener(guest, options.relayScript, answer);
 
     listeners.set(id, starting);
 
@@ -77,34 +77,34 @@ export function startDockerRuntime(config: DockerRuntimeConfig): SandboxRuntime 
 
       requireSandboxSpec(full);
 
-      await requireImage(config.dockerPath, spec.image);
+      await requireImage(options.dockerPath, spec.image);
 
       await requireDocker(
-        config.dockerPath,
+        options.dockerPath,
         'create',
         buildCreateArgv({ name: toName(id), label: `${ID_LABEL}=${id}` }, full, null),
       );
 
-      await requireDocker(config.dockerPath, 'start', ['start', toName(id)]);
+      await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);
 
-      const guest = buildGuest(config.dockerPath, id, spec);
+      const guest = buildGuest(options.dockerPath, id, spec);
 
       await listen(id, guest, answer);
 
       return guest;
     },
     open: async (id, spec, answer) => {
-      const status = await readStatus(config.dockerPath, id);
+      const status = await readStatus(options.dockerPath, id);
 
       if (status === null) {
         return null;
       }
 
       if (status === 'paused') {
-        await requireDocker(config.dockerPath, 'unpause', ['unpause', toName(id)]);
+        await requireDocker(options.dockerPath, 'unpause', ['unpause', toName(id)]);
       }
 
-      const guest = buildGuest(config.dockerPath, id, spec);
+      const guest = buildGuest(options.dockerPath, id, spec);
 
       await listen(id, guest, answer);
 
@@ -113,13 +113,13 @@ export function startDockerRuntime(config: DockerRuntimeConfig): SandboxRuntime 
     sleep: async (id) => {
       await hush(id);
 
-      if ((await readStatus(config.dockerPath, id)) === 'running') {
-        await requireDocker(config.dockerPath, 'pause', ['pause', toName(id)]);
+      if ((await readStatus(options.dockerPath, id)) === 'running') {
+        await requireDocker(options.dockerPath, 'pause', ['pause', toName(id)]);
       }
     },
     destroy: async (id) => {
       await hush(id);
-      await removeContainer(config.dockerPath, toName(id));
+      await removeContainer(options.dockerPath, toName(id));
     },
   };
 }
