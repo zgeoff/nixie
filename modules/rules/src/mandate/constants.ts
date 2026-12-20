@@ -37,7 +37,7 @@ export const mandateInputSchema = z.strictObject({
 });
 
 export const mandateRefusalSchema = z.object({
-  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max', 'rule_refused']),
+  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max']),
   message: z.string(),
 });
 

@@ -3729,7 +3729,7 @@ export interface Operations {
       }[];
     };
     readonly refusal: {
-      readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'rule_refused';
+      readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max';
       readonly message: string;
     };
   };

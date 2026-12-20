@@ -212,13 +212,10 @@ export function createRules(options: RulesOptions = {}) {
   const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
     const written = await items.write(tx, body);
 
-    if (written.kind === 'refused') {
-      return { kind: 'refused' as const, message: written.message };
-    }
-
+    // The mandate's check keeps the title a rule name, so only a bug writes no rule.
     invariant(written.kind === 'applied', `a new rule was ${written.kind}, not written`);
 
-    return { kind: 'written' as const, rule: written.item };
+    return written.item;
   };
 
   const operations = {

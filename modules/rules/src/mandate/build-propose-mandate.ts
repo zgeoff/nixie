@@ -22,15 +22,10 @@ export interface WrittenRule {
   readonly version: number;
 }
 
-// What a rule write gives: the rule, or the refusal the rules' own checks gave.
-export type RuleWrite =
-  | { readonly kind: 'written'; readonly rule: WrittenRule }
-  | { readonly kind: 'refused'; readonly message: string };
-
 export interface ProposeMandateDeps {
   readonly maxHours: number;
   readonly readZone: () => string;
-  readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<RuleWrite>;
+  readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
@@ -115,14 +110,7 @@ export function buildProposeMandate(
       for (const rule of input.rules) {
         const body: RuleBody = { ...rule, name: input.title, expiresAtMs: end.expiresAtMs };
 
-        const write = await deps.writeRule(tx, body);
-
-        // The refusal rolls back the rules already written, so a yes writes all of them or none.
-        if (write.kind === 'refused') {
-          return refuse({ code: 'rule_refused', message: write.message });
-        }
-
-        const written = write.rule;
+        const written = await deps.writeRule(tx, body);
 
         await tx.append({
           kind: MANDATE_RULE_WRITTEN_KIND,
