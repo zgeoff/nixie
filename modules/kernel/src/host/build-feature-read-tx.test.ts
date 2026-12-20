@@ -200,6 +200,10 @@ async function setupTest() {
 
       throw new Error('the action recorded no kernel event');
     },
+    pause: () => testHost.capability().act('kernel.pause', {}),
+    holdBed: (bedID: string, reason: string) =>
+      testHost.write(garden, (tx) => tx.hold({ type: 'garden.bed', id: bedID }, reason)),
+    readHolds: () => testHost.read(garden, (tx) => tx.readHolds()),
     readAttachment: (eventID: string, attachmentID: string) =>
       testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
     readAttachmentText: (eventID: string, attachmentID: string) =>
@@ -212,6 +216,41 @@ async function setupTest() {
       }),
   };
 }
+
+test('#readHolds gives no hold on a store nothing holds', async () => {
+  const ctx = await setupTest();
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([]);
+});
+
+test("#readHolds gives each hold on the store with its reason, a pause and a feature's own", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  const pausedAtMs = ctx.clock.now();
+
+  await ctx.pause();
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdBed(bed.id, 'frost');
+
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([
+    {
+      subject: { type: 'kernel.everything', id: 'everything' },
+      reason: { kind: 'paused' },
+      sinceMs: pausedAtMs,
+    },
+    {
+      subject: bed,
+      reason: { kind: 'feature', reason: 'garden.frost' },
+      sinceMs: pausedAtMs + 1000,
+    },
+  ]);
+});
 
 test('#readPayload opens a present payload, and reports an erased one', async () => {
   const ctx = await setupTest();

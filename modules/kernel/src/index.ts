@@ -34,6 +34,7 @@ export { SendRefusedError } from './authoring/send-refused-error.ts';
 
 export type {
   ActionID,
+  ActionOrigin,
   ActionResult,
   Actor,
   ActorRole,
@@ -115,5 +116,6 @@ export type {
   SubjectRef,
 } from './core-tier/types.ts';
 
+export type { HoldReason, StoreHold } from './holds/types.ts';
 export type { ActionState } from './schema/kernel-tables.ts';
 export type { OwnAction } from './act/types.ts';

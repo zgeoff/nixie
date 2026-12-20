@@ -118,6 +118,30 @@ test('it starts a restored store held, and asks about a letter that may have gon
   });
 });
 
+test('#readHolds gives a feature the restored hold in a store started from a copy', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+
+  await ctx.copy(original, 'copy', 10_000);
+  await original.stop();
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.start('restored.db', 86_400_000);
+  const holds = await restored.readFeatureHolds();
+
+  expect(holds).toStrictEqual(['restored']);
+});
+
+test('#readHolds gives a feature no hold in a fresh store', async () => {
+  const ctx = setupTest();
+
+  const fresh = await ctx.start('nixie.db', 1000);
+  const holds = await fresh.readFeatureHolds();
+
+  expect(holds).toStrictEqual([]);
+});
+
 test('it asks about a letter that was on its way when the copy was taken', async () => {
   const ctx = setupTest();
   const reply = Promise.withResolvers<string>();

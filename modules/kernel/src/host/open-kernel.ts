@@ -7,6 +7,7 @@ import { readActions } from '../act/read-actions.ts';
 import type { ActionsEnv } from '../act/types.ts';
 import { writeStopCause } from '../act/write-stop-cause.ts';
 import type { EventLog, KeyRing, Store, WriteTransaction } from '../core-tier/types.ts';
+import { readStoreHolds } from '../holds/read-store-holds.ts';
 import { writeHold } from '../holds/write-hold.ts';
 import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
 import type {
@@ -168,6 +169,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
 
       await writeHold(context, enterWrite(tx, request.actorID, request.atMs), request.change);
     },
+    readHolds: (tx) =>
+      readStoreHolds(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() })),
     readOpenQuestions: (tx, cause) =>
       parts().questions.readOpen(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: opening.clock.now() }),

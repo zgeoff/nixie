@@ -37,6 +37,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       return scope.readOpenQuestions(tx, cause);
     },
     readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
+    readHolds: () => scope.readHolds(tx),
     wired: scope.wireRead(tx),
   };
 }

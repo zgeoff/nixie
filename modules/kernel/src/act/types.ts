@@ -1,5 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
 import type { WiredRegistry } from '../host/create-wired-registry.ts';
 import type {
@@ -79,6 +80,7 @@ export interface ActionsEnv {
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
+  readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;
 }
 
 interface HoldRequest {
