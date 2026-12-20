@@ -44,6 +44,9 @@ function setupTest() {
         [
           { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
           { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+
+          // for the turn the task's report wakes, on its own or with the post
+          { text: 'Thanks.', when: (request) => !request.system.includes('Compare kettles') },
         ],
         options,
       );
@@ -63,22 +66,22 @@ test("it offers the conversation's model and a task's model their tools in the t
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
+  const toolNames = await waitFor(() => {
+    const named = {
+      conversation: testHost.scripted.requests
+        .find((request) => !request.system.includes('Compare kettles'))
+        ?.tools.map((tool) => tool.name),
+      task: testHost.scripted.requests
+        .find((request) => request.system.includes('Compare kettles'))
+        ?.tools.map((tool) => tool.name),
+    };
+
+    expect(named).toStrictEqual({ conversation: expect.any(Array), task: expect.any(Array) });
+
+    return named;
   });
 
-  const conversation = testHost.scripted.requests.find(
-    (request) => !request.system.includes('Compare kettles'),
-  );
-
-  const task = testHost.scripted.requests.find((request) =>
-    request.system.includes('Compare kettles'),
-  );
-
-  expect({
-    conversation: conversation?.tools.map((tool) => tool.name),
-    task: task?.tools.map((tool) => tool.name),
-  }).toStrictEqual({
+  expect(toolNames).toStrictEqual({
     conversation: [
       'notebook_write',
       'notebook_edit',
@@ -164,22 +167,22 @@ test("it offers the conversation's model and a task's model their tools in the t
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
+  const toolNames = await waitFor(() => {
+    const named = {
+      conversation: testHost.scripted.requests
+        .find((request) => !request.system.includes('Compare kettles'))
+        ?.tools.map((tool) => tool.name),
+      task: testHost.scripted.requests
+        .find((request) => request.system.includes('Compare kettles'))
+        ?.tools.map((tool) => tool.name),
+    };
+
+    expect(named).toStrictEqual({ conversation: expect.any(Array), task: expect.any(Array) });
+
+    return named;
   });
 
-  const conversation = testHost.scripted.requests.find(
-    (request) => !request.system.includes('Compare kettles'),
-  );
-
-  const task = testHost.scripted.requests.find((request) =>
-    request.system.includes('Compare kettles'),
-  );
-
-  expect({
-    conversation: conversation?.tools.map((tool) => tool.name),
-    task: task?.tools.map((tool) => tool.name),
-  }).toStrictEqual({
+  expect(toolNames).toStrictEqual({
     conversation: [
       'notebook_write',
       'notebook_edit',
