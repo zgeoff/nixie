@@ -627,3 +627,34 @@ test('it fails the start and stops each service when a service is never ready', 
     stopped: ['notes'],
   });
 });
+
+test('it fails the start and stops each started service when a later service throws in its start', async () => {
+  const stopped: string[] = [];
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: () => ({
+      stop: () => {
+        stopped.push('notes');
+
+        return Promise.resolve([]);
+      },
+    }),
+  });
+
+  const stamps = buildTestService({
+    key: 'stamps',
+    start: () => {
+      throw new Error('the stamp album is missing');
+    },
+  });
+
+  const starting = startTestHost({ features: [], services: [notes.service, stamps.service] });
+
+  const settled = await Promise.allSettled([starting]);
+
+  expect({ settled, stopped }).toStrictEqual({
+    settled: [{ status: 'rejected', reason: new Error('the stamp album is missing') }],
+    stopped: ['notes'],
+  });
+});

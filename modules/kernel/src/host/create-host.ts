@@ -23,6 +23,7 @@ import type { Scrubber } from './scrub/create-scrubber.ts';
 import { runScrub } from './scrub/run-scrub.ts';
 import { startWorkerLoops } from './start-worker-loops.ts';
 import type { WorkerFailure, WorkerFence } from './start-worker-loops.ts';
+import { stopServices } from './stop-services.ts';
 import { typeCapability } from './type-capability.ts';
 import type { StopReport } from './types.ts';
 import type { StoreGate } from './workers/create-store-gate.ts';
@@ -271,7 +272,6 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   };
 }
 
-// Each service's own stop, which keeps to the timeout itself. A throw lands in the report.
 interface StoppedSends {
   readonly settled: boolean;
   readonly errors: readonly string[];
@@ -311,25 +311,6 @@ async function stopSendsWithin(
 }
 
 // Waits until no abandoned work holds the store, then scrubs and closes it.
-async function stopServices(
-  services: readonly NamedService[],
-  timeoutMs: number,
-): Promise<string[]> {
-  const reports = await Promise.all(
-    services.map(async (service) => {
-      try {
-        const failed = await service.running.stop?.(timeoutMs);
-
-        return failed ?? [];
-      } catch (error) {
-        return [`service ${service.name}: ${describeError(error)}`];
-      }
-    }),
-  );
-
-  return reports.flat();
-}
-
 async function closeStore(store: Store, fence: WorkerFence): Promise<string[]> {
   await fence.waitUntilFree();
 

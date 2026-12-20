@@ -40,6 +40,7 @@ import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
+import { stopServices } from './stop-services.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
@@ -156,8 +157,8 @@ async function openStoreClosingOnThrow(
   }
 }
 
-// What undoes the start so far: closing the store, then also releasing the kits, then stopping the
-// host once it exists.
+// What undoes the start so far: closing the store, then also releasing the kits, then also stopping
+// each service started, then stopping the host once it exists.
 interface StartCleanup {
   stop: () => Promise<unknown>;
 }
@@ -274,11 +275,23 @@ async function runStart<
     },
   });
 
+  const running: NamedService[] = [];
+  const stopTimeoutMs = options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
+  const releaseAndClose = cleanup.stop;
+
+  // A throw from a later start, or before the host exists, still stops each service already started.
+  cleanup.stop = async () => {
+    await stopServices(running, stopTimeoutMs);
+    await releaseAndClose();
+  };
+
   // Each service starts once, after every use is bound and before any worker runs.
-  const running: NamedService[] = start.services.map((service) => ({
-    name: service.key,
-    running: service.start(start.uses.get(service.key) ?? [], buildContext(service.key)),
-  }));
+  for (const service of start.services) {
+    running.push({
+      name: service.key,
+      running: service.start(start.uses.get(service.key) ?? [], buildContext(service.key)),
+    });
+  }
 
   const created = createHost<OperationsOf<Features, Services>>({
     plan,
@@ -287,7 +300,7 @@ async function runStart<
     services: running,
     controller,
     onWorkerFailure: options.onWorkerFailure ?? (() => {}),
-    stopTimeoutMs: options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
+    stopTimeoutMs,
     workers: conversion ? 'manual' : options.workers,
     scrubber,
     actors: refusal.installation.actors,
