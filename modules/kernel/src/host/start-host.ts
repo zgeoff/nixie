@@ -315,7 +315,7 @@ async function runStart<
 
   // Before the plan has the host and before any sweep settles a result, so nothing acts or is kept
   // before a service can do its part, such as cut the secrets it loads.
-  await Promise.all(running.map((service) => service.running.ready));
+  await Promise.all(running.map((service) => service.running.ready ?? Promise.resolve()));
 
   plan.bind(created.host);
 

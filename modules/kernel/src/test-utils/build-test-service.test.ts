@@ -230,7 +230,7 @@ test('it refuses wired to a service whose picker hands it out', async () => {
   });
 
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), (tx) =>
-    Promise.resolve(String(tx.wired)),
+    Promise.resolve(JSON.stringify(tx.wired)),
   );
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });

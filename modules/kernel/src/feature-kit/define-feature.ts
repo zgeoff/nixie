@@ -30,7 +30,7 @@ export function defineFeature<Tables extends object>() {
   return <
     const Name extends string,
     const Subjects extends SubjectDecls,
-    Uses extends NamedUses<FeatureScope<Name, Tables, Subjects>> = Record<never, never>,
+    Uses extends NamedUses<FeatureScope<Name, Tables, Subjects>> = Record<string, never>,
   >(
     definition: FeatureDefinition<Name, Subjects, Uses>,
   ): FeatureKit<FeatureScope<Name, Tables, Subjects>, Uses> =>
