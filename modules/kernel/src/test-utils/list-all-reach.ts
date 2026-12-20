@@ -8,12 +8,13 @@ import type { CapabilityPlan } from './types.ts';
 // brings.
 export function listAllReach<Ops extends OperationMap>(
   plan: CapabilityPlan,
-  exclude: readonly string[],
+  exclude: readonly (keyof Ops & string)[],
 ): readonly ((keyof Ops & string) | BroughtReach)[] {
   const installed = new Set(listFixedOperations(plan.features, plan.services));
+  const excluded = new Set<string>(exclude);
 
   const isGranted = (name: string): name is keyof Ops & string =>
-    installed.has(name) && !exclude.includes(name);
+    installed.has(name) && !excluded.has(name);
 
   const bringers = plan.features.flatMap((feature) =>
     feature.features === null ? [] : [toBroughtReach(feature.name)],
