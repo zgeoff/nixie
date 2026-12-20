@@ -114,10 +114,12 @@ test('it refuses at start a kind with public network on an impd without public e
   expect(ctx.startHostWith('public')).rejects.toThrow(/needs the network access public/u);
 });
 
-test('it refuses to start on an impd that cannot leave an imp out of its backups', async () => {
+test('it refuses to start on an impd without the backup opt-out, naming the feature impd must offer', async () => {
   const ctx = await setupTest({ publicEgress: true, backupOptOut: false });
 
-  expect(ctx.startRuntime()).rejects.toThrow('impd cannot leave an imp out of its backups');
+  expect(ctx.startRuntime()).rejects.toThrow(
+    'impd does not offer features.backupOptOut, so it cannot leave a sandbox out of its backups and nixie holds no sandbox. Run nixie on an impd that offers features.backupOptOut.',
+  );
 });
 
 test('it refuses an answer from the host for a sandbox with public network, before impd makes it', async () => {
