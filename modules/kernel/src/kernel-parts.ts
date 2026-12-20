@@ -219,7 +219,7 @@ export interface KernelOpsKit {
 }
 
 // A service's check of every input, under the service's key, so a failure names the service.
-export interface InputCheck {
+interface InputCheck {
   readonly service: string;
   readonly check: NonNullable<Service['checkInput']>;
 }

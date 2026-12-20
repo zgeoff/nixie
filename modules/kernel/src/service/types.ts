@@ -32,7 +32,7 @@ export interface UseBinding<S extends Scope = AnyScope> {
 
 // What a service takes of each using feature's own transactions, named by picking it. The kernel
 // refuses the rest as it runs, and wired is never there to pick, because it opens any port.
-export interface PickedAccess {
+interface PickedAccess {
   readonly read?: (tx: Omit<ReadTx<AnyScope>, 'wired'>) => object;
   readonly write?: (tx: Omit<WriteTx<AnyScope>, 'wired'>) => object;
 }
@@ -94,7 +94,7 @@ export interface ServiceContext {
 }
 
 // An action's input as it stands before the operation's own check.
-export interface InputToCheck {
+interface InputToCheck {
   readonly schema: z.ZodType;
   readonly value: unknown;
   readonly tx: { readonly wired: WiredRead; readonly action: ActionOrigin };
