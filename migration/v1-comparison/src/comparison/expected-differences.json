@@ -1,5 +1,5 @@
 {
-  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e", "2f", "2g"],
+  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "3a"],
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
