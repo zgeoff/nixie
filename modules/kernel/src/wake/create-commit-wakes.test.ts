@@ -9,7 +9,11 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, cutting: { shortIDPrefix: 'cut' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed' },
+      cutting: { shortIDPrefix: 'cut' },
+      graft: { shortIDPrefix: 'grf' },
+    },
     migrations: [],
   });
 
@@ -90,10 +94,19 @@ function setupTest() {
 
           await tx.append({ kind: 'garden.weeded', subject: bed });
 
+          const cutting = tx.newSubject('garden.cutting');
+
           await tx.append({
             kind: 'garden.weeded',
-            subject: tx.newSubject('garden.cutting'),
+            subject: cutting,
             references: [{ role: 'copies', target: bed }],
+          });
+
+          // A copy of the copy, which a forget of the bed erases only by its event ID.
+          await tx.append({
+            kind: 'garden.weeded',
+            subject: tx.newSubject('garden.graft'),
+            references: [{ role: 'copies', target: cutting }],
           });
 
           return bed;
@@ -198,25 +211,31 @@ test.each([
   expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
 });
 
-test("it runs a worker that wakes on a copy's subject type again when a forget erases the copy with its source", async () => {
-  const ctx = setupTest();
+test.each([
+  { subjectType: 'garden.cutting', copy: 'a copy of the bed' },
+  { subjectType: 'garden.graft', copy: 'a copy of that copy' },
+])(
+  "it runs a worker that wakes on $copy's subject type again when a forget of the bed erases it",
+  async (row) => {
+    const ctx = setupTest();
 
-  const started = await ctx.start({
-    name: 'grafter',
-    everyMs: 60_000,
-    wakesOn: { subjectTypes: ['garden.cutting'] },
-    work: () => Promise.resolve(),
-  });
+    const started = await ctx.start({
+      name: 'grafter',
+      everyMs: 60_000,
+      wakesOn: { subjectTypes: [row.subjectType] },
+      work: () => Promise.resolve(),
+    });
 
-  const bed = await started.weedWithCutting();
+    const bed = await started.weedWithCutting();
 
-  await started.advance(10);
-  await started.forget(bed.id);
+    await started.advance(10);
+    await started.forget(bed.id);
 
-  await waitForQuiet();
+    await waitForQuiet();
 
-  expect(ctx.readRounds('grafter')).toStrictEqual([0, 0, 10]);
-});
+    expect(ctx.readRounds('grafter')).toStrictEqual([0, 0, 10]);
+  },
+);
 
 test('it runs a worker that waits on a hold for everything again after any commit', async () => {
   const ctx = setupTest();
