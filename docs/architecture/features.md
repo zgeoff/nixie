@@ -3,11 +3,12 @@
 Every action in nixie runs an operation that a feature or the kernel declares. The model's tools,
 the web client and the host's own commands each reach an operation through a capability, and the
 kernel runs every call on one path: it parses the input, asks the policy, asks the user when the
-policy says to, then prepares, applies and sends. A feature holds the facts of its own domain: its
-input and output, its impact, the sentence that describes one action, and the guidance the model
-reads. A distribution chooses which features run, wires each port a feature declares, and decides
-every consent question. A new feature brings its operations, and each one needs a row in the
-distribution's capabilities table, which names who may call it, as step 4 of
+policy says to, then prepares, applies and sends.
+
+Put the facts of a domain in its feature: its input and output, its impact, the sentence that
+describes one action, and the guidance the model reads. In the distribution, choose which features
+run, wire each port a feature declares, and settle every consent question. Give each operation of a
+new feature a row in the distribution's capabilities table that names who may call it, as step 4 of
 [A feature from start to end](#a-feature-from-start-to-end) says. The web client then picks up each
 operation whose row names `you`, and the model each one whose row names `conversation` or `tasks`,
 with no change of their own.
@@ -76,8 +77,7 @@ field is optional.
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
   on. A forget of the subject also erases the results drawn from it.
-- Expect a forget to leave in place a result that the operation read only from the feature's own
-  tables.
+- Expect a forget to leave in place a result drawn only from the feature's own tables.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
@@ -215,10 +215,10 @@ To install the feature:
 4. Add a row for each operation to the capabilities table in
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
    refuses a table that misses an installed operation. To let the assistant call the operation, add
-   `conversation` to its row, and add `tasks` to let a task be given it as a tool. Put the row where
-   the tool goes in the model's tool list, because the rows' order is the tools' order. Prove it
-   with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check
-   that the scripted model's first request lists the tool.
+   `conversation` to its row, and add `tasks` to let a task use it as a tool. Put the row where the
+   tool goes in the model's tool list, because the rows' order is the tools' order. Prove the model
+   gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
+   message, and check that the scripted model's first request lists the tool.
 
 The feature writes no tool. The distribution generates the assistant's regular tools from the
 operations in its reach. From `water.log` it makes a tool named `water_log`, with the operation's
