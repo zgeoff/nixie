@@ -66,9 +66,12 @@ if (mode === 'remove') {
 
 if (mode === 'finish') {
   const before = await started.list();
+  const sealedBefore = await started.countSealedValues();
 
   const kept = before.kept[0]?.ref;
   const read = kept !== undefined && readText === 'read' ? await started.read(kept) : null;
+
+  const afterRead = await started.list();
 
   if (kept !== undefined) {
     await started.disconnect(kept);
@@ -80,7 +83,7 @@ if (mode === 'finish') {
 
   await started.host.stop();
 
-  console.log(JSON.stringify({ before, read, after, removed, sealed }));
+  console.log(JSON.stringify({ before, sealedBefore, read, afterRead, after, removed, sealed }));
 }
 
 if (mode === 'stream') {

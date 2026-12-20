@@ -1,14 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTestCertificate, openTestNetwork } from '@heynixie/network/test-utils';
+import { openTestNetwork } from '@heynixie/network/test-utils';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startSecretsHost } from './start-secrets-host.ts';
 
-async function setupTest() {
+function setupTest() {
   const keptSchema = z.looseObject({ isEnded: z.boolean() });
   const removalSchema = z.object({ ref: z.string(), outcome: z.string() });
+  const outcomeSchema = z.looseObject({ kind: z.string() });
 
   const listSchema = z.object({
     kept: z.array(keptSchema),
@@ -17,9 +19,11 @@ async function setupTest() {
 
   const finishedSchema = z.object({
     before: listSchema,
-    read: z.looseObject({ kind: z.string() }).nullable(),
+    read: z.looseObject({ kind: z.string(), outcome: outcomeSchema.optional() }).nullable(),
+    afterRead: listSchema,
     after: listSchema,
     removed: z.array(removalSchema),
+    sealedBefore: z.number(),
     sealed: z.number(),
   });
 
@@ -35,9 +39,33 @@ async function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const certificate = await createTestCertificate(['accounts.test', 'mail.test']);
+  // A self-signed certificate for both names, made fresh for each test, which the network trusts.
+  const keyPath = join(folder, 'key.pem');
 
-  writeFileSync(caPath, certificate.cert);
+  const made = Bun.spawnSync([
+    'openssl',
+    'req',
+    '-x509',
+    '-newkey',
+    'ec',
+    '-pkeyopt',
+    'ec_paramgen_curve:prime256v1',
+    '-nodes',
+    '-days',
+    '1',
+    '-subj',
+    '/CN=accounts.test',
+    '-addext',
+    'subjectAltName=DNS:accounts.test,DNS:mail.test',
+    '-keyout',
+    keyPath,
+    '-out',
+    caPath,
+  ]);
+
+  invariant(made.exitCode === 0, `openssl failed: ${made.stderr.toString()}`);
+
+  const certificate = { cert: readFileSync(caPath, 'utf8'), key: readFileSync(keyPath, 'utf8') };
 
   // the refresh tokens the provider still takes; each renewal replaces the one it was given
   const valid = new Set(['refresh-token-sorrel-1']);
@@ -184,18 +212,21 @@ async function setupTest() {
     return { exitCode, output, settled: finishedSchema.parse(json) };
   };
 
-  // What a test checks of a finished start: whether the account was ended before it, what the read
-  // came to, each removal's outcome, the values the log still holds sealed, what reached the site,
-  // and each value found in the clear in the store or in either process's output.
+  // What a test checks of a finished start: whether the account was ended before and after the
+  // read, what the read and its send came to, each removal's outcome, the values sealed before and
+  // after, what reached the site, and each value in the clear in the store or either output.
   const readFinished = (
     finished: Awaited<ReturnType<typeof finish>>,
     killed: Awaited<ReturnType<typeof readOutput>>,
   ) => ({
     exitCode: finished.exitCode,
-    wasEnded: finished.settled.before.kept.map((kept) => kept.isEnded),
-    read: finished.settled.read?.kind ?? null,
+    wasEnded: [
+      ...finished.settled.before.kept.map((kept) => kept.isEnded),
+      ...finished.settled.afterRead.kept.map((kept) => kept.isEnded),
+    ],
+    read: [finished.settled.read?.kind ?? null, finished.settled.read?.outcome?.kind ?? null],
     outcomes: finished.settled.removed.map((removed) => removed.outcome),
-    sealed: finished.settled.sealed,
+    sealed: [finished.settled.sealedBefore, finished.settled.sealed],
     told: arrived,
     leaks: leaks(
       [
@@ -276,8 +307,10 @@ async function setupTest() {
   };
 }
 
+// v1's recover-credential-refresh asked for consent again here. v2 keeps the sign-in, because the
+// provider may not have replaced the token, and says the removal's outcome is unknown.
 test('it keeps a sign-in killed mid-renewal unsure, so its removal says unknown and it is not ended', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   ctx.holdNext('/token');
 
@@ -286,10 +319,10 @@ test('it keeps a sign-in killed mid-renewal unsure, so its removal says unknown 
 
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
-    wasEnded: [false],
-    read: null,
+    wasEnded: [false, false],
+    read: [null, null],
     outcomes: ['unknown'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/token', token: 'refresh-token-sorrel-1' },
       { path: '/revoke', token: 'refresh-token-sorrel-1' },
@@ -298,17 +331,20 @@ test('it keeps a sign-in killed mid-renewal unsure, so its removal says unknown 
   });
 });
 
+// v1's recover-credential-refresh: the old token stays whole, and the provider's no to it ends the
+// sign-in. That no proves nothing about the token the provider holds, so the removal says unknown.
 test('it keeps the old token when the provider rotated it and nixie died before keeping the new one', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const killed = await ctx.renewThenKill('/holds/after-token', 'after-token');
   const finished = await ctx.finish('read');
 
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
-    wasEnded: [false],
-    read: 'sent',
+    wasEnded: [false, true],
+    read: ['sent', 'failed'],
     outcomes: ['unknown'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/token', token: 'refresh-token-sorrel-1' },
       { path: '/holds/after-token', token: null },
@@ -319,8 +355,9 @@ test('it keeps the old token when the provider rotated it and nixie died before 
   });
 });
 
+// v1's recover-credential-refresh: the saved token and its record stay together after the save.
 test('it renews once with the token it kept before nixie died, and revokes the newest', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   ctx.holdNext('/inbox');
 
@@ -329,10 +366,10 @@ test('it renews once with the token it kept before nixie died, and revokes the n
 
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
-    wasEnded: [false],
-    read: 'done',
+    wasEnded: [false, false],
+    read: ['done', null],
     outcomes: ['confirmed'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/token', token: 'refresh-token-sorrel-1' },
       { path: '/inbox', token: 'access-refresh-token-sorrel-2' },
@@ -344,17 +381,20 @@ test('it renews once with the token it kept before nixie died, and revokes the n
   });
 });
 
+// v1's recover-connection-forget recorded unknown and sent nothing here. v2 tells the provider on
+// the next start, because the value stays sealed until the removal is written.
 test('it tells the provider once after nixie died between the remove and the revoke', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const killed = await ctx.removeThenKill('/holds/before-revoke', 'before-revoke');
   const finished = await ctx.finish('');
 
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
     wasEnded: [],
-    read: null,
+    read: [null, null],
     outcomes: ['confirmed'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/holds/before-revoke', token: null },
       { path: '/revoke', token: 'refresh-token-sorrel-1' },
@@ -363,8 +403,10 @@ test('it tells the provider once after nixie died between the remove and the rev
   });
 });
 
+// v1's recover-connection-forget never sent a second revocation. The v2 design accepts telling a
+// provider twice after a crash, because a second revoke of the same token changes nothing.
 test('it tells the provider again after nixie died while the revoke went unanswered', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   ctx.holdNext('/revoke');
 
@@ -374,9 +416,9 @@ test('it tells the provider again after nixie died while the revoke went unanswe
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
     wasEnded: [],
-    read: null,
+    read: [null, null],
     outcomes: ['confirmed'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/revoke', token: 'refresh-token-sorrel-1' },
       { path: '/revoke', token: 'refresh-token-sorrel-1' },
@@ -385,17 +427,20 @@ test('it tells the provider again after nixie died while the revoke went unanswe
   });
 });
 
+// v1's recover-connection-forget: the forget finishes on the next start. v2 tells the provider
+// again first, which the design accepts, and still writes one removal.
 test('it tells the provider again and writes one removal after nixie died before writing the answer', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const killed = await ctx.removeThenKill('/holds/after-revoke', 'after-revoke');
   const finished = await ctx.finish('');
 
   expect(ctx.readFinished(finished, killed)).toStrictEqual({
     exitCode: 0,
     wasEnded: [],
-    read: null,
+    read: [null, null],
     outcomes: ['confirmed'],
-    sealed: 0,
+    sealed: [1, 0],
     told: [
       { path: '/revoke', token: 'refresh-token-sorrel-1' },
       { path: '/holds/after-revoke', token: null },
@@ -406,7 +451,8 @@ test('it tells the provider again and writes one removal after nixie died before
 });
 
 test('it cuts a feed in flight when the remove commits', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const streamed = await ctx.stream();
 
   expect(streamed).toStrictEqual({
@@ -417,7 +463,8 @@ test('it cuts a feed in flight when the remove commits', async () => {
 });
 
 test('it starts on 500 secrets and scrubs every one of them from a large result', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const first = await ctx.startHere();
 
   const values = Array.from(
