@@ -626,7 +626,7 @@ test('it stops each service as the host stops', async () => {
   expect(stopped).toStrictEqual(['notes']);
 });
 
-test('it fails the start and stops each service when a service is never ready', async () => {
+test('it fails the start and stops each service when the ready of a service fails', async () => {
   const stopped: string[] = [];
 
   const notes = buildTestService({
