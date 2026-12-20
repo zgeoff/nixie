@@ -33,7 +33,8 @@ interface Compiled {
 const compiled = new WeakMap<readonly ValueForm[], Compiled>();
 
 export function resolvePatternSet(forms: readonly ValueForm[]): PatternSet {
-  const known = compiled.get(forms) ?? { formCount: 0, buckets: new Map(), groups: [] };
+  const fresh: Compiled = { formCount: 0, buckets: new Map<string, Bucket>(), groups: [] };
+  const known = compiled.get(forms) ?? fresh;
 
   if (known.formCount === forms.length) {
     return known;
