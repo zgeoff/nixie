@@ -212,9 +212,13 @@ export function createRules(options: RulesOptions = {}) {
   const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
     const written = await items.write(tx, body);
 
+    if (written.kind === 'refused') {
+      return { kind: 'refused' as const, message: written.message };
+    }
+
     invariant(written.kind === 'applied', `a new rule was ${written.kind}, not written`);
 
-    return written.item;
+    return { kind: 'written' as const, rule: written.item };
   };
 
   const operations = {

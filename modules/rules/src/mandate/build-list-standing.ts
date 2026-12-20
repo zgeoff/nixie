@@ -36,7 +36,7 @@ export function buildListStanding(
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
   return {
     description:
-      'Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule_propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.',
+      'Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule.propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.',
     toolName: 'rule_list',
     input: z.strictObject({}),
     output: listStandingOutputSchema,
@@ -55,8 +55,11 @@ export function buildListStanding(
 
       const inForce = new Map(active.map((rule) => [rule.item.id, rule.version]));
 
-      const mandates = proposals
-        .filter((action) => action.actorID === caller)
+      const own = proposals.filter((action) => action.actorID === caller);
+
+      const ownIDs = new Set<string>(own.map((action) => action.id));
+
+      const mandates = own
         .flatMap((action) => {
           const rows = written.filter((row) => row.action_id === action.id);
 
@@ -69,7 +72,10 @@ export function buildListStanding(
         })
         .slice(0, MANDATE_LIST_LIMIT);
 
-      const mandateVersions = new Map(written.map((row) => [row.item_id, row.version]));
+      // Another caller's mandate rule that applies to this caller lists as a standing rule.
+      const mandateVersions = new Map(
+        written.filter((row) => ownIDs.has(row.action_id)).map((row) => [row.item_id, row.version]),
+      );
 
       const rules = active.flatMap((rule) => {
         const body = rule.body;
@@ -135,6 +141,7 @@ function collectMandate(
   return [
     {
       mandate: action.shortID,
+      proposal: action.questionShortID,
       title: input?.title ?? null,
       state,
       expiresAtMs,

@@ -45,7 +45,7 @@ export function pickMandateEnd(clock: MandateClock): MandateEnd {
   return { kind: 'ends', expiresAtMs };
 }
 
-export function buildPastRefusal(nowMs: number, zone: string): MandateRefusal {
+function buildPastRefusal(nowMs: number, zone: string): MandateRefusal {
   const now = formatZonedISO(nowMs, zone);
 
   return {

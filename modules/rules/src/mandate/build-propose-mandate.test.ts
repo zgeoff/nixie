@@ -234,6 +234,53 @@ test('it refuses a mandate with a rule that is not an allow rule', async () => {
   expect(proposed.kind).toBe('invalid');
 });
 
+test('it refuses a title of only spaces as invalid, and asks nobody', async () => {
+  const ctx = await setupTest();
+
+  const proposed = await ctx.propose({
+    title: '   ',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+  });
+
+  const open = await ctx.readQuestions();
+
+  expect({ proposed, open }).toStrictEqual({
+    proposed: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['title'],
+          message: 'Give the mandate a title with more than spaces in it.',
+        },
+      ],
+    },
+    open: [],
+  });
+});
+
+test('it closes the card as expired on a yes after the end, before any sweep, and writes no rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.propose({
+    title: 'Notes for an hour',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+    expires: '2031-03-03T01:00:00+00:00',
+  });
+
+  ctx.clock.advance(2 * 60 * 60 * 1000);
+
+  const answered = await ctx.answer('approve');
+  const rules = await ctx.readRules();
+
+  expect({ answered, rules }).toMatchObject({
+    answered: {
+      kind: 'done',
+      value: { kind: 'closed', state: { kind: 'expired', source: 'operation' } },
+    },
+    rules: [],
+  });
+});
+
 test('it refuses an expiry in the past, and asks nobody', async () => {
   const ctx = await setupTest();
 

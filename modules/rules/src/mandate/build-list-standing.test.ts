@@ -147,10 +147,10 @@ test('it lists one mandate in each state, the newest first', async () => {
   ]);
 });
 
-test('it shows a mandate by its ID, title, state, expiry and rules in words', async () => {
+test('it shows a mandate by its ID, the proposal ID its card gave, title, state, expiry and rules in words', async () => {
   const ctx = await setupTest();
 
-  await ctx.proposeWith({
+  const asked = await ctx.proposeWith({
     title: 'Evening notes',
     rules: [
       {
@@ -162,12 +162,15 @@ test('it shows a mandate by its ID, title, state, expiry and rules in words', as
     ],
   });
 
+  invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
+
   const listed = await ctx.listStanding();
 
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: expect.any(String),
+        mandate: expect.stringMatching(/^act_/u),
+        proposal: asked.shortID,
         title: 'Evening notes',
         state: 'pending',
         expiresAtMs: Date.parse('2031-03-03T13:00:00Z'),
@@ -208,6 +211,30 @@ test("it leaves out another caller's mandates", async () => {
   const listed = await ctx.listStanding();
 
   expect(listed.mandates).toStrictEqual([]);
+});
+
+test("it lists a rule of another caller's mandate that applies to the caller as a standing rule", async () => {
+  const ctx = await setupTest();
+
+  await ctx.proposeAsHelper('Helper notes');
+  await ctx.answer('approve');
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.rules).toStrictEqual([
+    {
+      rule: expect.stringMatching(/^rul_/u),
+      name: 'Helper notes',
+      ruling: 'allow',
+      words: expect.stringMatching(/^\*\*Allow\*\* `notebook\.write`, until /u),
+    },
+    {
+      rule: expect.stringMatching(/^rul_/u),
+      name: 'reads',
+      ruling: 'allow',
+      words: '**Allow** `rules.list-standing`.',
+    },
+  ]);
 });
 
 test('it lists the standing allow and ask rules that apply to the caller, and no deny rule or mandate rule', async () => {

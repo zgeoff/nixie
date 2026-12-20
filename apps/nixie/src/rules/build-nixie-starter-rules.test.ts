@@ -490,9 +490,15 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
     rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
   });
 
-  expect({ listed: listed.kind, proposed: proposed.kind }).toStrictEqual({
+  expect({ listed: listed.kind, proposed }).toStrictEqual({
     listed: 'done',
-    proposed: 'asked',
+    proposed: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.stringMatching(/^qst_/u),
+      reason: { text: 'it widens access, so it always asks', credits: [] },
+    },
   });
 });
 

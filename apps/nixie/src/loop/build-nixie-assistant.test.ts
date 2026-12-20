@@ -657,6 +657,35 @@ test('it names the ask rule in the held result of a memory write', async () => {
   );
 });
 
+test('it gives the model the refusal of a mandate that ends in the past, in its words', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [
+        {
+          name: 'rule_propose_mandate',
+          input: {
+            title: 'Notes today',
+            rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+            expires: '2000-01-01T00:00:00Z',
+          },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'The mandate was refused.' },
+  ]);
+
+  await ctx.post('Let yourself write notes today.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toMatch(
+    /The mandate was refused: expires_past\. now: [\d:T+-]+\. Propose again with expires after now, or leave expires out for the next midnight\./u,
+  );
+});
+
 test('it sends the conversation to the profile you choose for it, from the next request on', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted again.' }]);
 

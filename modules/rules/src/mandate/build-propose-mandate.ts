@@ -1,5 +1,5 @@
 import type { Operation, SubjectRef, WriteTx } from '@heynixie/kernel';
-import { done, refuse } from '@heynixie/kernel';
+import { done, invalid, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
@@ -11,7 +11,7 @@ import {
   proposeMandateOutputSchema,
 } from './constants.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
-import { buildPastRefusal, pickMandateEnd } from './pick-mandate-end.ts';
+import { pickMandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
@@ -22,10 +22,15 @@ export interface WrittenRule {
   readonly version: number;
 }
 
+// What a rule write gives: the rule, or the refusal the rules' own checks gave.
+export type RuleWrite =
+  | { readonly kind: 'written'; readonly rule: WrittenRule }
+  | { readonly kind: 'refused'; readonly message: string };
+
 export interface ProposeMandateDeps {
   readonly maxHours: number;
   readonly readZone: () => string;
-  readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
+  readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<RuleWrite>;
 }
 
 type ProposeMandateOutput = z.output<typeof proposeMandateOutputSchema>;
@@ -51,6 +56,10 @@ export function buildProposeMandate(
     output: proposeMandateOutputSchema,
     refusal: mandateRefusalSchema,
     check: (input, tx) => {
+      if (input.title.trim() === '') {
+        return invalid('title', 'Give the mandate a title with more than spaces in it.');
+      }
+
       const faults = collectConditionFaults(input.rules);
 
       if (faults.length > 0) {
@@ -96,13 +105,9 @@ export function buildProposeMandate(
       const zone = deps.readZone();
       const end = readEnd(input, tx.action.askedAtMs);
 
+      // The card closes at the end, so a yes never lands past it.
       if (end.kind === 'refused') {
         return refuse(end.refusal);
-      }
-
-      // The card lapses at the end, so only a yes that races it lands past the end.
-      if (end.expiresAtMs <= tx.nowMs) {
-        return refuse(buildPastRefusal(tx.nowMs, zone));
       }
 
       const rules = [];
@@ -110,7 +115,14 @@ export function buildProposeMandate(
       for (const rule of input.rules) {
         const body: RuleBody = { ...rule, name: input.title, expiresAtMs: end.expiresAtMs };
 
-        const written = await deps.writeRule(tx, body);
+        const write = await deps.writeRule(tx, body);
+
+        // The refusal rolls back the rules already written, so a yes writes all of them or none.
+        if (write.kind === 'refused') {
+          return refuse({ code: 'rule_refused', message: write.message });
+        }
+
+        const written = write.rule;
 
         await tx.append({
           kind: MANDATE_RULE_WRITTEN_KIND,
@@ -136,7 +148,7 @@ export function buildMandateDescription(maxHours: number): string {
     'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
     'full authority over calendar invites today, and returns its ID, its expiry and each ' +
     'rule in words. Use it when {{ owner.name }} wants you to act without asking for a ' +
-    'while. Check rule_list first, because a mandate may already cover the calls. ' +
+    'while. Check rule.list first, because a mandate may already cover the calls. ' +
     '{{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. ' +
     `A mandate lasts at most ${String(maxHours)} hours, and ends at the next midnight when ` +
     'expires is left out. When that midnight is further off than the limit, give expires.'

@@ -3291,13 +3291,14 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule_propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.
+  // Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule.propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.
   // effects: rules.list-standing
   readonly 'rules.list-standing': {
     readonly input: Readonly<Record<string, never>>;
     readonly output: {
       readonly mandates: readonly {
         readonly mandate: string;
+        readonly proposal: string | null;
         readonly title: string | null;
         readonly state: 'pending' | 'active' | 'rejected' | 'lapsed' | 'ended' | 'expired';
         readonly expiresAtMs: number | null;
@@ -3594,7 +3595,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today, and returns its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. A mandate lasts at most 24 hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.
+  // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today, and returns its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule.list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. A mandate lasts at most 24 hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.
   // effects: rules.propose-mandate
   readonly 'rules.propose-mandate': {
     readonly input: {
@@ -3728,7 +3729,7 @@ export interface Operations {
       }[];
     };
     readonly refusal: {
-      readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max';
+      readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'rule_refused';
       readonly message: string;
     };
   };

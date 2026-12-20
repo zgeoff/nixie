@@ -37,7 +37,7 @@ export const mandateInputSchema = z.strictObject({
 });
 
 export const mandateRefusalSchema = z.object({
-  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max']),
+  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max', 'rule_refused']),
   message: z.string(),
 });
 
@@ -68,6 +68,9 @@ export const mandateStateSchema = z.enum([
 
 const listedMandateSchema = z.object({
   mandate: z.string(),
+
+  // the card's short ID, which the proposal gave the caller; null if it never went on a card
+  proposal: z.string().nullable(),
 
   // null once a forget erased what the proposal said
   title: z.string().nullable(),
