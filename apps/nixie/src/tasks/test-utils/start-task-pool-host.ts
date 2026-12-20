@@ -110,6 +110,8 @@ export async function startTaskPoolHost() {
 
   invariant(started.kind === 'done', `the start ended ${started.kind}`);
 
+  const taskID = started.value.taskID;
+
   await entered.promise;
   await waitForQuiet();
 
@@ -134,6 +136,14 @@ export async function startTaskPoolHost() {
         });
       }),
     weed: () => testHost.host.writePorts((wired) => weedPort(wired)),
+    pauseTask: () =>
+      testHost
+        .capability(['kernel.pause'])
+        .act('kernel.pause', { only: { type: 'tasks.task', id: taskID } }),
+    resumeTask: () =>
+      testHost
+        .capability(['kernel.resume'])
+        .act('kernel.resume', { only: { type: 'tasks.task', id: taskID } }),
 
     // Waits until every loop sleeps before and after the move, so each round shows its own time.
     advance: async (durationMs: number) => {

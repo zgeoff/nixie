@@ -56,6 +56,9 @@ function ignoreUpdate(): void {
 // What another writer appends for a thread: a wake, or an interrupt of its turn.
 const WOKEN_BY_KINDS = [LOOP_KINDS.wake, LOOP_KINDS.interrupt];
 
+// A resume or a let-through records its change on a hold subject, and the loop goes on at once.
+const HOLD_SUBJECT_TYPE = 'kernel.hold';
+
 function buildThreadWorker(
   kit: FeatureKit<LoopScope>,
   runtime: LoopRuntime,
@@ -68,7 +71,7 @@ function buildThreadWorker(
     ...pickIntervals(runtime),
 
     // A message reaches the thread as a subject of its receipt type, such as the conversation's.
-    wakesOn: { kinds: WOKEN_BY_KINDS, subjectTypes: [thread.receiptType] },
+    wakesOn: { kinds: WOKEN_BY_KINDS, subjectTypes: [thread.receiptType, HOLD_SUBJECT_TYPE] },
     work: (ctx) => runThreadWork(ctx, runtime, thread),
   });
 }
@@ -89,7 +92,10 @@ function buildPoolWorkers(
       ...pickIntervals(runtime),
 
       // Every loop kind, so a slot that let a thread go wakes the slots that passed it over.
-      wakesOn: { kinds: Object.values(LOOP_KINDS), subjectTypes: pool.wakesOn.subjectTypes },
+      wakesOn: {
+        kinds: Object.values(LOOP_KINDS),
+        subjectTypes: [...pool.wakesOn.subjectTypes, HOLD_SUBJECT_TYPE],
+      },
       work: async (ctx) => {
         const errors: unknown[] = [];
         const dueAtMs: (number | null)[] = [];

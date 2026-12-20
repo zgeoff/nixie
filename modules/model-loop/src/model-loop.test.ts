@@ -124,6 +124,8 @@ async function setupTest(wiring: LoopWiring = {}) {
     readMeter: (threadID = 'chat') => parts.chat.readMeter(threadID),
     runWork: () => host.runWorker('loop.thread-chat'),
     pause: () => host.capability().act('kernel.pause', {}),
+    letThrough: () =>
+      host.capability().act('kernel.resume', { only: { type: LOOP_THREAD_TYPE, id: 'chat' } }),
     recordStatements: () => host.store.recordStatements(),
     runTasks: (slot = 1) => host.runWorker(`loop.pool-tasks-${String(slot)}`),
     interrupt: () => host.capability().actUnchecked('loop.interrupt', { threadID: 'chat' }),
@@ -2882,13 +2884,37 @@ test('it leaves the conversation thread asleep through a commit that touches non
 
   const statements = ctx.recordStatements();
 
-  await ctx.pause();
+  await ctx.appendImported('cursor', { messageID: 'm-none' }, {});
 
   await waitForQuiet();
 
   const messageReads = statements.filter((statement) => statement.sql.includes('chat_messages'));
 
   expect(messageReads).toStrictEqual([]);
+});
+
+test('it runs the conversation thread at once when a pause lets it through', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  ctx.script({ text: 'Hello, Robin.' });
+
+  await ctx.say('Hi.');
+
+  await waitForQuiet();
+
+  await ctx.pause();
+
+  await waitForQuiet();
+
+  const statements = ctx.recordStatements();
+
+  await ctx.letThrough();
+
+  await waitForQuiet();
+
+  const messageReads = statements.filter((statement) => statement.sql.includes('chat_messages'));
+
+  expect(messageReads).not.toBeEmpty();
 });
 
 test('it opens a turn for a wake once its commit lands, with the clock still', async () => {
