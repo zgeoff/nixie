@@ -1817,3 +1817,32 @@ test.each<{
     sources: [],
   });
 });
+
+test('it tests a payment with no known rate as asking, under a draft that allows every payment', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: { body: { name: 'every payment', ruling: 'allow', effects: ['wallet.pay'] } },
+    action: {
+      operation: 'wallet.pay',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: true,
+        undoable: false,
+        widensAccess: false,
+        destinations: [],
+        uses: [{ type: 'wallet.card', id: 'crd1' }],
+        price: null,
+      },
+    },
+  });
+
+  invariant(tested.kind === 'done', `the test ended ${tested.kind}`);
+
+  expect(tested.value.draft).toStrictEqual({
+    kind: 'ask',
+    text: 'nixie has no exchange rate today, so it does not know what it costs',
+    credits: [],
+  });
+});

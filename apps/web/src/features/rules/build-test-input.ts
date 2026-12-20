@@ -10,7 +10,15 @@ export interface TestForm {
 
   // one destination a line, as its kind, a space, then its ID
   readonly destinationsText: string;
+
+  // the price in dollars, "no rate" when nixie has none, or empty when the action costs nothing
+  readonly priceText: string;
+
+  // one thing the action uses a line, as its type, a space, then its short ID
+  readonly usesText: string;
 }
+
+const NO_RATE = 'no rate';
 
 export type BuiltTestInput =
   | { readonly kind: 'ready'; readonly input: TestInput }
@@ -33,12 +41,30 @@ export function buildTestInput(
     return { kind: 'invalid', message: "The action's input must be a JSON object." };
   }
 
-  const destinations = parseDestinations(form.destinationsText);
+  const destinations = parsePairs(form.destinationsText);
 
   if (destinations === null) {
     return {
       kind: 'invalid',
       message: 'Write each destination as its kind, a space, then its ID.',
+    };
+  }
+
+  const uses = parsePairs(form.usesText);
+
+  if (uses === null) {
+    return {
+      kind: 'invalid',
+      message: 'Write each thing the action uses as its type, a space, then its short ID.',
+    };
+  }
+
+  const price = parsePrice(form.priceText);
+
+  if (price.kind === 'invalid') {
+    return {
+      kind: 'invalid',
+      message: `Write the price as a number of dollars, or ${NO_RATE}.`,
     };
   }
 
@@ -54,7 +80,11 @@ export function buildTestInput(
           changesData: form.changesData,
           undoable: form.undoable,
           widensAccess: form.widensAccess,
-          destinations,
+          destinations: destinations.map((pair) => ({ kind: pair.first, id: pair.id })),
+          ...(uses.length === 0
+            ? {}
+            : { uses: uses.map((pair) => ({ type: pair.first, id: pair.id })) }),
+          ...(price.kind === 'free' ? {} : { price: price.price }),
         },
       },
     },
@@ -81,20 +111,47 @@ function parseActionInput(text: string): Readonly<Record<string, unknown>> | nul
   return Object.fromEntries(Object.entries(value));
 }
 
-function parseDestinations(text: string): { readonly kind: string; readonly id: string }[] | null {
+interface Pair {
+  readonly first: string;
+  readonly id: string;
+}
+
+// One pair a line, as a word, a space, then an ID; null when a line has no ID.
+function parsePairs(text: string): readonly Pair[] | null {
   const lines = text
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '');
 
-  const destinations = lines.map((line) => {
-    const [kind, ...rest] = line.split(/\s+/u);
+  const pairs = lines.map((line) => {
+    const [first, ...rest] = line.split(/\s+/u);
     const id = rest.join(' ');
 
-    return kind === undefined || id === '' ? null : { kind, id };
+    return first === undefined || id === '' ? null : { first, id };
   });
 
-  const kept = destinations.filter((destination) => destination !== null);
+  const kept = pairs.filter((pair) => pair !== null);
 
-  return kept.length === destinations.length ? kept : null;
+  return kept.length === pairs.length ? kept : null;
+}
+
+type ParsedPrice =
+  | { readonly kind: 'free' }
+  | { readonly kind: 'priced'; readonly price: number | null }
+  | { readonly kind: 'invalid' };
+
+function parsePrice(text: string): ParsedPrice {
+  const trimmed = text.trim();
+
+  if (trimmed === '') {
+    return { kind: 'free' };
+  }
+
+  if (trimmed.toLowerCase() === NO_RATE) {
+    return { kind: 'priced', price: null };
+  }
+
+  const price = Number(trimmed);
+
+  return Number.isFinite(price) && price >= 0 ? { kind: 'priced', price } : { kind: 'invalid' };
 }
