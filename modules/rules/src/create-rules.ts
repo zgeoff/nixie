@@ -1,4 +1,4 @@
-import type { AnyFeature, InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { InvalidInput, ReadTx, WriteTx } from '@heynixie/kernel';
 import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
@@ -16,7 +16,6 @@ import { collectRulesSince } from './policy/collect-rules-since.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
-import type { ReadShortID } from './policy/read-uses.ts';
 import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { ListKeeper, RulesPolicyConfig } from './policy/types.ts';
 import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
@@ -42,13 +41,6 @@ import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { RuledAction, StoredRule } from './types.ts';
 
-// The part of a started host the rules read: every operation there is now, with its effects, and
-// the short ID of each thing an action uses, which a rule names it by.
-export interface InstalledEffects {
-  readonly effects: () => ReadonlyMap<string, readonly string[]>;
-  readonly shortIDs: { readonly readShortID: ReadShortID };
-}
-
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 
 const READ_IMPACT = {
@@ -63,7 +55,7 @@ const READ_IMPACT = {
 const OWN_ACTION_ISSUE =
   "the rules never decide your own actions, so these rulings don't apply to this one; only a change that widens access may need your tap";
 
-export function rules() {
+export function createRules() {
   const items = versioned<RulesTables>()({
     owner: 'rules',
     type: 'rule',
@@ -77,38 +69,31 @@ export function rules() {
     migrations: [...items.migrations, buildLapsesMigration()],
   });
 
-  // Read each time, because a feature can bring operations while nixie runs.
-  let readInstalled: (() => ReadonlyMap<string, readonly string[]>) | null = null;
+  // The policy's config, which says which operations there are, the zone and your actor.
+  let config: RulesPolicyConfig | null = null;
 
-  let content: ReadonlyMap<string, readonly string[] | null> = new Map();
-
-  // the features that bring others, asked at each call, because what they bring comes and goes
-  let bringers: readonly AnyFeature[] = [];
-  let readShortID: ReadShortID | null = null;
-  let readZone: (() => string) | null = null;
-  let readYouID: (() => string) | null = null;
-  let placeLists: Readonly<Record<string, ListKeeper>> = {};
-
-  const isBrought = (operation: string): boolean =>
-    bringers.some((bringer) =>
-      (bringer.features?.() ?? []).some((brought) => Object.hasOwn(brought.operations, operation)),
-    );
+  const readPlaceLists = (): Readonly<Record<string, ListKeeper>> => config?.placeLists ?? {};
 
   const readKnown = (): ReadonlySet<string> | null => {
-    if (readInstalled === null) {
+    if (config === null) {
       return null;
     }
 
     // an operation that declares effects is known by them alone; a bare one is its own effect
     return new Set(
-      [...readInstalled()].flatMap(([operation, effects]) =>
-        effects.length === 0 ? [operation] : effects,
-      ),
+      config
+        .operations()
+        .flatMap((listed): readonly string[] =>
+          listed.effects.length === 0 ? [listed.operation] : listed.effects,
+        ),
     );
   };
 
+  const readListed = (operation: string) =>
+    config?.operations().find((listed) => listed.operation === operation);
+
   const readEffects = (operation: string): readonly string[] => {
-    const effects = readInstalled?.().get(operation) ?? [];
+    const effects = readListed(operation)?.effects ?? [];
 
     return effects.length === 0 ? [operation] : effects;
   };
@@ -372,7 +357,7 @@ export function rules() {
           return refuse({ code: 'missing' as const });
         }
 
-        const marked = content.get(input.action.operation);
+        const marked = readListed(input.action.operation)?.content;
         const tested = input.action.impact;
 
         const action: RuledAction = {
@@ -391,7 +376,7 @@ export function rules() {
           input: input.action.input,
           contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
           atMs: tx.nowMs,
-          zone: readZone?.() ?? 'UTC',
+          zone: config?.readZone() ?? 'UTC',
         };
 
         const condition = toConditionInput(action);
@@ -419,7 +404,7 @@ export function rules() {
           current: toTested(decide(stored)),
           draft: toTested(decide(drafted.rules)),
           issues:
-            input.action.actorID === readYouID?.() ? [...issues, OWN_ACTION_ISSUE] : [...issues],
+            input.action.actorID === config?.you ? [...issues, OWN_ACTION_ISSUE] : [...issues],
         });
       },
     }),
@@ -463,21 +448,18 @@ export function rules() {
     workers: [lapses],
   });
 
-  const policy = (config: RulesPolicyConfig) => {
-    readZone = config.readZone;
-    readYouID = () => config.you;
-    placeLists = config.placeLists ?? {};
+  const policy = (chosen: RulesPolicyConfig) => {
+    config = chosen;
 
     return kit.policy(async (input, tx) => {
-      const stored = input.actor.id === config.you ? [] : await readStoredRules(tx, 'active');
+      const stored = input.actor.id === chosen.you ? [] : await readStoredRules(tx, 'active');
       const known = readKnown();
 
-      const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
+      const places = await readPlaces(tx.wired, input.impact.destinations, readPlaceLists());
 
-      const uses =
-        readShortID === null ? [] : await readUses(tx.wired, input.impact.uses ?? [], readShortID);
+      const uses = await readUses(tx.wired, input.impact.uses ?? [], chosen.readShortID);
 
-      const action = toRuledAction(input, config.readZone(), { places, uses });
+      const action = toRuledAction(input, chosen.readZone(), { places, uses });
       const condition = toConditionInput(action);
 
       const ruleRuling = (latestAfterMs: number | null) => {
@@ -491,18 +473,18 @@ export function rules() {
       };
 
       const isTapped =
-        input.presence !== null && config.isFreshTap(input.presence, input.inputDigest);
+        input.presence !== null && chosen.isFreshTap(input.presence, input.inputDigest);
 
       const answer = input.check.kind === 'answer' ? input.check.presence : null;
-      const isAnswerTapped = answer !== null && config.isFreshTap(answer, input.inputDigest);
+      const isAnswerTapped = answer !== null && chosen.isFreshTap(answer, input.inputDigest);
 
-      return pickConsent(config, {
+      return pickConsent(chosen, {
         input,
         isTapped,
         isAnswerTapped,
         ruleRuling,
         uses,
-        isBrought: isBrought(input.operation),
+        isBrought: chosen.isBrought(input.operation),
       });
     });
   };
@@ -510,23 +492,6 @@ export function rules() {
   return {
     feature,
     policy,
-
-    // features: every installed feature, for the arguments each operation marks as free text and
-    // the features each brings
-    bind: (host: InstalledEffects, features: readonly AnyFeature[]) => {
-      readInstalled = host.effects;
-      readShortID = host.shortIDs.readShortID;
-      bringers = features.filter((installedFeature) => installedFeature.features !== null);
-
-      content = new Map(
-        features.flatMap((installedFeature) =>
-          Object.entries(installedFeature.operations).map(([name, operation]) => [
-            name,
-            operation.content ?? null,
-          ]),
-        ),
-      );
-    },
   };
 }
 
