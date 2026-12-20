@@ -32,9 +32,8 @@ interface Unheld {
 const PREFIX = `${SKILL_SUBJECT_TYPE}-`;
 
 // Each skill's instructions and paths, held after each commit and rebuilt by the replay at start.
-// The layer is the first writer's; the replay can run before the assistant's actor is bound, so each
-// list reads the actor's ID afresh.
-export function createHeldSkills(readAssistantActorID: () => string): HeldSkills {
+// The layer is the first writer's.
+export function createHeldSkills(assistantActorID: string): HeldSkills {
   const held = new Map<string, Held>();
 
   // items whose first version the replay erased before any body arrived
@@ -42,7 +41,6 @@ export function createHeldSkills(readAssistantActorID: () => string): HeldSkills
 
   return {
     list: () => {
-      const assistantActorID = readAssistantActorID();
       const listed: ListedSkill[] = [];
 
       for (const entry of held.values()) {

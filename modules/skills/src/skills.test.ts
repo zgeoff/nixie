@@ -1,23 +1,25 @@
 import { expect, test } from 'bun:test';
 import type { PolicyInput, Ruling } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { skills } from './skills.ts';
 
 async function setupTest() {
   const options = {
-    readAssistantActorID: () => 'assistant',
+    assistantActorID: 'assistant',
     conversationThreadID: 'conversation',
-    readContextWindow: () => 200_000,
     renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };
 
   const skilling = skills(options);
 
+  // What the policy was asked about each skill write the assistant made.
+  const assistantWrites: PolicyInput[] = [];
+
   const testHost = await startTestHost({
     features: [skilling.feature],
-    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
+    services: [buildSubjectsService('agent', ['thread'])],
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -28,6 +30,10 @@ async function setupTest() {
     policy: (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
       const name = isRecord(input.input) ? input.input['name'] : null;
       const isHeld = typeof name === 'string' && name.startsWith('held-');
+
+      if (input.actor.id === 'assistant' && input.operation === 'skills.write') {
+        assistantWrites.push(input);
+      }
 
       const ruling: Ruling =
         input.actor.id === 'assistant' &&
@@ -47,6 +53,7 @@ async function setupTest() {
   return {
     skilling,
     testHost,
+    assistantWrites,
     owner: testHost.capability(),
     assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
       'skills.read',
@@ -614,7 +621,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   const fresh = await ctx.restart();
 
   const blocks = await fresh.catalog(
-    { threadID: 'conversation', givenMarks: [] },
+    { threadID: 'conversation', contextWindow: 200_000, givenMarks: [] },
     new AbortController().signal,
   );
 
@@ -827,6 +834,40 @@ test.each([
     expect(kind).toBe(readKind);
   },
 );
+
+test("it gives the assistant's held write the same impact at its check, its approval and its attempt, though the owner wrote the same name meanwhile", async () => {
+  const ctx = await setupTest();
+
+  const files = [
+    {
+      path: 'SKILL.md',
+      text: '---\nname: held-compost\ndescription: Turns the heap.\n---\nTurn it.\n',
+    },
+  ];
+
+  await ctx.assistant.act('skills.write', { name: 'held-compost', files });
+  await ctx.owner.act('skills.write', { name: 'held-compost', files });
+
+  const questions = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  const [question] = questions.kind === 'done' ? questions.value : [];
+
+  invariant(question?.description.kind === 'drawn', 'the held write has a question');
+
+  await ctx.owner.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const uses = [{ type: 'skills.skill', id: 'held-compost' }];
+
+  expect(ctx.assistantWrites.map((input) => [input.check.kind, input.impact.uses])).toStrictEqual([
+    ['new', uses],
+    ['answer', uses],
+    ['answer', uses],
+  ]);
+});
 
 test("it writes an approved skill into the assistant's own layer, where the owner's list leaves it out", async () => {
   const ctx = await setupTest();
