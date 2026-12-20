@@ -11,7 +11,7 @@ export {
 } from './schedule/pick-due-fire.ts';
 
 export { pickNextFire } from './schedule/pick-next-fire.ts';
-export { parseTrigger } from './schedule/parse/parse-trigger.ts';
-export type { NextFire, Schedule, Trigger } from './schedule/types.ts';
+export { parseTiming } from './schedule/parse/parse-timing.ts';
+export type { NextFire, Schedule, Timing } from './schedule/types.ts';
 export type { DueTime, FeatureTimers } from './service/create-timer-use.ts';
 export { timers } from './service/timers.ts';

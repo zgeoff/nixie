@@ -1,22 +1,22 @@
 import { pickNextFire } from './pick-next-fire.ts';
-import type { NextFire, Trigger } from './types.ts';
+import type { NextFire, Timing } from './types.ts';
 
 export interface NextFiresQuery {
   readonly afterMs: number;
 
-  // the IANA zone the trigger reads in
+  // the IANA zone the timing reads in
   readonly zone: string;
   readonly count: number;
 }
 
-// The next slots of a trigger after the watermark, oldest first. It stops early when the trigger
+// The next slots of a timing after the watermark, oldest first. It stops early when the timing
 // has none left.
-export function collectNextFires(key: string, trigger: Trigger, query: NextFiresQuery): NextFire[] {
+export function collectNextFires(key: string, timing: Timing, query: NextFiresQuery): NextFire[] {
   const fires: NextFire[] = [];
   let cursor = query.afterMs;
 
   while (fires.length < query.count) {
-    const fire = pickNextFire(key, trigger, cursor, query.zone);
+    const fire = pickNextFire(key, timing, cursor, query.zone);
 
     if (fire === null || fire.scheduledFor <= cursor) {
       break;

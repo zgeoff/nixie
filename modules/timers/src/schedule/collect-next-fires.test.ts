@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { buildTrigger } from '../test-utils/build-trigger.ts';
+import { buildTiming } from '../test-utils/build-timing.ts';
 import { collectNextFires } from './collect-next-fires.ts';
 
 function setupTest() {
   return {
     collect: (schedule: Record<string, unknown>, afterIso: string, zone: string, count: number) =>
-      collectNextFires('water-the-tomatoes', buildTrigger({ schedule }), {
+      collectNextFires('water-the-tomatoes', buildTiming({ schedule }), {
         afterMs: Date.parse(afterIso),
         zone,
         count,

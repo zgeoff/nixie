@@ -13,12 +13,6 @@ export async function writeRepeatSet(
   readZone: ReadZone,
   draft: RepeatDraft,
 ): Promise<NextTime> {
-  if (draft.schedule.idleMinutes !== undefined) {
-    throw new RangeError(
-      'a repeat takes no idleMinutes: the feature that waits for quiet asks for it',
-    );
-  }
-
   const existing = await readRepeat(tx.db, draft.key);
 
   if (typeof existing?.timer_key === 'string') {

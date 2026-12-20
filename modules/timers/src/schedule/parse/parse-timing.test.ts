@@ -1,18 +1,18 @@
 import { expect, test } from 'bun:test';
 import type { RepeatSchedule } from '../types.ts';
-import { parseTrigger } from './parse-trigger.ts';
+import { parseTiming } from './parse-timing.ts';
 
 test.each([
   { every: 'day', at: '08:30' },
   { every: 'week', on: 'fri', at: '23:59' },
   { every: { minutes: 5 } },
 ])('it refuses the v1 schedule %j', (schedule) => {
-  expect(parseTrigger({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
+  expect(parseTiming({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
 });
 
 test('it fills the repeat defaults', () => {
   expect(
-    parseTrigger({ schedule: { repeat: { frequency: 'daily', at: ['08:30'] } } }),
+    parseTiming({ schedule: { repeat: { frequency: 'daily', at: ['08:30'] } } }),
   ).toStrictEqual({
     kind: 'valid',
     input: {
@@ -30,13 +30,8 @@ test.each([
   { repeat: { frequency: 'yearly', byMonth: [3, 9], byMonthDay: [15], at: ['09:00'] } },
   { repeat: { frequency: 'weekly', interval: 2, starts: '2027-03-01', at: ['08:00'] } },
   { repeat: { frequency: 'daily', at: ['08:00'] }, zone: 'Australia/Sydney', catchUp: 'skip' },
-  {
-    repeat: { frequency: 'daily', at: ['09:00'] },
-    hours: { from: '09:00', until: '17:00' },
-    idleMinutes: 720,
-  },
 ])('it accepts the repeat schedule %j', (schedule) => {
-  expect(parseTrigger({ schedule })).toStrictEqual({
+  expect(parseTiming({ schedule })).toStrictEqual({
     kind: 'valid',
     input: { schedule: expect.anything() },
   });
@@ -58,7 +53,7 @@ test('it keeps every field of a repeat schedule it accepts', () => {
     catchUp: 'skip',
   };
 
-  expect(parseTrigger({ schedule })).toStrictEqual({ kind: 'valid', input: { schedule } });
+  expect(parseTiming({ schedule })).toStrictEqual({ kind: 'valid', input: { schedule } });
 });
 
 test.each([
@@ -100,34 +95,34 @@ test.each([
   ['a zone that is not a zone', { repeat: { frequency: 'daily', at: ['08:00'] }, zone: 'Mars/X' }],
   ['a repeat beside the old every', { repeat: { frequency: 'daily' }, every: 'day', at: '08:00' }],
 ])('it refuses the repeat schedule with %s', (_name, schedule) => {
-  expect(parseTrigger({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
+  expect(parseTiming({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
 });
 
 test.each(['2027-03-09T14:00:00+11:00', '2027-03-09T14:00:00Z'])(
-  'it accepts the trigger at %s',
+  'it accepts the timing at %s',
   (at) => {
-    expect(parseTrigger({ at })).toStrictEqual({ kind: 'valid', input: { at } });
+    expect(parseTiming({ at })).toStrictEqual({ kind: 'valid', input: { at } });
   },
 );
 
 test.each([
   ['an at with no offset', { at: '2027-03-09T14:00:00' }],
   ['an at that is no date-time', { at: 'tomorrow' }],
-  ['a trigger with both keys', { at: '2027-03-09T14:00:00Z', schedule: { every: 'hour' } }],
-  ['a trigger with neither key', { when: 'soon' }],
-])('it refuses %s', (_name, trigger) => {
-  expect(parseTrigger(trigger)).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
+  ['a timing with both keys', { at: '2027-03-09T14:00:00Z', schedule: { every: 'hour' } }],
+  ['a timing with neither key', { when: 'soon' }],
+])('it refuses %s', (_name, timing) => {
+  expect(parseTiming(timing)).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
 });
 
-test.each([0, 721, 1.5, '30'])('it refuses idleMinutes of %j', (idleMinutes) => {
+test("it refuses idleMinutes on a repeat's schedule as an unknown key", () => {
   const schedule = {
     repeat: { frequency: 'daily', at: ['09:00'] },
     hours: { from: '09:00', until: '17:00' },
-    idleMinutes,
+    idleMinutes: 30,
   };
 
-  expect(parseTrigger({ schedule })).toStrictEqual({
+  expect(parseTiming({ schedule })).toStrictEqual({
     kind: 'invalid',
-    issue: 'set idleMinutes to a whole number from 1 to 720',
+    issue: 'schedule takes repeat, hours, zone and catchUp, not idleMinutes',
   });
 });

@@ -1,19 +1,19 @@
 import { expect, test } from 'bun:test';
-import { buildTrigger } from '../test-utils/build-trigger.ts';
+import { buildTiming } from '../test-utils/build-timing.ts';
 import { pickNextFire } from './pick-next-fire.ts';
-import type { Trigger } from './types.ts';
+import type { Timing } from './types.ts';
 
 function setupTest() {
   return {
-    buildSchedule: (schedule: Record<string, unknown>) => buildTrigger({ schedule }),
+    buildSchedule: (schedule: Record<string, unknown>) => buildTiming({ schedule }),
 
     // the fires that follow a watermark, each one taking the watermark of the one before
-    readFires: (trigger: Trigger, startMs: number, zone: string, count: number) => {
+    readFires: (timing: Timing, startMs: number, zone: string, count: number) => {
       const fires: { scheduledFor: number; dedupeKey: string }[] = [];
       let afterMs = startMs;
 
       for (let index = 0; index < count; index += 1) {
-        const fire = pickNextFire('water-the-tomatoes', trigger, afterMs, zone);
+        const fire = pickNextFire('water-the-tomatoes', timing, afterMs, zone);
 
         if (fire === null) {
           break;
@@ -27,12 +27,12 @@ function setupTest() {
       return fires;
     },
 
-    countFiresBetween: (trigger: Trigger, fromMs: number, untilMs: number, zone: string) => {
+    countFiresBetween: (timing: Timing, fromMs: number, untilMs: number, zone: string) => {
       let count = 0;
       let afterMs = fromMs - 1;
 
       for (;;) {
-        const fire = pickNextFire('water-the-tomatoes', trigger, afterMs, zone);
+        const fire = pickNextFire('water-the-tomatoes', timing, afterMs, zone);
 
         if (fire === null || fire.scheduledFor >= untilMs) {
           return count;
@@ -158,7 +158,7 @@ test('it fires an hour schedule on the half hour of a zone with a half-hour offs
 
 test('it fires once per local date when the zone changes between fires', () => {
   const ctx = setupTest();
-  const trigger = ctx.buildSchedule({ repeat: { frequency: 'daily', at: ['08:00'] } });
+  const timing = ctx.buildSchedule({ repeat: { frequency: 'daily', at: ['08:00'] } });
 
   const taken = new Set<string>();
 
@@ -167,7 +167,7 @@ test('it fires once per local date when the zone changes between fires', () => {
 
   for (let index = 0; index < 6; index += 1) {
     const zone = index < 3 ? 'Australia/Sydney' : 'Europe/Lisbon';
-    const fire = pickNextFire('water-the-tomatoes', trigger, afterMs, zone);
+    const fire = pickNextFire('water-the-tomatoes', timing, afterMs, zone);
 
     afterMs = fire?.scheduledFor ?? afterMs;
 
@@ -187,7 +187,7 @@ test('it fires once per local date when the zone changes between fires', () => {
 });
 
 test.each([0, Date.parse('2030-01-01T00:00:00Z')])(
-  'it gives the instant of an at trigger for the watermark %p',
+  'it gives the instant of an at timing for the watermark %p',
   (afterMs) => {
     const fire = pickNextFire(
       'dentist',

@@ -1,13 +1,13 @@
-import { parseTrigger } from '@heynixie/timers';
-import type { Trigger } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
+import { parseJobTiming } from '../schedule/parse-job-timing.ts';
+import type { JobTiming } from '../types.ts';
 
-// The projection writes the column from a trigger the event parser accepted.
-export function parseTriggerColumn(column: string): Trigger {
+// The projection writes the column from a timing the event parser accepted.
+export function parseTriggerColumn(column: string): JobTiming {
   const stored: unknown = JSON.parse(column);
-  const parsed = parseTrigger(stored);
+  const parsed = parseJobTiming(stored);
 
-  invariant(parsed.kind === 'valid', 'tasks_jobs.trigger holds a trigger');
+  invariant(parsed.kind === 'valid', 'tasks_jobs.trigger holds a timing');
 
   return parsed.input;
 }

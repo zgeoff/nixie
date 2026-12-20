@@ -1,4 +1,4 @@
-import type { Trigger } from '@heynixie/timers';
+import type { JobTiming } from '../types.ts';
 
 interface JobLimits {
   readonly turns: number | null;
@@ -6,15 +6,15 @@ interface JobLimits {
 }
 
 export interface ScheduledJob {
-  readonly trigger: Trigger;
+  readonly timing: JobTiming;
   readonly tools: readonly string[];
   readonly limits: JobLimits;
   readonly nextFireAtMs: number | null;
 }
 
 export interface AskedJob {
-  // The checked trigger, whose schedule has its start date filled from the time of the call.
-  readonly trigger: Trigger;
+  // The checked timing, whose schedule has its start date filled from the time of the call.
+  readonly timing: JobTiming;
 
   // Whether the call named the schedule's start date, so a filled one is compared at all.
   readonly isStartGiven: boolean;
@@ -41,10 +41,10 @@ type Change = 'time' | 'schedule' | 'tools' | 'limits';
 
 function collectChanges(job: ScheduledJob, asked: AskedJob): readonly Change[] {
   const changes: Change[] = [];
-  const triggerChange = pickTriggerChange(job.trigger, asked);
+  const timingChange = pickTimingChange(job.timing, asked);
 
-  if (triggerChange !== null) {
-    changes.push(triggerChange);
+  if (timingChange !== null) {
+    changes.push(timingChange);
   }
 
   if ([...job.tools].toSorted().join('\n') !== [...asked.tools].toSorted().join('\n')) {
@@ -58,17 +58,17 @@ function collectChanges(job: ScheduledJob, asked: AskedJob): readonly Change[] {
   return changes;
 }
 
-function pickTriggerChange(stored: Trigger, asked: AskedJob): 'time' | 'schedule' | null {
-  if ('at' in stored && 'at' in asked.trigger) {
-    return Date.parse(stored.at) === Date.parse(asked.trigger.at) ? null : 'time';
+function pickTimingChange(stored: JobTiming, asked: AskedJob): 'time' | 'schedule' | null {
+  if ('at' in stored && 'at' in asked.timing) {
+    return Date.parse(stored.at) === Date.parse(asked.timing.at) ? null : 'time';
   }
 
-  if ('schedule' in stored && 'schedule' in asked.trigger) {
+  if ('schedule' in stored && 'schedule' in asked.timing) {
     const askedSchedule = asked.isStartGiven
-      ? asked.trigger.schedule
+      ? asked.timing.schedule
       : {
-          ...asked.trigger.schedule,
-          repeat: { ...asked.trigger.schedule.repeat, starts: stored.schedule.repeat.starts },
+          ...asked.timing.schedule,
+          repeat: { ...asked.timing.schedule.repeat, starts: stored.schedule.repeat.starts },
         };
 
     return toCanonicalJSON(stored.schedule) === toCanonicalJSON(askedSchedule) ? null : 'schedule';

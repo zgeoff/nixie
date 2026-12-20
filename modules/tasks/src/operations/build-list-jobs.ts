@@ -3,7 +3,7 @@ import type { Operation, PayloadOpened } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TASKS } from '../constants.ts';
 import { listJobsInput } from '../inputs/list-jobs-input.ts';
-import { toTriggerJson } from '../jobs/to-trigger-json.ts';
+import { toTimingJSON } from '../jobs/to-timing-json.ts';
 import { findEventText } from '../state/find-event-text.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
@@ -67,7 +67,7 @@ function buildJobView(row: JobRow, scheduled: PayloadOpened | undefined): z.infe
   return {
     jobID: toSubjectID(row.job_id, 'tasks.job'),
     name: findEventText(scheduled, 'name'),
-    trigger: toTriggerJson(parseTriggerColumn(row.trigger)),
+    trigger: toTimingJSON(parseTriggerColumn(row.trigger)),
     tools: [...parseToolsColumn(row.tools)],
     state: row.state,
     nextFireAtMs: row.next_fire_at_ms,

@@ -7,11 +7,19 @@ import type {
   WiredReadPort,
 } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
-import type { FeatureTimers } from '@heynixie/timers';
+import type { FeatureTimers, Schedule } from '@heynixie/timers';
 
 export type Parsed<T> =
   | { readonly kind: 'valid'; readonly input: T }
   | { readonly kind: 'invalid'; readonly issue: string };
+
+// A job's repeat. With hours, each run waits until the conversation has been quiet idleMinutes.
+export interface JobSchedule extends Schedule {
+  readonly idleMinutes?: number;
+}
+
+// A job's one time with its offset, or its repeat.
+export type JobTiming = { readonly at: string } | { readonly schedule: JobSchedule };
 
 // Ports. Tasks declares each shape it needs; the distribution passes the
 // conversation's receiver and reads, the loop's runtime and a capability maker over the host.

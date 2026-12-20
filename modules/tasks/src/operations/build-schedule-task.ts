@@ -1,26 +1,25 @@
 import { collectCauseThreads } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx, SubjectID, WriteTx } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/timers';
-import type { Trigger } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_TASKS, JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { scheduleTaskInput } from '../inputs/schedule-task-input.ts';
 import type { ScheduleTaskInput } from '../inputs/schedule-task-input.ts';
 import { pickFollowedZone, resolveZone } from '../jobs/resolve-zone.ts';
-import { toTriggerJson } from '../jobs/to-trigger-json.ts';
+import { toTimingJSON } from '../jobs/to-timing-json.ts';
 import { writeNextTimer } from '../jobs/write-next-timer.ts';
 import { pickStartLimits } from '../limits/pick-start-limits.ts';
-import { pickCheckedTrigger } from '../schedule/pick-checked-trigger.ts';
-import type { CheckedTrigger } from '../schedule/pick-checked-trigger.ts';
+import { parseJobTiming } from '../schedule/parse-job-timing.ts';
+import { pickCheckedTiming } from '../schedule/pick-checked-timing.ts';
+import type { CheckedTiming } from '../schedule/pick-checked-timing.ts';
 import { pickRepeatSentence } from '../schedule/pick-repeat-sentence.ts';
 import type { ScheduledJob } from '../schedule/pick-repeat-sentence.ts';
 import { readLimitSettings } from '../settings/read-limit-settings.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
 import { toSubjectID } from '../to-subject-id.ts';
-import type { CarriedJob, TaskTool, TasksScope, Timers } from '../types.ts';
+import type { CarriedJob, JobTiming, TaskTool, TasksScope, Timers } from '../types.ts';
 import { pickReach } from './build-start-task.ts';
 import type { StartPorts } from './build-start-task.ts';
 import { pickTaskTools } from './pick-task-tools.ts';
@@ -113,7 +112,7 @@ export function buildScheduleTask(
 
       const repeat = await readScheduledRepeat(tx, nameDigest, briefDigest);
 
-      const checked = pickCheckedTrigger(toGivenTrigger(input), {
+      const checked = pickCheckedTiming(toGivenTiming(input), {
         afterMs,
         nowMs: tx.nowMs,
         ownerZone,
@@ -141,14 +140,14 @@ export function buildScheduleTask(
 
       const task = await readJobTask(tx, carried?.taskID ?? null);
 
-      const trigger = checked.trigger;
+      const timing = checked.timing;
 
       const armed = await writeNextTimer(tx, ports.timers, {
         jobID: job.id,
-        trigger,
+        timing,
         afterMs,
-        zone: resolveZone(trigger, ownerZone),
-        followedZone: pickFollowedZone(trigger, ownerZone),
+        zone: resolveZone(timing, ownerZone),
+        followedZone: pickFollowedZone(timing, ownerZone),
       });
 
       await tx.append({
@@ -160,7 +159,7 @@ export function buildScheduleTask(
           briefDigest,
           tools: [...picked.tools],
           reach: pickReach(ports.grantableTools, picked.tools),
-          trigger: toTriggerJson(trigger),
+          trigger: toTimingJSON(timing),
           starterThread: collectCauseThreads(tx.action.cause)[0] ?? null,
           limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
           afterMs,
@@ -205,37 +204,37 @@ async function readScheduledRepeat(
 
   return {
     jobID: toSubjectID(row.job_id, 'tasks.job'),
-    trigger: parseTriggerColumn(row.trigger),
+    timing: parseTriggerColumn(row.trigger),
     tools: parseToolsColumn(row.tools),
     limits: { turns: row.limit_turns, dollars: row.limit_dollars },
     nextFireAtMs: row.next_fire_at_ms,
   };
 }
 
-// The input's checks parsed the trigger already, so this parse only gives it its type.
-function toGivenTrigger(input: ScheduleTaskInput): Trigger {
+// The input's checks parsed the timing already, so this parse only gives it its type.
+function toGivenTiming(input: ScheduleTaskInput): JobTiming {
   const given = input.at === undefined ? { schedule: input.schedule } : { at: input.at };
-  const parsed = parseTrigger(given);
+  const parsed = parseJobTiming(given);
 
   if (parsed.kind === 'invalid') {
-    throw new Error(`a checked trigger failed to parse: ${parsed.issue}`);
+    throw new Error(`a checked timing failed to parse: ${parsed.issue}`);
   }
 
   return parsed.input;
 }
 
 // The job already scheduled, unchanged, with a sentence when the call asks for a different one.
-// A trigger the check refused still differs from the job's.
+// A timing the check refused still differs from the job's.
 function pickRepeatResult(
   repeat: ScheduledRepeat,
   input: ScheduleTaskInput,
-  checked: CheckedTrigger,
+  checked: CheckedTiming,
   tools: readonly string[],
 ): z.infer<typeof scheduled> {
-  const given = toGivenTrigger(input);
+  const given = toGivenTiming(input);
 
   const sentence = pickRepeatSentence(repeat, {
-    trigger: checked.kind === 'ok' ? checked.trigger : given,
+    timing: checked.kind === 'ok' ? checked.timing : given,
     isStartGiven: 'schedule' in given && given.schedule.repeat.starts !== undefined,
     tools,
     limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },

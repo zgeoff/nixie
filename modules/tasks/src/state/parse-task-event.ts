@@ -1,8 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
-import { parseTrigger } from '@heynixie/timers';
-import type { Trigger } from '@heynixie/timers';
 import { z } from 'zod';
-import type { Parsed } from '../types.ts';
+import { parseJobTiming } from '../schedule/parse-job-timing.ts';
+import type { JobTiming, Parsed } from '../types.ts';
 
 const hop = z.int().nonnegative();
 const id = z.string().min(1);
@@ -23,7 +22,7 @@ const armed = z
     error: 'set both key and dueAtMs, or neither',
   });
 
-const trigger = z.custom<Trigger>((value) => parseTrigger(value).kind === 'valid');
+const trigger = z.custom<JobTiming>((value) => parseJobTiming(value).kind === 'valid');
 const starterThread = z.string().nullable();
 const ended = z.object({ state: runEndState, reportHop: hop.optional() });
 const slot = { slotMs: z.number(), missedCount: z.int().nonnegative(), armed };

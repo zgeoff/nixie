@@ -1,15 +1,15 @@
-import type { Trigger } from '@heynixie/timers';
+import type { JobTiming } from '../types.ts';
 
-// The IANA zone a trigger reads in. A one-shot carries its own offset, so any zone serves it.
-export function resolveZone(trigger: Trigger, ownerZone: string): string {
-  if ('at' in trigger || trigger.schedule.zone === 'owner') {
+// The IANA zone a timing reads in. A one-shot carries its own offset, so any zone serves it.
+export function resolveZone(timing: JobTiming, ownerZone: string): string {
+  if ('at' in timing || timing.schedule.zone === 'owner') {
     return ownerZone;
   }
 
-  return trigger.schedule.zone;
+  return timing.schedule.zone;
 }
 
-// The owner's zone when the trigger follows it, so a change of zone arms the job again; else null.
-export function pickFollowedZone(trigger: Trigger, ownerZone: string): string | null {
-  return 'schedule' in trigger && trigger.schedule.zone === 'owner' ? ownerZone : null;
+// The owner's zone when the timing follows it, so a change of zone arms the job again; else null.
+export function pickFollowedZone(timing: JobTiming, ownerZone: string): string | null {
+  return 'schedule' in timing && timing.schedule.zone === 'owner' ? ownerZone : null;
 }

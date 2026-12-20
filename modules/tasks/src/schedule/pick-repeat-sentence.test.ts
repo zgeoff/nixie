@@ -5,13 +5,13 @@ test('it says nothing to a call that asks for the job as it is', () => {
   expect(
     pickRepeatSentence(
       {
-        trigger: { at: '2026-12-21T09:00:00.000Z' },
+        timing: { at: '2026-12-21T09:00:00.000Z' },
         tools: ['notes_list', 'web_search'],
         limits: { turns: 20, dollars: null },
         nextFireAtMs: Date.parse('2026-12-21T09:00:00.000Z'),
       },
       {
-        trigger: { at: '2026-12-21T20:00:00+11:00' },
+        timing: { at: '2026-12-21T20:00:00+11:00' },
         isStartGiven: false,
         tools: ['web_search', 'notes_list'],
         limits: { turns: 20, dollars: null },
@@ -24,7 +24,7 @@ test('it says nothing to a call that repeats a schedule and leaves its start dat
   expect(
     pickRepeatSentence(
       {
-        trigger: {
+        timing: {
           schedule: {
             repeat: { frequency: 'daily', at: ['09:00'], starts: '2026-12-20' },
             zone: 'UTC',
@@ -36,7 +36,7 @@ test('it says nothing to a call that repeats a schedule and leaves its start dat
         nextFireAtMs: Date.parse('2026-12-21T09:00:00.000Z'),
       },
       {
-        trigger: {
+        timing: {
           schedule: {
             catchUp: 'once',
             zone: 'UTC',
@@ -55,13 +55,13 @@ test('it tells a call at a new time that the job keeps its time', () => {
   expect(
     pickRepeatSentence(
       {
-        trigger: { at: '2026-12-21T09:00:00.000Z' },
+        timing: { at: '2026-12-21T09:00:00.000Z' },
         tools: ['notes_list'],
         limits: { turns: null, dollars: null },
         nextFireAtMs: Date.parse('2026-12-21T09:00:00.000Z'),
       },
       {
-        trigger: { at: '2026-12-21T10:00:00.000Z' },
+        timing: { at: '2026-12-21T10:00:00.000Z' },
         isStartGiven: false,
         tools: ['notes_list'],
         limits: { turns: null, dollars: null },
@@ -74,7 +74,7 @@ test.each([
   {
     differs: 'the schedule',
     asked: {
-      trigger: {
+      timing: {
         schedule: { repeat: { frequency: 'weekly', byDay: ['mon'] }, zone: 'UTC', catchUp: 'once' },
       },
       tools: ['notes_list'],
@@ -86,7 +86,7 @@ test.each([
   {
     differs: 'the tools',
     asked: {
-      trigger: { at: '2026-12-21T09:00:00.000Z' },
+      timing: { at: '2026-12-21T09:00:00.000Z' },
       tools: ['web_search'],
       limits: { turns: null, dollars: null },
     },
@@ -96,7 +96,7 @@ test.each([
   {
     differs: 'the time, the tools and the limits',
     asked: {
-      trigger: { at: '2026-12-22T09:00:00.000Z' },
+      timing: { at: '2026-12-22T09:00:00.000Z' },
       tools: ['web_search'],
       limits: { turns: null, dollars: 2 },
     },
@@ -107,7 +107,7 @@ test.each([
   expect(
     pickRepeatSentence(
       {
-        trigger: { at: '2026-12-21T09:00:00.000Z' },
+        timing: { at: '2026-12-21T09:00:00.000Z' },
         tools: ['notes_list'],
         limits: { turns: null, dollars: null },
         nextFireAtMs: Date.parse('2026-12-21T09:00:00.000Z'),

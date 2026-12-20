@@ -10,23 +10,23 @@ import { isWithinHours } from './is-within-hours.ts';
 import { pickNextWallTime } from './pick-next-wall-time.ts';
 import { toMinuteOfDay } from './to-minute-of-day.ts';
 import { toNormalizedSchedule } from './to-normalized-schedule.ts';
-import type { Hours, NextFire, NormalizedSchedule, Repeat, Trigger } from './types.ts';
+import type { Hours, NextFire, NormalizedSchedule, Repeat, Timing } from './types.ts';
 
-// The first slot of the trigger strictly after the watermark, or null when none is left. Pure, over
+// The first slot of the timing strictly after the watermark, or null when none is left. Pure, over
 // the runtime's zone data. The zone is an IANA zone: the caller has resolved owner.
 export function pickNextFire(
   key: string,
-  trigger: Trigger,
+  timing: Timing,
   afterMs: number,
   zone: string,
 ): NextFire | null {
-  if ('at' in trigger) {
-    const scheduledFor = Date.parse(trigger.at);
+  if ('at' in timing) {
+    const scheduledFor = Date.parse(timing.at);
 
     return { scheduledFor, dedupeKey: buildInstantKey(key, scheduledFor) };
   }
 
-  return pickScheduleFire(key, toNormalizedSchedule(trigger.schedule), afterMs, zone);
+  return pickScheduleFire(key, toNormalizedSchedule(timing.schedule), afterMs, zone);
 }
 
 export function pickScheduleFire(

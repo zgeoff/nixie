@@ -31,9 +31,6 @@ export interface RepeatSchedule {
   readonly repeat: Repeat;
   readonly hours?: Hours;
 
-  // With hours, each run waits until the conversation has been quiet this many minutes.
-  readonly idleMinutes?: number;
-
   // An IANA zone, or owner for the owner's zone.
   readonly zone: string;
   readonly catchUp: CatchUp;
@@ -42,12 +39,11 @@ export interface RepeatSchedule {
 export type Schedule = RepeatSchedule;
 
 // A one-shot at an instant with its offset, or a repeating schedule.
-export type Trigger = { readonly at: string } | { readonly schedule: Schedule };
+export type Timing = { readonly at: string } | { readonly schedule: Schedule };
 
 export interface NormalizedSchedule {
   readonly repeat: Repeat;
   readonly hours: Hours | null;
-  readonly idleMinutes: number | null;
   readonly zone: string;
   readonly catchUp: CatchUp;
 }

@@ -1,5 +1,5 @@
 import { isRecord } from '@zgeoff/std';
-import type { Parsed, Schedule, Trigger } from '../types.ts';
+import type { Parsed, Schedule, Timing } from '../types.ts';
 import { parseRepeatSchedule } from './parse-repeat-schedule.ts';
 import { toInvalid } from './to-invalid.ts';
 
@@ -7,7 +7,7 @@ const OFFSET_DATE_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
 // Fills zone with owner and catchUp with once.
-export function parseTrigger(value: unknown): Parsed<Trigger> {
+export function parseTiming(value: unknown): Parsed<Timing> {
   if (!isRecord(value) || Object.keys(value).length !== 1) {
     return toInvalid('give a trigger exactly one of at or schedule');
   }

@@ -1,10 +1,12 @@
 import type { Deliver } from '@heynixie/agent';
 import type { JsonObject, WriteTx } from '@heynixie/kernel';
-import { pickDueFire, pickNextFire } from '@heynixie/timers';
-import type { DueFire, DueResult, DueSlots, DueTime, SkipReason } from '@heynixie/timers';
+import { pickNextFire } from '@heynixie/timers';
+import type { DueResult, DueSlots, DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { JOB_SUBJECT_TYPE } from '../constants.ts';
+import { pickJobDueFire } from '../schedule/pick-job-due-fire.ts';
+import type { JobDueFire, JobSkipReason } from '../schedule/pick-job-due-fire.ts';
 import { readJobRow } from '../state/read-job-row.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import type { ArmedTimer, JobRow, TasksScope, Timers } from '../types.ts';
@@ -45,13 +47,13 @@ export async function runJobDue(
 
   const next = readZonedNext(row, ports.readZone());
 
-  const step = pickDueFire({
-    key: next.jobID,
-    trigger: next.trigger,
+  const step = pickJobDueFire({
+    jobID: next.jobID,
+    timing: next.timing,
     zone: next.zone,
     afterMs: row.after_ms,
     nowMs: tx.nowMs,
-    lastMessageAtMs: await readLastMessageAtMs(tx, ports, next.trigger),
+    lastMessageAtMs: await readLastMessageAtMs(tx, ports, next.timing),
   });
 
   return writeStep(tx, ports, { row, next, due, step });
@@ -61,7 +63,7 @@ interface DueStep {
   readonly row: JobRow;
   readonly next: Omit<ZonedNextTimer, 'afterMs'>;
   readonly due: DueTime;
-  readonly step: DueFire;
+  readonly step: JobDueFire;
 }
 
 function writeStep(
@@ -115,7 +117,7 @@ async function writeLostWait(
   lost: LostWait,
 ): Promise<DueResult> {
   const row = lost.row;
-  const slot = pickNextFire(row.job_id, lost.next.trigger, row.after_ms, lost.next.zone);
+  const slot = pickNextFire(row.job_id, lost.next.timing, row.after_ms, lost.next.zone);
 
   const armed =
     slot === null
@@ -181,12 +183,12 @@ function readWaitSlotMs(due: DueTime): number {
 }
 
 // Why a slot ran nothing: its schedule ruled it out, or the job's task couldn't take it.
-type JobSkipReason = SkipReason | 'still-running' | 'task-held';
+type SlotSkipReason = JobSkipReason | 'still-running' | 'task-held';
 
 async function writeSkip(
   tx: WriteTx<TasksScope>,
   timers: Timers,
-  step: SlotStep & { readonly reason: JobSkipReason },
+  step: SlotStep & { readonly reason: SlotSkipReason },
 ): Promise<void> {
   const armed = await writeNextTimer(tx, timers, {
     ...step.next,

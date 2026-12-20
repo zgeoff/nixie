@@ -37,15 +37,14 @@ export async function runRepeatDue(
 
   const step = pickDueFire({
     key: repeat.key,
-    trigger: { schedule: content.schedule },
+    timing: { schedule: content.schedule },
     afterMs: repeat.after_ms,
     zone,
     nowMs: tx.nowMs,
-    lastMessageAtMs: null,
   });
 
   // The zone moved under the timer, so its time is no longer one of the schedule's.
-  if (step.kind === 'none' || step.kind === 'wait') {
+  if (step.kind === 'none') {
     await writeRepeatArmed(tx, readZone, {
       repeat,
       ...content,
