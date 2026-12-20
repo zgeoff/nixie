@@ -238,13 +238,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(stopped.kind === 'done', `the stop ended ${stopped.kind}`);
     },
 
-    // Starts Compare kettles, whose call to the conversation a rule of yours holds for you.
+    // Starts Compare kettles, whose call to the conversation waits for you under an ask rule.
     holdTask: async () => {
-      await readYou().act('rules.change', {
-        kind: 'write',
-        body: { name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] },
-      });
-
       testHost.scripted.push(
         {
           calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
@@ -612,10 +607,14 @@ test("it passes a task's message for the conversation on without asking, under t
 
   const result = ctx.readTaskRequests()[1]?.messages.find((message) => message.role === 'result');
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
+    role: 'result',
+    callID: 'call-1',
     name: 'tasks_message',
     isError: false,
-    text: expect.not.stringContaining('Waiting for approval'),
+    text: expect.stringMatching(
+      /^\{"kind":"sent","messageID":"[0-9a-f-]+","hop":2,"woke":true,"hold":null\}$/u,
+    ),
   });
 });
 
@@ -1064,6 +1063,7 @@ test.each([
   async (row) => {
     const ctx = await setupTest([]);
 
+    await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
     await ctx.holdTask();
     await ctx.answerOpenQuestion(row.choice);
 
@@ -1100,6 +1100,7 @@ test.each([
 test('it keeps a task whose call waits for you across a restart, and tells it once after you approve', async () => {
   const ctx = await setupTest([]);
 
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
   await ctx.holdTask();
   await ctx.restart();
 
@@ -1131,6 +1132,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
 test('it withdraws the question of a task you stop while its call waits for you', async () => {
   const ctx = await setupTest([]);
 
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
   await ctx.holdTask();
   await ctx.stopTask('Compare kettles');
 
@@ -1145,6 +1147,7 @@ test('it withdraws the question of a task you stop while its call waits for you'
 test('it tells a task once that its waiting call expired, and ends its run, when you never answer', async () => {
   const ctx = await setupTest([]);
 
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
   await ctx.holdTask();
 
   ctx.advanceClock(73 * 60 * 60_000);

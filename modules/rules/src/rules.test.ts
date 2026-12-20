@@ -1549,13 +1549,11 @@ test('it records which place the ruling on a redirect covered', async () => {
 });
 
 test.each([
-  ['27 dollars', '27.00', 'USD', 'sending'],
-  ['31 dollars', '31.00', 'USD', 'asked'],
-  ['18 euros, which come to 27 dollars at the rate', '18.00', 'EUR', 'sending'],
-  ['21 euros, which come to 31.50 dollars at the rate', '21.00', 'EUR', 'asked'],
+  ['27 dollars', '27.00', 'USD'],
+  ['18 euros, which come to 27 dollars at the rate', '18.00', 'EUR'],
 ] as const)(
-  'it holds a payment of %s to a limit of 30 dollars',
-  async (_title, total, currency, kind) => {
+  'it sends a payment of %s under a limit of 30 dollars',
+  async (_title, total, currency) => {
     const ctx = await setupTest();
 
     ctx.bind();
@@ -1574,7 +1572,67 @@ test.each([
     const page = await ctx.addPage(total, currency);
     const result = await ctx.assistant.act('wallet.pay', { page, card });
 
-    expect(result.kind).toBe(kind);
+    expect(result).toStrictEqual({
+      kind: 'sending',
+      actionID: expect.any(String),
+      sendID: expect.any(String),
+      sources: [],
+    });
+  },
+);
+
+test.each([
+  ['31 dollars', '31.00', 'USD', 31],
+  ['21 euros, which come to 31.50 dollars at the rate', '21.00', 'EUR', 31.5],
+] as const)(
+  'it asks about a payment of %s over a limit of 30 dollars',
+  async (_title, total, currency, price) => {
+    const ctx = await setupTest();
+
+    ctx.bind();
+
+    await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'small payments',
+        ruling: 'allow',
+        effects: ['wallet.pay'],
+        impact: { price: { atMost: 30 } },
+      },
+    });
+
+    const card = await ctx.addCard();
+    const shortID = await ctx.readCardShortID(card);
+    const page = await ctx.addPage(total, currency);
+    const result = await ctx.assistant.act('wallet.pay', { page, card });
+
+    expect(result).toStrictEqual({
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: {
+        text: 'no rule allows wallet.pay',
+        credits: [],
+        detail: {
+          always: {
+            name: 'always wallet.pay',
+            ruling: 'allow',
+            effects: ['wallet.pay'],
+            actors: ['assistant'],
+            checks: [
+              { arg: 'page', op: 'eq', value: page },
+              { arg: 'card', op: 'eq', value: card },
+            ],
+            uses: [{ type: 'wallet.card', in: [shortID] }],
+            impact: {
+              price: { atMost: price },
+              destinations: [{ kind: 'host', in: ['seeds.example'] }],
+            },
+          },
+        },
+      },
+    });
   },
 );
 
@@ -1618,7 +1676,14 @@ test('it refuses a payment with no rate that a deny rule matches', async () => {
   const page = await ctx.addPage('5.00', 'XTS');
   const result = await ctx.assistant.act('wallet.pay', { page, card });
 
-  expect(result.kind).toBe('denied');
+  expect(result).toStrictEqual({
+    kind: 'denied',
+    actionID: expect.any(String),
+    reason: {
+      text: 'the rule no payments refuses wallet.pay',
+      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+    },
+  });
 });
 
 test('it lets a rule on one card allow a payment with that card, and ask about one with another', async () => {
@@ -1642,8 +1707,43 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
   const page = await ctx.addPage('12.00', 'USD');
   const withEveryday = await ctx.assistant.act('wallet.pay', { page, card: everyday });
   const withOther = await ctx.assistant.act('wallet.pay', { page, card: other });
+  const otherShortID = await ctx.readCardShortID(other);
 
-  expect([withEveryday.kind, withOther.kind]).toStrictEqual(['sending', 'asked']);
+  expect({ withEveryday, withOther }).toStrictEqual({
+    withEveryday: {
+      kind: 'sending',
+      actionID: expect.any(String),
+      sendID: expect.any(String),
+      sources: [],
+    },
+    withOther: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: {
+        text: 'no rule allows wallet.pay',
+        credits: [],
+        detail: {
+          always: {
+            name: 'always wallet.pay',
+            ruling: 'allow',
+            effects: ['wallet.pay'],
+            actors: ['assistant'],
+            checks: [
+              { arg: 'page', op: 'eq', value: page },
+              { arg: 'card', op: 'eq', value: other },
+            ],
+            uses: [{ type: 'wallet.card', in: [otherShortID] }],
+            impact: {
+              price: { atMost: 12 },
+              destinations: [{ kind: 'host', in: ['seeds.example'] }],
+            },
+          },
+        },
+      },
+    },
+  });
 });
 
 test('it offers a rule that pins the card a payment used and its price as the most it may cost', async () => {
@@ -1709,7 +1809,21 @@ test('it allows a place once the list a rule names holds it', async () => {
 
   const after = await ctx.assistant.act('web.open', { url: 'https://garden.test/beds' });
 
-  expect([before.kind, after.kind]).toStrictEqual(['asked', 'done']);
+  expect({ before, after }).toStrictEqual({
+    before: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: { text: 'no rule allows web.open', credits: [] },
+    },
+    after: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { url: 'https://garden.test/beds' },
+      sources: [],
+    },
+  });
 });
 
 test('it lists a rule that names a list nothing keeps with its issue', async () => {
@@ -1728,46 +1842,78 @@ test('it lists a rule that names a list nothing keeps with its issue', async () 
   ]);
 });
 
-test.each([
-  ['27 dollars', 27, 'allow', 'the rule small payments allows wallet.pay'],
-  [
-    'no known rate',
-    null,
-    'ask',
-    'nixie has no exchange rate today, so it does not know what it costs',
-  ],
-] as const)(
-  'it tests a draft with a price limit on a payment of %s',
-  async (_title, price, kind, text) => {
-    const ctx = await setupTest();
-
-    ctx.bind();
-
-    const tested = await ctx.owner.act('rules.test', {
-      draft: {
-        body: {
-          name: 'small payments',
-          ruling: 'allow',
-          effects: ['wallet.pay'],
-          uses: [{ type: 'wallet.card', in: ['crd1'] }],
-          impact: { price: { atMost: 30 } },
-        },
-      },
-      action: {
-        operation: 'wallet.pay',
-        actorID: 'assistant',
-        input: {},
-        impact: {
-          changesData: true,
-          undoable: false,
-          widensAccess: false,
-          destinations: [],
-          uses: [{ type: 'wallet.card', id: 'crd1' }],
-          price,
-        },
-      },
-    });
-
-    expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind, text } } });
+test.each<{
+  title: string;
+  price: number | null;
+  current: {
+    kind: 'allow' | 'ask';
+    text: string;
+    credits: { rule: string; version: number; isDraft: boolean }[];
+  };
+  draft: {
+    kind: 'allow' | 'ask';
+    text: string;
+    credits: { rule: string; version: number; isDraft: boolean }[];
+  };
+}>([
+  {
+    title: '27 dollars',
+    price: 27,
+    current: { kind: 'ask', text: 'no rule allows wallet.pay', credits: [] },
+    draft: {
+      kind: 'allow',
+      text: 'the rule small payments allows wallet.pay',
+      credits: [{ rule: 'draft', version: 1, isDraft: true }],
+    },
   },
-);
+  {
+    title: 'no known rate',
+    price: null,
+    current: {
+      kind: 'ask',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
+      credits: [],
+    },
+    draft: {
+      kind: 'ask',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
+      credits: [],
+    },
+  },
+])('it tests a draft with a price limit on a payment of $title', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.bind();
+
+  const tested = await ctx.owner.act('rules.test', {
+    draft: {
+      body: {
+        name: 'small payments',
+        ruling: 'allow',
+        effects: ['wallet.pay'],
+        uses: [{ type: 'wallet.card', in: ['crd1'] }],
+        impact: { price: { atMost: 30 } },
+      },
+    },
+    action: {
+      operation: 'wallet.pay',
+      actorID: 'assistant',
+      input: {},
+      impact: {
+        changesData: true,
+        undoable: false,
+        widensAccess: false,
+        destinations: [],
+        uses: [{ type: 'wallet.card', id: 'crd1' }],
+        price: row.price,
+      },
+    },
+  });
+
+  expect(tested).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { current: row.current, draft: row.draft, issues: [] },
+    sources: [],
+  });
+});

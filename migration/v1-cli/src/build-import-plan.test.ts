@@ -93,6 +93,7 @@ async function setupTest() {
 
       nixie = await startNixie();
     },
+    readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.owner, ['reminders.set'], {
@@ -900,9 +901,24 @@ test('it asks before the assistant starts a task in an imported nixie, since an 
 
   const started = await ctx.startTaskAsAssistant('Compare kettles');
 
-  expect(started).toMatchObject({
+  expect(started).toStrictEqual({
     kind: 'asked',
-    reason: { text: 'no rule allows tasks.start' },
+    actionID: expect.any(String),
+    questionID: expect.any(String),
+    shortID: expect.any(String),
+    reason: {
+      text: 'no rule allows tasks.start',
+      credits: [],
+      detail: {
+        always: {
+          name: 'always tasks.start',
+          ruling: 'allow',
+          effects: ['tasks.start'],
+          actors: [ctx.readAssistantID()],
+          impact: { destinations: 'none' },
+        },
+      },
+    },
   });
 });
 

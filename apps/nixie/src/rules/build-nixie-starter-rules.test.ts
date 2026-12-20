@@ -15,6 +15,8 @@ interface RulingRow {
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly kind: 'allow' | 'ask';
+  readonly text: string;
+  readonly credits: readonly string[];
 }
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
@@ -29,6 +31,24 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   return {
     requests: testHost.scripted.requests,
+    readRules: async () => {
+      const listed = await nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rules list ended ${listed.kind}`);
+
+      const rules = listed.value;
+
+      return {
+        count: rules.length,
+        readID: (name: string) => {
+          const rule = rules.find((candidate) => candidate.body?.name === name);
+
+          invariant(rule !== undefined, `no rule is named ${name}`);
+
+          return rule.rule;
+        },
+      };
+    },
     retireRule: async (name: string) => {
       const listed = await nixie.you.act('rules.list', {});
 
@@ -73,7 +93,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         .actUnchecked(operation, input),
 
     // How the rules in force decide one action of the assistant's in the conversation.
-    testRuling: (row: RulingRow) =>
+    testRuling: (row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'>) =>
       nixie.you.act('rules.test', {
         draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
         action: {
@@ -477,11 +497,33 @@ test('it lets the assistant start a task, write a skill and retire a note in a n
   const retired = await ctx.actAsAssistant('notebook.retire', { noteID: note.value.noteID });
   const questions = await ctx.readQuestions('open');
 
-  expect({
-    kinds: [started.kind, skill.kind, retired.kind],
-    questions,
-  }).toStrictEqual({
-    kinds: ['done', 'done', 'done'],
+  expect({ started, skill, retired, questions }).toStrictEqual({
+    started: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'started',
+        taskID: expect.any(String),
+        isRepeat: false,
+        tools: expect.any(Array),
+      },
+      sources: [
+        { type: 'tasks.task', id: expect.any(String) },
+        { type: 'tasks.run', id: expect.any(String) },
+      ],
+    },
+    skill: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'applied', name: 'garden', version: expect.any(String) },
+      sources: [],
+    },
+    retired: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'retired' },
+      sources: [{ type: 'notebook.note', id: expect.any(String) }],
+    },
     questions: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
   });
 });
@@ -489,34 +531,231 @@ test('it lets the assistant start a task, write a skill and retire a note in a n
 // One row for each operation v1's starter rules decided, from v1's read-starter-decision-point
 // tests, with the impact the v2 operation declares.
 test.each<RulingRow>([
-  { operation: 'tasks.start', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'tasks.message', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'tasks.send', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'tasks.stop', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'tasks.schedule', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'tasks.unschedule', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'skills.write', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'skills.edit', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'skills.retire', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'notebook.link', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'notebook.retire', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'notebook.forget', changesData: true, undoable: false, kind: 'allow' },
-  { operation: 'notebook.write', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'notebook.edit', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'memory.remember', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'memory.edit', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'reminders.set', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'reminders.reschedule', changesData: true, undoable: true, kind: 'allow' },
-  { operation: 'memory.forget', changesData: true, undoable: false, kind: 'ask' },
-  { operation: 'reminders.forget', changesData: true, undoable: false, kind: 'ask' },
-  { operation: 'notebook.read', changesData: false, undoable: true, kind: 'allow' },
-  { operation: 'memory.recall', changesData: false, undoable: true, kind: 'allow' },
+  {
+    operation: 'tasks.start',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.start (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.message',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.message (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.send',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.send (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.stop',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.stop (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.schedule',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.schedule (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.unschedule',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.unschedule (Starting, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'skills.write',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-skills allows skills.write (Keeping skills never asks, and every version stays.)',
+    credits: ['allow-skills'],
+  },
+  {
+    operation: 'skills.edit',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-skills allows skills.edit (Keeping skills never asks, and every version stays.)',
+    credits: ['allow-skills'],
+  },
+  {
+    operation: 'skills.retire',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-skills allows skills.retire (Keeping skills never asks, and every version stays.)',
+    credits: ['allow-skills'],
+  },
+  {
+    operation: 'notebook.link',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-notebook allows notebook.link (Linking, retiring and forgetting a note never asks.)',
+    credits: ['allow-notebook'],
+  },
+  {
+    operation: 'notebook.retire',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-notebook allows notebook.retire (Linking, retiring and forgetting a note never asks.)',
+    credits: ['allow-notebook'],
+  },
+  {
+    operation: 'notebook.forget',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-notebook allows notebook.forget (Linking, retiring and forgetting a note never asks.)',
+    credits: ['allow-notebook'],
+  },
+  {
+    operation: 'notebook.write',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows notebook.write (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'notebook.edit',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows notebook.edit (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'memory.remember',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows memory.remember (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'memory.edit',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows memory.edit (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'reminders.set',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows reminders.set (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'reminders.reschedule',
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-undoable-changes allows reminders.reschedule (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
+  },
+  {
+    operation: 'memory.forget',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows memory.forget',
+    credits: [],
+  },
+  {
+    operation: 'reminders.forget',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows reminders.forget',
+    credits: [],
+  },
 ])("it rules $operation $kind under the starter rules, as v1's starter rules did", async (row) => {
   const ctx = await setupTest();
+  const rules = await ctx.readRules();
   const tested = await ctx.testRuling(row);
 
-  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+  const ruling = {
+    kind: row.kind,
+    text: row.text,
+    credits: row.credits.map((name) => ({ rule: rules.readID(name), version: 1, isDraft: false })),
+  };
+
+  expect(tested).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      current: ruling,
+      draft: ruling,
+      issues: [
+        'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
+      ],
+    },
+    sources: Array.from({ length: rules.count }, () => ({
+      type: 'rules.rule',
+      id: expect.any(String),
+    })),
+  });
 });
+
+// Both rules match a read, and the ruling lists them in no fixed order.
+test.each(['notebook.read', 'memory.recall'])(
+  "it rules %s allow under both allow-reads and allow-undoable-changes, as v1's starter rules allowed it",
+  async (operation) => {
+    const ctx = await setupTest();
+    const rules = await ctx.readRules();
+    const tested = await ctx.testRuling({ operation, changesData: false, undoable: true });
+
+    const reads = `the rule allow-reads allows ${operation} (Reading inside nixie never asks.)`;
+    const undoable = `the rule allow-undoable-changes allows ${operation} (A change that stays inside nixie and can be undone never asks.)`;
+
+    const ruling = {
+      kind: 'allow' as const,
+      text: expect.toBeOneOf([`${reads}; ${undoable}`, `${undoable}; ${reads}`]),
+      credits: expect.toIncludeSameMembers([
+        { rule: rules.readID('allow-reads'), version: 1, isDraft: false },
+        { rule: rules.readID('allow-undoable-changes'), version: 1, isDraft: false },
+      ]),
+    };
+
+    expect(tested).toStrictEqual({
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        current: ruling,
+        draft: ruling,
+        issues: [
+          'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
+        ],
+      },
+      sources: Array.from({ length: rules.count }, () => ({
+        type: 'rules.rule',
+        id: expect.any(String),
+      })),
+    });
+  },
+);
 
 test('it forgets a note and retires a skill of the assistant without asking, since no starter rule asks before what cannot be undone', async () => {
   const ctx = await setupTest();
@@ -535,7 +774,20 @@ test('it forgets a note and retires a skill of the assistant without asking, sin
 
   const retired = await ctx.actAsAssistant('skills.retire', { name: 'garden' });
 
-  expect([forgotten.kind, retired.kind]).toStrictEqual(['done', 'done']);
+  expect({ forgotten, retired }).toStrictEqual({
+    forgotten: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'forgotten' },
+      sources: [],
+    },
+    retired: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'retired', name: 'garden' },
+      sources: [],
+    },
+  });
 });
 
 test('it asks before the assistant forgets a memory, because no starter rule allows it', async () => {
@@ -549,8 +801,11 @@ test('it asks before the assistant forgets a memory, because no starter rule all
     version: remembered.value.version,
   });
 
-  expect(forgotten).toMatchObject({
+  expect(forgotten).toStrictEqual({
     kind: 'asked',
+    actionID: expect.any(String),
+    questionID: expect.any(String),
+    shortID: expect.any(String),
     reason: { text: 'no rule allows memory.forget', credits: [] },
   });
 });

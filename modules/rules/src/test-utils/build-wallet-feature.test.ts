@@ -73,7 +73,14 @@ test('it reports no price for a page in a currency with no rate', async () => {
 
   await ctx.pay(page, card);
 
-  expect(ctx.judged.at(-1)?.impact.price).toBeNull();
+  expect(ctx.judged.at(-1)?.impact).toStrictEqual({
+    changesData: true,
+    undoable: false,
+    destinations: [{ kind: 'host', id: 'seeds.example' }],
+    widensAccess: false,
+    uses: [{ type: 'wallet.card', id: card }],
+    price: null,
+  });
 });
 
 test('it sends the payment for the page once the policy allows it', async () => {

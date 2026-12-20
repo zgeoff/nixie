@@ -29,12 +29,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
   });
 
-  // The starter rules let the assistant write a skill, and these tests need a question.
-  await testHost.nixie.you.act('rules.change', {
-    kind: 'write',
-    body: { name: 'ask skills', ruling: 'ask', effects: ['skills.write'] },
-  });
-
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
 
@@ -91,6 +85,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(profile.kind === 'done', `the profile write ended ${profile.kind}`);
 
       return readYou().act('models.set-roles', { conversation: 'chosen' });
+    },
+    writeAskRule: async (name: string, effect: string) => {
+      const written = await readYou().act('rules.change', {
+        kind: 'write',
+        body: { name, ruling: 'ask', effects: [effect] },
+      });
+
+      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
     },
     askToWriteSkill: async (text: string) => {
       const asked = await assistant().act('skills.write', {
@@ -441,6 +443,7 @@ test('it tells the model a call that waited for you ran once you approve it, and
     { text: 'The garden skill is saved.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
   await ctx.post('Save a skill for watering the garden.');
 
   await waitFor(() => {
@@ -466,6 +469,8 @@ test('it tells the conversation once that the owner rejected a held call, across
     { text: 'Nothing else.' },
     { text: 'Still nothing.' },
   ]);
+
+  await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -504,6 +509,8 @@ test('it tells the conversation what the owner decided after a forget renews the
     { text: 'Good, the skill is saved.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
+
   const ferns = await ctx.post('Remind me to water the ferns.');
 
   await waitFor(() => {
@@ -539,6 +546,8 @@ test('it keeps a held call outcome out of your conversation, page by page, while
     { text: 'Noted.' },
     { text: 'Noted again.' },
   ]);
+
+  await ctx.writeAskRule('ask skills', 'skills.write');
 
   const held = await ctx.askToWriteSkill(
     '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
@@ -609,6 +618,7 @@ test('it tells the model a call it made waits for the owner, without running it'
     { text: 'I asked you to approve the skill.' },
   ]);
 
+  await ctx.writeAskRule('ask skills', 'skills.write');
   await ctx.post('Save a skill for watering the garden.');
 
   await waitFor(() => {

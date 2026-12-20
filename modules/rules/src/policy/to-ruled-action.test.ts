@@ -56,13 +56,23 @@ test('#toRuledAction reads the places and the things used that the policy read, 
     uses: [{ type: 'vault.card', id: 'crd4' }],
   });
 
-  expect(action.impact).toStrictEqual({
-    changesData: true,
-    undoable: false,
-    widensAccess: false,
-    destinations: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
-    uses: [{ type: 'vault.card', id: 'crd4' }],
-    price: 12,
+  expect(action).toStrictEqual({
+    operation: 'notebook.write',
+    actorID: 'assistant',
+    effects: ['notebook.write'],
+    cause: [{ type: 'agent.thread', id: 'main' }],
+    impact: {
+      changesData: true,
+      undoable: false,
+      widensAccess: false,
+      destinations: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
+      uses: [{ type: 'vault.card', id: 'crd4' }],
+      price: 12,
+    },
+    input: { title: 'groceries' },
+    contentArgs: 'all',
+    atMs: Date.UTC(2031, 2, 3),
+    zone: 'UTC',
   });
 });
 
