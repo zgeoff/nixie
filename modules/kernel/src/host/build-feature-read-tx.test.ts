@@ -506,7 +506,7 @@ test("#readOwnActions reads a forgotten action's input as erased, never its old 
 
   invariant(planted.kind === 'done', 'the bean was planted');
 
-  await ctx.forgetBed(String(planted.value));
+  await ctx.forgetBed(planted.value);
 
   const [listed] = await ctx.readOwnActions('garden.plant', 1);
 
@@ -528,7 +528,7 @@ test('#readOwnActions lets a forget that erases an input erase the result read f
   invariant(planted.kind === 'done', 'the bean was planted');
 
   const taken = await ctx.takeCensus();
-  const forgotten = await ctx.forgetBed(String(planted.value));
+  const forgotten = await ctx.forgetBed(planted.value);
 
   expect({ taken: taken.kind, erasedResults: forgotten.erasedResults }).toStrictEqual({
     taken: 'done',
