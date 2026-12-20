@@ -79,7 +79,7 @@ export function makePersistentSandboxes(
         const answer: AnswerGuest | null =
           reply === undefined ? null : (request) => reply(key, request);
 
-        const fresh = { kind: name, key, spec, matters: kind.carryOver !== undefined };
+        const fresh = { kind: name, key, spec, matters: kind.carryOver !== null };
 
         const ready = await readySandbox(life, {
           kind,
@@ -167,7 +167,7 @@ async function readySandbox(
   }
 
   const carryOver = request.kind.carryOver;
-  const hasCarried = old !== null && carryOver !== undefined;
+  const hasCarried = old !== null && carryOver !== null;
   const made: { created: CreatedSandbox | null } = { created: null };
 
   try {

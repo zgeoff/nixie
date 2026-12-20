@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import type { Service } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import type { NetworkAccess } from '@heynixie/sandbox';
+import type { Guest, NetworkAccess } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { sandboxes } from './sandboxes.ts';
@@ -29,6 +29,14 @@ function setupTest() {
     [...fake.held.values()].map(
       (sandbox) => `${sandbox.spec.image} ${sandbox.isAwake ? 'awake' : 'asleep'}`,
     );
+
+  const carryOver = async (from: Guest, to: Guest) => {
+    carriedWhile.push(listHeld());
+
+    const files = await from.copyOut(['notes']);
+
+    await to.copyIn(files);
+  };
 
   const kindOf = (row: KindRow) => ({
     name: 'box',
@@ -57,17 +65,7 @@ function setupTest() {
   const buildPersistent = (row: KindRow) => {
     const desk = sandboxes.persistent({
       ...kindOf(row),
-      ...(row.carriesOver === true
-        ? {
-            carryOver: async (from, to) => {
-              carriedWhile.push(listHeld());
-
-              const files = await from.copyOut(['notes']);
-
-              await to.copyIn(files);
-            },
-          }
-        : {}),
+      carryOver: row.carriesOver === true ? carryOver : null,
     });
 
     const kit = defineFeature<object>()({

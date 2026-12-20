@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -56,6 +56,7 @@ async function setupTest() {
           image: 'guest:1',
           limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
           answer,
+          carryOver: null,
         }),
       },
     });
@@ -645,6 +646,19 @@ test('it destroys a persistent sandbox with nothing that matters once nobody ope
   });
 });
 
+test('it keeps a persistent sandbox whose kind carries over, however long nobody opens it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+  await ctx.restart();
+
+  ctx.clock.advance(30 * 24 * 60 * 60 * 1000);
+
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual(['studio:1 asleep']);
+});
+
 test('it counts the day unopened from the last close, across restarts', async () => {
   const ctx = await setupTest();
   const box = await ctx.getParts().guest.open('thread-1');
@@ -744,4 +758,10 @@ test('it cleans up nothing while all of nixie is paused, as after a restore', as
     paused: ['press:1 awake'],
     resumed: [],
   });
+});
+
+test('it refuses to compile a persistent kind that leaves out carryOver', () => {
+  type PersistentKindInput = Parameters<typeof sandboxes.persistent>[0];
+
+  expectTypeOf<Omit<PersistentKindInput, 'carryOver'>>().not.toExtend<PersistentKindInput>();
 });

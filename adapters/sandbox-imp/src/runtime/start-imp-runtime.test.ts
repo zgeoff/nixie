@@ -62,7 +62,9 @@ async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
         name: 'bench',
         subjects: {},
         migrations: [],
-        uses: { desk: sandboxes.persistent({ name: 'desk', ...specOf(network) }) },
+        uses: {
+          desk: sandboxes.persistent({ name: 'desk', ...specOf(network), carryOver: null }),
+        },
       });
 
       const runtime = await startImpRuntime({ port: imp.port });

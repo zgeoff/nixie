@@ -47,7 +47,12 @@ async function setupTest() {
     subjects: {},
     migrations: [],
     uses: {
-      desk: sandboxes.persistent({ name: 'desk', ...spec, answer: answerWithKey }),
+      desk: sandboxes.persistent({
+        name: 'desk',
+        ...spec,
+        answer: answerWithKey,
+        carryOver: null,
+      }),
       run: sandboxes.disposable({ name: 'run', ...spec, answer: answerWithKey }),
     },
   });
