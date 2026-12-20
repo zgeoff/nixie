@@ -15,8 +15,9 @@ they retain.
 A copy of the store keeps its keys in a second file. A restore joins the copy's data with the newest
 keys, so what was forgotten after the copy stays forgotten. Each restore starts a new line of
 history. A restore refuses keys older than the data, and keys from another line, because those keys
-hold what another history kept or forgot. The first start after a restore erases content whose key
-is gone, and [decision 0079](0079-a-restored-store-starts-held.md) says what else that start does.
+hold what another history kept or forgot. [The event log](../architecture/event-log.md#key-ring)
+says how the first start after a restore erases content whose key is gone, and
+[decision 0079](0079-a-restored-store-starts-held.md) says what else that start does.
 
 Forget is narrow. It erases the item, the data derived from it, and the summaries and tool results
 of actions that read it. It never chases text the model wrote, as
