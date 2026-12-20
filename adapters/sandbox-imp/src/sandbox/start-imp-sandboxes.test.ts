@@ -72,7 +72,7 @@ test('it creates the imp with no network policy, out of every backup, under its 
   ]);
 });
 
-test('it refuses a sandbox on an impd that cannot leave an imp out of its backups', async () => {
+test('it refuses a sandbox on an impd without the backup opt-out, naming the feature impd must offer', async () => {
   const ctx = await setupTest({ features: { backupOptOut: false } });
 
   const creating = ctx.adapter.create({
@@ -82,10 +82,12 @@ test('it refuses a sandbox on an impd that cannot leave an imp out of its backup
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow('impd cannot leave an imp out of its backups');
+  expect(creating).rejects.toThrow(
+    'impd does not offer features.backupOptOut, so it cannot leave a sandbox out of its backups and nixie holds no sandbox. Run nixie on an impd that offers features.backupOptOut.',
+  );
 });
 
-test('it refuses a sandbox on an impd that does not enforce closed egress, before it creates an imp', async () => {
+test('it refuses a sandbox on an impd that does not enforce egress, naming the feature, before it creates an imp', async () => {
   const ctx = await setupTest();
 
   const adapter = startImpSandboxes({
@@ -108,7 +110,10 @@ test('it refuses a sandbox on an impd that does not enforce closed egress, befor
     toolRoute: false,
   });
 
-  expect(creating).rejects.toThrow('impd does not enforce closed egress');
+  expect(creating).rejects.toThrow(
+    'impd reports egress.isEnforced as false, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+  );
+
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 

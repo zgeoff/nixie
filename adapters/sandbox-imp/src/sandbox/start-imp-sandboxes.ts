@@ -1,5 +1,6 @@
 import type { Sandbox, SandboxAdapter, SandboxSpec, ToolTargetResolver } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sandbox';
+import { BACKUP_OPT_OUT_REFUSAL } from '../constants.ts';
 import { buildRouteRegistry } from '../routing/build-route-registry.ts';
 import type { ImpPort } from '../types.ts';
 import { buildImpSandbox } from './build-imp-sandbox.ts';
@@ -167,11 +168,13 @@ async function requireSafeImpd(port: ImpPort): Promise<void> {
   const features = await port.readFeatures();
 
   if (!features.isEgressEnforced) {
-    throw new Error('impd does not enforce closed egress, so it holds no sandbox');
+    throw new Error(
+      'impd reports egress.isEnforced as false, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+    );
   }
 
   if (!features.hasBackupOptOut) {
-    throw new Error('impd cannot leave an imp out of its backups, so it holds no sandbox');
+    throw new Error(BACKUP_OPT_OUT_REFUSAL);
   }
 }
 

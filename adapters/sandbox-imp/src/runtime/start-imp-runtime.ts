@@ -1,7 +1,7 @@
 import type { Guest, RuntimeSpec, SandboxRuntime, SandboxSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT, STOP_GRACE_MS, requireSandboxSpec } from '@heynixie/sandbox';
 import { P, match } from 'ts-pattern';
-import { SANDBOX_ID_LABEL } from '../constants.ts';
+import { BACKUP_OPT_OUT_REFUSAL, SANDBOX_ID_LABEL } from '../constants.ts';
 import type { RouteRegistry } from '../routing/build-route-registry.ts';
 import { buildImpSandbox } from '../sandbox/build-imp-sandbox.ts';
 import type { ImpPolicyMode, ImpPort } from '../types.ts';
@@ -22,7 +22,7 @@ export async function startImpRuntime(options: ImpRuntimeOptions): Promise<Sandb
 
   // A sandbox's disk may hold the user's files, which must stay out of impd's backups.
   if (!features.hasBackupOptOut) {
-    throw new Error('impd cannot leave an imp out of its backups, so it holds no sandbox');
+    throw new Error(BACKUP_OPT_OUT_REFUSAL);
   }
 
   const networks = pickNetworks(features);
