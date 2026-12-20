@@ -2,7 +2,7 @@
   "name": "@heynixie/v1-definitions",
   "version": "0.0.0",
   "private": true,
-  "description": "the import extension for v1's definitions: written skills, and the owner's persona, prompt overrides and skills",
+  "description": "the import extension for v1's definitions: written skills, and the user's persona, prompt overrides and skills",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

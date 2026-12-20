@@ -2,7 +2,7 @@
   "name": "@heynixie/instructions",
   "version": "0.0.0",
   "private": true,
-  "description": "the owner's persona and prompt overrides, and the prompts built from them",
+  "description": "the user's persona and prompt overrides, and the prompts built from them",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
