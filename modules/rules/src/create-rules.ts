@@ -71,7 +71,6 @@ export function createRules() {
 
   // The policy's config, which says which operations there are, the zone and your actor.
   let config: RulesPolicyConfig | null = null;
-
   const readPlaceLists = (): Readonly<Record<string, ListKeeper>> => config?.placeLists ?? {};
 
   const readKnown = (): ReadonlySet<string> | null => {
@@ -104,7 +103,7 @@ export function createRules() {
   ): Promise<readonly ListedRule[]> => {
     const known = readKnown();
 
-    const kept = new Set(Object.keys(placeLists));
+    const kept = new Set(Object.keys(readPlaceLists()));
 
     const stored: ListedRule[] = [];
 
@@ -349,7 +348,10 @@ export function createRules() {
         const stored = await readStoredRules(tx, 'active');
 
         const known = readKnown();
-        const issues = collectRuleIssues(input.draft.body, known, new Set(Object.keys(placeLists)));
+
+        const listNames = new Set(Object.keys(readPlaceLists()));
+
+        const issues = collectRuleIssues(input.draft.body, known, listNames);
         const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
         const drafted = collectDraftRules(stored, draft, issues, tx.nowMs);
 
@@ -369,7 +371,7 @@ export function createRules() {
             changesData: tested.changesData,
             undoable: tested.undoable,
             widensAccess: tested.widensAccess,
-            destinations: await readPlaces(tx.wired, tested.destinations, placeLists),
+            destinations: await readPlaces(tx.wired, tested.destinations, readPlaceLists()),
             ...(tested.uses === undefined ? {} : { uses: tested.uses }),
             ...(tested.price === undefined ? {} : { price: tested.price }),
           },
@@ -456,7 +458,6 @@ export function createRules() {
       const known = readKnown();
 
       const places = await readPlaces(tx.wired, input.impact.destinations, readPlaceLists());
-
       const uses = await readUses(tx.wired, input.impact.uses ?? [], chosen.readShortID);
 
       const action = toRuledAction(input, chosen.readZone(), { places, uses });

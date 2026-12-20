@@ -12,11 +12,14 @@ export function buildNixieConsent(
   actors: Actors,
   readZone: () => string,
   operations: RulesPolicyConfig['operations'],
+  reads: Pick<RulesPolicyConfig, 'readShortID' | 'isBrought'>,
 ): RulesPolicyConfig {
   return {
     you: actors.owner.id,
     readZone,
     operations,
+    readShortID: reads.readShortID,
+    isBrought: reads.isBrought,
     isFreshTap: () => false,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],

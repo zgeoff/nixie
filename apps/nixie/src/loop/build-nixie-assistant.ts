@@ -348,6 +348,9 @@ export function buildNixieAssistant(actors: Actors, options: NixieAssistantOptio
     outbox,
     runtime: agent.runtime,
 
+    // Readable once the host has started, which is before any action meets the policy.
+    readShortID: surfaceOptions.shortIDs.readShortID,
+
     // The operations the conversation's tools reach.
     reach,
 

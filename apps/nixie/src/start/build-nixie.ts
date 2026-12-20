@@ -122,6 +122,15 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
         actors,
         () => parts.zone,
         () => listOperations(features, services),
+        {
+          readShortID: built.assistant.readShortID,
+          isBrought: (operation) =>
+            features.some((installed) =>
+              (installed.features?.() ?? []).some((brought) =>
+                Object.hasOwn(brought.operations, operation),
+              ),
+            ),
+        },
       ),
     ),
     policyTimeoutMs: POLICY_TIMEOUT_MS,

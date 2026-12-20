@@ -63,6 +63,10 @@ async function setupTest() {
         actors,
         () => 'UTC',
         () => listOperations(features),
+        {
+          readShortID: () => Promise.resolve(null),
+          isBrought: () => false,
+        },
       ),
     ),
     actors: Object.values(actors),

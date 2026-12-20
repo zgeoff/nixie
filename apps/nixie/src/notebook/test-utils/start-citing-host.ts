@@ -52,6 +52,10 @@ export async function startCitingHost(options: CitingHostOptions) {
         actors,
         () => 'UTC',
         () => listOperations(features, services),
+        {
+          readShortID: () => Promise.resolve(null),
+          isBrought: () => false,
+        },
       ),
     ),
     actors: Object.values(actors),

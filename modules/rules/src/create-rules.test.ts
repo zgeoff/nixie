@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done, listOperations } from '@heynixie/kernel';
+import type { ShortIDs } from '@heynixie/kernel';
 import { buildMarket, buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -108,6 +109,7 @@ async function setupTest() {
 
   // An operation the rules read as absent, as if its feature were not installed.
   const absent: { operation: string | null } = { operation: null };
+  const started: { shortIDs: ShortIDs | null } = { shortIDs: null };
 
   const testHost = await startTestHost({
     features,
@@ -125,7 +127,11 @@ async function setupTest() {
         listOperations(features, services).filter(
           (listed) => listed.operation !== absent.operation,
         ),
-      readShortID: (subject, wired) => testHost.host.shortIDs.readShortID(subject, wired),
+      readShortID: (subject, wired) => {
+        invariant(started.shortIDs !== null, 'the policy ran before the host started');
+
+        return started.shortIDs.readShortID(subject, wired);
+      },
       isBrought: (operation) =>
         features.some((installed) =>
           (installed.features?.() ?? []).some((brought) =>
@@ -147,6 +153,8 @@ async function setupTest() {
     }),
     startMs: Date.UTC(2031, 2, 3),
   });
+
+  started.shortIDs = testHost.host.shortIDs;
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.activity',
@@ -217,6 +225,7 @@ async function setupTest() {
           effects: ['devices.issue-operator-code'],
         },
       });
+    },
     openStall: async (name: string, words: readonly string[]) => {
       const opened = await owner.act('market.open', { name, words: [...words] });
 
@@ -1580,7 +1589,6 @@ test('it refuses a payment with no rate that a deny rule matches', async () => {
 
 test('it lets a rule on one card allow a payment with that card, and ask about one with another', async () => {
   const ctx = await setupTest();
-
   const everyday = await ctx.addCard();
   const other = await ctx.addCard();
 
@@ -1638,7 +1646,6 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
 
 test('it offers a rule that pins the card a payment used and its price as the most it may cost', async () => {
   const ctx = await setupTest();
-
   const card = await ctx.addCard();
   const shortID = await ctx.readCardShortID(card);
   const page = await ctx.addPage('18.00', 'EUR');
