@@ -24,8 +24,8 @@
       "entry": [
         "src/start/test-utils/run-start-child.ts",
         "src/release/run-release-build.ts",
-        "src/sends/run-send-child.ts",
-        "src/once/run-once-child.ts",
+        "src/sends/test-utils/run-send-child.ts",
+        "src/once/test-utils/run-once-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",

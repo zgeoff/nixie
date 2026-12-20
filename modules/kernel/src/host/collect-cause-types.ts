@@ -1,6 +1,6 @@
 import type { AnyFeature } from '../types.ts';
 
-export const KERNEL_SUBJECT_TYPES = [
+const KERNEL_SUBJECT_TYPES = [
   'kernel.action',
   'kernel.question',
   'kernel.send',

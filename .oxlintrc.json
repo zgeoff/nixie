@@ -138,8 +138,8 @@
       {
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
-          "apps/nixie/src/sends/run-send-child.ts",
-          "apps/nixie/src/once/run-once-child.ts",
+          "apps/nixie/src/sends/test-utils/run-send-child.ts",
+          "apps/nixie/src/once/test-utils/run-once-child.ts",
           "apps/nixie/src/start/test-utils/run-start-child.ts"
         ]
       }
