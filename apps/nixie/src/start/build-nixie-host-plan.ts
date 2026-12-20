@@ -56,6 +56,10 @@ export interface NixieHostPlan {
   readonly plan: HostPlan<NixieFeatures['features']>;
   readonly built: NixieFeatures;
 
+  // Every operation a capability granted at run time may reach, such as a task's, for a host that
+  // binds the assistant itself.
+  readonly operations: ReadonlySet<string>;
+
   // The installation's actors once a host started from the plan bound them, or null before.
   readonly readActors: () => NixieActors | null;
 
@@ -114,6 +118,7 @@ export function buildNixieHostPlan(
 
   return {
     built,
+    operations,
     readActors: () => bound,
     closeSearch: () =>
       closeNixieSearch(search, { clock: deps.clock, timeoutMs: NIXIE_STOP_TIMEOUT_MS }),

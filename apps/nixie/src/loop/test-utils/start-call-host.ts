@@ -106,10 +106,6 @@ export async function startCallHost(plan: CallHostPlan) {
 
         const actors = pickNixieActors(host.actors);
 
-        const installed = new Set(
-          nixie.plan.features.flatMap((feature) => Object.keys(feature.operations)),
-        );
-
         nixie.built.assistant.bind({
           capability: host.capability(
             actors.assistant,
@@ -126,11 +122,11 @@ export async function startCallHost(plan: CallHostPlan) {
               .act('memory.context', input),
           assistantActorID: actors.assistant.id,
           ownerActorID: actors.owner.id,
-          capabilityFor: makeCapabilityFor(host, actors.assistant, installed),
+          capabilityFor: makeCapabilityFor(host, actors.assistant, nixie.operations),
         });
       },
     },
-    { mode: 'start' },
+    { mode: 'start', onWorkerFailure: logError },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
