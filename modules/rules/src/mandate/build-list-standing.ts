@@ -36,7 +36,7 @@ export function buildListStanding(
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
   return {
     description:
-      'Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule.propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.',
+      "Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule.propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Once a mandate's proposal is forgotten, its rules in force list here with no name. Deny rules are left out.",
     toolName: 'rule_list',
     input: z.strictObject({}),
     output: listStandingOutputSchema,
@@ -57,7 +57,19 @@ export function buildListStanding(
 
       const own = proposals.filter((action) => action.actorID === caller);
 
-      const ownIDs = new Set<string>(own.map((action) => action.id));
+      const keptIDs = new Set<string>(
+        own.filter((action) => parseMandateInput(action) !== null).map((action) => action.id),
+      );
+
+      const erasedIDs = new Set<string>(
+        own.filter((action) => parseMandateInput(action) === null).map((action) => action.id),
+      );
+
+      const erasedVersions = new Map(
+        written
+          .filter((row) => erasedIDs.has(row.action_id))
+          .map((row) => [row.item_id, row.version]),
+      );
 
       const mandates = own
         .flatMap((action) => {
@@ -72,14 +84,14 @@ export function buildListStanding(
         })
         .slice(0, MANDATE_LIST_LIMIT);
 
-      // A rule lists under its mandate only while the whole mandate is in force. Another caller's
-      // mandate rule, and a rule left in force after you retired the rest of its mandate, list as
-      // standing rules.
+      // A rule lists under its mandate only while the whole mandate is in force and its proposal
+      // still holds what it asked. Every other rule in force lists as a standing rule, and a rule
+      // of a mandate whose proposal a forget erased lists with no name, since its name is the title.
       const mandateVersions = new Map(
         written
           .filter(
             (row) =>
-              ownIDs.has(row.action_id) &&
+              keptIDs.has(row.action_id) &&
               isMandateInForce(
                 written.filter((other) => other.action_id === row.action_id),
                 inForce,
@@ -101,14 +113,29 @@ export function buildListStanding(
           return [];
         }
 
-        return [
-          { rule: rule.shortID, name: body.name, ruling: body.ruling, ...toRuleWords(body, zone) },
-        ];
+        const words = toRuleWords(body, zone);
+
+        if (erasedVersions.get(rule.item.id) === rule.version) {
+          return [{ rule: rule.shortID, ruling: body.ruling, ...words }];
+        }
+
+        return [{ rule: rule.shortID, name: body.name, ruling: body.ruling, ...words }];
       });
 
       return done({ mandates, rules });
     },
   };
+}
+
+// What the proposal asked for, or null once a forget erased it.
+function parseMandateInput(action: OwnAction): z.output<typeof mandateInputSchema> | null {
+  if (action.input.kind !== 'present') {
+    return null;
+  }
+
+  const parsed = mandateInputSchema.safeParse(action.input.value);
+
+  return parsed.success ? parsed.data : null;
 }
 
 interface MandateRuleRow {
@@ -131,10 +158,7 @@ function collectMandate(
   rows: readonly MandateRuleRow[],
   context: MandateContext,
 ): ListStandingOutput['mandates'] {
-  const parsed =
-    action.input.kind === 'present' ? mandateInputSchema.safeParse(action.input.value) : null;
-
-  const input = parsed?.success === true ? parsed.data : null;
+  const input = parseMandateInput(action);
   const expiresAtMs = rows[0]?.expires_at_ms ?? pickProposedEnd(input, action.askedAtMs, context);
 
   const state = pickMandateState({

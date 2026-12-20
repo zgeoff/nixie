@@ -211,7 +211,7 @@ test('it reads an active mandate as expired once its end passes', async () => {
   expect(listed.mandates.map((mandate) => mandate.state)).toStrictEqual(['expired']);
 });
 
-test('it keeps the state and end of a mandate whose proposal a forget erased, and never shows what the proposal said', async () => {
+test('it keeps the state and end of a mandate whose proposal a forget erased, lists its rules in force as standing rules with no name, and never shows the title', async () => {
   const ctx = await setupTest();
   const asked = await ctx.propose('Secret notes', '2031-03-03T05:00:00+00:00');
 
@@ -222,16 +222,31 @@ test('it keeps the state and end of a mandate whose proposal a forget erased, an
 
   const listed = await ctx.listStanding();
 
-  expect(listed.mandates).toStrictEqual([
-    {
-      mandate: expect.stringMatching(/^act_/u),
-      proposal: asked.shortID,
-      title: null,
-      state: 'active',
-      expiresAtMs: Date.parse('2031-03-03T05:00:00Z'),
-      rules: [],
-    },
-  ]);
+  expect(listed).toStrictEqual({
+    mandates: [
+      {
+        mandate: expect.stringMatching(/^act_/u),
+        proposal: asked.shortID,
+        title: null,
+        state: 'active',
+        expiresAtMs: Date.parse('2031-03-03T05:00:00Z'),
+        rules: [],
+      },
+    ],
+    rules: [
+      {
+        rule: expect.stringMatching(/^rul_/u),
+        ruling: 'allow',
+        words: '**Allow** `notebook.write`, until 2031-03-03T16:00:00+11:00.',
+      },
+      {
+        rule: expect.stringMatching(/^rul_/u),
+        name: 'reads',
+        ruling: 'allow',
+        words: '**Allow** `rules.list-standing`.',
+      },
+    ],
+  });
 });
 
 test("it leaves out another caller's mandates", async () => {
