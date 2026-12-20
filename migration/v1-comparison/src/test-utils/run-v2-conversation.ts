@@ -244,10 +244,9 @@ export async function runV2Conversation(): Promise<Transcript> {
   // the next message reach the conversation's next request together.
   const keyTurnEnded = Promise.withResolvers<void>();
 
-  testHost.scripted.push({
+  addConversationReplies({
     text: 'I asked you before I keep where the key is.',
     gate: keyTurnEnded.promise,
-    when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
   });
 
   const requestsBeforeKey = testHost.scripted.requests.length;
