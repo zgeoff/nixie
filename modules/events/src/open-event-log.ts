@@ -309,7 +309,41 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readSubjectState: (tx, subject) => readSubjectState(tx, subject),
 
-    readCopies: (tx, subject) => readCopies(tx, subject),
+    readCopies: (tx, subject) => readCopies(tx, subject, 'copies'),
+
+    readQuotes: (tx, subject) => readCopies(tx, subject, 'quotes'),
+
+    eraseQuotes: async (tx, subject, by) => {
+      const erased: string[] = [];
+      const pending = [subject];
+
+      const followed = new Set([`${subject.type}/${subject.id}`]);
+
+      for (let quoted = pending.shift(); quoted !== undefined; quoted = pending.shift()) {
+        for (const eventID of await readCopies(tx, quoted, 'quotes')) {
+          const result = await log.erase(tx, { eventID }, by);
+
+          erased.push(...result.erasedEventIDs);
+
+          const envelope = await readEnvelope(tx, eventID);
+
+          const key = envelope === null ? null : `${envelope.subject.type}/${envelope.subject.id}`;
+
+          if (envelope === null || key === null || followed.has(key)) {
+            continue;
+          }
+
+          const isErased = await readIsErased(tx, envelope.subject);
+
+          if (isErased) {
+            followed.add(key);
+            pending.push(envelope.subject);
+          }
+        }
+      }
+
+      return { erasedEventIDs: erased };
+    },
 
     resolveShortID: async (tx, shortID) => {
       const row = await EVENTS_OWNER.toTables(tx)

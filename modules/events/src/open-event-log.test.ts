@@ -2147,3 +2147,75 @@ test('#readCopies lists the events not yet erased that record a copy of the subj
 
   expect(copies).toStrictEqual(['e-copy']);
 });
+
+test('#readQuotes lists the events not yet erased that quote the subject, and no copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    const references = {
+      'e-quote': [{ role: 'quotes', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-gone': [{ role: 'quotes', target: { type: 'notes.note', id: 'n-1' } }],
+      'e-copy': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
+    };
+
+    for (const [eventID, subjectID] of [
+      ['e-quote', 'n-2'],
+      ['e-gone', 'n-3'],
+      ['e-copy', 'n-4'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        references: references[eventID],
+        payload: { text: eventID },
+      });
+    }
+
+    await ctx.log.erase(tx, { eventID: 'e-gone' }, { actorID: 'owner-1', atMs: 9 });
+  });
+
+  const quotes = await ctx.read((tx) => ctx.log.readQuotes(tx, { type: 'notes.note', id: 'n-1' }));
+
+  expect(quotes).toStrictEqual(['e-quote']);
+});
+
+test('#eraseQuotes erases what quotes the subject, and what quotes a subject left with nothing', async () => {
+  const ctx = await setupTest();
+
+  const quoting = await ctx.write(async (tx) => {
+    for (const [eventID, subjectID, role, targetID] of [
+      ['e-source', 'n-1', null, null],
+      ['e-quote', 'n-2', 'quotes', 'n-1'],
+      ['e-quote-of-quote', 'n-3', 'quotes', 'n-2'],
+      ['e-busy-quote', 'n-4', 'quotes', 'n-1'],
+      ['e-busy-own', 'n-4', null, null],
+      ['e-quote-of-busy', 'n-5', 'quotes', 'n-4'],
+      ['e-copy', 'n-6', 'copies', 'n-1'],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: subjectID },
+        references: role === null ? [] : [{ role, target: { type: 'notes.note', id: targetID } }],
+        payload: { text: eventID },
+      });
+    }
+
+    return ctx.log.eraseQuotes(
+      tx,
+      { type: 'notes.note', id: 'n-1' },
+      { actorID: 'system/kernel', atMs: 9 },
+    );
+  });
+
+  expect(quoting.erasedEventIDs.toSorted()).toStrictEqual([
+    'e-busy-quote',
+    'e-quote',
+    'e-quote-of-quote',
+  ]);
+});
