@@ -501,6 +501,32 @@ test('it keeps the old sandbox when the carry-over fails, and tries again at the
   });
 });
 
+test('it puts the old sandbox back to sleep when the runtime refuses the new one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+
+  ctx.settings.image = 'studio:2';
+
+  await ctx.restart();
+
+  ctx.fake.at = (moment: RuntimeMoment) =>
+    moment === 'create' ? Promise.reject(new Error('no such image')) : Promise.resolve();
+
+  const [failed] = await Promise.allSettled([ctx.getParts().studio.read('profile')]);
+
+  await waitFor(async () => {
+    const notes = await ctx.readNotes();
+
+    expect(notes).toStrictEqual(['studio.desktop ready']);
+  });
+
+  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    held: ['studio:1 asleep'],
+  });
+});
+
 test('it never touches a sandbox that it has no note of', async () => {
   const ctx = await setupTest();
 

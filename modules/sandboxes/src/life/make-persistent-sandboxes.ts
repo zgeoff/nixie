@@ -1,6 +1,7 @@
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import type { OpenOptions, OpenSandbox, PersistentKind } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
+import type { CreatedSandbox } from './create-sandbox.ts';
 import { removeSandbox } from './remove-sandbox.ts';
 import { sleepSandbox } from './sleep-sandbox.ts';
 import type { SandboxLife } from './types.ts';
@@ -161,24 +162,28 @@ async function readySandbox(
     return { id: current.id, guest: old, isNew: false };
   }
 
-  const created = await createSandbox(life, request.fresh, request.answer, request.signal);
-
   const carryOver = request.kind.carryOver;
   const hasCarried = old !== null && carryOver !== undefined;
+  const made: { created: CreatedSandbox | null } = { created: null };
 
   try {
+    made.created = await createSandbox(life, request.fresh, request.answer, request.signal);
+
     if (hasCarried) {
-      await carryOver(old, created.guest);
+      await carryOver(old, made.created.guest);
     }
 
     // Until this commits the old one stands, and after it the new one does.
-    const isReady = await life.notes.ready(created.id, current?.id ?? null);
+    const isReady = await life.notes.ready(made.created.id, current?.id ?? null);
 
     if (!isReady) {
       throw new Error('the sandbox was given up while it was being made');
     }
   } catch (error) {
-    await removeSandbox(life, created.id);
+    // A create that failed removes what it began itself.
+    if (made.created !== null) {
+      await removeSandbox(life, made.created.id);
+    }
 
     if (current !== null && old !== null) {
       await Promise.allSettled([sleepSandbox(life, current.id)]);
@@ -186,6 +191,8 @@ async function readySandbox(
 
     throw error;
   }
+
+  const created = made.created;
 
   if (current !== null) {
     await removeSandbox(life, current.id);
