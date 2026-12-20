@@ -212,13 +212,44 @@ test("it lists a card's code and expiry as too short to scrub, and its number as
 
   const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
 
-  expect(
-    listed.kept.map((card) => ({ label: card.label, isTooShortToScrub: card.isTooShortToScrub })),
-  ).toStrictEqual([
-    { label: 'number', isTooShortToScrub: false },
-    { label: 'expiry', isTooShortToScrub: true },
-    { label: 'code', isTooShortToScrub: true },
-  ]);
+  expect(listed).toStrictEqual({
+    kept: [
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'number',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'number' },
+        },
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'expiry',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'expiry' },
+        },
+        isEnded: false,
+        isTooShortToScrub: true,
+      },
+      {
+        ref: expect.stringContaining('purse/card/'),
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+        isEnded: false,
+        isTooShortToScrub: true,
+      },
+    ],
+    removed: [],
+  });
 });
 
 test('it refuses two uses of one type in one feature before anything starts', async () => {
