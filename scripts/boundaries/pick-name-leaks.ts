@@ -61,6 +61,11 @@ const exceptions = [
     names: ['agent'],
     reason: 'the agent is a reserved feature name until 3c makes it a service',
   },
+  {
+    where: 'modules/agent/src',
+    names: ['threads'],
+    reason: "the agent runs threads, as the design's table allows",
+  },
 ];
 
 // A core package serves every feature, so its code names no feature and no service it doesn't own.
