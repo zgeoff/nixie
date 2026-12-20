@@ -172,7 +172,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   const wrote = await you.act('rules.change', {
     kind: 'write',
-    body: { name: 'ask before remembering', ruling: 'ask', effects: ['memory.remember'] },
+    body: { name: 'ask-memory-writes', ruling: 'ask', effects: ['memory.remember'] },
   });
 
   invariant(wrote.kind === 'done', `the rule write ended ${wrote.kind}`);
