@@ -1,7 +1,7 @@
 # 0073: Search is shared, and each feature owns its derived attachments
 
 - Date: 2026-12-17
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
@@ -42,7 +42,6 @@ Find the derived attachment calls in
 | ------------------------------------------------- | ------------------------------------------------------------------- |
 | Keep derived attachments private to core packages | Search would have to reach across features to update their vectors. |
 | Give the kernel a search hook                     | The kernel would have to know how search starts and stops.          |
-| Add a second kind of plug-in for core packages    | Search can use the same projections and workers as any feature.     |
 | Put search inside events                          | The log would have to handle ranking and an optional encoder.       |
 | Build search separately in each feature           | Each author would have to write the same indexing and ranking code. |
 | Store vectors as events                           | Erasing the source event by ID can leave its vectors behind.        |
