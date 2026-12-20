@@ -161,6 +161,7 @@ test("it names each field of the input that impd's check refuses", async () => {
     memoryMib: 256,
     diskMib: 1024,
     labels: { 'nixie-owner': 'garden' },
+    policy: 'none',
   });
 
   expect(creating).rejects.toThrow(

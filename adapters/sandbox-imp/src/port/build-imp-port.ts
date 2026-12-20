@@ -19,10 +19,31 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
         client.imps.create({
           ...input,
           labels: { ...input.labels },
-          policy: { mode: 'none', allow: [] },
+          policy: { mode: input.policy, allow: [] },
           backup: false,
         }),
       );
+    },
+    readImpState: async (name) => {
+      try {
+        const imp = await client.imps.get({ name });
+
+        return imp.state;
+      } catch (error) {
+        requireNotFound(error);
+
+        return null;
+      }
+    },
+    sleepImp: async (name) => {
+      try {
+        await client.imps.sleep({ name });
+      } catch (error) {
+        requireNotFound(error);
+      }
+    },
+    wakeImp: async (name) => {
+      await withHostError('wake', () => client.requireAwake(name));
     },
     listImps: async () => {
       const imps = await client.imps.list();
@@ -89,6 +110,7 @@ async function readFeatures(
   return {
     hasBackupOptOut: check.info.features?.backupOptOut === true,
     isEgressEnforced: check.info.egress?.isEnforced === true,
+    hasPublicEgress: check.info.features?.publicEgress === true,
   };
 }
 

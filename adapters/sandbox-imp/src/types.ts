@@ -20,6 +20,9 @@ export interface ImpExecOptions {
   readonly killGraceMs: number;
 }
 
+// What an imp reaches: nothing, or the internet with the host's own addresses refused.
+export type ImpPolicyMode = 'none' | 'public';
+
 interface ImpCreateInput {
   readonly name: string;
   readonly image: string;
@@ -27,12 +30,15 @@ interface ImpCreateInput {
   readonly memoryMib: number;
   readonly diskMib: number;
   readonly labels: Readonly<Record<string, string>>;
+  readonly policy: ImpPolicyMode;
 }
 
 interface ImpRow {
   readonly name: string;
   readonly labels: Readonly<Record<string, string>>;
 }
+
+export type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
 
 export interface ImpRelayHandlers {
   readonly onData: (data: Uint8Array) => Promise<void> | void;
@@ -58,6 +64,9 @@ interface ImpFeatures {
 
   // whether impd holds an imp with no network policy to no network at all
   readonly isEgressEnforced: boolean;
+
+  // whether impd can give an imp the internet and refuse it the host's own addresses
+  readonly hasPublicEgress: boolean;
 }
 
 export interface ImpImage {
@@ -77,6 +86,13 @@ export interface ImpPort {
 
   // a name impd does not hold is no error
   readonly removeImp: (name: string) => Promise<void>;
+
+  // null for a name impd does not hold
+  readonly readImpState: (name: string) => Promise<ImpState | null>;
+
+  // keeps the imp's disk; a name impd does not hold is no error
+  readonly sleepImp: (name: string) => Promise<void>;
+  readonly wakeImp: (name: string) => Promise<void>;
   readonly listImages: () => Promise<readonly ImpImage[]>;
   readonly addImage: (image: ImpImage) => Promise<void>;
   readonly openExec: (
