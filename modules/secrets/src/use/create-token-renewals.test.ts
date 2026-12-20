@@ -124,3 +124,48 @@ test('it gives up on a provider that holds the renewal for 30 seconds', async ()
 
   expect(reading).rejects.toThrow('the account service gave no answer within 30000 ms');
 });
+
+test('it renews a token 5 minutes before it ends, and not sooner', async () => {
+  const ctx = setupTest(() =>
+    Promise.resolve(Response.json({ access_token: 'access-turnip-1', expires_in: 3600 })),
+  );
+
+  await ctx.read('https://login.test/token');
+
+  ctx.clock.advance(3600 * 1000 - 5 * 60_000 - 1);
+
+  await ctx.read('https://login.test/token');
+
+  const sentOutside = ctx.sent.length;
+
+  ctx.clock.advance(1);
+
+  await ctx.read('https://login.test/token');
+
+  expect({ sentOutside, sentInside: ctx.sent.length }).toStrictEqual({
+    sentOutside: 1,
+    sentInside: 2,
+  });
+});
+
+test('it renews a token 7 days after its last renewal, though it has not ended', async () => {
+  const ctx = setupTest(() =>
+    Promise.resolve(
+      Response.json({ access_token: 'access-turnip-1', expires_in: 30 * 24 * 60 * 60 }),
+    ),
+  );
+
+  await ctx.read('https://login.test/token');
+
+  ctx.clock.advance(7 * 24 * 60 * 60_000 - 1);
+
+  await ctx.read('https://login.test/token');
+
+  const sentBefore = ctx.sent.length;
+
+  ctx.clock.advance(1);
+
+  await ctx.read('https://login.test/token');
+
+  expect({ sentBefore, sentAfter: ctx.sent.length }).toStrictEqual({ sentBefore: 1, sentAfter: 2 });
+});

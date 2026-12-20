@@ -29,9 +29,6 @@ interface LiveToken {
   readonly endsAtMs: number;
 }
 
-// A token with less than this left is renewed before it is used.
-const RENEW_BEFORE_MS = 60_000;
-
 // A refused token younger than this is no stale one, so renewing it would change nothing.
 const STALE_AFTER_MS = 5 * 60_000;
 const ENDED_TEXT = 'the account must be signed in again';
@@ -149,7 +146,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     read: async (ref, grant) => {
       const held = live.get(ref);
 
-      if (held !== undefined && held.endsAtMs - plan.clock.now() > RENEW_BEFORE_MS) {
+      if (held !== undefined && !isRenewalDue(held, plan.clock.now())) {
         return { kind: 'present', value: held.value };
       }
 
@@ -327,4 +324,14 @@ function isGrantEnded(reply: GrantReply): boolean {
   const code = typeof error === 'string' ? error : error.code;
 
   return ENDED.has(code);
+}
+
+// A token with this much left or less is renewed before it is used.
+const RENEW_BEFORE_MS = 5 * 60_000;
+
+// A token is renewed at least this often, though it has not ended.
+const RENEW_EVERY_MS = 7 * 24 * 60 * 60_000;
+
+function isRenewalDue(token: LiveToken, nowMs: number): boolean {
+  return token.endsAtMs - nowMs <= RENEW_BEFORE_MS || nowMs - token.gotAtMs >= RENEW_EVERY_MS;
 }
