@@ -20,6 +20,11 @@ the package and tag tables below, edit a package's `package.json` and `turbo.jso
 
 Find what each tag may depend on under [Tags](#tags).
 
+A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
+helpers, which only tests and other test helpers may import. `./import` holds a package's part of
+the v1 import, which the import extensions in `migration/` call. `./extension` is a migration
+package's import extension, and `./guest-main` is the entry that runs inside a sandbox.
+
 <!-- generated:packages -->
 
 | Package                     | Tag          | Holds                                                                                                                                            | Subpaths beside `.`            |
@@ -51,6 +56,7 @@ Find what each tag may depend on under [Tags](#tags).
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                         |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                             |                                |
 | `adapters/model-provider`   | adapter      | the model APIs, called from a guest through the host's broker                                                                                    | `./test-utils`, `./guest-main` |
+| `adapters/network`          | adapter      | the one way out: checks every address a host resolves to, and connects to the one it checked                                                     | `./test-utils`                 |
 | `adapters/sandbox-docker`   | adapter      | sandboxes in Docker containers, for tests on a host without impd                                                                                 | `./test-utils`                 |
 | `adapters/sandbox-imp`      | adapter      | sandboxes on impd                                                                                                                                | `./test-utils`                 |
 | `adapters/store-sqlite`     | adapter      | the SQLite store: the file, its writer lock and the worker thread that runs its queries                                                          | `./test-utils`                 |
