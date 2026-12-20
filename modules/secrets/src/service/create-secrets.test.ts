@@ -177,6 +177,50 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   expect(scrubbed).toBe('[secret removed] and [secret removed]');
 });
 
+test("it lists a card's code and expiry as too short to scrub, and its number as long enough", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts(async (wired) => {
+    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' });
+
+    await ctx.purse.cards.put(
+      { wired },
+      {
+        value: '12/29',
+        label: 'expiry',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'expiry' },
+        },
+      },
+    );
+
+    return ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    );
+  });
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect(
+    listed.kept.map((card) => ({ label: card.label, isTooShortToScrub: card.isTooShortToScrub })),
+  ).toStrictEqual([
+    { label: 'number', isTooShortToScrub: false },
+    { label: 'expiry', isTooShortToScrub: true },
+    { label: 'code', isTooShortToScrub: true },
+  ]);
+});
+
 test('it refuses two uses of one type in one feature before anything starts', async () => {
   const service = secrets.create({ send: () => Promise.reject(new Error('nothing to send')) });
 

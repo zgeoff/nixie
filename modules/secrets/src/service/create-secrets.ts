@@ -60,9 +60,6 @@ interface SealedFor {
 interface Running {
   readonly door: SecretDoor;
   readonly context: ServiceContext;
-
-  // every kept value is known by then, so an answer that repeats another is scrubbed too
-  readonly known: Promise<void>;
 }
 
 // The secrets service: it keeps every feature's secrets and hands out sealed secrets for them. Each
@@ -226,14 +223,12 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     };
   };
 
-  const unseal = async (secret: SealedSecret): Promise<SecretUse> => {
+  const unseal = (secret: SealedSecret): Promise<SecretUse> => {
     const found = sealed.get(secret);
 
     if (found === undefined) {
-      throw new SecretRefusedError('nixie did not seal this secret');
+      return Promise.reject(new SecretRefusedError('nixie did not seal this secret'));
     }
-
-    await getRunning().known;
 
     return readUse(found);
   };
@@ -301,7 +296,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               label: head.label,
               sites,
               isEnded: head.isEnded,
-              isTooShortToScrub: head.isTooShortToScrub && !isCardPart(sites),
+              isTooShortToScrub: head.isTooShortToScrub,
             };
           }),
           removed: [
@@ -354,8 +349,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     backOffMs: REMOVE_BACK_OFF_MS,
     wakesOnCommit: true,
     work: async (context) => {
-      await getRunning().known;
-
       const refs = await context.read((tx) => listRemoving(tx.wired));
 
       const failed: unknown[] = [];
@@ -456,7 +449,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         await readSignIns(tx.wired);
       });
 
-      state.running = { door, context, known };
+      state.running = { door, context };
 
       const releases = uses.map((installed) => {
         const use = readAttachable(installed)[attachUse];
@@ -503,10 +496,6 @@ function pickSites(own: SitesRead | undefined, fallback: Sites | undefined): Sit
   }
 
   return (own?.kind === 'own' ? own.sites : undefined) ?? fallback ?? null;
-}
-
-function isCardPart(sites: Sites | null): boolean {
-  return sites?.placement.kind === 'typed' && sites.placement.cardPart !== undefined;
 }
 
 // How long a provider has to answer that it ended a secret.
