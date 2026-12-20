@@ -2,9 +2,10 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { KEY_TABLES } from '@heynixie/events';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -192,6 +193,52 @@ async function setupTest() {
 
     startInterrupted: () => startNixieHost({ ...config, dataPath: interruptedPath }, deps),
 
+    // Starts a release with one more migration in a child that kills itself inside it.
+    upgradeThenCrash: async () => {
+      const child = spawnChild(['upgrade-then-die', config.dataPath, config.rootKeyPath]);
+
+      const output = await new Response(child.stdout).text();
+
+      await child.exited;
+
+      return { signal: child.signalCode, output };
+    },
+
+    // The copy beside the store that an upgrade took, and the files in it.
+    readUpgradeCopy: () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'no upgrade copy sits beside the store');
+
+      return { name, files: readdirSync(join(folder, name)).toSorted() };
+    },
+
+    // Restores the upgrade copy with its own keys, starts it, and reads the rules it holds.
+    restoreUpgradeCopy: async (name: string) => {
+      const storePath = join(folder, 'restored.db');
+
+      const restored = await restoreStoreCopy({
+        dataPath: join(folder, name, COPY_FILES.data),
+        apartPath: join(folder, name, COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath,
+        lineID: crypto.randomUUID(),
+      });
+
+      invariant(restored.kind === 'joined', `the copy did not restore: ${restored.kind}`);
+
+      const started = await startNixieHost({ ...config, dataPath: storePath }, deps);
+
+      invariant(started.kind === 'started', 'the restored copy did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      const listed = await started.nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
+
+      return listed.value.map((rule) => rule.body?.name);
+    },
+
     // Starts nixie in a child and resolves with its first line once it holds the store.
     holdStoreInChild: async () => {
       const child = spawnChild(['hold', config.dataPath, config.rootKeyPath]);
@@ -366,6 +413,26 @@ test('it clears the forgotten bytes on its own once the blocking reader ends, wh
   );
 
   expect(cleared).toBe(true);
+});
+
+test('it keeps the copy whole, with its keys, when an upgrade is killed inside a migration', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRuleAndStop('moss-gate-2291');
+
+  const crashed = await ctx.upgradeThenCrash();
+  const next = await ctx.start();
+
+  const copy = ctx.readUpgradeCopy();
+
+  const names = await ctx.restoreUpgradeCopy(copy.name);
+
+  expect({ crashed, next: next.kind, files: copy.files, names }).toStrictEqual({
+    crashed: { signal: 'SIGKILL', output: 'migrating\n' },
+    next: 'started',
+    files: ['keys.db', 'nixie.db'],
+    names: expect.arrayContaining(['moss-gate-2291']),
+  });
 });
 
 test('it refuses to start a store whose install was killed while it wrote the starter rules', async () => {
