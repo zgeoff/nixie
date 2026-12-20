@@ -169,7 +169,7 @@ async function requireSafeImpd(port: ImpPort): Promise<void> {
 
   if (!features.isEgressEnforced) {
     throw new Error(
-      'impd reports egress.isEnforced as false, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+      'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
     );
   }
 

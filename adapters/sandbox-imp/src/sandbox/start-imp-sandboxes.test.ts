@@ -111,7 +111,7 @@ test('it refuses a sandbox on an impd that does not enforce egress, naming the f
   });
 
   expect(creating).rejects.toThrow(
-    'impd reports egress.isEnforced as false, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
+    'impd does not report egress.isEnforced as true, so it cannot keep a sandbox off the network and nixie holds no sandbox. Run nixie on an impd that enforces egress.',
   );
 
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
