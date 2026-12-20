@@ -106,9 +106,9 @@ async function setupTest() {
         .toSorted((left, right) => left.sheds - right.sheds),
     readHasMark: () => existsSync(join(folder, 'nixie.db.upgrading')),
     readShedsOf: async (restored: Store) => {
-      const version = await restored.readSchemaVersion();
+      const read = await restored.readMigrations([]);
 
-      return version - logVersion;
+      return read.ran - logVersion;
     },
   };
 }

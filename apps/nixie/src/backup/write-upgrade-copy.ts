@@ -64,9 +64,9 @@ async function writeVersionCopy(
   request: UpgradeCopyRequest,
   mark: string,
 ): Promise<string> {
-  const version = await store.readSchemaVersion();
+  const ledger = await store.readMigrations([]);
 
-  const folder = `${request.dataPath}.schema-${String(version)}`;
+  const folder = `${request.dataPath}.schema-${String(ledger.ran)}`;
 
   rmSync(folder, { recursive: true, force: true });
   rmSync(`${folder}.partial`, { recursive: true, force: true });

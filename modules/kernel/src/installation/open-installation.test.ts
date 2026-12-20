@@ -160,7 +160,7 @@ test('#openInstallation copies the store once before an upgrade, whether the ker
   await ctx.create();
 
   const installation = await openInstallation(
-    { ...ctx.store, readPendingMigrations: () => Promise.resolve(1) },
+    { ...ctx.store, readMigrations: () => Promise.resolve({ ran: 1, pending: 1 }) },
     {
       ...ctx.platform,
       roles: ctx.roles,
@@ -190,7 +190,7 @@ test('#startHost never ends the upgrade when the start fails', async () => {
   await ctx.create();
 
   const installation = await openInstallation(
-    { ...ctx.store, readPendingMigrations: () => Promise.resolve(1) },
+    { ...ctx.store, readMigrations: () => Promise.resolve({ ran: 1, pending: 1 }) },
     {
       ...ctx.platform,
       roles: ctx.roles,

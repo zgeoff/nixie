@@ -7,8 +7,7 @@ import { removeCopyMark } from './copy/remove-copy-mark.ts';
 import { writeCopy } from './copy/write-copy.ts';
 import { parseStatementText } from './migrations/parse-statement-text.ts';
 import { pickStatementRefusal } from './migrations/pick-statement-refusal.ts';
-import { readPendingMigrations } from './migrations/read-pending-migrations.ts';
-import { readSchemaVersion } from './migrations/read-schema-version.ts';
+import { readMigrations } from './migrations/read-migrations.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
 import { NestedTransactionError } from './nested-transaction-error.ts';
 import { readRowNumber } from './rows/read-row-number.ts';
@@ -231,8 +230,7 @@ export function createStore(engine: StoreEngine): Store {
 
     isInTransaction,
 
-    readPendingMigrations: (owners) => runInTurn((db) => readPendingMigrations(db, owners)),
-    readSchemaVersion: () => runInTurn((db) => readSchemaVersion(db)),
+    readMigrations: (owners) => runInTurn((db) => readMigrations(db, owners)),
     runMigrations: (owners, atMs) =>
       runInTurn((db) => runScoped(() => runMigrations(db, owners, atMs))),
 

@@ -22,7 +22,9 @@ export async function resolveKernelInstallation(
 ): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal> {
   const schemas = listOwnerSchemas([]);
 
-  if ((await held.store.readPendingMigrations(schemas)) > 0) {
+  const ledger = await held.store.readMigrations(schemas);
+
+  if (ledger.pending > 0) {
     await held.beforeUpgrade();
   }
 

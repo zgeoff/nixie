@@ -477,8 +477,12 @@ export async function openLoggedStore(
   const owners = buildFeatureOwners(plan.features);
   const schemas = listOwnerSchemas(plan.features);
 
-  if (points.beforeUpgrade !== undefined && (await plan.store.readPendingMigrations(schemas)) > 0) {
-    await points.beforeUpgrade();
+  if (points.beforeUpgrade !== undefined) {
+    const ledger = await plan.store.readMigrations(schemas);
+
+    if (ledger.pending > 0) {
+      await points.beforeUpgrade();
+    }
   }
 
   const migrated = await plan.store.runMigrations(schemas, plan.clock.now());

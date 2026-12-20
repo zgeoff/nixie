@@ -82,7 +82,7 @@ if (mode === 'hold') {
   const started = await startNixieHostAt(config, deps, {
     wrap: (inner) => ({
       ...inner,
-      readPendingMigrations: (owners) => inner.readPendingMigrations([...owners, added]),
+      readMigrations: (owners) => inner.readMigrations([...owners, added]),
       runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
     }),
   });

@@ -7,31 +7,30 @@ import { readCatalog } from './read-catalog.ts';
 import { readDeclaredOwners } from './read-declared-owners.ts';
 import type { LedgerTables } from './run-migrations.ts';
 
-// How many migrations a store that already ran some still has to run. A new store has nothing to
-// lose, so it counts none. A plan that runMigrations would refuse counts none too, because running
-// them names the refusal and changes nothing.
-export async function readPendingMigrations(
+// Reads the ledger once, for how many migrations the store ran across every owner and how many of
+// these owners' it still has to run.
+export async function readMigrations(
   db: Kysely<unknown>,
   owners: readonly OwnerSchema[],
-): Promise<number> {
+): Promise<{ readonly ran: number; readonly pending: number }> {
   const declared = await readDeclaredOwners(owners);
-
-  if (declared.kind === 'refused') {
-    return 0;
-  }
 
   return db.transaction().execute(async (transaction) => {
     const ledgers = await sql`
       select name from sqlite_schema where name = 'storage_revisions'`.execute(transaction);
 
     if (ledgers.rows.length === 0) {
-      return 0;
+      return { ran: 0, pending: 0 };
     }
 
     const ledger = await toTypedTables<LedgerTables>(transaction)
       .selectFrom('storage_revisions')
       .select(['owner', 'position', 'name', 'checksum'])
       .execute();
+
+    if (declared.kind === 'refused' || ledger.length === 0) {
+      return { ran: ledger.length, pending: 0 };
+    }
 
     const catalog = await readCatalog(transaction);
 
@@ -41,6 +40,6 @@ export async function readPendingMigrations(
       catalog.map((entry) => entry.name),
     );
 
-    return plan.kind === 'refused' || ledger.length === 0 ? 0 : plan.steps.length;
+    return { ran: ledger.length, pending: plan.kind === 'refused' ? 0 : plan.steps.length };
   });
 }
