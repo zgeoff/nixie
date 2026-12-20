@@ -245,7 +245,8 @@ Each value of configuration has one owner.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.
-- A feature declares each credential with `secrets.use`, and the secrets service keeps its value.
-  The feature passes a sealed secret to a fetch, a socket or a page. Only the secrets service opens
-  it, as the request leaves, and only for the secret's sites. Read
+- A feature declares each credential with `secrets.use`, and the secrets service keeps its value and
+  renews each sign-in at least every 7 days, though no feature uses it. The feature passes a sealed
+  secret to a fetch, a socket or a page. Only the secrets service opens it, as the request leaves,
+  and only for the secret's sites. Read
   [0076](../decisions/0076-settings-and-secrets-are-two-stores.md) for the reason.
