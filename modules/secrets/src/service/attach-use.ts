@@ -69,7 +69,7 @@ export interface SecretsList {
 
 // The transaction of whoever writes. Only an action's own has action, and a change of sites needs
 // one.
-export interface PutTx {
+interface PutTx {
   readonly wired: WiredTx;
   readonly action?: { readonly widensAccess: boolean };
 }

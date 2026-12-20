@@ -12,7 +12,7 @@ import { z } from 'zod';
 // Where a process waits for the kill: once the provider renewed the sign-in and before nixie keeps
 // the new token; once a remove committed and before nixie tells the provider; or once the provider
 // answered the revoke and before nixie writes what it said.
-export type SecretsHoldPoint = 'none' | 'after-token' | 'before-revoke' | 'after-revoke';
+type SecretsHoldPoint = 'none' | 'after-token' | 'before-revoke' | 'after-revoke';
 
 // The ways out a distribution hands the service and its features: the network adapter's.
 type WaysOut = Parameters<typeof withSecrets>[0];

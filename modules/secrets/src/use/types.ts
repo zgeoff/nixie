@@ -42,7 +42,7 @@ interface ValueToType {
   readonly origins: readonly string[];
 }
 
-export interface TypeRequest {
+interface TypeRequest {
   // the address the page must still have in the same step that types each value
   readonly origin: string;
   readonly values: readonly ValueToType[];

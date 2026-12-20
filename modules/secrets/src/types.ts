@@ -5,7 +5,7 @@ export type HttpSend = (url: string, init: RequestInit) => Promise<Response>;
 // What a holder gets: the same shape, with the secret placed inside and scrubbed from the reply.
 export type BoundFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 // What part of a payment card a value is, which only its owner can say.
 export type CardPart = 'number' | 'expiry' | 'security-code';

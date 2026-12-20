@@ -4,7 +4,7 @@ import type { CardPart, SecretScrub } from '../types.ts';
 import { findLeavingRefusal } from './find-leaving-refusal.ts';
 import type { PageChecks } from './types.ts';
 
-export interface TypedOnPage {
+interface TypedOnPage {
   readonly tab: string;
   readonly value: string;
   readonly cardPart: CardPart | undefined;

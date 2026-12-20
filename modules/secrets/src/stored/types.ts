@@ -69,11 +69,9 @@ export type ReadWork<S extends Scope> = <T>(
 ) => Promise<T>;
 
 // The write a worker gets, which opens a write transaction.
-export type WriteWork<S extends Scope> = <T>(
-  work: (tx: SecretsWriteTx<S>) => Promise<T>,
-) => Promise<T>;
+type WriteWork<S extends Scope> = <T>(work: (tx: SecretsWriteTx<S>) => Promise<T>) => Promise<T>;
 
-export interface SlotAccess<S extends Scope> {
+interface SlotAccess<S extends Scope> {
   readonly read: ReadWork<S>;
   readonly write: WriteWork<S>;
 }
@@ -94,7 +92,7 @@ export type SecretReplace =
 
 // The owner sees the label, never the value. The label is sealed with the value, so it is null when
 // that payload is damaged.
-export interface SecretHead {
+interface SecretHead {
   readonly ref: SecretRef;
   readonly label: string | null;
   readonly version: number;
@@ -107,7 +105,7 @@ export interface SecretHead {
   readonly isTooShortToScrub: boolean;
 }
 
-export interface SecretAuditLine {
+interface SecretAuditLine {
   readonly version: number;
   readonly change: 'created' | 'replaced' | 'withdrawn';
   readonly atMs: number;

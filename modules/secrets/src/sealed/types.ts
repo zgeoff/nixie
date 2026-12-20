@@ -10,7 +10,7 @@ export interface FetchInitWithSecret extends RequestInit {
 export type FetchWithSecret = (url: string, init?: FetchInitWithSecret) => Promise<Response>;
 
 // The same for a page in nixie's own browser.
-export interface FillRequest {
+interface FillRequest {
   readonly tab: string;
   readonly fields: readonly { readonly control: string; readonly secret: SealedSecret }[];
   readonly submit: string;

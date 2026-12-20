@@ -28,6 +28,7 @@
         "src/once/run-once-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
+        "src/secrets/test-utils/run-secrets-child.ts",
         "src/search/test-utils/run-search-child.ts",
         "src/loop/test-utils/run-call-child.ts",
         "src/loop/test-utils/kill-before-commit-preload.ts",

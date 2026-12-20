@@ -6,7 +6,7 @@ import type { SecretsTables } from '../stored/types.ts';
 // tell.
 export type RemovalOutcome = 'confirmed' | 'refused' | 'unknown' | 'not-attempted';
 
-export interface SitesTables {
+interface SitesTables {
   // the event that seals where a secret may go, for one that doesn't use its feature's default
   readonly secrets_sites: { ref: string; event_id: string; subject_id: string; seq: number };
   readonly secrets_removals: { ref: string; outcome: RemovalOutcome; at_ms: number };
