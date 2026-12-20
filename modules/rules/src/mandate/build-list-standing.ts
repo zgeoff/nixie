@@ -30,7 +30,7 @@ const READ_IMPACT = {
 } as const;
 
 // What the caller may already do without asking: its own newest mandates, and the standing allow
-// and ask rules that apply to it. A mandate's rules show under the mandate, never as standing rules.
+// and ask rules that apply to it. A mandate's rules show under the mandate while it is in force.
 export function buildListStanding(
   deps: ListStandingDeps,
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {

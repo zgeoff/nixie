@@ -35,8 +35,7 @@ export function pickMandateState(facts: MandateFacts): MandateState | null {
     })
     .with('rejected', () => 'rejected')
     .with('expired', 'withdrawn', () => 'lapsed')
-    .with('refused', 'failed', 'revoked', () => (facts.hasAsked ? 'lapsed' : null))
-    .with('denied', () => null)
+    .with('refused', 'denied', 'failed', 'revoked', () => (facts.hasAsked ? 'lapsed' : null))
     .with('sending', 'sent', (state) => {
       invariant(false, `A mandate proposal never sends, but one reads as ${state}`);
     })

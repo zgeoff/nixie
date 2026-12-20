@@ -47,6 +47,11 @@ test.each<[string, Omit<MandateFacts, 'nowMs' | 'hasAsked'>, MandateState]>([
     'lapsed',
   ],
   [
+    'a yes that a deny rule refused at commit as lapsed',
+    { state: 'denied', expiresAtMs: 2000, isInForce: false },
+    'lapsed',
+  ],
+  [
     'a yes whose write failed as lapsed',
     { state: 'failed', expiresAtMs: 2000, isInForce: false },
     'lapsed',
