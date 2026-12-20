@@ -7,10 +7,11 @@
 
 ## Decision
 
-The distribution builds one search service beside the event log and passes each feature its own
-port. Search owns the keyword and vector indexes, ranking and the encoder. Each feature chooses
-which event kinds to index and feeds search through its own in-memory projection. The log replays
-the projection at startup and feeds it committed changes in order.
+The distribution builds one search service (`modules/search`) beside the event log and passes each
+feature its own port. Search owns the keyword and vector indexes, ranking and the encoder, which
+runs on `adapters/encoder-onnx`. Each feature chooses which event kinds to index and feeds search
+through its own in-memory projection. The log replays the projection at startup and feeds it
+committed changes in order.
 
 The log seals a derived attachment under the key of one source event, outside that event's original
 attachment list. Use one only for data you can compute again from that event, such as a vector.

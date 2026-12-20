@@ -137,7 +137,7 @@ Find each exception to a lint rule, with its reason and the change that removes 
 config for a whole file, or in a disable comment above a single line.
 
 `bun run check:name-leaks` refuses the folder name of a feature package in the `src/` of a core
-package. It also refuses the key of a service, such as `timers`, in a core package other than the
+package. It also refuses the key of a service, such as `search`, in a core package other than the
 one that owns that service.
 
 `bun run test` refuses:
