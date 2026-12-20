@@ -1,9 +1,13 @@
 import type { ActionState } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { MandateState } from './types.ts';
 
 export interface MandateFacts {
   readonly state: ActionState;
+
+  // whether the proposal reached a card
+  readonly hasAsked: boolean;
 
   // null once a forget erased what the proposal said, so its end is unknown
   readonly expiresAtMs: number | null;
@@ -13,9 +17,9 @@ export interface MandateFacts {
   readonly isInForce: boolean;
 }
 
-// A mandate's state from its proposal's action. A card nobody answered by the end lapses, and a
-// mandate whose rules you retired or changed has ended. A proposal that never reached a card, such
-// as one a deny rule refused, is no mandate, so it reads as null.
+// A card nobody answered by the end lapses, as does a yes that wrote no rules. A mandate whose
+// rules you retired or changed has ended. A proposal that never reached a card, such as one a deny
+// rule refused, is no mandate.
 export function pickMandateState(facts: MandateFacts): MandateState | null {
   const isOver = facts.expiresAtMs !== null && facts.expiresAtMs <= facts.nowMs;
 
@@ -31,5 +35,10 @@ export function pickMandateState(facts: MandateFacts): MandateState | null {
     })
     .with('rejected', () => 'rejected')
     .with('expired', 'withdrawn', () => 'lapsed')
-    .otherwise(() => null);
+    .with('refused', 'failed', 'revoked', () => (facts.hasAsked ? 'lapsed' : null))
+    .with('denied', () => null)
+    .with('sending', 'sent', (state) => {
+      invariant(false, `A mandate proposal never sends, but one reads as ${state}`);
+    })
+    .exhaustive();
 }

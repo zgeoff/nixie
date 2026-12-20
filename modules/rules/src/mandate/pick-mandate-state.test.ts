@@ -4,7 +4,7 @@ import { pickMandateState } from './pick-mandate-state.ts';
 import type { MandateFacts } from './pick-mandate-state.ts';
 import type { MandateState } from './types.ts';
 
-test.each<[string, Omit<MandateFacts, 'nowMs'>, MandateState | null]>([
+test.each<[string, Omit<MandateFacts, 'nowMs' | 'hasAsked'>, MandateState]>([
   [
     'a card that waits as pending',
     { state: 'asked', expiresAtMs: 2000, isInForce: false },
@@ -42,20 +42,48 @@ test.each<[string, Omit<MandateFacts, 'nowMs'>, MandateState | null]>([
     'lapsed',
   ],
   [
-    'a proposal a deny rule refused as no mandate',
-    { state: 'denied', expiresAtMs: 2000, isInForce: false },
-    null,
+    'a yes that its apply refused as lapsed',
+    { state: 'refused', expiresAtMs: 2000, isInForce: false },
+    'lapsed',
   ],
   [
-    'a proposal its check refused as no mandate',
-    { state: 'refused' satisfies ActionState, expiresAtMs: 2000, isInForce: false },
-    null,
+    'a yes whose write failed as lapsed',
+    { state: 'failed', expiresAtMs: 2000, isInForce: false },
+    'lapsed',
+  ],
+  [
+    'a yes whose cause was stopped as lapsed',
+    { state: 'revoked', expiresAtMs: 2000, isInForce: false },
+    'lapsed',
   ],
   [
     'a pending card whose input was erased as pending',
     { state: 'asked', expiresAtMs: null, isInForce: false },
     'pending',
   ],
-])('#pickMandateState reads %s', (_case, facts, expected) => {
-  expect(pickMandateState({ ...facts, nowMs: 1000 })).toBe(expected);
+])('#pickMandateState reads %s, after a card', (_case, facts, expected) => {
+  expect(pickMandateState({ ...facts, hasAsked: true, nowMs: 1000 })).toBe(expected);
+});
+
+test.each<[string, ActionState]>([
+  ['a deny rule refused', 'denied'],
+  ['its check refused', 'refused'],
+  ['failed', 'failed'],
+  ['was stopped with its cause', 'revoked'],
+])('#pickMandateState reads a proposal that %s before any card as no mandate', (_case, state) => {
+  expect(
+    pickMandateState({ state, hasAsked: false, expiresAtMs: 2000, isInForce: false, nowMs: 1000 }),
+  ).toBeNull();
+});
+
+test('#pickMandateState throws on a proposal that sends', () => {
+  expect(() =>
+    pickMandateState({
+      state: 'sent',
+      hasAsked: true,
+      expiresAtMs: 2000,
+      isInForce: false,
+      nowMs: 1000,
+    }),
+  ).toThrow('A mandate proposal never sends');
 });

@@ -237,6 +237,28 @@ test("it lists a rule of another caller's mandate that applies to the caller as 
   ]);
 });
 
+test('it lists a rule still in force as a standing rule once you retire the rest of its mandate', async () => {
+  const ctx = await setupTest();
+
+  await ctx.proposeWith({
+    title: 'Two notes',
+    rules: [
+      { ruling: 'allow', effects: ['notebook.write'] },
+      { ruling: 'allow', effects: ['notebook.tag'] },
+    ],
+  });
+
+  await ctx.answer('approve');
+  await ctx.retireRule('Two notes');
+
+  const listed = await ctx.listStanding();
+
+  expect({
+    states: listed.mandates.map((mandate) => mandate.state),
+    rules: listed.rules.map((rule) => rule.name),
+  }).toStrictEqual({ states: ['ended'], rules: ['Two notes', 'reads'] });
+});
+
 test('it lists the standing allow and ask rules that apply to the caller, and no deny rule or mandate rule', async () => {
   const ctx = await setupTest();
 

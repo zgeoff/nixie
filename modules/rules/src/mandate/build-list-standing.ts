@@ -72,9 +72,20 @@ export function buildListStanding(
         })
         .slice(0, MANDATE_LIST_LIMIT);
 
-      // Another caller's mandate rule that applies to this caller lists as a standing rule.
+      // A rule lists under its mandate only while the whole mandate is in force. Another caller's
+      // mandate rule, and a rule left in force after you retired the rest of its mandate, list as
+      // standing rules.
       const mandateVersions = new Map(
-        written.filter((row) => ownIDs.has(row.action_id)).map((row) => [row.item_id, row.version]),
+        written
+          .filter(
+            (row) =>
+              ownIDs.has(row.action_id) &&
+              isMandateInForce(
+                written.filter((other) => other.action_id === row.action_id),
+                inForce,
+              ),
+          )
+          .map((row) => [row.item_id, row.version]),
       );
 
       const rules = active.flatMap((rule) => {
@@ -128,10 +139,10 @@ function collectMandate(
 
   const state = pickMandateState({
     state: action.state,
+    hasAsked: action.questionShortID !== null,
     expiresAtMs,
     nowMs: context.nowMs,
-    isInForce:
-      rows.length > 0 && rows.every((row) => context.inForce.get(row.item_id) === row.version),
+    isInForce: isMandateInForce(rows, context.inForce),
   });
 
   if (state === null) {
@@ -167,4 +178,12 @@ function pickProposedEnd(
   });
 
   return end.kind === 'ends' ? end.expiresAtMs : null;
+}
+
+// Whether a mandate wrote rules and every one of them is still in force, unchanged.
+function isMandateInForce(
+  rows: readonly MandateRuleRow[],
+  inForce: ReadonlyMap<string, number>,
+): boolean {
+  return rows.length > 0 && rows.every((row) => inForce.get(row.item_id) === row.version);
 }
