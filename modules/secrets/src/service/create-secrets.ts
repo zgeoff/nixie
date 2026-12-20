@@ -1,5 +1,11 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { InstalledUse, ReadTx, Service, ServiceContext } from '@heynixie/kernel';
+import type {
+  InstalledUse,
+  ReadTx,
+  Service,
+  ServiceContext,
+  WorkerContext,
+} from '@heynixie/kernel';
 import { parseBinding } from '../binding/parse-binding.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -21,6 +27,8 @@ import type {
   SignIn,
   Sites,
 } from './attach-use.ts';
+import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
+import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
@@ -44,6 +52,12 @@ type ServiceScope = SecretsScope<typeof SECRETS_SERVICE, 'secret', ServiceTables
 
 const REMOVE_EVERY_MS = 60_000;
 const REMOVE_BACK_OFF_MS = 5000;
+
+// The longest the renewal worker sleeps, so a sign-in put since its last look is never far behind.
+const RENEW_LOOK_EVERY_MS = 60 * 60_000;
+
+// The pause after a renewal that failed, as v1 gave it: 30 seconds, doubling up to 5 minutes.
+const RETRY_FIRST_MS = 30_000;
 
 interface NewValue {
   readonly value: string;
@@ -388,6 +402,66 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     },
   });
 
+  const listSignIns = kit.readPort(async (tx) => ({
+    kept: await stored.listRenewedAt(tx),
+    sites: await readAllOwnSites(tx),
+  }));
+
+  // In memory, as v1 kept it: a restart tries each failed renewal again at once.
+  const retries = new Map<string, RenewalRetry>();
+
+  const readDueSignIns = async (context: WorkerContext<ServiceScope>): Promise<SignInRenewals> => {
+    const found = await context.read((tx) => listSignIns(tx.wired));
+
+    const nowMs = getRunning().context.clock.now();
+
+    return collectSignInRenewals({ ...found, holders, retries, nowMs });
+  };
+
+  // Renews each sign-in that nobody used for 7 days, as v1 did, so a provider that drops an idle
+  // refresh token keeps this one. A busy or broken provider never ends a sign-in: its renewal is
+  // tried again after a back-off. A failure that is no refusal is reported once the round ends.
+  const renewSignIns = kit.worker({
+    name: 'renew-sign-ins',
+    everyMs: RENEW_LOOK_EVERY_MS,
+    backOffMs: RETRY_FIRST_MS,
+    work: async (context) => {
+      const first = await readDueSignIns(context);
+
+      if (first.due.length === 0) {
+        return { nextAtMs: first.nextAtMs };
+      }
+
+      const failed: unknown[] = [];
+
+      for (const signIn of first.due) {
+        try {
+          const use = await readUse(signIn);
+
+          await getRunning().door.renew(use);
+
+          retries.delete(signIn.ref);
+        } catch (error) {
+          const nowMs = getRunning().context.clock.now();
+
+          retries.set(signIn.ref, buildRetry(retries.get(signIn.ref), nowMs));
+
+          if (!(error instanceof SecretRefusedError)) {
+            failed.push(error);
+          }
+        }
+      }
+
+      if (failed.length > 0) {
+        throw new AggregateError(failed, `${failed.length} sign-ins could not be renewed`);
+      }
+
+      const after = await readDueSignIns(context);
+
+      return { nextAtMs: after.nextAtMs };
+    },
+  });
+
   // Every client secret that the service seals itself, so it is scrubbed from texts like any other.
   const readSignIns = kit.readPort(async (tx) => {
     const all = await readAllOwnSites(tx);
@@ -403,7 +477,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     key: SECRETS_SERVICE,
     owner: kit.feature({
       operations: {},
-      workers: [removeSecrets],
+      workers: [removeSecrets, renewSignIns],
       projections: [kit.projection(stored.projection), kit.projection(SITES_PROJECTION)],
     }),
     check: readRepeatedType,
@@ -511,6 +585,17 @@ async function waitForTimeout(context: ServiceContext, signal: AbortSignal): Pro
   await context.clock.sleep(TELL_TIMEOUT_MS, signal);
 
   return 'unknown';
+}
+
+const RETRY_MOST_MS = 5 * 60_000;
+
+function buildRetry(previous: RenewalRetry | undefined, nowMs: number): RenewalRetry {
+  const failures = (previous?.failures ?? 0) + 1;
+
+  return {
+    failures,
+    retryAtMs: nowMs + Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MOST_MS),
+  };
 }
 
 function readRepeatedType(uses: readonly InstalledUse[]): string | null {

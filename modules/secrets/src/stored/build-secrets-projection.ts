@@ -32,9 +32,16 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
       if (event.kind === kinds.renewal) {
         const renewal = parseRenewalClear(event.clear, event.eventID);
 
+        // Only a token from the provider settles a mark with neither flag.
+        const isRenewed = !renewal.isUnsure && !renewal.isEnded;
+
         await toTableWriter<SecretRow>(db)
           .updateTable(names.current)
-          .set({ is_unsure: renewal.isUnsure ? 1 : 0, is_ended: renewal.isEnded ? 1 : 0 })
+          .set({
+            is_unsure: renewal.isUnsure ? 1 : 0,
+            is_ended: renewal.isEnded ? 1 : 0,
+            ...(isRenewed ? { renewed_at_ms: event.atMs } : {}),
+          })
           .where('ref', '=', renewal.ref)
           .where('version', '=', renewal.version)
           .execute();
@@ -52,6 +59,7 @@ export function buildSecretsProjection<Tables extends TableShape<Tables>>(
         seq: event.seq,
         is_unsure: clear.isUnsure === true ? 1 : 0,
         is_ended: 0,
+        renewed_at_ms: event.atMs,
       };
 
       await toTableWriter<SecretRow>(db)

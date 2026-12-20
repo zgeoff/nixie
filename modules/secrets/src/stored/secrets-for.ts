@@ -33,6 +33,10 @@ export type SecretsFactory<Tables extends TableShape<Tables>> = <
   spec: SecretsSpec<Owner, Type> & SecretsTablesCheck<Tables, Owner, Type>,
 ) => StoredSecrets<Owner, Type, Tables>;
 
+interface DbHolder {
+  readonly db: object;
+}
+
 // An owner declares its stored secrets once, curried on its own tables, and spreads the migrations
 // and projection into its own definition. The owner reads labels and versions, and hands a use the
 // source, never the value.
@@ -49,6 +53,17 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       renewalKind: `${spec.owner}.${spec.type}-renewal` as const,
       names,
       scrub: spec.scrub,
+    };
+
+    // The event of each version that a removal wrote.
+    const readWithdrawnEvents = async (tx: DbHolder): Promise<Set<string>> => {
+      const withdrawn = await toTableReader<SecretAuditRow>(tx.db)
+        .selectFrom(names.audit)
+        .select('event_id')
+        .where('change', '=', 'withdrawn')
+        .execute();
+
+      return new Set(withdrawn.map((line) => line.event_id));
     };
 
     return {
@@ -159,6 +174,23 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         read: () => read((tx) => readSecretValue(tx, names, ref)),
       }),
       withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
+      listRenewedAt: async (tx) => {
+        const rows = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['ref', 'event_id', 'renewed_at_ms', 'is_ended'])
+          .orderBy('renewed_at_ms')
+          .execute();
+
+        const withdrawn = await readWithdrawnEvents(tx);
+
+        return rows
+          .filter((row) => !withdrawn.has(row.event_id))
+          .map((row) => ({
+            ref: parseSecretRef(row.ref),
+            renewedAtMs: row.renewed_at_ms,
+            isEnded: row.is_ended === 1,
+          }));
+      },
       listWithdrawn: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
@@ -166,13 +198,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           .orderBy('seq')
           .execute();
 
-        const withdrawn = await toTableReader<SecretAuditRow>(tx.db)
-          .selectFrom(names.audit)
-          .select('event_id')
-          .where('change', '=', 'withdrawn')
-          .execute();
-
-        const ended = new Set(withdrawn.map((line) => line.event_id));
+        const ended = await readWithdrawnEvents(tx);
 
         return rows.filter((row) => ended.has(row.event_id)).map((row) => parseSecretRef(row.ref));
       },

@@ -4,12 +4,16 @@ import { toCleanError } from '../fetch/to-clean-error.ts';
 import { buildValueForms } from '../scrub/build-value-forms.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRead, SecretScrub } from '../types.ts';
+import { buildRenewalDueAtMs } from './build-renewal-due-at-ms.ts';
 import type { RequestsInFlight } from './create-requests-in-flight.ts';
 import type { Network, OAuthGrant } from './types.ts';
 
 export interface TokenRenewals {
   // The short-lived token of a grant, renewed first when it is about to end.
   readonly read: (ref: string, grant: OAuthGrant) => Promise<SecretRead>;
+
+  // Renews a grant now, for one that nobody used for as long as the provider may keep it idle.
+  readonly renew: (ref: string, grant: OAuthGrant) => Promise<void>;
   readonly drop: (ref: string) => void;
 
   // The site refused the live token. The next read renews it, unless it was new.
@@ -159,6 +163,15 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       live.set(ref, renewed);
 
       return { kind: 'present', value: renewed.value };
+    },
+    renew: async (ref, grant) => {
+      live.delete(ref);
+
+      const renewed = await startRenewal(ref, grant);
+
+      if (renewed !== null) {
+        live.set(ref, renewed);
+      }
     },
     drop: (ref) => {
       live.delete(ref);
@@ -326,12 +339,6 @@ function isGrantEnded(reply: GrantReply): boolean {
   return ENDED.has(code);
 }
 
-// A token with this much left or less is renewed before it is used.
-const RENEW_BEFORE_MS = 5 * 60_000;
-
-// A token is renewed at least this often, though it has not ended.
-const RENEW_EVERY_MS = 7 * 24 * 60 * 60_000;
-
 function isRenewalDue(token: LiveToken, nowMs: number): boolean {
-  return token.endsAtMs - nowMs <= RENEW_BEFORE_MS || nowMs - token.gotAtMs >= RENEW_EVERY_MS;
+  return nowMs >= buildRenewalDueAtMs(token);
 }

@@ -44,6 +44,9 @@ export interface SecretDoor {
   // Ends every use of a secret that was removed or given a new value.
   readonly cut: (ref: string) => void;
 
+  // Renews a sign-in now, though nobody uses it. Throws what the renewal met.
+  readonly renew: (use: SecretUse) => Promise<void>;
+
   // Tells the provider to end a removed grant. It never throws, because nothing waits on it.
   readonly revoke: (
     use: SecretUse,
@@ -124,6 +127,12 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     cut: (ref) => {
       requests.cut(ref);
       renewals.drop(ref);
+    },
+
+    renew: async (use) => {
+      if (use.grant !== undefined) {
+        await renewals.renew(use.ref, use.grant);
+      }
     },
 
     revoke: async (use, last, signal) => {

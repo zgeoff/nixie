@@ -16,6 +16,9 @@ export interface SecretRow {
 
   // 1 once the provider said that it accepts this version no more
   readonly is_ended: number;
+
+  // When the provider last gave a token for this version, or when it was put, whichever is later
+  readonly renewed_at_ms: number;
 }
 
 export interface SecretAuditRow {
@@ -119,6 +122,12 @@ interface SecretMeta {
   readonly prefix?: string;
 }
 
+export interface RenewedAt {
+  readonly ref: SecretRef;
+  readonly renewedAtMs: number;
+  readonly isEnded: boolean;
+}
+
 interface SecretReplaceOptions {
   readonly base: number;
 }
@@ -170,6 +179,11 @@ export interface StoredSecrets<
     tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
     ref: SecretRef,
   ) => Promise<SecretReplace>;
+
+  // When each kept secret was last renewed or put, without opening any value, oldest first.
+  readonly listRenewedAt: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+  ) => Promise<readonly RenewedAt[]>;
 
   // Each withdrawn secret that nobody has erased yet, oldest first.
   readonly listWithdrawn: (

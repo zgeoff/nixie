@@ -15,10 +15,16 @@ async function setupTest() {
   browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
 
   const sent: string[] = [];
+  const renewed: string[] = [];
 
   // Answers the provider's end of an account. Set it to a promise that never ends to cut nixie
-  // there.
-  const provider = { told: 0, answer: () => Promise.resolve(new Response('')) };
+  // there. renewal answers each renewal, and renewed holds the token each one sent.
+  const provider = {
+    told: 0,
+    answer: () => Promise.resolve(new Response('')),
+    renewed,
+    renewal: () => Response.json({ access_token: 'access-parsnip-1', expires_in: 3600 }),
+  };
 
   const network: Network = {
     fetch: (url, init) => {
@@ -26,6 +32,14 @@ async function setupTest() {
         provider.told += 1;
 
         return provider.answer();
+      }
+
+      if (url === 'https://accounts.test/token') {
+        const text = typeof init.body === 'string' ? init.body : '';
+
+        renewed.push(new URLSearchParams(text).get('refresh_token') ?? '');
+
+        return Promise.resolve(provider.renewal());
       }
 
       const auth = new Headers(init.headers).get('authorization') ?? '';
@@ -347,4 +361,103 @@ test('it goes on removing a sign-in after nixie died while the provider was told
     list: { kept: [], removed: [{ ref, outcome: 'confirmed' }] },
     told: 2,
   });
+});
+
+test('it leaves a sign-in that nobody uses alone for 7 days after it was put', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const putAtMs = ctx.host.clock.now();
+
+  ctx.host.clock.advance(604_800_000 - 1);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: putAtMs + 604_800_000,
+    renewed: [],
+  });
+});
+
+test('it renews a sign-in that nobody uses every 7 days, by the time it kept across a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const renewedAtMs = ctx.host.clock.now();
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  restarted.clock.advance(604_800_000 - 60_000);
+
+  const early = await restarted.runWorker('secrets.renew-sign-ins');
+
+  const renewedEarly = [...ctx.provider.renewed];
+
+  restarted.clock.advance(60_000);
+
+  await restarted.runWorker('secrets.renew-sign-ins');
+
+  expect({ early, renewedEarly, renewed: ctx.provider.renewed }).toStrictEqual({
+    early: renewedAtMs + 604_800_000,
+    renewedEarly: ['refresh-parsnip-1'],
+    renewed: ['refresh-parsnip-1', 'refresh-parsnip-1'],
+  });
+});
+
+test.each([429, 503])(
+  'it keeps a sign-in whose provider answers %i to a renewal, and tries again 30 seconds later',
+  async (status) => {
+    const ctx = await setupTest();
+
+    await ctx.host.host.writePorts((wired) =>
+      ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+    );
+
+    ctx.provider.renewal = () => Response.json({ error: 'invalid_grant' }, { status });
+
+    ctx.host.clock.advance(604_800_000);
+
+    const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+    const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+    expect({
+      retryInMs: (nextAtMs ?? 0) - ctx.host.clock.now(),
+      isEnded: list.kept.map((kept) => kept.isEnded),
+      renewed: ctx.provider.renewed,
+    }).toStrictEqual({ retryInMs: 30_000, isEnded: [false], renewed: ['refresh-parsnip-1'] });
+  },
+);
+
+test('it stops renewing a sign-in that the provider ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.provider.renewal = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+  const list = await ctx.host.host.readPorts((wired) => ctx.signIn.list({ wired }));
+
+  expect({
+    nextAtMs,
+    isEnded: list.kept.map((kept) => kept.isEnded),
+    renewed: ctx.provider.renewed,
+  }).toStrictEqual({ nextAtMs: null, isEnded: [true], renewed: ['refresh-parsnip-1'] });
 });
