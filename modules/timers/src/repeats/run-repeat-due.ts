@@ -6,7 +6,7 @@ import type { RepeatRow } from './read-repeat.ts';
 import { writeRepeatArmed } from './write-repeat-armed.ts';
 import type { ReadZone } from './write-repeat-armed.ts';
 
-export interface FiredTime {
+interface FiredTime {
   readonly key: string;
   readonly dueAtMs: number;
   readonly missed: number;

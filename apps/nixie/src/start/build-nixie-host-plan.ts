@@ -20,7 +20,7 @@ import type { NixieActors } from './pick-nixie-actors.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
-export interface NixieWorkerFailure {
+interface NixieWorkerFailure {
   readonly worker: string;
   readonly reason: string;
 }

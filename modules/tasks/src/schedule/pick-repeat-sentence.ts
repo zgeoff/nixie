@@ -1,6 +1,6 @@
 import type { Trigger } from '@heynixie/timers';
 
-export interface JobLimits {
+interface JobLimits {
   readonly turns: number | null;
   readonly dollars: number | null;
 }

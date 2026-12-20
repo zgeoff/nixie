@@ -27,6 +27,8 @@
         "src/sends/run-send-child.ts",
         "src/once/run-once-child.ts",
         "src/reminders/test-utils/run-reminder-child.ts",
+        // run by hand to measure what a kept reminder costs
+        "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
         "src/secrets/test-utils/run-secrets-child.ts",
         "src/search/test-utils/run-search-child.ts",

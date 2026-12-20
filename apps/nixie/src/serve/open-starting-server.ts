@@ -18,7 +18,7 @@ export interface ServerIO {
   readonly previews: PreviewRelay;
 }
 
-export interface StartingServer {
+interface StartingServer {
   readonly server: NixieServer;
 
   // Serves the API of the host once its start resolves.

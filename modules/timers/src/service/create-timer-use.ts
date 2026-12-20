@@ -30,7 +30,7 @@ export type DueTime = Omit<Due, 'topic'>;
 
 // Runs as the feature, in the transaction that marks the time as come. A throw undoes its writes,
 // and the time is tried again later.
-export type OnDue<S extends Scope> = (tx: WriteTx<S>, due: DueTime) => Promise<DueResult | void>;
+type OnDue<S extends Scope> = (tx: WriteTx<S>, due: DueTime) => Promise<DueResult | void>;
 
 export interface TimerUseOptions<S extends Scope> {
   readonly onDue: OnDue<S>;
