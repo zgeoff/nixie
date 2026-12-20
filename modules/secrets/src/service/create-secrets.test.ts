@@ -415,6 +415,51 @@ test('it renews a sign-in that nobody uses every 7 days, by the time it kept acr
   });
 });
 
+test('it renews a sign-in 7 days after the provider gave it a new refresh token', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  ctx.provider.renewal = () =>
+    Response.json({ access_token: 'access-parsnip-2', refresh_token: 'refresh-parsnip-2' });
+
+  ctx.host.clock.advance(604_800_000);
+
+  await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  const rotatedAtMs = ctx.host.clock.now();
+
+  ctx.host.clock.advance(604_800_000 - 1);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: rotatedAtMs + 604_800_000,
+    renewed: ['refresh-parsnip-1'],
+  });
+});
+
+test('it never renews a sign-in that was removed', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.remove({ wired }, ref));
+
+  ctx.host.clock.advance(604_800_000);
+
+  const nextAtMs = await ctx.host.runWorker('secrets.renew-sign-ins');
+
+  expect({ nextAtMs, renewed: ctx.provider.renewed }).toStrictEqual({
+    nextAtMs: null,
+    renewed: [],
+  });
+});
+
 test.each([429, 503])(
   'it keeps a sign-in whose provider answers %i to a renewal, and tries again 30 seconds later',
   async (status) => {

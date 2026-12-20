@@ -53,7 +53,7 @@ type ServiceScope = SecretsScope<typeof SECRETS_SERVICE, 'secret', ServiceTables
 const REMOVE_EVERY_MS = 60_000;
 const REMOVE_BACK_OFF_MS = 5000;
 
-// The longest the renewal worker sleeps, so a sign-in put since its last look is never far behind.
+// The longest the renewal worker sleeps. Each round returns when the next sign-in is due.
 const RENEW_LOOK_EVERY_MS = 60 * 60_000;
 
 // The pause after a renewal that failed, as v1 gave it: 30 seconds, doubling up to 5 minutes.
