@@ -7,7 +7,7 @@ has no impd.
 
 | Suite                                                                                                            | What it checks                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, each network policy, the reverse forward and idle sleep |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, each network policy, and a reverse forward over a sleep |
 | [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle        |
 | [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files          |
 
