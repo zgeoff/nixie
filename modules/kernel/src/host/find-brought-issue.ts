@@ -18,7 +18,7 @@ export function findBroughtIssue(
       return `${feature.name} brings features, and the capabilities table was made without it`;
     }
 
-    if (bringer.usableBy.toSorted().join(',') !== feature.usableBy.toSorted().join(',')) {
+    if (!isSameCallers(bringer.usableBy, feature.usableBy)) {
       return `${feature.name} lets ${feature.usableBy.join(', ')} use what it brings, and the capabilities table was made with a ${feature.name} that lets ${bringer.usableBy.join(', ')} use it`;
     }
 
@@ -30,4 +30,13 @@ export function findBroughtIssue(
   }
 
   return null;
+}
+
+function isSameCallers(left: readonly string[], right: readonly string[]): boolean {
+  const sortedRight = right.toSorted();
+
+  return (
+    left.length === right.length &&
+    left.toSorted().every((caller, index) => caller === sortedRight[index])
+  );
 }

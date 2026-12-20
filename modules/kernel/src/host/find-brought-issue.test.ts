@@ -32,3 +32,17 @@ test.each([
 
   expect(findBroughtIssue({ rows: [], callers, bringers }, features)).toBe(issue);
 });
+
+test('it refuses a table whose bringer names one caller with a comma where the feature names two', () => {
+  const features = [{ ...buildMarket(), usableBy: ['left', 'right'] }];
+
+  const table = {
+    rows: [],
+    callers: ['left', 'right', 'left,right'],
+    bringers: [{ name: 'market', usableBy: ['left,right'] }],
+  };
+
+  expect(findBroughtIssue(table, features)).toBe(
+    'market lets left, right use what it brings, and the capabilities table was made with a market that lets left,right use it',
+  );
+});
