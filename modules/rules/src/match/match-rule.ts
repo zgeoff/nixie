@@ -1,7 +1,16 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition.ts';
 import type { ConditionInput } from '../condition/types.ts';
-import type { MatchFields, RuleBody, RuleCheck, RuleMatch, RuledAction } from '../types.ts';
+import { PLACE_LIST_NAME } from '../constants.ts';
+import type {
+  MatchFields,
+  RuleBody,
+  RuleCheck,
+  RuleMatch,
+  RuledAction,
+  RuledPlace,
+  RuledUse,
+} from '../types.ts';
 import { findArgument } from './find-argument.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
 
@@ -57,6 +66,7 @@ function isFieldsMatch(fields: MatchFields, action: RuledAction, isCovering: boo
           fields.subjects?.some((subject) => subject.type === ref.type && subject.id === ref.id) ===
           true,
       )) &&
+    (fields.uses === undefined || isUsesMatch(fields.uses, action.impact.uses ?? [], isCovering)) &&
     (fields.actors === undefined || fields.actors.includes(action.actorID)) &&
     (fields.checks === undefined ||
       fields.checks.every((check) => isCheckMet(check, action.input, isCovering)))
@@ -86,8 +96,20 @@ function isImpactMatch(
     (impact.changesData === undefined || impact.changesData === held.changesData) &&
     (impact.undoable === undefined || impact.undoable === held.undoable) &&
     (impact.widensAccess === undefined || impact.widensAccess === held.widensAccess) &&
+    (impact.price === undefined || isPriceMatch(impact.price, held.price)) &&
     (impact.destinations === undefined ||
       isDestinationsMatch(impact.destinations, held.destinations, isCovering))
+  );
+}
+
+function isPriceMatch(
+  limit: NonNullable<NonNullable<MatchFields['impact']>['price']>,
+  held: RuledAction['impact']['price'],
+): boolean {
+  return (
+    typeof held === 'number' &&
+    (limit.atMost === undefined || held <= limit.atMost) &&
+    (limit.over === undefined || held > limit.over)
   );
 }
 
@@ -103,14 +125,43 @@ function isDestinationsMatch(
     return held.length === 0;
   }
 
-  const isFit = (place: RuledAction['impact']['destinations'][number]) =>
+  const isFit = (place: RuledPlace) =>
     listed.some(
       (entry) =>
         entry.kind === place.kind &&
-        (entry.in === undefined || entry.in.some((pattern) => isPatternMatch(pattern, place.id))),
+        (entry.in === undefined || entry.in.some((pattern) => isPlaceListed(pattern, place))),
     );
 
   return isCovering ? held.every((place) => isFit(place)) : held.some((place) => isFit(place));
+}
+
+// A name such as @known stands for a list that another feature keeps. A name that nothing keeps
+// holds no place, and the editor flags it.
+function isPlaceListed(pattern: string, place: RuledPlace): boolean {
+  return PLACE_LIST_NAME.test(pattern)
+    ? place.lists?.includes(pattern) === true
+    : isPatternMatch(pattern, place.id);
+}
+
+// A list speaks only for the types it names, so an allow for one skill doesn't have to name every
+// other thing the action uses. A thing with no short ID fits only an entry that lists no IDs.
+function isUsesMatch(
+  listed: NonNullable<MatchFields['uses']>,
+  held: readonly RuledUse[],
+  isCovering: boolean,
+): boolean {
+  const named = held.filter((ref) => listed.some((entry) => entry.type === ref.type));
+
+  const isFit = (ref: RuledUse) =>
+    listed.some(
+      (entry) =>
+        entry.type === ref.type &&
+        (entry.in === undefined || (ref.id !== null && entry.in.includes(ref.id))),
+    );
+
+  return isCovering
+    ? named.length > 0 && named.every((ref) => isFit(ref))
+    : named.some((ref) => isFit(ref));
 }
 
 function isCheckMet(check: RuleCheck, input: unknown, isCovering: boolean): boolean {

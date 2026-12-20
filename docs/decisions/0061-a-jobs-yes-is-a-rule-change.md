@@ -1,7 +1,7 @@
 # 0061: A job's yes is a rule change
 
 - Date: 2026-12-09
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
@@ -16,8 +16,8 @@ rule changes:
 
 Each exception and each allow rule matches the job's own subject in the cause, as well as the
 `tasks.run` type, so it covers that job's runs and no other job. The yes never touches a deny rule,
-or a rule whose match depends on arguments, destinations, sources or a condition. Those rules keep
-deciding each action.
+or a rule whose match depends on arguments, destinations, a price, what an action uses or a
+condition. Those rules keep deciding each action.
 
 The yes goes through the path every proposed rule change takes, as a question whose action widens
 access. The rules stay the one place that decides an action, as

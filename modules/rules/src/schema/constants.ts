@@ -70,11 +70,22 @@ const draftSchema = z.object({
   body: ruleBodySchema,
 });
 
+const testedUseSchema = z.object({
+  type: z.string(),
+  id: z.string().describe("The thing's short ID."),
+});
+
 const testedImpactSchema = z.object({
   changesData: z.boolean(),
   undoable: z.boolean(),
   widensAccess: z.boolean(),
   destinations: z.array(placeSchema),
+  uses: z.array(testedUseSchema).optional(),
+  price: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("In dollars, the distribution's one currency; null when nixie has no rate."),
 });
 
 const causeSchema = z.array(subjectSchema);

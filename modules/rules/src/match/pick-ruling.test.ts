@@ -526,3 +526,45 @@ test('it asks about every action while a rule cannot be read', () => {
     credits: [damaged],
   });
 });
+
+test('it asks about an action with a price and no rate under a rule that allows every payment, and credits no allow', () => {
+  const ctx = setupTest();
+  const allow = buildMockStoredRule({ name: 'any payment', ruling: 'allow' });
+
+  const action = buildMockRuledAction({
+    impact: {
+      changesData: true,
+      undoable: false,
+      widensAccess: false,
+      destinations: [],
+      price: null,
+    },
+  });
+
+  expect(ctx.pick([allow], action)).toStrictEqual({
+    kind: 'ask',
+    text: 'nixie has no exchange rate today, so it does not know what it costs',
+    credits: [],
+  });
+});
+
+test('it refuses an action with a price and no rate that a deny rule matches', () => {
+  const ctx = setupTest();
+  const deny = buildMockStoredRule({ name: 'no-payments', ruling: 'deny' });
+
+  const action = buildMockRuledAction({
+    impact: {
+      changesData: true,
+      undoable: false,
+      widensAccess: false,
+      destinations: [],
+      price: null,
+    },
+  });
+
+  expect(ctx.pick([deny], action)).toStrictEqual({
+    kind: 'deny',
+    text: 'the rule no-payments refuses notebook.write',
+    credits: [deny],
+  });
+});

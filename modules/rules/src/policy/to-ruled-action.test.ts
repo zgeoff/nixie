@@ -3,13 +3,19 @@ import { buildMockPolicyInput } from '../test-utils/build-mock-policy-input.ts';
 import { toConditionInput, toRuledAction } from './to-ruled-action.ts';
 
 test('#toRuledAction gives an operation that declares no effects its own name as its effect', () => {
-  const action = toRuledAction(buildMockPolicyInput({ effects: [] }), 'UTC');
+  const action = toRuledAction(buildMockPolicyInput({ effects: [] }), 'UTC', {
+    places: [],
+    uses: [],
+  });
 
   expect(action.effects).toStrictEqual(['notebook.write']);
 });
 
 test('#toRuledAction reads every argument as content when the operation marks none', () => {
-  const action = toRuledAction(buildMockPolicyInput(), 'Europe/London');
+  const action = toRuledAction(buildMockPolicyInput(), 'Europe/London', {
+    places: [],
+    uses: [],
+  });
 
   expect(action).toStrictEqual({
     operation: 'notebook.write',
@@ -25,9 +31,39 @@ test('#toRuledAction reads every argument as content when the operation marks no
 });
 
 test('#toRuledAction reads the content arguments the operation marks', () => {
-  const action = toRuledAction(buildMockPolicyInput({ contentArgs: ['body'] }), 'UTC');
+  const action = toRuledAction(buildMockPolicyInput({ contentArgs: ['body'] }), 'UTC', {
+    places: [],
+    uses: [],
+  });
 
   expect(action.contentArgs).toStrictEqual(new Set(['body']));
+});
+
+test('#toRuledAction reads the places and the things used that the policy read, and the price', () => {
+  const input = buildMockPolicyInput({
+    impact: {
+      changesData: true,
+      undoable: false,
+      destinations: [{ kind: 'host', id: 'seeds.example' }],
+      widensAccess: false,
+      uses: [{ type: 'vault.card', id: '9a1f0c2e-5b7d-4e8a-a3c6-0d2f4b6e8a1c' }],
+      price: 12,
+    },
+  });
+
+  const action = toRuledAction(input, 'UTC', {
+    places: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
+    uses: [{ type: 'vault.card', id: 'crd4' }],
+  });
+
+  expect(action.impact).toStrictEqual({
+    changesData: true,
+    undoable: false,
+    widensAccess: false,
+    destinations: [{ kind: 'host', id: 'seeds.example', lists: ['@known'] }],
+    uses: [{ type: 'vault.card', id: 'crd4' }],
+    price: 12,
+  });
 });
 
 test('#toConditionInput gives a condition the cause types and the place IDs', () => {
@@ -44,7 +80,9 @@ test('#toConditionInput gives a condition the cause types and the place IDs', ()
     },
   });
 
-  expect(toConditionInput(toRuledAction(input, 'UTC'))).toStrictEqual({
+  const read = { places: input.impact.destinations, uses: [] };
+
+  expect(toConditionInput(toRuledAction(input, 'UTC', read))).toStrictEqual({
     operation: 'notebook.write',
     effects: ['notebook.write'],
     cause: ['tasks.run', 'tasks.job'],

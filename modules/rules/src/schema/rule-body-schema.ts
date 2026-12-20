@@ -49,9 +49,18 @@ const destinationSchema = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      'The places of that kind, exact or with *, such as *@example.org. Leave it out for any.',
+      'The places of that kind, exact or with *, such as *@example.org, or a list by its name, such as @known. Leave it out for any.',
     ),
 });
+
+const priceSchema = z
+  .strictObject({ atMost: z.number().optional(), over: z.number().optional() })
+  .refine((price) => price.atMost !== undefined || price.over !== undefined, {
+    message: 'a price needs atMost, over or both',
+  })
+  .describe(
+    "What the action costs, in dollars, the distribution's one currency. An action with no price doesn't match.",
+  );
 
 const impactSchema = z
   .strictObject({
@@ -64,12 +73,22 @@ const impactSchema = z
       .describe(
         'none matches an action that reaches no place outside nixie. A list matches the places an action reaches: an allow rule covers an action only when every place fits the list.',
       ),
+    price: priceSchema.optional(),
   })
   .refine((impact) => Object.values(impact).some((value) => value !== undefined), {
     message: 'an impact needs at least one field',
   });
 
 const subjectSchema = z.strictObject({ type: subjectTypeSchema, id: z.string().min(1) });
+
+const usedThingSchema = z.strictObject({
+  type: subjectTypeSchema.describe('The type of thing, such as skills.skill.'),
+  in: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe('The short IDs of the things. Leave it out for any thing of that type.'),
+});
 
 // The fields that say which actions a rule matches. An except block holds only these.
 const matchFields = {
@@ -80,6 +99,9 @@ const matchFields = {
   ),
   subjects: listOf(subjectSchema).describe(
     "Exact subjects in the action's cause, such as one job. Leave it out for any.",
+  ),
+  uses: listOf(usedThingSchema).describe(
+    'Things the action uses, such as one skill. An allow rule covers an action only when it uses a thing of a listed type, and each one of that type is listed.',
   ),
   actors: listOf(z.string().min(1)),
   checks: listOf(checkSchema),
