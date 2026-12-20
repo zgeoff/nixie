@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { isEventStream } from '../fetch/is-event-stream.ts';
 import type { RequestInFlight } from './create-requests-in-flight.ts';
 
@@ -24,7 +25,11 @@ export function endWithBody(reply: Response, request: RequestInFlight): Response
             request.end();
             controller.close();
           } else {
-            controller.enqueue(next.value);
+            const chunk: unknown = next.value;
+
+            invariant(chunk instanceof Uint8Array, 'a reply body gave something but bytes');
+
+            controller.enqueue(chunk);
           }
         } catch (error) {
           request.end();

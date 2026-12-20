@@ -73,11 +73,12 @@ test('it scrubs the secret from each message, and from an error while it reads t
 
   const first = await messages.next();
 
+  const firstMessage: unknown = first.value;
   const second = messages.next();
 
   await Promise.allSettled([second]);
 
-  expect({ first: first.value, closes }).toStrictEqual({
+  expect({ first: firstMessage, closes }).toStrictEqual({
     first: 'you sent [secret removed]',
     closes: 1,
   });

@@ -169,7 +169,7 @@ async function setupTest() {
           .orderBy('seq')
           .execute();
 
-        return rows.map((row) => JSON.parse(row.clear));
+        return rows.map((row): unknown => JSON.parse(row.clear));
       }),
     end: () => running.host.runWorker('secrets.remove-secrets'),
     restart: async () => {
@@ -254,11 +254,11 @@ test('it sends an ended sign-in no more, also after a restart, until a new one t
     Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 })),
   );
 
-  await expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
+  expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
 
   await ctx.restart();
 
-  await expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
+  expect(ctx.callServer('shed', shed)).rejects.toThrow('must be signed in again');
 
   const before = await ctx.host.host.readPorts((wired) => ctx.keyring.servers.list({ wired }));
 
@@ -287,8 +287,7 @@ test("it sends one server's sign-in nowhere but to that server", async () => {
 
   await ctx.addServer('barn');
 
-  await expect(ctx.callServer('barn', shed)).rejects.toThrow(SecretRefusedError);
-
+  expect(ctx.callServer('barn', shed)).rejects.toThrow(SecretRefusedError);
   expect(ctx.sent).toStrictEqual([]);
 });
 
@@ -299,7 +298,7 @@ test('it types each password on its own site alone', async () => {
 
   await ctx.fill('shed', shed);
 
-  await expect(ctx.fill('barn', shed)).rejects.toThrow('this secret is not for https://barn.test');
+  expect(ctx.fill('barn', shed)).rejects.toThrow('this secret is not for https://barn.test');
 
   await ctx.fill('barn', barn);
 
@@ -316,7 +315,7 @@ test('it keeps no secret that has nowhere to go', async () => {
     ctx.keyring.passwords.put({ wired }, { value: 'password-turnip', label: 'shed' }),
   );
 
-  await expect(adding).rejects.toThrow('say where this password may go');
+  expect(adding).rejects.toThrow('say where this password may go');
 });
 
 // v1: create-vault-procedures, it saves a 1-character password, says nixie cannot redact it, and
@@ -358,13 +357,13 @@ test('it asks before a password may go to one more site, and refuses an action t
 
   const hidden = await ctx.act('keyring.sneak-site', input);
 
-  await expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
+  expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
 
   const asked = await ctx.act('keyring.allow-site', input);
 
   invariant(asked.kind === 'asked', `the change ended ${asked.kind}`);
 
-  await expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
+  expect(ctx.fill('barn', ref)).rejects.toThrow(SecretRefusedError);
 
   const questions = await ctx.host.capability().act('kernel.questions', { state: 'open' });
 
@@ -402,11 +401,11 @@ test('it sends a secret nowhere once its own sites were forgotten', async () => 
 
   await ctx.act('kernel.forget', { subject: { type: 'secrets.secret', id: bound.subject_id } });
 
-  await expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
+  expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
 
   await ctx.restart();
 
-  await expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
+  expect(ctx.fill('shed', ref)).rejects.toThrow('so it goes nowhere');
 });
 
 test.each([
@@ -533,7 +532,9 @@ test('it gives a transport that drops the secret nothing to send, and the secret
     body: '',
   });
 
-  expect(() => forgetful({ headers: { authorization: `Bearer ${String(secret)}` } })).toThrow(
+  const asUnknown: unknown = secret;
+
+  expect(() => forgetful({ headers: { authorization: `Bearer ${String(asUnknown)}` } })).toThrow(
     'a sealed secret',
   );
 
@@ -548,20 +549,17 @@ test('it opens no sealed secret that it did not make, and none after a restart o
 
   const old = ctx.keyring.servers.seal(ref);
 
-  await expect(ctx.callWith(createSealedSecret())).rejects.toThrow(
-    'nixie did not seal this secret',
-  );
+  expect(ctx.callWith(createSealedSecret())).rejects.toThrow('nixie did not seal this secret');
 
   await ctx.restart();
 
-  await expect(ctx.callWith(old)).rejects.toThrow('nixie did not seal this secret');
+  expect(ctx.callWith(old)).rejects.toThrow('nixie did not seal this secret');
 
   const secret = ctx.keyring.servers.seal(ref);
 
   await ctx.act('keyring.disconnect', { ref });
 
-  await expect(ctx.callWith(secret)).rejects.toThrow(SecretRefusedError);
-
+  expect(ctx.callWith(secret)).rejects.toThrow(SecretRefusedError);
   expect(ctx.sent).toStrictEqual([]);
 });
 

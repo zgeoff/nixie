@@ -104,7 +104,9 @@ test('it gives up on a provider that holds the renewal for 30 seconds', async ()
     (signal) =>
       new Promise((_resolve, reject) => {
         signal?.addEventListener('abort', () => {
-          reject(signal.reason);
+          const reason = signal.reason instanceof Error ? signal.reason : new Error('cut');
+
+          reject(reason);
         });
       }),
   );
