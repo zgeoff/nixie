@@ -1131,7 +1131,7 @@
       ]
     },
     {
-      "what": "v1 and v2 start a task, pass it its brief, and carry its report and its end to the conversation differently, and deliver a reminder differently",
+      "what": "v1 and v2 start a task, pass it its brief, and carry its report and its end to the conversation differently, and deliver a reminder differently. v2's tasks_start result is {kind, taskID, tools, isRepeat}, where v1's has the task ID, its name and a note. v2's tasks_message result says hop: 2, where v1's says hop: 1. In v2 the task's report reaches the conversation in the same request as the task's message, where v1 sends the report alone",
       "why": { "kind": "step", "step": "8b" },
       "parts": [
         {
