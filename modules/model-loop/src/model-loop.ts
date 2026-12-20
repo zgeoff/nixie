@@ -114,8 +114,8 @@ function buildPoolWorkers(
           try {
             const ended = await runThreadWork(ctx, runtime, thread);
 
-            // A commit of this slot's own wakes every loop but its own, so the slot looks again at
-            // once for a thread that the commit lets go on.
+            // A commit of this slot's own never wakes this slot, so the slot looks again at once for
+            // a thread that the commit lets go on.
             const threadAtMs = ended.hasMoved ? ctx.atMs : ended.nextAtMs;
 
             dueAtMs.push(threadAtMs);

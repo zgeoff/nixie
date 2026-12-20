@@ -645,6 +645,36 @@ test('it wakes a reader once all the timers due together are delivered, never be
   expect(new Set(seen)).toStrictEqual(new Set([0, 3]));
 });
 
+test('it delivers a timer that comes due as its set commits, with the clock still', async () => {
+  const garden = buildGardenFeature();
+  const scheduled = createTimerParts({ handlers: { garden: garden.handler(recordDelivery) } });
+
+  const testHost = await startTestHost({
+    features: [scheduled.feature, garden.feature],
+    startMs: 1_800_000_000_000,
+    workers: 'running',
+  });
+
+  await waitForQuiet();
+
+  await testHost.write(scheduled.feature, (tx) =>
+    scheduled.timers.at(tx.wired, {
+      key: 'garden/a1',
+      topic: 'garden',
+      dueAtMs: 1_800_000_000_000,
+      payload: {},
+    }),
+  );
+
+  await waitForQuiet();
+
+  const deliveries = await testHost.read(garden.feature, (tx) => garden.readDeliveries(tx));
+
+  expect(deliveries).toStrictEqual([
+    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+  ]);
+});
+
 test('it names the subject a timer serves as a copy on each of its events', async () => {
   const ctx = await setupTest({
     garden: () => Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
