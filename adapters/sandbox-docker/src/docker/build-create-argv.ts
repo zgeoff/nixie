@@ -16,12 +16,18 @@ export interface RootProfile {
 // it with a signal. Docker grants each by default, and no more of its defaults.
 const ROOT_CAPABILITIES = ['CHOWN', 'SETUID', 'SETGID', 'KILL'] as const;
 
+// The container's name, and the one label, as key=value, that its adapter finds it by.
+export interface ContainerNames {
+  readonly name: string;
+  readonly label: string;
+}
+
 // A sandbox is a container with no network, a read-only root, no capability, no setuid gain, limits
 // on memory, processes and CPU, and a tmpfs at /tmp as its disk. Its own process only keeps it up,
 // and every guest command runs as an exec.
 export function buildCreateArgv(
-  name: string,
-  spec: SandboxSpec,
+  container: ContainerNames,
+  spec: Pick<SandboxSpec, 'image' | 'limits'>,
   root: RootProfile | null,
 ): readonly string[] {
   const memory = `${String(spec.limits.memoryMiB)}m`;
@@ -30,9 +36,9 @@ export function buildCreateArgv(
   return [
     'create',
     '--name',
-    name,
+    container.name,
     '--label',
-    `${OWNER_LABEL}=${spec.owner}`,
+    container.label,
     '--network',
     'none',
     '--read-only',

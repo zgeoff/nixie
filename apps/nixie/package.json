@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@heynixie/sandbox-docker": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

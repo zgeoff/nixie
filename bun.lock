@@ -65,6 +65,7 @@
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "adapters/sandbox-imp": {
@@ -134,6 +135,7 @@
       },
       "devDependencies": {
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
