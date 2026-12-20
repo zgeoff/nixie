@@ -71,7 +71,7 @@ export interface NixieAssistantOptions {
 }
 
 // What the agent service's context and the conversation's capability are, once the host starts.
-export interface HeldAssistant {
+interface HeldAssistant {
   context: ServiceContext | null;
   capability: UntypedCapability | null;
 }
