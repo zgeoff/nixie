@@ -834,7 +834,7 @@
       ]
     },
     {
-      "what": "v1 and v2 describe the rule tools differently: v2 leaves out vault groups, place.propose and the memory tools' arguments",
+      "what": "v1 and v2 describe rule_propose_mandate differently: v2 leaves out vault groups, place.propose and the memory tools' arguments",
       "why": { "kind": "feature", "feature": "places, the vault and memory, until their ports" },
       "parts": [
         {
@@ -845,24 +845,10 @@
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool rule_list",
-          "digest": "fb783af83460",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool rule_list",
-          "digest": "3c238460c717",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rule_propose_mandate",
-          "digest": "d75281ff1229",
+          "digest": "debeeaaa7ed9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
