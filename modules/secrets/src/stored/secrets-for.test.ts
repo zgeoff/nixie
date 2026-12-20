@@ -12,7 +12,7 @@ import type { ReadWork, SecretRef, SecretsScope, SecretsTables } from './types.t
 type LockerTables = SecretsTables<'locker', 'secret'>;
 
 async function setupTest() {
-  const scrub = createSecretScrub({ minChars: 8 });
+  const scrub = createSecretScrub();
   const secrets = secretsFor<LockerTables>()({ owner: 'locker', type: 'secret', scrub });
 
   const kit = defineFeature<LockerTables>()({
@@ -73,7 +73,7 @@ async function setupTest() {
         },
         source: secrets.source(ref, (work) => testHost.read(locker, work)),
         send: recorded.send,
-        scrub: createSecretScrub({ minChars: 8 }),
+        scrub: createSecretScrub(),
       }),
   };
 }
@@ -84,8 +84,22 @@ test('it creates a secret at version 1 and lists its label, never its value', as
   const list = await ctx.list();
 
   expect({ head, list }).toStrictEqual({
-    head: { ref: expect.any(String), label: 'seed shop', version: 1 },
-    list: [{ ref: head.ref, label: 'seed shop', version: 1 }],
+    head: {
+      ref: expect.any(String),
+      label: 'seed shop',
+      version: 1,
+      isEnded: false,
+      isTooShortToScrub: false,
+    },
+    list: [
+      {
+        ref: head.ref,
+        label: 'seed shop',
+        version: 1,
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+    ],
   });
 });
 
@@ -209,7 +223,9 @@ test('it keeps the label of a secret across a replace', async () => {
 
   const list = await ctx.list();
 
-  expect(list).toStrictEqual([{ ref: head.ref, label: 'seed shop', version: 2 }]);
+  expect(list).toStrictEqual([
+    { ref: head.ref, label: 'seed shop', version: 2, isEnded: false, isTooShortToScrub: false },
+  ]);
 });
 
 test('it cuts a value created through an operation before any request reads it', async () => {

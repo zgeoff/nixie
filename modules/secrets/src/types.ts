@@ -1,5 +1,5 @@
-// The shape of the global fetch that the bound fetch sends through. The distribution passes the real
-// one, which owns address checks; a test passes a recorder.
+// The shape of the global fetch that the bound fetch sends through. The distribution passes the
+// network's, which owns address checks; a test passes a recorder.
 export type HttpSend = (url: string, init: RequestInit) => Promise<Response>;
 
 // What a holder gets: the same shape, with the secret placed inside and scrubbed from the reply.
@@ -7,12 +7,21 @@ export type BoundFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+// What part of a payment card a value is, which only its owner can say.
+export type CardPart = 'number' | 'expiry' | 'security-code';
+
 // Where the secret goes in the request. A bearer scheme writes "Bearer <secret>". A stand-in
 // placement is for a guest: the guest puts the public stand-in in the header, and a request without
 // it is refused.
 export type Placement =
   | { readonly kind: 'header'; readonly header: string; readonly scheme?: 'bearer' }
   | { readonly kind: 'query'; readonly name: string }
+
+  // The secret is the password beside a user name that isn't secret.
+  | { readonly kind: 'basic'; readonly user: string }
+
+  // Typed into a page in nixie's own browser. No request of nixie's own carries it.
+  | { readonly kind: 'typed'; readonly cardPart?: CardPart }
   | {
       readonly kind: 'stand-in';
       readonly header: string;
@@ -24,6 +33,10 @@ export type Placement =
 // at a slash.
 export interface Binding {
   readonly origins: readonly string[];
+
+  // https hosts by a suffix that starts with a dot, such as .api.example.com, for a service that
+  // names its hosts as it goes. A typed secret uses only origins.
+  readonly hostSuffixes?: readonly string[];
   readonly paths?: readonly string[];
   readonly methods: readonly HttpMethod[];
   readonly placement: Placement;
@@ -38,8 +51,12 @@ export interface SecretSource {
   readonly read: (signal: AbortSignal) => Promise<SecretRead>;
 }
 
-// Every secret value the host has read, cut from every text it is given.
+// Every secret value the host has read, scrubbed from every text it is given.
 export interface SecretScrub {
   readonly add: (value: string) => void;
+
+  // Scrubs a value until the function it returns is called, for one that nixie must not go on
+  // knowing, such as a value on a page that the tab has left.
+  readonly hold: (value: string, cardPart?: CardPart) => () => void;
   readonly scrubText: (text: string) => string;
 }

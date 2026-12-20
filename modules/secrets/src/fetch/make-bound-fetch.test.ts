@@ -13,7 +13,7 @@ function setupTest(answers: readonly Response[], binding?: Binding) {
   };
 
   const recorded = buildRecordedSend(answers);
-  const scrub = createSecretScrub({ minChars: 8 });
+  const scrub = createSecretScrub();
 
   const boundFetch = makeBoundFetch({
     binding: binding ?? {
@@ -238,7 +238,7 @@ test('it cuts the secret from an error the send throws, and drops its cause', as
       Promise.reject(
         new Error('socket closed for garden-secret-value', { cause: 'garden-secret-value' }),
       ),
-    scrub: createSecretScrub({ minChars: 8 }),
+    scrub: createSecretScrub(),
   });
 
   const error = await boundFetch('https://model.test/v1/messages', {

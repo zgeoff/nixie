@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { isBoundSite } from '../binding/is-bound-site.ts';
 import type { Binding, Placement } from '../types.ts';
 
 export interface OutgoingRequest {
@@ -17,7 +18,7 @@ export function findBindingRefusal(binding: Binding, request: OutgoingRequest): 
     return 'the bound fetch refused a request whose URL holds a user name or password';
   }
 
-  if (!binding.origins.includes(url.origin) || !isUnderPaths(url.pathname, binding.paths)) {
+  if (!isBoundSite(binding, url) || !isUnderPaths(url.pathname, binding.paths)) {
     return `the bound fetch refused a request to ${target}, outside the binding's origins and paths`;
   }
 
@@ -40,11 +41,13 @@ function isUnderPaths(pathname: string, paths: readonly string[] | undefined): b
   });
 }
 
-// Headers that carry an identity of their own, which only the bound fetch may set.
+// Headers that carry an identity of their own, which only the bound fetch may set. A host header
+// would name a site other than the one the binding checked.
 const IDENTITY_HEADERS: ReadonlySet<string> = new Set([
   'authorization',
   'proxy-authorization',
   'cookie',
+  'host',
 ]);
 
 function findPlacementRefusal(placement: Placement, request: OutgoingRequest): string | null {
@@ -60,7 +63,11 @@ function findPlacementRefusal(placement: Placement, request: OutgoingRequest): s
   }
 
   return match(placement)
-    .with({ kind: 'header' }, () => null)
+    .with({ kind: 'header' }, { kind: 'basic' }, () => null)
+    .with(
+      { kind: 'typed' },
+      () => 'the bound fetch refused a secret that is only ever typed into a page',
+    )
     .with({ kind: 'query' }, (query) =>
       request.url.searchParams.has(query.name)
         ? `the bound fetch refused a request that sets the ${query.name} query parameter, which only nixie sets`

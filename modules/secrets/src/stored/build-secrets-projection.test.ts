@@ -101,7 +101,15 @@ test('it reads the sealed value and label after a restart', async () => {
 
   expect({ read, list }).toStrictEqual({
     read: { kind: 'present', value: 'trowel-token-1' },
-    list: [{ ref: head.ref, label: 'seed shop', version: 1 }],
+    list: [
+      {
+        ref: head.ref,
+        label: 'seed shop',
+        version: 1,
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+    ],
   });
 });
 
@@ -136,7 +144,9 @@ test('it lists a secret whose payload is damaged with no label', async () => {
 
   const list = await ctx.list();
 
-  expect(list).toStrictEqual([{ ref: head.ref, label: null, version: 1 }]);
+  expect(list).toStrictEqual([
+    { ref: head.ref, label: null, version: 1, isEnded: false, isTooShortToScrub: false },
+  ]);
 });
 
 test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1', async () => {
@@ -166,10 +176,10 @@ test('it lists 4 secrets, and adds them to the scrub, in as many statements as 1
   await ctx.readIntoScrub();
 
   expect(list).toStrictEqual([
-    { ref: first.ref, label: 'seed shop', version: 1 },
-    { ref: second.ref, label: 'bulb shop', version: 1 },
-    { ref: third.ref, label: 'tool shop', version: 1 },
-    { ref: fourth.ref, label: 'pot shop', version: 1 },
+    { ref: first.ref, label: 'seed shop', version: 1, isEnded: false, isTooShortToScrub: false },
+    { ref: second.ref, label: 'bulb shop', version: 1, isEnded: false, isTooShortToScrub: false },
+    { ref: third.ref, label: 'tool shop', version: 1, isEnded: false, isTooShortToScrub: false },
+    { ref: fourth.ref, label: 'pot shop', version: 1, isEnded: false, isTooShortToScrub: false },
   ]);
 
   expect({ list: listFour.length, scrub: scrubFour.length }).toStrictEqual({
@@ -234,7 +244,7 @@ test('it replaces a secret whose current payload is damaged, with no label', asy
   expect({ replaced, read, list }).toStrictEqual({
     replaced: { kind: 'applied', version: 2 },
     read: { kind: 'present', value: 'trowel-token-2' },
-    list: [{ ref: head.ref, label: null, version: 2 }],
+    list: [{ ref: head.ref, label: null, version: 2, isEnded: false, isTooShortToScrub: false }],
   });
 });
 
@@ -270,6 +280,49 @@ test('it reads the current value after a replace, a restart and a rebuild', asyn
 
   expect({ read, list }).toStrictEqual({
     read: { kind: 'present', value: 'trowel-token-2' },
-    list: [{ ref: head.ref, label: 'seed shop', version: 2 }],
+    list: [
+      {
+        ref: head.ref,
+        label: 'seed shop',
+        version: 2,
+        isEnded: false,
+        isTooShortToScrub: false,
+      },
+    ],
   });
+});
+
+test('it keeps an unsure mark through a withdrawal, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.mark(head.ref, 1, true);
+  await ctx.withdraw(head.ref);
+
+  const live = await ctx.readLast(head.ref);
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readLast(head.ref);
+
+  const unsure = { kind: 'present' as const, value: 'trowel-token-1', isUnsure: true };
+
+  expect([live, rebuilt]).toStrictEqual([unsure, unsure]);
+});
+
+test('it lets no mark for an older version land on the one that replaced it', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.mark(head.ref, 1, true);
+  await ctx.replace(head.ref, 'trowel-token-2', 1);
+
+  const isMarked = await ctx.mark(head.ref, 1, true);
+
+  await ctx.withdraw(head.ref);
+
+  const last = await ctx.readLast(head.ref);
+
+  expect(isMarked).toBe(false);
+  expect(last).toStrictEqual({ kind: 'present', value: 'trowel-token-2', isUnsure: false });
 });

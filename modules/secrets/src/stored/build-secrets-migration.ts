@@ -1,7 +1,8 @@
 import type { Migration } from '@heynixie/kernel';
 import type { SecretTableNames } from './types.ts';
 
-// One revision per secret type. Neither table holds a value or a label: both stay sealed in the event.
+// One revision per secret type. Neither table holds a value or a label: both stay sealed in the
+// event.
 export function buildSecretsMigration(type: string, names: SecretTableNames): Migration {
   return {
     name: `create-${type}-secrets`,
@@ -13,6 +14,8 @@ export function buildSecretsMigration(type: string, names: SecretTableNames): Mi
         .addColumn('version', 'integer', (column) => column.notNull())
         .addColumn('event_id', 'text', (column) => column.notNull())
         .addColumn('seq', 'integer', (column) => column.notNull())
+        .addColumn('is_unsure', 'integer', (column) => column.notNull())
+        .addColumn('is_ended', 'integer', (column) => column.notNull())
         .execute();
 
       await db.schema

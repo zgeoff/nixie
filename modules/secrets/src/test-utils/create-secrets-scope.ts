@@ -36,7 +36,7 @@ export async function createSecretsScope<
   type FeatureScope = SecretsScope<Owner, Type, Tables>;
 
   // The scrub lives in memory, so a restart starts with an empty one, as a new process does.
-  let scrub = createSecretScrub({ minChars: 8 });
+  let scrub = createSecretScrub();
   let secrets = declare(scrub);
   const featureOwner = buildOwner<Tables>(owner, secrets.migrations);
 
@@ -119,6 +119,19 @@ export async function createSecretsScope<
       secrets
         .source(ref, (work) => store.withReadTransaction((tx) => work(toReadTx(tx))))
         .read(new AbortController().signal),
+    mark: (ref: SecretRef, base: number, isUnsure: boolean) =>
+      secrets
+        .slot(ref, {
+          read: (work) => store.withReadTransaction((tx) => work(toReadTx(tx))),
+          write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
+        })
+        .mark(base, { isUnsure, isEnded: false }),
+    withdraw: (ref: SecretRef) =>
+      store.withWriteTransaction((tx) => secrets.withdraw(toWriteTx(tx), ref)),
+    readLast: (ref: SecretRef) =>
+      secrets
+        .lastSource(ref, (work) => store.withReadTransaction((tx) => work(toReadTx(tx))))
+        .read(new AbortController().signal),
     readEventIDs: () =>
       store.withReadTransaction(async (tx) => {
         const events = await log.read(tx, { limit: 100 });
@@ -162,7 +175,7 @@ export async function createSecretsScope<
     // Opens a new event log on the same store and root key, as a start does, and rebuilds the
     // projection from the log. The store itself stays open: the test store can't be reopened.
     restart: async () => {
-      scrub = createSecretScrub({ minChars: 8 });
+      scrub = createSecretScrub();
       secrets = declare(scrub);
       log = openLog();
 

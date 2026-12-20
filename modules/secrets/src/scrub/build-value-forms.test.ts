@@ -75,3 +75,39 @@ test.each([
 ])('it cuts the value %s', (_name, value, escaped) => {
   expect(scrubText(`a ${escaped} b`, buildValueForms(value))).toBe('a [secret removed] b');
 });
+
+test.each([
+  { name: 'in fours with spaces', text: '4000 0012 3456 7899' },
+  { name: 'in fours with hyphens', text: '4000-0012-3456-7899' },
+  { name: 'with no-break spaces', text: '4000\u00A00012\u00A03456\u00A07899' },
+  { name: 'with dots', text: '4000.0012.3456.7899' },
+  { name: 'as a form encodes it', text: 'n=4000+0012%203456%207899' },
+  { name: 'in one run as base64', text: Buffer.from('4000001234567899').toString('base64') },
+])('it finds a card number $name', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('4000001234567899'));
+
+  expect(scrubbed).toContain('[secret removed]');
+});
+
+test.each([
+  { text: 'code 123.', scrubbed: 'code [secret removed].' },
+  { text: 'c=%3123', scrubbed: 'c=[secret removed]' },
+  { text: 'order 412399', scrubbed: 'order 412399' },
+])('it scrubs a card code only where it stands alone, in $text', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('123', 'security-code'));
+
+  expect(scrubbed).toBe(row.scrubbed);
+});
+
+test('it never takes a short value for a card code, so it still finds its base64', () => {
+  const header = `Basic ${Buffer.from('garden:4821').toString('base64')}`;
+  const scrubbed = scrubText(header, buildValueForms('4821'));
+
+  expect(scrubbed).not.toBe(header);
+});
+
+test('it looks for nothing in a card’s expiry', () => {
+  const forms = buildValueForms('09/30', 'expiry');
+
+  expect(forms).toStrictEqual([]);
+});
