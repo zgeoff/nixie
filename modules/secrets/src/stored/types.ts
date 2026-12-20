@@ -1,5 +1,5 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
-import type { SecretScrub, SecretSource } from '../types.ts';
+import type { CardPart, SecretScrub, SecretSource } from '../types.ts';
 import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
@@ -165,9 +165,12 @@ export interface StoredSecrets<
     ref: SecretRef,
   ) => Promise<number | null>;
 
-  // Adds every value the log holds for this feature to the host's scrub, once at start. Returns no
-  // value.
-  readonly readIntoScrub: (tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>) => Promise<void>;
+  // Adds every value the log holds for this feature to the host's scrub, once at start, each as the
+  // part of a card that its secret is now, and as no card's without findCardPart. Returns no value.
+  readonly readIntoScrub: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    findCardPart?: (ref: SecretRef) => CardPart | undefined,
+  ) => Promise<void>;
   readonly source: (
     ref: SecretRef,
     read: ReadWork<SecretsScope<Owner, Type, Tables>>,

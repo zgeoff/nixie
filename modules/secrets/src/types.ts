@@ -53,7 +53,9 @@ export interface SecretSource {
 
 // Every secret value the host has read, scrubbed from every text it is given.
 export interface SecretScrub {
-  readonly add: (value: string) => void;
+  // A card's code takes a form that matches it only where it stands alone, so it is known however
+  // short it is. A card's expiry fits too many dates, so it is never known.
+  readonly add: (value: string, cardPart?: CardPart) => void;
 
   // Scrubs a value until the function it returns is called, for one that nixie must not go on
   // knowing, such as a value on a page that the tab has left.

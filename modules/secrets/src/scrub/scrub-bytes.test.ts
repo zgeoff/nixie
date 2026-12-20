@@ -36,6 +36,12 @@ test('it finds a form again after a scrub passed the start of its first match', 
   expect(Buffer.from(scrubbed).toString()).toBe('[secret removed]-tail [secret removed]');
 });
 
+test('it scrubs two forms that sit side by side with no gap', () => {
+  const scrubbed = scrubBytes(Buffer.from('<fake-onefake-two>'), ['fake-one', 'fake-two']);
+
+  expect(Buffer.from(scrubbed).toString()).toBe('<[secret removed][secret removed]>');
+});
+
 test('it returns the bytes it was given when no form occurs', () => {
   const bytes = Buffer.from('nothing here');
 

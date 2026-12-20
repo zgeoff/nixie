@@ -71,13 +71,14 @@ async function readValues(
       throw new SecretRefusedError('there is no secret to type');
     }
 
-    plan.scrub.add(read.value);
-
     const placement = field.use.binding.placement;
+    const cardPart = placement.kind === 'typed' ? placement.cardPart : undefined;
+
+    plan.scrub.add(read.value, cardPart);
 
     opened.push({
       control: field.control,
-      cardPart: placement.kind === 'typed' ? placement.cardPart : undefined,
+      cardPart,
       value: read.value,
       origins: field.use.binding.origins,
     });

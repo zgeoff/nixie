@@ -10,14 +10,29 @@ import { scrubText } from './scrub-text.ts';
 export function createSecretScrub(): SecretScrub {
   const values = new Set<string>();
 
+  // apart from the values, because a code's form differs from the form of the same digits
+  const codes = new Set<string>();
+
   // one list that only grows, so each scrub compiles only the forms added since the last
   const forms: ValueForm[] = [];
 
   const held = new Map<symbol, readonly ValueForm[]>();
 
   return {
-    add: (value) => {
-      if (isTooShortToScrub(value) || values.has(value)) {
+    add: (value, cardPart) => {
+      if (cardPart === 'security-code') {
+        if (value === '' || codes.has(value)) {
+          return;
+        }
+
+        codes.add(value);
+        forms.push(...buildValueForms(value, cardPart));
+
+        return;
+      }
+
+      // a card's number takes the forms any other value takes, and its expiry takes none
+      if (cardPart === 'expiry' || isTooShortToScrub(value) || values.has(value)) {
         return;
       }
 

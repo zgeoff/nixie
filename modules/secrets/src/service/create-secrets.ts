@@ -4,6 +4,7 @@ import type {
   ReadTx,
   Service,
   ServiceContext,
+  WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
 import { parseBinding } from '../binding/parse-binding.ts';
@@ -14,7 +15,7 @@ import type { Unsealing } from '../sealed/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef, SecretsScope } from '../stored/types.ts';
-import type { HttpSend } from '../types.ts';
+import type { CardPart, HttpSend } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
@@ -29,6 +30,7 @@ import type {
 } from './attach-use.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
+import { findCardPart } from './find-card-part.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
@@ -118,6 +120,20 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   };
 
   const listRemoving = kit.readPort(readRemoving);
+
+  // The part of a card a secret is now, from the sites a page fill reads it by.
+  const findSecretCardPart = (ref: string, own: SitesRead | undefined): CardPart | undefined => {
+    const holder = holders.get(toHolderPrefix(ref));
+
+    return findCardPart(pickSites(own, holder?.sites));
+  };
+
+  // After the put's sites are written, so the value is known as the part of a card it is now.
+  const addPutValue = async (wired: WiredTx, ref: SecretRef, value: string): Promise<void> => {
+    const own = await readSites(wired, ref);
+
+    scrub.add(value, findSecretCardPart(ref, own));
+  };
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
     const head = await stored.create(tx, given.value, { label: given.label, prefix });
@@ -271,6 +287,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             await writeSites(tx.wired, ref, given);
           }
 
+          await addPutValue(tx.wired, ref, given.value);
+
           return ref;
         }
 
@@ -286,6 +304,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         if (hasSites) {
           await writeSites(tx.wired, ref, given);
+        }
+
+        if (given.value !== undefined) {
+          await addPutValue(tx.wired, ref, given.value);
         }
 
         return ref;
@@ -310,7 +332,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               label: head.label,
               sites,
               isEnded: head.isEnded,
-              isTooShortToScrub: head.isTooShortToScrub,
+              isTooShortToScrub: head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
             };
           }),
           removed: [
@@ -368,7 +390,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const failed: unknown[] = [];
 
       for (const ref of refs) {
-        const own = holders.get(ref.slice(0, ref.lastIndexOf('/') + 1));
+        const own = holders.get(toHolderPrefix(ref));
 
         const late = new AbortController();
 
@@ -462,6 +484,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     },
   });
 
+  const readEveryOwnSites = kit.readPort(readAllOwnSites);
+
   // Every client secret that the service seals itself, so it is scrubbed from texts like any other.
   const readSignIns = kit.readPort(async (tx) => {
     const all = await readAllOwnSites(tx);
@@ -519,15 +543,15 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
       const readKnown = async () => {
         await context.read(async (tx) => {
-          await stored.readIntoScrub(tx);
+          const sites = await readEveryOwnSites(tx.wired);
+
+          await stored.readIntoScrub(tx, (ref) => findSecretCardPart(ref, sites.get(ref)));
 
           await readSignIns(tx.wired);
         });
 
         scrub.prepare();
       };
-
-      const known = readKnown();
 
       state.running = { door, context };
 
@@ -539,6 +563,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return use.attach(buildHandle(prefix, use.options));
       });
+
+      // After every holder is known, so a secret with no sites of its own takes its holder's.
+      const known = readKnown();
 
       return {
         ready: known,
@@ -558,15 +585,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   };
 }
 
-function toDefaultSignIn(own: SignIn): DefaultSignIn {
-  const { clientSecret, ...signIn } = own;
-
-  return clientSecret === undefined
-    ? signIn
-    : {
-        ...signIn,
-        clientSecret: { read: () => Promise.resolve({ kind: 'present', value: clientSecret }) },
-      };
+// The start of a ref that names its feature and type, as each holder is kept by.
+function toHolderPrefix(ref: string): string {
+  return ref.slice(0, ref.lastIndexOf('/') + 1);
 }
 
 // The sites a kept secret goes to: its own, else its feature's, and none once its own are lost.
@@ -576,6 +597,17 @@ function pickSites(own: SitesRead | undefined, fallback: Sites | undefined): Sit
   }
 
   return (own?.kind === 'own' ? own.sites : undefined) ?? fallback ?? null;
+}
+
+function toDefaultSignIn(own: SignIn): DefaultSignIn {
+  const { clientSecret, ...signIn } = own;
+
+  return clientSecret === undefined
+    ? signIn
+    : {
+        ...signIn,
+        clientSecret: { read: () => Promise.resolve({ kind: 'present', value: clientSecret }) },
+      };
 }
 
 // How long a provider has to answer that it ended a secret.

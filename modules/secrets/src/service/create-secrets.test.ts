@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { defineFeature } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { withSecrets } from '../sealed/with-secrets.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildPurse } from '../test-utils/build-purse.ts';
@@ -10,6 +11,8 @@ import type { Network } from '../use/types.ts';
 import { secrets } from './secrets.ts';
 
 async function setupTest() {
+  const noteSchema = z.object({ text: z.string() });
+  const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
   const browser = createStandInBrowser();
 
   browser.goTo('t1', { origin: 'https://shop.test', text: 'Paid with {E4}' });
@@ -51,9 +54,14 @@ async function setupTest() {
     connect: () => Promise.reject(new Error('the test opens no socket')),
   };
 
+  // A restart keeps the host's options, so the host scrubs through the service built last.
+  const latest = { scrubText: (text: string) => text };
+
   const build = () => {
     const service = secrets.create({ send: network.fetch });
     const purse = buildPurse(browser.takeSecrets(service.unsealing));
+
+    latest.scrubText = service.scrubText;
 
     const kit = defineFeature<object>()({
       name: 'post',
@@ -94,13 +102,31 @@ async function setupTest() {
       signIn: kit.uses.signIn,
       service,
       web: withSecrets(network, service.unsealing),
-      features: [purse.feature, kit.feature({ operations: {} })],
+      features: [
+        purse.feature,
+        kit.feature({
+          operations: {
+            'post.note': kit.operation({
+              description: 'Keeps a note.',
+              input: noteSchema,
+              output: noteSchema,
+              impact: () => inside,
+              describe: () => ({ sentence: 'Keep a note', fields: [] }),
+              apply: (_tx, input) => Promise.resolve(done(input)),
+            }),
+          },
+        }),
+      ],
     };
   };
 
   const first = build();
 
-  const host = await startTestHost({ features: first.features, services: [first.service] });
+  const host = await startTestHost({
+    features: first.features,
+    services: [first.service],
+    scrubText: (text) => latest.scrubText(text),
+  });
 
   return { ...first, host, build, browser, sent, provider };
 }
@@ -191,26 +217,11 @@ test('it scrubs every kept value and client secret as soon as a restart is ready
   expect(scrubbed).toBe('[secret removed] and [secret removed]');
 });
 
-test("it lists a card's code and expiry as too short to scrub, and its number as long enough", async () => {
+test('it scrubs a saved card code from a result with no page fill open', async () => {
   const ctx = await setupTest();
 
-  await ctx.host.host.writePorts(async (wired) => {
-    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' });
-
-    await ctx.purse.cards.put(
-      { wired },
-      {
-        value: '12/29',
-        label: 'expiry',
-        sites: {
-          origins: ['https://shop.test'],
-          methods: [],
-          placement: { kind: 'typed', cardPart: 'expiry' },
-        },
-      },
-    );
-
-    return ctx.purse.cards.put(
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
       { wired },
       {
         value: '581',
@@ -219,6 +230,131 @@ test("it lists a card's code and expiry as too short to scrub, and its number as
           origins: ['https://shop.test'],
           methods: [],
           placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const next = ctx.build();
+
+  const restarted = await ctx.host.restart(next.features, [next.service]);
+
+  const noted = await restarted
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await restarted.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 45812.' },
+      },
+    },
+  });
+});
+
+test('it scrubs a card code from a result as soon as it is put', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 45812.' },
+      },
+    },
+  });
+});
+
+test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  await ctx.host.host.writePorts((wired) => ctx.purse.cards.put({ wired }, { ref, value: '274' }));
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 274, order 52741.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 52741.' },
+      },
+    },
+  });
+});
+
+test("it lists a card's expiry as too short to scrub, and its number as long enough", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts(async (wired) => {
+    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' });
+
+    return ctx.purse.cards.put(
+      { wired },
+      {
+        value: '12/29',
+        label: 'expiry',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'expiry' },
         },
       },
     );
@@ -250,6 +386,33 @@ test("it lists a card's code and expiry as too short to scrub, and its number as
         isEnded: false,
         isTooShortToScrub: true,
       },
+    ],
+    removed: [],
+  });
+});
+
+test('it lists a saved card code as long enough to scrub', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value: '581',
+        label: 'code',
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+
+  expect(listed).toStrictEqual({
+    kept: [
       {
         ref: expect.stringContaining('purse/card/'),
         label: 'code',
@@ -259,7 +422,7 @@ test("it lists a card's code and expiry as too short to scrub, and its number as
           placement: { kind: 'typed', cardPart: 'security-code' },
         },
         isEnded: false,
-        isTooShortToScrub: true,
+        isTooShortToScrub: false,
       },
     ],
     removed: [],

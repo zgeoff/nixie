@@ -144,6 +144,22 @@ test('it keeps the values known when a fill fails part way, and scrubs them from
   expect(ctx.scrub.scrubText('code 123')).toBe('code [secret removed]');
 });
 
+test('it keeps a saved card code known after the tab leaves the page it typed it into', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  await ctx.fillPage([
+    { control: 'E4', value: '639', origins: ['https://shop.test'], cardPart: 'security-code' },
+  ]);
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Goodbye' });
+
+  await waitForQuiet();
+
+  expect(ctx.scrub.scrubText('code 639, order 46390')).toBe('code [secret removed], order 46390');
+});
+
 test('it lets a page send each value only to the sites of that value', async () => {
   const ctx = setupTest();
 
