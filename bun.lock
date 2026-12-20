@@ -51,6 +51,13 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/network": {
+      "name": "@heynixie/network",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -903,6 +910,8 @@
     "@heynixie/model-provider": ["@heynixie/model-provider@workspace:adapters/model-provider"],
 
     "@heynixie/models": ["@heynixie/models@workspace:modules/models"],
+
+    "@heynixie/network": ["@heynixie/network@workspace:adapters/network"],
 
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
