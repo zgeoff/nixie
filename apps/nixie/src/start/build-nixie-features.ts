@@ -65,14 +65,15 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
   };
 
   const parts = buildNixieFeatureParts(actors, options);
+  const added = options.addedRows === undefined ? {} : { addedRows: options.addedRows };
 
   const capabilities = buildNixieCapabilities({
     hasCode: options.codeRunner !== null,
     features: parts.features,
-    ...(options.addedRows === undefined ? {} : { addedRows: options.addedRows }),
+    ...added,
   });
 
-  const grantable = buildNixieCapabilities({ hasCode: true, features: parts.features });
+  const grantable = buildNixieCapabilities({ hasCode: true, features: parts.features, ...added });
 
   const assistantOptions = {
     ...options,

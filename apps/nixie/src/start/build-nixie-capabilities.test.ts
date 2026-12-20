@@ -1,17 +1,38 @@
 import { expect, test } from 'bun:test';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildNixieSearch } from '../search/build-nixie-search.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
+import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 
 function setupTest() {
-  const built = buildNixieFeatures(buildMockActors());
+  const actors = buildMockActors();
+  const built = buildNixieFeatures(actors);
 
   return {
     build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
     readTaskToolNames: () => built.assistant.taskTools.map((tool) => tool.name),
+    readTaskToolNamesWith: (addedRows: Readonly<Record<string, readonly string[]>>) =>
+      buildNixieFeatures(actors, {
+        zone: () => 'UTC',
+        ids: systemIDs,
+        ownerName: null,
+        model: null,
+        wakeAfterMs: null,
+        codeRunner: null,
+        clock: systemClock,
+        search: buildNixieSearch({
+          owners: [MEMORY_SEARCH_OWNER],
+          encoder: null,
+          report: () => {},
+        }),
+        addedRows,
+      }).assistant.taskToolNames,
     startHost: () => {
       const fake = buildFakeCodeSandboxes(runFakeLines);
 
@@ -106,6 +127,12 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'code_run',
     'code_send_file',
   ]);
+});
+
+test("it lets a task be granted a test feature's tool that the test's own row gives tasks", () => {
+  const ctx = setupTest();
+
+  expect(ctx.readTaskToolNamesWith({ 'garden.read': ['tasks'] }).at(-1)).toBe('garden_read');
 });
 
 test('it gives the conversation and a task their operations in order, the code ones included', () => {
