@@ -34,7 +34,10 @@ export async function writeUpgradeCopy(
 ): Promise<() => Promise<void>> {
   const mark = `${request.dataPath}.upgrading`;
   const kept = readMarkedCopy(mark);
-  const folder = kept === null ? await writeVersionCopy(store, request, mark) : kept;
+
+  const folder = await (kept === null
+    ? writeVersionCopy(store, request, mark)
+    : Promise.resolve(kept));
 
   removeOtherCopies(request, folder);
 

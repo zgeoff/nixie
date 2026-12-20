@@ -53,7 +53,7 @@ export function createKernelTestTarget<const Features extends readonly AnyFeatur
   const ids = createTestIDs();
   const given = options.features ?? [];
 
-  const plan = (actors: TestActors): HostPlan<Features | readonly [], readonly Service[]> => ({
+  const plan = (actors: TestActors): HostPlan<Features | readonly []> => ({
     features: typeof given === 'function' ? given(actors) : given,
     services: options.services ?? [],
     policy: options.policy ?? allowAll,
