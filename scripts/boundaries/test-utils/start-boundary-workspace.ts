@@ -167,9 +167,15 @@ async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
     '@heynixie/beta',
   ]);
 
+  // the distribution chooses its adapters in start/, the one place nixie/choose-in-start allows
+  await workspace.writeFile(
+    'apps/nixie/src/start/open-nixie-store.ts',
+    "export { openStore as openNixieStore } from '@heynixie/store-sqlite';\n",
+  );
+
   await workspace.writeFile(
     'apps/nixie/src/index.ts',
-    "import { alphaID } from '@heynixie/alpha';\nimport { openStore } from '@heynixie/store-sqlite';\n\nexport const nixie = { alphaID, openStore };\n",
+    "import { alphaID } from '@heynixie/alpha';\nimport { openNixieStore } from './start/open-nixie-store.ts';\n\nexport const nixie = { alphaID, openNixieStore };\n",
   );
 
   await workspace.writePackage('migration/v1-import', 'migration', [

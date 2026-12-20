@@ -108,7 +108,8 @@ Boundaries:
   clock's `sleep`, never `setTimeout`. A test then controls both, with the manual clock and the
   repeatable IDs of the kernel's test host.
 - Keep every ID that names a record, an actor, a key or an event random and never a row number or
-  any other sequence. Call `crypto.randomUUID()` only in `apps/` or an adapter.
+  any other sequence. Call `crypto.randomUUID()` only in `apps/` or an adapter. In
+  `apps/nixie/src/`, call it only where the `nixie/choose-in-start` lint rule allows.
 - Name a package's tables `<owner>_*`, and declare its Kysely migrations in its owner's list. Add a
   migration only at the end of the list. Never change a released migration: the store records each
   migration's checksum and refuses to open on a change, and `breaking-change.yml` fails a pull
