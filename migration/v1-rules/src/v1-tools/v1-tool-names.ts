@@ -19,6 +19,8 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'task.define': { kind: 'renamed', operation: 'tasks.schedule' },
   'task.undefine': { kind: 'renamed', operation: 'tasks.unschedule' },
   'task.list_definitions': { kind: 'renamed', operation: 'tasks.jobs' },
+  'proposal.list_pending': { kind: 'renamed', operation: 'tasks.questions' },
+  'proposal.withdraw': { kind: 'renamed', operation: 'kernel.withdraw' },
   'skill.read': { kind: 'renamed', operation: 'skills.read' },
   'skill.write': { kind: 'renamed', operation: 'skills.write' },
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },

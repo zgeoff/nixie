@@ -10,6 +10,12 @@ test.each([
     [],
   ],
   [
+    'the proposal tools',
+    'covered-tools: [proposal.list_pending, mcp__nixie__proposal_withdraw]',
+    'covered-tools: [proposal_list_pending, proposal_withdraw]',
+    [],
+  ],
+  [
     'a block list',
     'covered-tools:\n  - time.now\n  - notebook_read',
     'covered-tools: [time_now, notebook_read]',

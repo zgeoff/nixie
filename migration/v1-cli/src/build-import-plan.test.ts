@@ -923,6 +923,7 @@ test.each([
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'tasks.questions',
       'reminders.list',
       'skills.read',
       'tasks.list',
@@ -940,6 +941,7 @@ test.each([
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'tasks.questions',
       'reminders.list',
       'skills.read',
       'tasks.list',
@@ -994,6 +996,37 @@ test.each([
       {
         kind: 'write',
         body: { name: 'finding', ruling: outcome, actors: ['assistant'], effects: operations },
+      },
+    ]);
+  },
+);
+
+test.each(['ask', 'deny', 'allow'] as const)(
+  '#convertV1Rules gives %s that names v1 proposal.list_pending the operation that lists questions',
+  (outcome) => {
+    const source = buildMockV1RuleSource([
+      { id: 'questions', outcome, tools: ['proposal.list_pending'] },
+    ]);
+
+    const conversion = convertV1Rules(source, {
+      jobIDs: new Map(),
+      effects: collectNixieOperationEffects(),
+      v1ToolEffects: V1_TOOL_EFFECTS,
+      v1PartialEffects: new Map(),
+      arguments: new Map(),
+      assistantID: 'assistant',
+      nowMs: Date.UTC(2026, 11, 10),
+    });
+
+    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+      {
+        kind: 'write',
+        body: {
+          name: 'questions',
+          ruling: outcome,
+          actors: ['assistant'],
+          effects: ['tasks.questions'],
+        },
       },
     ]);
   },
@@ -1191,7 +1224,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.forget',
     'tasks.forget-job',
     'tasks.limits',
-    'tasks.questions',
     'tasks.raise-limits',
     'tasks.set-limits',
   ]);
