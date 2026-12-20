@@ -43,7 +43,7 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
         await setRow(db, id, { state: 'ready' });
       })
       .with(SANDBOX_KINDS.slept, () => setRow(db, id, { is_awake: 0, slept_at_ms: event.atMs }))
-      .with(SANDBOX_KINDS.woken, () => setRow(db, id, { is_awake: 1 }))
+      .with(SANDBOX_KINDS.woken, () => setRow(db, id, { is_awake: 1, slept_at_ms: null }))
       .with(SANDBOX_KINDS.leaving, () => setRow(db, id, { state: 'leaving' }))
       .with(SANDBOX_KINDS.gone, async () => {
         await db.deleteFrom('sandboxes_sandboxes').where('sandbox_id', '=', id).execute();

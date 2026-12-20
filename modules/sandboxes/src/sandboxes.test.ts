@@ -627,6 +627,21 @@ test('it counts the day unopened from the last close, across restarts', async ()
   expect(ctx.listHeld()).toStrictEqual([]);
 });
 
+test('it keeps a persistent sandbox that was open when nixie stopped, however long it slept before', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  ctx.clock.advance(25 * 60 * 60 * 1000);
+
+  await ctx.getParts().guest.open('thread-1');
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual(['guest:1 asleep']);
+});
+
 test('it destroys a persistent sandbox that was given up, even while it is open, and starts anew', async () => {
   const ctx = await setupTest();
 

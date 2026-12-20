@@ -69,7 +69,7 @@ export interface SandboxesTables {
     // 1 from its create or a wake until it sleeps, so each sleep and wake has one record.
     is_awake: number;
 
-    // When it last went to sleep, which outlasts a restart.
+    // When it went to sleep, which outlasts a restart, and null while it is awake.
     slept_at_ms: number | null;
   };
 }
