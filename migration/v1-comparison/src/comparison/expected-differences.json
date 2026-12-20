@@ -1,5 +1,5 @@
 {
-  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e", "2f"],
+  "doneSteps": ["1a", "1b", "2a", "2b", "2c", "2d", "2e", "2f", "2g"],
   "differences": [
     {
       "what": "v1 and v2 word the conversation's system prompt differently",
@@ -244,6 +244,22 @@
           "thread": "conversation",
           "part": "the tool log_read_image",
           "digest": "b638c60372ad",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers kernel_activity, which tells what nixie did and why",
+      "why": {
+        "kind": "decision",
+        "decision": "The assistant can look up what nixie did, and why"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool kernel_activity",
+          "digest": "5c9422e6d202",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
