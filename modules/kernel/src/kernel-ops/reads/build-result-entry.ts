@@ -60,7 +60,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 // A refusal or a failure carries no private mark of its own, so one from an action whose words are
 // private counts as private too.
 function isPrivateResult(result: ActionResult, isSummaryPrivate: boolean): boolean {
-  if ('isPrivate' in result && result.isPrivate === true) {
+  if ('isPrivate' in result && result.isPrivate) {
     return true;
   }
 
