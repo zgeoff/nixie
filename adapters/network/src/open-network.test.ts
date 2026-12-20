@@ -238,6 +238,29 @@ test('it refuses a host with a non-public address and names the address', async 
   );
 });
 
+test('it refuses a URL that does not parse, and names it', async () => {
+  const ctx = setupTest();
+
+  await expect(ctx.network.fetch('http://maps test/')).rejects.toThrowWithMessage(
+    AddressRefusedError,
+    'http://maps test/ is not a URL',
+  );
+});
+
+test('#connect refuses a URL that does not parse, and names it', async () => {
+  const ctx = setupTest();
+
+  const opening = ctx.network.connect('ws://maps test/', {
+    headers: new Headers(),
+    signal: new AbortController().signal,
+  });
+
+  await expect(opening).rejects.toThrowWithMessage(
+    AddressRefusedError,
+    'ws://maps test/ is not a URL',
+  );
+});
+
 test('it refuses a host that resolves to no address', async () => {
   const ctx = setupTest();
 
@@ -394,7 +417,10 @@ test('it refuses the paired host when it resolves outside the range', async () =
     )
     .fetch(`http://tracker.test:${String(ctx.listenerPort)}/mcp`);
 
-  await expect(sent).rejects.toThrow('not a public address');
+  await expect(sent).rejects.toThrowWithMessage(
+    AddressRefusedError,
+    'tracker.test resolves to 127.0.0.1, which is outside the range 10.20.0.0/16',
+  );
 
   expect(ctx.counted.connections).toBe(0);
 });

@@ -1,12 +1,12 @@
 import { isIP } from 'node:net';
 import { AddressRefusedError } from './address-refused-error.ts';
 import { pickConnectAddress } from './address/pick-connect-address.ts';
-import type { AddressCheck } from './address/types.ts';
+import type { AddressRule } from './address/types.ts';
 import type { NetworkOptions } from './types.ts';
 
 export interface AddressLookup {
   readonly resolveHost: NetworkOptions['resolveHost'];
-  readonly check: AddressCheck;
+  readonly rule: AddressRule;
   readonly signal: AbortSignal;
 }
 
@@ -14,7 +14,7 @@ export interface AddressLookup {
 // with no lookup.
 export async function readCheckedAddress(host: string, lookup: AddressLookup): Promise<string> {
   const addresses = isIP(host) === 0 ? await resolveOrAbort(host, lookup) : [host];
-  const picked = pickConnectAddress(host, addresses, lookup.check);
+  const picked = pickConnectAddress(host, addresses, lookup.rule);
 
   if (picked.kind === 'refused') {
     throw new AddressRefusedError(picked.reason);

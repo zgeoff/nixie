@@ -2,6 +2,10 @@ import { expect, test } from 'bun:test';
 import { makeAddressCheck } from './make-address-check.ts';
 import { pickConnectAddress } from './pick-connect-address.ts';
 
+function setupTest() {
+  return { check: makeAddressCheck([]), refusal: 'which is not a public address' };
+}
+
 test.each([
   {
     label: 'no address',
@@ -48,23 +52,17 @@ test.each([
     expected: { kind: 'connect', address: '93.184.216.34' },
   },
 ])('it picks for $label', (row) => {
-  expect(pickConnectAddress('maps.test', row.addresses, makeAddressCheck([]))).toStrictEqual(
-    row.expected,
-  );
+  expect(pickConnectAddress('maps.test', row.addresses, setupTest())).toStrictEqual(row.expected);
 });
 
 test('it connects to the IPv4 address of a host that lists an IPv6 address first', () => {
-  const picked = pickConnectAddress(
-    'maps.test',
-    ['2606:4700::1111', '93.184.216.34'],
-    makeAddressCheck([]),
-  );
+  const picked = pickConnectAddress('maps.test', ['2606:4700::1111', '93.184.216.34'], setupTest());
 
   expect(picked).toStrictEqual({ kind: 'connect', address: '93.184.216.34' });
 });
 
 test('it connects to the IPv6 address of a public host that has only IPv6 addresses', () => {
-  const picked = pickConnectAddress('maps.test', ['2606:4700::1111'], makeAddressCheck([]));
+  const picked = pickConnectAddress('maps.test', ['2606:4700::1111'], setupTest());
 
   expect(picked).toStrictEqual({ kind: 'connect', address: '2606:4700::1111' });
 });

@@ -1,5 +1,5 @@
 import { parseIPAddress } from './parse-ip-address.ts';
-import type { AddressCheck } from './types.ts';
+import type { AddressRule } from './types.ts';
 
 export type ConnectAddress =
   | { readonly kind: 'connect'; readonly address: string }
@@ -10,10 +10,10 @@ export type ConnectAddress =
 export function pickConnectAddress(
   host: string,
   addresses: readonly string[],
-  checkAddress: AddressCheck,
+  rule: AddressRule,
 ): ConnectAddress {
   const [first] = addresses;
-  const refused = addresses.find((address) => !checkAddress(address));
+  const refused = addresses.find((address) => !rule.check(address));
 
   if (first === undefined) {
     return { kind: 'refused', reason: `${host} resolves to no address` };
@@ -22,7 +22,7 @@ export function pickConnectAddress(
   if (refused !== undefined) {
     return {
       kind: 'refused',
-      reason: `${host} resolves to ${refused}, which is not a public address`,
+      reason: `${host} resolves to ${refused}, ${rule.refusal}`,
     };
   }
 

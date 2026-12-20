@@ -2,7 +2,7 @@ import { AddressRefusedError } from './address-refused-error.ts';
 import { makeAddressCheck } from './address/make-address-check.ts';
 import { makeRangeCheck } from './address/make-range-check.ts';
 import { toBareHost } from './address/to-bare-host.ts';
-import type { AddressCheck } from './address/types.ts';
+import type { AddressRule } from './address/types.ts';
 import { openPinnedSocket } from './open-pinned-socket.ts';
 import { readCheckedAddress } from './read-checked-address.ts';
 import { sendPinnedRequest } from './send-pinned-request.ts';
@@ -18,7 +18,7 @@ import type {
 
 interface Checks {
   readonly resolveHost: NetworkOptions['resolveHost'];
-  readonly checkPublic: AddressCheck;
+  readonly publicRule: AddressRule;
   readonly trust: Trust;
 }
 
@@ -27,7 +27,10 @@ interface Checks {
 export function openPinnedNetwork(options: NetworkOptions, trust: Trust): Network {
   const checks: Checks = {
     resolveHost: options.resolveHost,
-    checkPublic: makeAddressCheck(options.deniedRanges),
+    publicRule: {
+      check: makeAddressCheck(options.deniedRanges),
+      refusal: 'which is not a public address',
+    },
     trust,
   };
 
@@ -50,7 +53,7 @@ async function sendRequest(
   url: string,
   init: RequestInit | undefined,
 ): Promise<Response> {
-  const request = new Request(url, init);
+  const request = new Request(parseURL(url).href, init);
   const target = new URL(request.url);
 
   if (target.protocol !== 'https:' && target.protocol !== 'http:') {
@@ -61,11 +64,11 @@ async function sendRequest(
   const bytes = request.body === null ? null : await request.arrayBuffer();
   const body = bytes === null ? null : Buffer.from(bytes);
 
-  const check = await readCheck(checks, readRange, host);
+  const rule = await readRule(checks, readRange, host);
 
   const address = await readCheckedAddress(host, {
     resolveHost: checks.resolveHost,
-    check,
+    rule,
     signal: request.signal,
   });
 
@@ -75,16 +78,27 @@ async function sendRequest(
   return sendPinnedRequest({ target, host, address, request, body, trust: checks.trust });
 }
 
+// A URL that does not parse never leaves, so it is a refusal, and the send ends refused.
+function parseURL(url: string): URL {
+  const target = URL.parse(url);
+
+  if (target === null) {
+    throw new AddressRefusedError(`${url} is not a URL`);
+  }
+
+  return target;
+}
+
 // A host the user named is checked against its range alone, and every other host against the
 // public check.
-async function readCheck(
-  checks: Checks,
-  readRange: ReadRange,
-  host: string,
-): Promise<AddressCheck> {
+async function readRule(checks: Checks, readRange: ReadRange, host: string): Promise<AddressRule> {
   const range = await readRange(host);
 
-  return range === null ? checks.checkPublic : makeRangeCheck(range);
+  if (range === null) {
+    return checks.publicRule;
+  }
+
+  return { check: makeRangeCheck(range), refusal: `which is outside the range ${range}` };
 }
 
 async function openSocket(
@@ -93,7 +107,7 @@ async function openSocket(
   url: string,
   request: SocketRequest,
 ): Promise<NetworkSocket> {
-  const target = new URL(url);
+  const target = parseURL(url);
 
   if (target.protocol !== 'wss:' && target.protocol !== 'ws:') {
     throw new AddressRefusedError(`only ws and wss URLs are opened, not ${target.protocol}`);
@@ -101,11 +115,11 @@ async function openSocket(
 
   const host = toBareHost(target.hostname);
 
-  const check = await readCheck(checks, readRange, host);
+  const rule = await readRule(checks, readRange, host);
 
   const address = await readCheckedAddress(host, {
     resolveHost: checks.resolveHost,
-    check,
+    rule,
     signal: request.signal,
   });
 
