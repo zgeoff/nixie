@@ -19,7 +19,7 @@ const STORED_RESULT = z.union([
 // v1's log says an entry's text went because it grew old, and that this is no error, apart from one
 // a forget erased.
 const EXPIRED_REASON =
-  'the result of this action is old enough that it was removed, which is no error';
+  'the result of this action expired: it is old enough that it was removed, which is no error';
 
 const FORGOTTEN_REASON = 'the record of this action was forgotten';
 

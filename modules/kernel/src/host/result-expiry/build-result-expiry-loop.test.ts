@@ -114,7 +114,28 @@ test('it erases a result once it is a year old, and says it expired', async () =
   expect(result).toStrictEqual({
     kind: 'failed',
     actionID,
-    reason: 'the result of this action is old enough that it was removed, which is no error',
+    reason:
+      'the result of this action expired: it is old enough that it was removed, which is no error',
+  });
+});
+
+test('it erases a year-old result while nixie is paused', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.count('north');
+
+  await ctx.capability().act('kernel.pause', {});
+
+  ctx.clock.advance(31_536_000_000);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const result = await ctx.readResult(actionID);
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID,
+    reason:
+      'the result of this action expired: it is old enough that it was removed, which is no error',
   });
 });
 
