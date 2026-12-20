@@ -52,8 +52,21 @@ async function setupTest() {
     },
   });
 
+  const census = gardenKit.operation({
+    description: 'Lists the crops of the latest plantings.',
+    input: z.strictObject({}),
+    output: z.array(z.unknown()),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Count the plantings', fields: [] }),
+    apply: async (tx) => {
+      const planted = await tx.readOwnActions('garden.plant', { limit: 10 });
+
+      return done(planted.map((action) => action.input));
+    },
+  });
+
   const garden = gardenKit.feature({
-    operations: { 'garden.survey': survey, 'garden.plant': plant },
+    operations: { 'garden.survey': survey, 'garden.plant': plant, 'garden.census': census },
     projections: [
       gardenKit.projection({
         name: 'beds',
@@ -143,6 +156,7 @@ async function setupTest() {
     survey: (eventIDs: string[]) => testHost.capability().act('garden.survey', { eventIDs }),
     plant: (crop: string, code: string) =>
       testHost.capability().act('garden.plant', { crop, code }),
+    takeCensus: () => testHost.capability().act('garden.census', {}),
     readOwnActions: (operation: string, limit: number) =>
       testHost.read(garden, (tx) => tx.readOwnActions(operation, { limit })),
     fingerprint: (text: string) =>
@@ -458,6 +472,21 @@ test("#readOwnActions reads a forgotten action's input as erased, never its old 
     askedAtMs: expect.any(Number),
     state: 'done',
     input: { kind: 'erased' },
+  });
+});
+
+test('#readOwnActions lets a forget that erases an input erase the result read from it too', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plant('bean', '1111');
+
+  invariant(planted.kind === 'done', 'the bean was planted');
+
+  const taken = await ctx.takeCensus();
+  const forgotten = await ctx.forgetBed(String(planted.value));
+
+  expect({ taken: taken.kind, erasedResults: forgotten.erasedResults }).toStrictEqual({
+    taken: 'done',
+    erasedResults: 2,
   });
 });
 

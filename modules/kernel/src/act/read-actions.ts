@@ -4,15 +4,16 @@ import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
 import { readActionInput } from './read-action-input.ts';
-import type { ActionsRequest, OwnAction } from './types.ts';
+import type { ActionsRequest, OwnAction, ReadActions } from './types.ts';
 
-// The newest actions of one operation first, at most the limit, each with what its record holds.
-// Two actions asked in one millisecond keep the order they started in.
+// The newest actions of one operation first, at most the limit, each with what its record holds,
+// and the subjects each one with an input drew on. Two actions asked in one millisecond keep the
+// order they started in.
 export async function readActions(
   log: EventLog,
   ktx: KernelReadTx,
   request: ActionsRequest,
-): Promise<readonly OwnAction[]> {
+): Promise<ReadActions> {
   const rows = await ktx.db
     .selectFrom('kernel_actions')
     .select([
@@ -30,7 +31,7 @@ export async function readActions(
     .limit(request.limit)
     .execute();
 
-  const actions = [];
+  const actions: OwnAction[] = [];
 
   for (const row of rows) {
     const read = await readActionInput(log, ktx.tx, {
@@ -48,5 +49,18 @@ export async function readActions(
     });
   }
 
-  return actions;
+  const withInput = actions
+    .filter((action) => action.input.kind === 'present')
+    .map((action) => action.id);
+
+  const drawnOn =
+    withInput.length === 0
+      ? []
+      : await ktx.db
+          .selectFrom('kernel_action_sources')
+          .select(['subject_type as type', 'subject_id as id'])
+          .where('action_id', 'in', withInput)
+          .execute();
+
+  return { actions, drawnOn };
 }

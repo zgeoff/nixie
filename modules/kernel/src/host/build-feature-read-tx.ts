@@ -1,6 +1,7 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { freezeDeep } from '../act/freeze-deep.ts';
+import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
   DerivedRead,
@@ -35,15 +36,7 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
 
       return scope.readOpenQuestions(tx, cause);
     },
-    readOwnActions: (operation, options) => {
-      if (!operation.startsWith(`${scope.feature}.`)) {
-        throw new Error(
-          `${scope.feature} may not read the actions of ${operation}, which another owner holds`,
-        );
-      }
-
-      return scope.readActions(tx, { operation, limit: options.limit });
-    },
+    readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
     wired: scope.wireRead(tx),
   };
 }
@@ -178,6 +171,27 @@ async function readOwnDerived(
   await refuseForeignSource(tx, scope, eventID);
 
   return scope.log.derived.read(tx, eventID, name);
+}
+
+// An action's input carries words its sources gave it, so reading it counts what the action drew
+// on as read, and a forget that erases the input erases the reader's result too.
+async function readOwnActions(
+  tx: ReadTransaction,
+  scope: FeatureTxScope,
+  operation: string,
+  limit: number,
+): Promise<readonly OwnAction[]> {
+  if (!operation.startsWith(`${scope.feature}.`)) {
+    throw new Error(
+      `${scope.feature} may not read the actions of ${operation}, which another owner holds`,
+    );
+  }
+
+  const read = await scope.readActions(tx, { operation, limit });
+
+  scope.reads?.push(...read.drawnOn);
+
+  return read.actions;
 }
 
 // Derived bytes carry their source's words, so using them counts as reading the source. A source

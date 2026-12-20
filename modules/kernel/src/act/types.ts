@@ -44,6 +44,13 @@ export interface ActionsRequest {
   readonly limit: number;
 }
 
+export interface ReadActions {
+  readonly actions: readonly OwnAction[];
+
+  // the subjects that the actions with an input drew on
+  readonly drawnOn: readonly SubjectRef[];
+}
+
 export interface ActRequest {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
@@ -64,10 +71,7 @@ export interface ActionsEnv {
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly forget: (tx: WriteTransaction, request: ForgetRequest) => Promise<ForgetResult>;
   readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
-  readonly readActions: (
-    tx: ReadTransaction,
-    request: ActionsRequest,
-  ) => Promise<readonly OwnAction[]>;
+  readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
