@@ -30,11 +30,14 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
     describe: () => ({ sentence: 'List what nixie did and why.', fields: [] }),
 
     // Each record repeats words from what its action read and drew on, so a forget of any of them
-    // follows to the page.
+    // follows to the page. A read that keeps no result, such as an earlier read of activity, drew
+    // on what its own page showed, and its record repeats none of those words.
     sources: (page) =>
       page.records.flatMap((record) => [
         ...record.reads,
-        ...(record.sources === 'untraced' ? [] : record.sources),
+        ...(record.sources === 'untraced' || !isResultKept(kit, record.operation)
+          ? []
+          : record.sources),
       ]),
     apply: async (tx, request) => ({
       kind: 'done',
@@ -43,4 +46,10 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
   };
 
   return { operation, outside: null, impact: null, storesResult: false };
+}
+
+// An operation the distribution no longer installs counts as keeping its result, so its record
+// still follows what it drew on.
+function isResultKept(kit: KernelOpsKit, operation: string): boolean {
+  return kit.context.operations.get(operation)?.storesResult ?? true;
 }

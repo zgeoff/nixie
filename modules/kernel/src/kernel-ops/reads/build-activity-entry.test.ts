@@ -47,6 +47,23 @@ async function setupTest() {
     },
   });
 
+  const giveBack = kit.operation({
+    description: 'Marks a lent book as back on the shelf.',
+    input: z.object({ bookID: z.string() }),
+    output: z.object({}),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Put a book back.', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.append({
+        kind: 'shelf.book-returned',
+        subject: { type: 'shelf.book', id: input.bookID },
+        payload: {},
+      });
+
+      return done({});
+    },
+  });
+
   const count = kit.operation({
     description: 'Counts the books on the shelf.',
     input: z.object({ title: z.string(), fail: z.boolean().optional() }),
@@ -63,17 +80,21 @@ async function setupTest() {
   });
 
   const shelf = kit.feature({
-    operations: { 'shelf.lend': lend, 'shelf.count': count },
+    operations: { 'shelf.lend': lend, 'shelf.return': giveBack, 'shelf.count': count },
     projections: [
       kit.projection({
         name: 'books',
         version: '1',
-        kinds: ['shelf.book-lent'],
+        kinds: ['shelf.book-lent', 'shelf.book-returned'],
         reset: async (db) => {
           await db.deleteFrom('shelf_books').execute();
         },
         apply: async (db, event) => {
-          await db.insertInto('shelf_books').values({ book_id: event.subject.id }).execute();
+          await db
+            .insertInto('shelf_books')
+            .values({ book_id: event.subject.id })
+            .onConflict((conflict) => conflict.doNothing())
+            .execute();
         },
         forget: async (db, event) => {
           await db.deleteFrom('shelf_books').where('book_id', '=', event.subject.id).execute();
@@ -567,10 +588,15 @@ test('it lists the actions about one thing, by their cause and by their sources,
   });
 });
 
-test('it names each source once, however often activity is read', async () => {
+test('it names each source once, however often activity is read and however many actions drew on it', async () => {
   const ctx = await setupTest();
+  const lent = await ctx.capability.act('shelf.lend', { title: 'Dune' });
 
-  await ctx.capability.act('shelf.lend', { title: 'Dune' });
+  invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+  const returned = await ctx.capability.act('shelf.return', { bookID: lent.value.bookID });
+
+  invariant(returned.kind === 'done', `the book comes back, got ${returned.kind}`);
 
   for (let read = 0; read < 11; read += 1) {
     await ctx.as('owner').act('kernel.activity', {});
@@ -581,4 +607,47 @@ test('it names each source once, however often activity is read', async () => {
   invariant(twelfth.kind === 'done', `the activity read ended ${twelfth.kind}`);
 
   expect(twelfth.sources).toHaveLength(1);
+});
+
+test('it names only what its own page shows, and none of what earlier reads of activity drew on', async () => {
+  const ctx = await setupTest();
+
+  const owner = ctx.as('owner');
+
+  const lend = async (title: string) => {
+    const lent = await owner.act('shelf.lend', { title });
+
+    invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+    return { type: 'shelf.book', id: lent.value.bookID };
+  };
+
+  const read = async () => {
+    const page = await owner.act('kernel.activity', { newestFirst: true, limit: 2 });
+
+    invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+    return page;
+  };
+
+  const first = await lend('Dune');
+
+  await read();
+  await lend('Emma');
+  await read();
+
+  const third = await lend('Walden');
+  const last = await read();
+  const aboutFirst = await ctx.view.act('kernel.activity', { about: first });
+
+  expect({
+    sources: last.sources,
+    aboutFirst:
+      aboutFirst.kind === 'done'
+        ? aboutFirst.value.records.map((record) => record.operation)
+        : null,
+  }).toStrictEqual({
+    sources: [third],
+    aboutFirst: ['shelf.lend', 'kernel.activity'],
+  });
 });

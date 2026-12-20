@@ -30,8 +30,7 @@ export function collectSources(
     throw new Error(`a source the action neither read nor wrote: ${stray.type} ${stray.id}`);
   }
 
-  // Once each. A read of activity names the sources of earlier reads of activity, so a repeat would
-  // double them on each read.
+  // Once each, because a read of activity can list several records that drew on one subject.
   return collectTouched({ reads: named, writes: [] });
 }
 
