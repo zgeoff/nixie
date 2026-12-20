@@ -37,6 +37,7 @@ metadata:
 | every other `*.heavy.test.ts`                                    | `bun run test:heavy <file>`   | 5 s   | `main.yml`, as `test-heavy`    |
 | `*.docker.test.ts`, which need Docker                            | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`   |
 | `*.browser.test.ts`, which need Chrome                           | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`  |
+| `*.imp.test.ts`, which need a real impd                          | `bun run test:imp <file>`     | 60 s  | never: you run them by hand    |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests          | `bun run test <file>`         | 5 s   | every pull request, `main.yml` |
 
 - Before you push, run each heavy, docker and browser file your change reaches, by name. Apart from
@@ -44,6 +45,10 @@ metadata:
   break one.
 - Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
   the pull never counts against a test's limit.
+- Before an imp test, set up its impd and variables as
+  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says. The lane refuses to
+  start while one is unset. Put a test of what a sandbox's guest runs or reaches in the imp lane:
+  `startFakeImp` runs each guest command on the host.
 - Expect one test in
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that

@@ -80,6 +80,7 @@
     "test:browser": "rig browser",
     "test:docker": "rig docker",
     "test:heavy": "rig heavy",
+    "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:related": "rig related",
     "typecheck": "chex ci-only typecheck -- tsrs --fast --noEmit && turbo run typecheck"
   },

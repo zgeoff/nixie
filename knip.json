@@ -34,9 +34,9 @@
         "src/test-utils/route-guest-fetch.ts"
       ]
     },
-    // rig and chex load their configs by path
+    // rig and chex load their configs by path, and rig loads the imp lane's start hook by path
     ".": {
-      "entry": ["rig.config.ts", "chex.config.ts"]
+      "entry": ["rig.config.ts", "chex.config.ts", "scripts/test-utils/prepare-imp-lane.ts"]
     }
   }
 }

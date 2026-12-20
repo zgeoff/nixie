@@ -14,9 +14,14 @@
   "dependencies": {
     "@heynixie/sandbox": "workspace:*",
     "@impz/client": "catalog:",
-    "@zgeoff/std": "catalog:"
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@impz/testing": "catalog:"
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@impz/testing": "catalog:",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
   }
 }

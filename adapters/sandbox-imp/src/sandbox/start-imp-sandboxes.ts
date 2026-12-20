@@ -80,6 +80,7 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
           memoryMib: spec.limits.memoryMiB,
           diskMib: spec.limits.diskMiB,
           labels: { [OWNER_LABEL]: spec.owner },
+          policy: 'none',
         });
 
         await sandbox.toolRoute();

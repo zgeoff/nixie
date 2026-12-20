@@ -9,6 +9,11 @@
 - [The event log](architecture/event-log.md): events, projections, erasure, the key ring and
   imported history.
 
+## Runbooks
+
+- [Run the imp isolation tests](runbooks/imp-isolation-tests.md): set up an impd and run the suites
+  that create real imps.
+
 ## Decisions
 
 Each record holds a choice the user agreed, with its reason. Open the record whose title matches the

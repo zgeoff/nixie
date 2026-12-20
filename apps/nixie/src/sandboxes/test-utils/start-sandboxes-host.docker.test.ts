@@ -59,14 +59,14 @@ async function setupTest() {
 
     // Writes the profile on the old image, then dies at the point as the desk moves to the new one.
     cutAt: async (point: string) => {
-      const ended = await runChild(['cut', dataPath, TEST_IMAGE, nextImage, point]);
+      const ended = await runChild(['cut', 'docker', dataPath, TEST_IMAGE, nextImage, point]);
 
       return ended.signal;
     },
 
     // Starts again on the new image and opens the desk once the clean-up has run.
     resume: async () => {
-      const ended = await runChild(['resume', dataPath, nextImage]);
+      const ended = await runChild(['resume', 'docker', dataPath, nextImage]);
 
       const last = ended.lines.at(-1) ?? '{}';
 

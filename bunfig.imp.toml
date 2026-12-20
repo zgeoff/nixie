@@ -1,0 +1,9 @@
+# The imp tests call a real impd, so this config leaves out the root's preload that refuses each
+# request to an outside host. `bun run test:imp` passes it to rig's imp lane.
+[test]
+preload = [
+  "./scripts/test-run/refuse-wide-test-run.ts",
+  "./scripts/test-run/set-test-tmpdir.ts",
+  "@zgeoff/bun-test-extended",
+  "@zgeoff/testing/preload",
+]
