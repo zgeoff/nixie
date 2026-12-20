@@ -11,6 +11,7 @@ const ignoredIdentifiers = [
   'MemoryFeed',
   'MemoryProjection',
   'MemoryReplay',
+  'memoryMiB',
   'searchParams',
   'timeMs',
 ];
@@ -47,11 +48,6 @@ const exceptions = [
     where: 'modules/kernel/src/types.ts',
     names: ['time'],
     reason: 'a time is one kind of answer a question can ask for',
-  },
-  {
-    where: 'modules/sandboxes/src',
-    names: ['memory'],
-    reason: "a sandbox's memory is one of its limits, as memoryMiB",
   },
   {
     where: 'modules/kernel/src',
