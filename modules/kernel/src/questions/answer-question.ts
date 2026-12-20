@@ -76,7 +76,7 @@ export async function answerQuestion(
         heldAtMs,
       });
 
-      return runClaim(ktx, area, claimed, { answerer, given: value, note: answer.note });
+      return runClaim(ktx, area.parts, claimed, { answerer, given: value, note: answer.note });
     });
   }
 
@@ -163,12 +163,10 @@ interface GivenAnswer {
 
 async function runClaim(
   ktx: KernelWriteTx,
-  area: AnswerArea,
+  parts: KernelParts,
   claimed: WriterClaim,
   answered: GivenAnswer,
 ): Promise<AnswerResult> {
-  const parts = area.parts;
-
   if (claimed.kind === 'unknown' || claimed.kind === 'invalid' || claimed.kind === 'stale') {
     invariant(claimed.kind !== 'unknown', 'a question read before the claim is still recorded');
 
