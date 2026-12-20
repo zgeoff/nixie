@@ -544,6 +544,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     conversation: [
       'code_run',
       'code_send_file',
+      'kernel_activity',
       'memory_edit',
       'memory_pin',
       'memory_recall',
