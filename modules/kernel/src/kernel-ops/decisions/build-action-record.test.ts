@@ -72,6 +72,7 @@ test("it says a ruling's reason is unreadable when its payload is missing or dam
 
 test('it builds the whole record of a settled action', () => {
   const facts = buildMockActionRecordFacts({
+    summary: { sentence: 'Add a note.', fields: [{ label: 'Title', value: 'Shop' }] },
     reads: [{ type: 'notes.note', id: 'n-1' }],
     sources: [{ type: 'notes.note', id: 'n-1' }],
   });
@@ -82,6 +83,7 @@ test('it builds the whole record of a settled action', () => {
     id: 'a-1',
     shortID: 'a1234',
     operation: 'notes.add',
+    summary: { sentence: 'Add a note.', fields: [{ label: 'Title', value: 'Shop' }] },
     actorID: 'assistant',
     cause: [{ type: 'agent.thread', id: 't-1' }],
     atMs: 100,

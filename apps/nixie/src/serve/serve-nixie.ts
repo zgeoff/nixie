@@ -1,8 +1,15 @@
 import { join, normalize, sep } from 'node:path';
+import type { Clock } from '@heynixie/kernel';
 import type { HTTPTransport } from '../transport/types.ts';
 
 export interface NixieServePlan {
   readonly api: Pick<HTTPTransport, 'answerRequest'>;
+
+  // Opens the store for the readiness check, and throws when it can't be read.
+  readonly readHeadSeq: () => Promise<number>;
+
+  // Times the readiness check.
+  readonly clock: Clock;
 
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;
@@ -41,6 +48,15 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
     return plan.api.answerRequest(request);
   }
 
+  // Each answers one status word with v1's status codes, so a probe written for v1 still reads it.
+  if (pathname === '/health/live') {
+    return Response.json({ status: 'ready' });
+  }
+
+  if (pathname === '/health/ready') {
+    return readReadiness(plan);
+  }
+
   const webDir = plan.webDir;
 
   if (webDir === undefined) {
@@ -62,4 +78,28 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
   return new Response(Bun.file(join(webDir, 'index.html')), {
     headers: { 'cache-control': 'no-store' },
   });
+}
+
+// A store read that takes longer than this answers unready, as v1's health check did.
+const READINESS_TIMEOUT_MS = 2000;
+
+async function readReadiness(plan: NixieServePlan): Promise<Response> {
+  const timer = new AbortController();
+
+  try {
+    const outcome = await Promise.race([
+      plan.readHeadSeq().then(() => 'read' as const),
+      plan.clock.sleep(READINESS_TIMEOUT_MS, timer.signal).then(() => 'waited' as const),
+    ]);
+
+    if (outcome === 'waited') {
+      return Response.json({ status: 'unready' }, { status: 503 });
+    }
+
+    return Response.json({ status: 'ready' });
+  } catch {
+    return Response.json({ status: 'unready' }, { status: 503 });
+  } finally {
+    timer.abort();
+  }
 }

@@ -49,7 +49,14 @@ export interface KernelTables extends QuestionsTables, NoticesTables, SendsTable
 
     // The event that keeps the words the action was described with, so they outlive its operation.
     described_event_id: string | null;
+
+    // 1 when only the actor who asked may read the summary those words give.
+    is_summary_private: 0 | 1;
+
+    // 1 while the log still holds what the action returned, so expiry finds old results by age.
+    holds_result: 0 | 1;
   };
+  readonly kernel_action_causes: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_rulings: {
     action_id: string;
     position: number;

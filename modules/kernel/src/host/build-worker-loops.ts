@@ -6,6 +6,8 @@ import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import type { OpenedKernel } from './open-kernel.ts';
+import { FENCE_CLOSED, refuseFenced } from './refuse-fenced.ts';
+import { buildResultExpiryLoop } from './result-expiry/build-result-expiry-loop.ts';
 import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
 
 const OPEN_FENCE: WorkerFence = {
@@ -16,7 +18,8 @@ const OPEN_FENCE: WorkerFence = {
   waitUntilFree: () => Promise.resolve(),
 };
 
-// The kernel's own due loop, named kernel.due, then each feature worker as <feature>.<worker>.
+// The kernel's own loops, named kernel.due and, when results expire, kernel.result-expiry, then each
+// feature worker as <feature>.<worker>.
 export function buildWorkerLoops(
   plan: HostPlan<readonly AnyFeature[]>,
   opened: OpenedKernel,
@@ -25,6 +28,9 @@ export function buildWorkerLoops(
 ): WorkerLoop[] {
   return [
     buildDueLoop(opened, fence),
+    ...(opened.context.resultsKeptMs === null
+      ? []
+      : [buildResultExpiryLoop(opened.context, fence, opened.context.resultsKeptMs)]),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, { opened, deps, fence })),
   ];
 }
@@ -74,14 +80,6 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
       );
     },
   };
-}
-
-const FENCE_CLOSED = 'the host stopped, so work that outlived the stop timeout cannot write';
-
-function refuseFenced(fence: WorkerFence): void {
-  if (fence.isClosed()) {
-    throw new Error(FENCE_CLOSED);
-  }
 }
 
 function pickEarliestMs(firstMs: number | null, secondMs: number | null): number | null {

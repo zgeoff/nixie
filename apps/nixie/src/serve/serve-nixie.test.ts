@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { manualClock } from '@heynixie/kernel/test-utils';
 import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
 
@@ -19,7 +20,27 @@ function setupTest(hasWebDir = true) {
       Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
   };
 
-  const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });
+  const store = { isReadable: true, isStuck: false };
+  const clock = manualClock(1_800_000_000_000);
+  const stuckRead = Promise.withResolvers<void>();
+
+  const server = serveNixie({
+    api,
+    readHeadSeq: () => {
+      if (store.isStuck) {
+        stuckRead.resolve();
+
+        return Promise.withResolvers<number>().promise;
+      }
+
+      return store.isReadable
+        ? Promise.resolve(7)
+        : Promise.reject(new Error('the store is closed'));
+    },
+    clock,
+    port: 0,
+    ...(hasWebDir ? { webDir } : {}),
+  });
 
   onTestFinished(async () => {
     await server.stop();
@@ -37,8 +58,78 @@ function setupTest(hasWebDir = true) {
     };
   };
 
-  return { server, read };
+  return {
+    server,
+    read,
+    closeStore: () => {
+      store.isReadable = false;
+    },
+    stickStore: () => {
+      store.isStuck = true;
+    },
+    clock,
+    waitForStuckRead: () => stuckRead.promise,
+  };
 }
+
+test.each(['/health/live', '/health/ready'])(
+  'it answers %s as ready while the store reads',
+  async (path) => {
+    const ctx = setupTest();
+
+    const health = await ctx.read(path);
+
+    expect({ status: health.status, body: health.body }).toStrictEqual({
+      status: 200,
+      body: '{"status":"ready"}',
+    });
+  },
+);
+
+test('it answers readiness as unready, with 503, when the store cannot be read', async () => {
+  const ctx = setupTest();
+
+  ctx.closeStore();
+
+  const health = await ctx.read('/health/ready');
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 503,
+    body: '{"status":"unready"}',
+  });
+});
+
+test('it answers readiness as unready, with 503, once 2 s pass with the store read unanswered', async () => {
+  const ctx = setupTest();
+
+  ctx.stickStore();
+
+  const pending = ctx.read('/health/ready');
+
+  await ctx.waitForStuckRead();
+
+  ctx.clock.advance(2000);
+
+  const health = await pending;
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 503,
+    body: '{"status":"unready"}',
+  });
+});
+
+test('it answers liveness as ready while the store cannot be read', async () => {
+  const ctx = setupTest();
+
+  ctx.closeStore();
+
+  const health = await ctx.read('/health/live');
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 200,
+    body: '{"status":"ready"}',
+  });
+});
 
 test('it listens on loopback only', () => {
   const ctx = setupTest();

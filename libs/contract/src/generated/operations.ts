@@ -382,7 +382,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists what nixie did and why: each action with who asked, under what cause, every ruling the policy gave with its reason, what it read, the kind of its result and its sends. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.
+  // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what drew on it, pass it as about. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
   // effects: kernel.activity
   readonly 'kernel.activity': {
     readonly input: {
@@ -390,12 +390,35 @@ export interface Operations {
       readonly newestFirst?: true;
       readonly beforeSeq?: number;
       readonly limit?: number;
+
+      // field: time
+      readonly fromMs?: number;
+
+      // field: time
+      readonly toMs?: number;
+
+      // field: subject
+      readonly about?: {
+        readonly type: string;
+        readonly id: string;
+      };
     };
     readonly output: {
       readonly records: readonly {
         readonly id: string;
         readonly shortID: string;
         readonly operation: string;
+        readonly summary: {
+          // field: outside-text
+          readonly sentence: string;
+          readonly fields: readonly {
+            // field: outside-text
+            readonly label: string;
+
+            // field: outside-text
+            readonly value: string;
+          }[];
+        } | null;
         readonly actorID: string;
         readonly cause: readonly {
           readonly type: string;
@@ -409,6 +432,7 @@ export interface Operations {
             | {
                 readonly kind: 'allow';
                 readonly reason: {
+                  // field: outside-text
                   readonly text: string;
                   readonly credits: readonly {
                     readonly item: {
@@ -423,6 +447,7 @@ export interface Operations {
             | {
                 readonly kind: 'deny';
                 readonly reason: {
+                  // field: outside-text
                   readonly text: string;
                   readonly credits: readonly {
                     readonly item: {
@@ -437,6 +462,7 @@ export interface Operations {
             | {
                 readonly kind: 'ask';
                 readonly reason: {
+                  // field: outside-text
                   readonly text: string;
                   readonly credits: readonly {
                     readonly item: {
@@ -1364,6 +1390,179 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Reads what one past action returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. A private result reads only to the actor who asked for the action.
+  // effects: kernel.result
+  readonly 'kernel.result': {
+    readonly input: {
+      readonly actionID: string;
+    };
+    readonly output: {
+      readonly result:
+        | {
+            readonly kind: 'done';
+            readonly actionID: string;
+            readonly value: unknown;
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'refused';
+            readonly actionID: string;
+            readonly refusal: unknown;
+            readonly sentence?: string;
+          }
+        | {
+            readonly kind: 'denied';
+            readonly actionID: string;
+            readonly reason: {
+              readonly text: string;
+              readonly credits: readonly {
+                readonly item: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly version: number;
+              }[];
+              readonly detail?: unknown;
+            };
+          }
+        | {
+            readonly kind: 'rejected';
+            readonly actionID: string;
+            readonly byActorID: string;
+            readonly note?: string;
+          }
+        | {
+            readonly kind: 'asked';
+            readonly actionID: string;
+            readonly questionID: string;
+            readonly shortID: string;
+            readonly reason?: {
+              readonly text: string;
+              readonly credits: readonly {
+                readonly item: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly version: number;
+              }[];
+              readonly detail?: unknown;
+            };
+          }
+        | {
+            readonly kind: 'withdrawn';
+            readonly actionID: string;
+            readonly by:
+              | {
+                  readonly kind: 'stop';
+                  readonly cause: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'forget';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                }
+              | {
+                  readonly kind: 'asker';
+                }
+              | {
+                  readonly kind: 'changed';
+                  readonly subject: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                };
+          }
+        | {
+            readonly kind: 'expired';
+            readonly actionID: string;
+            readonly source: 'operation' | 'policy';
+          }
+        | {
+            readonly kind: 'sending';
+            readonly actionID: string;
+            readonly sendID: string;
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'sent';
+            readonly actionID: string;
+            readonly outcome:
+              | {
+                  readonly kind: 'done';
+                  readonly sent: unknown;
+                  readonly confirmedBy: string | null;
+                }
+              | {
+                  readonly kind: 'failed';
+                  readonly reason: string;
+                }
+              | {
+                  readonly kind: 'unknown';
+                  readonly attempts: number;
+                }
+              | {
+                  readonly kind: 'abandoned';
+                  readonly by: 'owner' | 'forget' | 'ruling' | 'stop';
+                };
+            readonly sources?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly isPrivate?: true;
+          }
+        | {
+            readonly kind: 'invalid';
+            readonly issues: readonly {
+              readonly path: readonly (string | number)[];
+              readonly message: string;
+              readonly code?: string;
+            }[];
+          }
+        | {
+            readonly kind: 'unreachable';
+            readonly operation: string;
+          }
+        | {
+            readonly kind: 'revoked';
+            readonly cause: {
+              readonly type: string;
+              readonly id: string;
+            };
+          }
+        | {
+            readonly kind: 'failed';
+            readonly actionID: string;
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'stopped';
+            readonly hasBegun: boolean;
+          }
+        | {
+            readonly kind: 'diverged';
+            readonly operation: string;
+            readonly once: string;
+          }
+        | null;
+    };
+    readonly refusal: {
+      readonly code: 'unknown-action';
+    };
+  };
+
   // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject, such as a thread, to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
   // effects: kernel.resume
   readonly 'kernel.resume': {
@@ -1383,7 +1582,7 @@ export interface Operations {
     };
   };
 
-  // Says what stands in the way of work: what is paused or held, why and since when, and each feature that nixie left out, with the reason. Use it to tell whether nixie is paused before you resume it.
+  // Says what stands in the way of work: what is paused or held, why and since when, the background work whose rounds keep failing, with how many times, since when and the latest reason, and each feature that nixie left out, with the reason. Use it to tell whether nixie is paused before you resume it.
   // effects: kernel.status
   readonly 'kernel.status': {
     readonly input: Readonly<Record<string, never>>;
@@ -1395,6 +1594,12 @@ export interface Operations {
         };
         readonly reason: string;
         readonly sinceMs: number;
+      }[];
+      readonly failing: readonly {
+        readonly worker: string;
+        readonly times: number;
+        readonly sinceMs: number;
+        readonly reason: string;
       }[];
       readonly leftOut: readonly {
         readonly name: string;

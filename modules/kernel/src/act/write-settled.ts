@@ -4,6 +4,8 @@ import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { ACTION_SETTLED } from './constants.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { scrubResult } from './scrub-result.ts';
+import { scrubStrings } from './scrub-strings.ts';
 
 export type SettledResult = Exclude<
   ActionResult,
@@ -51,7 +53,9 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     .executeTakeFirstOrThrow();
 
   const isRoutine = row.routine === 1 && result.kind === 'done';
-  const kept = pickStoredResult(actionID, result);
+
+  // Known secrets go before the plain-data check, so the caller and the log get the same result.
+  const kept = pickStoredResult(actionID, scrubResult(result, ktx.scrubText));
 
   await ktx.append({
     kind: ACTION_SETTLED,
@@ -62,10 +66,11 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
       ...pickClearSources(kept.result, settle.sources ?? []),
       ...(isRoutine ? { routine: true } : {}),
     },
-    payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored),
+    payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
   });
 
-  return kept.result;
+  // The caller gets the secret output its operation declares whole; the log keeps only its digests.
+  return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
 }
 
 interface StoredResult {
@@ -93,7 +98,11 @@ function pickStoredResult(actionID: ActionID, result: SettledResult): StoredResu
   return { result: failed, stored: fallback.input };
 }
 
-function pickPayload(kept: StoredResult, stored: StoredForm): JsonObject {
+function pickPayload(
+  kept: StoredResult,
+  stored: StoredForm,
+  scrubText: KernelWriteTx['scrubText'],
+): JsonObject {
   if (kept.result.kind !== 'done' || stored.kind === 'whole') {
     return { result: kept.stored };
   }
@@ -102,7 +111,7 @@ function pickPayload(kept: StoredResult, stored: StoredForm): JsonObject {
     return { kept: 'kind' };
   }
 
-  const plain = parsePlainData({ ...kept.result, value: stored.value });
+  const plain = parsePlainData({ ...kept.result, value: scrubStrings(stored.value, scrubText) });
 
   invariant(plain.kind === 'valid', 'a result with digested fields is still plain data');
 

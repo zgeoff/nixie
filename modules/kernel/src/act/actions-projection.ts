@@ -3,6 +3,7 @@ import type { EventEnvelope, Projection } from '../core-tier/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import {
   ACTION_DESCRIBED,
+  ACTION_DESCRIBED_CLEAR,
   ACTION_EDITED,
   ACTION_RULED,
   ACTION_RULED_CLEAR,
@@ -16,16 +17,27 @@ import {
 // apply wrote, a rebuild after an erasure gives the same rows, and no row holds the user's words.
 export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   name: 'actions',
-  version: '8',
+  version: '9',
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
     await db.deleteFrom('kernel_action_sources').execute();
+    await db.deleteFrom('kernel_action_causes').execute();
     await db.deleteFrom('kernel_rulings').execute();
     await db.deleteFrom('kernel_actions').execute();
   },
   apply: (db, event) => writeActionEvent(db, event),
-  forget: (db, envelope) => writeActionEvent(db, envelope),
+  forget: async (db, envelope) => {
+    await writeActionEvent(db, envelope);
+
+    if (envelope.kind === ACTION_SETTLED) {
+      await db
+        .updateTable('kernel_actions')
+        .set({ holds_result: 0 })
+        .where('settled_event_id', '=', envelope.eventID)
+        .execute();
+    }
+  },
 };
 
 async function writeActionEvent(
@@ -54,9 +66,25 @@ async function writeActionEvent(
         routine: clear.routine === true ? 1 : 0,
         input_event_id: null,
         described_event_id: null,
+        is_summary_private: 0,
+        holds_result: 0,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
       .execute();
+
+    if (clear.cause.length > 0) {
+      await db
+        .insertInto('kernel_action_causes')
+        .values(
+          clear.cause.map((ref) => ({
+            action_id: event.subject.id,
+            subject_type: ref.type,
+            subject_id: ref.id,
+          })),
+        )
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+    }
 
     return;
   }
@@ -72,9 +100,14 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_DESCRIBED) {
+    const clear = ACTION_DESCRIBED_CLEAR.parse(event.clear);
+
     await db
       .updateTable('kernel_actions')
-      .set({ described_event_id: event.eventID })
+      .set({
+        described_event_id: event.eventID,
+        is_summary_private: clear.isPrivate === true ? 1 : 0,
+      })
       .where('action_id', '=', event.subject.id)
       .execute();
 
@@ -111,6 +144,7 @@ async function writeActionEvent(
       settled_at_ms: event.atMs,
       settled_seq: event.seq,
       routine: clear.routine === true ? 1 : 0,
+      holds_result: clear.routine === true ? 0 : 1,
     })
     .where('action_id', '=', event.subject.id)
     .execute();

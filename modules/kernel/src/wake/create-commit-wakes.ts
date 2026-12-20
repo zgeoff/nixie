@@ -57,6 +57,15 @@ export function createCommitWakes(): CommitWakes {
 
         return erased;
       },
+      eraseQuotes: async (tx, subject, by) => {
+        const erased = await log.eraseQuotes(tx, subject, by);
+
+        if (erased.erasedEventIDs.length > 0) {
+          queueTell(tx);
+        }
+
+        return erased;
+      },
     }),
     claim: (tx, loop) => {
       claims.set(tx.signal, loop);

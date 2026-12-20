@@ -1,15 +1,17 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
-import type { ActivityPage, ActivityRequest, KernelScope, Operation } from '../../types.ts';
+import type { KernelOperations } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
 const DESCRIPTION = [
-  'Lists what nixie did and why: each action with who asked, under what cause, every ruling the policy gave with its reason, what it read, the kind of its result and its sends.',
+  'Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends.',
+  'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
+  'To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what drew on it, pass it as about.',
   'Records come in the order their results last changed, and a record shows again when its result changes.',
   'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
   'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
   'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
-  'A record holds no input and no result value. To see the questions waiting on an answer, use kernel.questions.',
+  'A record holds no input and no result value, and its summary is null when only whoever asked may read it.',
 ].join(' ');
 
 export const READ_IMPACT = {
@@ -20,17 +22,34 @@ export const READ_IMPACT = {
 } as const;
 
 export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
-  const operation: Operation<KernelScope, ActivityRequest, ActivityPage> = {
+  const operation: KernelOperations['kernel.activity'] = {
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.activityRequest,
     output: KERNEL_OP_SCHEMAS.activityPage,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List what nixie did and why.', fields: [] }),
+
+    // Each record repeats words from what its action read and drew on, so a forget of any of them
+    // follows to the page. A read that keeps no result, such as an earlier read of activity, drew
+    // on what its own page showed, and its record repeats none of those words.
+    sources: (page) =>
+      page.records.flatMap((record) => [
+        ...record.reads,
+        ...(record.sources === 'untraced' || !isResultKept(kit, record.operation)
+          ? []
+          : record.sources),
+      ]),
     apply: async (tx, request) => ({
       kind: 'done',
-      value: await readActivityPage(kit.context, kit.enter(tx), request),
+      value: await readActivityPage(kit.context, kit.enter(tx), request, tx.action.actor.id),
     }),
   };
 
   return { operation, outside: null, impact: null, storesResult: false };
+}
+
+// An operation the distribution no longer installs counts as keeping its result, so its record
+// still follows what it drew on.
+function isResultKept(kit: KernelOpsKit, operation: string): boolean {
+  return kit.context.operations.get(operation)?.storesResult ?? true;
 }

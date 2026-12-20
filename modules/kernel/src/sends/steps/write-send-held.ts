@@ -43,7 +43,11 @@ export async function writeSendHeld(
   const actionID = toTagged<ActionID>(row.action_id);
   const sendID = toTagged<SendID>(row.send_id);
 
-  const draft = await match(held)
+  // The attempt's words come from a feature or a service, so known secrets are cut before the card
+  // and the log keep them.
+  const scrubbed = scrubHeld(held, ktx.scrubText);
+
+  const draft = await match(scrubbed)
     .returnType<Promise<QuestionDraft> | QuestionDraft>()
     .with({ kind: 'ruling' }, async (ruling) => ({
       actionID,
@@ -84,6 +88,15 @@ export async function writeSendHeld(
         ? { attempt: held.attempt, isRefusal: true, isLastRefusal: true }
         : { attempt: held.attempt, isRefusal: held.kind === 'asked' },
   });
+}
+
+function scrubHeld(held: HeldAttempt, scrubText: KernelWriteTx['scrubText']): HeldAttempt {
+  return match(held)
+    .returnType<HeldAttempt>()
+    .with({ kind: 'ruling' }, (ruling) => ruling)
+    .with({ kind: 'asked' }, (asked) => ({ ...asked, sentence: scrubText(asked.sentence) }))
+    .with({ kind: 'refused' }, (refused) => ({ ...refused, refusal: scrubText(refused.refusal) }))
+    .exhaustive();
 }
 
 // The card shows what the attempt asked, and nothing redraws it while it waits, so each attempt's

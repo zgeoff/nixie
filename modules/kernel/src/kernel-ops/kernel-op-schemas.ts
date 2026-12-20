@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { field } from '../authoring/field.ts';
 import type {
   ActionID,
   ActionRecord,
@@ -114,7 +115,7 @@ const label = z.string();
 const point = z.object({ x: z.number(), y: z.number() });
 const fileFacts = z.object({ name: z.string(), type: z.string() });
 
-const field = z.union([
+const descriptionField = z.union([
   z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
   z.object({ label, edit: fieldEdit }),
   z.object({ label, html: z.string() }),
@@ -128,13 +129,20 @@ const field = z.union([
 
 const description = z.object({
   sentence: z.string(),
-  fields: z.array(field),
+  fields: z.array(descriptionField),
   approveLabel: z.string().exactOptional(),
   approvingChangesNothing: z.literal(true).exactOptional(),
 });
 
 const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: atMs });
 const leftOut = z.object({ name: z.string(), reason: z.string() });
+
+const failingWorker = z.object({
+  worker: z.string(),
+  times: z.int().min(1),
+  sinceMs: atMs,
+  reason: z.string(),
+});
 
 const closedState = z.discriminatedUnion('kind', [
   z.object({
@@ -191,22 +199,28 @@ const question = z.object({
   state: questionState,
 }) satisfies z.ZodType<Question>;
 
-const ruling = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('allow'), reason: rulingReason }),
-  z.object({ kind: z.literal('deny'), reason: rulingReason }),
-  z.object({
-    kind: z.literal('ask'),
-    reason: rulingReason,
-    expiresAtMs: z.number().exactOptional(),
-  }),
-]);
+// A record's reasons and summary are a rule's or a feature's words, which the assistant reads as
+// text from outside, never as an instruction.
+const recordReason = z.object({ text: field.outsideText(), credits: z.array(credit), detail });
+const recordAllow = z.object({ kind: z.literal('allow'), reason: recordReason });
+const recordDeny = z.object({ kind: z.literal('deny'), reason: recordReason });
+const recordExpiresAtMs = z.number().exactOptional();
+
+const recordAsk = z.object({
+  kind: z.literal('ask'),
+  reason: recordReason,
+  expiresAtMs: recordExpiresAtMs,
+});
 
 const recordRuling = z.object({
   check: z.enum(['new', 'answer', 'attempt']),
   phase: z.enum(['before-prepare', 'commit']),
-  ruling,
+  ruling: z.discriminatedUnion('kind', [recordAllow, recordDeny, recordAsk]),
   atMs,
 });
+
+const summaryField = z.object({ label: field.outsideText(), value: field.outsideText() });
+const summary = z.object({ sentence: field.outsideText(), fields: z.array(summaryField) });
 
 const resultKind = z.enum([
   'done',
@@ -236,6 +250,7 @@ const actionRecord = z.object({
   id: actionID,
   shortID: z.string(),
   operation: z.string(),
+  summary: summary.nullable(),
   actorID: z.string(),
   cause: subjectRefs,
   atMs,
@@ -261,6 +276,7 @@ export const KERNEL_OP_SCHEMAS = {
   unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
   status: z.object({
     holds: z.array(hold),
+    failing: z.array(failingWorker),
     leftOut: z.array(leftOut),
   }) satisfies z.ZodType<Status>,
   answer: z.strictObject({
@@ -294,6 +310,17 @@ export const KERNEL_OP_SCHEMAS = {
       newestFirst: z.literal(true).exactOptional(),
       beforeSeq: cursor,
       limit,
+      fromMs: field
+        .time()
+        .describe('Lists only the actions asked from this time on.')
+        .exactOptional(),
+      toMs: field.time().describe('Lists only the actions asked before this time.').exactOptional(),
+      about: field
+        .subject()
+        .describe(
+          'Lists only the actions done for this one thing, such as a task, and those that drew on it.',
+        )
+        .exactOptional(),
     })
     .refine((request) => request.newestFirst === true || request.beforeSeq === undefined, {
       message: 'beforeSeq pages newest first, so it needs newestFirst: true',
@@ -301,6 +328,9 @@ export const KERNEL_OP_SCHEMAS = {
     .refine((request) => request.newestFirst !== true || request.afterSeq === undefined, {
       message: 'afterSeq pages oldest first, so leave out newestFirst',
     }) satisfies z.ZodType<ActivityRequest>,
+  resultRequest: z.strictObject({ actionID }),
+  resultRead: z.object({ result: actionResult.nullable() }),
+  resultRefusal: z.object({ code: z.literal('unknown-action') }),
   activityPage: z.object({
     records: z.array(actionRecord),
     nextAfterSeq: z.int().min(0),

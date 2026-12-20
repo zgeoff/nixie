@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import type { PolicyInput, Ruling } from '../../types.ts';
+import type { ActivityRequest, PolicyInput, Ruling } from '../../types.ts';
 import { runTestWebRound } from '../test-utils/run-test-web-round.ts';
 
 interface ShelfTables {
@@ -16,7 +16,7 @@ interface ShelfTables {
 async function setupTest() {
   const kit = defineFeature<ShelfTables>()({
     name: 'shelf',
-    subjects: { book: { shortIDPrefix: 'bok' } },
+    subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
     migrations: [
       {
         name: 'create-books',
@@ -33,6 +33,9 @@ async function setupTest() {
     description: 'Marks a book as lent.',
     input: z.object({ title: z.string().min(1) }),
     output: z.object({ bookID: z.string() }),
+
+    // A diary's lending stays between the lender and the shelf.
+    isPrivate: (input) => input.title.startsWith('diary'),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
     apply: async (tx, input) => {
@@ -41,6 +44,23 @@ async function setupTest() {
       await tx.append({ kind: 'shelf.book-lent', subject: book, payload: { title: input.title } });
 
       return done({ bookID: book.id });
+    },
+  });
+
+  const giveBack = kit.operation({
+    description: 'Marks a lent book as back on the shelf.',
+    input: z.object({ bookID: z.string() }),
+    output: z.object({}),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Put a book back.', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.append({
+        kind: 'shelf.book-returned',
+        subject: { type: 'shelf.book', id: input.bookID },
+        payload: {},
+      });
+
+      return done({});
     },
   });
 
@@ -60,17 +80,21 @@ async function setupTest() {
   });
 
   const shelf = kit.feature({
-    operations: { 'shelf.lend': lend, 'shelf.count': count },
+    operations: { 'shelf.lend': lend, 'shelf.return': giveBack, 'shelf.count': count },
     projections: [
       kit.projection({
         name: 'books',
         version: '1',
-        kinds: ['shelf.book-lent'],
+        kinds: ['shelf.book-lent', 'shelf.book-returned'],
         reset: async (db) => {
           await db.deleteFrom('shelf_books').execute();
         },
         apply: async (db, event) => {
-          await db.insertInto('shelf_books').values({ book_id: event.subject.id }).execute();
+          await db
+            .insertInto('shelf_books')
+            .values({ book_id: event.subject.id })
+            .onConflict((conflict) => conflict.doNothing())
+            .execute();
         },
         forget: async (db, event) => {
           await db.deleteFrom('shelf_books').where('book_id', '=', event.subject.id).execute();
@@ -93,7 +117,15 @@ async function setupTest() {
     return Promise.resolve({ kind, reason: { text: `ruled on ${input.operation}`, credits: [] } });
   };
 
-  const host = await startTestHost({ features: [shelf], policy, startMs: 2_000_000 });
+  const host = await startTestHost({
+    features: [shelf],
+    policy,
+    startMs: 2_000_000,
+    actors: [
+      { id: 'owner', label: 'you' },
+      { id: 'helper', label: 'the helper' },
+    ],
+  });
 
   const view = host.capability(undefined, { inspection: true });
 
@@ -101,12 +133,16 @@ async function setupTest() {
     host,
     capability: host.capability(),
     view,
+    as: (actorID: string, cause: readonly { type: string; id: string }[] = []) =>
+      host.host.capability({ id: actorID, label: actorID }, ['shelf.lend', 'kernel.activity'], {
+        cause,
+      }),
 
     // Reads the activity as inspection, with how many reads the store ran for the call.
-    viewCounted: async () => {
+    viewCounted: async (request: ActivityRequest = {}) => {
       const statements = host.store.recordStatements();
 
-      const activity = await view.act('kernel.activity', {});
+      const activity = await view.act('kernel.activity', request);
 
       const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
@@ -145,6 +181,7 @@ test('it lists an action with its rulings, reads and result kind', async () => {
     id: lent.actionID,
     shortID: expect.any(String),
     operation: 'shelf.lend',
+    summary: { sentence: 'Lend Dune.', fields: [] },
     actorID: 'owner',
     cause: [],
     atMs: 2_000_000,
@@ -481,4 +518,136 @@ test.each([
   const page = await ctx.view.actUnchecked('kernel.activity', request);
 
   expect(page.kind).toBe('invalid');
+});
+
+test('it shows a private summary only to the actor who asked for the action', async () => {
+  const ctx = await setupTest();
+
+  await ctx.as('owner').act('shelf.lend', { title: 'diary of a year' });
+
+  const read = async (actorID: string) => {
+    const activity = await ctx.as(actorID).act('kernel.activity', { limit: 1 });
+
+    return activity.kind === 'done' ? activity.value.records.map((record) => record.summary) : null;
+  };
+
+  const summaries = { owner: await read('owner'), helper: await read('helper') };
+
+  expect(summaries).toStrictEqual({
+    owner: [{ sentence: 'Lend diary of a year.', fields: [] }],
+    helper: [null],
+  });
+});
+
+test('it lists only the actions asked within fromMs and toMs', async () => {
+  const ctx = await setupTest();
+
+  await ctx.capability.act('shelf.lend', { title: 'Dune' });
+
+  ctx.host.clock.advance(1000);
+
+  await ctx.capability.act('shelf.lend', { title: 'Emma' });
+
+  ctx.host.clock.advance(1000);
+
+  await ctx.capability.act('shelf.lend', { title: 'Walden' });
+
+  const page = await ctx.viewCounted({ fromMs: 2_001_000, toMs: 2_002_000 });
+
+  expect(page.records.map((record) => record.summary?.sentence)).toStrictEqual(['Lend Emma.']);
+});
+
+test('it lists the actions about one thing, by their cause and by their sources, in as many reads as one', async () => {
+  const ctx = await setupTest();
+
+  const reader = { type: 'shelf.reader', id: 'r-1' };
+
+  const lent = await ctx.as('owner', [reader]).act('shelf.lend', { title: 'Dune' });
+
+  invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+  const book = { type: 'shelf.book', id: lent.value.bookID };
+
+  const one = await ctx.viewCounted({ about: reader });
+
+  await ctx.as('owner', [reader]).act('shelf.lend', { title: 'Emma' });
+  await ctx.as('owner', [reader]).act('shelf.lend', { title: 'Walden' });
+  await ctx.capability.act('shelf.lend', { title: 'Ulysses' });
+
+  const byCause = await ctx.viewCounted({ about: reader });
+  const bySource = await ctx.viewCounted({ about: book });
+
+  expect({
+    byCause: byCause.records.map((record) => record.summary?.sentence),
+    bySource: bySource.records.map((record) => record.summary?.sentence),
+    reads: byCause.reads,
+  }).toStrictEqual({
+    byCause: ['Lend Dune.', 'Lend Emma.', 'Lend Walden.'],
+    bySource: ['Lend Dune.'],
+    reads: one.reads,
+  });
+});
+
+test('it names each source once, however often activity is read and however many actions drew on it', async () => {
+  const ctx = await setupTest();
+  const lent = await ctx.capability.act('shelf.lend', { title: 'Dune' });
+
+  invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+  const returned = await ctx.capability.act('shelf.return', { bookID: lent.value.bookID });
+
+  invariant(returned.kind === 'done', `the book comes back, got ${returned.kind}`);
+
+  for (let read = 0; read < 11; read += 1) {
+    await ctx.as('owner').act('kernel.activity', {});
+  }
+
+  const twelfth = await ctx.as('owner').act('kernel.activity', {});
+
+  invariant(twelfth.kind === 'done', `the activity read ended ${twelfth.kind}`);
+
+  expect(twelfth.sources).toHaveLength(1);
+});
+
+test('it names only what its own page shows, and none of what earlier reads of activity drew on', async () => {
+  const ctx = await setupTest();
+
+  const owner = ctx.as('owner');
+
+  const lend = async (title: string) => {
+    const lent = await owner.act('shelf.lend', { title });
+
+    invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
+
+    return { type: 'shelf.book', id: lent.value.bookID };
+  };
+
+  const read = async () => {
+    const page = await owner.act('kernel.activity', { newestFirst: true, limit: 2 });
+
+    invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+    return page;
+  };
+
+  const first = await lend('Dune');
+
+  await read();
+  await lend('Emma');
+  await read();
+
+  const third = await lend('Walden');
+  const last = await read();
+  const aboutFirst = await ctx.view.act('kernel.activity', { about: first });
+
+  expect({
+    sources: last.sources,
+    aboutFirst:
+      aboutFirst.kind === 'done'
+        ? aboutFirst.value.records.map((record) => record.operation)
+        : null,
+  }).toStrictEqual({
+    sources: [third],
+    aboutFirst: ['shelf.lend', 'kernel.activity'],
+  });
 });

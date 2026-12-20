@@ -36,6 +36,15 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('settled_event_id', 'text')
     .addColumn('settled_at_ms', 'integer')
     .addColumn('described_event_id', 'text')
+    .addColumn('is_summary_private', 'integer', (column) => column.notNull().defaultTo(0))
+    .addColumn('holds_result', 'integer', (column) => column.notNull().defaultTo(0))
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_actions_held_results')
+    .on('kernel_actions')
+    .column('settled_at_ms')
+    .where(sql.ref('holds_result'), '=', 1)
     .execute();
 
   await db.schema
@@ -69,6 +78,25 @@ async function createActionTables(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createIndex('kernel_action_reads_subject')
     .on('kernel_action_reads')
+    .columns(['subject_type', 'subject_id'])
+    .execute();
+
+  // An action's causes get rows, so activity can list the actions done for one thing.
+  await db.schema
+    .createTable('kernel_action_causes')
+    .addColumn('action_id', 'text', (column) => column.notNull())
+    .addColumn('subject_type', 'text', (column) => column.notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addPrimaryKeyConstraint('kernel_action_causes_key', [
+      'action_id',
+      'subject_type',
+      'subject_id',
+    ])
+    .execute();
+
+  await db.schema
+    .createIndex('kernel_action_causes_subject')
+    .on('kernel_action_causes')
     .columns(['subject_type', 'subject_id'])
     .execute();
 

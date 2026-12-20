@@ -153,6 +153,8 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     ids: plan.ids,
     policy: plan.policy,
     policyTimeoutMs: plan.policyTimeoutMs,
+    resultsKeptMs: plan.resultsKeptMs ?? null,
+    scrubText: plan.scrubText ?? keepText,
     outbox: plan.outbox,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
@@ -234,6 +236,10 @@ type CollectedOperations = Extract<
 // queue one.
 function collectSendFree(operations: CollectedOperations): CollectedOperations {
   return new Map([...operations].filter(([, entry]) => entry.operation.send === undefined));
+}
+
+function keepText(text: string): string {
+  return text;
 }
 
 interface OpenedStore extends LoggedStore {

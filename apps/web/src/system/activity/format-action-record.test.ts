@@ -2,6 +2,14 @@ import { expect, test } from 'bun:test';
 import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
 import { formatActionRecord } from './format-action-record.ts';
 
+test('it shows what an action did by its summary, when it has one', () => {
+  const record = buildMockActionRecord({
+    summary: { sentence: 'Water the beans', fields: [] },
+  });
+
+  expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe('Water the beans → done');
+});
+
 test('it shows who ran an action, its operation and how it ended', () => {
   expect(
     formatActionRecord(

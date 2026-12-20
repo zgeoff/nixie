@@ -422,6 +422,7 @@ test('it keeps the time of the first pause when nixie is paused again', async ()
           sinceMs: 0,
         },
       ],
+      failing: [],
       leftOut: [],
     },
   });
