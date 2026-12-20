@@ -226,9 +226,9 @@ description word for word and an input schema whose `glasses` field reads "How m
 Keep each feature free of every other feature, which the [boundary checks](code-layout.md#tags)
 enforce. When a feature needs another's help, it declares the port it needs in its own types, and
 the distribution passes an implementation in. Make a port that writes with `kit.port`. It runs in
-the caller's transaction and writes only the implementing feature's own tables. When the
-implementation returns `declined`, the kernel rolls back only those writes and hands the declined
-value to the caller.
+the caller's transaction and appends only the implementing feature's own events, which that
+feature's projection turns into its own tables. When the implementation returns `declined`, the
+kernel rolls back only those writes and hands the declined value to the caller.
 
 To bring outside input into a feature that has no operation for it, give the feature a write port,
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
