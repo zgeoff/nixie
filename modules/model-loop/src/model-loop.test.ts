@@ -2891,6 +2891,20 @@ test('it leaves the conversation thread asleep through a commit that touches non
   expect(messageReads).toStrictEqual([]);
 });
 
+test('it opens a turn for a wake once its commit lands, with the clock still', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  ctx.script({ text: 'Morning.' });
+
+  await ctx.wake('clock-1', "It's 09:30.");
+
+  await waitForQuiet();
+
+  expect(ctx.requests.map((request) => request.messages)).toStrictEqual([
+    [{ role: 'user', text: "It's 09:30." }],
+  ]);
+});
+
 test('it answers a message once its commit lands, with the clock still', async () => {
   const ctx = await setupTest({ workers: 'running', tasks: [{ threadID: 'tide' }] });
 
