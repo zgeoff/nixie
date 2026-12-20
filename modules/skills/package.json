@@ -2,7 +2,7 @@
   "name": "@heynixie/skills",
   "version": "0.0.0",
   "private": true,
-  "description": "the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers",
+  "description": "the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

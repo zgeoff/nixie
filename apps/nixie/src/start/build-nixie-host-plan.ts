@@ -1,8 +1,8 @@
 import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
+import type { WriteUpdate } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Clock, HostPlan, IDSource, KeyRing } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
-import type { WriteUpdate } from '@heynixie/model-loop';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { CarriedJob } from '@heynixie/tasks';

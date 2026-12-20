@@ -1,9 +1,8 @@
 import { onTestFinished } from 'bun:test';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
+import { AGENT_SUBJECTS, modelLoop } from '@heynixie/agent';
+import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { createTestIDs, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { modelLoop } from '@heynixie/model-loop';
-import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/model-loop/test-utils';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { buildNixieTasks } from '../build-nixie-tasks.ts';

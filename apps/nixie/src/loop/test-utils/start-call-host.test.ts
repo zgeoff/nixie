@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { PROBE_TOOL_NAME, startCallHost } from './start-call-host.ts';

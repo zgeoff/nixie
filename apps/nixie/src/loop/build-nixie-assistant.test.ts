@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { toThreadRef } from '@heynixie/agent';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { QuestionID } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
-import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';

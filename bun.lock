@@ -119,7 +119,6 @@
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/memory": "workspace:*",
-        "@heynixie/model-loop": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
@@ -222,8 +221,8 @@
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/model-loop": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
@@ -248,9 +247,9 @@
       "name": "@heynixie/v1-comparison",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/agent": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/model-loop": "workspace:*",
         "@heynixie/nixie": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@zgeoff/testing": "catalog:",
@@ -311,9 +310,9 @@
       "name": "@heynixie/v1-loop",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/agent": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/events": "workspace:*",
-        "@heynixie/model-loop": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
       },
@@ -422,6 +421,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "modules/code": {
@@ -522,19 +526,6 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
-      },
-    },
-    "modules/model-loop": {
-      "name": "@heynixie/model-loop",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/agent": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
       },
     },
     "modules/models": {
@@ -939,8 +930,6 @@
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
-
-    "@heynixie/model-loop": ["@heynixie/model-loop@workspace:modules/model-loop"],
 
     "@heynixie/model-provider": ["@heynixie/model-provider@workspace:adapters/model-provider"],
 

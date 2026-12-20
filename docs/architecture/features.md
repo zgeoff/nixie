@@ -28,7 +28,7 @@ A package depends only on the layers its tag allows. Find what each tag allows i
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kernel       | core         | the one action path: actions, rulings, questions and answers, capabilities, sends, actions under a caller's key, short IDs and the feature kit |
 | Core tier    | core         | storage, the event log, search, versions, settings and secrets, each a mechanism that names no feature                                         |
-| Agent layer  | core         | the contracts between a thread, the model loop and the model's tools, with no behaviour of its own                                             |
+| Agent layer  | core         | the model loop that runs each thread, and the contracts between a thread, the loop and the model's tools                                       |
 | Feature      | feature      | one domain's operations, tables, projections and workers                                                                                       |
 | Adapter      | adapter      | one outside system behind a port that a feature or the core tier declares                                                                      |
 | Distribution | distribution | the features it installs, the wiring between them, its policy, its configuration, and what it serves to the model and to clients               |

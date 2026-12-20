@@ -4,7 +4,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';

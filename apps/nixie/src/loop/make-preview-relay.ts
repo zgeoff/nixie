@@ -1,5 +1,5 @@
+import type { WriteUpdate } from '@heynixie/agent';
 import type { WirePreview } from '@heynixie/contract';
-import type { WriteUpdate } from '@heynixie/model-loop';
 import { toWirePreview } from './to-wire-preview.ts';
 
 export interface PreviewRelay {

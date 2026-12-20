@@ -1,13 +1,13 @@
-import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from '@heynixie/conversation';
-import type { JsonObject, Reference } from '@heynixie/events';
-import type { ImportRecord } from '@heynixie/events/import';
-import { LOOP_KINDS, LOOP_THREAD_TYPE } from '@heynixie/model-loop/import';
+import { LOOP_KINDS, LOOP_THREAD_TYPE } from '@heynixie/agent/import';
 import type {
   ClearedClear,
   CompactedClear,
   CompactedPayload,
   CursorClear,
-} from '@heynixie/model-loop/import';
+} from '@heynixie/agent/import';
+import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from '@heynixie/conversation';
+import type { JsonObject, Reference } from '@heynixie/events';
+import type { ImportRecord } from '@heynixie/events/import';
 import type { LoopPlan } from './types.ts';
 
 export interface LoopEventOptions {

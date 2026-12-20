@@ -1,4 +1,5 @@
-import type { ModelProvider, Thread } from '@heynixie/agent';
+import { formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/agent';
+import type { ModelProvider, Thread, WriteUpdate } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
 import type {
@@ -17,8 +18,6 @@ import {
   memory,
 } from '@heynixie/memory';
 import type { MemoryContextOptions } from '@heynixie/memory';
-import { formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { reminders } from '@heynixie/reminders';
