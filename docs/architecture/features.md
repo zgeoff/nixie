@@ -81,8 +81,8 @@ field is optional.
 
 Start refuses a host whose features break a naming rule, and says which:
 
-- A feature name is lowercase letters and digits, starting with a letter. `agent`, `events`,
-  `kernel`, `search`, `sqlite`, `storage` and `system` are reserved.
+- A feature name is lowercase letters and digits, starting with a letter. `events`, `kernel`,
+  `search`, `sqlite`, `storage` and `system` are reserved.
 - An operation's name is `<feature>.<action>`, with the action in lowercase words joined by hyphens.
 - A subject's type is `<feature>.<subject>`, and an event kind is `<feature>.<event>`. The subject,
   the event and a worker's name are each lowercase words joined by hyphens.
