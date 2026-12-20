@@ -44,6 +44,7 @@ async function setupTest() {
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'kernel.answer',
+    'kernel.forget',
     'kernel.questions',
     'rules.change',
     'rules.list',
@@ -105,6 +106,13 @@ async function setupTest() {
       invariant(rule !== undefined, `no rule is named ${name}`);
 
       await owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+    forgetAction: async (actionID: string) => {
+      const forgotten = await owner.act('kernel.forget', {
+        subject: { type: 'kernel.action', id: actionID },
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
     },
     listStanding: async () => {
       const listed = await assistant.act('rules.list-standing', {});
@@ -201,6 +209,29 @@ test('it reads an active mandate as expired once its end passes', async () => {
   const listed = await ctx.listStanding();
 
   expect(listed.mandates.map((mandate) => mandate.state)).toStrictEqual(['expired']);
+});
+
+test('it keeps the state and end of a mandate whose proposal a forget erased, and never shows what the proposal said', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.propose('Secret notes', '2031-03-03T05:00:00+00:00');
+
+  invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
+
+  await ctx.answer('approve');
+  await ctx.forgetAction(asked.actionID);
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.mandates).toStrictEqual([
+    {
+      mandate: expect.stringMatching(/^act_/u),
+      proposal: asked.shortID,
+      title: null,
+      state: 'active',
+      expiresAtMs: Date.parse('2031-03-03T05:00:00Z'),
+      rules: [],
+    },
+  ]);
 });
 
 test("it leaves out another caller's mandates", async () => {
