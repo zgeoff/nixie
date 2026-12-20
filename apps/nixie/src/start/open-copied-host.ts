@@ -36,9 +36,20 @@ export async function openCopiedHost(
     deps,
   );
 
+  if (started.kind !== 'started') {
+    return started;
+  }
+
   // A good start that ran no upgrade still ends one an earlier start left, such as a killed one.
-  if (started.kind === 'started') {
+  // The host is running by now, so a failed removal is reported, and the next good start tries
+  // again.
+  try {
     removeUpgradeKeys(config.dataPath, COPY_FILES.apart);
+  } catch (error) {
+    deps.onWorkerFailure?.({
+      worker: 'nixie.upgrade',
+      reason: `the upgrade did not end: ${error instanceof Error ? error.message : String(error)}`,
+    });
   }
 
   return started;

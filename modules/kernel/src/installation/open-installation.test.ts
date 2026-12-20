@@ -1,7 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startHost } from '../host/start-host.ts';
+import type { WorkerFailure } from '../host/start-worker-loops.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
@@ -48,6 +51,43 @@ async function setupTest() {
         imports: [],
         importedActors: imported,
       }),
+
+    // Starts a feature that is new to the store, so the start upgrades it, whose worker records
+    // each round it begins. Each failure the host reports goes to failures.
+    startWithWorker: async (
+      installation: OpenedInstallation,
+      steps: string[],
+      failures: WorkerFailure[],
+    ) => {
+      const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
+
+      const shed = kit.feature({
+        operations: {},
+        workers: [
+          kit.worker({
+            name: 'sweeper',
+            everyMs: 60_000,
+            work: () => {
+              steps.push('worker');
+
+              return Promise.resolve();
+            },
+          }),
+        ],
+      });
+
+      const started = await startHost(installation, buildTestPlan({ features: [orchard, shed] }), {
+        onWorkerFailure: (failure) => {
+          failures.push(failure);
+        },
+      });
+
+      if (started.kind === 'started') {
+        onTestFinished(() => started.host.stop());
+      }
+
+      return started;
+    },
 
     // An orchard built after its installation, as a distribution builds its features.
     startOrchard: async (installation: OpenedInstallation) => {
@@ -246,6 +286,80 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   expect({ beforeStart, afterStart: steps }).toStrictEqual({
     beforeStart: [],
     afterStart: ['copied', 'ended'],
+  });
+});
+
+test('#startHost ends the upgrade before the first worker does its work, so nothing it forgets lands in a copy that keeps its keys', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  await createInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    build: () => buildTestPlan({ features: [] }),
+    imports: [],
+  });
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    beforeUpgrade: ctx.buildUpgrade(steps),
+  });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  await ctx.startWithWorker(installation, steps, []);
+
+  await waitFor(() => {
+    expect(steps).toContain('worker');
+  });
+
+  expect(steps).toStrictEqual(['copied', 'ended', 'worker']);
+});
+
+test('#startHost reports an upgrade whose end step throws, and still starts and runs the host', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+  const failures: WorkerFailure[] = [];
+
+  await createInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    build: () => buildTestPlan({ features: [] }),
+    imports: [],
+  });
+
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    beforeUpgrade: () =>
+      Promise.resolve(() => {
+        throw new Error('the copy folder is read-only');
+      }),
+  });
+
+  if (installation.kind !== 'opened') {
+    throw new Error(installation.detail);
+  }
+
+  const started = await ctx.startWithWorker(installation, steps, failures);
+
+  await waitFor(() => {
+    expect(steps).toContain('worker');
+  });
+
+  expect({ started: started.kind, failures }).toStrictEqual({
+    started: 'started',
+    failures: [
+      {
+        worker: 'kernel.upgrade',
+        reason: 'the upgrade did not end: the copy folder is read-only',
+      },
+    ],
   });
 });
 

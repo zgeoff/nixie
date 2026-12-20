@@ -41,6 +41,7 @@ import { findWakeTypeIssue } from './find-wake-type-issue.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
+import { runUpgradeEnd } from './run-upgrade-end.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 import { stopServices } from './stop-services.ts';
@@ -386,10 +387,11 @@ async function runStart<
 
   await runAnswerSweep(opened.kit);
 
-  created.begin();
+  // Only a start on the new version that came up whole ends the upgrade, and before anything
+  // commits, so a forget from the first worker on never lands in a copy that still holds keys.
+  await runUpgradeEnd(options.upgrade, options.onWorkerFailure ?? (() => {}));
 
-  // Only a start on the new version that came up whole ends the upgrade.
-  await options.upgrade?.endUpgrade();
+  created.begin();
 
   return {
     result: { kind: 'started', host: created.host },

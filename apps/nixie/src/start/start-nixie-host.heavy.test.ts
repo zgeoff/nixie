@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
@@ -133,6 +141,45 @@ async function setupTest() {
       ),
 
     // Writes a rule as you on a host that then stops, and returns the rule's ID.
+    // Starts while the upgrade copy's folder refuses changes, so its keys can't come out, lists the
+    // rules through the running host, and stops it. The folder opens again after.
+    startWithLockedCopy: async () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'no upgrade copy sits beside the store');
+
+      const copy = join(folder, name);
+
+      chmodSync(copy, 0o500);
+
+      // The temp folder's removal may run first, and it removes nothing under a locked folder.
+      onTestFinished(() => {
+        if (existsSync(copy)) {
+          chmodSync(copy, 0o700);
+        }
+      });
+
+      const failures: { readonly worker: string; readonly reason: string }[] = [];
+
+      const started = await startNixieHost(config, {
+        ...deps,
+        onWorkerFailure: (failure) => {
+          failures.push(failure);
+        },
+      });
+
+      invariant(started.kind === 'started', 'the host did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      const listed = await started.nixie.you.act('rules.list', {});
+
+      await started.nixie.stop();
+
+      chmodSync(copy, 0o700);
+
+      return { listed: listed.kind, failures };
+    },
+
     writeRuleAndStop: async (name: string) => {
       const nixie = await startRunning();
 
@@ -474,6 +521,30 @@ test('it takes the keys out of a killed upgrade copy at the next good start, whi
   const next = await ctx.start();
 
   expect({ next: next.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    next: 'started',
+    copy: ['nixie.db'],
+  });
+});
+
+test('it reports a start that cannot take the keys out of the copy, runs on, and the next good start takes them out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upgradeThenCrash();
+
+  const locked = await ctx.startWithLockedCopy();
+
+  const kept = ctx.readUpgradeCopy().files;
+
+  const next = await ctx.start();
+
+  expect({ locked, kept, next: next.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    locked: {
+      listed: 'done',
+      failures: [
+        { worker: 'nixie.upgrade', reason: expect.stringContaining('the upgrade did not end') },
+      ],
+    },
+    kept: ['keys.db', 'nixie.db'],
     next: 'started',
     copy: ['nixie.db'],
   });
