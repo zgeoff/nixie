@@ -1,4 +1,5 @@
 export { createRules } from './create-rules.ts';
+export type { RulesOptions } from './create-rules.ts';
 export { ruleBodySchema } from './schema/rule-body-schema.ts';
 export { changeInputSchema } from './schema/constants.ts';
 export type { ChangeInput } from './schema/constants.ts';

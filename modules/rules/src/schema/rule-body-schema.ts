@@ -114,6 +114,28 @@ const exceptBlockSchema = matchFieldsSchema.refine(
   { message: 'an except block needs at least one field, or it would skip every action' },
 );
 
+const conditionFields = {
+  condition: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('A CEL condition the action must meet, which needs a note.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_CHARS).optional(),
+};
+
+interface NotedCondition {
+  readonly condition?: string | undefined;
+  readonly note?: string | undefined;
+}
+
+const noteRule = {
+  check: (rule: NotedCondition) => rule.condition === undefined || rule.note !== undefined,
+  params: {
+    message: 'a rule with a condition needs a note that says what the condition means',
+    path: ['note'],
+  },
+};
+
 export const ruleBodySchema = z
   .strictObject({
     name: z.string().trim().min(1).max(NAME_MAX_CHARS),
@@ -121,17 +143,19 @@ export const ruleBodySchema = z
     ...matchFields,
     except: listOf(exceptBlockSchema),
     expiresAtMs: z.int().nonnegative().optional(),
-    condition: z
-      .string()
-      .min(1)
-      .optional()
-      .describe('A CEL condition the action must meet, which needs a note.'),
-    note: z.string().trim().min(1).max(NOTE_MAX_CHARS).optional(),
+    ...conditionFields,
   })
-  .refine((rule) => rule.condition === undefined || rule.note !== undefined, {
-    message: 'a rule with a condition needs a note that says what the condition means',
-    path: ['note'],
-  });
+  .refine(noteRule.check, noteRule.params);
+
+// A rule a mandate proposes: an allow rule, which takes its name and its end from the mandate.
+export const mandateRuleSchema = z
+  .strictObject({
+    ruling: z.literal('allow').describe('Always allow, because a mandate only lets calls through.'),
+    ...matchFields,
+    except: listOf(exceptBlockSchema),
+    ...conditionFields,
+  })
+  .refine(noteRule.check, noteRule.params);
 
 function listOf<Item extends z.ZodType>(item: Item) {
   return z.array(item).min(1).optional();
