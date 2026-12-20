@@ -107,7 +107,9 @@ async function setupTest() {
         : [];
     },
     notices: testHost.notices,
+    recordStatements: () => testHost.store.recordStatements(),
     plant: () => testHost.capability().act('garden.plant', {}),
+    weed: () => testHost.capability().act('garden.weed', {}),
     order: async () => {
       await testHost.capability().act('garden.order', {});
 
@@ -149,6 +151,20 @@ test('#kernel.due delivers a late notice once its commit queues it, with the clo
   await ctx.order();
 
   expect(ctx.notices).toHaveLength(1);
+});
+
+test('#kernel.due sleeps through a commit that touches no question, notice or hold', async () => {
+  const ctx = await setupTest();
+
+  const statements = ctx.recordStatements();
+
+  await ctx.weed();
+
+  await waitForQuiet();
+
+  const noticeReads = statements.filter((statement) => statement.sql.includes('kernel_notices'));
+
+  expect(noticeReads).toStrictEqual([]);
 });
 
 test('#kernel.due tries a waiting notice again at its next try, and not before', async () => {

@@ -675,6 +675,35 @@ test('it delivers a timer that comes due as its set commits, with the clock stil
   ]);
 });
 
+test('it leaves the due timers asleep through a commit that touches no timer, with the clock still', async () => {
+  const garden = buildGardenFeature();
+  const scheduled = createTimerParts({ handlers: { garden: garden.handler(recordDelivery) } });
+
+  const testHost = await startTestHost({
+    features: [scheduled.feature, garden.feature],
+    startMs: 1_800_000_000_000,
+    workers: 'running',
+  });
+
+  await waitForQuiet();
+
+  const statements = testHost.store.recordStatements();
+
+  await testHost.write(garden.feature, (tx) =>
+    tx.append({
+      kind: 'garden.delivered',
+      subject: { type: 'garden.delivery', id: 'b2' },
+      payload: { key: 'b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: {} },
+    }),
+  );
+
+  await waitForQuiet();
+
+  const timerReads = statements.filter((statement) => statement.sql.includes('timers_timers'));
+
+  expect(timerReads).toStrictEqual([]);
+});
+
 test('it names the subject a timer serves as a copy on each of its events', async () => {
   const ctx = await setupTest({
     garden: () => Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),

@@ -124,6 +124,7 @@ async function setupTest(wiring: LoopWiring = {}) {
     readMeter: (threadID = 'chat') => parts.chat.readMeter(threadID),
     runWork: () => host.runWorker('loop.thread-chat'),
     pause: () => host.capability().act('kernel.pause', {}),
+    recordStatements: () => host.store.recordStatements(),
     runTasks: (slot = 1) => host.runWorker(`loop.pool-tasks-${String(slot)}`),
     interrupt: () => host.capability().actUnchecked('loop.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
@@ -2874,6 +2875,20 @@ test('it cuts one backoff for two owner messages sent in the same millisecond', 
   await ctx.runWork();
 
   expect(ctx.requests.length).toBe(2);
+});
+
+test('it leaves the conversation thread asleep through a commit that touches none of its messages', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  const statements = ctx.recordStatements();
+
+  await ctx.pause();
+
+  await waitForQuiet();
+
+  const messageReads = statements.filter((statement) => statement.sql.includes('chat_messages'));
+
+  expect(messageReads).toStrictEqual([]);
 });
 
 test('it answers a message once its commit lands, with the clock still', async () => {
