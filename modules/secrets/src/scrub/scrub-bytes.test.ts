@@ -7,7 +7,7 @@ test('it replaces each occurrence of a form with the marker', () => {
   expect(Buffer.from(scrubbed).toString()).toBe('a [secret removed] b [secret removed]');
 });
 
-test('it cuts the longer form whole when one form holds another', () => {
+test('it scrubs the longer form whole when one form holds another', () => {
   const scrubbed = scrubBytes(Buffer.from('x fake-value-long y'), [
     'fake-value',
     'fake-value-long',
@@ -22,7 +22,7 @@ test('it returns the bytes it was given when no form occurs', () => {
   expect(scrubBytes(bytes, ['fake-value'])).toBe(bytes);
 });
 
-test('it cuts a form inside binary bytes', () => {
+test('it scrubs a form inside binary bytes', () => {
   const bytes = Buffer.concat([
     Buffer.from([0, 255, 1]),
     Buffer.from('fake-value'),

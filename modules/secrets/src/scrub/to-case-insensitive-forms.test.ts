@@ -3,7 +3,7 @@ import { buildValueForms } from './build-value-forms.ts';
 import { scrubText } from './scrub-text.ts';
 import { toCaseInsensitiveForms } from './to-case-insensitive-forms.ts';
 
-test('it cuts a lower-cased value that the plain forms miss', () => {
+test('it scrubs alower-cased value that the plain forms miss', () => {
   const forms = buildValueForms('Fake-Key-ABC');
 
   expect(scrubText('x-fake-key-abc', toCaseInsensitiveForms(forms))).toBe('x-[secret removed]');

@@ -26,22 +26,25 @@ test.each([
   ],
   ['URL-encoded with only some letters escaped', () => "a fak%65-key%2Fwith%2Bchars%3D1+(x)!'* b"],
   ['URL-encoded with mixed-case hex', () => "a fake-key%2fwith%2Bchars%3d1%20(x)%21'%2a b"],
-])('it cuts the value %s', (_name, build) => {
+])('it scrubs the value %s', (_name, build) => {
   const ctx = setupTest();
   const text = build(ctx.value);
 
   expect(scrubText(text, buildValueForms(ctx.value))).toBe('a [secret removed] b');
 });
 
-test.each([0, 1, 2])('it cuts the value in base64 text after %i bytes of prefix', (prefixBytes) => {
-  const ctx = setupTest();
-  const text = Buffer.from(`${'x'.repeat(prefixBytes)}${ctx.value}-tail`).toString('base64');
+test.each([0, 1, 2])(
+  'it scrubs the value in base64 text after %i bytes of prefix',
+  (prefixBytes) => {
+    const ctx = setupTest();
+    const text = Buffer.from(`${'x'.repeat(prefixBytes)}${ctx.value}-tail`).toString('base64');
 
-  expect(scrubText(text, buildValueForms(ctx.value))).toContain('[secret removed]');
-});
+    expect(scrubText(text, buildValueForms(ctx.value))).toContain('[secret removed]');
+  },
+);
 
 test.each([0, 1, 2])(
-  'it cuts a 1-byte value in base64 text after %i bytes of prefix',
+  'it scrubs a1-byte value in base64 text after %i bytes of prefix',
   (prefixBytes) => {
     const text = Buffer.from(`${'?'.repeat(prefixBytes)}x`).toString('base64');
 
@@ -50,7 +53,7 @@ test.each([0, 1, 2])(
 );
 
 test.each([0, 1, 2])(
-  'it cuts a 4-byte value in base64 text after %i bytes of prefix',
+  'it scrubs a4-byte value in base64 text after %i bytes of prefix',
   (prefixBytes) => {
     const text = Buffer.from(`${'x'.repeat(prefixBytes)}ab12-tail`).toString('base64');
 
@@ -58,7 +61,7 @@ test.each([0, 1, 2])(
   },
 );
 
-test('it cuts the value in URL-safe base64 text', () => {
+test('it scrubs the value in URL-safe base64 text', () => {
   const ctx = setupTest();
   const text = Buffer.from(`user:${ctx.value}`).toString('base64url');
 
@@ -72,7 +75,7 @@ test('it holds no form of an empty value', () => {
 test.each([
   ['HTML-escaped', 'a <b> &amp; "q" \'s\' c', 'a &lt;b&gt; &amp;amp; &quot;q&quot; &#39;s&#39; c'],
   ['JSON-escaped', String.raw`say "hi"\now`, String.raw`say \"hi\"\\now`],
-])('it cuts the value %s', (_name, value, escaped) => {
+])('it scrubs the value %s', (_name, value, escaped) => {
   expect(scrubText(`a ${escaped} b`, buildValueForms(value))).toBe('a [secret removed] b');
 });
 

@@ -177,7 +177,7 @@ test('it sends nothing when the secret is missing', async () => {
   });
 });
 
-test('it cuts the secret from the reply status, headers and body', async () => {
+test('it scrubs the secret from the reply status, headers and body', async () => {
   const ctx = setupTest([
     new Response('{"echo":"garden-secret-value","b64":"Z2FyZGVuLXNlY3JldC12YWx1ZQ=="}', {
       status: 401,
@@ -208,7 +208,7 @@ test('it cuts the secret from the reply status, headers and body', async () => {
   });
 });
 
-test('it cuts the secret from each event of a stream', async () => {
+test('it scrubs the secret from each event of a stream', async () => {
   const ctx = setupTest([
     new Response('event: a\ndata: garden-secret-value\n\nevent: b\ndata: plain\n\n', {
       headers: { 'content-type': 'text/event-stream' },
@@ -225,7 +225,7 @@ test('it cuts the secret from each event of a stream', async () => {
   expect(text).toBe('event: a\ndata: [secret removed]\n\nevent: b\ndata: plain\n\n');
 });
 
-test('it cuts the secret from an error the send throws, and drops its cause', async () => {
+test('it scrubs the secret from an error the send throws, and drops its cause', async () => {
   const boundFetch = makeBoundFetch({
     binding: {
       origins: ['https://model.test'],
@@ -313,7 +313,7 @@ test('it keeps the refusal class for a refusal, with no value in it', async () =
   expect(sent).rejects.toBeInstanceOf(SecretRefusedError);
 });
 
-test('it cuts the secret from an error the reply body fails with', async () => {
+test('it scrubs the secret from an error the reply body fails with', async () => {
   const ctx = setupTest([
     new Response(
       new ReadableStream<Uint8Array>({
@@ -334,7 +334,7 @@ test('it cuts the secret from an error the reply body fails with', async () => {
   expect(sent).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
-test('it cuts the secret from an error an event stream fails with after the reply returned', async () => {
+test('it scrubs the secret from an error an event stream fails with after the reply returned', async () => {
   const source = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
 
   const ctx = setupTest([
@@ -365,7 +365,7 @@ test('it cuts the secret from an error an event stream fails with after the repl
   expect(reading).rejects.toThrowWithMessage(Error, 'the host dropped [secret removed]');
 });
 
-test('it cuts the secret from the error a failed event stream gives a caller that cancels it', async () => {
+test('it scrubs the secret from the error a failed event stream gives a caller that cancels it', async () => {
   const ctx = setupTest([
     new Response(
       new ReadableStream<Uint8Array>({
@@ -451,7 +451,7 @@ test('it passes each scrubbed event on before the next one arrives', async () =>
   expect(new TextDecoder().decode(chunk)).toBe('data: [secret removed]\n\n');
 });
 
-test('it cuts a secret that arrives split across two chunks of a stream', async () => {
+test('it scrubs a secret that arrives split across two chunks of a stream', async () => {
   const encoder = new TextEncoder();
 
   const ctx = setupTest([

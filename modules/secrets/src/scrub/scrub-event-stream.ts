@@ -65,7 +65,7 @@ function collectEventEnds(bytes: Buffer): number[] {
   }
 }
 
-// One event of a stream is read whole before it goes on, so a value never straddles the cut. An
+// One event of a stream is read whole before it goes on, so a value never straddles two chunks. An
 // event counts with its terminating blank line.
 export const eventBufferCapBytes = 1024 * 1024;
 

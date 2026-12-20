@@ -228,7 +228,7 @@ test('it keeps the label of a secret across a replace', async () => {
   ]);
 });
 
-test('it cuts a value created through an operation before any request reads it', async () => {
+test('it scrubs a value created through an operation before any request reads it', async () => {
   const ctx = await setupTest();
 
   await ctx.addAsOwner('trowel-token-1', 'seed shop');
@@ -236,7 +236,7 @@ test('it cuts a value created through an operation before any request reads it',
   expect(ctx.scrub.scrubText('the token is trowel-token-1')).toBe('the token is [secret removed]');
 });
 
-test('it cuts a replacing value before any request reads it', async () => {
+test('it scrubs a replacing value before any request reads it', async () => {
   const ctx = await setupTest();
   const head = await ctx.create('trowel-token-1', 'seed shop');
 

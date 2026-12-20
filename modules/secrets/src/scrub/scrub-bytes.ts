@@ -5,7 +5,7 @@ const removedMarker = '[secret removed]';
 const markerBytes = Buffer.from(removedMarker, 'utf8');
 
 // Replaces each occurrence of any form with the marker. Where 2 forms start at the same place, the
-// longer match is cut whole.
+// longer match is scrubbed whole.
 export function scrubBytes(bytes: Uint8Array, forms: readonly ValueForm[]): Uint8Array {
   const patterns = readPatterns(forms);
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
