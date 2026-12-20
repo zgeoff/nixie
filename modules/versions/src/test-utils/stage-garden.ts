@@ -9,14 +9,13 @@ import type { EraseTarget } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { createInstallation } from '@heynixie/kernel';
 import {
-  activateImport,
-  allowAll,
-  readInstallation,
-  stageImport,
-  startHost,
-} from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+  buildTestPlan,
+  createTestIDs,
+  manualClock,
+  startInstalledHost,
+} from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
@@ -26,7 +25,6 @@ import type { Bed, BedChange, BedRead, GardenTables } from './build-garden.ts';
 
 type RawTables = Record<string, Record<string, unknown>>;
 
-const OWNER_ROLE = { role: 'owner', label: 'Owner' };
 const OWNER_ID = 'owner';
 
 const GARDEN_TABLES = [
@@ -36,9 +34,9 @@ const GARDEN_TABLES = [
   'garden_bed_flags',
 ];
 
-// The garden feature on a store the test stages itself, as an import does. The test holds the key,
-// so it can erase through the log, and start a second host on the same store, which rebuilds each
-// projection the log marks stale.
+// The garden feature on a store the test fills itself on its first start, as an import does. The
+// test holds the key, so it can erase through the log, and start a second host on the same store,
+// which rebuilds each projection the log marks stale.
 export async function stageGarden() {
   const hosts: { readonly stop: () => Promise<unknown> }[] = [];
 
@@ -66,38 +64,33 @@ export async function stageGarden() {
     inMemory: [],
   });
 
-  const garden = buildGarden();
-  const plan = { store, keyRing, clock, ids, features: [garden.feature], actors: [OWNER_ROLE] };
-
-  const staged = await stageImport(plan, [{ role: 'owner', id: OWNER_ID, label: 'Owner' }]);
-
-  invariant(staged.kind === 'staged', () => `the store did not stage: ${JSON.stringify(staged)}`);
+  const opening = { keyRing, clock, ids, roles: { owner: 'Owner' } };
+  const kept = { ...store, close: () => Promise.resolve() };
+  const pending: ImportRecord[] = [];
+  const created = { isCreated: false };
 
   const startGardenHost = async () => {
-    const installation = await readInstallation(store);
+    if (!created.isCreated) {
+      const result = await createInstallation(kept, {
+        ...opening,
+        importedActors: [{ role: 'owner', id: OWNER_ID, label: 'Owner' }],
+        build: () => buildTestPlan({ features: [buildGarden().feature] }),
+        imports: [
+          async (into) => {
+            await into.write((tx, stagedLog) => importEvents(tx, stagedLog, pending));
+          },
+        ],
+      });
 
-    if (installation?.state === 'staged') {
-      const activated = await activateImport(plan, { sourceFingerprint: 'garden', manifest: {} });
+      invariant(result.kind === 'created', () => `no installation: ${JSON.stringify(result)}`);
 
-      invariant(
-        activated.kind === 'activated',
-        () => `no activation: ${JSON.stringify(activated)}`,
-      );
+      created.isCreated = true;
     }
 
-    const started = await startHost(
-      {
-        ...plan,
-        store: { ...store, close: () => Promise.resolve() },
-        features: [buildGarden().feature],
-        policy: allowAll,
-        policyTimeoutMs: 5000,
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
-      },
-      { mode: 'start' },
-    );
+    const started = await startInstalledHost(kept, {
+      ...opening,
+      features: [buildGarden().feature],
+    });
 
     invariant(
       started.kind === 'started',
@@ -123,8 +116,11 @@ export async function stageGarden() {
 
   return {
     clock,
-    importRecords: (records: readonly ImportRecord[]) =>
-      staged.write((tx, stagedLog) => importEvents(tx, stagedLog, records)),
+    importRecords: (records: readonly ImportRecord[]) => {
+      pending.push(...records);
+
+      return Promise.resolve();
+    },
     start: async () => {
       capability = await startGardenHost();
     },

@@ -108,6 +108,10 @@ export interface KernelHostStart<
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
   readonly services: readonly NamedService[];
+
+  // The log as it opened, before the host watches it for wakes, which an import writes old events
+  // through. null when the start was refused.
+  readonly log: EventLog | null;
 }
 
 export interface KernelStartOptions extends StartOptions {
@@ -139,6 +143,7 @@ export async function startKernelHost<
       result: { kind: 'refused', reason: 'installation', detail: collected.issue },
       opened: null,
       services: [],
+      log: null,
     };
   }
 
@@ -164,7 +169,7 @@ export async function startKernelHost<
   if (refusal.kind === 'refused') {
     await plan.store.close();
 
-    return { result: refusal, opened: null, services: [] };
+    return { result: refusal, opened: null, services: [], log: null };
   }
 
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
@@ -338,6 +343,7 @@ async function runStart<
       result: { kind: 'refused', reason: 'installation', detail: wakeIssue },
       opened: null,
       services: [],
+      log: null,
     };
   }
 
@@ -385,7 +391,12 @@ async function runStart<
   // Only a start on the new version that came up whole ends the upgrade.
   await options.upgrade?.endUpgrade();
 
-  return { result: { kind: 'started', host: created.host }, opened, services: running };
+  return {
+    result: { kind: 'started', host: created.host },
+    opened,
+    services: running,
+    log: refusal.log,
+  };
 }
 
 type CollectedOperations = Extract<

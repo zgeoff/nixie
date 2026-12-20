@@ -166,14 +166,15 @@ async function runImports<Role extends string>(
 
   const started = await startKernelHost(plan, { step: 'conversion', workers: 'manual' });
 
-  if (started.result.kind === 'refused' || started.opened === null) {
-    invariant(started.result.kind === 'refused', 'a started host has its kernel');
+  if (started.result.kind === 'refused' || started.opened === null || started.log === null) {
+    invariant(started.result.kind === 'refused', 'a started host has its kernel and its log');
 
     return started.result;
   }
 
   const host = started.result.host;
   const context = started.opened.context;
+  const log = started.log;
 
   const into: ImportInto<Role> = {
     // Every operation, so one that declares a send answers unreachable instead of throwing.
@@ -187,7 +188,7 @@ async function runImports<Role extends string>(
           throw new Error('the installation is no longer staged, so no import may write to it');
         }
 
-        return work(tx, context.log);
+        return work(tx, log);
       }),
   };
 
