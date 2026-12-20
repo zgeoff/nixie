@@ -114,4 +114,4 @@ export type {
 } from './core-tier/types.ts';
 
 export type { ActionState } from './schema/kernel-tables.ts';
-export type { ActionInput, OwnAction, ReadOwnActions } from './act/types.ts';
+export type { OwnAction } from './act/types.ts';
