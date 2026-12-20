@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -758,4 +758,10 @@ test('it cleans up nothing while all of nixie is paused, as after a restore', as
     paused: ['press:1 awake'],
     resumed: [],
   });
+});
+
+test('it refuses to compile a persistent kind that leaves out carryOver', () => {
+  type PersistentKindInput = Parameters<typeof sandboxes.persistent>[0];
+
+  expectTypeOf<Omit<PersistentKindInput, 'carryOver'>>().not.toExtend<PersistentKindInput>();
 });
