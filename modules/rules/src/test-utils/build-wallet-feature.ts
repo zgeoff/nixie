@@ -2,6 +2,8 @@ import { defineFeature, done, field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 
+const pageSchema = z.object({ host: z.string(), total: z.string(), currency: z.string() });
+
 interface WalletPorts {
   // The user's currency, which every price in a rule is in.
   readonly currency: string;
@@ -75,14 +77,11 @@ export function buildWalletFeature(ports: WalletPorts) {
       await db.deleteFrom('wallet_pages').execute();
     },
     apply: async (db, event) => {
+      const page = pageSchema.parse(event.clear);
+
       await db
         .insertInto('wallet_pages')
-        .values({
-          page_id: event.subject.id,
-          host: String(event.clear['host']),
-          total: String(event.clear['total']),
-          currency: String(event.clear['currency']),
-        })
+        .values({ page_id: event.subject.id, ...page })
         .execute();
     },
     forget: async (db, event) => {
@@ -114,7 +113,7 @@ export function buildWalletFeature(ports: WalletPorts) {
 
   const savePage = kit.operation({
     description: 'Saves what a checkout shows.',
-    input: z.object({ host: z.string(), total: z.string(), currency: z.string() }),
+    input: pageSchema,
     output: z.object({ page: field.id('wallet.page') }),
     impact: () => INSIDE,
     describe: () => ({ sentence: 'Save a checkout', fields: [] }),
