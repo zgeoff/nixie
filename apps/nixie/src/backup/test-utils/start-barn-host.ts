@@ -3,10 +3,11 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
 import { startInstalledHost } from '@heynixie/kernel/test-utils';
-import type { Store } from '@heynixie/storage';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import type { Migration, Store } from '@heynixie/storage';
+import { COPY_FILES, openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { writeUpgradeCopy } from '../write-upgrade-copy.ts';
 
 export interface BarnPlan {
   readonly path: string;
@@ -19,6 +20,13 @@ export interface BarnPlan {
 
   // Wraps the store, so a test can cut a start short.
   readonly wrap?: (store: Store) => Store;
+
+  // How many migrations the barn declares, each adding a shed table, so a later start with more
+  // upgrades the store. Left out, none.
+  readonly sheds?: number;
+
+  // Copies the store beside it before an upgrade, as nixie start does.
+  readonly isUpgradeCopied?: boolean;
 }
 
 // One key for every start, so each opens the same log.
@@ -37,14 +45,31 @@ export async function startBarnHost(plan: BarnPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const started = await startInstalledHost(plan.wrap?.(opened.store) ?? opened.store, {
+  const store = plan.wrap?.(opened.store) ?? opened.store;
+  const clock = buildStillClock(plan.atMs);
+
+  const ids = {
+    uuid: () => crypto.randomUUID(),
+    bytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
+  };
+
+  const started = await startInstalledHost(store, {
     isNew,
     keyRing: openLocalKeyRing(ROOT_KEY),
-    clock: buildStillClock(plan.atMs),
-    ids: {
-      uuid: () => crypto.randomUUID(),
-      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-    },
+    clock,
+    ids,
+    ...(plan.isUpgradeCopied === true
+      ? {
+          beforeUpgrade: () =>
+            writeUpgradeCopy(store, {
+              dataPath: plan.path,
+              clock,
+              ids,
+              writeCopy: writeStoreCopy,
+              apartFile: COPY_FILES.apart,
+            }),
+        }
+      : {}),
     roles: { owner: 'Owner' },
     features: [buildBarnFeature(plan)],
   });
@@ -126,7 +151,14 @@ function buildBarnFeature(plan: BarnPlan) {
   const kit = defineFeature<object>()({
     name: 'barn',
     subjects: { note: { shortIDPrefix: 'nte' } },
-    migrations: [],
+    migrations: Array.from({ length: plan.sheds ?? 0 }, (_, index): Migration => ({
+      name: `create-shed-${String(index)}`,
+      up: (db) =>
+        db.schema
+          .createTable(`barn_shed_${String(index)}`)
+          .addColumn('id', 'text')
+          .execute(),
+    })),
   });
 
   const inside = { changesData: true, undoable: true, destinations: [], widensAccess: false };

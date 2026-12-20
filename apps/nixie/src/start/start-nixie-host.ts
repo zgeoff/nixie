@@ -1,3 +1,5 @@
+import { COPY_FILES, writeStoreCopy } from '@heynixie/store-sqlite';
+import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
 import { openNixieHost } from './open-nixie-host.ts';
 import type { NixieHostDeps, NixiePlanOptions, OpenedHost } from './open-nixie-host.ts';
 import { openNixieStore } from './open-nixie-store.ts';
@@ -9,7 +11,7 @@ export interface NixieStartDeps extends NixieHostDeps, NixieStoreDeps {}
 
 // Starts the standard distribution on an installed store. A missing or empty data file, a missing
 // root key and a store another host holds each refuse before any feature runs, and start never
-// creates the data file.
+// creates the data file. A start that upgrades the store copies it beside the data file first.
 export async function startNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
@@ -20,5 +22,22 @@ export async function startNixieHost(
     return opened;
   }
 
-  return openNixieHost(opened.store, { keyRing: opened.keyRing }, config, deps);
+  const store = opened.store;
+
+  return openNixieHost(
+    store,
+    {
+      keyRing: opened.keyRing,
+      beforeUpgrade: () =>
+        writeUpgradeCopy(store, {
+          dataPath: config.dataPath,
+          clock: deps.clock,
+          ids: deps.ids,
+          writeCopy: writeStoreCopy,
+          apartFile: COPY_FILES.apart,
+        }),
+    },
+    config,
+    deps,
+  );
 }

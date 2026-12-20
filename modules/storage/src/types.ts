@@ -165,6 +165,10 @@ export interface Store {
   // copy the store first. 0 for a new store, and for a plan that runMigrations would refuse.
   readonly readPendingMigrations: (owners: readonly OwnerSchema[]) => Promise<number>;
 
+  // How many migrations the store has run across every owner: 0 for a new store, and higher after
+  // each upgrade.
+  readonly readSchemaVersion: () => Promise<number>;
+
   // Runs as one transaction. On any refusal the database and the ledger stay as they were.
   readonly runMigrations: (
     owners: readonly OwnerSchema[],
