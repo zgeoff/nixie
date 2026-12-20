@@ -48,7 +48,7 @@ export function Conversation(): ReactNode {
   const [sends, setSends] = useState(0);
 
   const interrupt = useMutation({
-    mutationFn: () => runAct(nixie, 'loop.interrupt', { threadID: conversationThreadID }),
+    mutationFn: () => runAct(nixie, 'agent.interrupt', { threadID: conversationThreadID }),
   });
 
   const working = isWorking({
