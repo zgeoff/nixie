@@ -173,6 +173,9 @@ function setupTest() {
   const steps: string[] = [];
   const failures: WorkerFailure[] = [];
 
+  // When the gate service started, beside what a test's own worker records.
+  const order: string[] = [];
+
   // Write transactions that have settled, by the mode of the host that ran them.
   const settledWrites = { install: 0, start: 0 };
 
@@ -245,17 +248,20 @@ function setupTest() {
 
       const plan = buildTestPlan({
         features,
-        services:
-          options.serviceFailure === undefined
-            ? []
-            : [
-                {
-                  key: 'gate',
-                  start: () => {
-                    throw new Error(options.serviceFailure);
-                  },
-                },
-              ],
+        services: [
+          {
+            key: 'gate',
+            start: () => {
+              order.push('gate started');
+
+              if (options.serviceFailure !== undefined) {
+                throw new Error(options.serviceFailure);
+              }
+
+              return {};
+            },
+          },
+        ],
         policy: options.policy ?? allowAll,
       });
 
@@ -331,6 +337,7 @@ function setupTest() {
   return {
     clock,
     steps,
+    order,
     failures,
     settledWrites,
     attempted: attempted.promise,
@@ -893,6 +900,20 @@ test('#stop returns within twice the stop timeout while an impact holds the stor
     second: { abandoned: [], errors: [] },
     steps: ['scrubbed', 'scrubbed', 'store closed'],
   });
+});
+
+test('#start starts every service before the first worker does its work', async () => {
+  const ctx = setupTest();
+
+  await ctx.start(() => {
+    ctx.order.push('work');
+
+    return Promise.resolve();
+  });
+
+  await waitFor(() => ctx.order.includes('work'));
+
+  expect(ctx.order).toStrictEqual(['gate started', 'work']);
 });
 
 test('#start closes the store and releases each feature when a service cannot start, so a later start works', async () => {
