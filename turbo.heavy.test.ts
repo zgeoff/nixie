@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { join } from 'node:path';
 import { startBoundaryWorkspace } from './scripts/boundaries/test-utils/start-boundary-workspace.ts';
 
 async function setupTest() {
@@ -6,8 +7,55 @@ async function setupTest() {
 
   onTestFinished(() => workspace.remove());
 
-  return { workspace };
+  return {
+    workspace,
+
+    // Each file the repo's choose-in-start ignore list names that no longer exists.
+    readMissingIgnoredFiles: async () => {
+      const text = await Bun.file(join(import.meta.dir, '.oxlintrc.json')).text();
+
+      const config: unknown = Bun.JSONC.parse(text);
+
+      // Every string in a files list under the rule's options, wherever an override sets it.
+      const collectFiles = (value: unknown, isInRule: boolean): string[] => {
+        if (Array.isArray(value)) {
+          return value.flatMap((item: unknown) =>
+            isInRule && typeof item === 'string' ? [item] : collectFiles(item, isInRule),
+          );
+        }
+
+        if (value === null || typeof value !== 'object') {
+          return [];
+        }
+
+        return Object.entries(value).flatMap(([key, item]: [string, unknown]) =>
+          collectFiles(item, (isInRule && key !== 'allow') || key === 'nixie/choose-in-start'),
+        );
+      };
+
+      const ignored = collectFiles(config, false).filter((file) => file.startsWith('apps/'));
+      const missing: string[] = [];
+
+      for (const file of ignored) {
+        if (!(await Bun.file(join(import.meta.dir, file)).exists())) {
+          missing.push(file);
+        }
+      }
+
+      return { count: ignored.length, missing };
+    },
+  };
 }
+
+test('it names only files that exist in the ignore list of choose-in-start', async () => {
+  const ctx = await setupTest();
+  const ignored = await ctx.readMissingIgnoredFiles();
+
+  expect(ignored).toStrictEqual({
+    count: expect.toSatisfy((count: number) => count > 0),
+    missing: [],
+  });
+});
 
 test('it fails boundaries when a feature depends on another feature', async () => {
   const ctx = await setupTest();

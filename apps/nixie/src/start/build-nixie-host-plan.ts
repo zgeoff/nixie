@@ -20,6 +20,11 @@ import type { NixieActors } from './pick-nixie-actors.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
+export interface NixieWorkerFailure {
+  readonly worker: string;
+  readonly reason: string;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -40,6 +45,10 @@ export interface NixieHostDeps {
   // Gets each step of every thread's running turn, such as the previews the served live stream
   // carries. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
+
+  // Gets each worker's failed work, and each service still not ready 10 s into the start. Left
+  // out, nobody hears of either.
+  readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
 }
 
 export interface NixiePlanOptions {

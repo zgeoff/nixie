@@ -309,7 +309,18 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
 
   const forget = await ctx.readForgetState(ruleID);
 
-  expect({ crashed, code, lines: ctx.lines.slice(1), holdsSealed, forget }).toStrictEqual({
+  // The scrub worker warns on each round the reader blocks, as many times as rounds ran.
+  const warning = 'worker warning: kernel.scrub: ';
+  const lines = ctx.lines.slice(1);
+
+  expect({
+    crashed,
+    code,
+    lines: lines.filter((line) => !line.startsWith(warning)),
+    hasWarned: lines.some((line) => line.startsWith(warning)),
+    holdsSealed,
+    forget,
+  }).toStrictEqual({
     crashed: { signal: 'SIGKILL', output: 'scrub-reached\n' },
     code: 1,
     lines: [
@@ -317,6 +328,7 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
       expect.stringMatching(/^stop error: scrub: /u),
       'stopped',
     ],
+    hasWarned: true,
     holdsSealed: true,
     forget: { isErased: true, hasPayload: false },
   });

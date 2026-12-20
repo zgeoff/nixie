@@ -41,6 +41,7 @@ import type { OpenedKernel } from './open-kernel.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 import { stopServices } from './stop-services.ts';
+import { waitForServices } from './wait-for-services.ts';
 import { createStoreGate } from './workers/create-store-gate.ts';
 
 export interface StartOptions {
@@ -315,7 +316,7 @@ async function runStart<
 
   // Before the plan has the host and before any sweep settles a result, so nothing acts or is kept
   // before a service can do its part, such as cut the secrets it loads.
-  await Promise.all(running.map((service) => service.running.ready ?? Promise.resolve()));
+  await waitForServices(running, plan.clock, options.onWorkerFailure ?? (() => {}));
 
   plan.bind(created.host);
 

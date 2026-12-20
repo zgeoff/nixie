@@ -63,6 +63,7 @@ export async function openNixieHost(
   const started = await startHost(nixie.plan, {
     mode: options.mode,
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
+    ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
   }).catch(async (error: unknown) => {
     await nixie.closeSearch();
 
