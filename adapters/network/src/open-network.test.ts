@@ -3,6 +3,7 @@ import { SendRefusedError } from '@heynixie/kernel';
 import { AddressRefusedError } from './address-refused-error.ts';
 import { openNetwork } from './open-network.ts';
 import { createTestCertificate } from './test-utils/create-test-certificate.ts';
+import { openTestNetwork } from './test-utils/open-test-network.ts';
 import { settle } from './test-utils/settle.ts';
 
 // A raw listener on both loopbacks counts every connection, so "nothing left" can't hide behind a
@@ -571,7 +572,7 @@ test('it closes a socket that is aborted, and ends its messages with the reason'
   await settle(reading);
 });
 
-test('it fails a TLS site whose certificate no trusted authority signed', async () => {
+test('it refuses a TLS site whose certificate no trusted authority signed', async () => {
   const ctx = setupTest();
 
   const certificate = await createTestCertificate(['shed.test']);
@@ -591,12 +592,15 @@ test('it fails a TLS site whose certificate no trusted authority signed', async 
     .allowing(() => Promise.resolve('127.0.0.1/32'))
     .fetch(`https://shed.test:${String(site.port)}/`);
 
-  expect(sent).rejects.toThrow('self signed certificate');
+  expect(sent).rejects.toThrowWithMessage(
+    SendRefusedError,
+    'the connection to shed.test failed: self signed certificate',
+  );
 
   await settle(sent);
 });
 
-test('#connect fails a TLS site whose certificate no trusted authority signed', async () => {
+test('#connect refuses a TLS site whose certificate no trusted authority signed', async () => {
   const ctx = setupTest();
 
   const certificate = await createTestCertificate(['shed.test']);
@@ -619,7 +623,153 @@ test('#connect fails a TLS site whose certificate no trusted authority signed', 
       signal: new AbortController().signal,
     });
 
-  expect(opening).rejects.toThrow('self signed certificate');
+  expect(opening).rejects.toThrowWithMessage(
+    SendRefusedError,
+    'the connection to shed.test failed: TLS handshake failed: self signed certificate',
+  );
+
+  await settle(opening);
+});
+
+test.each(['http', 'https'])(
+  '#fetch refuses a %s host whose checked address refuses the connection',
+  async (scheme) => {
+    const ctx = setupTest();
+    const closed = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
+    const closedPort = closed.port;
+
+    closed.stop(true);
+    ctx.answer('shed.test', ['127.0.0.1']);
+
+    const sent = ctx.network
+      .allowing(() => Promise.resolve('127.0.0.1/32'))
+      .fetch(`${scheme}://shed.test:${String(closedPort)}/`);
+
+    expect(sent).rejects.toThrowWithMessage(
+      SendRefusedError,
+      `the connection to shed.test failed: connect ECONNREFUSED 127.0.0.1:${String(closedPort)}`,
+    );
+
+    await settle(sent);
+  },
+);
+
+test.each(['ws', 'wss'])(
+  '#connect refuses a %s host whose checked address refuses the connection',
+  async (scheme) => {
+    const ctx = setupTest();
+    const closed = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
+    const closedPort = closed.port;
+
+    closed.stop(true);
+    ctx.answer('shed.test', ['127.0.0.1']);
+
+    const opening = ctx.network
+      .allowing(() => Promise.resolve('127.0.0.1/32'))
+      .connect(`${scheme}://shed.test:${String(closedPort)}/talk`, {
+        headers: new Headers(),
+        signal: new AbortController().signal,
+      });
+
+    expect(opening).rejects.toThrowWithMessage(
+      SendRefusedError,
+      'the connection to shed.test failed: Failed to connect',
+    );
+
+    await settle(opening);
+  },
+);
+
+test('#fetch fails, with no refusal, when an http site drops the request it received', async () => {
+  const ctx = setupTest();
+
+  const site = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data: (connection) => {
+        connection.terminate();
+      },
+    },
+  });
+
+  onTestFinished(() => {
+    site.stop(true);
+  });
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const sent = ctx.network
+    .allowing(() => Promise.resolve('127.0.0.1/32'))
+    .fetch(`http://shed.test:${String(site.port)}/`);
+
+  expect(sent).rejects.toBeInstanceOf(Error);
+  expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
+
+  await settle(sent);
+});
+
+test('#fetch fails, with no refusal, when an https site drops the request it received', async () => {
+  const certificate = await createTestCertificate(['shed.test']);
+
+  const site = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    tls: certificate,
+    socket: {
+      data: (connection) => {
+        connection.terminate();
+      },
+    },
+  });
+
+  onTestFinished(() => {
+    site.stop(true);
+  });
+
+  const network = openTestNetwork(
+    { deniedRanges: [], resolveHost: () => Promise.resolve(['127.0.0.1']) },
+    certificate.cert,
+  );
+
+  const sent = network
+    .allowing(() => Promise.resolve('127.0.0.1/32'))
+    .fetch(`https://shed.test:${String(site.port)}/`);
+
+  expect(sent).rejects.toBeInstanceOf(Error);
+  expect(sent).rejects.not.toBeInstanceOf(SendRefusedError);
+
+  await settle(sent);
+});
+
+test('#connect fails, with no refusal, when a site drops the upgrade it received', async () => {
+  const ctx = setupTest();
+
+  const site = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data: (connection) => {
+        connection.terminate();
+      },
+    },
+  });
+
+  onTestFinished(() => {
+    site.stop(true);
+  });
+
+  ctx.answer('shed.test', ['127.0.0.1']);
+
+  const opening = ctx.network
+    .allowing(() => Promise.resolve('127.0.0.1/32'))
+    .connect(`ws://shed.test:${String(site.port)}/talk`, {
+      headers: new Headers(),
+      signal: new AbortController().signal,
+    });
+
+  expect(opening).rejects.toThrow('the socket to shed.test failed');
+  expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
 
   await settle(opening);
 });

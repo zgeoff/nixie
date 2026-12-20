@@ -3,6 +3,7 @@ import { request as requestHTTP } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
 import type { Readable } from 'node:stream';
+import { AddressRefusedError } from './address-refused-error.ts';
 import { makePinnedLookup } from './make-pinned-lookup.ts';
 import type { Trust } from './types.ts';
 
@@ -53,7 +54,24 @@ function sendRequest(pinned: PinnedRequest): Promise<IncomingMessage> {
     ? requestHTTPS(secure, answer.resolve)
     : requestHTTP(options, answer.resolve);
 
-  outgoing.on('error', answer.reject);
+  const connection = { opened: false };
+  const openedEvent = isSecure ? 'secureConnect' : 'connect';
+
+  outgoing.on('socket', (socket) => {
+    socket.once(openedEvent, () => {
+      connection.opened = true;
+    });
+  });
+
+  outgoing.on('error', (error) => {
+    const failure =
+      connection.opened || pinned.request.signal.aborted
+        ? error
+        : new AddressRefusedError(`the connection to ${pinned.host} failed: ${error.message}`);
+
+    answer.reject(failure);
+  });
+
   outgoing.end(pinned.body ?? undefined);
 
   return answer.promise;

@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import { createTestCertificate } from './create-test-certificate.ts';
 import { openTestNetwork } from './open-test-network.ts';
 
@@ -79,16 +80,20 @@ test('#connect reaches a wss site under its name, after one lookup', async () =>
   });
 });
 
-test('#fetch fails an https site whose certificate names another host', async () => {
+test('#fetch refuses an https site whose certificate names another host', async () => {
   const ctx = await setupTest();
 
   const sent = ctx.network.fetch(`https://other.test:${String(ctx.port)}/`);
 
-  expect(sent).rejects.toThrow("does not match certificate's altnames");
+  expect(sent).rejects.toThrowWithMessage(
+    SendRefusedError,
+    /does not match certificate's altnames/u,
+  );
+
   expect(ctx.hosts).toStrictEqual([]);
 });
 
-test('#connect fails a wss site whose certificate names another host', async () => {
+test('#connect refuses a wss site whose certificate names another host', async () => {
   const ctx = await setupTest();
 
   const opening = ctx.network.connect(`wss://other.test:${String(ctx.port)}/talk`, {
@@ -96,6 +101,10 @@ test('#connect fails a wss site whose certificate names another host', async () 
     signal: new AbortController().signal,
   });
 
-  expect(opening).rejects.toThrow("does not match certificate's altnames");
+  expect(opening).rejects.toThrowWithMessage(
+    SendRefusedError,
+    /does not match certificate's altnames/u,
+  );
+
   expect(ctx.hosts).toStrictEqual([]);
 });

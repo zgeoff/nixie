@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { AddressRefusedError } from './address-refused-error.ts';
 import type { NetworkSocket, SocketRequest, Trust } from './types.ts';
 
 export interface PinnedSocket extends SocketRequest {
@@ -84,9 +85,7 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
   });
 
   socket.addEventListener('error', (event) => {
-    const detail = event instanceof ErrorEvent ? `: ${event.message}` : '';
-
-    end({ error: new Error(`the socket to ${pinned.target.host} failed${detail}`) });
+    end({ error: toSocketError(pinned.host, event) });
   });
 
   socket.addEventListener('close', () => {
@@ -107,6 +106,24 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
     },
     messages: readMessages(waiting, state),
   };
+}
+
+// Bun's WebSocket has no connect event, so the stage comes from its error message. A stage it does
+// not name as before the connection, such as an upgrade answered with 302, stays a plain error.
+const beforeConnection = /failed: (?<cause>(?:Failed to connect|TLS handshake failed).*)$/su;
+
+function toSocketError(host: string, event: Event): Error {
+  if (!(event instanceof ErrorEvent)) {
+    return new Error(`the socket to ${host} failed`);
+  }
+
+  const cause = beforeConnection.exec(event.message)?.groups?.['cause'];
+
+  if (cause === undefined) {
+    return new Error(`the socket to ${host} failed: ${event.message}`);
+  }
+
+  return new AddressRefusedError(`the connection to ${host} failed: ${cause}`);
 }
 
 // What came before the end is still read.
