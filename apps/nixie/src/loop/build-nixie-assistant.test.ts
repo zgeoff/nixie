@@ -708,6 +708,7 @@ test("it keeps the value of a past action's result from the model", async () => 
     role: 'result',
     name: 'kernel_result',
     isError: true,
+    text: 'You have no tool named kernel_result.',
   });
 });
 

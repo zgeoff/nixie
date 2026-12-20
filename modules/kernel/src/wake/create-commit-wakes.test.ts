@@ -123,7 +123,7 @@ test.each([
   },
 );
 
-test("it runs an opted-in worker again after the kernel records another worker's failure", async () => {
+test("it runs an opted-in worker again once the kernel records another worker's first failure, and not for the next", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(
@@ -133,7 +133,7 @@ test("it runs an opted-in worker again after the kernel records another worker's
 
   await started.advance(10);
 
-  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0, 10]);
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0]);
 });
 
 test('it leaves a worker that did not opt in asleep after a commit', async () => {
