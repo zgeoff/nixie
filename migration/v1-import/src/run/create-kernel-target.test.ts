@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { readInstallation, startHost } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ConversionSession } from '../extension/types.ts';
@@ -34,7 +34,6 @@ async function setupTest() {
   const garden = createAskingFeature();
   const kernel = createKernelTestTarget({ features: [garden.feature], policy: garden.policy });
   const target = kernel.target;
-  const buildHostPlan = kernel.buildHostPlan;
 
   const options = {
     sourceDir: files.sourceDir,
@@ -44,60 +43,43 @@ async function setupTest() {
     targetKeyFile,
   };
 
-  // Opens the imported store as nixie start would, for the test's end to close.
-  const openImported = async () => {
+  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+
+  // Starts the imported store as nixie start does, and stops it at the test's end unless the test
+  // stopped it first. The host closes the store when it stops.
+  const startImported = async () => {
     const opened = await openTargetStore(options.targetPath);
 
     invariant(opened.kind === 'opened', `the imported store opens: ${JSON.stringify(opened)}`);
 
-    onTestFinished(async () => {
-      await opened.store.close();
-    });
-
-    return opened.store;
-  };
-
-  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
-
-  // Starts the imported store as nixie start does, and stops it at the test's end.
-  const startImported = async (actors?: Parameters<typeof startHost>[1]) => {
-    const store = await openImported();
-
-    const started = await startHost(
-      { ...buildHostPlan(store, keyRing), store: { ...store, close: () => Promise.resolve() } },
-      actors,
-    );
+    const started = await kernel.startImported(opened.store, keyRing);
 
     invariant(started.kind === 'started', `the imported store starts: ${JSON.stringify(started)}`);
 
-    onTestFinished(async () => {
-      await started.host.stop();
-    });
+    const stopping: { done: Promise<unknown> | null } = { done: null };
 
-    return { store, host: started.host };
+    const stop = () => {
+      stopping.done ??= started.host.stop();
+
+      return stopping.done;
+    };
+
+    onTestFinished(stop);
+
+    return { store: opened.store, host: started.host, stop };
   };
 
-  return { options, target, buildHostPlan, openImported, startImported, keyRing };
+  return { options, target, startImported, keyRing };
 }
 
 test('it imports through the kernel, and a start afterwards keeps the imported and generated actor IDs the manifest lists', async () => {
   const ctx = await setupTest();
   const outcome = await runImport(ctx.options, [], ctx.target);
-  const store = await ctx.openImported();
+  const started = await ctx.startImported();
 
-  const started = await startHost({
-    ...ctx.buildHostPlan(store, ctx.keyRing),
-    store: { ...store, close: () => Promise.resolve() },
-  });
+  const store = started.store;
 
-  invariant(
-    started.kind === 'started' && outcome.kind === 'imported',
-    `expected an import and a start: ${JSON.stringify({ outcome, started })}`,
-  );
-
-  onTestFinished(async () => {
-    await started.host.stop();
-  });
+  invariant(outcome.kind === 'imported', `expected an import: ${JSON.stringify(outcome)}`);
 
   const log = openEventLog({
     keyRing: ctx.keyRing,
@@ -143,48 +125,45 @@ test('it keeps the imported actor IDs across a restart', async () => {
 
   await runImport(ctx.options, [], ctx.target);
 
-  const store = await ctx.openImported();
-
-  const plan = {
-    ...ctx.buildHostPlan(store, ctx.keyRing),
-    store: { ...store, close: () => Promise.resolve() },
-  };
-
-  const first = await startHost(plan);
-
-  invariant(first.kind === 'started', `the first start refused: ${JSON.stringify(first)}`);
+  const first = await ctx.startImported();
 
   const firstIDs = [...first.host.actors].map(([role, actor]) => [role, actor.id]);
 
-  await first.host.stop();
+  await first.stop();
 
-  const second = await startHost(plan);
-
-  invariant(second.kind === 'started', `the second start refused: ${JSON.stringify(second)}`);
-
-  onTestFinished(async () => {
-    await second.host.stop();
-  });
+  const second = await ctx.startImported();
 
   expect([...second.host.actors].map(([role, actor]) => [role, actor.id])).toStrictEqual(firstIDs);
 });
 
-test('it refuses a start that brings an owner ID other than the one the import kept', async () => {
+test('it hands back the refusal of an import that throws, and leaves no installation', async () => {
   const ctx = await setupTest();
 
-  await runImport(ctx.options, [], ctx.target);
+  const refusing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {},
+        refusals: [{ code: 'synthetic-rows', detail: 'the synthetic rows do not fit' }],
+      }),
+    verify: () => Promise.resolve([]),
+  };
 
-  const store = await ctx.openImported();
+  const outcome = await runImport(ctx.options, [refusing], ctx.target);
 
-  const started = await startHost(
-    {
-      ...ctx.buildHostPlan(store, ctx.keyRing),
-      store: { ...store, close: () => Promise.resolve() },
+  expect({ outcome, left: existsSync(ctx.options.targetPath) }).toStrictEqual({
+    outcome: {
+      kind: 'refused',
+      code: 'synthetic-rows',
+      detail: 'the synthetic rows do not fit',
+      refusals: [{ code: 'synthetic-rows', detail: 'the synthetic rows do not fit' }],
     },
-    { importedActors: [{ role: 'owner', id: crypto.randomUUID(), label: 'Owner' }] },
-  );
-
-  expect(started).toMatchObject({ kind: 'refused', reason: 'actors' });
+    left: false,
+  });
 });
 
 test('it acts in the conversion window on a conversion-mode host, then activates', async () => {

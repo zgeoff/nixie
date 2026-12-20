@@ -1,10 +1,11 @@
 import {
+  LISTED_ACTORS,
+  NIXIE_ROLES,
+  buildNixie,
   buildNixieFeatures,
-  buildNixieHostPlan,
-  collectNixieOperationEffects,
   openNixieKeyRing,
 } from '@heynixie/nixie';
-import type { NixieHostDeps, NixieHostPlan } from '@heynixie/nixie';
+import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -20,6 +21,7 @@ import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
+import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectOperationArguments } from './collect-operation-arguments.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 
@@ -27,7 +29,7 @@ type CarriedJob = Parameters<V1TasksOptions['carryJob']>[0];
 
 interface PlanState {
   zone: string;
-  hostPlan: NixieHostPlan | null;
+  built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
   // The job the tasks conversion schedules next, which the conversion build's tasks feature reads.
   carriedJob: CarriedJob;
@@ -42,8 +44,8 @@ interface PlanState {
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { zone: 'UTC', hostPlan: null, carriedJob: null, jobIDs: new Map() };
-  const readActors = () => state.hostPlan?.readActors() ?? null;
+  const state: PlanState = { zone: 'UTC', built: null, carriedJob: null, jobIDs: new Map() };
+  const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
     openKeyRing: (rootKeyPath) => {
@@ -52,18 +54,21 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },
     openStore: openTargetStore,
-    close: () => state.hostPlan?.closeSearch() ?? Promise.resolve([]),
-    buildHostPlan: (store, keyRing) => {
-      const hostPlan = buildNixieHostPlan(
-        store,
-        keyRing,
-        { zone: state.zone },
-        { clock: deps.clock, ids: deps.ids, readCarriedJob: () => state.carriedJob },
-      );
+    clock: deps.clock,
+    ids: deps.ids,
+    roles: NIXIE_ROLES,
+    close: () => state.built?.nixie.closeSearch() ?? Promise.resolve([]),
+    build: (actors) => {
+      const nixie = buildNixie(actors, {
+        zone: state.zone,
+        clock: deps.clock,
+        ids: deps.ids,
+        readCarriedJob: () => state.carriedJob,
+      });
 
-      state.hostPlan = hostPlan;
+      state.built = { actors, nixie };
 
-      return hostPlan.plan;
+      return nixie;
     },
   });
 
@@ -72,8 +77,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     buildImporters: (settings) => {
       state.zone = settings.ownerZone ?? 'UTC';
 
-      const nixie = buildNixieFeatures();
-      const assistant = nixie.assistant;
+      const listed = buildNixieFeatures(LISTED_ACTORS);
+      const assistant = listed.assistant;
 
       return [
         buildStarterRulesImporter(readActors),
@@ -98,8 +103,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         }),
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
-          arguments: collectOperationArguments(nixie.features),
-          effects: collectNixieOperationEffects(),
+          arguments: collectOperationArguments(listed.features),
+          effects: collectInstalledEffects(listed),
           readJobIDs: () => state.jobIDs,
         }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),

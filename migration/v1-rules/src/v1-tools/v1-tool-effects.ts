@@ -21,6 +21,7 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['notebook.retire', ['write']],
   ['notebook.write', ['write']],
   ['proposal.list_pending', ['read']],
+  ['proposal.withdraw', ['write']],
   ['reminder.cancel', ['schedule']],
   ['reminder.list', ['read']],
   ['reminder.set', ['schedule']],

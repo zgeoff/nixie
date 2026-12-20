@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openLocalKeyRing } from '@heynixie/events';
-import { readInstallation, startHost } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel';
 import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
@@ -77,9 +77,7 @@ async function setupTest() {
     await child.exited;
   };
 
-  // Opens what a killed import left as nixie start would, reads its installation, and starts it in
-  // the mode given, stopping a host that starts.
-  const startLeft = async (mode: 'start' | 'install') => {
+  const openLeft = async () => {
     const opened = await openTargetStore(options.targetPath);
 
     if (opened.kind !== 'opened') {
@@ -90,14 +88,21 @@ async function setupTest() {
       await opened.store.close();
     });
 
-    const installation = await readInstallation(opened.store);
+    return opened.store;
+  };
 
-    const plan = createKernelTestTarget().buildHostPlan(
-      { ...opened.store, close: () => Promise.resolve() },
-      openLocalKeyRing(new Uint8Array(32).fill(3)),
+  const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
+
+  // Opens what a killed import left as nixie start would, reads its installation, and starts it,
+  // stopping a host that starts.
+  const startLeft = async () => {
+    const store = await openLeft();
+    const installation = await readInstallation(store);
+
+    const started = await createKernelTestTarget().startImported(
+      { ...store, close: () => Promise.resolve() },
+      keyRing,
     );
-
-    const started = await startHost(plan, { mode });
 
     if (started.kind === 'started') {
       await started.host.stop();
@@ -106,7 +111,23 @@ async function setupTest() {
     return { state: installation?.state ?? null, start: started.kind };
   };
 
-  return { childTmp, options, startStopped, killAt, startLeft };
+  // Creates an installation over what a killed import left, as a fresh install would.
+  const createLeft = async () => {
+    const store = await openLeft();
+
+    const created = await createKernelTestTarget().target.create(
+      { ...store, close: () => Promise.resolve() },
+      keyRing,
+      [],
+      () => Promise.reject(new Error('an import ran on a store that was not empty')),
+    );
+
+    const installation = await readInstallation(store);
+
+    return { state: installation?.state ?? null, create: created.kind };
+  };
+
+  return { childTmp, options, startStopped, killAt, startLeft, createLeft };
 }
 
 test('it leaves, when killed after creating the target, a file that a rerun refuses before any write', async () => {
@@ -155,7 +176,7 @@ test.each([
 
     await ctx.killAt(point);
 
-    const left: unknown = await ctx.startLeft('start');
+    const left: unknown = await ctx.startLeft();
 
     expect(left).toStrictEqual({ state, start });
   },
@@ -166,9 +187,9 @@ test('it leaves, when killed before activation, a store a fresh install refuses'
 
   await ctx.killAt('staged');
 
-  const left = await ctx.startLeft('install');
+  const left = await ctx.createLeft();
 
-  expect(left).toStrictEqual({ state: 'staged', start: 'refused' });
+  expect(left).toStrictEqual({ state: 'staged', create: 'refused' });
 });
 
 test('it refuses a source that changes during the import before activation, and leaves no file behind', async () => {

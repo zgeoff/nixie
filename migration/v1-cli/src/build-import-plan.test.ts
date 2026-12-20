@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { collectNixieOperationEffects, startNixieHost, systemIDs } from '@heynixie/nixie';
+import { LISTED_ACTORS, buildNixieFeatures, startNixieHost, systemIDs } from '@heynixie/nixie';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
@@ -448,6 +449,13 @@ test('it keeps a future v1 reminder scheduled', async () => {
     name: 'Future walk',
     atMs: ctx.fixture.startsAtMs + 86_400_000,
     origin: 'migration',
+  });
+
+  // The overdue reminder is delivered on the timers' first round, which the start does not wait on.
+  await waitFor(async () => {
+    const result = await ctx.readConversation();
+
+    invariant(result.kind === 'done' && result.value.length === 4, 'no overdue delivery yet');
   });
 
   const listed = await ctx.listReminders();
@@ -951,6 +959,7 @@ test.each([
       'notebook.link',
       'notebook.retire',
       'notebook.write',
+      'kernel.withdraw',
       'skills.edit',
       'skills.retire',
       'skills.write',
@@ -1002,7 +1011,7 @@ test.each([
 
     const conversion = convertV1Rules(source, {
       jobIDs: new Map(),
-      effects: collectNixieOperationEffects(),
+      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1030,7 +1039,7 @@ test.each([
 
     const conversion = convertV1Rules(source, {
       jobIDs: new Map(),
-      effects: collectNixieOperationEffects(),
+      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1056,7 +1065,7 @@ test.each(['ask', 'deny', 'allow'] as const)(
 
     const conversion = convertV1Rules(source, {
       jobIDs: new Map(),
-      effects: collectNixieOperationEffects(),
+      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1072,6 +1081,37 @@ test.each(['ask', 'deny', 'allow'] as const)(
           ruling: outcome,
           actors: ['assistant'],
           effects: ['tasks.questions'],
+        },
+      },
+    ]);
+  },
+);
+
+test.each(['ask', 'deny', 'allow'] as const)(
+  '#convertV1Rules gives %s that names v1 proposal.withdraw the operation that withdraws a question',
+  (outcome) => {
+    const source = buildMockV1RuleSource([
+      { id: 'withdrawing', outcome, tools: ['proposal.withdraw'] },
+    ]);
+
+    const conversion = convertV1Rules(source, {
+      jobIDs: new Map(),
+      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
+      v1ToolEffects: V1_TOOL_EFFECTS,
+      v1PartialEffects: new Map(),
+      arguments: new Map(),
+      assistantID: 'assistant',
+      nowMs: Date.UTC(2026, 11, 10),
+    });
+
+    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+      {
+        kind: 'write',
+        body: {
+          name: 'withdrawing',
+          ruling: outcome,
+          actors: ['assistant'],
+          effects: ['kernel.withdraw'],
         },
       },
     ]);
@@ -1094,7 +1134,7 @@ test.each([
 
   const conversion = convertV1Rules(source, {
     jobIDs: new Map(),
-    effects: collectNixieOperationEffects(),
+    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1114,7 +1154,7 @@ test('#convertV1Rules lists a v1 deny on notebook.find for writes as matching no
 
   const conversion = convertV1Rules(source, {
     jobIDs: new Map(),
-    effects: collectNixieOperationEffects(),
+    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1136,7 +1176,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
 
   const conversion = convertV1Rules(source, {
     jobIDs: new Map(),
-    effects: collectNixieOperationEffects(),
+    effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
     v1ToolEffects: V1_TOOL_EFFECTS,
     v1PartialEffects: new Map(),
     arguments: new Map(),
@@ -1164,7 +1204,7 @@ test.each(['send', 'fetch'])(
 
     const conversion = convertV1Rules(source, {
       jobIDs: new Map(),
-      effects: collectNixieOperationEffects(),
+      effects: collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS)),
       v1ToolEffects: V1_TOOL_EFFECTS,
       v1PartialEffects: new Map(),
       arguments: new Map(),
@@ -1181,7 +1221,7 @@ test.each(['send', 'fetch'])(
 );
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
-  const installed = collectNixieOperationEffects();
+  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
 
   const reached = Object.entries(V1_TOOL_NAMES)
     .filter(([, entry]) =>
@@ -1195,7 +1235,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
-  const installed = collectNixieOperationEffects();
+  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
 
   const unreached = [...V1_TOOL_EFFECTS.keys()].filter((name) => {
     const entry = V1_TOOL_NAMES[name];
@@ -1213,7 +1253,7 @@ test('it lists v1 effects only for v1 tools whose work an installed operation do
 });
 
 test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones no v1 tool did the work of', () => {
-  const installed = collectNixieOperationEffects();
+  const installed = collectInstalledEffects(buildNixieFeatures(LISTED_ACTORS));
   const effects = [...new Set([...V1_TOOL_EFFECTS.values()].flat())];
   const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
 
@@ -1236,6 +1276,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
   expect(
     [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
+    'agent.interrupt',
+    'agent.transcript',
     'code.forget',
     'code.read-file',
     'conversation.forget',
@@ -1250,8 +1292,16 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'devices.sign-out',
     'instructions.change',
     'instructions.read',
-    'loop.interrupt',
-    'loop.transcript',
+    'kernel.activity',
+    'kernel.actors',
+    'kernel.answer',
+    'kernel.forget',
+    'kernel.mark-seen',
+    'kernel.pause',
+    'kernel.questions',
+    'kernel.result',
+    'kernel.resume',
+    'kernel.status',
     'memory.context',
     'memory.forget',
     'memory.notices',

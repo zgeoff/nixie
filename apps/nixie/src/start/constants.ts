@@ -8,6 +8,15 @@ export const NIXIE_ROLES = {
   'sign-in': 'sign-in',
 } as const;
 
+// Stand-in actors for reading what the features are, such as their tables, operations and tools,
+// before any installation exists. None of those depends on an actor's ID.
+export const LISTED_ACTORS = {
+  owner: { id: 'owner', label: 'you' },
+  assistant: { id: 'assistant', label: 'the assistant' },
+  host: { id: 'host', label: 'the host' },
+  'sign-in': { id: 'sign-in', label: 'sign-in' },
+};
+
 // The operations a host command reaches: the codes that sign a device in while nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
