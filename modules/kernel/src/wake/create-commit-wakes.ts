@@ -1,4 +1,4 @@
-import type { SubjectRef, WriteTransaction } from '../core-tier/types.ts';
+import type { WriteTransaction } from '../core-tier/types.ts';
 import type { Commit, CommitListener, CommitWakes } from './types.ts';
 
 const ERASED_KIND = 'events.erased';
@@ -25,7 +25,7 @@ export function createCommitWakes(): CommitWakes {
 
   // Each append queues a hook of its own, since a savepoint that rolls back drops the hooks queued
   // in it, and with them what its appends touched.
-  const queueTell = (tx: WriteTransaction, kind: string, subjectType: string | null): void => {
+  const queueTell = (tx: WriteTransaction, kind: string, subjectTypes: readonly string[]): void => {
     const signal = tx.signal;
 
     tx.queueCommitHook(() => {
@@ -33,8 +33,6 @@ export function createCommitWakes(): CommitWakes {
       const holding = loop === null ? undefined : held.get(loop);
 
       if (holding === undefined) {
-        const subjectTypes = subjectType === null ? [] : [subjectType];
-
         tellListeners({ loop, kinds: new Set([kind]), subjectTypes: new Set(subjectTypes) });
 
         return;
@@ -42,7 +40,7 @@ export function createCommitWakes(): CommitWakes {
 
       holding.kinds.add(kind);
 
-      if (subjectType !== null) {
+      for (const subjectType of subjectTypes) {
         holding.subjectTypes.add(subjectType);
       }
     });
@@ -54,7 +52,7 @@ export function createCommitWakes(): CommitWakes {
       append: async (tx, draft) => {
         const envelope = await log.append(tx, draft);
 
-        queueTell(tx, draft.kind, draft.subject.type);
+        queueTell(tx, draft.kind, [draft.subject.type]);
 
         return envelope;
       },
@@ -62,7 +60,7 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.erase(tx, target, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx, ERASED_KIND, pickSubjectType(target));
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
         }
 
         return erased;
@@ -71,7 +69,7 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.eraseQuotes(tx, subject, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx, ERASED_KIND, subject.type);
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
         }
 
         return erased;
@@ -101,8 +99,4 @@ export function createCommitWakes(): CommitWakes {
       };
     },
   };
-}
-
-function pickSubjectType(target: { readonly eventID: string } | { readonly subject: SubjectRef }) {
-  return 'subject' in target ? target.subject.type : null;
 }

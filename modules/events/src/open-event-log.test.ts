@@ -1037,7 +1037,7 @@ test('it erases one event, keeping its envelope and clear fields, and records th
     ctx.log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 50 }),
   );
 
-  expect(result).toStrictEqual({ erasedEventIDs: ['e-1'] });
+  expect(result).toStrictEqual({ erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'] });
 
   const read = await ctx.read(async (tx) => ({
     events: await ctx.log.read(tx, {}),
@@ -1139,7 +1139,7 @@ test('it erases a subject with every event that copies from it, and nothing else
   });
 
   expect({ result, after }).toStrictEqual({
-    result: { erasedEventIDs: ['e-own', 'e-copy'] },
+    result: { erasedEventIDs: ['e-own', 'e-copy'], erasedSubjectTypes: ['notes.note'] },
     after: {
       kinds: ['erased', 'erased', 'present', 'present'],
       records: [
@@ -1163,7 +1163,7 @@ test('it erases nothing and records nothing for a target with no live events', a
     ),
   );
 
-  expect(result).toStrictEqual({ erasedEventIDs: [] });
+  expect(result).toStrictEqual({ erasedEventIDs: [], erasedSubjectTypes: [] });
 
   const eventsAgain = await ctx.read((tx) => ctx.log.read(tx, {}));
 
@@ -1296,7 +1296,7 @@ test('it reads, erases and reports events of a kind whose feature is not install
       attachments: [],
     },
     payload: { kind: 'present', payload: { text: 'from a removed feature' } },
-    erased: { erasedEventIDs: ['e-gone'] },
+    erased: { erasedEventIDs: ['e-gone'], erasedSubjectTypes: ['gone.thing'] },
     after: { kind: 'erased', erasedAtMs: 5 },
   });
 });
@@ -1550,7 +1550,7 @@ test('it refuses an erasure that a projection left out after use would miss, and
       payload: 'present',
       notes: [{ event_id: 'e-1', seq: 1, text: 'copied from the task', label: null }],
     },
-    erased: { erasedEventIDs: ['e-1'] },
+    erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'] },
     notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
   });
 });

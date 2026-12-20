@@ -9,7 +9,7 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed' }, cutting: { shortIDPrefix: 'cut' } },
     migrations: [],
   });
 
@@ -84,6 +84,22 @@ function setupTest() {
           throw new Error('the hoe broke');
         }),
       writeNothing: () => testHost.write(garden, () => Promise.resolve()),
+      weedWithCutting: () =>
+        testHost.write(garden, async (tx) => {
+          const bed = tx.newSubject('garden.bed');
+
+          await tx.append({ kind: 'garden.weeded', subject: bed });
+
+          await tx.append({
+            kind: 'garden.weeded',
+            subject: tx.newSubject('garden.cutting'),
+            references: [{ role: 'copies', target: bed }],
+          });
+
+          return bed;
+        }),
+      forget: (bedID: string) =>
+        testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
       pause: () => testHost.capability().act('kernel.pause', {}),
       resume: () => testHost.capability().act('kernel.resume', {}),
 
@@ -180,6 +196,26 @@ test.each([
   await started.advance(60_000);
 
   expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
+});
+
+test("it runs a worker that wakes on a copy's subject type again when a forget erases the copy with its source", async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.start({
+    name: 'grafter',
+    everyMs: 60_000,
+    wakesOn: { subjectTypes: ['garden.cutting'] },
+    work: () => Promise.resolve(),
+  });
+
+  const bed = await started.weedWithCutting();
+
+  await started.advance(10);
+  await started.forget(bed.id);
+
+  await waitForQuiet();
+
+  expect(ctx.readRounds('grafter')).toStrictEqual([0, 0, 10]);
 });
 
 test('it runs a worker that waits on a hold for everything again after any commit', async () => {

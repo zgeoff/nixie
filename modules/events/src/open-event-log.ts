@@ -227,7 +227,11 @@ export function openEventLog(options: EventLogOptions): EventLog {
           );
         }
 
-        return { erasedEventIDs: matched };
+        const erasedSubjectTypes = new Set(
+          [...envelopes.values()].map((envelope) => envelope.subject.type),
+        );
+
+        return { erasedEventIDs: matched, erasedSubjectTypes: [...erasedSubjectTypes] };
       });
     },
 
@@ -315,6 +319,9 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
+
+      const erasedSubjectTypes = new Set<string>();
+
       const pending = [subject];
 
       const followed = new Set([`${subject.type}/${subject.id}`]);
@@ -324,6 +331,10 @@ export function openEventLog(options: EventLogOptions): EventLog {
           const result = await log.erase(tx, { eventID }, by);
 
           erased.push(...result.erasedEventIDs);
+
+          for (const subjectType of result.erasedSubjectTypes) {
+            erasedSubjectTypes.add(subjectType);
+          }
 
           const envelope = await readEnvelope(tx, eventID);
 
@@ -342,7 +353,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
         }
       }
 
-      return { erasedEventIDs: erased };
+      return { erasedEventIDs: erased, erasedSubjectTypes: [...erasedSubjectTypes] };
     },
 
     resolveShortID: async (tx, shortID) => {
