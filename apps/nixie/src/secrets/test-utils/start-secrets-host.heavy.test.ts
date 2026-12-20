@@ -2,8 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTestCertificate } from '@heynixie/network/test-utils';
+import { createTestCertificate, openTestNetwork } from '@heynixie/network/test-utils';
 import { z } from 'zod';
+import { startSecretsHost } from './start-secrets-host.ts';
 
 async function setupTest() {
   const keptSchema = z.looseObject({ isEnded: z.boolean() });
@@ -234,6 +235,44 @@ async function setupTest() {
         leaks: leaks([readStoreText(), output.stdout, output.stderr].join('\n')),
       };
     },
+
+    // Starts nixie in this process on the same file, and says how long the start took.
+    startHere: async () => {
+      const startedAtMs = performance.now();
+
+      const started = await startSecretsHost({
+        dataPath,
+        providerOrigin,
+        mailOrigin,
+        atMs: 0,
+        hold: 'none',
+        network: openTestNetwork(
+          { resolveHost: () => Promise.resolve(['127.0.0.1']), deniedRanges: [] },
+          certificate.cert,
+        ).allowing(() => Promise.resolve('127.0.0.1/32')),
+        ids: {
+          uuid: () => crypto.randomUUID(),
+          bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
+        },
+        sayHeld: () => Promise.resolve(),
+      });
+
+      const readyMs = performance.now() - startedAtMs;
+
+      onTestFinished(async () => {
+        await started.host.stop();
+      });
+
+      return { started, readyMs };
+    },
+
+    // How long one scrub of the text took.
+    timeScrub: (scrubText: (text: string) => string, text: string) => {
+      const startedAtMs = performance.now();
+      const scrubbed = scrubText(text);
+
+      return { scrubbed, scrubMs: performance.now() - startedAtMs };
+    },
   };
 }
 
@@ -375,4 +414,74 @@ test('it cuts a feed in flight when the remove commits', async () => {
     feed: { first: 'data: first letter\n\n', next: 'Error: aborted' },
     leaks: [],
   });
+});
+
+test('it starts on 500 secrets and scrubs every one of them from a large result', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.startHere();
+
+  const values = Array.from(
+    { length: 500 },
+    (_, index) => `sorrel-value-${String(index).padStart(4, '0')}-first`,
+  );
+
+  const secrets = values.map((value, index) => ({
+    value,
+    label: `account ${String(index)}`,
+    ...(index % 5 === 0
+      ? {
+          signIn: {
+            tokenURL: 'https://accounts.test/token',
+            revokeURL: 'https://accounts.test/revoke',
+            origins: ['https://accounts.test'],
+            clientID: `nixie-garden-${String(index)}`,
+            clientSecret: `client-secret-marrow-${String(index).padStart(4, '0')}`,
+          },
+        }
+      : {}),
+    ...(index % 5 === 1
+      ? {
+          sites: {
+            origins: ['https://elsewhere.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'x-api-key' },
+          } as const,
+        }
+      : {}),
+  }));
+
+  // A transaction of 100 puts commits faster than one of 500.
+  const refs: string[] = [];
+
+  for (const start of [0, 100, 200, 300, 400]) {
+    refs.push(...(await first.started.putAll(secrets.slice(start, start + 100))));
+  }
+
+  const replaced = refs.slice(0, 25).map((ref, index) => ({
+    ref,
+    value: `sorrel-value-${String(index).padStart(4, '0')}-second`,
+  }));
+
+  await first.started.putAll(replaced);
+  await first.started.host.stop();
+
+  const second = await ctx.startHere();
+
+  const current = [...replaced.map((secret) => secret.value), ...values.slice(25)];
+  const clientSecrets = ['client-secret-marrow-0000', 'client-secret-marrow-0495'];
+  const shown = [...current.slice(0, 8), ...clientSecrets].join(' and ');
+  const small = `${shown} and `.repeat(Math.ceil(4096 / shown.length)).slice(0, 4096);
+  const large = `${current.join(' and ')} and `.repeat(10).slice(0, 102_400);
+  const smallScrub = ctx.timeScrub(second.started.scrubText, small);
+  const largeScrub = ctx.timeScrub(second.started.scrubText, large);
+
+  // Each limit is several times the time an idle machine takes, so only a real slowdown fails.
+  expect({
+    isReadySoon: second.readyMs < 2000,
+    isLargeScrubSoon: largeScrub.scrubMs < 1000,
+    smallLeaks: [...current, ...clientSecrets].filter((value) =>
+      smallScrub.scrubbed.includes(value),
+    ),
+    largeLeaks: current.filter((value) => largeScrub.scrubbed.includes(value)),
+  }).toStrictEqual({ isReadySoon: true, isLargeScrubSoon: true, smallLeaks: [], largeLeaks: [] });
 });

@@ -3,7 +3,7 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { allowAll, defineFeature, done, refuse, startHost } from '@heynixie/kernel';
 import type { Clock, Host, IDSource, OperationsOf } from '@heynixie/kernel';
 import { secrets, withSecrets } from '@heynixie/secrets';
-import type { FetchWithSecret } from '@heynixie/secrets';
+import type { FetchWithSecret, PutSecret } from '@heynixie/secrets';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -37,7 +37,11 @@ interface RemovedList {
 
 export interface StartedSecretsHost {
   readonly host: Host<OperationsOf<readonly [ReturnType<typeof buildMailFeature>['feature']]>>;
+  readonly scrubText: (text: string) => string;
   readonly connect: (value: string) => Promise<string>;
+
+  // Puts each secret in one transaction, and returns their refs in order.
+  readonly putAll: (secrets: readonly PutSecret[]) => Promise<readonly string[]>;
   readonly read: (account: string) => Promise<{ readonly kind: string }>;
   readonly disconnect: (account: string) => Promise<{ readonly kind: string }>;
   readonly list: () => Promise<RemovedList>;
@@ -66,7 +70,7 @@ export async function startSecretsHost(plan: SecretsHostPlan): Promise<StartedSe
     },
   });
 
-  invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
+  invariant(opened.kind === 'opened', `the store did not open: ${JSON.stringify(opened)}`);
 
   const service = secrets.create({ send: makeHeldSend(plan) });
   const web = withSecrets(plan.network, service.unsealing);
@@ -101,10 +105,23 @@ export async function startSecretsHost(plan: SecretsHostPlan): Promise<StartedSe
 
   return {
     host: started.host,
+    scrubText: service.scrubText,
     connect: (value) =>
       started.host.writePorts((wired) =>
         mail.accounts.put({ wired }, { value, label: 'the inbox' }),
       ),
+    putAll: (given) =>
+      started.host.writePorts(async (wired) => {
+        const refs: string[] = [];
+
+        for (const secret of given) {
+          const ref = await mail.accounts.put({ wired }, secret);
+
+          refs.push(ref);
+        }
+
+        return refs;
+      }),
     read: (account) => owner.act('mail.read', { account }),
     disconnect: (account) => owner.act('mail.disconnect', { account }),
     list: () => started.host.readPorts((wired) => mail.accounts.list({ wired })),
