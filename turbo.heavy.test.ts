@@ -430,6 +430,18 @@ test.each([
     file: 'apps/nixie/src/alpha/create-alpha-id.ts',
     source: 'export function createAlphaID() {\n  return crypto.randomUUID();\n}\n',
   },
+  {
+    choice: 'the clock through a re-export',
+    boundaries: 'fail',
+    file: 'apps/nixie/src/alpha/system-clock.ts',
+    source: "export { systemClock } from '@zgeoff/std';\n",
+  },
+  {
+    choice: 'the clock through a re-export of every name',
+    boundaries: 'fail',
+    file: 'apps/nixie/src/alpha/index.ts',
+    source: "export * from '@zgeoff/std';\n",
+  },
 ])('it fails lint when the distribution chooses $choice outside start', async (row) => {
   const ctx = await setupTest();
 

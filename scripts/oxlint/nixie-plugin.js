@@ -242,13 +242,28 @@ function buildChooseInStart() {
           }
         },
         ExportNamedDeclaration: (node) => {
-          if (node.source !== null && node.source !== undefined && node.exportKind !== 'type') {
-            checkSource(node, node.source.value);
+          if (node.source === null || node.source === undefined || node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          for (const specifier of node.specifiers) {
+            if (specifier.exportKind !== 'type' && pickName(specifier.local) === 'systemClock') {
+              report(specifier, 'the clock (`systemClock`)');
+            }
           }
         },
         ExportAllDeclaration: (node) => {
-          if (node.exportKind !== 'type') {
-            checkSource(node, node.source.value);
+          if (node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          // every name of the package, the clock among them
+          if (node.source.value === '@zgeoff/std') {
+            report(node, 'the clock (`systemClock`)');
           }
         },
         ImportExpression: (node) => {
