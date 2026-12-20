@@ -44,13 +44,37 @@ export async function runV2Conversation(): Promise<Transcript> {
     steps.push({ name, firstRequest: testHost.scripted.requests.length });
   };
 
-  const addConversationReplies = (...replies: readonly ScriptedReply[]) => {
+  // The text of each reply the model stand-in has picked, which is the first whose check accepts
+  // the request. A store read runs on the thread that the host's own work waits for, so each wait
+  // below reads the store only once the reply it waits on is picked.
+  const picked = new Set<string>();
+
+  const addReplies = (
+    accepts: (request: ScriptedRequest) => boolean,
+    replies: readonly ScriptedReply[],
+  ) => {
     for (const reply of replies) {
       testHost.scripted.push({
         ...reply,
-        when: (request: ScriptedRequest) => !request.system.includes(TASK_NAME),
+        when: (request: ScriptedRequest) => {
+          const isPicked = accepts(request);
+
+          if (isPicked && reply.text !== undefined) {
+            picked.add(reply.text);
+          }
+
+          return isPicked;
+        },
       });
     }
+  };
+
+  const addConversationReplies = (...replies: readonly ScriptedReply[]) => {
+    addReplies((request) => !request.system.includes(TASK_NAME), replies);
+  };
+
+  const addTaskReplies = (...replies: readonly ScriptedReply[]) => {
+    addReplies((request) => request.system.includes(TASK_NAME), replies);
   };
 
   // Background work draws short IDs in an order that differs between machines, so a remember
@@ -86,6 +110,8 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   const waitForReply = async (text: string) => {
     await waitFor(async () => {
+      expect(picked.has(text)).toBeTrue();
+
       const read = await you.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
@@ -265,7 +291,7 @@ export async function runV2Conversation(): Promise<Transcript> {
   // turns come in the same order on every run.
   const counted = Promise.withResolvers<void>();
 
-  testHost.scripted.push(
+  addTaskReplies(
     {
       calls: [
         {
@@ -274,10 +300,9 @@ export async function runV2Conversation(): Promise<Transcript> {
         },
       ],
       gate: counted.promise,
-      when: (request) => request.system.includes(TASK_NAME),
     },
-    { text: 'Reported.', when: (request) => request.system.includes(TASK_NAME) },
-    { text: 'Sent.', when: (request) => request.system.includes(TASK_NAME) },
+    { text: 'Reported.' },
+    { text: 'Sent.' },
   );
 
   await post('How many seed packets are on the shelf?');
@@ -288,6 +313,8 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   // v2's starter rules ask before an action that can't be undone, such as a task's start.
   await waitFor(async () => {
+    expect(picked.has('Passed to the Seed count task.')).toBeTrue();
+
     await approveQuestion('Seed count');
   });
 
@@ -297,6 +324,8 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   // The same rule asks before the task's report.
   await waitFor(async () => {
+    expect(picked.has('Reported.')).toBeTrue();
+
     await approveQuestion('The shelf holds 12 packets.');
   });
 
