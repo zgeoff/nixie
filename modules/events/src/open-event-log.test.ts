@@ -2219,3 +2219,39 @@ test('#eraseQuotes erases what quotes the subject, and what quotes a subject lef
     'e-quote-of-quote',
   ]);
 });
+
+test('#eraseQuotes returns the subject type of each event it erases, and not the quoted type', async () => {
+  const ctx = await setupTest();
+
+  const quoting = await ctx.write(async (tx) => {
+    for (const [eventID, subject, quoted] of [
+      ['e-source', { type: 'notes.bed', id: 'b-1' }, null],
+      ['e-quote', { type: 'notes.note', id: 'n-1' }, { type: 'notes.bed', id: 'b-1' }],
+      ['e-quote-of-quote', { type: 'notes.plan', id: 'p-1' }, { type: 'notes.note', id: 'n-1' }],
+    ] as const) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject,
+        references: quoted === null ? [] : [{ role: 'quotes', target: quoted }],
+        payload: { text: eventID },
+      });
+    }
+
+    return ctx.log.eraseQuotes(
+      tx,
+      { type: 'notes.bed', id: 'b-1' },
+      { actorID: 'system/kernel', atMs: 9 },
+    );
+  });
+
+  expect({
+    erasedEventIDs: quoting.erasedEventIDs.toSorted(),
+    erasedSubjectTypes: quoting.erasedSubjectTypes.toSorted(),
+  }).toStrictEqual({
+    erasedEventIDs: ['e-quote', 'e-quote-of-quote'],
+    erasedSubjectTypes: ['notes.note', 'notes.plan'],
+  });
+});
