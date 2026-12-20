@@ -26,7 +26,7 @@ export function formatActionRecord(
 ): ActionLine {
   return {
     who: formatActor(record.actorID, youID, labels),
-    what: `${record.operation} → ${pickOutcome(record)}`,
+    what: `${record.summary?.sentence ?? record.operation} → ${pickOutcome(record)}`,
     rulings: collectDistinctRulings(
       record.rulings.map((entry) => ({
         verdict: match(entry.ruling.kind)
