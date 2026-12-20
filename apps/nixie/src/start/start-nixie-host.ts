@@ -1,5 +1,6 @@
 import type { Store } from '@heynixie/storage';
 import { COPY_FILES, writeStoreCopy } from '@heynixie/store-sqlite';
+import { removeUpgradeKeys } from '../backup/remove-upgrade-keys.ts';
 import { writeUpgradeCopy } from '../backup/write-upgrade-copy.ts';
 import { openNixieHost } from './open-nixie-host.ts';
 import type { NixieHostDeps, NixiePlanOptions, OpenedHost } from './open-nixie-host.ts';
@@ -38,7 +39,7 @@ export async function startNixieHostAt(
 
   const store = points.wrap?.(opened.store) ?? opened.store;
 
-  return openNixieHost(
+  const started = await openNixieHost(
     store,
     {
       keyRing: opened.keyRing,
@@ -54,4 +55,11 @@ export async function startNixieHostAt(
     config,
     deps,
   );
+
+  // A good start that ran no upgrade still ends one an earlier start left, such as a killed one.
+  if (started.kind === 'started') {
+    removeUpgradeKeys(config.dataPath, COPY_FILES.apart);
+  }
+
+  return started;
 }

@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
+import type { OwnerSchema } from '@heynixie/storage';
 import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from './install-nixie-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
-import { startNixieHost } from './start-nixie-host.ts';
+import { startNixieHost, startNixieHostAt } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
 async function setupTest() {
@@ -211,6 +212,33 @@ async function setupTest() {
       invariant(name !== undefined, 'no upgrade copy sits beside the store');
 
       return { name, files: readdirSync(join(folder, name)).toSorted() };
+    },
+
+    // Starts the release with one more migration, the one the child dies inside, and lets it run.
+    startUpgraded: async () => {
+      const added: OwnerSchema = {
+        name: 'shed',
+        migrations: [
+          {
+            name: 'create-rows',
+            up: (db) => db.schema.createTable('shed_rows').addColumn('id', 'text').execute(),
+          },
+        ],
+      };
+
+      const started = await startNixieHostAt(config, deps, {
+        wrap: (inner) => ({
+          ...inner,
+          readPendingMigrations: (owners) => inner.readPendingMigrations([...owners, added]),
+          runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
+        }),
+      });
+
+      if (started.kind === 'started') {
+        onTestFinished(() => started.nixie.stop());
+      }
+
+      return started;
     },
 
     // Restores the upgrade copy with its own keys, starts it, and reads the rules it holds.
@@ -421,17 +449,33 @@ test('it keeps the copy whole, with its keys, when an upgrade is killed inside a
   await ctx.writeRuleAndStop('moss-gate-2291');
 
   const crashed = await ctx.upgradeThenCrash();
-  const next = await ctx.start();
 
   const copy = ctx.readUpgradeCopy();
 
   const names = await ctx.restoreUpgradeCopy(copy.name);
+  const next = await ctx.startUpgraded();
 
-  expect({ crashed, next: next.kind, files: copy.files, names }).toStrictEqual({
+  const after = ctx.readUpgradeCopy();
+
+  expect({ crashed, files: copy.files, names, next: next.kind, after }).toStrictEqual({
     crashed: { signal: 'SIGKILL', output: 'migrating\n' },
-    next: 'started',
     files: ['keys.db', 'nixie.db'],
     names: expect.arrayContaining(['moss-gate-2291']),
+    next: 'started',
+    after: { name: copy.name, files: ['nixie.db'] },
+  });
+});
+
+test('it takes the keys out of a killed upgrade copy at the next good start, which upgrades nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upgradeThenCrash();
+
+  const next = await ctx.start();
+
+  expect({ next: next.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    next: 'started',
+    copy: ['nixie.db'],
   });
 });
 

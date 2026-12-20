@@ -13,6 +13,7 @@ import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
+import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
 
 export interface UpgradeCopyRequest {
   readonly dataPath: string;
@@ -37,11 +38,8 @@ export async function writeUpgradeCopy(
 
   removeOtherCopies(request, folder);
 
-  // The mark goes first: a kill between the two leaves keys in the copy, which the next upgrade
-  // removes, and never a copy without keys that a failed upgrade still needs.
   return () => {
-    rmSync(mark, { force: true });
-    rmSync(join(folder, request.apartFile), { force: true });
+    removeUpgradeKeys(request.dataPath, request.apartFile);
 
     return Promise.resolve();
   };
