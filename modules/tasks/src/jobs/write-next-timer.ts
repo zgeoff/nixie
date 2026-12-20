@@ -5,7 +5,7 @@ import { pickNextTimer } from './pick-next-timer.ts';
 import type { NextTimer } from './pick-next-timer.ts';
 
 export interface ZonedNextTimer extends NextTimer {
-  // The owner's zone when the trigger follows it, else null.
+  // The owner's zone when the timing follows it, else null.
   readonly followedZone: string | null;
 }
 
