@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { networkInterfaces } from 'node:os';
+import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
 import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
@@ -41,15 +42,21 @@ async function setupTest() {
     return new Response(`${String(key)} ${await request.text()}`);
   };
 
-  const desk = sandboxes.persistent({ name: 'desk', ...spec, answer: answerWithKey });
-  const run = sandboxes.disposable({ name: 'run', ...spec, answer: answerWithKey });
+  const kit = defineFeature<object>()({
+    name: 'bench',
+    subjects: {},
+    migrations: [],
+    uses: {
+      desk: sandboxes.persistent({ name: 'desk', ...spec, answer: answerWithKey }),
+      run: sandboxes.disposable({ name: 'run', ...spec, answer: answerWithKey }),
+    },
+  });
 
   await startTestHost({
-    features: [],
+    features: [kit.feature({ operations: {} })],
     services: [
       sandboxes.create({
         runtime: docker.runtime,
-        lent: { desk, run },
         onFailure: () => {},
       }),
     ],
@@ -58,8 +65,8 @@ async function setupTest() {
   return {
     spec,
     runtime: docker.runtime,
-    desk,
-    run,
+    desk: kit.uses.desk,
+    run: kit.uses.run,
     answered,
     create: (answer: AnswerGuest | null) =>
       docker.runtime.create(crypto.randomUUID(), spec, answer),

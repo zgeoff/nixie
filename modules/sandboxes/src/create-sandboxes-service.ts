@@ -2,7 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { InstalledUse, Service } from '@heynixie/kernel';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { attachKey, readAttachable } from './attach-key.ts';
-import type { Attachable, SandboxUse } from './attach-key.ts';
+import type { Attachable } from './attach-key.ts';
 import { SANDBOXES_SERVICE, UNUSED_MS } from './constants.ts';
 import { findKindIssue } from './find-kind-issue.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
@@ -16,10 +16,6 @@ import type { SandboxFailure, SandboxRow, SandboxesTables } from './types.ts';
 
 export interface SandboxesOptions {
   readonly runtime: SandboxRuntime;
-
-  // Kinds that something other than a feature opens, such as a model harness, each under a name of
-  // its own.
-  readonly lent?: Readonly<Record<string, SandboxUse>>;
   readonly onFailure: (failure: SandboxFailure) => void;
 }
 
@@ -49,13 +45,12 @@ export function createSandboxesService(
   };
 
   const removeKey = kit.port(writeNotes.keyRemoved);
-  const lent = Object.entries(options.lent ?? {});
 
   return {
     key: SANDBOXES_SERVICE,
     owner: kit.feature({ operations: {}, projections: [kit.projection(SANDBOXES_PROJECTION)] }),
     check: (uses) => {
-      const named = readNamed(uses, lent);
+      const named = readNamed(uses);
 
       for (const [name, use] of named) {
         if (named.filter(([other]) => other === name).length > 1) {
@@ -98,7 +93,7 @@ export function createSandboxesService(
         },
       };
 
-      const named = readNamed(uses, lent);
+      const named = readNamed(uses);
 
       const persistent = new Map<string, PersistentLife>();
 
@@ -155,21 +150,10 @@ export function createSandboxesService(
   };
 }
 
-function readNamed(
-  uses: readonly InstalledUse[],
-  lent: readonly (readonly [string, SandboxUse])[],
-): readonly (readonly [string, Attachable])[] {
-  const ofFeatures = uses.map((installed) => {
+function readNamed(uses: readonly InstalledUse[]): readonly (readonly [string, Attachable])[] {
+  return uses.map((installed) => {
     const use = readAttachable(installed, installed.feature);
 
     return [`${installed.feature}.${use[attachKey].kind.name}`, use] as const;
   });
-
-  const ofOthers = lent.map(([owner, use]) => {
-    const attachable = readAttachable({ use }, owner);
-
-    return [`${owner}.${attachable[attachKey].kind.name}`, attachable] as const;
-  });
-
-  return [...ofFeatures, ...ofOthers];
 }

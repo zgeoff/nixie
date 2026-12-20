@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -45,17 +46,25 @@ async function setupTest() {
     const studio = createStudio({ image: settings.image, at: reach });
     const press = createPress({ slots: settings.slots, answer });
 
-    // A model's guest, which something other than a feature opens.
-    const guest = sandboxes.persistent({
-      name: 'guest',
-      image: 'guest:1',
-      limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
-      answer,
+    const modelKit = defineFeature<object>()({
+      name: 'model',
+      subjects: {},
+      migrations: [],
+      uses: {
+        guest: sandboxes.persistent({
+          name: 'guest',
+          image: 'guest:1',
+          limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
+          answer,
+        }),
+      },
     });
+
+    const guest = modelKit.uses.guest;
+    const model = modelKit.feature({ operations: {} });
 
     const service = sandboxes.create({
       runtime: fake.runtime,
-      lent: { model: guest },
       onFailure: (failure) => {
         failures.push(failure);
       },
@@ -66,7 +75,7 @@ async function setupTest() {
       press,
       guest,
       service,
-      features: [...(settings.hasStudio ? [studio.feature] : []), press.feature],
+      features: [...(settings.hasStudio ? [studio.feature] : []), press.feature, model],
     };
   };
 
