@@ -581,3 +581,49 @@ test('it finds nothing for a service once an operation has gone', async () => {
 
   expect(held.context?.findOperation('kiosk.greet')).toBeNull();
 });
+
+test('it stops each service as the host stops', async () => {
+  const stopped: string[] = [];
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: () => ({
+      stop: () => {
+        stopped.push('notes');
+
+        return Promise.resolve([]);
+      },
+    }),
+  });
+
+  const testHost = await startTestHost({ features: [], services: [notes.service] });
+
+  await testHost.host.stop();
+
+  expect(stopped).toStrictEqual(['notes']);
+});
+
+test('it fails the start and stops each service when a service is never ready', async () => {
+  const stopped: string[] = [];
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: () => ({
+      ready: Promise.reject(new Error('the notebook is locked')),
+      stop: () => {
+        stopped.push('notes');
+
+        return Promise.resolve([]);
+      },
+    }),
+  });
+
+  const starting = startTestHost({ features: [], services: [notes.service] });
+
+  const settled = await Promise.allSettled([starting]);
+
+  expect({ settled, stopped }).toStrictEqual({
+    settled: [{ status: 'rejected', reason: new Error('the notebook is locked') }],
+    stopped: ['notes'],
+  });
+});
