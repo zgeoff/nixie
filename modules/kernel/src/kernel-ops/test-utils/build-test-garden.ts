@@ -10,6 +10,9 @@ interface GardenTables {
 export interface GardenView {
   label: string;
   basis?: string;
+
+  // The actor each impact of a plant was given, in order.
+  impactActors?: string[];
 }
 
 // A feature for the kernel operations' tests: garden.plant plants a named bed, marks a bed named
@@ -35,12 +38,16 @@ export function buildTestGarden(view: GardenView) {
     description: 'Plants a new bed.',
     input: z.object({ name: z.string().min(1), secret: z.boolean().optional() }),
     output: z.object({ bedID: z.string(), name: z.string() }),
-    impact: (input) => ({
-      changesData: true,
-      undoable: true,
-      destinations: [],
-      widensAccess: input.name === 'gate',
-    }),
+    impact: (input, tx) => {
+      view.impactActors?.push(tx.action.actor.id);
+
+      return {
+        changesData: true,
+        undoable: true,
+        destinations: [],
+        widensAccess: input.name === 'gate',
+      };
+    },
     describe: (input) => ({
       sentence: `Plant ${view.label} named ${input.name}.`,
       fields: [{ label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } }],

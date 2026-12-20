@@ -435,74 +435,7 @@ test('it asks whether the mail went out, and never says nothing went out, when a
   expect(questions.map((question) => question.reason.kind)).toStrictEqual(['unknown-send']);
 });
 
-test('it calls the mail off, and never reads it as unknown, when its run stops while you decide after five refusals', async () => {
-  const ctx = await setupTest();
-
-  ctx.mailbox.deliver = ctx.refuseBusy;
-
-  const mailed = await ctx.inRun('run-7').act('courier.mail', { to: 'fern@example.test' });
-
-  await waitFor(async () => {
-    ctx.clock.advance(1_800_000);
-
-    await ctx.runWorker('kernel.due');
-
-    const waiting = await ctx.readSend();
-
-    expect(waiting.state).toBe('waiting-answer');
-  });
-
-  await ctx.stopRun('run-7');
-  await ctx.runWorker('kernel.due');
-
-  const send = await ctx.readSend();
-
-  expect({
-    mailed: mailed.kind,
-    requests: ctx.mailbox.requests.length,
-    state: send.state,
-    outcomes: ctx.notices.map((notice) => notice.result),
-  }).toMatchObject({
-    mailed: 'sending',
-    requests: 5,
-    state: 'abandoned',
-    outcomes: [{ kind: 'sent', outcome: { kind: 'abandoned', by: 'stop' } }],
-  });
-});
-
-test('it sends again under the same key when you try again after five refusals', async () => {
-  const ctx = await setupTest();
-
-  ctx.mailbox.deliver = ctx.refuseBusy;
-
-  await ctx.you.act('courier.mail', { to: 'fern@example.test' });
-
-  await waitFor(async () => {
-    ctx.clock.advance(1_800_000);
-
-    await ctx.runWorker('kernel.due');
-
-    const waiting = await ctx.readSend();
-
-    expect(waiting.state).toBe('waiting-answer');
-  });
-
-  const ask = await ctx.readNextAsk();
-
-  ctx.mailbox.deliver = () => Promise.resolve('message-1');
-
-  await ctx.answer(ask, 'retry');
-  await ctx.runWorker('kernel.due');
-
-  const keys = ctx.mailbox.requests.map((request) => request.key);
-
-  expect({ count: keys.length, isSameKey: keys[5] === keys[0] }).toStrictEqual({
-    count: 6,
-    isSameKey: true,
-  });
-});
-
-test('it counts only the refusals, never the questions the service asked you, in the number it shows', async () => {
+test('it fails the mail after five refusals, never counting a question the service asked you as a try', async () => {
   const ctx = await setupTest();
 
   ctx.mailbox.deliver = ctx.askForCode;
@@ -520,17 +453,27 @@ test('it counts only the refusals, never the questions the service asked you, in
 
     await ctx.runWorker('kernel.due');
 
-    const waiting = await ctx.readSend();
+    const ended = await ctx.readSend();
 
-    expect(waiting.held_by).toBe('refusals');
+    expect(ended.state).toBe('failed');
   });
 
-  const refused = await ctx.readNextAsk();
   const send = await ctx.readSend();
 
-  expect({ attempts: send.attempts, reason: refused.question.reason }).toMatchObject({
+  expect({
+    attempts: send.attempts,
+    outcomes: ctx.notices.map((notice) => notice.result),
+  }).toMatchObject({
     attempts: 6,
-    reason: { kind: 'refused-send', refusals: 5, refusal: 'mail.test is busy' },
+    outcomes: [
+      {
+        kind: 'sent',
+        outcome: {
+          kind: 'failed',
+          reason: 'it kept failing and ran out of retries: mail.test is busy',
+        },
+      },
+    ],
   });
 });
 

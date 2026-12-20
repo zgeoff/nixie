@@ -27,13 +27,16 @@ When you answer happened, nixie records the send as done with no reply, confirme
 each attempt, nixie asks the policy again, and a deny abandons the send. When the service answered
 but nixie can't record its answer, the outcome is unknown, as when no answer came.
 
-After five attempts, or three unknown answers in a row, nixie asks you. An attempt that throws
-`NeedsUserError` changed nothing at the service, and asks you for what the service needs
-([decision 0002](0002-approvals.md) shows the question). Such an attempt never counts as a failed
-try, so a service that keeps asking never fails the action.
+When the service turns down all five attempts, nothing went out, so the send fails, as in v1, and
+whoever asked hears why. After five attempts when one of them may have gone out, or three unknown
+answers in a row, nixie asks you. An attempt that throws `NeedsUserError` changed nothing at the
+service, and asks you for what the service needs ([decision 0002](0002-approvals.md) shows the
+question). Such an attempt never counts as a failed try, so a service that keeps asking never fails
+the action.
 
-In v1, the wallet closed an uncertain payment without asking and recorded a possible charge. Now a
-payment with an unknown outcome raises the same question as any other send.
+In v1, the wallet closed an uncertain payment without asking and recorded a possible charge. Whether
+a payment with an unknown outcome raises the same question as any other send waits for the user, at
+the wallet's port.
 
 [Decision 0067](0067-the-kernel-owns-sends.md) says who owns sends. The send contract, with
 `settlesWithinMs` and the probe, is in
@@ -48,8 +51,9 @@ is in
 
 ## Rejected alternatives
 
-| Option                                       | Why not                                                                                |
-| -------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Retry every attempt with no recorded outcome | The service could carry out the same action twice.                                     |
-| Drop every attempt with no recorded outcome  | nixie could lose work without telling you if the service never received it.            |
-| Close an unknown payment outcome unasked     | nixie can mark an unsent payment as failed or record a possible charge without asking. |
+| Option                                              | Why not                                                                                 |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Retry every attempt with no recorded outcome        | The service could carry out the same action twice.                                      |
+| Drop every attempt with no recorded outcome         | nixie could lose work without telling you if the service never received it.             |
+| Close an unknown payment outcome unasked            | A payment that may have gone out could charge you, and only you can say whether it did. |
+| Ask you to try again or drop it after five refusals | Nothing went out, so the question only delays a failure that v1 reported at once.       |

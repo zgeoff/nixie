@@ -69,10 +69,6 @@ export interface TestHostOptions<
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
-  // Runs on a restart whose features bring new migrations, before any of them, and returns the
-  // step that ends the upgrade once the host is whole.
-  readonly beforeUpgrade?: Opening['beforeUpgrade'];
-
   // Draws every ID, on this host and each restart; createTestIDs by default.
   readonly ids?: IDSource;
 
@@ -225,7 +221,6 @@ async function startOnStore<
     clock: shared.clock,
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
-    ...(options.beforeUpgrade === undefined ? {} : { beforeUpgrade: options.beforeUpgrade }),
   };
 
   if (step === 'create') {

@@ -33,7 +33,6 @@ export async function writeAttemptResult(
   // The row counts this attempt among its attempts, and none of its refusals yet.
   const step = pickAttemptStep(ended.result, {
     attempt: countScheduledTries(row),
-    earlierRefusals: row.refused_count - row.asked_count,
     hasOnlyEarlierRefusals: row.refused_count === row.attempts - 1,
     nowMs: ktx.nowMs,
   });
@@ -69,14 +68,6 @@ export async function writeAttemptResult(
       }),
     )
     .with({ kind: 'unknown' }, () => writeSendUnknown(ktx, deps, row))
-    .with({ kind: 'ask-refused' }, (refused) =>
-      writeSendHeld(ktx, deps, row, {
-        kind: 'refused',
-        attempt: ended.attempt,
-        refusals: refused.refusals,
-        refusal: refused.refusal,
-      }),
-    )
     .with({ kind: 'ask-unknown' }, (unknown) =>
       writeUnknownForOwner(ktx, deps, row, unknown.reason),
     )
