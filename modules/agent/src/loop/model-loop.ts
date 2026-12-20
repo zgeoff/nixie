@@ -23,6 +23,8 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     tools: options.tools,
     system: options.system,
     context: options.context ?? [],
+    readContextAct: (thread) => (operation, input) =>
+      thread.capability.actUnchecked(operation, input),
     onUpdate: options.onUpdate ?? ignoreUpdate,
     settings,
     timeZone: options.timeZone,
@@ -36,6 +38,53 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     ...options.threads.map((thread) => buildThreadWorker(kit, runtime, thread)),
     ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(kit, runtime, pool, claimed)),
   ]);
+}
+
+// A thread that is there for good. It is built on its first round, because a host that is still
+// starting can't say what it may do.
+export interface FixedThread {
+  readonly threadID: string;
+  readonly build: () => Thread;
+
+  // The subject types whose commits give the thread work, such as its messages' and the hold's.
+  readonly wakesOn: { readonly subjectTypes: readonly string[] };
+
+  // Keeps the thread going during a pause, as the conversation does; its sends wait for the resume.
+  readonly runsWhileHeld?: true;
+}
+
+export function buildPollingWorkers(
+  kit: Pick<FeatureKit<LoopScope>, 'worker'>,
+  runtime: LoopRuntime,
+  fixed: readonly FixedThread[],
+  pools: readonly ThreadPool[],
+): Worker<LoopScope>[] {
+  const claimed = new Set<string>(fixed.map((thread) => thread.threadID));
+
+  return [
+    ...fixed.map((thread) => buildFixedWorker(kit, runtime, thread)),
+    ...pools.flatMap((pool) => buildPoolWorkers(kit, runtime, pool, claimed)),
+  ];
+}
+
+function buildFixedWorker(
+  kit: Pick<FeatureKit<LoopScope>, 'worker'>,
+  runtime: LoopRuntime,
+  fixed: FixedThread,
+): Worker<LoopScope> {
+  const held: { thread: Thread | null } = { thread: null };
+
+  return kit.worker({
+    name: `thread-${fixed.threadID}`,
+    ...(fixed.runsWhileHeld === undefined ? {} : { runsWhileHeld: fixed.runsWhileHeld }),
+    ...pickIntervals(runtime),
+    wakesOn: { kinds: WOKEN_BY_KINDS, subjectTypes: fixed.wakesOn.subjectTypes },
+    work: (ctx) => {
+      held.thread ??= fixed.build();
+
+      return runThreadWork(ctx, runtime, held.thread);
+    },
+  });
 }
 
 function pickModelFor(options: ModelLoopOptions, contextWindow: number): ModelFor {
@@ -81,7 +130,7 @@ function pickIntervals(runtime: LoopRuntime) {
 }
 
 function buildPoolWorkers(
-  kit: FeatureKit<LoopScope>,
+  kit: Pick<FeatureKit<LoopScope>, 'worker'>,
   runtime: LoopRuntime,
   pool: ThreadPool,
   claimed: Set<string>,

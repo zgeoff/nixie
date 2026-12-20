@@ -7,7 +7,7 @@ export interface QuestionsTables {
     question_id: string;
     short_id: string;
     action_id: string;
-    reason: 'ruling' | 'unknown-send' | 'refused-send';
+    reason: 'ruling' | 'unknown-send';
     reason_json: string;
     send_id: string | null;
     choices_json: string;
@@ -56,13 +56,7 @@ export type ClosedState = Extract<Claim, { kind: 'closed' }>['state'];
 type RouteStep = Extract<
   AnswerStep,
   {
-    kind:
-      | 'approve-action'
-      | 'reject-action'
-      | 'later'
-      | 'attempt'
-      | 'unknown-send'
-      | 'refused-send';
+    kind: 'approve-action' | 'reject-action' | 'later' | 'attempt' | 'unknown-send';
   }
 >;
 

@@ -1,14 +1,18 @@
 import type { Store } from '@heynixie/storage';
 import { demoOwner, seedItems } from '@heynixie/storage/test-utils';
 import { openSqliteStore } from '../open-sqlite-store.ts';
+import { writeStoreCopy } from '../write-store-copy.ts';
 
-// A writer process for the store's tests; each mode prints one line. `crash` commits a row and
-// kills itself, `hold` keeps the store open until killed, and `open` opens, closes and ends on
-// its own, so a worker left running shows as a process that never exits.
+// A writer process for the store's tests; each mode prints one line. `crash` commits a row and dies,
+// `hold` keeps the store open until killed, `open` ends on its own, so a worker left running shows
+// as a process that never exits, and `copy` copies the store into <path>.copy.
 const [path, mode] = process.argv.slice(2);
 
-if (path === undefined || (mode !== 'crash' && mode !== 'hold' && mode !== 'open')) {
-  throw new Error('usage: run-store-writer.ts <path> crash|hold|open');
+if (
+  path === undefined ||
+  (mode !== 'crash' && mode !== 'hold' && mode !== 'open' && mode !== 'copy')
+) {
+  throw new Error('usage: run-store-writer.ts <path> crash|hold|open|copy');
 }
 
 const opened = await openSqliteStore(path, {
@@ -23,6 +27,21 @@ if (opened.kind !== 'opened') {
   process.exitCode = 1;
 } else if (mode === 'open') {
   process.stdout.write('opened\n');
+
+  await opened.store.close();
+} else if (mode === 'copy') {
+  await opened.store.runMigrations([demoOwner], 0);
+
+  await writeStoreCopy(opened.store, {
+    folder: `${path}.copy`,
+    copyID: 'copy',
+    takenAtMs: 0,
+    apart: ['demo_blobs'],
+    seqFrom: { table: 'demo_counters', column: 'total' },
+    lineID: 'copy-line',
+  });
+
+  process.stdout.write('copied\n');
 
   await opened.store.close();
 } else {

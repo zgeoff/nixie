@@ -5,6 +5,7 @@ import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { createNixieInstallation } from '../../start/install-nixie-host.ts';
 import { openNixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 
@@ -50,7 +51,7 @@ export async function startReminderHost(
   afterTimerFired: AfterTimerFired | null,
   faultingFeature: 'reminders' | 'tasks' = 'reminders',
 ) {
-  const mode = existsSync(dataPath) ? 'start' : 'install';
+  const isNew = !existsSync(dataPath);
 
   const opened = await openSqliteStore(dataPath, {
     onCommitHookError: (error) => {
@@ -67,12 +68,24 @@ export async function startReminderHost(
     afterTimerFired,
   });
 
-  const started = await openNixieHost(
-    store,
-    openLocalKeyRing(ROOT_KEY),
-    { mode, zone: 'UTC' },
-    { clock, ids: systemIDs },
-  );
+  const keyRing = openLocalKeyRing(ROOT_KEY);
+  const parts = { zone: 'UTC', clock, ids: systemIDs };
+
+  if (isNew) {
+    const created = await createNixieInstallation(
+      { ...store, close: () => Promise.resolve() },
+      keyRing,
+      parts,
+      () => [],
+    );
+
+    invariant(
+      created.kind === 'created',
+      `the store was not installed: ${JSON.stringify(created)}`,
+    );
+  }
+
+  const started = await openNixieHost(store, { keyRing }, parts, parts);
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

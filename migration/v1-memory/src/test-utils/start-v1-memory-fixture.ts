@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import { startHost } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
@@ -28,11 +27,6 @@ interface RecallInput {
   readonly query?: string;
 }
 
-// The owner's ID, which the import mints and the imported store's start reads.
-interface OwnerRef {
-  id: string;
-}
-
 interface SourceFiles {
   readonly sourceDir: string;
   readonly keyFile: string;
@@ -52,12 +46,9 @@ export function startV1MemoryFixture() {
   const targetPath = join(folder, 'v2', 'nixie.db');
   const targetKeyFile = join(folder, 'target.key');
 
-  // The import mints the owner's ID, so memory learns it once the imported store starts.
-  const owner: OwnerRef = { id: '' };
-
   // One target for the import and every start, because a fresh test ID sequence would draw the key
   // IDs the import already used. Each start still gets fresh features.
-  const kernel = createKernelTestTarget({ features: buildFeatures(owner) });
+  const kernel = createKernelTestTarget({ features: (actors) => buildFeatures(actors.owner.id) });
 
   mkdirSync(join(folder, 'v2'));
   writeFileSync(targetKeyFile, new Uint8Array(32).fill(5));
@@ -119,15 +110,10 @@ export function startV1MemoryFixture() {
 
       const store = opened.store;
 
-      const plan = {
-        ...kernel.buildHostPlan(
-          { ...store, close: () => Promise.resolve() },
-          openLocalKeyRing(new Uint8Array(32).fill(5)),
-        ),
-        features: buildFeatures(owner),
-      };
-
-      const started = await startHost(plan);
+      const started = await kernel.startImported(
+        { ...store, close: () => Promise.resolve() },
+        openLocalKeyRing(new Uint8Array(32).fill(5)),
+      );
 
       invariant(
         started.kind === 'started',
@@ -151,8 +137,6 @@ export function startV1MemoryFixture() {
       const importedOwner = started.host.actors.get('owner');
 
       invariant(importedOwner !== undefined, 'the import kept the owner');
-
-      owner.id = importedOwner.id;
 
       const client = started.host.capability(importedOwner, ['memory.recall', 'conversation.read']);
 
@@ -188,7 +172,7 @@ export function startV1MemoryFixture() {
   };
 }
 
-function buildFeatures(owner: OwnerRef) {
+function buildFeatures(ownerID: string) {
   const search = createSearch({
     owners: [MEMORY_SEARCH_OWNER],
     openKeywordIndex,
@@ -200,7 +184,7 @@ function buildFeatures(owner: OwnerRef) {
 
   return [
     conversation().feature,
-    memory({ search: search.for('memory'), isOwner: (actor) => actor.id === owner.id }),
+    memory({ search: search.for('memory'), isOwner: (actor) => actor.id === ownerID }),
   ] as const;
 }
 

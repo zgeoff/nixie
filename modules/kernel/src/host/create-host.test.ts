@@ -6,12 +6,16 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
+import type { Store } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { createInstallation } from '../installation/create-installation.ts';
+import { openInstallation } from '../installation/open-installation.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import { buildTestPlan } from '../test-utils/start-installed-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { AnyFeature, HostPlan, Policy } from '../types.ts';
+import type { AnyFeature, Policy } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
 import { startHost } from './start-host.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
@@ -32,8 +36,8 @@ interface StartOptions {
   // The store's close fails with this reason.
   readonly closeFailure?: string;
 
-  // The plan's bind throws with this reason.
-  readonly bindFailure?: string;
+  // A service's start throws with this reason.
+  readonly serviceFailure?: string;
 }
 
 function setupTest() {
@@ -169,11 +173,11 @@ function setupTest() {
   const steps: string[] = [];
   const failures: WorkerFailure[] = [];
 
+  // When the gate service started, beside what a test's own worker records.
+  const order: string[] = [];
+
   // Write transactions that have settled, by the mode of the host that ran them.
   const settledWrites = { install: 0, start: 0 };
-
-  // When the plan is bound, beside what a test's own worker records.
-  const order: string[] = [];
 
   const start = async (doWork: Work, options: StartOptions = {}) => {
     const scrubFailures = [...(options.scrubFailures ?? [])];
@@ -200,64 +204,86 @@ function setupTest() {
     const ids = createTestIDs();
 
     const boot = async (mode: 'install' | 'start') => {
-      const plan: HostPlan<readonly AnyFeature[]> = {
-        store: {
-          ...store,
-          withWriteTransaction: async (work) => {
-            try {
-              return await store.withWriteTransaction(work);
-            } finally {
-              settledWrites[mode] += 1;
-            }
-          },
-          scrub: async () => {
-            const failure = scrubFailures.shift();
-
-            if (failure !== undefined && failure !== null) {
-              steps.push('scrub blocked');
-              throw new Error(failure);
-            }
-
-            await store.scrub();
-
-            steps.push('scrubbed');
-          },
-          close: async () => {
-            // A restart keeps the store open, as a process restart keeps the database file.
-            if (!handle.restarting) {
-              await store.close();
-            }
-
-            steps.push('store closed');
-
-            if (options.closeFailure !== undefined) {
-              throw new Error(options.closeFailure);
-            }
-          },
+      const withStore: Store = {
+        ...store,
+        withWriteTransaction: async (work) => {
+          try {
+            return await store.withWriteTransaction(work);
+          } finally {
+            settledWrites[mode] += 1;
+          }
         },
-        keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
-        clock,
-        ids,
-        features,
-        policy: options.policy ?? allowAll,
-        policyTimeoutMs: 5000,
-        actors: [{ role: 'owner', label: 'Owner' }],
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {
-          order.push('bound');
+        scrub: async () => {
+          const failure = scrubFailures.shift();
 
-          if (options.bindFailure !== undefined) {
-            throw new Error(options.bindFailure);
+          if (failure !== undefined && failure !== null) {
+            steps.push('scrub blocked');
+            throw new Error(failure);
+          }
+
+          await store.scrub();
+
+          steps.push('scrubbed');
+        },
+        close: async () => {
+          // A restart keeps the store open, as a process restart keeps the database file.
+          if (!handle.restarting) {
+            await store.close();
+          }
+
+          steps.push('store closed');
+
+          if (options.closeFailure !== undefined) {
+            throw new Error(options.closeFailure);
           }
         },
       };
 
+      const opening = {
+        keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
+        clock,
+        ids,
+        roles: { owner: 'Owner' },
+      };
+
+      const plan = buildTestPlan({
+        features,
+        services: [
+          {
+            key: 'gate',
+            start: () => {
+              order.push('gate started');
+
+              if (options.serviceFailure !== undefined) {
+                throw new Error(options.serviceFailure);
+              }
+
+              return {};
+            },
+          },
+        ],
+        policy: options.policy ?? allowAll,
+      });
+
       const planned = options.policy === null ? Object.assign(plan, { policy: null }) : plan;
 
-      const started = await startHost(planned, {
-        mode,
-        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+      if (mode === 'install') {
+        await createInstallation(
+          { ...store, close: () => Promise.resolve() },
+          {
+            ...opening,
+            build: () => buildTestPlan({ features }),
+            imports: [],
+            importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+          },
+        );
+      }
+
+      const installation = await openInstallation(withStore, opening);
+
+      invariant(installation.kind === 'opened', 'the test installation opens');
+
+      const started = await startHost(installation, planned, {
         onWorkerFailure: (failure) => {
           failures.push(failure);
         },
@@ -876,7 +902,7 @@ test('#stop returns within twice the stop timeout while an impact holds the stor
   });
 });
 
-test('#start binds the plan before the first worker does its work', async () => {
+test('#start starts every service before the first worker does its work', async () => {
   const ctx = setupTest();
 
   await ctx.start(() => {
@@ -885,15 +911,17 @@ test('#start binds the plan before the first worker does its work', async () => 
     return Promise.resolve();
   });
 
-  await waitFor(() => ctx.order.includes('work'));
+  await waitFor(() => {
+    expect(ctx.order).toContain('work');
+  });
 
-  expect(ctx.order).toStrictEqual(['bound', 'work']);
+  expect(ctx.order).toStrictEqual(['gate started', 'work']);
 });
 
-test('#start closes the store and releases each feature when the plan cannot bind, so a later start works', async () => {
+test('#start closes the store and releases each feature when a service cannot start, so a later start works', async () => {
   const ctx = setupTest();
 
-  await Promise.allSettled([ctx.start(async () => {}, { bindFailure: 'the gate is locked' })]);
+  await Promise.allSettled([ctx.start(async () => {}, { serviceFailure: 'the gate is locked' })]);
 
   const again = await ctx.start(async () => {});
   const count = await again.readWeedingCount();

@@ -52,9 +52,9 @@ const FAILURE_KINDS = [
   'unknown',
 ] as const satisfies readonly FailureKind[];
 
-export type LoopRow = LoopTables['loop_records'];
+export type LoopRow = LoopTables['agent_records'];
 
-// Turns one loop_records row into a record. The clear part is the loop's own writing, so a field
+// Turns one agent_records row into a record. The clear part is the loop's own writing, so a field
 // that is missing is a bug, and the parse throws.
 export function parseLoopRecord(row: LoopRow): LoopRecord {
   const eventID = row.event_id;

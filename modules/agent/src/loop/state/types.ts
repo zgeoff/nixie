@@ -13,7 +13,7 @@ export interface CallRef {
 
 // The loop's one table. Each row is a projection of one loop event and holds no words.
 export interface LoopTables {
-  readonly loop_records: {
+  readonly agent_records: {
     event_id: string;
     seq: number;
     at_ms: number;

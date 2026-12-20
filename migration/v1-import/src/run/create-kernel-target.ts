@@ -1,93 +1,94 @@
 import type { KeyRing } from '@heynixie/events';
-import { activateImport, stageImport, startHost } from '@heynixie/kernel';
-import type { AnyFeature, HostPlan } from '@heynixie/kernel';
-import type { Store } from '@heynixie/storage';
-import invariant from 'tiny-invariant';
+import { createInstallation } from '@heynixie/kernel';
+import type { Actor, AnyFeature, Clock, HostPlan, IDSource, ImportInto } from '@heynixie/kernel';
 import { pickConversionResult } from './pick-conversion-result.ts';
-import type { ImportTarget } from './types.ts';
+import type {
+  GeneratedActor,
+  ImportSummary,
+  ImportTarget,
+  ImportedActor,
+  StagedTarget,
+} from './types.ts';
 
-export interface KernelTargetParts {
+export interface KernelTargetParts<Role extends string> {
   readonly openKeyRing: ImportTarget['openKeyRing'];
   readonly openStore: ImportTarget['openStore'];
+  readonly clock: Clock;
+  readonly ids: IDSource;
 
-  // The distribution's host plan over the import's new store and key ring. Its actors declare the
-  // owner and the assistant.
-  readonly buildHostPlan: (store: Store, keyRing: KeyRing) => HostPlan<readonly AnyFeature[]>;
+  // Each role the distribution acts as, with its label. They include the owner and the assistant.
+  readonly roles: Readonly<Record<Role | ImportedActor['role'], string>>;
+
+  // The distribution's plan for the installation's actors.
+  readonly build: (actors: Readonly<Record<Role, Actor>>) => HostPlan<readonly AnyFeature[]>;
   readonly close: ImportTarget['close'];
 }
 
-// The import target on the kernel's installation: stages the import on the new store, runs the
-// conversion window as a conversion-mode host, and activates in one commit.
-export function createKernelTarget(parts: KernelTargetParts): ImportTarget {
+// The import target on the kernel's installation: creates it with v1's actors, runs the import as
+// its one import, and switches it on in one commit with the summary the import returns.
+export function createKernelTarget<const Role extends string>(
+  parts: KernelTargetParts<Role>,
+): ImportTarget {
   return {
     openKeyRing: parts.openKeyRing,
     openStore: parts.openStore,
     close: parts.close,
-    stage: async (store, keyRing, actors) => {
-      const plan = parts.buildHostPlan(store, keyRing);
-
-      const staged = await stageImport(plan, actors);
-
-      if (staged.kind === 'refused') {
-        return { kind: 'refused', detail: `${staged.reason}: ${staged.detail}` };
-      }
-
+    create: async (store, keyRing: KeyRing, actors, run) => {
       const imported = new Set<string>(actors.map((actor) => actor.role));
 
-      return {
-        kind: 'staged',
-        staged: {
-          generatedActors: [...staged.actors]
-            .filter(([role]) => !imported.has(role))
-            .map(([role, actor]) => ({ role, id: actor.id, label: actor.label })),
-          write: staged.write,
-          read: staged.read,
-          convert: async (work) => {
-            // The host closes its store when it stops, and the import still verifies and activates
-            // on that store afterwards.
-            const started = await startHost(
-              { ...plan, store: { ...store, close: () => Promise.resolve() } },
-              { mode: 'conversion' },
-            );
-
-            if (started.kind === 'refused') {
-              return { kind: 'refused', detail: `${started.reason}: ${started.detail}` };
-            }
-
-            const host = started.host;
-
-            try {
-              const value = await work({
-                act: async (role, operation, input) => {
-                  const actor = host.actors.get(role);
-
-                  invariant(actor !== undefined, `the host plan declares no ${role} actor`);
-
-                  const result = await host
-                    .capability(actor, [operation])
-                    .actUnchecked(operation, input);
-
-                  return pickConversionResult(result);
-                },
-              });
-
-              return { kind: 'converted', value };
-            } finally {
-              await host.stop();
-            }
-          },
-          activate: async (summary) => {
-            const activated = await activateImport(
-              { store, clock: plan.clock, actors: plan.actors },
-              summary,
-            );
-
-            return activated.kind === 'activated'
-              ? activated
-              : { kind: 'refused', detail: `${activated.reason}: ${activated.detail}` };
-          },
-        },
+      const held: { generated: GeneratedActor[]; summary: ImportSummary | null } = {
+        generated: [],
+        summary: null,
       };
+
+      const created = await createInstallation(store, {
+        keyRing,
+        clock: parts.clock,
+        ids: parts.ids,
+        roles: parts.roles,
+        importedActors: actors,
+        build: (all) => {
+          held.generated = Object.entries(all)
+            .filter(([role]) => !imported.has(role))
+            .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
+
+          return parts.build(all);
+        },
+        imports: [
+          async (into) => {
+            held.summary = await run(toStagedTarget(into, held.generated));
+          },
+        ],
+        summary: () => held.summary,
+      });
+
+      return created.kind === 'created'
+        ? { kind: 'created', installationID: created.id }
+        : { kind: 'refused', detail: `${created.reason}: ${created.detail}` };
+    },
+  };
+}
+
+function toStagedTarget(
+  into: ImportInto<ImportedActor['role']>,
+  generatedActors: readonly GeneratedActor[],
+): StagedTarget {
+  return {
+    generatedActors,
+    write: (work) => into.write(work),
+
+    // A read runs in a write transaction too, so it sees every write before it.
+    read: (work) => into.write(work),
+    convert: async (work) => {
+      const value = await work({
+        act: async (role, operation, input) => {
+          const result = await into.act(role, operation, input);
+
+          return pickConversionResult(result);
+        },
+      });
+
+      return { kind: 'converted', value };
     },
   };
 }

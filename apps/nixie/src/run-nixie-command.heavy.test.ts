@@ -8,6 +8,8 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { runNixieCommand } from './run-nixie-command.ts';
+import { createNixieInstallation } from './start/install-nixie-host.ts';
+import { openNixieKeyRing } from './start/open-nixie-key-ring.ts';
 import { startNixieHost } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
 
@@ -167,6 +169,52 @@ function setupTest() {
 
       return { isErased: event.erased === 1, hasPayload: event.payload !== null };
     },
+
+    // Installs the store a release without the kernel's last migration would, so the next start
+    // upgrades it.
+    installOneMigrationBehind: async () => {
+      const key = openNixieKeyRing(rootKeyPath);
+
+      invariant(key.kind === 'opened', 'the root key did not open');
+      writeFileSync(dataPath, '');
+
+      const opened = await openSqliteStore(dataPath, {
+        onCommitHookError: (error) => {
+          throw error;
+        },
+      });
+
+      invariant(opened.kind === 'opened', 'the store did not open');
+
+      const inner = opened.store;
+
+      const created = await createNixieInstallation(
+        {
+          ...inner,
+          runMigrations: (owners, atMs) =>
+            inner.runMigrations(
+              owners.map((owner) =>
+                owner.name === 'kernel'
+                  ? { ...owner, migrations: owner.migrations.slice(0, -1) }
+                  : owner,
+              ),
+              atMs,
+            ),
+        },
+        key.keyRing,
+        { zone: 'UTC', clock: systemClock, ids: systemIDs },
+        () => [],
+      );
+
+      invariant(created.kind === 'created', `the store did not install: ${created.kind}`);
+    },
+
+    // The folders beside the store that hold an upgrade copy, and the files in each.
+    readUpgradeCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
+
     runMain: (argv: readonly string[]) =>
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },
@@ -209,6 +257,20 @@ test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
   expect({ code, output: new TextDecoder().decode(first.value) + rest }).toStrictEqual({
     code: 0,
     output: expect.stringMatching(/^running .*nixie\.db\nstopped\n$/u),
+  });
+});
+
+test('it copies a store it upgrades beside the data file, and takes the keys out once the start is good', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+
+  const code = await ctx.run(['start']);
+
+  expect({ code, lines: ctx.lines, copies: ctx.readUpgradeCopies() }).toStrictEqual({
+    code: 0,
+    lines: [expect.stringMatching(/^running /u), 'stopped'],
+    copies: [{ name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['nixie.db'] }],
   });
 });
 

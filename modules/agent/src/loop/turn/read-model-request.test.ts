@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import type { JsonObject, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { CompiledQuery } from 'kysely';
-import { LOOP_KINDS, LOOP_THREAD_TYPE } from '../constants.ts';
+import { AGENT_THREAD_TYPE } from '../../constants.ts';
+import { LOOP_KINDS } from '../constants.ts';
 import { modelLoop } from '../model-loop.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { buildScriptedProvider } from '../test-utils/build-scripted-provider.ts';
@@ -52,7 +53,7 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
     host.write(loop.feature, (tx) =>
       tx.append({
         kind,
-        subject: { type: LOOP_THREAD_TYPE, id: 'chat' },
+        subject: { type: AGENT_THREAD_TYPE, id: 'chat' },
         clear,
         payload,
         references,
@@ -186,7 +187,7 @@ async function setupTest(settings: Partial<LoopSettings> = {}) {
     requests: scripted.requests,
     script: scripted.push,
     say: (text: string) => chat.say('chat', text),
-    runWork: () => host.runWorker('loop.thread-chat'),
+    runWork: () => host.runWorker('agent.thread-chat'),
     recordStatements: () => host.store.recordStatements(),
 
     // Opening a payload reads its wrapped key, so each key asked for is one payload opened.

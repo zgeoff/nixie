@@ -5,12 +5,14 @@ import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { allowAll } from '../../authoring/allow-all.ts';
 import { done } from '../../authoring/done.ts';
+import type { Store } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { createInstallation } from '../../installation/create-installation.ts';
 import { createTestIDs } from '../../test-utils/create-test-ids.ts';
 import { manualClock } from '../../test-utils/manual-clock.ts';
-import type { AnyFeature, HostPlan, Policy } from '../../types.ts';
+import { buildTestPlan, startInstalledHost } from '../../test-utils/start-installed-host.ts';
+import type { AnyFeature, Policy } from '../../types.ts';
 import { listOwnerSchemas } from '../list-owner-schemas.ts';
-import { startHost } from '../start-host.ts';
 import type { WorkerFailure } from '../start-worker-loops.ts';
 
 interface GardenTables {
@@ -97,44 +99,52 @@ function setupTest() {
 
     // A restart keeps the store open, as a process restart keeps the database file.
     const boot = async (mode: 'install' | 'start') => {
-      const plan: HostPlan<readonly AnyFeature[]> = {
-        store: {
-          ...store,
-          scrub: async () => {
-            const failure = scrubFailures.shift();
-
-            if (failure !== undefined && failure !== null) {
-              steps.push('scrub blocked');
-              throw new Error(failure);
-            }
-
-            await store.scrub();
-
-            steps.push('scrubbed');
-          },
-          close: () => {
-            steps.push('store closed');
-
-            return options.closeFailure === undefined
-              ? Promise.resolve()
-              : Promise.reject(new Error(options.closeFailure));
-          },
-        },
+      const opening = {
         keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
         clock,
         ids,
-        features,
-        policy: options.policy ?? allowAll,
-        policyTimeoutMs: 5000,
-        actors: [{ role: 'owner', label: 'Owner' }],
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
+        roles: { owner: 'Owner' },
       };
 
-      const started = await startHost(plan, {
-        mode,
-        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+      if (mode === 'install') {
+        await createInstallation(
+          { ...store, close: () => Promise.resolve() },
+          {
+            ...opening,
+            build: () => buildTestPlan({ features }),
+            imports: [],
+            importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+          },
+        );
+      }
+
+      const scrubbing: Store = {
+        ...store,
+        scrub: async () => {
+          const failure = scrubFailures.shift();
+
+          if (failure !== undefined && failure !== null) {
+            steps.push('scrub blocked');
+            throw new Error(failure);
+          }
+
+          await store.scrub();
+
+          steps.push('scrubbed');
+        },
+        close: () => {
+          steps.push('store closed');
+
+          return options.closeFailure === undefined
+            ? Promise.resolve()
+            : Promise.reject(new Error(options.closeFailure));
+        },
+      };
+
+      const started = await startInstalledHost(scrubbing, {
+        ...opening,
+        features,
+        policy: options.policy ?? allowAll,
         onWorkerFailure: (failure) => {
           failures.push(failure);
         },

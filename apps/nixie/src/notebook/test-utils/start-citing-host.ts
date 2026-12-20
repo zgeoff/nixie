@@ -1,12 +1,12 @@
 import { conversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { reminders } from '@heynixie/reminders';
-import { rules } from '@heynixie/rules';
+import { createRules } from '@heynixie/rules';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { buildNixieServices } from '../../start/build-nixie-services.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
-import type { NixieActors } from '../../start/pick-nixie-actors.ts';
+import type { Actors } from '../../start/types.ts';
 import { buildNixieNotebook } from '../build-nixie-notebook.ts';
 
 export interface CitingHostOptions {
@@ -25,38 +25,42 @@ export async function startCitingHost(options: CitingHostOptions) {
     seesAll: (actor) => actor.id === 'owner',
   });
 
-  const ruling = rules();
+  const ruling = createRules();
 
   const features = [
     ruling.feature,
     reminding.feature,
     inbox.feature,
-    buildNixieNotebook({ readAssistantActorID: () => 'assistant' }),
+    buildNixieNotebook({ assistantActorID: 'assistant' }),
   ];
 
-  let bound: NixieActors | null = null;
+  const services = buildNixieServices('UTC');
+
+  // Each test actor's ID is its role, so the installation keeps these.
+  const actors: Actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+    'sign-in': { id: 'sign-in', label: 'sign-in' },
+  };
 
   const testHost = await startTestHost({
     features,
-    services: buildNixieServices('UTC'),
+    services,
     policy: ruling.policy(
       buildNixieConsent(
-        () => bound,
+        actors,
         () => 'UTC',
+        () => listOperations(features, services),
+        {
+          readShortID: () => Promise.resolve(null),
+          isBrought: () => false,
+        },
       ),
     ),
-    actors: [
-      { id: 'owner', label: 'you' },
-      { id: 'assistant', label: 'the assistant' },
-      { id: 'host', label: 'the host' },
-      { id: 'sign-in', label: 'sign-in' },
-    ],
+    actors: Object.values(actors),
     startMs: options.startMs,
   });
-
-  bound = pickNixieActors(testHost.host.actors);
-
-  ruling.bind(testHost.host, features);
 
   return {
     clock: testHost.clock,

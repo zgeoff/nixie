@@ -14,6 +14,7 @@ import { buildNixieFeatures } from '../start/build-nixie-features.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { ASSISTANT_REACH } from './build-nixie-assistant.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -276,7 +277,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     // How many of the conversation's model requests have ended, failed ones included.
     readEndedRequestCount: async () => {
-      const read = await readYou().act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -284,7 +285,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     withoutBootstrap: (): NixieModelDeps => ({ ...testHost.model, bootstrap: null }),
     readContextTexts: async () => {
-      const read = await readYou().act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await readYou().act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
@@ -879,7 +880,7 @@ test("it lets you read a file that the conversation's code wrote", async () => {
 });
 
 test('it names the operation each task tool runs, under its tool name', () => {
-  const tools = buildNixieFeatures().assistant.taskTools;
+  const tools = buildNixieFeatures(buildMockActors()).assistant.taskTools;
 
   expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
     { name: 'reminders_set', operation: 'reminders.set' },
@@ -890,7 +891,7 @@ test('it names the operation each task tool runs, under its tool name', () => {
 });
 
 test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
-  const names = buildNixieFeatures().assistant.taskToolNames;
+  const names = buildNixieFeatures(buildMockActors()).assistant.taskToolNames;
 
   expect(names.filter((name) => name.startsWith('code_')).toSorted()).toStrictEqual([
     'code_run',
@@ -901,7 +902,7 @@ test('it lets a task be granted the code tools with no code runner, so a job kee
 test('it lets the conversation reach every assistant operation in order, the code ones included, when a code runner is set', () => {
   const fake = buildFakeCodeSandboxes(runFakeLines);
 
-  const features = buildNixieFeatures({
+  const features = buildNixieFeatures(buildMockActors(), {
     zone: () => 'UTC',
     ids: systemIDs,
     ownerName: null,
@@ -916,7 +917,7 @@ test('it lets the conversation reach every assistant operation in order, the cod
 });
 
 test('it keeps the code operations from the conversation, and reaches every other assistant operation in order, with no code runner', () => {
-  expect(buildNixieFeatures().assistant.reach).toStrictEqual(
+  expect(buildNixieFeatures(buildMockActors()).assistant.reach).toStrictEqual(
     ASSISTANT_REACH.filter((operation) => !operation.startsWith('code.')),
   );
 });

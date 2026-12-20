@@ -12,9 +12,9 @@ import type {
 import type { LoopTables, RenewalReason } from './state/types.ts';
 
 export interface LoopScope {
-  readonly name: 'loop';
+  readonly name: 'agent';
   readonly tables: LoopTables;
-  readonly subjects: 'loop.thread';
+  readonly subjects: 'agent.thread';
 }
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
@@ -145,8 +145,8 @@ export interface TranscriptEntry {
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
 export type LoopOperations = {
-  readonly 'loop.interrupt': Operation<LoopScope, InterruptInput, Interrupted>;
-  readonly 'loop.transcript': Operation<LoopScope, TranscriptInput, readonly TranscriptEntry[]>;
+  readonly 'agent.interrupt': Operation<LoopScope, InterruptInput, Interrupted>;
+  readonly 'agent.transcript': Operation<LoopScope, TranscriptInput, readonly TranscriptEntry[]>;
 };
 
 export interface ModelLoop {
@@ -157,7 +157,7 @@ export interface ModelLoop {
 }
 
 // Import surface: an importer appends these through the event log, subject
-// { type: 'loop.thread', id: threadID }, and the projection builds the rows a live install would.
+// { type: 'agent.thread', id: threadID }, and the projection builds the rows a live install would.
 export interface CursorClear {
   readonly messageID: string;
 }

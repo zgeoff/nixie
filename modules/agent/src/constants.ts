@@ -1,10 +1,5 @@
-import type { CoreSubjects } from '@heynixie/kernel';
-
-// The subject type of a thread in a cause. No feature owns it; the host lists it as a core type.
+// The subject type of a thread, in its transcript's events and in a cause. The agent service owns it.
 export const AGENT_THREAD_TYPE = 'agent.thread';
 
-// The agent's own subject types, which the distribution passes to the host plan unchanged.
-export const AGENT_SUBJECTS = {
-  namespace: 'agent',
-  subjects: ['thread'],
-} as const satisfies CoreSubjects;
+// The agent service's key, which names its tables, events and operations.
+export const AGENT_SERVICE = 'agent';

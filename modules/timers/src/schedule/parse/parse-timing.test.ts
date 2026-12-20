@@ -10,6 +10,13 @@ test.each([
   expect(parseTiming({ schedule })).toStrictEqual({ kind: 'invalid', issue: expect.any(String) });
 });
 
+test.each([
+  [{ at: '2027-03-09T14:00:00+11:00', schedule: {} }, 'give exactly one of at or schedule'],
+  [{ schedule: 'daily' }, 'give exactly one of at or schedule, as an object'],
+])('it asks for exactly one of at or schedule for %j', (timing, issue) => {
+  expect(parseTiming(timing)).toStrictEqual({ kind: 'invalid', issue });
+});
+
 test('it fills the repeat defaults', () => {
   expect(
     parseTiming({ schedule: { repeat: { frequency: 'daily', at: ['08:30'] } } }),

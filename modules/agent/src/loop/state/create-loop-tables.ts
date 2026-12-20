@@ -5,7 +5,7 @@ import { sql } from 'kysely';
 // event, and a turn reads it from there.
 export async function createLoopTables(db: Kysely<unknown>): Promise<void> {
   await db.schema
-    .createTable('loop_records')
+    .createTable('agent_records')
     .addColumn('event_id', 'text', (column) => column.primaryKey())
     .addColumn('seq', 'integer', (column) => column.notNull().unique())
     .addColumn('at_ms', 'integer', (column) => column.notNull())
@@ -16,8 +16,8 @@ export async function createLoopTables(db: Kysely<unknown>): Promise<void> {
     .execute();
 
   await db.schema
-    .createIndex('loop_records_thread')
-    .on('loop_records')
+    .createIndex('agent_records_thread')
+    .on('agent_records')
     .columns(['thread_id', 'seq'])
     .execute();
 }

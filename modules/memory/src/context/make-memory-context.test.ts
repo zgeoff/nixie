@@ -6,18 +6,20 @@ import { makeMemoryContext } from './make-memory-context.ts';
 async function setupTest() {
   const ctx = await startMemoryHost();
 
-  const threads: string[] = [];
+  const acted: string[] = [];
 
   const readContext = makeMemoryContext({
-    act: (input) => {
-      threads.push(input.threadID);
-
-      return ctx.assistant.act('memory.context', input);
-    },
     includesThread: (threadID) => threadID !== 'task-thread',
   });
 
-  return { ...ctx, threads, readContext };
+  // The loop's act for the thread, as the assistant.
+  const act = (operation: string, input: unknown) => {
+    acted.push(operation);
+
+    return ctx.assistant.actUnchecked(operation, input);
+  };
+
+  return { ...ctx, acted, act, readContext };
 }
 
 test("it hands the model loop a pinned block whose mark matches the loop's mark form", async () => {
@@ -32,7 +34,15 @@ test("it hands the model loop a pinned block whose mark matches the loop's mark 
   );
 
   const blocks = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      given: [],
+      givenMarks: [],
+      contextWindow: 0,
+      act: ctx.act,
+    },
     new AbortController().signal,
   );
 
@@ -60,7 +70,15 @@ test('it sends a pinned item once while the loop says the next request still car
   const signal = new AbortController().signal;
 
   const first = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      given: [],
+      givenMarks: [],
+      contextWindow: 0,
+      act: ctx.act,
+    },
     signal,
   );
 
@@ -70,7 +88,8 @@ test('it sends a pinned item once while the loop says the next request still car
       text: 'and again',
       epoch: 'epoch-1',
       given: [],
-      cause: [],
+      contextWindow: 0,
+      act: ctx.act,
       givenMarks: first.flatMap((block) => block.marks ?? []),
     },
     signal,
@@ -91,12 +110,28 @@ test('it sends every pinned item again once the loop carries none of them', asyn
   const signal = new AbortController().signal;
 
   await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-1', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-1',
+      given: [],
+      givenMarks: [],
+      contextWindow: 0,
+      act: ctx.act,
+    },
     signal,
   );
 
   const afterCompaction = await ctx.readContext(
-    { threadID: 'thread-1', text: 'hello', epoch: 'epoch-2', given: [], givenMarks: [], cause: [] },
+    {
+      threadID: 'thread-1',
+      text: 'hello',
+      epoch: 'epoch-2',
+      given: [],
+      givenMarks: [],
+      contextWindow: 0,
+      act: ctx.act,
+    },
     signal,
   );
 
@@ -120,7 +155,8 @@ test("it passes on only memory's own marks", async () => {
       text: 'hello',
       epoch: 'epoch-1',
       given: [],
-      cause: [],
+      contextWindow: 0,
+      act: ctx.act,
       givenMarks: [
         ...Array.from({ length: 1000 }, (_unused, index) => `notebook:n${index}@1`),
         `memory:${pinned.itemID}@1`,
@@ -148,12 +184,13 @@ test('it reads no memory for a thread that has not opted in', async () => {
       epoch: 'epoch-1',
       given: [],
       givenMarks: [],
-      cause: [],
+      contextWindow: 0,
+      act: ctx.act,
     },
     new AbortController().signal,
   );
 
-  expect({ blocks, threads: ctx.threads }).toStrictEqual({ blocks: [], threads: [] });
+  expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
 });
 
 test('it keeps reading memory for a thread that carries more marks than the cap, and resends nothing it still carries', async () => {
@@ -171,7 +208,8 @@ test('it keeps reading memory for a thread that carries more marks than the cap,
       text: 'hello',
       epoch: 'epoch-1',
       given: [],
-      cause: [],
+      contextWindow: 0,
+      act: ctx.act,
       givenMarks: [...carried, `memory:${pinned.itemID}@1`],
     },
     new AbortController().signal,

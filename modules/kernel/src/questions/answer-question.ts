@@ -19,11 +19,9 @@ import {
   readQuestionRow,
 } from './claim-question.ts';
 import { buildEditedInput } from './decisions/build-edited-input.ts';
-import { pickRaisedReason } from './decisions/build-question.ts';
 import type { AnswerFacts } from './decisions/pick-answer-step.ts';
 import { pickAnswerStep } from './decisions/pick-answer-step.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
-import { readRaisedText } from './read-raised-text.ts';
 import type { WriterClaim } from './types.ts';
 
 export interface AnswerArea {
@@ -78,7 +76,7 @@ export async function answerQuestion(
         heldAtMs,
       });
 
-      return runClaim(ktx, area, claimed, { answerer, given: value, note: answer.note });
+      return runClaim(ktx, area.parts, claimed, { answerer, given: value, note: answer.note });
     });
   }
 
@@ -157,8 +155,6 @@ function buildGiven(current: AnswerFacts['current'], answer: Answer): Given | nu
   return { kind: 'given', value };
 }
 
-const UNREADABLE_REFUSAL = 'The service refused it, and its reason could not be read.';
-
 interface GivenAnswer {
   readonly answerer: Answerer;
   readonly given: JsonObject | null;
@@ -167,12 +163,10 @@ interface GivenAnswer {
 
 async function runClaim(
   ktx: KernelWriteTx,
-  area: AnswerArea,
+  parts: KernelParts,
   claimed: WriterClaim,
   answered: GivenAnswer,
 ): Promise<AnswerResult> {
-  const parts = area.parts;
-
   if (claimed.kind === 'unknown' || claimed.kind === 'invalid' || claimed.kind === 'stale') {
     invariant(claimed.kind !== 'unknown', 'a question read before the claim is still recorded');
 
@@ -219,14 +213,6 @@ async function runClaim(
         choice: unknown.choice,
         by: answered.answerer.actor,
         atMs: ktx.nowMs,
-      });
-    })
-    .with({ kind: 'refused-send' }, async (refused) => {
-      const raised = await readRaisedText(ktx, area.context, claimed.row);
-
-      await parts().sends.onRefusedAnswered(ktx, QUESTION_SCHEMAS.sendID.parse(sendID), {
-        choice: refused.choice,
-        refusal: pickRaisedReason(raised)?.text ?? UNREADABLE_REFUSAL,
       });
     })
     .with({ kind: 'approve-action' }, () => {

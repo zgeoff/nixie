@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
+import type { KeyRing } from '@heynixie/events';
+import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import type { ConversionResult } from '../extension/types.ts';
-import type { ImportSummary, ImportTarget, ImportedActor } from '../run/types.ts';
+import type { ImportSummary, ImportTarget, ImportedActor, StagedTarget } from '../run/types.ts';
 
 interface TestAct {
   readonly role: 'owner' | 'assistant';
@@ -22,6 +24,9 @@ export interface TestTargetOptions {
 
   // Fails to close what staging opened, as a search index that will not close would.
   readonly failClose?: string;
+
+  // Fails the opened store's close after it closes, as a store whose last checkpoint fails would.
+  readonly failStoreClose?: string;
 }
 
 export interface TestTarget extends ImportTarget {
@@ -38,14 +43,56 @@ export interface TestTarget extends ImportTarget {
   readonly closes: { readonly count: number };
 }
 
-// A stand-in for the kernel's staging until the distribution supplies it: the real store and event
-// log with no feature, the key ring bound, the conversion window answered by `answer`, and
-// activation kept in memory.
+type Created = Awaited<ReturnType<ImportTarget['create']>>;
+
+interface StagedEntry {
+  actors: readonly ImportedActor[];
+  activated: ImportSummary | null;
+}
+
+// A stand-in for the kernel's installation: the real store and event log with no feature, the key
+// ring bound, the conversion window answered by `answer`, and activation kept in memory. It closes
+// the store it was given, as the kernel does.
 export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
-  const staged: { actors: readonly ImportedActor[]; activated: ImportSummary | null }[] = [];
+  const staged: StagedEntry[] = [];
   const acts: TestAct[] = [];
-  const answer = options.answer ?? (() => ({ kind: 'done', value: null }));
   const closes = { count: 0 };
+
+  const runCreation = async (
+    store: Store,
+    keyRing: KeyRing,
+    actors: readonly ImportedActor[],
+    run: (target: StagedTarget) => Promise<ImportSummary>,
+  ): Promise<Created> => {
+    const migrated = await store.runMigrations([EVENTS_OWNER], 0);
+
+    if (migrated.kind === 'refused') {
+      return { kind: 'refused', detail: `migrate: ${migrated.detail}` };
+    }
+
+    const log = openEventLog({
+      keyRing,
+      ids: { uuid: () => crypto.randomUUID() },
+      projections: [],
+      inMemory: [],
+    });
+
+    await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+
+    const entry: StagedEntry = { actors, activated: null };
+
+    staged.push(entry);
+
+    const summary = await run(buildStagedTarget(store, log, options, acts));
+
+    if (options.refuseActivation !== undefined) {
+      return { kind: 'refused', detail: options.refuseActivation };
+    }
+
+    entry.activated = summary;
+
+    return { kind: 'created', installationID: crypto.randomUUID() };
+  };
 
   return {
     staged,
@@ -69,63 +116,66 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
         },
       });
 
-      return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.kind };
-    },
-    stage: async (store, keyRing, actors) => {
-      const migrated = await store.runMigrations([EVENTS_OWNER], 0);
-
-      if (migrated.kind === 'refused') {
-        return { kind: 'refused', detail: `migrate: ${migrated.detail}` };
+      if (opened.kind !== 'opened') {
+        return { kind: 'refused', detail: opened.kind };
       }
 
-      const log = openEventLog({
-        keyRing,
-        ids: { uuid: () => crypto.randomUUID() },
-        projections: [],
-        inMemory: [],
-      });
+      const failure = options.failStoreClose;
 
-      await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
+      if (failure === undefined) {
+        return opened;
+      }
 
-      const entry: { actors: readonly ImportedActor[]; activated: ImportSummary | null } = {
-        actors,
-        activated: null,
-      };
-
-      staged.push(entry);
+      const store = opened.store;
 
       return {
-        kind: 'staged',
-        staged: {
-          generatedActors: [],
-          write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
-          read: (work) => store.withReadTransaction((tx) => work(tx, log)),
-          convert: async (work) => {
-            if (options.refuseConversion !== undefined) {
-              return { kind: 'refused', detail: options.refuseConversion };
-            }
+        kind: 'opened',
+        store: {
+          ...store,
+          close: async () => {
+            await store.close();
 
-            const value = await work({
-              act: (role, operation, input) => {
-                acts.push({ role, operation, input });
-
-                return Promise.resolve(answer({ role, operation, input }));
-              },
-            });
-
-            return { kind: 'converted', value };
-          },
-          activate: (summary) => {
-            if (options.refuseActivation !== undefined) {
-              return Promise.resolve({ kind: 'refused', detail: options.refuseActivation });
-            }
-
-            entry.activated = summary;
-
-            return Promise.resolve({ kind: 'activated', installationID: crypto.randomUUID() });
+            throw new Error(failure);
           },
         },
       };
+    },
+    create: async (store, keyRing, actors, run) => {
+      try {
+        return await runCreation(store, keyRing, actors, run);
+      } finally {
+        await store.close();
+      }
+    },
+  };
+}
+
+function buildStagedTarget(
+  store: Store,
+  log: ReturnType<typeof openEventLog>,
+  options: TestTargetOptions,
+  acts: TestAct[],
+): StagedTarget {
+  const answer = options.answer ?? (() => ({ kind: 'done', value: null }));
+
+  return {
+    generatedActors: [],
+    write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
+    read: (work) => store.withReadTransaction((tx) => work(tx, log)),
+    convert: async (work) => {
+      if (options.refuseConversion !== undefined) {
+        return { kind: 'refused', detail: options.refuseConversion };
+      }
+
+      const value = await work({
+        act: (role, operation, input) => {
+          acts.push({ role, operation, input });
+
+          return Promise.resolve(answer({ role, operation, input }));
+        },
+      });
+
+      return { kind: 'converted', value };
     },
   };
 }

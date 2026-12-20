@@ -1,14 +1,14 @@
 import type { UntypedCapability } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 
-// A capability the host hands over only once it binds. Before then a call comes back stopped with
-// nothing begun and the list is empty, as every call made before start does; anything else is a
-// wiring defect.
+// A capability the host can make only once its services have started. Before then a call comes back
+// stopped with nothing begun and the list is empty, as every call made before start does; anything
+// else is a wiring defect.
 export function makeBoundCapability(read: () => UntypedCapability | null): UntypedCapability {
   const bound = (): UntypedCapability => {
     const capability = read();
 
-    invariant(capability !== null, 'the assistant capability was used before the host bound it');
+    invariant(capability !== null, 'the assistant capability was used before the host started');
 
     return capability;
   };

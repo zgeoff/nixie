@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { AGENT_SUBJECTS } from '@heynixie/agent';
 import type { DeliveryItem, ReplyItem, RequestEnded, Thread, TurnEnded } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
@@ -11,7 +10,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import type { TimerLine } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
@@ -112,9 +111,8 @@ async function setupTest() {
   const firstParts = buildParts();
 
   const firstHost = await startTestHost({
-    coreSubjects: [AGENT_SUBJECTS],
     features: [firstParts.delegating.feature, firstParts.bench.feature],
-    services: [firstParts.timing.service],
+    services: [firstParts.timing.service, buildSubjectsService('agent', ['thread'])],
     policy,
     startMs: Date.parse('2026-03-02T08:00:00+11:00'),
   });
@@ -178,7 +176,7 @@ async function setupTest() {
 
       const next = await live.testHost.restart(
         [parts.delegating.feature, parts.bench.feature],
-        [parts.timing.service],
+        [parts.timing.service, buildSubjectsService('agent', ['thread'])],
       );
 
       live = wire(next, parts);

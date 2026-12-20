@@ -12,7 +12,7 @@ import { buildTestMail } from '../test-utils/build-test-mail.ts';
 import type { MailIntent } from '../test-utils/build-test-mail.ts';
 
 async function setupTest() {
-  const view: GardenView = { label: 'a bed' };
+  const view: GardenView = { label: 'a bed', impactActors: [] };
   const garden = buildTestGarden(view);
   const delivered: MailIntent[] = [];
   const judged: PolicyInput[] = [];
@@ -36,10 +36,14 @@ async function setupTest() {
     return Promise.resolve({ kind, reason });
   };
 
+  const owner = { id: 'owner', label: 'Owner' };
+  const helper = { id: 'helper', label: 'Helper' };
+
   const host = await startTestHost({
     features: [garden, buildTestMail(delivered)],
     policy,
     startMs: 1_000_000,
+    actors: [owner, helper],
   });
 
   const capability = host.capability();
@@ -75,6 +79,23 @@ async function setupTest() {
     },
     askToPlant: async (name: string, secret = false) => {
       const asked = await capability.act('garden.plant', { name, secret });
+
+      invariant(asked.kind === 'asked', `the policy asks before planting, got ${asked.kind}`);
+
+      const questions = await capability.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the question has a description');
+
+      return { asked, question, version: question.description.version };
+    },
+    askToPlantAsHelper: async (name: string) => {
+      const asked = await host.host
+        .capability(helper, ['garden.plant'])
+        .act('garden.plant', { name });
 
       invariant(asked.kind === 'asked', `the policy asks before planting, got ${asked.kind}`);
 
@@ -132,6 +153,19 @@ test('#kernel.answer runs the approved action once and returns its result', asyn
       { type: 'kernel.action', id: held.asked.actionID },
     ],
   });
+});
+
+test("#kernel.answer gives the held action's impact the actor that asked, at its check, its approval and its answer checks", async () => {
+  const ctx = await setupTest();
+  const held = await ctx.askToPlantAsHelper('herbs');
+
+  await ctx.capability.act('kernel.answer', {
+    questionID: held.question.id,
+    choice: 'approve',
+    seenDescriptionVersion: held.version,
+  });
+
+  expect(ctx.view.impactActors).toStrictEqual(['helper', 'helper', 'helper', 'helper', 'helper']);
 });
 
 test('#kernel.answer judges the answer as new, then the answered action twice at its answer check', async () => {

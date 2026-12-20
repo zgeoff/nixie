@@ -14,19 +14,12 @@ export type AttemptStep<Sent> =
     }
   | { readonly kind: 'unknown'; readonly reason: string }
 
-  // The service turned down the last scheduled try and every attempt before it, so nothing went out
-  // and the user decides whether to try again.
-  | { readonly kind: 'ask-refused'; readonly refusals: number; readonly refusal: string }
-
   // The tries ran out, and an earlier attempt may have gone out.
   | { readonly kind: 'ask-unknown'; readonly reason: UnknownReason };
 
 export interface AttemptFacts {
   // the attempts that count toward the retry schedule, this one included
   readonly attempt: number;
-
-  // the earlier attempts the service turned down, never counting one that asked the user
-  readonly earlierRefusals: number;
 
   // every earlier attempt was refused or asked the user, so none of them went out
   readonly hasOnlyEarlierRefusals: boolean;
@@ -52,9 +45,10 @@ export function pickAttemptStep<Sent>(
     .with({ kind: 'refused', canClear: true }, (refused) => {
       const delayMs = retryDelaysMs[facts.attempt - 1];
 
+      // When every try was turned down, nothing went out, so the send fails as v1's did.
       if (delayMs === undefined) {
         return facts.hasOnlyEarlierRefusals
-          ? { kind: 'ask-refused', refusals: facts.earlierRefusals + 1, refusal: refused.reason }
+          ? { kind: 'failed', reason: `it kept failing and ran out of retries: ${refused.reason}` }
           : { kind: 'ask-unknown', reason: 'retries-exhausted' };
       }
 

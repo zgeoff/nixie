@@ -167,9 +167,12 @@ export interface ContextQuery {
   // once per epoch and again only at a new version.
   readonly givenMarks: readonly string[];
 
-  // The cause of the thread's capability, such as a task's run and its job, so a source acts for the
-  // thread under the same rules, and a stopped run stops its reads too.
-  readonly cause: readonly SubjectRef[];
+  // How much the thread's model can hold, which a source may fit its blocks to.
+  readonly contextWindow: number;
+
+  // Runs an operation the distribution lets a source run, for the thread and under its rules, so a
+  // stopped run stops a source's reads too. The model never sees it as a tool.
+  readonly act: (operation: string, input: unknown) => Promise<ActionResult>;
 }
 
 export interface ContextBlock {

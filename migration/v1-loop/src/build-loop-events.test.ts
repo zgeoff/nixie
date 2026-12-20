@@ -39,7 +39,7 @@ test('it places the summary after a cursor at the message it covers, copying its
     ctx.options,
   );
 
-  const subject = { type: 'loop.thread', id: 'conversation' };
+  const subject = { type: 'agent.thread', id: 'conversation' };
   const empty = { kind: 'present', payload: {} } as const;
 
   expect(records).toStrictEqual([
@@ -47,7 +47,7 @@ test('it places the summary after a cursor at the message it covers, copying its
       eventID: 'e-1',
       atMs: 4000,
       actorID: 'actor-system',
-      kind: 'loop.cursor',
+      kind: 'agent.cursor',
       subject,
       clear: { messageID: 'm-1' },
       references: [],
@@ -57,7 +57,7 @@ test('it places the summary after a cursor at the message it covers, copying its
       eventID: 'e-2',
       atMs: 4000,
       actorID: 'actor-system',
-      kind: 'loop.compacted',
+      kind: 'agent.compacted',
       subject,
       clear: { turnID: null, requestID: null },
       references: [{ role: 'copied-from', target: { type: 'event', id: 'h-4' } }],
@@ -67,7 +67,7 @@ test('it places the summary after a cursor at the message it covers, copying its
       eventID: 'e-3',
       atMs: 3000,
       actorID: 'actor-system',
-      kind: 'loop.cursor',
+      kind: 'agent.cursor',
       subject,
       clear: { messageID: 'm-3' },
       references: [],
@@ -77,7 +77,7 @@ test('it places the summary after a cursor at the message it covers, copying its
       eventID: 'e-4',
       atMs: 4000,
       actorID: 'actor-system',
-      kind: 'loop.cleared',
+      kind: 'agent.cleared',
       subject,
       clear: { reason: 'import' },
       references: [],
@@ -98,9 +98,9 @@ test('it writes one cursor when the summary covers the newest message', () => {
   );
 
   expect(records.map((record) => [record.kind, record.clear])).toStrictEqual([
-    ['loop.cursor', { messageID: 'm-3' }],
-    ['loop.compacted', { turnID: null, requestID: null }],
-    ['loop.cleared', { reason: 'import' }],
+    ['agent.cursor', { messageID: 'm-3' }],
+    ['agent.compacted', { turnID: null, requestID: null }],
+    ['agent.cleared', { reason: 'import' }],
   ]);
 });
 
@@ -121,9 +121,9 @@ test('it writes no summary cursor for a summary that covers no imported message'
   );
 
   expect(records.map((record) => [record.kind, record.clear])).toStrictEqual([
-    ['loop.compacted', { turnID: null, requestID: null }],
-    ['loop.cursor', { messageID: 'm-2' }],
-    ['loop.cleared', { reason: 'import' }],
+    ['agent.compacted', { turnID: null, requestID: null }],
+    ['agent.cursor', { messageID: 'm-2' }],
+    ['agent.cleared', { reason: 'import' }],
   ]);
 });
 
@@ -136,7 +136,7 @@ test('it writes the cursor and the clear alone when v1 kept no summary', () => {
   );
 
   expect(records.map((record) => [record.kind, record.clear])).toStrictEqual([
-    ['loop.cursor', { messageID: 'm-1' }],
-    ['loop.cleared', { reason: 'import' }],
+    ['agent.cursor', { messageID: 'm-1' }],
+    ['agent.cleared', { reason: 'import' }],
   ]);
 });

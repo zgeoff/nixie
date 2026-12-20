@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
@@ -64,6 +64,15 @@ function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     readDataFile: (name: string) => readFileSync(join(folder, name, COPY_FILES.data)),
+
+    // The folder of the copy a start took before it upgraded nixie.db, and the files in it.
+    readUpgradeCopy: () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'a start upgraded nixie.db and copied it first');
+
+      return { name, files: readdirSync(join(folder, name)).toSorted() };
+    },
 
     // A letter waits under a pause when the copy is taken, and the original posts it after.
     copyWithQueued: async () => {
@@ -181,23 +190,20 @@ test('it settles a letter that the service says has landed, once resumed', async
   });
 });
 
-test('it asks about a letter the service kept refusing, which may have gone after you said try again', async () => {
+test('it fails a letter the service refused on every try, asks nothing, and a copy restores it failed', async () => {
   const ctx = setupTest();
-  const service = { isRefusing: true };
 
   ctx.plan.post = (key) => {
     ctx.posted.push(key);
 
-    return service.isRefusing
-      ? Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }))
-      : Promise.resolve('posted');
+    return Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }));
   };
 
   const first = await ctx.start('nixie.db', 1000);
 
   await first.capability.act('barn.post', { letter: 'north' });
 
-  // Each start comes just past the retry the last refusal set, until the fifth refusal asks you.
+  // Each start comes just past the retry the last refusal set, until the fifth refusal fails it.
   let original = first;
 
   for (const [index, atMs] of [32_000, 153_000, 634_000, 2_435_000].entries()) {
@@ -210,32 +216,13 @@ test('it asks about a letter the service kept refusing, which may have gone afte
     original = await ctx.start('nixie.db', atMs);
   }
 
-  const asked = await waitFor(async () => {
-    const listed = await original.capability.act('kernel.questions', { state: 'open' });
+  await waitFor(async () => {
+    const sends = await original.readSends();
 
-    invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-    expect(listed.value.map((question) => question.reason.kind)).toStrictEqual(['refused-send']);
-
-    return listed.value[0];
+    expect(sends).toStrictEqual(['failed']);
   });
-
-  invariant(asked?.description.kind === 'drawn', 'the refused letter asks a readable question');
 
   await ctx.copy(original, 'copy', 2_500_000);
-
-  service.isRefusing = false;
-
-  await original.capability.act('kernel.answer', {
-    questionID: asked.id,
-    choice: 'retry',
-    seenDescriptionVersion: asked.description.version,
-  });
-
-  await waitFor(() => {
-    expect(ctx.posted).toHaveLength(6);
-  });
-
   await original.stop();
   await ctx.restore('copy', 'copy');
 
@@ -243,7 +230,11 @@ test('it asks about a letter the service kept refusing, which may have gone afte
   const questions = await restored.readQuestions();
   const sends = await restored.readSends();
 
-  expect({ questions, sends }).toStrictEqual({ questions: ['unknown-send'], sends: ['unknown'] });
+  expect({ questions, sends, posted: ctx.posted.length }).toStrictEqual({
+    questions: [],
+    sends: ['failed'],
+    posted: 5,
+  });
 });
 
 test.each([
@@ -355,6 +346,78 @@ test('it leaves no key in the data file', async () => {
     hasKeys: keys.length > 0,
     inData: keys.filter((key) => data.includes(key)),
   }).toStrictEqual({ hasKeys: true, inData: [] });
+});
+
+test('it keeps what you forget after an upgrade out of the copy made before it, and nothing else', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
+  const forgotten = await original.capability.act('barn.note', { note: 'the gate code' });
+  const kept = await original.capability.act('barn.note', { note: 'buy seed' });
+
+  invariant(forgotten.kind === 'done' && kept.kind === 'done', 'both notes were kept');
+
+  await original.stop();
+
+  const upgraded = await ctx.start('nixie.db', 2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await upgraded.capability.act('kernel.forget', {
+    subject: { type: 'barn.note', id: forgotten.value },
+  });
+
+  // The keys of the store that runs now come from a copy taken as the restore begins.
+  await ctx.copy(upgraded, 'now', 3000);
+  await upgraded.stop();
+
+  const copy = ctx.readUpgradeCopy();
+
+  await ctx.restore(copy.name, 'now');
+
+  const restored = await ctx.start('restored.db', 86_400_000, { sheds: 1 });
+  const gone = await restored.capability.act('barn.read', { note: forgotten.value });
+  const left = await restored.capability.act('barn.read', { note: kept.value });
+
+  expect({ files: copy.files, read: [gone, left] }).toMatchObject({
+    files: ['nixie.db'],
+    read: [
+      { kind: 'done', value: true },
+      { kind: 'done', value: false },
+    ],
+  });
+});
+
+test('it keeps the keys of the upgrade copy apart from its data, and through a failed start', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
+
+  await original.capability.act('barn.note', { note: 'the gate code' });
+
+  const keys = await original.readWrappedKeys();
+
+  await original.stop();
+
+  const failed = ctx.start('nixie.db', 2000, {
+    isUpgradeCopied: true,
+    sheds: 1,
+    wrap: (store) => ({
+      ...store,
+      runMigrations: (owners, atMs) =>
+        owners.some((owner) => owner.name === 'barn')
+          ? Promise.reject(new Error('the disk is full'))
+          : store.runMigrations(owners, atMs),
+    }),
+  });
+
+  expect(failed).rejects.toThrow('the disk is full');
+
+  const copy = ctx.readUpgradeCopy();
+  const data = ctx.readDataFile(copy.name);
+
+  expect({ files: copy.files, inData: keys.filter((key) => data.includes(key)) }).toStrictEqual({
+    files: ['keys.db', 'nixie.db'],
+    inData: [],
+  });
 });
 
 test('it asks once when the first start was cut before it finished', async () => {

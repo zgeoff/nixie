@@ -1,26 +1,25 @@
 import { closeSync, openSync } from 'node:fs';
-import { activateImport, stageImport } from '@heynixie/kernel';
-import type { KeyRing } from '@heynixie/kernel';
+import { createInstallation } from '@heynixie/kernel';
+import type { CreatedInstallation, Import, KeyRing } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
-import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
-import { buildNixieHostPlan } from './build-nixie-host-plan.ts';
-import { openNixieHost } from './open-nixie-host.ts';
+import invariant from 'tiny-invariant';
+import { StarterRuleError, makeStarterRules } from '../rules/make-starter-rules.ts';
+import type { StarterRulePoints } from '../rules/make-starter-rules.ts';
+import type { Nixie, NixieParts } from './build-nixie.ts';
+import { buildNixie } from './build-nixie.ts';
+import { NIXIE_ROLES } from './constants.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import type { NixieStartConfig, NixieStartDeps } from './start-nixie-host.ts';
+import type { Actors, NixieRole } from './types.ts';
 
 export type Installed =
   | { readonly kind: 'installed' }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-export interface InstallPoints {
-  // Runs after each starter rule commits, so a test can stop the install part way.
-  readonly afterStarterRule?: () => Promise<void>;
-}
-
-// Stages the installation in a new data file, writes the starter rules as yours, then activates it;
-// a start refuses the store before that. Refuses any file already at the path, because an empty
-// file an interrupted import left looks like a new store.
+// Creates the installation in a new data file, with the starter rules written as yours, and
+// switches it on in one commit; a start refuses the store before that. Refuses any file already at
+// the path, because an empty file an interrupted import left looks like a new store.
 export function installNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
@@ -31,7 +30,7 @@ export function installNixieHost(
 export async function installNixieHostAt(
   config: NixieStartConfig,
   deps: NixieStartDeps,
-  points: InstallPoints,
+  points: StarterRulePoints,
 ): Promise<Installed> {
   const key = openNixieKeyRing(config.rootKeyPath);
 
@@ -59,51 +58,62 @@ export async function installNixieHostAt(
     };
   }
 
-  const store = opened.store;
+  try {
+    const created = await createNixieInstallation(
+      opened.store,
+      key.keyRing,
+      { ...config, clock: deps.clock, ids: deps.ids },
+      (readActors) => [makeStarterRules(readActors, points)],
+    );
 
-  const staging = buildNixieHostPlan(store, key.keyRing, config, {
-    clock: deps.clock,
-    ids: deps.ids,
-  });
+    return created.kind === 'created' ? { kind: 'installed' } : created;
+  } catch (error) {
+    if (error instanceof StarterRuleError) {
+      return {
+        kind: 'refused',
+        reason: 'starter-rules',
+        detail: `${error.message}, so the store stays staged; move the file aside, then run the install again`,
+      };
+    }
 
-  let staged: Awaited<ReturnType<typeof stageImport>>;
+    throw error;
+  }
+}
+
+// Creates the standard distribution's installation on an empty store, running the imports the
+// caller lists for its actors, and closes the store and the search. Its parts run no turn and open
+// no encoder, so it never reaches the model.
+export async function createNixieInstallation(
+  store: Store,
+  keyRing: KeyRing,
+  parts: NixieParts,
+  listImports: (readActors: () => Actors) => readonly Import<NixieRole>[],
+): Promise<CreatedInstallation<NixieRole>> {
+  const held: { actors: Actors | null; nixie: Nixie | null } = { actors: null, nixie: null };
+
+  const readActors = (): Actors => {
+    invariant(held.actors !== null, 'an import ran before the installation had its actors');
+
+    return held.actors;
+  };
 
   try {
-    staged = await stageImport(staging.plan, []);
+    return await createInstallation(store, {
+      keyRing,
+      clock: parts.clock,
+      ids: parts.ids,
+      roles: NIXIE_ROLES,
+      build: (actors) => {
+        held.actors = actors;
+        held.nixie = buildNixie(actors, parts);
+
+        return held.nixie;
+      },
+      imports: listImports(readActors),
+    });
   } finally {
-    await staging.closeSearch();
+    await held.nixie?.closeSearch();
   }
-
-  if (staged.kind === 'refused') {
-    await store.close();
-
-    return staged;
-  }
-
-  // The seeding host closes its store when it stops, and activation still runs on that store.
-  const seeded = await writeStarterRules(
-    { store: { ...store, close: () => Promise.resolve() }, keyRing: key.keyRing },
-    config,
-    deps,
-    points,
-  );
-
-  if (seeded.kind === 'refused') {
-    await store.close();
-
-    return seeded;
-  }
-
-  const activated = await activateImport(
-    { store, clock: deps.clock, actors: staging.plan.actors },
-    null,
-  );
-
-  await store.close();
-
-  return activated.kind === 'activated'
-    ? { kind: 'installed' }
-    : { kind: 'refused', reason: activated.reason, detail: activated.detail };
 }
 
 // False when a file is already at the path.
@@ -119,54 +129,4 @@ function createDataFile(dataPath: string): boolean {
   }
 
   return true;
-}
-
-interface StagedStore {
-  readonly store: Store;
-  readonly keyRing: KeyRing;
-}
-
-type Seeded =
-  | { readonly kind: 'written' }
-  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
-
-// Writes each starter rule as yours on a host over the staged store, then stops that host.
-async function writeStarterRules(
-  opened: StagedStore,
-  config: NixieStartConfig,
-  deps: NixieStartDeps,
-  points: InstallPoints,
-): Promise<Seeded> {
-  const started = await openNixieHost(
-    opened.store,
-    opened.keyRing,
-    { ...config, mode: 'conversion' },
-    deps,
-  );
-
-  if (started.kind === 'refused') {
-    return started;
-  }
-
-  const you = started.nixie.host.capability(started.nixie.actors.owner, ['rules.change']);
-
-  for (const body of buildNixieStarterRules(started.nixie.actors)) {
-    const written = await you.act('rules.change', { kind: 'write', body });
-
-    if (written.kind !== 'done') {
-      await started.nixie.stop();
-
-      return {
-        kind: 'refused',
-        reason: 'starter-rules',
-        detail: `the starter rule ${body.name} ended ${written.kind}, so the store stays staged; move the file aside, then run the install again`,
-      };
-    }
-
-    await points.afterStarterRule?.();
-  }
-
-  await started.nixie.stop();
-
-  return { kind: 'written' };
 }

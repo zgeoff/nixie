@@ -1,14 +1,14 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import { allowAll } from '../authoring/allow-all.ts';
+import type { Store } from '../core-tier/types.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startHost } from '../host/start-host.ts';
-import type { StartOptions } from '../host/start-host.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { ActorRole, AnyFeature, HostPlan, ImportedActor } from '../types.ts';
+import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
+import type { ActorRole, ImportedActor } from '../types.ts';
 import { activateImport, activateImportAt } from './activate-import.ts';
+import { createInstallation } from './create-installation.ts';
 import type { ImportSummary } from './read-installation.ts';
 import { readInstallation } from './read-installation.ts';
 import { stageImport } from './stage-import.ts';
@@ -29,29 +29,24 @@ async function setupTest() {
     { role: 'assistant', label: 'Assistant' },
   ];
 
-  const buildPlan = (actors: readonly ActorRole[]): HostPlan<readonly AnyFeature[]> => ({
-    store: {
-      ...store,
-      close: () => {
-        closes.push('closed');
+  const kept: Store = {
+    ...store,
+    close: () => {
+      closes.push('closed');
 
-        return Promise.resolve();
-      },
+      return Promise.resolve();
     },
+  };
+
+  const opening = {
     keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
     clock,
     ids,
-    features: [orchard],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-    coreSubjects: [],
-    bind: () => {},
-  });
+    roles: { owner: 'Owner', assistant: 'Assistant' },
+  };
 
-  const start = async (options: StartOptions, actors: readonly ActorRole[] = roles) => {
-    const started = await startHost(buildPlan(actors), options);
+  const start = async () => {
+    const started = await startInstalledHost(kept, { ...opening, features: [orchard] });
 
     if (started.kind === 'started') {
       onTestFinished(() => started.host.stop());
@@ -60,8 +55,8 @@ async function setupTest() {
     return started;
   };
 
-  const startOrThrow = async (options: StartOptions) => {
-    const started = await start(options);
+  const startOrThrow = async () => {
+    const started = await start();
 
     if (started.kind !== 'started') {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);
@@ -71,7 +66,11 @@ async function setupTest() {
   };
 
   const stageOrThrow = async (imported: readonly ImportedActor[]) => {
-    const staged = await stageImport(buildPlan(roles), imported);
+    const staged = await stageImport(kept, {
+      ...opening,
+      features: [orchard],
+      importedActors: imported,
+    });
 
     if (staged.kind !== 'staged') {
       throw new Error(`the import did not stage: ${JSON.stringify(staged)}`);
@@ -86,10 +85,16 @@ async function setupTest() {
     start,
     startOrThrow,
     stageOrThrow,
+    create: () =>
+      createInstallation(kept, {
+        ...opening,
+        build: () => buildTestPlan({ features: [orchard] }),
+        imports: [],
+      }),
     activate: (summary: ImportSummary | null, actors: readonly ActorRole[] = roles) =>
-      activateImport(buildPlan(actors), summary),
+      activateImport({ store, clock, actors }, summary),
     activateKilledBeforeCommit: (summary: ImportSummary) =>
-      activateImportAt(buildPlan(roles), summary, {
+      activateImportAt({ store, clock, actors: roles }, () => summary, {
         beforeCommit: () => Promise.reject(new Error('the import process was killed')),
       }),
     readInstallation: () => readInstallation(store),
@@ -134,7 +139,7 @@ test('#activateImport lets the first start keep the imported actors and mint non
 
   await ctx.activate({ sourceFingerprint: 'source-41', manifest: {} });
 
-  const host = await ctx.startOrThrow({});
+  const host = await ctx.startOrThrow();
 
   expect(Object.fromEntries(host.actors)).toStrictEqual({
     owner: { id: 'actor-owner-5c1e', label: 'Owner' },
@@ -166,9 +171,8 @@ test('#activateImport refuses while a declared role has no actor, and leaves the
 
 test('#activateImport refuses a store that was installed, not staged', async () => {
   const ctx = await setupTest();
-  const installed = await ctx.startOrThrow({ mode: 'install' });
 
-  await installed.stop();
+  await ctx.create();
 
   const activated = await ctx.activate({ sourceFingerprint: 'source-41', manifest: {} });
 
@@ -200,7 +204,7 @@ test('#activateImport killed before its commit leaves the import staged, so a pl
     .catch(() => null);
 
   const installation = await ctx.readInstallation();
-  const started = await ctx.start({});
+  const started = await ctx.start();
 
   expect({ state: installation?.state, summary: installation?.summary, started }).toStrictEqual({
     state: 'staged',

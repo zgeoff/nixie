@@ -1,0 +1,64 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { listOperations } from '@heynixie/kernel';
+import { systemClock } from '@zgeoff/std';
+import { buildNixie } from './build-nixie.ts';
+import { LONG_QUESTION_OPERATIONS } from './constants.ts';
+import { findConsentIssue } from './find-consent-issue.ts';
+import { systemIDs } from './system-ids.ts';
+import { buildMockActors } from './test-utils/build-mock-actors.ts';
+
+function setupTest() {
+  return {
+    build: () => {
+      const built = buildNixie(buildMockActors(), {
+        zone: 'UTC',
+        clock: systemClock,
+        ids: systemIDs,
+      });
+
+      onTestFinished(() => built.closeSearch());
+
+      return built;
+    },
+  };
+}
+
+test('it keeps what each action returned for a year', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.resultsKeptMs).toBe(31_536_000_000);
+});
+
+test('it turns on the timers and the agent service, so reminders, jobs and turns run with no loop code in the app', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.services.map((service) => service.key)).toStrictEqual(['timers', 'agent']);
+});
+
+test('it gives the conversation the activity, and never the value of a past result, and a task neither', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  const conversation = new Set<string>(built.built.assistant.reach);
+  const tasks = new Set(built.built.assistant.taskTools.map((tool) => tool.operation));
+
+  expect({
+    conversation: ['kernel.activity', 'kernel.result'].map((operation) =>
+      conversation.has(operation),
+    ),
+    tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
+  }).toStrictEqual({ conversation: [true, false], tasks: [false, false] });
+});
+
+test('it installs every operation the consent config waits 14 days on', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  const installed = listOperations(built.features, built.services).map(
+    (listed) => listed.operation,
+  );
+
+  expect(findConsentIssue(LONG_QUESTION_OPERATIONS, installed)).toBeNull();
+});

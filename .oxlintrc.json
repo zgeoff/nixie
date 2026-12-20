@@ -138,8 +138,8 @@
       {
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
-          "apps/nixie/src/sends/run-send-child.ts",
-          "apps/nixie/src/once/run-once-child.ts",
+          "apps/nixie/src/sends/test-utils/run-send-child.ts",
+          "apps/nixie/src/once/test-utils/run-once-child.ts",
           "apps/nixie/src/start/test-utils/run-start-child.ts"
         ]
       }
@@ -174,13 +174,6 @@
             ],
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [
-              {
-                "movedBy": "3c",
-                "files": [
-                  "apps/nixie/src/once/start-once-host.ts",
-                  "apps/nixie/src/sends/start-send-host.ts"
-                ]
-              },
               {
                 "movedBy": "4a",
                 "files": [

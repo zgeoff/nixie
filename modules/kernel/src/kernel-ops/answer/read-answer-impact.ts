@@ -81,7 +81,10 @@ async function readTargetImpact(
     return ANSWER_ONLY_IMPACT;
   }
 
-  return installed.operation.impact(parsed.value, kit.featureRead(ktx, installed.feature));
+  return installed.operation.impact(parsed.value, {
+    ...kit.featureRead(ktx, installed.feature),
+    action: { actor: view.actor, cause: view.cause },
+  });
 }
 
 interface EditRequest {

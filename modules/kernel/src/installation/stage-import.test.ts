@@ -4,17 +4,17 @@ import { importEvents } from '@heynixie/events/import';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { sql } from 'kysely';
-import { allowAll } from '../authoring/allow-all.ts';
+import type { Store } from '../core-tier/types.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { startHost } from '../host/start-host.ts';
-import type { StartOptions } from '../host/start-host.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { ActorRole, AnyFeature, HostPlan, ImportedActor, Service } from '../types.ts';
+import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
+import type { ImportedActor, Service } from '../types.ts';
 import { activateImport } from './activate-import.ts';
+import { createInstallation } from './create-installation.ts';
 import { stageImport, stageImportAt } from './stage-import.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 import { seedStartedSend } from './test-utils/seed-started-send.ts';
@@ -51,33 +51,31 @@ async function setupTest() {
     }).feature({ operations: {} }),
   });
 
-  const buildPlan = (
-    actors: readonly ActorRole[],
-    services: readonly Service[] = [],
-  ): HostPlan<readonly AnyFeature[]> => ({
-    services,
-    store: {
-      ...store,
-      close: () => {
-        closes.push('closed');
+  const kept: Store = {
+    ...store,
+    close: () => {
+      closes.push('closed');
 
-        return Promise.resolve();
-      },
+      return Promise.resolve();
     },
+  };
+
+  const opening = {
     keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
     clock,
     ids,
+    roles: { owner: 'Owner', assistant: 'Assistant' },
+  };
+
+  const staging = (imported: readonly ImportedActor[], services: readonly Service[] = []) => ({
+    ...opening,
     features: [orchard],
-    policy: allowAll,
-    policyTimeoutMs: 5000,
-    actors,
-    outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-    coreSubjects: [],
-    bind: () => {},
+    services,
+    importedActors: imported,
   });
 
-  const start = async (options: StartOptions, actors: readonly ActorRole[] = roles) => {
-    const started = await startHost(buildPlan(actors), options);
+  const start = async () => {
+    const started = await startInstalledHost(kept, { ...opening, features: [orchard] });
 
     if (started.kind === 'started') {
       onTestFinished(() => started.host.stop());
@@ -86,8 +84,8 @@ async function setupTest() {
     return started;
   };
 
-  const startOrThrow = async (options: StartOptions) => {
-    const started = await start(options);
+  const startOrThrow = async () => {
+    const started = await start();
 
     if (started.kind !== 'started') {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);
@@ -97,7 +95,7 @@ async function setupTest() {
   };
 
   const stageOrThrow = async (imported: readonly ImportedActor[]) => {
-    const staged = await stageImport(buildPlan(roles), imported);
+    const staged = await stageImport(kept, staging(imported));
 
     if (staged.kind !== 'staged') {
       throw new Error(`the import did not stage: ${JSON.stringify(staged)}`);
@@ -127,9 +125,15 @@ async function setupTest() {
     startOrThrow,
     stageOrThrow,
     actAsOwner,
-    stage: (imported: readonly ImportedActor[]) => stageImport(buildPlan(roles), imported),
+    stage: (imported: readonly ImportedActor[]) => stageImport(kept, staging(imported)),
     stageWithPantry: (imported: readonly ImportedActor[]) =>
-      stageImport(buildPlan(roles, [pantry.service]), imported),
+      stageImport(kept, staging(imported, [pantry.service])),
+    create: () =>
+      createInstallation(kept, {
+        ...opening,
+        build: () => buildTestPlan({ features: [orchard] }),
+        imports: [],
+      }),
 
     // The pantry service's shelves, which a read refuses while the table is missing.
     readShelves: () =>
@@ -140,12 +144,15 @@ async function setupTest() {
           .select('shelf_id')
           .execute(),
       ),
-    stageCrashingAfterMigrations: (imported: readonly ImportedActor[]) =>
-      stageImportAt(buildPlan(roles), imported, {
-        afterMigrations: () => Promise.reject(new Error('the import process was killed')),
+    stageKilledAfterStaging: (imported: readonly ImportedActor[]) =>
+      stageImportAt(kept, staging(imported), {
+        afterStaging: () => Promise.reject(new Error('the import process was killed')),
       }),
     activate: () =>
-      activateImport(buildPlan(roles), { sourceFingerprint: 'source-41', manifest: {} }),
+      activateImport(
+        { store, clock, actors: roles },
+        { sourceFingerprint: 'source-41', manifest: {} },
+      ),
     importTree: (staged: Awaited<ReturnType<typeof stageOrThrow>>, treeID: string, name: string) =>
       staged.write((tx, log) =>
         importEvents(tx, log, [
@@ -220,14 +227,13 @@ test("#stageImport migrates the tables of each service the plan turns on, so the
   });
 });
 
-test('#start refuses a staged store on a plain start and on every restart, and closes it each time', async () => {
+test('#start refuses a staged store on every start, and closes it each time', async () => {
   const ctx = await setupTest();
 
   await ctx.stageOrThrow([{ role: 'owner', id: 'actor-owner-5c1e', label: 'Owner' }]);
 
-  const first = await ctx.start({});
-  const again = await ctx.start({});
-  const install = await ctx.start({ mode: 'install' });
+  const first = await ctx.start();
+  const again = await ctx.start();
 
   const refusal = {
     kind: 'refused',
@@ -236,11 +242,10 @@ test('#start refuses a staged store on a plain start and on every restart, and c
       'an install or import staged this store and never finished; move the file aside, then run the install or import again',
   } as const;
 
-  expect({ first, again, install, closes: ctx.closes }).toStrictEqual({
+  expect({ first, again, closes: ctx.closes }).toStrictEqual({
     first: refusal,
     again: refusal,
-    install: refusal,
-    closes: ['closed', 'closed', 'closed'],
+    closes: ['closed', 'closed'],
   });
 });
 
@@ -261,9 +266,8 @@ test('#stageImport refuses a store that is already staged', async () => {
 
 test('#stageImport refuses a store that is already installed', async () => {
   const ctx = await setupTest();
-  const installed = await ctx.startOrThrow({ mode: 'install' });
 
-  await installed.stop();
+  await ctx.create();
 
   const staged = await ctx.stage([]);
 
@@ -274,21 +278,18 @@ test('#stageImport refuses a store that is already installed', async () => {
   });
 });
 
-test('#stageImport killed after migrating leaves a store that a start refuses and a new import stages', async () => {
+test('#stageImport killed once the kernel staged the store leaves a store that every start refuses', async () => {
   const ctx = await setupTest();
 
-  await ctx.stageCrashingAfterMigrations([]).catch(() => null);
+  await ctx.stageKilledAfterStaging([]).catch(() => null);
 
-  const started = await ctx.start({});
-  const staged = await ctx.stage([]);
+  const started = await ctx.start();
 
-  expect({ started, staged: staged.kind }).toStrictEqual({
-    started: {
-      kind: 'refused',
-      reason: 'not-installed',
-      detail: 'the store holds no installation; install it first',
-    },
-    staged: 'staged',
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    reason: 'staged',
+    detail:
+      'an install or import staged this store and never finished; move the file aside, then run the install or import again',
   });
 });
 
@@ -304,83 +305,20 @@ test('#write refuses once the import is activated', async () => {
   );
 });
 
-test('#start in conversion mode runs an operation that sends nothing, as the imported owner', async () => {
-  const ctx = await setupTest();
-
-  await ctx.stageOrThrow([{ role: 'owner', id: 'actor-owner-5c1e', label: 'Owner' }]);
-
-  const host = await ctx.startOrThrow({ mode: 'conversion' });
-  const planted = await ctx.actAsOwner(host, 'orchard.plant', { name: 'quince' });
-
-  expect(planted).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { treeID: expect.any(String) },
-    sources: [{ type: 'orchard.tree', id: expect.any(String) }],
-  });
-});
-
-test('#start in conversion mode answers unreachable for an operation that declares a send, and attempts nothing', async () => {
-  const ctx = await setupTest();
-
-  await ctx.stageOrThrow([]);
-
-  const host = await ctx.startOrThrow({ mode: 'conversion' });
-  const posted = await ctx.actAsOwner(host, 'orchard.post', { text: 'the quince is ripe' });
-
-  expect({ posted, calls: ctx.calls }).toStrictEqual({
-    posted: { kind: 'unreachable', operation: 'orchard.post' },
-    calls: { attempts: 0, probes: 0 },
-  });
-});
-
-test('#start in conversion mode leaves a started send as it was, with no sweep and no probe', async () => {
-  const ctx = await setupTest();
-  const staged = await ctx.stageOrThrow([]);
-
-  await ctx.seed.startedSend(staged, 'send-seeded-1');
-
-  const host = await ctx.startOrThrow({ mode: 'conversion' });
-
-  await host.stop();
-
-  const state = await ctx.readSendState('send-seeded-1');
-
-  expect({ state, calls: ctx.calls }).toStrictEqual({
-    state: 'attempting',
-    calls: { attempts: 0, probes: 0 },
-  });
-});
-
-test('#start after activation sweeps the started send that conversion left alone', async () => {
+test('#start after activation sweeps a started send the import left', async () => {
   const ctx = await setupTest();
   const staged = await ctx.stageOrThrow([]);
 
   await ctx.seed.startedSend(staged, 'send-seeded-1');
   await ctx.activate();
 
-  const host = await ctx.startOrThrow({});
+  const host = await ctx.startOrThrow();
 
   await host.stop();
 
   const state = await ctx.readSendState('send-seeded-1');
 
   expect(state).toBe('unknown');
-});
-
-test('#start refuses conversion mode on an activated store', async () => {
-  const ctx = await setupTest();
-
-  await ctx.stageOrThrow([]);
-  await ctx.activate();
-
-  const started = await ctx.start({ mode: 'conversion' });
-
-  expect(started).toStrictEqual({
-    kind: 'refused',
-    reason: 'not-staged',
-    detail: 'the import is activated; start the installation instead',
-  });
 });
 
 test('#start after activation keeps the projection rows that the import folded on the staged store', async () => {
@@ -393,7 +331,7 @@ test('#start after activation keeps the projection rows that the import folded o
   await ctx.importTree(staged, 'tree-imported-1', 'medlar');
   await ctx.activate();
 
-  const host = await ctx.startOrThrow({});
+  const host = await ctx.startOrThrow();
 
   await ctx.actAsOwner(host, 'orchard.plant', { name: 'quince' });
 

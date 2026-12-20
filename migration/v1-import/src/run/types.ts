@@ -20,19 +20,21 @@ import type { FollowUp } from './collect-follow-ups.ts';
 import type { GivenAccount } from './collect-unaccounted-rows.ts';
 
 // The distribution the import writes for: how it opens its root key file and its store, and how
-// its kernel stages an import. The distribution builds it with createKernelTarget from its own host
-// plan, so the import runs the features that distribution wires.
+// its kernel creates an installation. The distribution builds it with createKernelTarget from its
+// own plan, so the import runs the features that distribution wires.
 export interface ImportTarget {
   readonly openKeyRing: (rootKeyPath: string) => OpenedKeyRing;
   readonly openStore: (path: string) => Promise<OpenedTargetStore>;
 
-  // On an empty store: migrates, binds the key ring and keeps the actors, appends no event, and
-  // leaves the installation staged, so no start runs it until activate commits.
-  readonly stage: (
+  // Creates the installation on an empty store with these actors, runs the import while nothing
+  // fires or sends, then activates it with the summary the import returns, and closes the store. A
+  // throw from the import comes out unchanged and leaves the store staged, so no start runs it.
+  readonly create: (
     store: Store,
     keyRing: KeyRing,
     actors: readonly ImportedActor[],
-  ) => Promise<StageOutcome>;
+    run: (staged: StagedTarget) => Promise<ImportSummary>,
+  ) => Promise<CreateOutcome>;
 
   // Once the import ends, imported or refused, closes what staging opened beside the store, such as
   // a search index, and returns a line for each part still closing.
@@ -78,29 +80,22 @@ export interface GeneratedActor {
   readonly label: string;
 }
 
-type StageOutcome =
-  | { readonly kind: 'staged'; readonly staged: StagedTarget }
+type CreateOutcome =
+  | { readonly kind: 'created'; readonly installationID: string }
   | { readonly kind: 'refused'; readonly detail: string };
 
+// The staged store while the import runs, on a host with no worker and no send.
 export interface StagedTarget {
   readonly generatedActors: readonly GeneratedActor[];
   readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTransaction, log: EventLog) => Promise<T>) => Promise<T>;
 
-  // Runs the work in the conversion window: a host on the staged store with every send held back,
-  // stopped before this returns. Reads and writes work again after it.
+  // Runs the work in the conversion window, where each act runs on the staged host with every send
+  // held back.
   readonly convert: <T>(
     work: (session: ConversionSession) => Promise<T>,
   ) => Promise<
     | { readonly kind: 'converted'; readonly value: T }
-    | { readonly kind: 'refused'; readonly detail: string }
-  >;
-
-  // One commit; every call after it throws.
-  readonly activate: (
-    summary: ImportSummary,
-  ) => Promise<
-    | { readonly kind: 'activated'; readonly installationID: string }
     | { readonly kind: 'refused'; readonly detail: string }
   >;
 }

@@ -46,10 +46,9 @@ export interface RetirementRequest {
 }
 
 export interface SkillsOptions {
-  // Reads the assistant's actor ID, which the installation binds after the feature is built. A
-  // change the assistant asks for lands in the assistant's layer, and every other actor's in the
-  // owner's.
-  readonly readAssistantActorID: () => string;
+  // The assistant's actor ID. A change the assistant asks for lands in the assistant's layer, and
+  // every other actor's in the owner's.
+  readonly assistantActorID: string;
 
   // Fences a skill the gate shows, as the tool surface fences text from outside nixie, with the
   // surface's tag and a fresh fence each call.
@@ -57,15 +56,15 @@ export interface SkillsOptions {
 
   // v1 gave the skills to the conversation's model only; every other thread has none.
   readonly conversationThreadID: string;
-
-  // The context window in tokens of the model the conversation's next request goes to, read on each
-  // catalog call. The catalog gets 2% of it, as in v1.
-  readonly readContextWindow: () => number;
 }
 
 // What the model loop asks the catalog, and the blocks it gives back.
 export interface CatalogQuery {
   readonly threadID: string;
+
+  // The context window in tokens of the model the next request goes to. The catalog gets 2% of it,
+  // as in v1.
+  readonly contextWindow: number;
 
   // the marks of every block the model's next request still carries
   readonly givenMarks: readonly string[];

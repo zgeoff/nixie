@@ -5,7 +5,7 @@ test.each([
   { name: 'nothing', holds: [], expected: null },
   {
     name: 'only a hold on one thread',
-    holds: [{ subject: { type: 'loop.thread', id: 'chat' }, reason: 'kernel.paused', sinceMs: 5 }],
+    holds: [{ subject: { type: 'agent.thread', id: 'chat' }, reason: 'kernel.paused', sinceMs: 5 }],
     expected: null,
   },
   {

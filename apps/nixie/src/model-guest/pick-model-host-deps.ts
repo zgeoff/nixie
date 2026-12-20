@@ -1,4 +1,4 @@
-import type { NixieHostDeps } from '../start/build-nixie-host-plan.ts';
+import type { NixieHostDeps } from '../start/build-nixie.ts';
 import type { ModelFromSettings } from './start-model-from-settings.ts';
 
 // The host deps a started model gives a start: its model binding, and its code runner when a code

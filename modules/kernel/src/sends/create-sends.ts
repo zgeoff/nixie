@@ -269,34 +269,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       ktx.afterCommit(deps.wake);
     },
 
-    // Nothing went out, so trying again needs no check that it happened, and dropping it fails it
-    // with the service's reason.
-    onRefusedAnswered: async (ktx, sendID, answer) => {
-      const row = await readSendRow(ktx, sendID);
-
-      if (row?.state !== 'waiting-answer') {
-        return;
-      }
-
-      await match(answer.choice)
-        .with('retry', async () => {
-          await ktx.append({
-            kind: 'kernel.send-answered',
-            subject: { type: 'kernel.send', id: sendID },
-            clear: { choice: 'retry', hasGiven: false },
-          });
-
-          ktx.afterCommit(deps.wake);
-        })
-        .with('drop', () =>
-          writeSendOutcome(ktx, deps, row, { kind: 'failed', reason: answer.refusal }),
-        )
-        .exhaustive();
-    },
-
     // An unknown send stays unknown when its question closes: its attempt may have happened, so a
-    // withdrawn question about it is asked again. A send held after its last refusal sent nothing,
-    // so it is always called off.
+    // withdrawn question about it is asked again.
     onQuestionClosed: async (ktx, sendID, state, by) => {
       const row = await readSendRow(ktx, sendID);
 
@@ -310,7 +284,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      await (row.held_by === 'refusals' || hasOnlyRefusals(row)
+      await (hasOnlyRefusals(row)
         ? writeSendOutcome(ktx, deps, row, {
             kind: 'abandoned',
             by: pickAbandonedBy(state, by),

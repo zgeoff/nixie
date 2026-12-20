@@ -5,8 +5,7 @@ import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ReceivedItem } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHost } from '@heynixie/kernel';
-import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
+import { createTestIDs, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { buildNixieConversation } from './build-nixie-conversation.ts';
@@ -24,25 +23,14 @@ async function setupTest() {
 
   const inbox = conversation();
 
-  const started = await startHost(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
-      clock: manualClock(1_800_000_000_000),
-      ids: createTestIDs(),
-      features: [inbox.feature],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [
-        { role: 'owner', label: 'Owner' },
-        { role: 'assistant', label: 'Assistant' },
-      ],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
-    },
-    { mode: 'install' },
-  );
+  const started = await startInstalledHost(opened.store, {
+    isNew: true,
+    keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
+    clock: manualClock(1_800_000_000_000),
+    ids: createTestIDs(),
+    roles: { owner: 'Owner', assistant: 'Assistant' },
+    features: [inbox.feature],
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

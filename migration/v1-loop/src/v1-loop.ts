@@ -1,4 +1,4 @@
-import { LOOP_THREAD_TYPE } from '@heynixie/agent/import';
+import { AGENT_THREAD_TYPE } from '@heynixie/agent/import';
 import { CONVERSATION_THREAD_ID, POSTED_KIND, RECEIVED_KIND } from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
@@ -53,8 +53,8 @@ async function runLoopImport(target: StagedStore) {
 
   return {
     counts: {
-      'loop.summaries': plan.summary === null ? 0 : 1,
-      'loop.cursors': records.filter((record) => record.clear?.['messageID'] !== undefined).length,
+      'agent.summaries': plan.summary === null ? 0 : 1,
+      'agent.cursors': records.filter((record) => record.clear?.['messageID'] !== undefined).length,
     },
     excluded: [],
 
@@ -263,7 +263,7 @@ async function readFoundEvents(tx: ReadTransaction, log: EventLog): Promise<Foun
 
   for await (const envelope of readAllEvents(tx, log)) {
     if (
-      envelope.subject.type !== LOOP_THREAD_TYPE ||
+      envelope.subject.type !== AGENT_THREAD_TYPE ||
       envelope.subject.id !== CONVERSATION_THREAD_ID
     ) {
       continue;

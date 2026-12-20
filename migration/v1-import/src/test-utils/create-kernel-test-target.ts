@@ -1,49 +1,65 @@
 import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
-import { allowAll } from '@heynixie/kernel';
-import type { AnyFeature, HostPlan, Policy } from '@heynixie/kernel';
+import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
+import type {
+  Actor,
+  AnyFeature,
+  HostPlan,
+  InstallationRefused,
+  Policy,
+  Service,
+} from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { createKernelTarget } from '../run/create-kernel-target.ts';
 import type { ImportTarget } from '../run/types.ts';
 import { openTargetStore } from './open-target-store.ts';
 
-export interface KernelTestTarget {
+type Started<Features extends readonly AnyFeature[]> = Awaited<
+  ReturnType<typeof startHost<Features, readonly Service[]>>
+>;
+
+export interface KernelTestTarget<Features extends readonly AnyFeature[]> {
   readonly target: ImportTarget;
 
-  // The host plan the import staged with, over another store, as nixie start builds it.
-  readonly buildHostPlan: (store: Store, keyRing: KeyRing) => HostPlan<readonly AnyFeature[]>;
+  // Opens the imported installation over another store and starts it with fresh features, as nixie
+  // start does. The host closes the store when it stops, and this closes it when the installation
+  // refuses.
+  readonly startImported: (
+    store: Store,
+    keyRing: KeyRing,
+  ) => Promise<Started<Features> | InstallationRefused>;
 }
 
-export interface KernelTestTargetOptions {
-  readonly features?: readonly AnyFeature[];
+// The roles the import brings, owner and assistant, and a host role it does not.
+const ROLES = { owner: 'Owner', assistant: 'Assistant', host: 'Host' };
+
+type TestActors = Readonly<Record<keyof typeof ROLES, Actor>>;
+
+export interface KernelTestTargetOptions<Features extends readonly AnyFeature[]> {
+  // The features, or how to build them for the installation's actors, as a distribution does.
+  readonly features?: Features | ((actors: TestActors) => Features);
+  readonly services?: readonly Service[];
   readonly policy?: Policy;
 }
 
-// The import target on the real kernel, with the owner and assistant roles the import brings and a
-// host role it does not, a manual clock and no
-// outside sends: the stand-in for the distribution's target in the import's own tests.
-export function createKernelTestTarget(options: KernelTestTargetOptions = {}): KernelTestTarget {
+// The import target on the real kernel, with a manual clock and no outside sends: the stand-in for
+// the distribution's target in the import's own tests.
+export function createKernelTestTarget<const Features extends readonly AnyFeature[] = readonly []>(
+  options: KernelTestTargetOptions<Features> = {},
+): KernelTestTarget<Features> {
   const clock = manualClock(1_900_000_000_000);
   const ids = createTestIDs();
+  const given = options.features ?? [];
 
-  const buildHostPlan = (store: Store, keyRing: KeyRing): HostPlan<readonly AnyFeature[]> => ({
-    store,
-    keyRing,
-    clock,
-    ids,
-    features: options.features ?? [],
+  const plan = (actors: TestActors): HostPlan<Features | readonly []> => ({
+    features: typeof given === 'function' ? given(actors) : given,
+    services: options.services ?? [],
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
-    actors: [
-      { role: 'owner', label: 'Owner' },
-      { role: 'assistant', label: 'Assistant' },
-      { role: 'host', label: 'Host' },
-    ],
+    scrubText: (text) => text,
     outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-    coreSubjects: [],
-    bind: () => {},
   });
 
   const target = createKernelTarget({
@@ -52,9 +68,25 @@ export function createKernelTestTarget(options: KernelTestTargetOptions = {}): K
       keyRing: openLocalKeyRing(new Uint8Array(readFileSync(path))),
     }),
     openStore: openTargetStore,
-    buildHostPlan,
+    clock,
+    ids,
+    roles: ROLES,
+    build: plan,
     close: () => Promise.resolve([]),
   });
 
-  return { target, buildHostPlan };
+  return {
+    target,
+    startImported: async (store, keyRing) => {
+      const installation = await openInstallation(store, { keyRing, clock, ids, roles: ROLES });
+
+      if (installation.kind === 'refused') {
+        await store.close();
+
+        return installation;
+      }
+
+      return startHost(installation, plan(installation.actors));
+    },
+  };
 }

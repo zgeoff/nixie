@@ -100,7 +100,10 @@ export async function judgeAction(
   try {
     impact =
       installed.kernelImpact === null
-        ? await installed.operation.impact(request.value, ftx)
+        ? await installed.operation.impact(request.value, {
+            ...ftx,
+            action: { actor: request.actor, cause: request.cause },
+          })
         : await installed.kernelImpact(
             buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: atMs }),
             request.value,

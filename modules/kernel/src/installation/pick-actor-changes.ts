@@ -12,8 +12,7 @@ export interface ActorFacts {
 }
 
 // Keeps every stored ID. A new ID is minted only for a role the installation has never stored, so a
-// lost row refuses instead of coming back as someone new; only an imported actor with the recorded
-// ID restores it.
+// lost row refuses instead of coming back as someone new.
 export function pickActorChanges(facts: ActorFacts): ActorChanges | InstallationRefusal {
   const issue =
     findDeclaredIssue(facts.declared) ?? findImportedIssue(facts) ?? findStoredIssue(facts);
@@ -34,7 +33,7 @@ export function pickActorChanges(facts: ActorFacts): ActorChanges | Installation
 
   if (lost !== undefined) {
     return refuseActors(
-      `the actor for the role ${lost.role} is gone from the store; restore it from a backup, or start with its ID as an imported actor`,
+      `the actor for the role ${lost.role} is gone from the store; restore the store from a backup`,
     );
   }
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { changeInputSchema, rules } from '@heynixie/rules';
+import { changeInputSchema, createRules } from '@heynixie/rules';
 import { z } from 'zod';
 import { applyV1RuleConversion } from './apply-v1-rule-conversion.ts';
 import type { RuleConversionSession } from './apply-v1-rule-conversion.ts';
@@ -27,10 +27,11 @@ async function setupTest() {
   });
 
   const mail = kit.feature({ operations: { 'mail.send': send, 'mail.read': send } });
-  const ruling = rules();
+  const ruling = createRules();
+  const features = [ruling.feature, mail];
 
   const testHost = await startTestHost({
-    features: [ruling.feature, mail],
+    features,
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'assistant', label: 'the assistant' },
@@ -38,17 +39,18 @@ async function setupTest() {
     policy: ruling.policy({
       you: 'owner',
       readZone: () => 'UTC',
+      readShortID: () => Promise.resolve(null),
+      isBrought: () => false,
       isFreshTap: () => false,
       widensAccess: 'ask',
       widenByRule: [],
       presence: 'none',
       latestWordWins: true,
       questionLimitMs: 60_000,
+      operations: () => listOperations(features),
     }),
     startMs: Date.UTC(2026, 11, 10),
   });
-
-  ruling.bind(testHost.host, [ruling.feature, mail]);
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
     'rules.change',

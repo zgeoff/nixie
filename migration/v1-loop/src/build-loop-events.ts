@@ -1,4 +1,4 @@
-import { LOOP_KINDS, LOOP_THREAD_TYPE } from '@heynixie/agent/import';
+import { AGENT_THREAD_TYPE, LOOP_KINDS } from '@heynixie/agent/import';
 import type {
   ClearedClear,
   CompactedClear,
@@ -42,7 +42,7 @@ export function buildLoopEvents(plan: LoopPlan, options: LoopEventOptions): Impo
       atMs,
       actorID: options.systemID,
       kind,
-      subject: { type: LOOP_THREAD_TYPE, id: options.threadID },
+      subject: { type: AGENT_THREAD_TYPE, id: options.threadID },
       clear: parts.clear,
       references: parts.references ?? [],
       content: { kind: 'present', payload: parts.payload },

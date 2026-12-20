@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, done, refuse, startHost } from '@heynixie/kernel';
+import { defineFeature, done, refuse } from '@heynixie/kernel';
 import type { Clock, Host, IDSource, OperationsOf } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { FetchWithSecret, PutSecret } from '@heynixie/secrets';
 import type { Store } from '@heynixie/storage';
@@ -62,7 +63,7 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // The kernel, the secrets service and one mail feature over a renewing sign-in, started on a
 // SQLite file as a distribution starts them. Time stands still at the plan's time.
 export async function startSecretsHost(plan: SecretsHostPlan): Promise<StartedSecretsHost> {
-  const mode = existsSync(plan.dataPath) ? 'start' : 'install';
+  const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: (error) => {
@@ -76,24 +77,16 @@ export async function startSecretsHost(plan: SecretsHostPlan): Promise<StartedSe
   const web = withSecrets(plan.network, service.unsealing);
   const mail = buildMailFeature(plan, web.fetch);
 
-  const started = await startHost(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: plan.ids,
-      features: [mail.feature],
-      services: [service],
-      scrubText: service.scrubText,
-      policy: () => allowAll(),
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
-    },
-    { mode },
-  );
+  const started = await startInstalledHost(opened.store, {
+    isNew,
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: plan.ids,
+    roles: { owner: 'Owner' },
+    features: [mail.feature],
+    services: [service],
+    scrubText: service.scrubText,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

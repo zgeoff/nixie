@@ -115,9 +115,9 @@ async function setupTest(answers: readonly ScriptedAnswer[]) {
     exits,
     kills,
     post: (text: string) => you.act('conversation.post', { text }),
-    interrupt: () => you.act('loop.interrupt', { threadID: 'conversation' }),
+    interrupt: () => you.act('agent.interrupt', { threadID: 'conversation' }),
     readRequestEnds: async () => {
-      const read = await you.act('loop.transcript', { threadID: 'conversation' });
+      const read = await you.act('agent.transcript', { threadID: 'conversation' });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 

@@ -189,7 +189,7 @@ test.each([
       kind: 'refused',
       reason: 'actors',
       detail:
-        'the actor for the role owner is gone from the store; restore it from a backup, or start with its ID as an imported actor',
+        'the actor for the role owner is gone from the store; restore the store from a backup',
     },
   },
   {
@@ -204,7 +204,7 @@ test.each([
       kind: 'refused',
       reason: 'actors',
       detail:
-        'the actor for the role owner is gone from the store; restore it from a backup, or start with its ID as an imported actor',
+        'the actor for the role owner is gone from the store; restore the store from a backup',
     },
   },
   {
@@ -357,7 +357,7 @@ test.each([
       kind: 'refused',
       reason: 'actors',
       detail:
-        'the actor for the role assistant is gone from the store; restore it from a backup, or start with its ID as an imported actor',
+        'the actor for the role assistant is gone from the store; restore the store from a backup',
     },
   },
   {

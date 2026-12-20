@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { allowAll, startHost } from '@heynixie/kernel';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Encoder, SearchFailure, SearchResult } from '@heynixie/search';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -27,7 +27,7 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // The kernel, a notebook that opts in to search, and the distribution's search, started on a SQLite
 // file as a distribution starts it, with its workers running.
 export async function startSearchHost(plan: SearchHostPlan) {
-  const mode = existsSync(plan.dataPath) ? 'start' : 'install';
+  const isNew = !existsSync(plan.dataPath);
   const reported: SearchFailure[] = [];
 
   const opened = await openSqliteStore(plan.dataPath, {
@@ -49,25 +49,18 @@ export async function startSearchHost(plan: SearchHostPlan) {
   const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
   const clock = buildQuickClock(stopTimeoutMs);
 
-  const started = await startHost(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock,
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [buildSearchNotebook('notes', search.for('notes'))],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    isNew,
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock,
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode, stopTimeoutMs },
-  );
+    roles: { owner: 'Owner' },
+    features: [buildSearchNotebook('notes', search.for('notes'))],
+    stopTimeoutMs,
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

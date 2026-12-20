@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { buildSubjectsService } from '../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { Policy, PolicyInput } from '../types.ts';
 
@@ -78,7 +79,7 @@ async function setupTest(policy: Policy = allowAll) {
   const testHost = await startTestHost({
     features: [garden],
     policy,
-    coreSubjects: [{ namespace: 'agent', subjects: ['thread'] }],
+    services: [buildSubjectsService('agent', ['thread'])],
   });
 
   return {

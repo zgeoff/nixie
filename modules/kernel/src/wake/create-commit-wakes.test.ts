@@ -194,7 +194,7 @@ test.each([
 
 test.each([
   { wakesOn: { kinds: ['garden.watered'] }, by: 'another kind' },
-  { wakesOn: { subjectTypes: ['garden.hose'] }, by: 'another subject type' },
+  { wakesOn: { subjectTypes: ['garden.graft'] }, by: 'another subject type' },
 ])('it leaves a worker that wakes on $by asleep after a commit', async (row) => {
   const ctx = setupTest();
 

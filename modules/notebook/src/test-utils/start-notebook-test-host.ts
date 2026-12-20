@@ -42,7 +42,7 @@ const ASSISTANT: Actor = { id: 'assistant-actor', label: 'Assistant' };
 // a policy that allows every call but one a test holds for the owner, so each test sees only what
 // the notebook itself decides.
 export async function startNotebookTestHost(options: NotebookTestHostOptions) {
-  let feature = notebook({ assistantActorID: () => ASSISTANT.id });
+  let feature = notebook({ assistantActorID: ASSISTANT.id });
   let heldOperation: string | null = null;
   const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
 
@@ -169,7 +169,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions) {
     rebuild: async () => {
       await seedStaleProjections(store);
 
-      feature = notebook({ assistantActorID: () => ASSISTANT.id });
+      feature = notebook({ assistantActorID: ASSISTANT.id });
 
       testHost = await testHost.restart([feature]);
     },

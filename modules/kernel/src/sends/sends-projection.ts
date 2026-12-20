@@ -17,11 +17,7 @@ export const sendClearSchemas = {
     uses: z.array(subject).exactOptional(),
   }),
   'kernel.send-restored': z.object({ takenAtMs: timeMs }),
-  'kernel.send-held': z.object({
-    attempt: z.int(),
-    isRefusal: z.boolean(),
-    isLastRefusal: z.literal(true).exactOptional(),
-  }),
+  'kernel.send-held': z.object({ attempt: z.int(), isRefusal: z.boolean() }),
   'kernel.send-answered': z.object({
     choice: z.enum(['approve', 'retry']),
     hasGiven: z.boolean(),
@@ -109,12 +105,10 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     .with('kernel.send-restored', async (kind) => {
       const restored = sendClearSchemas[kind].parse(clear);
 
-      // The send may have gone since the copy was taken, so it counts as tried once from then on, and
-      // a hold after its last refusal no longer shows that nothing went out.
+      // The send may have gone since the copy was taken, so it counts as tried once from then on.
       await db
         .updateTable('kernel_sends')
         .set((eb) => ({
-          held_by: eb.fn('nullif', ['held_by', eb.val('refusals')]),
           attempts: eb('attempts', '+', 1),
           last_attempt_at_ms: restored.takenAtMs,
           key_first_attempt_at_ms: eb.fn.coalesce(
@@ -127,11 +121,7 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
     })
     .with('kernel.send-held', async (kind) => {
       const held = sendClearSchemas[kind].parse(clear);
-      const isLastRefusal = held.isLastRefusal === true;
-      const refusedCount = held.isRefusal ? 1 : 0;
-
-      // A hold after the last refusal counts the refusal, and never as an ask.
-      const askedCount = held.isRefusal && !isLastRefusal ? 1 : 0;
+      const count = held.isRefusal ? 1 : 0;
 
       // Only the rules' question covers the attempt, so the attempt's own leaves its time alone.
       await db
@@ -139,10 +129,10 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
         .set((eb) => ({
           state: 'waiting-answer',
           next_attempt_at_ms: null,
-          held_by: pickHeldBy(held.isRefusal, isLastRefusal),
+          held_by: held.isRefusal ? 'attempt' : 'ruling',
           ...(held.isRefusal ? {} : { asked_at_ms: event.atMs }),
-          refused_count: eb('refused_count', '+', refusedCount),
-          asked_count: eb('asked_count', '+', askedCount),
+          refused_count: eb('refused_count', '+', count),
+          asked_count: eb('asked_count', '+', count),
         }))
         .where('send_id', '=', sendID)
         .execute();
@@ -226,12 +216,4 @@ async function writeSendEvent(db: Transaction<KernelTables>, event: ProjectedEve
       }),
     )
     .otherwise(async () => {});
-}
-
-function pickHeldBy(isRefusal: boolean, isLastRefusal: boolean): SendRow['held_by'] {
-  if (isLastRefusal) {
-    return 'refusals';
-  }
-
-  return isRefusal ? 'attempt' : 'ruling';
 }

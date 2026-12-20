@@ -4,15 +4,15 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startHost } from '../host/start-host.ts';
+import { createInstallation } from '../installation/create-installation.ts';
+import { openInstallation } from '../installation/open-installation.ts';
 import type {
   ActionResult,
   AnyFeature,
-  HostPlan,
   Impact,
   InvalidInput,
   Scope,
@@ -25,6 +25,7 @@ import { buildTestService } from './build-test-service.ts';
 import type { TestUse } from './build-test-service.ts';
 import { createTestIDs } from './create-test-ids.ts';
 import { manualClock } from './manual-clock.ts';
+import { buildTestPlan, startInstalledHost } from './start-installed-host.ts';
 import { startTestHost } from './start-test-host.ts';
 import { waitForQuiet } from './wait-for-quiet.ts';
 
@@ -142,9 +143,15 @@ function setupTest() {
     const store = await createTestStore(listOwnerSchemas(features));
 
     const migrations = { count: 0 };
+    const opening = { keyRing, clock, ids: createTestIDs(), roles: { owner: 'Owner' } };
 
-    const plan: HostPlan<readonly AnyFeature[]> = {
-      store: {
+    await createInstallation(
+      { ...store, close: () => Promise.resolve() },
+      { ...opening, build: () => buildTestPlan({ features: [] }), imports: [] },
+    );
+
+    const installation = await openInstallation(
+      {
         ...store,
         runMigrations: (owners, nowMs) => {
           migrations.count += 1;
@@ -152,23 +159,15 @@ function setupTest() {
           return store.runMigrations(owners, nowMs);
         },
       },
-      keyRing,
-      clock,
-      ids: createTestIDs(),
-      features,
-      services,
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
-    };
+      opening,
+    );
 
-    const result = await startHost(plan, {
-      mode: 'install',
-      importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
-    });
+    invariant(installation.kind === 'opened', 'the test installation opens');
+
+    // Only what the start itself migrates counts.
+    migrations.count = 0;
+
+    const result = await startHost(installation, buildTestPlan({ features, services }));
 
     return { result, migrations: migrations.count };
   };
@@ -181,29 +180,21 @@ function setupTest() {
 
     onTestFinished(() => store.close());
 
-    const starting = startHost(
-      {
-        store,
-        keyRing,
-        clock,
-        ids: createTestIDs(),
-        features: [],
-        services,
-        policy: allowAll,
-        policyTimeoutMs: 5000,
-        actors: [{ role: 'owner', label: 'Owner' }],
-        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-        coreSubjects: [],
-        bind: () => {},
-      },
-      {
-        mode: 'install',
-        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
-        onWorkerFailure: (failure) => {
-          failures.push(failure);
-        },
-      },
+    const opening = { keyRing, clock, ids: createTestIDs(), roles: { owner: 'Owner' } };
+
+    await createInstallation(
+      { ...store, close: () => Promise.resolve() },
+      { ...opening, build: () => buildTestPlan({ features: [], services }), imports: [] },
     );
+
+    const starting = startInstalledHost(store, {
+      ...opening,
+      features: [],
+      services,
+      onWorkerFailure: (failure) => {
+        failures.push(failure);
+      },
+    });
 
     return { starting, failures };
   };
@@ -615,6 +606,7 @@ test('it finds an installed operation for a service as a model has it', async ()
     output: expect.any(Object),
     refusal: null,
     effects: expect.any(Array),
+    content: null,
     keepsResult: true,
   });
 });

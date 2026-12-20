@@ -396,7 +396,7 @@ interface OperationFields<
     | { readonly kind: 'refused'; readonly refusal: Refusal }
     | undefined
   >;
-  readonly impact: (input: Input, tx: ReadTx<S>) => Awaitable<Impact>;
+  readonly impact: (input: Input, tx: CheckTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;
   readonly expiresAtMs?: (input: Input, tx: ReadTx<S>) => Awaitable<number | null>;

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import { defineFeature, done, listOwnerSchemas, startHost } from '@heynixie/kernel';
+import { defineFeature, done, listOwnerSchemas } from '@heynixie/kernel';
 import type {
   ActionResult,
   Clock,
@@ -11,6 +11,7 @@ import type {
   RetryRule,
   Ruling,
 } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -79,7 +80,7 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // its workers running. The owner holds every operation. A held post is asked about; everything else
 // is allowed. Time stands still at the plan's time, so a test sets the time of each start.
 export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost> {
-  const mode = existsSync(plan.dataPath) ? 'start' : 'install';
+  const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: (error) => {
@@ -91,31 +92,25 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
 
   const feature = buildPostFeature(plan);
 
-  const started = await startHost(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [feature],
-      policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: {
-        get: () => (_tx, notice) => {
-          plan.onNotice(notice);
-
-          return Promise.resolve({ kind: 'delivered' });
-        },
-      },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    isNew,
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode },
-  );
+    roles: { owner: 'Owner' },
+    features: [feature],
+    policy: (_tx, input) => Promise.resolve(pickRuling(input, plan)),
+    outbox: {
+      get: () => (_tx, notice) => {
+        plan.onNotice(notice);
+
+        return Promise.resolve({ kind: 'delivered' });
+      },
+    },
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

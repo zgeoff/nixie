@@ -1,16 +1,26 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { KEY_TABLES } from '@heynixie/events';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { buildOwner } from '@heynixie/storage';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import type { OwnerSchema } from '@heynixie/storage';
+import { COPY_FILES, openSqliteStore, restoreStoreCopy } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixieHost } from './install-nixie-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
-import { startNixieHost } from './start-nixie-host.ts';
+import { startNixieHost, startNixieHostAt } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 
 async function setupTest() {
@@ -130,6 +140,45 @@ async function setupTest() {
         { label: 'the record of the scrub the reader blocks' },
       ),
 
+    // Starts while the upgrade copy's folder refuses changes, so its keys can't come out, lists the
+    // rules through the running host, and stops it. The folder opens again after.
+    startWithLockedCopy: async () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'no upgrade copy sits beside the store');
+
+      const copy = join(folder, name);
+
+      chmodSync(copy, 0o500);
+
+      // The temp folder's removal may run first, and it removes nothing under a locked folder.
+      onTestFinished(() => {
+        if (existsSync(copy)) {
+          chmodSync(copy, 0o700);
+        }
+      });
+
+      const failures: { readonly worker: string; readonly reason: string }[] = [];
+
+      const started = await startNixieHost(config, {
+        ...deps,
+        onWorkerFailure: (failure) => {
+          failures.push(failure);
+        },
+      });
+
+      invariant(started.kind === 'started', 'the host did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      const listed = await started.nixie.you.act('rules.list', {});
+
+      await started.nixie.stop();
+
+      chmodSync(copy, 0o700);
+
+      return { listed: listed.kind, failures };
+    },
+
     // Writes a rule as you on a host that then stops, and returns the rule's ID.
     writeRuleAndStop: async (name: string) => {
       const nixie = await startRunning();
@@ -191,6 +240,79 @@ async function setupTest() {
     },
 
     startInterrupted: () => startNixieHost({ ...config, dataPath: interruptedPath }, deps),
+
+    // Starts a release with one more migration in a child that kills itself inside it.
+    upgradeThenCrash: async () => {
+      const child = spawnChild(['upgrade-then-die', config.dataPath, config.rootKeyPath]);
+
+      const output = await new Response(child.stdout).text();
+
+      await child.exited;
+
+      return { signal: child.signalCode, output };
+    },
+
+    // The copy beside the store that an upgrade took, and the files in it.
+    readUpgradeCopy: () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'no upgrade copy sits beside the store');
+
+      return { name, files: readdirSync(join(folder, name)).toSorted() };
+    },
+
+    // Starts the release with one more migration, the one the child dies inside, and lets it run.
+    startUpgraded: async () => {
+      const added: OwnerSchema = {
+        name: 'shed',
+        migrations: [
+          {
+            name: 'create-rows',
+            up: (db) => db.schema.createTable('shed_rows').addColumn('id', 'text').execute(),
+          },
+        ],
+      };
+
+      const started = await startNixieHostAt(config, deps, {
+        wrap: (inner) => ({
+          ...inner,
+          readMigrations: (owners) => inner.readMigrations([...owners, added]),
+          runMigrations: (owners, atMs) => inner.runMigrations([...owners, added], atMs),
+        }),
+      });
+
+      if (started.kind === 'started') {
+        onTestFinished(() => started.nixie.stop());
+      }
+
+      return started;
+    },
+
+    // Restores the upgrade copy with its own keys, starts it, and reads the rules it holds.
+    restoreUpgradeCopy: async (name: string) => {
+      const storePath = join(folder, 'restored.db');
+
+      const restored = await restoreStoreCopy({
+        dataPath: join(folder, name, COPY_FILES.data),
+        apartPath: join(folder, name, COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath,
+        lineID: crypto.randomUUID(),
+      });
+
+      invariant(restored.kind === 'joined', `the copy did not restore: ${restored.kind}`);
+
+      const started = await startNixieHost({ ...config, dataPath: storePath }, deps);
+
+      invariant(started.kind === 'started', 'the restored copy did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      const listed = await started.nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rule list ended ${listed.kind}`);
+
+      return listed.value.map((rule) => rule.body?.name);
+    },
 
     // Starts nixie in a child and resolves with its first line once it holds the store.
     holdStoreInChild: async () => {
@@ -366,6 +488,66 @@ test('it clears the forgotten bytes on its own once the blocking reader ends, wh
   );
 
   expect(cleared).toBe(true);
+});
+
+test('it keeps the copy whole, with its keys, when an upgrade is killed inside a migration', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRuleAndStop('moss-gate-2291');
+
+  const crashed = await ctx.upgradeThenCrash();
+
+  const copy = ctx.readUpgradeCopy();
+
+  const names = await ctx.restoreUpgradeCopy(copy.name);
+  const next = await ctx.startUpgraded();
+
+  const after = ctx.readUpgradeCopy();
+
+  expect({ crashed, files: copy.files, names, next: next.kind, after }).toStrictEqual({
+    crashed: { signal: 'SIGKILL', output: 'migrating\n' },
+    files: ['keys.db', 'nixie.db'],
+    names: expect.arrayContaining(['moss-gate-2291']),
+    next: 'started',
+    after: { name: copy.name, files: ['nixie.db'] },
+  });
+});
+
+test('it takes the keys out of a killed upgrade copy at the next good start, which upgrades nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upgradeThenCrash();
+
+  const next = await ctx.start();
+
+  expect({ next: next.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    next: 'started',
+    copy: ['nixie.db'],
+  });
+});
+
+test('it reports a start that cannot take the keys out of the copy, runs on, and the next good start takes them out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.upgradeThenCrash();
+
+  const locked = await ctx.startWithLockedCopy();
+
+  const kept = ctx.readUpgradeCopy().files;
+
+  const next = await ctx.start();
+
+  expect({ locked, kept, next: next.kind, copy: ctx.readUpgradeCopy().files }).toStrictEqual({
+    locked: {
+      listed: 'done',
+      failures: [
+        { worker: 'kernel.upgrade', reason: expect.stringContaining('the upgrade did not end') },
+      ],
+    },
+    kept: ['keys.db', 'nixie.db'],
+    next: 'started',
+    copy: ['nixie.db'],
+  });
 });
 
 test('it refuses to start a store whose install was killed while it wrote the starter rules', async () => {

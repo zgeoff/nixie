@@ -23,7 +23,7 @@ import { readHitItems } from './read-hit-items.ts';
 import { readRecalledItem } from './read-recalled-item.ts';
 import { readVisibleItems } from './read-visible-items.ts';
 
-const contextOutput = z.object({
+export const contextOutput = z.object({
   pinned: z.array(recalledItemOutput),
   triggered: z.array(recalledItemOutput),
   searchMode: searchModeOutput,

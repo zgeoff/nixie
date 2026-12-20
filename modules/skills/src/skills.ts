@@ -47,7 +47,7 @@ const CHANGE_IMPACT = {
 // the assistant's waits for the owner. The gate and the catalog read the committed state.
 export function skills(options: SkillsOptions) {
   const versions = createSkillVersions();
-  const held = createHeldSkills(options.readAssistantActorID);
+  const held = createHeldSkills(options.assistantActorID);
 
   const kit = defineFeature<SkillsTables>()({
     name: 'skills',
@@ -55,21 +55,21 @@ export function skills(options: SkillsOptions) {
     migrations: [...versions.migrations],
   });
 
-  const readLayer = (actorID: string): SkillLayer =>
-    actorID === options.readAssistantActorID() ? 'assistant' : 'owner';
+  const pickLayer = (actorID: string): SkillLayer =>
+    actorID === options.assistantActorID ? 'assistant' : 'owner';
 
-  // A newer proposal for a skill closes the older one's card. A skill that isn't written yet has only
-  // its name.
-  const toChangeImpact = (name: string): Impact => ({
-    ...CHANGE_IMPACT,
-    uses: [
-      {
-        type: SKILL_SUBJECT_TYPE,
-        id: held.list().find((skill) => skill.name === name)?.item.id ?? name,
-      },
-    ],
-    replacesOlder: true,
-  });
+  // A newer proposal for a skill closes the older one's card. The skill is the one in the asking
+  // actor's layer, which the change lands in. A skill that isn't written yet has only its name.
+  const toChangeImpact = (name: string, actorID: string): Impact => {
+    const layer = pickLayer(actorID);
+    const skill = held.list().find((listed) => listed.name === name && listed.layer === layer);
+
+    return {
+      ...CHANGE_IMPACT,
+      uses: [{ type: SKILL_SUBJECT_TYPE, id: skill?.item.id ?? name }],
+      replacesOlder: true,
+    };
+  };
 
   const operations = {
     'skills.read': kit.operation({
@@ -88,7 +88,7 @@ export function skills(options: SkillsOptions) {
         fields: input.path === undefined ? [] : [{ label: 'File', value: input.path }],
       }),
       apply: async (tx, input) => {
-        const view = pickSkillView(held.list(), readLayer(tx.action.actor.id));
+        const view = pickSkillView(held.list(), pickLayer(tx.action.actor.id));
 
         const output = await readSkill(tx, versions, view, input);
 
@@ -111,7 +111,7 @@ export function skills(options: SkillsOptions) {
       describe: () => ({ sentence: 'List the skills', fields: [] }),
       apply: (tx) =>
         done({
-          skills: pickSkillView(held.list(), readLayer(tx.action.actor.id)).map((skill) => ({
+          skills: pickSkillView(held.list(), pickLayer(tx.action.actor.id)).map((skill) => ({
             name: skill.name,
             layer: skill.layer,
             description: skill.description,
@@ -129,13 +129,13 @@ export function skills(options: SkillsOptions) {
         'Creates or replaces a skill with all its files and returns applied with its version. Use it to save steps that work for a recurring job. To replace a skill, read it with skills_read and give its version; if the skill changed since, nothing is written and stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, you can list up to 64 exact tool names under covered-tools. If you haven’t read the skill yet, your first valid call to one of those tools may show you the skill instead of running the tool. Read it before deciding whether to retry. For a skill that lists tools, limit the body to 24,000 characters. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
       input: writeInputSchema,
       output: writeOutputSchema,
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
       describe: (input) => ({
         sentence: `Write the skill ${input.name}`,
         fields: input.files.map((entry) => ({ label: entry.path, value: entry.text })),
       }),
       apply: async (tx, input) => {
-        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+        const deps = { versions, skills: held.list(), layer: pickLayer(tx.action.actor.id) };
 
         const output = await writeSkill(tx, deps, {
           name: input.name,
@@ -158,13 +158,13 @@ export function skills(options: SkillsOptions) {
         (input.body === undefined) === (input.append === undefined)
           ? invalid([], 'give body or append, one of them')
           : undefined,
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
       describe: (input) => ({
         sentence: `Edit ${input.path ?? 'the instructions'} of the skill ${input.name}`,
         fields: [{ label: 'Text', value: input.body ?? input.append ?? '' }],
       }),
       apply: async (tx, input) => {
-        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+        const deps = { versions, skills: held.list(), layer: pickLayer(tx.action.actor.id) };
 
         const skill = pickSkillView(deps.skills, deps.layer).find(
           (entry) => entry.name === input.name,
@@ -203,7 +203,7 @@ export function skills(options: SkillsOptions) {
         'Retires a skill you wrote or restores one you retired, and returns its name and whether it is retired. Use it to take an obsolete procedure off your skill list without losing its files. You cannot retire a skill from the definitions folder.',
       input: retireInputSchema,
       output: retireOutputSchema,
-      impact: (input) => toChangeImpact(input.name),
+      impact: (input, tx) => toChangeImpact(input.name, tx.action.actor.id),
       describe: (input) => ({
         sentence:
           input.retired === false
@@ -212,7 +212,7 @@ export function skills(options: SkillsOptions) {
         fields: [],
       }),
       apply: async (tx, input) => {
-        const deps = { versions, skills: held.list(), layer: readLayer(tx.action.actor.id) };
+        const deps = { versions, skills: held.list(), layer: pickLayer(tx.action.actor.id) };
 
         const output = await writeSkillRetirement(tx, deps, {
           name: input.name,
@@ -259,7 +259,6 @@ export function skills(options: SkillsOptions) {
     }),
     catalog: skillsContext({
       conversationThreadID: options.conversationThreadID,
-      readContextWindow: options.readContextWindow,
       list: listAssistantSkills,
     }),
   };

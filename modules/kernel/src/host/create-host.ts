@@ -7,7 +7,7 @@ import type {
   AnyFeature,
   Clock,
   Host,
-  HostPlan,
+  KernelPlan,
   OperationMap,
   RunningService,
   UntypedCapability,
@@ -37,7 +37,7 @@ export interface NamedService {
 }
 
 export interface HostParts {
-  readonly plan: HostPlan<readonly AnyFeature[]>;
+  readonly plan: KernelPlan<readonly AnyFeature[]>;
   readonly opened: OpenedKernel;
   readonly releases: readonly (() => void)[];
 
@@ -86,7 +86,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   const actorIDs = new Set([...parts.actors.values()].map((actor) => actor.id));
 
-  const causeTypes = collectCauseTypes(plan);
+  const causeTypes = collectCauseTypes(plan.features);
 
   const kitDeps: KitBindingDeps = {
     env: parts.opened.env,

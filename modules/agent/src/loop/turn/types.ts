@@ -1,5 +1,11 @@
 import type { JsonObject, WorkerContext } from '@heynixie/kernel';
-import type { ContextSource, Thread, ToolSurface, ToolSurfaceFor } from '../../types.ts';
+import type {
+  ContextQuery,
+  ContextSource,
+  Thread,
+  ToolSurface,
+  ToolSurfaceFor,
+} from '../../types.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopModel, LoopScope, LoopSettings, ModelFor, WriteUpdate } from '../types.ts';
 
@@ -15,6 +21,9 @@ export interface LoopRuntime {
   readonly tools: ToolSurfaceFor;
   readonly system: string;
   readonly context: readonly ContextSource[];
+
+  // How a context source acts for the thread, through a capability of its own.
+  readonly readContextAct: (thread: Thread) => ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
   readonly timeZone: string;

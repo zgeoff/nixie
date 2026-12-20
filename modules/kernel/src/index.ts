@@ -1,10 +1,24 @@
 export { buildShortID, SHORT_ID_BYTES } from './host/build-short-id.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
 export { startHost } from './host/start-host.ts';
-export { activateImport } from './installation/activate-import.ts';
+
+export {
+  createInstallation,
+  type CreatedInstallation,
+  type Import,
+  type ImportInto,
+} from './installation/create-installation.ts';
+
+export {
+  openInstallation,
+  type InstallationRefused,
+  type OpenedInstallation,
+  type Opening,
+} from './installation/open-installation.ts';
+
 export { readInstallation, type ImportSummary } from './installation/read-installation.ts';
-export { stageImport } from './installation/stage-import.ts';
 export { allowAll } from './authoring/allow-all.ts';
+export { listOperations } from './authoring/list-operations.ts';
 export { RULING_MEANING } from './constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
@@ -27,7 +41,6 @@ export type {
   AttemptContext,
   Capability,
   Clock,
-  CoreSubjects,
   Deferred,
   Description,
   DescriptionField,
@@ -38,6 +51,7 @@ export type {
   HostPlan,
   IDSource,
   Impact,
+  ImportedActor,
   InputOf,
   InstalledUse,
   InvalidInput,

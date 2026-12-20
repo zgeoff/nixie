@@ -3,6 +3,7 @@ import type { JsonObject } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { AGENT_THREAD_TYPE } from '../constants.ts';
 import type {
   ContextSource,
   ModelProvider,
@@ -11,7 +12,6 @@ import type {
   ToolOutcome,
   TurnEnded,
 } from '../types.ts';
-import { LOOP_THREAD_TYPE } from './constants.ts';
 import { modelLoop } from './model-loop.ts';
 import { readThreadRecords } from './state/read-thread-records.ts';
 import { buildScriptedProvider } from './test-utils/build-scripted-provider.ts';
@@ -122,15 +122,15 @@ async function setupTest(wiring: LoopWiring = {}) {
       parts.chat.deliverAs({ threadID: 'chat', sender, messageType, text, marks }),
     readLines: (threadID = 'chat') => parts.chat.readLines(threadID),
     readMeter: (threadID = 'chat') => parts.chat.readMeter(threadID),
-    runWork: () => host.runWorker('loop.thread-chat'),
+    runWork: () => host.runWorker('agent.thread-chat'),
     pause: () => host.capability().act('kernel.pause', {}),
     letThrough: () =>
-      host.capability().act('kernel.resume', { only: { type: LOOP_THREAD_TYPE, id: 'chat' } }),
+      host.capability().act('kernel.resume', { only: { type: AGENT_THREAD_TYPE, id: 'chat' } }),
     recordStatements: () => host.store.recordStatements(),
-    runTasks: (slot = 1) => host.runWorker(`loop.pool-tasks-${String(slot)}`),
-    interrupt: () => host.capability().actUnchecked('loop.interrupt', { threadID: 'chat' }),
+    runTasks: (slot = 1) => host.runWorker(`agent.pool-tasks-${String(slot)}`),
+    interrupt: () => host.capability().actUnchecked('agent.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
-      const read = await host.capability().act('loop.transcript', { threadID: 'chat' });
+      const read = await host.capability().act('agent.transcript', { threadID: 'chat' });
 
       invariant(read.kind === 'done', 'the transcript read was refused');
 
@@ -152,8 +152,8 @@ async function setupTest(wiring: LoopWiring = {}) {
     appendImported: (kind: string, clear: JsonObject, payload: JsonObject) =>
       host.write(parts.loop.feature, (tx) =>
         tx.append({
-          kind: `loop.${kind}`,
-          subject: { type: LOOP_THREAD_TYPE, id: 'chat' },
+          kind: `agent.${kind}`,
+          subject: { type: AGENT_THREAD_TYPE, id: 'chat' },
           clear,
           payload,
         }),
@@ -523,7 +523,7 @@ test('it stops a streaming request on an interrupt, posts nothing, and answers t
     interrupted: {
       kind: 'done',
       actionID: expect.any(String),
-      sources: [{ type: 'loop.thread', id: 'chat' }],
+      sources: [{ type: 'agent.thread', id: 'chat' }],
       value: { kind: 'interrupted' },
     },
     lines: ['Tell me a long story.', 'Something short then.', 'Short answer.'],

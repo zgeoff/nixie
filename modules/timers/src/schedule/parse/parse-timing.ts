@@ -9,7 +9,7 @@ const OFFSET_DATE_TIME =
 // Fills zone with owner and catchUp with once.
 export function parseTiming(value: unknown): Parsed<Timing> {
   if (!isRecord(value) || Object.keys(value).length !== 1) {
-    return toInvalid('give a trigger exactly one of at or schedule');
+    return toInvalid('give exactly one of at or schedule');
   }
 
   if (Object.hasOwn(value, 'at')) {
@@ -33,7 +33,7 @@ export function parseTiming(value: unknown): Parsed<Timing> {
 
 function parseSchedule(value: unknown): Parsed<Schedule> {
   if (!isRecord(value)) {
-    return toInvalid('give a trigger exactly one of at or schedule, as an object');
+    return toInvalid('give exactly one of at or schedule, as an object');
   }
 
   return Object.hasOwn(value, 'repeat')

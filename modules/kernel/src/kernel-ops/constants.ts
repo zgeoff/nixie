@@ -1,0 +1,24 @@
+import type { Listing } from '../types.ts';
+
+const KERNEL_OPERATION_NAMES: readonly `kernel.${string}`[] = [
+  'kernel.answer',
+  'kernel.withdraw',
+  'kernel.mark-seen',
+  'kernel.questions',
+  'kernel.activity',
+  'kernel.result',
+  'kernel.forget',
+  'kernel.actors',
+  'kernel.pause',
+  'kernel.resume',
+  'kernel.status',
+];
+
+// What a rule may know of each kernel operation before a host starts: each is its own one effect,
+// and only kernel.answer marks free text, in its edits.
+export const KERNEL_OPERATION_FACTS: readonly Pick<Listing, 'operation' | 'effects' | 'content'>[] =
+  KERNEL_OPERATION_NAMES.map((operation) => ({
+    operation,
+    effects: [operation],
+    content: operation === 'kernel.answer' ? ['edits'] : null,
+  }));

@@ -996,3 +996,16 @@ test.each([
     });
   },
 );
+
+test('it keeps an activated import and its file when closing the new store fails', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const target = createTestTarget({ failStoreClose: 'the last checkpoint failed' });
+
+  const outcome = await runImport(ctx.options, [], target);
+
+  expect({ outcome, files: readdirSync(ctx.targetDir) }).toMatchObject({
+    outcome: { kind: 'imported' },
+    files: expect.arrayContaining(['nixie.db']),
+  });
+});

@@ -317,7 +317,6 @@
         "@heynixie/v1-import": "workspace:*",
       },
       "devDependencies": {
-        "@heynixie/kernel": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "tiny-invariant": "catalog:",
       },
@@ -410,7 +409,6 @@
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "tiny-invariant": "catalog:",
@@ -426,6 +424,9 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/code": {

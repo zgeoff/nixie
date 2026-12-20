@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { AGENT_SUBJECTS, modelLoop } from '@heynixie/agent';
+import { modelLoop } from '@heynixie/agent';
 import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { createTestIDs, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
@@ -86,7 +86,6 @@ export async function startTaskPoolHost() {
 
   const testHost = await startTestHost({
     startMs,
-    coreSubjects: [AGENT_SUBJECTS],
     features: [tasked.feature, loop.feature, gardening],
     services: [timers.create()],
     workers: 'running',

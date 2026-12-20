@@ -15,15 +15,16 @@ import type {
   ImportRun,
   ImportTarget,
   ImportedActor,
+  Refused,
 } from './types.ts';
 import { writeImport } from './write-import.ts';
 
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
 
-// Creates the target file exclusively and imports into it while the kernel keeps it staged, so no
-// v2 process will start it. Activation is the last commit. A run that ends before activation
-// removes the file it created; a crash leaves an unactivated file that refuses to start.
+// Creates the target file exclusively and creates the installation in it, so the kernel keeps it
+// staged and no v2 process will start it until activation, the last commit. A run that ends before
+// activation removes the file it created; a crash leaves an unactivated file that refuses to start.
 export async function writeTarget(run: ImportRun, checked: CheckedSource): Promise<ImportOutcome> {
   const target = resolve(run.options.targetPath);
   const keyRing = run.target.openKeyRing(run.options.targetKeyFile);
@@ -55,50 +56,62 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       ]);
     }
 
-    const store = opened.store;
-
     try {
       const actors = mintActors();
+      const held: { manifest: ImportManifest | null } = { manifest: null };
 
-      const staged = await run.target.stage(store, keyRing.keyRing, actors);
+      const installed = await run.target.create(
+        { ...opened.store, close: () => closeQuietly(opened.store) },
+        keyRing.keyRing,
+        actors,
+        async (staged) => {
+          const written = await writeImport(staged, run.importers, checked, actors);
 
-      if (staged.kind === 'refused') {
-        return refuse([{ code: 'staging-failed', detail: staged.detail }]);
+          if (written.kind === 'refused') {
+            throw new ImportRefusedError(written);
+          }
+
+          // The last step before the activation commit, so a source that changed never activates.
+          const changed = await readFingerprintRefusal(run.options.sourceDir, run.fingerprint);
+
+          if (changed !== null) {
+            throw new ImportRefusedError(
+              refuse([
+                { ...changed, detail: `the source changed during the import: ${changed.detail}` },
+              ]),
+            );
+          }
+
+          held.manifest = { sourceFingerprint: run.fingerprint, ...written.manifest };
+
+          return {
+            sourceFingerprint: `nixie.db:${run.fingerprint.nixieDB},keys.db:${run.fingerprint.keysDB}`,
+            manifest: toJsonObject(held.manifest),
+          };
+        },
+      );
+
+      if (installed.kind === 'refused') {
+        return refuse([{ code: 'staging-failed', detail: installed.detail }]);
       }
 
-      const written = await writeImport(staged.staged, run.importers, checked, actors);
-
-      if (written.kind === 'refused') {
-        return written;
-      }
-
-      const changed = await readFingerprintRefusal(run.options.sourceDir, run.fingerprint);
-
-      if (changed !== null) {
-        return refuse([
-          { ...changed, detail: `the source changed during the import: ${changed.detail}` },
-        ]);
-      }
-
-      const manifest: ImportManifest = { sourceFingerprint: run.fingerprint, ...written.manifest };
-
-      const activated = await staged.staged.activate({
-        sourceFingerprint: `nixie.db:${run.fingerprint.nixieDB},keys.db:${run.fingerprint.keysDB}`,
-        manifest: toJsonObject(manifest),
-      });
-
-      if (activated.kind === 'refused') {
-        return refuse([
-          { code: 'staging-failed', detail: `activation refused: ${activated.detail}` },
-        ]);
-      }
+      invariant(held.manifest !== null, 'an activated import wrote its manifest');
 
       isActivated = true;
 
-      return { kind: 'imported', installationID: activated.installationID, manifest };
+      return {
+        kind: 'imported',
+        installationID: installed.installationID,
+        manifest: held.manifest,
+      };
+    } catch (error) {
+      if (error instanceof ImportRefusedError) {
+        return error.refused;
+      }
+
+      throw error;
     } finally {
       await closeTargetQuietly(run.target);
-      await closeQuietly(store);
     }
   } finally {
     if (!isActivated) {
@@ -147,6 +160,16 @@ function mintActors(): ImportedActor[] {
   ];
 }
 
+// The creation closes the store after its activation commit, so a failed close must not reject it
+// and remove an activated installation.
+async function closeQuietly(store: Store): Promise<void> {
+  try {
+    await store.close();
+  } catch (error) {
+    process.stderr.write(`closing the new store failed: ${describeError(error)}\n`);
+  }
+}
+
 function toJsonObject(manifest: ImportManifest): JsonObject {
   const parsed: unknown = structuredClone(manifest);
 
@@ -169,10 +192,14 @@ async function closeTargetQuietly(target: ImportTarget): Promise<void> {
   }
 }
 
-async function closeQuietly(store: Store): Promise<void> {
-  try {
-    await store.close();
-  } catch (error) {
-    process.stderr.write(`closing the new store failed: ${describeError(error)}\n`);
+// Stops the creation with the import's own refusal, which the kernel passes back unchanged.
+class ImportRefusedError extends Error {
+  readonly refused: Refused;
+
+  constructor(refused: Refused) {
+    super(refused.detail);
+
+    this.name = 'ImportRefusedError';
+    this.refused = refused;
   }
 }

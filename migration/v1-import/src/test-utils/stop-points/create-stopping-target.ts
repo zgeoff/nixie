@@ -2,7 +2,8 @@ import type { ImportTarget } from '../../run/types.ts';
 import { stopAt } from './stop-at.ts';
 
 // Wraps a target with the stop points the interruption checks kill at: after the target file is
-// created and before the store opens, after the first staged write, inside the conversion window, and on each side of activation.
+// created and before the store opens, after the first staged write, inside the conversion window,
+// once the import has returned its summary, and after activation.
 export function createStoppingTarget(target: ImportTarget): ImportTarget {
   return {
     ...target,
@@ -11,21 +12,14 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
 
       return target.openStore(path);
     },
-    stage: async (store, keyRing, actors) => {
-      const staged = await target.stage(store, keyRing, actors);
+    create: async (store, keyRing, actors, run) => {
+      const created = await target.create(store, keyRing, actors, async (staged) => {
+        let writes = 0;
 
-      if (staged.kind !== 'staged') {
-        return staged;
-      }
-
-      let writes = 0;
-
-      return {
-        kind: 'staged',
-        staged: {
-          ...staged.staged,
+        const summary = await run({
+          ...staged,
           write: async (work) => {
-            const result = await staged.staged.write(work);
+            const result = await staged.write(work);
 
             writes += 1;
 
@@ -36,22 +30,21 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
             return result;
           },
           convert: (work) =>
-            staged.staged.convert((session) => {
+            staged.convert((session) => {
               stopAt('converting');
 
               return work(session);
             }),
-          activate: async (summary) => {
-            stopAt('staged');
+        });
 
-            const activated = await staged.staged.activate(summary);
+        stopAt('staged');
 
-            stopAt('activated');
+        return summary;
+      });
 
-            return activated;
-          },
-        },
-      };
+      stopAt('activated');
+
+      return created;
     },
   };
 }

@@ -1,12 +1,12 @@
 import type { Store } from '@heynixie/storage';
 import { parsePlainData } from '../act/parse-plain-data.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { AnyFeature, HostPlan } from '../types.ts';
+import type { AnyFeature, KernelPlan } from '../types.ts';
 import { isImportSummary } from './read-installation.ts';
 import type { ImportSummary } from './read-installation.ts';
 import type { InstallationRefusal } from './types.ts';
 
-export type ActivationPlan = Pick<HostPlan<readonly AnyFeature[]>, 'store' | 'clock' | 'actors'>;
+export type ActivationPlan = Pick<KernelPlan<readonly AnyFeature[]>, 'store' | 'clock' | 'actors'>;
 
 export type Activation =
   | { readonly kind: 'activated'; readonly installationID: string }
@@ -17,32 +17,33 @@ export interface ActivationPoints {
   readonly beforeCommit?: () => Promise<void>;
 }
 
-// The last step of an import, or of an install that stages first, in one commit: marks the staged
-// installation active and keeps the summary as given, or none for an install. Refuses unless the
-// store is staged and holds an actor for every declared role, so the first start mints none.
+// The last step of creating an installation, in one commit: marks the staged installation active
+// and keeps the summary as given, or none. Refuses unless the store is staged and holds an actor for
+// every declared role, so a start never meets a role with no actor.
 export function activateImport(
   plan: ActivationPlan,
   summary: ImportSummary | null,
 ): Promise<Activation> {
-  return activateImportAt(plan, summary, {});
+  return activateImportAt(plan, () => summary, {});
 }
 
+// Reads the summary once, inside the activation's transaction.
 export function activateImportAt(
   plan: ActivationPlan,
-  summary: ImportSummary | null,
+  readSummary: () => ImportSummary | null,
   points: ActivationPoints,
 ): Promise<Activation> {
-  const plain = summary === null ? null : parsePlainData(summary);
-
-  if (plain !== null && (plain.kind === 'invalid' || !isImportSummary(plain.input))) {
-    return Promise.resolve({
-      kind: 'refused',
-      reason: 'installation',
-      detail: 'give the summary a sourceFingerprint string and a manifest object of plain JSON',
-    });
-  }
-
   return withActivation(plan.store, async (db) => {
+    const summary = readSummary();
+    const plain = summary === null ? null : parsePlainData(summary);
+
+    if (plain !== null && (plain.kind === 'invalid' || !isImportSummary(plain.input))) {
+      return refuse(
+        'installation',
+        'give the summary a sourceFingerprint string and a manifest object of plain JSON',
+      );
+    }
+
     const row = await db.selectFrom('kernel_installation').selectAll().executeTakeFirst();
 
     if (row === undefined) {

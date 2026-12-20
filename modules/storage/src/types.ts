@@ -161,6 +161,13 @@ export interface Store {
   // True inside the work of a transaction, so a port that waits on the outside world can refuse.
   readonly isInTransaction: () => boolean;
 
+  // ran counts what the store ran across every owner, given or not. pending counts what these owners
+  // would still run on a store that ran some, so a caller can copy it first: 0 for a new store, and
+  // for a plan that runMigrations would refuse.
+  readonly readMigrations: (
+    owners: readonly OwnerSchema[],
+  ) => Promise<{ readonly ran: number; readonly pending: number }>;
+
   // Runs as one transaction. On any refusal the database and the ledger stay as they were.
   readonly runMigrations: (
     owners: readonly OwnerSchema[],

@@ -1,5 +1,5 @@
 import type { JsonObject, SubjectRef, WriteTx } from '@heynixie/kernel';
-import { LOOP_THREAD_TYPE } from '../constants.ts';
+import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { LoopScope } from '../types.ts';
 
 export interface EventParts {
@@ -11,12 +11,12 @@ export interface EventParts {
 export async function appendLoopEvent(
   tx: WriteTx<LoopScope>,
   threadID: string,
-  kind: `loop.${string}`,
+  kind: `agent.${string}`,
   parts: EventParts,
 ): Promise<void> {
   await tx.append({
     kind,
-    subject: { type: LOOP_THREAD_TYPE, id: threadID },
+    subject: { type: AGENT_THREAD_TYPE, id: threadID },
     clear: parts.clear,
     payload: parts.payload,
     references: parts.references ?? [],

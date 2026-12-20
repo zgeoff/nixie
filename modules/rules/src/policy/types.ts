@@ -1,4 +1,5 @@
-import type { PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+import type { Listing, PolicyInput, Presence, WiredRead } from '@heynixie/kernel';
+import type { ReadShortID } from './read-uses.ts';
 
 type Place = PolicyInput['impact']['destinations'][number];
 
@@ -18,6 +19,16 @@ export interface RulesPolicyConfig {
 
   // the zone a condition's local time reads
   readonly readZone: () => string;
+
+  // Every operation the host offers, with its effects and the input fields it marks as free text.
+  // Read each time, because a feature can bring operations while nixie runs.
+  readonly operations: () => readonly Pick<Listing, 'operation' | 'effects' | 'content'>[];
+
+  // the short ID of a thing an action uses, which a rule names it by
+  readonly readShortID: ReadShortID;
+
+  // whether another feature brought the operation, such as a connected server's tool
+  readonly isBrought: (operation: string) => boolean;
 
   // whether the presence a transport verified is a fresh tap bound to this input
   readonly isFreshTap: (presence: Presence, inputDigest: string) => boolean;

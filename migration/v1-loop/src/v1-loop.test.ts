@@ -7,7 +7,6 @@ import { buildScriptedProvider, buildScriptedSurface } from '@heynixie/agent/tes
 import { conversation } from '@heynixie/conversation';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { startHost } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
@@ -97,7 +96,7 @@ function setupTest() {
 
         const found = [];
 
-        for (const event of events.filter((each) => each.subject.type === 'loop.thread')) {
+        for (const event of events.filter((each) => each.subject.type === 'agent.thread')) {
           const opened = await log.readPayload(tx, event.eventID);
 
           found.push({
@@ -134,8 +133,9 @@ function setupTest() {
     forgetMessage: async (messageID: string) => {
       const store = await openImported();
 
-      const started = await startHost(
-        kernel.buildHostPlan({ ...store, close: () => Promise.resolve() }, keyRing),
+      const started = await kernel.startImported(
+        { ...store, close: () => Promise.resolve() },
+        keyRing,
       );
 
       invariant(
@@ -190,14 +190,14 @@ test("it carries v1's newest summary and both cursors into the loop, the summary
 
   expect(events).toStrictEqual([
     {
-      kind: 'loop.cursor',
+      kind: 'agent.cursor',
       atMs: 7000,
       clear: { messageID: 'a1c3e5f7-1b2d-4e6f-8a0b-2c4d6e8f0a12' },
       references: [],
       payload: {},
     },
     {
-      kind: 'loop.compacted',
+      kind: 'agent.compacted',
       atMs: 7000,
       clear: { turnID: null, requestID: null },
       references: [
@@ -209,13 +209,13 @@ test("it carries v1's newest summary and both cursors into the loop, the summary
       payload: { summary: 'Robin plants tulips in October.' },
     },
     {
-      kind: 'loop.cursor',
+      kind: 'agent.cursor',
       atMs: 8000,
       clear: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34' },
       references: [],
       payload: {},
     },
-    { kind: 'loop.cleared', atMs: 8000, clear: { reason: 'import' }, references: [], payload: {} },
+    { kind: 'agent.cleared', atMs: 8000, clear: { reason: 'import' }, references: [], payload: {} },
   ]);
 });
 
@@ -249,7 +249,7 @@ test('it imports and verifies the loop through the history writer onto the kerne
 
   expect(outcome).toMatchObject({
     kind: 'imported',
-    manifest: { counts: { 'loop.summaries': 1, 'loop.cursors': 2 } },
+    manifest: { counts: { 'agent.summaries': 1, 'agent.cursors': 2 } },
   });
 });
 
@@ -265,7 +265,7 @@ test.each([
       },
       last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
     },
-    detail: "loop event 1 of 4: loop.cursor has another clear than v1's records give",
+    detail: "loop event 1 of 4: agent.cursor has another clear than v1's records give",
   },
   {
     title: 'the wrong summary text',
@@ -278,7 +278,7 @@ test.each([
       },
       last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
     },
-    detail: "loop event 2 of 4: loop.compacted has another payload than v1's records give",
+    detail: "loop event 2 of 4: agent.compacted has another payload than v1's records give",
   },
   {
     title: 'a summary the reader never found in the history',
@@ -286,12 +286,12 @@ test.each([
       summary: null,
       last: { messageID: 'c3e5a7b9-3d4f-4a81-8c2d-4e6f8a0b2c34', atMs: 8000 },
     },
-    detail: 'loop event 3 of 4: expected loop.cursor, found none',
+    detail: 'loop event 3 of 4: expected agent.cursor, found none',
   },
   {
     title: 'no loop events at all',
     plan: { summary: null, last: null },
-    detail: 'loop event 1 of 4: expected loop.cursor, found none',
+    detail: 'loop event 1 of 4: expected agent.cursor, found none',
   },
 ])('it refuses an import whose loop holds $title', async (row) => {
   const ctx = setupTest();
@@ -403,7 +403,7 @@ test('it keeps the imported summary when the owner forgets a message it covers',
 
   const events = await ctx.readLoopEvents();
 
-  expect(events.find((event) => event.kind === 'loop.compacted')?.payload).toStrictEqual({
+  expect(events.find((event) => event.kind === 'agent.compacted')?.payload).toStrictEqual({
     summary: 'Robin plants tulips in October.',
   });
 });

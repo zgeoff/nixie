@@ -1,0 +1,201 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { EVENTS_OWNER, KEY_TABLES } from '@heynixie/events';
+import type { Migration, Store } from '@heynixie/storage';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
+import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
+import { writeUpgradeCopy } from './write-upgrade-copy.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-upgrade-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const stores: Store[] = [];
+
+  onTestFinished(async () => {
+    await Promise.all(stores.map((store) => store.close()));
+  });
+
+  const openStore = async (name: string) => {
+    const opened = await openSqliteStore(join(folder, name), { onCommitHookError: () => {} });
+
+    invariant(opened.kind === 'opened', 'the store opened');
+
+    stores.push(opened.store);
+
+    return opened.store;
+  };
+
+  // The log's own migrations come first, so a copy's version counts them too.
+  const logVersion = EVENTS_OWNER.migrations.length;
+  const clock = { now: () => 2000, sleep: () => Promise.resolve() };
+
+  // The log and a shed owner with this many migrations, so each count past the last upgrades.
+  const runSheds = (store: Store, count: number) =>
+    store.runMigrations(
+      [
+        EVENTS_OWNER,
+        {
+          name: 'shed',
+          migrations: Array.from({ length: count }, (_, index): Migration => ({
+            name: `create-shed-${String(index)}`,
+            up: (db) =>
+              db.schema
+                .createTable(`shed_${String(index)}`)
+                .addColumn('id', 'text')
+                .execute(),
+          })),
+        },
+      ],
+      clock.now(),
+    );
+
+  const store = await openStore('nixie.db');
+
+  return {
+    store,
+    openStore,
+    runSheds,
+    writeCopy: (copied: Store, name: string) =>
+      writeUpgradeCopy(copied, {
+        dataPath: join(folder, name),
+        clock,
+        ids: {
+          uuid: () => crypto.randomUUID(),
+          bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
+        },
+        writeCopy: writeStoreCopy,
+        apartFile: COPY_FILES.apart,
+      }),
+    endUpgrade: (name: string) => {
+      removeUpgradeKeys(join(folder, name), COPY_FILES.apart);
+    },
+
+    // Restores the copy taken with this many sheds beside the store, and opens it.
+    restoreCopy: async (data: string, sheds: number, name: string) => {
+      const copy = join(folder, `${data}.schema-${String(logVersion + sheds)}`);
+
+      const restored = await restoreStoreCopy({
+        dataPath: join(copy, COPY_FILES.data),
+        apartPath: join(copy, COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath: join(folder, name),
+        lineID: crypto.randomUUID(),
+      });
+
+      invariant(restored.kind === 'joined', `the copy did not restore: ${restored.kind}`);
+
+      return openStore(name);
+    },
+
+    // Each copy beside nixie.db by the sheds it holds, in order, with its files.
+    readCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .map((name) => ({
+          sheds: Number(name.slice('nixie.db.schema-'.length)) - logVersion,
+          files: readdirSync(join(folder, name)).toSorted(),
+        }))
+        .toSorted((left, right) => left.sheds - right.sheds),
+    readHasMark: () => existsSync(join(folder, 'nixie.db.upgrading')),
+    readShedsOf: async (restored: Store) => {
+      const read = await restored.readMigrations([]);
+
+      return read.ran - logVersion;
+    },
+  };
+}
+
+test('it keeps the copy of the last working version while starts on the new one fail', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  // The upgrade changes the store and its start fails, then nixie starts again by itself.
+  await ctx.runSheds(ctx.store, 2);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  const copies = ctx.readCopies();
+
+  const restored = await ctx.restoreCopy('nixie.db', 1, 'restored.db');
+  const sheds = await ctx.readShedsOf(restored);
+
+  expect({ copies, sheds }).toStrictEqual({
+    copies: [{ sheds: 1, files: ['keys.db', 'nixie.db'] }],
+    sheds: 1,
+  });
+});
+
+test('it takes the keys out of the copy once the upgrade ends, and the next upgrade copies again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+  await ctx.runSheds(ctx.store, 2);
+
+  ctx.endUpgrade('nixie.db');
+
+  const ended = { copies: ctx.readCopies(), hasMark: ctx.readHasMark() };
+
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect({ ended, next: ctx.readCopies() }).toStrictEqual({
+    ended: { copies: [{ sheds: 1, files: ['nixie.db'] }], hasMark: false },
+    next: [
+      { sheds: 1, files: ['nixie.db'] },
+      { sheds: 2, files: ['keys.db', 'nixie.db'] },
+    ],
+  });
+});
+
+test('it keeps the copies of the 3 highest versions, and only the newest keeps its keys', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+
+  for (const count of [2, 3, 4, 5]) {
+    await ctx.writeCopy(ctx.store, 'nixie.db');
+    await ctx.runSheds(ctx.store, count);
+
+    ctx.endUpgrade('nixie.db');
+  }
+
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect(ctx.readCopies()).toStrictEqual([
+    { sheds: 3, files: ['nixie.db'] },
+    { sheds: 4, files: ['nixie.db'] },
+    { sheds: 5, files: ['keys.db', 'nixie.db'] },
+  ]);
+});
+
+test('it gives the copies of two installations their own lines of history', async () => {
+  const ctx = await setupTest();
+  const other = await ctx.openStore('other.db');
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.runSheds(other, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+  await ctx.writeCopy(other, 'other.db');
+
+  const first = await ctx.restoreCopy('nixie.db', 1, 'first.db');
+  const second = await ctx.restoreCopy('other.db', 1, 'second.db');
+  const firstMark = await first.readCopyMark();
+  const secondMark = await second.readCopyMark();
+
+  invariant(firstMark !== null && secondMark !== null, 'each restored store is a copy');
+
+  expect(firstMark.lines[0]?.lineID).not.toBe(secondMark.lines[0]?.lineID);
+});

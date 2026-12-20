@@ -162,12 +162,6 @@ const questionState = z.discriminatedUnion('kind', [openState, ...closedState.op
 const questionReason = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ruling'), reason: rulingReason, sendID: sendID.nullable() }),
   z.object({ kind: z.literal('unknown-send'), sendID, attempts: z.number() }),
-  z.object({
-    kind: z.literal('refused-send'),
-    sendID,
-    refusals: z.number(),
-    refusal: z.string(),
-  }),
 ]);
 
 const choice = z.object({
