@@ -5,7 +5,7 @@ import { matchRule } from './match-rule.ts';
 
 const MISSING_RATE_TEXT = 'nixie has no exchange rate today, so it does not know what it costs';
 
-export type HeldBy =
+type HeldBy =
   | { readonly by: 'ask-rule'; readonly rule: string }
   | { readonly by: 'condition-error'; readonly rule: string }
   | { readonly by: 'no-rule' };

@@ -16,7 +16,7 @@ import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
 
-export interface WrittenRule {
+interface WrittenRule {
   readonly item: SubjectRef;
   readonly shortID: string;
   readonly version: number;
@@ -131,7 +131,7 @@ export function buildProposeMandate(
 }
 
 // v1's text, without what v2 has no tool or rule field for.
-export function buildMandateDescription(maxHours: number): string {
+function buildMandateDescription(maxHours: number): string {
   return (
     'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
     'full authority over calendar invites today, and returns its ID, its expiry and each ' +
