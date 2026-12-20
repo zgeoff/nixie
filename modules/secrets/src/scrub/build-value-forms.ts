@@ -2,7 +2,7 @@ import type { CardPart } from '../types.ts';
 
 // A pattern that finds more than the bare value only where it holds a % or a +, as a URL-encoded
 // value does. The bare value is a form of its own, so a scrub skips this in a text with neither.
-export interface EncodedForm {
+interface EncodedForm {
   readonly encoded: RegExp;
 }
 

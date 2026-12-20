@@ -19,7 +19,7 @@ export interface RenewalFacts {
   readonly nowMs: number;
 }
 
-export interface DueSignIn {
+interface DueSignIn {
   readonly ref: SecretRef;
   readonly options: SecretOptions;
 }

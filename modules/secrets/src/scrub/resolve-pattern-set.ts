@@ -1,7 +1,7 @@
 import { buildLiteralPattern } from './build-literal-pattern.ts';
 import type { ValueForm } from './build-value-forms.ts';
 
-export interface PatternGroup {
+interface PatternGroup {
   readonly any: RegExp;
   readonly patterns: readonly RegExp[];
 
