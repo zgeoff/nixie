@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startImpSandboxes } from '../sandbox/start-imp-sandboxes.ts';
 import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import type { ImpForward } from '../types.ts';
 import { startImpRuntime } from './start-imp-runtime.ts';
 
 async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
@@ -259,6 +260,47 @@ test('it opens the forward again before the guest’s next process once impd end
   const answer = await ctx.readAnswer('desk-1');
 
   expect(answer).toBe('again');
+});
+
+test('it opens the forward again once a process starts after impd ended it on the way', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+
+  const forwards: ImpForward[] = [];
+
+  // impd sleeps the imp between the route's open and the exec's arrival, and wakes it for the exec
+  const runtime = await startImpRuntime({
+    port: {
+      ...ctx.imp.port,
+      openReverseForward: (name, guestPort, onAccept) => {
+        const forward = ctx.imp.port.openReverseForward(name, guestPort, onAccept);
+
+        forwards.push(forward);
+
+        return forward;
+      },
+      openExec: async (name, argv, options) => {
+        const forward = forwards.at(-1);
+
+        invariant(forward !== undefined, 'the runtime opened a forward');
+
+        ctx.imp.impd.closeTunnels(1001, 'impd put the imp to sleep');
+
+        await forward.ended;
+
+        return ctx.imp.port.openExec(name, argv, options);
+      },
+    },
+  });
+
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), () =>
+    Promise.resolve(new Response('woken')),
+  );
+
+  await guest.exec({ argv: ['true'] });
+
+  const answer = await ctx.readAnswer('desk-1');
+
+  expect(answer).toBe('woken');
 });
 
 test('it leaves its imps alone when the old sandboxes remove the imps of an owner', async () => {
