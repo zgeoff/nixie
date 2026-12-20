@@ -20,6 +20,11 @@ the package and tag tables below, edit a package's `package.json` and `turbo.jso
 
 Find what each tag may depend on under [Tags](#tags).
 
+A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
+helpers, which only tests and other test helpers may import. `./import` holds a package's part of
+the v1 import, which the import extensions in `migration/` call. `./extension` is a migration
+package's import extension, and `./guest-main` is the entry that runs inside a sandbox.
+
 <!-- generated:packages -->
 
 | Package                     | Tag          | Holds                                                                                                                                            | Subpaths beside `.`            |
