@@ -148,9 +148,23 @@ function findWorkerIssue(feature: AnyFeature): string | null {
     if (backOffMs !== undefined && (!Number.isSafeInteger(backOffMs) || backOffMs <= 0)) {
       return `set backOffMs of the worker ${feature.name}/${worker.name} to a whole number of milliseconds above zero`;
     }
+
+    const unknown = pickUnknownKind(feature, worker.wakesOn?.kinds ?? []);
+
+    if (unknown !== undefined) {
+      return `the worker ${feature.name}/${worker.name} wakes on ${unknown}, which no projection of ${feature.name} lists; name only ${feature.name}'s own event kinds in wakesOn`;
+    }
   }
 
   return null;
+}
+
+function pickUnknownKind(feature: AnyFeature, kinds: readonly string[]): string | undefined {
+  const installed = new Set(
+    [...feature.projections, ...feature.inMemory].flatMap((projection) => projection.kinds),
+  );
+
+  return kinds.find((kind) => !installed.has(kind) || !hasFeaturePrefix(kind, feature.name));
 }
 
 function findOperationIssue(

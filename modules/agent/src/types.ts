@@ -146,6 +146,9 @@ export interface ThreadPool {
 
   // The threads to run now. A read port, so an idle poll writes nothing to the action log.
   readonly list: WiredReadPort<[], readonly Thread[]>;
+
+  // The subject types whose commits can give a thread of the pool work, such as a task's events.
+  readonly wakesOn: { readonly subjectTypes: readonly string[] };
 }
 
 // Context sources, such as memory and the skill catalog.

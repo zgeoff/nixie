@@ -60,7 +60,7 @@ export function createTimerParts(options: TimerPartsOptions) {
         name: 'due-timers',
         everyMs,
         backOffMs: Math.min(everyMs, BACK_OFF_MS),
-        wakesOnCommit: true,
+        wakesOn: { kinds: [...timerProjection.kinds, ...repeatProjection.kinds] },
         batchesWakes: true,
         work: async (context) => {
           await runZoneChange(context, readZone);

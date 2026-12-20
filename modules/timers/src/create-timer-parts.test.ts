@@ -608,7 +608,7 @@ test('it wakes a reader once all the timers due together are delivered, never be
       porch.worker({
         name: 'reader',
         everyMs: 60_000,
-        wakesOnCommit: true,
+        wakesOn: { subjectTypes: ['garden.delivery'] },
         work: () => {
           seen.push(delivered.length);
 

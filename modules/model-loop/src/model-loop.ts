@@ -1,7 +1,7 @@
 import type { Thread, ThreadPool } from '@heynixie/agent';
 import type { FeatureKit, Worker } from '@heynixie/kernel';
 import { buildLoopFeature } from './build-loop-feature.ts';
-import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
+import { DEFAULT_LOOP_SETTINGS, LOOP_KINDS } from './constants.ts';
 import { readRecheckAtMs } from './turn/read-recheck-at-ms.ts';
 import { runThreadWork } from './turn/run-thread-work.ts';
 import type { LoopRuntime } from './turn/types.ts';
@@ -53,6 +53,9 @@ function ignoreUpdate(): void {
   // nothing listens
 }
 
+// What another writer appends for a thread: a wake, or an interrupt of its turn.
+const WOKEN_BY_KINDS = [LOOP_KINDS.wake, LOOP_KINDS.interrupt];
+
 function buildThreadWorker(
   kit: FeatureKit<LoopScope>,
   runtime: LoopRuntime,
@@ -62,17 +65,16 @@ function buildThreadWorker(
   return kit.worker({
     name: `thread-${thread.threadID}`,
     runsWhileHeld: true,
-    ...pickWakeSettings(runtime),
+    ...pickIntervals(runtime),
+
+    // A message reaches the thread as a subject of its receipt type, such as the conversation's.
+    wakesOn: { kinds: WOKEN_BY_KINDS, subjectTypes: [thread.receiptType] },
     work: (ctx) => runThreadWork(ctx, runtime, thread),
   });
 }
 
-function pickWakeSettings(runtime: LoopRuntime) {
-  return {
-    everyMs: runtime.settings.everyMs,
-    backOffMs: runtime.settings.backOffMs,
-    wakesOnCommit: true,
-  };
+function pickIntervals(runtime: LoopRuntime) {
+  return { everyMs: runtime.settings.everyMs, backOffMs: runtime.settings.backOffMs };
 }
 
 function buildPoolWorkers(
@@ -84,7 +86,10 @@ function buildPoolWorkers(
   return Array.from({ length: pool.slots }, (_, slot) =>
     kit.worker({
       name: `pool-${pool.name}-${String(slot + 1)}`,
-      ...pickWakeSettings(runtime),
+      ...pickIntervals(runtime),
+
+      // Every loop kind, so a slot that let a thread go wakes the slots that passed it over.
+      wakesOn: { kinds: Object.values(LOOP_KINDS), subjectTypes: pool.wakesOn.subjectTypes },
       work: async (ctx) => {
         const errors: unknown[] = [];
         const dueAtMs: (number | null)[] = [];

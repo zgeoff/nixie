@@ -16,6 +16,8 @@ import {
   DEFAULT_CLEANUP_EVERY_MS,
   DEFAULT_HOP_LIMIT,
   DEFAULT_SLOTS,
+  RUN_SUBJECT_TYPE,
+  TASK_SUBJECT_TYPE,
   ZONE_CHECK_EVERY_MS,
 } from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
@@ -186,6 +188,7 @@ export function tasks(options: TasksOptions) {
   const pool: ThreadPool = {
     name: 'tasks',
     slots: options.slots ?? DEFAULT_SLOTS,
+    wakesOn: { subjectTypes: [TASK_SUBJECT_TYPE, RUN_SUBJECT_TYPE] },
 
     // A read port, so an idle poll writes nothing.
     list: kit.readPort(async (tx) => {

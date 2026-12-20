@@ -475,10 +475,13 @@ export interface Worker<S extends Scope> {
   // tidies nixie's own data or finishes what the user is doing on a page. Every other worker waits.
   readonly runsWhileHeld?: true;
 
-  // Does the worker's work again once any transaction that appended an event commits, except one
-  // its own work wrote. A commit during a round makes it do one more round straight after. A failed
-  // round still waits its back-off.
-  readonly wakesOnCommit?: boolean;
+  // Does the worker's work again once a transaction commits that appended one of these kinds, or
+  // appended or erased an event of one of these subject types, except one its own work wrote. kinds
+  // names only the worker's own feature's kinds. A failed round still waits its back-off.
+  readonly wakesOn?: {
+    readonly kinds?: readonly string[];
+    readonly subjectTypes?: readonly string[];
+  };
 
   // Wakes the other workers once, when a round ends, for all the transactions it wrote. Set it on
   // a worker whose short rounds deliver a batch, so its reader sees the whole batch at once.

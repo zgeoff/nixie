@@ -282,7 +282,12 @@ export function createStubChat(threads: readonly ThreadExtras[]) {
           return [scopeID === undefined ? thread : { ...thread, scopeID }];
         });
 
-      return { name, slots: 1, list: kit.readPort(() => Promise.resolve(listThreads())) };
+      return {
+        name,
+        slots: 1,
+        list: kit.readPort(() => Promise.resolve(listThreads())),
+        wakesOn: { subjectTypes: ['chat.message'] },
+      };
     },
     bind: (binding: ChatBinding) => {
       bound = binding;
