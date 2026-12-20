@@ -275,7 +275,7 @@ export interface ReadTx<S extends Scope> {
   // with what its record holds. Another owner's operation throws.
   readonly readOwnActions: ReadOwnActions;
 
-  // Every hold on the store, oldest first, whatever subject it stands on.
+  // The holds on all of nixie and those on this feature's own subjects, oldest first, no others.
   readonly readHolds: () => Promise<readonly StoreHold[]>;
 }
 
