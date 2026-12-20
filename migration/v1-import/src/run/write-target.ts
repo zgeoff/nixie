@@ -1,6 +1,7 @@
 import { closeSync, existsSync, openSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { JsonObject } from '@heynixie/events';
+import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { isJsonObject } from '../history/build-history-imports.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
@@ -60,7 +61,7 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       const held: { manifest: ImportManifest | null } = { manifest: null };
 
       const installed = await run.target.create(
-        opened.store,
+        { ...opened.store, close: () => closeQuietly(opened.store) },
         keyRing.keyRing,
         actors,
         async (staged) => {
@@ -157,6 +158,16 @@ function mintActors(): ImportedActor[] {
     { role: 'owner', id: crypto.randomUUID(), label: 'Owner' },
     { role: 'assistant', id: crypto.randomUUID(), label: 'Assistant' },
   ];
+}
+
+// The creation closes the store after its activation commit, so a failed close must not reject it
+// and remove an activated installation.
+async function closeQuietly(store: Store): Promise<void> {
+  try {
+    await store.close();
+  } catch (error) {
+    process.stderr.write(`closing the new store failed: ${describeError(error)}\n`);
+  }
 }
 
 function toJsonObject(manifest: ImportManifest): JsonObject {

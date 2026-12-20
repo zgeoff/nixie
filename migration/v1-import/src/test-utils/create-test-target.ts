@@ -24,6 +24,9 @@ export interface TestTargetOptions {
 
   // Fails to close what staging opened, as a search index that will not close would.
   readonly failClose?: string;
+
+  // Fails the opened store's close after it closes, as a store whose last checkpoint fails would.
+  readonly failStoreClose?: string;
 }
 
 export interface TestTarget extends ImportTarget {
@@ -113,7 +116,29 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
         },
       });
 
-      return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.kind };
+      if (opened.kind !== 'opened') {
+        return { kind: 'refused', detail: opened.kind };
+      }
+
+      const failure = options.failStoreClose;
+
+      if (failure === undefined) {
+        return opened;
+      }
+
+      const store = opened.store;
+
+      return {
+        kind: 'opened',
+        store: {
+          ...store,
+          close: async () => {
+            await store.close();
+
+            throw new Error(failure);
+          },
+        },
+      };
     },
     create: async (store, keyRing, actors, run) => {
       try {
