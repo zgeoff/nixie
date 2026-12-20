@@ -79,9 +79,14 @@
         "@heynixie/sandbox": "workspace:*",
         "@impz/client": "catalog:",
         "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
         "@impz/testing": "catalog:",
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "adapters/store-sqlite": {

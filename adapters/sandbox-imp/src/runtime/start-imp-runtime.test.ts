@@ -1,0 +1,276 @@
+import { expect, test } from 'bun:test';
+import { defineFeature } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { NetworkAccess, RuntimeSpec } from '@heynixie/sandbox';
+import { GUEST_TOOL_PORT } from '@heynixie/sandbox';
+import { sandboxes } from '@heynixie/sandboxes';
+import type { TestImpdOptions } from '@impz/testing';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { startImpSandboxes } from '../sandbox/start-imp-sandboxes.ts';
+import { startFakeImp } from '../test-utils/start-fake-imp.ts';
+import { startImpRuntime } from './start-imp-runtime.ts';
+
+async function setupTest(features: NonNullable<TestImpdOptions['features']>) {
+  const imp = await startFakeImp({ features });
+
+  const limits = { vcpus: 1, memoryMiB: 256, diskMiB: 1024 };
+
+  const specOf = (network: NetworkAccess): RuntimeSpec => ({
+    image: 'nixie-desk',
+    limits,
+    network,
+  });
+
+  // The name of the imp under the sandbox ID's label, or null once impd holds none.
+  const readImpName = async (id: string) => {
+    const imps = await imp.impd.client.imps.list();
+
+    return imps.find((row) => row.labels?.['nixie-sandbox'] === id)?.name ?? null;
+  };
+
+  return {
+    imp,
+    specOf,
+    readImpName,
+    startRuntime: () => startImpRuntime({ port: imp.port }),
+    readInputs: (procedure: string) =>
+      imp.impd.calls.filter((call) => call.procedure === procedure).map((call) => call.input),
+    readState: async (id: string) => {
+      const name = await readImpName(id);
+
+      invariant(name !== null, 'the runtime made the imp');
+
+      const row = await imp.impd.client.imps.get({ name });
+
+      return row.state;
+    },
+
+    // What the guest's port answers, through the forward the runtime opened.
+    readAnswer: async (id: string) => {
+      const name = await readImpName(id);
+
+      invariant(name !== null, 'the runtime made the imp');
+
+      return imp.readForwardedBody(name, GUEST_TOOL_PORT);
+    },
+
+    // Starts a host whose one feature has a sandbox kind with this network, on the runtime.
+    startHostWith: async (network: NetworkAccess) => {
+      const kit = defineFeature<object>()({
+        name: 'bench',
+        subjects: {},
+        migrations: [],
+        uses: { desk: sandboxes.persistent({ name: 'desk', ...specOf(network) }) },
+      });
+
+      const runtime = await startImpRuntime({ port: imp.port });
+
+      return startTestHost({
+        features: [kit.feature({ operations: {} })],
+        services: [sandboxes.create({ runtime, onFailure: () => {} })],
+      });
+    },
+  };
+}
+
+test.each<{ network: 'none' | 'public' }>([{ network: 'none' }, { network: 'public' }])(
+  'it creates an imp with $network policy, out of every backup, under the sandbox ID label',
+  async (row) => {
+    const ctx = await setupTest({ publicEgress: true });
+    const runtime = await ctx.startRuntime();
+
+    await runtime.create('desk-1', ctx.specOf(row.network), null);
+
+    expect(ctx.readInputs('imps/create')).toStrictEqual([
+      {
+        name: expect.stringMatching(/^nixie-sbx-[\da-f]{21}$/u),
+        image: 'nixie-desk',
+        vcpus: 1,
+        memoryMib: 256,
+        diskMib: 1024,
+        labels: { 'nixie-sandbox': 'desk-1' },
+        policy: { mode: row.network, allow: [] },
+        backup: false,
+      },
+    ]);
+  },
+);
+
+test.each([
+  { publicEgress: true, networks: ['none', 'public'] },
+  { publicEgress: false, networks: ['none'] },
+])('it offers $networks on an impd whose public egress is $publicEgress', async (row) => {
+  const ctx = await setupTest({ publicEgress: row.publicEgress });
+  const runtime = await ctx.startRuntime();
+
+  expect(runtime.networks).toStrictEqual(row.networks);
+});
+
+test('it refuses at start a kind with public network on an impd without public egress', async () => {
+  const ctx = await setupTest({ publicEgress: false });
+
+  expect(ctx.startHostWith('public')).rejects.toThrow(/needs the network access public/u);
+});
+
+test('it refuses to start on an impd that cannot leave an imp out of its backups', async () => {
+  const ctx = await setupTest({ publicEgress: true, backupOptOut: false });
+
+  expect(ctx.startRuntime()).rejects.toThrow('impd cannot leave an imp out of its backups');
+});
+
+test('it refuses an answer from the host for a sandbox with public network, before impd makes it', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  const creating = runtime.create('fetch-1', ctx.specOf('public'), () =>
+    Promise.resolve(new Response('key')),
+  );
+
+  expect(creating).rejects.toThrow('a sandbox with public network gets no answer from the host');
+  expect(ctx.readInputs('imps/create')).toStrictEqual([]);
+});
+
+test('it puts the imp to sleep, and wakes it on open', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+  await runtime.sleep('desk-1');
+
+  const slept = await ctx.readState('desk-1');
+  const guest = await runtime.open('desk-1', ctx.specOf('none'), null);
+  const woken = await ctx.readState('desk-1');
+
+  expect({ slept, opened: guest !== null, woken }).toStrictEqual({
+    slept: 'sleeping',
+    opened: true,
+    woken: 'running',
+  });
+});
+
+test('it takes a sleep of an imp that sleeps, or is gone, as no error', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+  await runtime.sleep('desk-1');
+
+  const sleeps = await Promise.allSettled([runtime.sleep('desk-1'), runtime.sleep('desk-2')]);
+
+  expect(sleeps.map((settled) => settled.status)).toStrictEqual(['fulfilled', 'fulfilled']);
+});
+
+test('it opens nothing for a sandbox that impd no longer holds', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+  const guest = await runtime.open('desk-1', ctx.specOf('none'), null);
+
+  expect(guest).toBeNull();
+});
+
+test('it destroys the imp, and takes a second destroy as no error', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+  await runtime.destroy('desk-1');
+  await runtime.destroy('desk-1');
+
+  const name = await ctx.readImpName('desk-1');
+
+  expect(name).toBeNull();
+});
+
+test('it answers the guest’s port from the create, closes it on sleep, and answers again on open', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), () =>
+    Promise.resolve(new Response('created')),
+  );
+
+  const created = await ctx.readAnswer('desk-1');
+
+  await runtime.sleep('desk-1');
+
+  const slept = await ctx.readAnswer('desk-1');
+
+  await runtime.open('desk-1', ctx.specOf('none'), () => Promise.resolve(new Response('opened')));
+
+  const opened = await ctx.readAnswer('desk-1');
+
+  expect({ created, slept, opened }).toStrictEqual({
+    created: 'created',
+    slept: null,
+    opened: 'opened',
+  });
+});
+
+test('it leaves nothing on the guest’s port of a sandbox with no answer', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  const answer = await ctx.readAnswer('desk-1');
+
+  expect(answer).toBeNull();
+});
+
+test('it closes the guest’s port when it destroys the sandbox', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  const name = 'nixie-desk';
+
+  await runtime.create('desk-1', ctx.specOf('none'), () => Promise.resolve(new Response(name)));
+
+  const before = await ctx.readAnswer('desk-1');
+  const impName = await ctx.readImpName('desk-1');
+
+  invariant(impName !== null, 'the runtime made the imp');
+
+  await runtime.destroy('desk-1');
+
+  const after = await ctx.imp.readForwardedBody(impName, GUEST_TOOL_PORT);
+
+  expect({ before, after }).toStrictEqual({ before: name, after: null });
+});
+
+test('it opens the forward again before the guest’s next process once impd ended it', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  const guest = await runtime.create('desk-1', ctx.specOf('none'), () =>
+    Promise.resolve(new Response('again')),
+  );
+
+  ctx.imp.impd.closeTunnels(1001, 'impd put the imp to sleep');
+
+  await waitFor(async () => {
+    const ended = await ctx.readAnswer('desk-1');
+
+    expect(ended).toBeNull();
+  });
+
+  await guest.exec({ argv: ['true'] });
+
+  const answer = await ctx.readAnswer('desk-1');
+
+  expect(answer).toBe('again');
+});
+
+test('it leaves its imps alone when the old sandboxes remove the imps of an owner', async () => {
+  const ctx = await setupTest({ publicEgress: true });
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+
+  const old = startImpSandboxes({ port: ctx.imp.port, toolTarget: () => ({ path: '/none' }) });
+
+  const removed = await Promise.all([old.removeOwned('sandboxes'), old.removeOwned('model-guest')]);
+  const name = await ctx.readImpName('desk-1');
+
+  expect({ removed, name }).toStrictEqual({ removed: [0, 0], name: expect.any(String) });
+});

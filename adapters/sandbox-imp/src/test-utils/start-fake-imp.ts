@@ -29,6 +29,10 @@ export interface FakeImp {
   // whether a connection to the tool port in the imp's guest reaches its reverse forward
   readonly probeForward: (impName: string) => Promise<boolean>;
 
+  // the body a GET from the imp's guest to the port gets through its reverse forward, or null when
+  // nothing listens there
+  readonly readForwardedBody: (impName: string, guestPort: number) => Promise<string | null>;
+
   // a count the guest's memory.events holds, no such file, or a connection that drops mid-read
   memoryKills: number | 'missing' | 'lost';
   refuseImageAdd: boolean;
@@ -40,7 +44,7 @@ export interface FakeImp {
   readonly removals: string[];
 }
 
-type FakeState = Omit<FakeImp, 'port' | 'guestToolPort' | 'probeForward'> & {
+type FakeState = Omit<FakeImp, 'port' | 'guestToolPort' | 'probeForward' | 'readForwardedBody'> & {
   execImp: string | null;
 };
 
@@ -156,6 +160,8 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
         return false;
       }
     },
+    readForwardedBody: (impName: string, guestPort: number) =>
+      readForwardedBody(getGuest(impName), guestPort),
   });
 }
 
@@ -337,4 +343,33 @@ async function readHostExit(child: Bun.Subprocess) {
   return child.signalCode === null
     ? { code: child.exitCode, signal: null }
     : { code: null, signal: String(child.signalCode) };
+}
+
+async function readForwardedBody(guest: TestGuest, guestPort: number): Promise<string | null> {
+  const [connected] = await Promise.allSettled([guest.connect(guestPort)]);
+
+  if (connected.status === 'rejected') {
+    return null;
+  }
+
+  const stream = connected.value;
+  const chunks: Uint8Array[] = [];
+  const ended = Promise.withResolvers<void>();
+
+  stream.on('data', (chunk: Uint8Array) => {
+    chunks.push(chunk);
+  });
+
+  stream.once('end', ended.resolve);
+  stream.once('close', ended.resolve);
+  stream.on('error', ended.resolve);
+  stream.write('GET / HTTP/1.1\r\nHost: guest\r\nConnection: close\r\n\r\n');
+
+  await ended.promise;
+
+  stream.destroy();
+
+  const response = new TextDecoder().decode(Buffer.concat(chunks));
+
+  return response.slice(response.indexOf('\r\n\r\n') + 4);
 }

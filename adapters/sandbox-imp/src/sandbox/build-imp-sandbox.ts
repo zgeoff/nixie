@@ -60,8 +60,12 @@ async function startImpProcess(ctx: ImpSandboxContext, command: ExecSpec): Promi
     killGraceMs: ctx.killGraceMs,
   });
 
+  // impd can start an idle sleep between the route's open and the exec's arrival. The sleep holds
+  // the exec until the imp wakes and ends the forward, so the route opens again once the exec starts.
   try {
     await exec.started;
+
+    await ctx.routes.open(ctx.id, ctx.spec);
   } catch (error) {
     exec.close();
     throw error;

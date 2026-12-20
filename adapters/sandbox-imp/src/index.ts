@@ -1,5 +1,6 @@
 export { buildImpPort } from './port/build-imp-port.ts';
 export type { ImpConnection } from './port/build-imp-port.ts';
+export { startImpRuntime } from './runtime/start-imp-runtime.ts';
 export { startImpSandboxes } from './sandbox/start-imp-sandboxes.ts';
 
 export type {
