@@ -2,12 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { activateImport, stageImport } from '@heynixie/kernel';
+import { createInstallation } from '@heynixie/kernel';
 import type { ImportSummary } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { buildNixieHostPlan } from '../start/build-nixie-host-plan.ts';
+import { buildNixie } from '../start/build-nixie.ts';
+import { NIXIE_ROLES } from '../start/constants.ts';
 import { openNixieKeyRing } from '../start/open-nixie-key-ring.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
@@ -21,8 +22,8 @@ async function setupTest() {
   const dataPath = join(folder, 'nixie.db');
   const rootKeyPath = join(folder, 'root.key');
 
-  // Stages an import of no events on an empty store file, as the import's first step does, and
-  // activates it with the summary when one is given.
+  // Creates the installation on an empty store file with the summary an import keeps, or stops
+  // its one import with a throw when no summary is given, which leaves it staged.
   const stage = async (summary: ImportSummary | null) => {
     await writeFile(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
     await writeFile(dataPath, '');
@@ -39,24 +40,29 @@ async function setupTest() {
 
     invariant(opened.kind === 'opened', 'the store did not open');
 
-    const built = buildNixieHostPlan(
-      opened.store,
-      key.keyRing,
-      { zone: 'UTC' },
-      { clock: systemClock, ids: systemIDs },
+    const created = await createInstallation(opened.store, {
+      keyRing: key.keyRing,
+      clock: systemClock,
+      ids: systemIDs,
+      roles: NIXIE_ROLES,
+      build: (actors) => {
+        const built = buildNixie(actors, { zone: 'UTC', clock: systemClock, ids: systemIDs });
+
+        onTestFinished(() => built.closeSearch());
+
+        return built;
+      },
+      imports:
+        summary === null
+          ? [() => Promise.reject(new Error('the import stopped before it activated'))]
+          : [],
+      summary: () => summary,
+    }).catch(() => ({ kind: 'stopped' }) as const);
+
+    invariant(
+      created.kind === (summary === null ? 'stopped' : 'created'),
+      `the install ended ${created.kind}`,
     );
-
-    onTestFinished(() => built.closeSearch());
-
-    const staged = await stageImport(built.plan, []);
-
-    invariant(staged.kind === 'staged', `the import did not stage: ${JSON.stringify(staged)}`);
-
-    const activated = summary === null ? null : await activateImport(built.plan, summary);
-
-    await opened.store.close();
-
-    invariant(activated === null || activated.kind === 'activated', 'the import did not activate');
   };
 
   return {

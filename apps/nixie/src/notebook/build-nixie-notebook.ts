@@ -14,12 +14,11 @@ export const NOTEBOOK_REACH = [
 ] as const;
 
 export interface NixieNotebookOptions {
-  readonly readAssistantActorID: () => string;
+  readonly assistantActorID: string;
 }
 
 // The notebook as the standard distribution wires it: the notebook is the assistant's, so the
-// installation's assistant actor sees every note, private ones included. The host binds that actor
-// after the features are built, so the notebook reads it on each call.
+// installation's assistant actor sees every note, private ones included.
 export function buildNixieNotebook(options: NixieNotebookOptions) {
-  return notebook({ assistantActorID: options.readAssistantActorID });
+  return notebook({ assistantActorID: options.assistantActorID });
 }

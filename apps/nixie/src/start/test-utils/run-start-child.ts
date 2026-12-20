@@ -93,7 +93,7 @@ if (mode === 'hold') {
     },
   };
 
-  const started = await openNixieHost(store, key.keyRing, { ...config, mode: 'start' }, deps);
+  const started = await openNixieHost(store, { keyRing: key.keyRing }, config, deps);
 
   if (started.kind !== 'started') {
     throw new Error(`the host did not start: ${started.reason}`);

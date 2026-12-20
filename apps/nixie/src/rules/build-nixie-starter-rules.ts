@@ -1,11 +1,11 @@
 import type { RuleBody } from '@heynixie/rules';
 import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
-import type { NixieActors } from '../start/pick-nixie-actors.ts';
+import type { Actors } from '../start/types.ts';
 
 // The generic rules every installation starts with, naming no person: reads and undoable changes
 // inside nixie run, and sign-in and the host's codes run unasked for a fresh install. Anything
 // else asks because no rule allows it, so the user can allow it from its card.
-export function buildNixieBaseRules(actors: NixieActors): readonly RuleBody[] {
+export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   return [
     {
       name: 'allow-reads',
@@ -22,7 +22,7 @@ export function buildNixieBaseRules(actors: NixieActors): readonly RuleBody[] {
     {
       name: 'allow-sign-in',
       ruling: 'allow',
-      actors: [actors.signIn.id],
+      actors: [actors['sign-in'].id],
       effects: [...SIGN_IN_OPERATIONS],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
     },
@@ -38,7 +38,7 @@ export function buildNixieBaseRules(actors: NixieActors): readonly RuleBody[] {
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
 // leaves these out, because the user's own v1 rules decide.
-export function buildNixieStarterRules(actors: NixieActors): readonly RuleBody[] {
+export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {

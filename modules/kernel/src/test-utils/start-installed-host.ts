@@ -2,6 +2,7 @@ import { allowAll } from '../authoring/allow-all.ts';
 import type { Store } from '../core-tier/types.ts';
 import { startHost } from '../host/start-host.ts';
 import type { StartOptions } from '../host/start-host.ts';
+import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
 import type { AnyFeature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
@@ -16,6 +17,9 @@ export interface InstalledHostOptions<
     Partial<Omit<HostPlan<Features, Services>, 'features' | 'services'>> {
   readonly features: Features;
   readonly services?: Services;
+
+  // Creates the installation first, with no import, as on a new store's first start.
+  readonly isNew?: boolean;
 }
 
 // Opens the installation and starts a host on it as a distribution does, with the worker loops
@@ -28,6 +32,19 @@ export async function startInstalledHost<
   store: Store,
   options: InstalledHostOptions<Features, Services>,
 ): Promise<StartResult<OperationsOf<Features, Services>>> {
+  if (options.isNew === true) {
+    const created = await createInstallation(
+      { ...store, close: () => Promise.resolve() },
+      { ...options, build: () => buildTestPlan(options), imports: [] },
+    );
+
+    if (created.kind === 'refused') {
+      await store.close();
+
+      return created;
+    }
+  }
+
   const installation = await openInstallation(store, options);
 
   if (installation.kind === 'refused') {

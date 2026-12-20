@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
+import { collectPrinted } from './collect-printed.ts';
+import { parseOnceLine } from './parse-once-line.ts';
+import type { OnceLine } from './parse-once-line.ts';
 import { runOnceSteps } from './run-once-steps.ts';
 import type { OnceStep } from './run-once-steps.ts';
-import { collectPrinted } from './test-utils/collect-printed.ts';
-import { parseOnceLine } from './test-utils/parse-once-line.ts';
-import type { OnceLine } from './test-utils/parse-once-line.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-once-'));

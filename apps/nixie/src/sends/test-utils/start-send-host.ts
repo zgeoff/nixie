@@ -1,12 +1,6 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import {
-  NeedsUserError,
-  allowAll,
-  defineFeature,
-  listOwnerSchemas,
-  startHost,
-} from '@heynixie/kernel';
+import { NeedsUserError, allowAll, defineFeature, listOwnerSchemas } from '@heynixie/kernel';
 import type {
   AttemptContext,
   Clock,
@@ -16,6 +10,7 @@ import type {
   RetryRule,
   Ruling,
 } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Migration, Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -100,7 +95,7 @@ const postMigrations: readonly Migration[] = [
 // file as a distribution starts it. Time stands still at the plan's time, so a test sets the time of
 // each start.
 export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost> {
-  const mode = existsSync(plan.dataPath) ? 'start' : 'install';
+  const isNew = !existsSync(plan.dataPath);
 
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: (error) => {
@@ -112,28 +107,21 @@ export async function startSendHost(plan: SendHostPlan): Promise<StartedSendHost
 
   const feature = buildPostFeature(plan);
 
-  const started = await startHost(
-    {
-      store: opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [feature],
-      policy: (_wired, input) =>
-        input.check.kind === 'attempt' && plan.hold === 'before'
-          ? holdForKill(plan, 'before')
-          : allowAll(),
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(opened.store, {
+    isNew,
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode },
-  );
+    roles: { owner: 'Owner' },
+    features: [feature],
+    policy: (_wired, input) =>
+      input.check.kind === 'attempt' && plan.hold === 'before'
+        ? holdForKill(plan, 'before')
+        : allowAll(),
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

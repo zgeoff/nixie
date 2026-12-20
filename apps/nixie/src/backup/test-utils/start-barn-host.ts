@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { allowAll, defineFeature, done, startHost } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import type { AttemptContext, Clock, ProbeResult, RetryRule } from '@heynixie/kernel';
+import { startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -26,7 +27,7 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.
 export async function startBarnHost(plan: BarnPlan) {
-  const mode = existsSync(plan.path) ? 'start' : 'install';
+  const isNew = !existsSync(plan.path);
 
   const opened = await openSqliteStore(plan.path, {
     onCommitHookError: (error) => {
@@ -36,25 +37,17 @@ export async function startBarnHost(plan: BarnPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const started = await startHost(
-    {
-      store: plan.wrap?.(opened.store) ?? opened.store,
-      keyRing: openLocalKeyRing(ROOT_KEY),
-      clock: buildStillClock(plan.atMs),
-      ids: {
-        uuid: () => crypto.randomUUID(),
-        bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
-      },
-      features: [buildBarnFeature(plan)],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [{ role: 'owner', label: 'Owner' }],
-      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
-      coreSubjects: [],
-      bind: () => {},
+  const started = await startInstalledHost(plan.wrap?.(opened.store) ?? opened.store, {
+    isNew,
+    keyRing: openLocalKeyRing(ROOT_KEY),
+    clock: buildStillClock(plan.atMs),
+    ids: {
+      uuid: () => crypto.randomUUID(),
+      bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
-    { mode },
-  );
+    roles: { owner: 'Owner' },
+    features: [buildBarnFeature(plan)],
+  });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import invariant from 'tiny-invariant';
 
 const markPath = process.env['NIXIE_KILL_MARK'] ?? '';
-const killedKind = 'loop.turn-ended';
+const killedKind = 'agent.turn-ended';
 const held: string[] = [];
 let isArmed = false;
 const nativePostMessage: unknown = Reflect.get(Worker.prototype, 'postMessage');

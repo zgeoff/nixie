@@ -2,7 +2,7 @@ import { INVALID_SETTING } from '../config/constants.ts';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
-import type { NixiePlanOptions } from './build-nixie-host-plan.ts';
+import type { NixiePlanOptions } from './build-nixie.ts';
 
 export interface NixieServeSettings {
   // 0 picks a free port.

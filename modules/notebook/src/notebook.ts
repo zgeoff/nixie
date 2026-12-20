@@ -13,10 +13,9 @@ import { buildNotebookProjection } from './state/build-notebook-projection.ts';
 import type { NotebookContext } from './types.ts';
 
 export interface NotebookOptions {
-  // The assistant's actor ID, read on each call, because the distribution learns it only once the
-  // kernel binds the installation's actors. Every other actor, the owner included, reads a
-  // private note as missing.
-  readonly assistantActorID: () => string;
+  // The assistant's actor ID. Every other actor, the owner included, reads a private note as
+  // missing.
+  readonly assistantActorID: string;
 }
 
 // Notes with a version for each edit, links between notes and to events, retirement and
@@ -26,7 +25,7 @@ export function notebook(options: NotebookOptions) {
 
   const context: NotebookContext = {
     kit,
-    isAssistant: (actorID) => actorID === options.assistantActorID(),
+    isAssistant: (actorID) => actorID === options.assistantActorID,
   };
 
   return kit.feature({

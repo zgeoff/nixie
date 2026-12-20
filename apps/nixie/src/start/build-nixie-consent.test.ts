@@ -1,16 +1,15 @@
 import { expect, test } from 'bun:test';
-import { SendRefusedError, defineFeature } from '@heynixie/kernel';
+import { SendRefusedError, defineFeature, listOperations } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { rules } from '@heynixie/rules';
+import { createRules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixieConsent } from './build-nixie-consent.ts';
-import { pickNixieActors } from './pick-nixie-actors.ts';
-import type { NixieActors } from './pick-nixie-actors.ts';
+import type { Actors } from './types.ts';
 
 async function setupTest() {
-  const ruling = rules();
+  const ruling = createRules();
   const attempts: string[] = [];
   let isRefusing = true;
   const note = z.object({ text: z.string() });
@@ -48,31 +47,27 @@ async function setupTest() {
     },
   });
 
-  let bound: NixieActors | null = null;
   const features = [ruling.feature, post] as const;
+
+  const actors: Actors = {
+    owner: { id: 'owner', label: 'you' },
+    assistant: { id: 'assistant', label: 'the assistant' },
+    host: { id: 'host', label: 'the host' },
+    'sign-in': { id: 'sign-in', label: 'sign-in' },
+  };
 
   const testHost = await startTestHost({
     features,
     policy: ruling.policy(
       buildNixieConsent(
-        () => bound,
+        actors,
         () => 'UTC',
+        () => listOperations(features),
       ),
     ),
-    actors: [
-      { id: 'owner', label: 'you' },
-      { id: 'assistant', label: 'the assistant' },
-      { id: 'host', label: 'the host' },
-      { id: 'sign-in', label: 'sign-in' },
-    ],
+    actors: Object.values(actors),
     startMs: 1_800_000_000_000,
   });
-
-  const actors = pickNixieActors(testHost.host.actors);
-
-  bound = actors;
-
-  ruling.bind(testHost.host, features);
 
   const you = testHost.host.capability(actors.owner, [
     'rules.change',

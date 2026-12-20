@@ -4,6 +4,7 @@ export { startHost } from './host/start-host.ts';
 
 export {
   createInstallation,
+  type CreatedInstallation,
   type Import,
   type ImportInto,
 } from './installation/create-installation.ts';

@@ -3,11 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { collectPrinted } from './collect-printed.ts';
+import { parseOnceLine } from './parse-once-line.ts';
+import type { OnceLine } from './parse-once-line.ts';
 import type { OnceRetry, OnceStep } from './run-once-steps.ts';
 import type { HoldPoint } from './start-once-host.ts';
-import { collectPrinted } from './test-utils/collect-printed.ts';
-import { parseOnceLine } from './test-utils/parse-once-line.ts';
-import type { OnceLine } from './test-utils/parse-once-line.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-once-'));

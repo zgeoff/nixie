@@ -1,11 +1,11 @@
 import { buildNixieBaseRules } from '@heynixie/nixie';
-import type { NixieActors } from '@heynixie/nixie';
+import type { Actors } from '@heynixie/nixie';
 import type { FeatureImporter } from '@heynixie/v1-import/extension';
 
 // Writes the distribution's base rules first in the conversion window, so an imported installation
 // still signs a device in and takes a host-issued code when its v1 rules hold none for them. The
 // user's own v1 rules decide the rest. It claims no v1 table.
-export function buildStarterRulesImporter(readActors: () => NixieActors | null): FeatureImporter {
+export function buildStarterRulesImporter(readActors: () => Actors | null): FeatureImporter {
   return {
     name: 'starter rules',
     tables: [],

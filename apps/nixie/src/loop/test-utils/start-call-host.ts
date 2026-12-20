@@ -1,18 +1,16 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { toThreadRef } from '@heynixie/agent';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { defineFeature, done, startHost } from '@heynixie/kernel';
+import { defineFeature, done, openInstallation, startHost } from '@heynixie/kernel';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildNixieHostPlan } from '../../start/build-nixie-host-plan.ts';
+import { buildNixie } from '../../start/build-nixie.ts';
+import { NIXIE_ROLES } from '../../start/constants.ts';
 import { installNixieHost } from '../../start/install-nixie-host.ts';
-import { makeCapabilityFor } from '../../start/make-capability-for.ts';
 import { openNixieKeyRing } from '../../start/open-nixie-key-ring.ts';
-import { pickNixieActors } from '../../start/pick-nixie-actors.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 
 export interface CallHostPlan {
@@ -79,8 +77,18 @@ export async function startCallHost(plan: CallHostPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const nixie = buildNixieHostPlan(opened.store, key.keyRing, config, {
+  const installation = await openInstallation(opened.store, {
     ...DEPS,
+    keyRing: key.keyRing,
+    roles: NIXIE_ROLES,
+  });
+
+  invariant(installation.kind === 'opened', `the store did not open: ${installation.kind}`);
+
+  const nixie = buildNixie(installation.actors, {
+    ...config,
+    ...DEPS,
+    addedReach: ['probe.wait'],
     model: {
       bootstrap: {
         profile: {
@@ -98,49 +106,23 @@ export async function startCallHost(plan: CallHostPlan) {
   });
 
   const started = await startHost(
-    {
-      ...nixie.plan,
-      features: [...nixie.plan.features, buildProbeFeature(plan)],
-      bind: (host) => {
-        nixie.plan.bind(host);
-
-        const actors = pickNixieActors(host.actors);
-
-        nixie.built.assistant.bind({
-          capability: host.capability(
-            actors.assistant,
-            [...nixie.built.assistant.reach, 'probe.wait'],
-            {
-              cause: [toThreadRef(CONVERSATION_THREAD_ID)],
-            },
-          ),
-          shortIDs: host.shortIDs,
-          runRead: host.readPorts,
-          readMemoryContext: (input, cause) =>
-            host
-              .capability(actors.assistant, ['memory.context'], { cause })
-              .act('memory.context', input),
-          assistantActorID: actors.assistant.id,
-          ownerActorID: actors.owner.id,
-          capabilityFor: makeCapabilityFor(host, actors.assistant, nixie.operations),
-        });
-      },
-    },
-    { mode: 'start', onWorkerFailure: logError },
+    installation,
+    { ...nixie, features: [...nixie.features, buildProbeFeature(plan)] },
+    { onWorkerFailure: logError },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-  const owner = started.host.capability(pickNixieActors(started.host.actors).owner, [
+  const owner = started.host.capability(installation.actors.owner, [
     'conversation.post',
     'conversation.read',
-    'loop.transcript',
+    'agent.transcript',
     'tasks.start',
     'tasks.list',
   ]);
 
   const readEntries = async (threadID: string) => {
-    const transcript = await owner.act('loop.transcript', { threadID });
+    const transcript = await owner.act('agent.transcript', { threadID });
 
     invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
@@ -191,7 +173,7 @@ export async function startCallHost(plan: CallHostPlan) {
     },
     readState: async (): Promise<CallState> => {
       // The transcript first, so a turn it shows as ended has its reply in the conversation read.
-      const transcript = await owner.act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const transcript = await owner.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
       const read = await owner.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the conversation read ended ${read.kind}`);

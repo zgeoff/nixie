@@ -2,20 +2,16 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AGENT_SUBJECTS, toThreadRef } from '@heynixie/agent';
+import { toThreadRef } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
-import {
-  SendRefusedError,
-  allowAll,
-  defineFeature,
-  done,
-  field,
-  listOwnerSchemas,
-  startHost,
-} from '@heynixie/kernel';
+import { SendRefusedError, defineFeature, done, field, listOwnerSchemas } from '@heynixie/kernel';
 import type { LateNotice, ShortIDs, UntypedCapability } from '@heynixie/kernel';
-import { createTestIDs } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  createTestIDs,
+  startInstalledHost,
+} from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
@@ -208,19 +204,16 @@ async function setupTest() {
     return bound;
   };
 
-  const started = await startHost(
+  const started = await startInstalledHost(
+    { ...opened.store, close: () => Promise.resolve() },
     {
-      store: opened.store,
+      isNew: true,
       keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1)),
       clock: systemClock,
       ids: createTestIDs(),
+      roles: { owner: 'Owner', assistant: 'Assistant' },
       features: [inbox.feature, garden],
-      policy: allowAll,
-      policyTimeoutMs: 5000,
-      actors: [
-        { role: 'owner', label: 'Owner' },
-        { role: 'assistant', label: 'Assistant' },
-      ],
+      services: [buildSubjectsService('agent', ['thread'])],
       outbox: {
         get: () =>
           makeNoticeOutbox({
@@ -240,39 +233,34 @@ async function setupTest() {
             clock: systemClock,
           }),
       },
-      coreSubjects: [AGENT_SUBJECTS],
-      bind: (host) => {
-        const assistant = host.actors.get('assistant');
-
-        invariant(assistant !== undefined, 'the host has no assistant');
-
-        bound = {
-          capability: host.capability(
-            assistant,
-            ['garden.post', 'garden.post-plain', 'garden.post-private', 'garden.post-refused'],
-            { cause: [toThreadRef(CONVERSATION_THREAD_ID)] },
-          ),
-
-          // A thread no inbox owns, so each late notice of its actions waits in the outbox.
-          allotment: host.capability(assistant, ['garden.post-plain'], {
-            cause: [toThreadRef('allotment')],
-          }),
-          elsewhere: host.capability(assistant, ['garden.post-elsewhere'], {
-            cause: [toThreadRef(CONVERSATION_THREAD_ID)],
-          }),
-          shortIDs: host.shortIDs,
-        };
-      },
     },
-    { mode: 'install' },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
   const host = started.host;
   const owner = host.actors.get('owner');
+  const assistant = host.actors.get('assistant');
 
-  invariant(owner !== undefined, 'the host has no owner');
+  invariant(owner !== undefined && assistant !== undefined, 'the host has no owner or assistant');
+
+  bound = {
+    capability: host.capability(
+      assistant,
+      ['garden.post', 'garden.post-plain', 'garden.post-private', 'garden.post-refused'],
+      { cause: [toThreadRef(CONVERSATION_THREAD_ID)] },
+    ),
+
+    // A thread no inbox owns, so each late notice of its actions waits in the outbox.
+    allotment: host.capability(assistant, ['garden.post-plain'], {
+      cause: [toThreadRef('allotment')],
+    }),
+    elsewhere: host.capability(assistant, ['garden.post-elsewhere'], {
+      cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+    }),
+    shortIDs: host.shortIDs,
+  };
+
   onTestFinished(() => host.stop());
   onTestFinished(() => opened.store.close());
 

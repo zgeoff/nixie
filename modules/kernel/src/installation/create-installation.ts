@@ -177,9 +177,12 @@ async function runImports<Role extends string>(
   const log = started.log;
 
   const into: ImportInto<Role> = {
-    // Every operation, so one that declares a send answers unreachable instead of throwing.
+    // Only the operation asked for, so two operations elsewhere that share a tool name never stop
+    // an import, and one the host left out, such as one that declares a send, answers unreachable.
     act: (role, operation, input) =>
-      host.capabilityAllExcept(actors[role], []).actUnchecked(operation, input),
+      context.operations.get(operation) === undefined
+        ? Promise.resolve({ kind: 'unreachable', operation })
+        : host.capability(actors[role], [operation]).actUnchecked(operation, input),
     write: (work) =>
       context.store.withWriteTransaction(async (tx) => {
         const state = await readInstallationState(tx);

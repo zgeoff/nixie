@@ -1,18 +1,28 @@
-import type { ActorRole } from '@heynixie/kernel';
-
-// The roles every installation stores an actor for. The kernel mints each one's ID at install.
-export const NIXIE_ACTOR_ROLES: readonly ActorRole[] = [
-  { role: 'owner', label: 'you' },
-  { role: 'assistant', label: 'the assistant' },
-  { role: 'host', label: 'the host' },
-  { role: 'sign-in', label: 'sign-in' },
-];
+// The roles every installation stores an actor for, each with its label. The kernel mints each
+// one's ID at install. The host runs the commands typed on the host, such as issuing the first
+// sign-in code, and sign-in signs a browser in before it has a session.
+export const NIXIE_ROLES = {
+  owner: 'you',
+  assistant: 'the assistant',
+  host: 'the host',
+  'sign-in': 'sign-in',
+} as const;
 
 // The operations a host command reaches: the codes that sign a device in while nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
 // Reached only through the sign-in capability, never by a signed-in client.
 export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
+
+// A change to what the assistant knows or may do waits two weeks for your answer, as v1's skill,
+// rule change, prompt and server proposals did.
+export const LONG_QUESTION_OPERATIONS = [
+  'skills.write',
+  'skills.edit',
+  'skills.retire',
+  'rules.change',
+  'instructions.change',
+] as const;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

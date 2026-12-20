@@ -1,9 +1,9 @@
 import { openNixieHost } from './open-nixie-host.ts';
-import type { NixieHostDeps, NixieHostOptions, OpenedHost } from './open-nixie-host.ts';
+import type { NixieHostDeps, NixiePlanOptions, OpenedHost } from './open-nixie-host.ts';
 import { openNixieStore } from './open-nixie-store.ts';
 import type { NixieStoreConfig, NixieStoreDeps } from './open-nixie-store.ts';
 
-export interface NixieStartConfig extends Omit<NixieHostOptions, 'mode'>, NixieStoreConfig {}
+export interface NixieStartConfig extends NixiePlanOptions, NixieStoreConfig {}
 
 export interface NixieStartDeps extends NixieHostDeps, NixieStoreDeps {}
 
@@ -20,5 +20,5 @@ export async function startNixieHost(
     return opened;
   }
 
-  return openNixieHost(opened.store, opened.keyRing, { ...config, mode: 'start' }, deps);
+  return openNixieHost(opened.store, { keyRing: opened.keyRing }, config, deps);
 }

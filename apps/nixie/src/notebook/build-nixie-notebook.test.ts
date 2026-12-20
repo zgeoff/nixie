@@ -47,7 +47,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
     },
     readTranscriptText: async () => {
-      const read = await nixie.you.act('loop.transcript', { threadID: CONVERSATION_THREAD_ID });
+      const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 

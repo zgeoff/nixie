@@ -135,6 +135,7 @@ function buildGoneListing(operation: string): Listing {
     output: outside,
     refusal: outside,
     effects: [],
+    content: null,
     keepsResult: true,
   };
 }
