@@ -57,13 +57,13 @@ export async function runV2Conversation(): Promise<Transcript> {
       testHost.scripted.push({
         ...reply,
         when: (request: ScriptedRequest) => {
-          const isPicked = accepts(request);
+          const isAccepted = accepts(request);
 
-          if (isPicked && reply.text !== undefined) {
+          if (isAccepted && reply.text !== undefined) {
             picked.add(reply.text);
           }
 
-          return isPicked;
+          return isAccepted;
         },
       });
     }
@@ -110,7 +110,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   const waitForReply = async (text: string) => {
     await waitFor(async () => {
-      expect(picked.has(text)).toBeTrue();
+      expect([...picked]).toContain(text);
 
       const read = await you.act('conversation.read', {});
 
@@ -313,7 +313,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   // v2's starter rules ask before an action that can't be undone, such as a task's start.
   await waitFor(async () => {
-    expect(picked.has('Passed to the Seed count task.')).toBeTrue();
+    expect([...picked]).toContain('Passed to the Seed count task.');
 
     await approveQuestion('Seed count');
   });
@@ -324,7 +324,7 @@ export async function runV2Conversation(): Promise<Transcript> {
 
   // The same rule asks before the task's report.
   await waitFor(async () => {
-    expect(picked.has('Reported.')).toBeTrue();
+    expect([...picked]).toContain('Reported.');
 
     await approveQuestion('The shelf holds 12 packets.');
   });
