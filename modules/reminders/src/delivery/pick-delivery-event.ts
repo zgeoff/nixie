@@ -1,5 +1,6 @@
+import type { DueResult } from '@heynixie/timers';
 import { match } from 'ts-pattern';
-import type { DueResult, ReminderEvent } from '../types.ts';
+import type { ReminderEvent } from '../types.ts';
 
 export type DeliveryOutcome =
   | { readonly kind: 'accepted'; readonly receipt: string }
@@ -12,7 +13,7 @@ export interface DeliveryStep {
 }
 
 // Every try is recorded. Wait and failure keep the timer due with no cap, until the receiver
-// accepts or the owner reschedules or cancels. Scheduling's retry reason is fixed text, because the
+// accepts or the owner reschedules or cancels. The timer's retry reason is fixed text, because the
 // receiver's own words belong only in the sealed reminders event.
 export function pickDeliveryEvent(
   occurrenceID: string,

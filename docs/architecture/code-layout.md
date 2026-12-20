@@ -37,6 +37,7 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/secrets`           | core         | the secrets service: keeps each feature's secret values, hands out sealed secrets, renews sign-ins, and scrubs every known value                 |                                |
 | `modules/settings`          | core         | a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change                             |                                |
 | `modules/storage`           | core         | the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations                               | `./test-utils`                 |
+| `modules/timers`            | core         | the timers service: times that call a feature back when they come due, once or on a schedule                                                     | `./test-utils`                 |
 | `modules/versions`          | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                                           | `./import`                     |
 | `modules/code`              | feature      | the code the model runs in a sandbox                                                                                                             | `./import`, `./test-utils`     |
 | `modules/conversation`      | feature      | the local conversation and its delivered messages                                                                                                |                                |
@@ -48,7 +49,6 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                                         | `./import`                     |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                                       |                                |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                         |                                |
-| `modules/scheduling`        | feature      | timers that call a feature back when they come due                                                                                               |                                |
 | `modules/skills`            | feature      | the skills the model reads, the owner's and its own, and the gate that shows one before a tool it covers                                         | `./import`                     |
 | `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                                                   | `./test-utils`                 |
 | `modules/time`              | feature      | the time tool                                                                                                                                    |                                |
@@ -143,9 +143,12 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.
 
-`bun run check:name-leaks` refuses the folder name of a feature package in the `src/` of a core
-package. It also refuses the key of a service, such as `search`, in a core package other than the
-one that owns that service.
+`bun run check:name-leaks` refuses:
+
+- the folder name of a feature package in the `src/` of a core package;
+- the key of a service, such as `timers` or `search`, in any core package other than the one that
+  owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
+  the kernel's one plug-in point.
 
 `bun run test` refuses:
 

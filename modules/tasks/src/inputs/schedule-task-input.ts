@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
+import { parseJobTiming } from '../schedule/parse-job-timing.ts';
 import { briefField } from './brief-field.ts';
 import { limitsField } from './limits-field.ts';
 import { nameField } from './name-field.ts';
@@ -15,7 +15,7 @@ const SCHEDULE_DESCRIPTION =
   'zone is an IANA zone, or owner (the default). catchUp is once (the default) or ' +
   'skip, for runs missed while the assistant was off. Runs come at least 5 minutes apart.';
 
-// Exactly one of at or schedule, read by the trigger parser. A schedule takes the repeat shape: the
+// Exactly one of at or schedule, read by the timing parser. A schedule takes the repeat shape: the
 // v1 shape comes in only through an import.
 export const scheduleTaskInput = z
   .object({
@@ -31,7 +31,7 @@ export const scheduleTaskInput = z
     limits: limitsField.optional(),
   })
   .superRefine((input, context) => {
-    const issue = pickTriggerIssue(input.at, input.schedule);
+    const issue = pickTimingIssue(input.at, input.schedule);
 
     if (issue !== null) {
       context.addIssue({ code: 'custom', message: issue, input });
@@ -40,21 +40,13 @@ export const scheduleTaskInput = z
 
 export type ScheduleTaskInput = z.infer<typeof scheduleTaskInput>;
 
-function pickTriggerIssue(at: string | undefined, schedule: unknown): string | null {
+function pickTimingIssue(at: string | undefined, schedule: unknown): string | null {
   if ((at === undefined) === (schedule === undefined)) {
     return 'set exactly one of at, for one time, or schedule, to repeat';
   }
 
   const given = at === undefined ? { schedule } : { at };
-  const trigger = parseTrigger(given);
+  const timing = parseJobTiming(given);
 
-  if (trigger.kind === 'invalid') {
-    return trigger.issue;
-  }
-
-  if ('schedule' in trigger.input && !('repeat' in trigger.input.schedule)) {
-    return 'set schedule.repeat, such as { frequency: "daily", at: ["09:00"] }';
-  }
-
-  return null;
+  return timing.kind === 'invalid' ? timing.issue : null;
 }

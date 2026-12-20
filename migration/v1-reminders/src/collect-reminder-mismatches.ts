@@ -1,7 +1,7 @@
 import type { JsonObject, Reference, SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import { REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from '@heynixie/reminders';
-import { timerSubjectType } from '@heynixie/scheduling';
+import { timerSubjectType } from '@heynixie/timers';
 import type { Mismatch } from '@heynixie/v1-import/extension';
 import { match } from 'ts-pattern';
 import type { EventIdentity } from './build-reminder-events.ts';

@@ -173,6 +173,9 @@ export interface Eraser {
 
 export interface EraseResult {
   readonly erasedEventIDs: readonly string[];
+
+  // Each erased event's subject type once, a copy's among them.
+  readonly erasedSubjectTypes: readonly string[];
 }
 
 export type KeyRingCheck =

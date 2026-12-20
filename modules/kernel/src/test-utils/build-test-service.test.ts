@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { allowAll } from '../authoring/allow-all.ts';
 import { done } from '../authoring/done.ts';
@@ -172,7 +173,42 @@ function setupTest() {
     return { result, migrations: migrations.count };
   };
 
-  return { counts, buildGarden, buildChime, startCounting };
+  // Starts on a store of its own, and keeps each worker failure the start reports.
+  const startWatched = async (services: readonly Service[]) => {
+    const store = await createTestStore([]);
+
+    const failures: unknown[] = [];
+
+    onTestFinished(() => store.close());
+
+    const starting = startHost(
+      {
+        store,
+        keyRing,
+        clock,
+        ids: createTestIDs(),
+        features: [],
+        services,
+        policy: allowAll,
+        policyTimeoutMs: 5000,
+        actors: [{ role: 'owner', label: 'Owner' }],
+        outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+        coreSubjects: [],
+        bind: () => {},
+      },
+      {
+        mode: 'install',
+        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+        onWorkerFailure: (failure) => {
+          failures.push(failure);
+        },
+      },
+    );
+
+    return { starting, failures };
+  };
+
+  return { counts, buildGarden, buildChime, startCounting, startWatched, clock };
 }
 
 test('it hands a service what its access picks of a feature transaction', async () => {
@@ -649,6 +685,52 @@ test('it fails the start and stops each service when the ready of a service fail
     settled: [{ status: 'rejected', reason: new Error('the notebook is locked') }],
     stopped: ['notes'],
   });
+});
+
+test('it names a service that is still not ready 10 s into the start once, and keeps waiting for it', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: () => ({ ready: Promise.withResolvers<undefined>().promise }),
+  });
+
+  const watched = await ctx.startWatched([notes.service]);
+
+  await waitFor(() => {
+    ctx.clock.advance(10_000);
+
+    expect(watched.failures).toHaveLength(1);
+  });
+
+  ctx.clock.advance(60_000);
+
+  const settled = await Promise.race([watched.starting, Promise.resolve('waiting')]);
+
+  expect({ failures: watched.failures, settled }).toStrictEqual({
+    failures: [{ worker: 'notes', reason: 'the notes service is not ready after 10 s' }],
+    settled: 'waiting',
+  });
+});
+
+test('it names no service that gets ready within 10 s of the start', async () => {
+  const ctx = setupTest();
+  const ready = Promise.withResolvers<undefined>();
+  const notes = buildTestService({ key: 'notes', start: () => ({ ready: ready.promise }) });
+
+  const watched = await ctx.startWatched([notes.service]);
+
+  ctx.clock.advance(5000);
+  ready.resolve(undefined);
+
+  const started = await watched.starting;
+
+  invariant(started.kind === 'started', 'the host started');
+  onTestFinished(() => started.host.stop());
+
+  ctx.clock.advance(60_000);
+
+  expect(watched.failures).toStrictEqual([]);
 });
 
 test('it fails the start and stops each started service when a later service throws in its start', async () => {

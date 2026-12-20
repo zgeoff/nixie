@@ -363,7 +363,10 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
       { state: 'present', text: 'SYNTH-alpha' },
       { state: 'forgotten', text: null },
       { state: 'present', text: 'Here is the meter log.' },
-      { state: 'present', text: 'Overdue call' },
+      {
+        state: 'present',
+        text: 'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and fired 1 h late.',
+      },
     ],
   });
 });
@@ -413,7 +416,13 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
   }).toStrictEqual({
-    texts: ['SYNTH-alpha', null, 'Here is the meter log.', 'Overdue call', 'Check the meter again'],
+    texts: [
+      'SYNTH-alpha',
+      null,
+      'Here is the meter log.',
+      'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and fired 1 h late.',
+      'Check the meter again',
+    ],
     jobs: ['meterrun01'],
     scheduled: ['aaaaaaaa-0000-4000-8000-000000000072'],
   });

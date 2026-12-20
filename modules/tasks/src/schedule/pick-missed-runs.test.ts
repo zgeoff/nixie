@@ -64,7 +64,7 @@ test.each<[string, MissedRunsCase]>([
     },
   ],
   [
-    'a trigger no job can be scheduled with is unscheduled',
+    'a timing no job can be scheduled with is unscheduled',
     { given: {}, afterAt: '2026-03-01T12:00:00+11:00', expected: { kind: 'unscheduled' } },
   ],
 ])('it reports that %s', (_title, row) => {

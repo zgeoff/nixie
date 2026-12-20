@@ -1,6 +1,8 @@
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { EventLog } from '../core-tier/types.ts';
+import { addUseProjections } from '../host/add-use-projections.ts';
 import { collectFeatures } from '../host/collect-features.ts';
+import { collectServices } from '../host/collect-services.ts';
 import { openLoggedStore } from '../host/start-host.ts';
 import type { OpenPoints } from '../host/start-host.ts';
 import type { Actor, AnyFeature, HostPlan, ImportedActor, StartResult } from '../types.ts';
@@ -8,7 +10,7 @@ import { readInstallationState } from './read-installation.ts';
 
 export type StagePlan = Pick<
   HostPlan<readonly AnyFeature[]>,
-  'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'actors'
+  'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'actors' | 'services'
 >;
 
 export interface StagedImport {
@@ -40,14 +42,23 @@ export async function stageImportAt(
   importedActors: readonly ImportedActor[],
   points: OpenPoints,
 ): Promise<StagedImport | StageRefusal> {
-  const collected = collectFeatures(plan.features);
+  const services = plan.services ?? [];
+  const usedServices = collectServices(services, plan.features);
+
+  if (usedServices.kind === 'refused') {
+    return { kind: 'refused', reason: 'installation', detail: usedServices.issue };
+  }
+
+  // Each service's owner stages beside the features, so the import can write the service's tables.
+  const features = addUseProjections(services, usedServices);
+  const collected = collectFeatures(features);
 
   if (collected.kind === 'refused') {
     return { kind: 'refused', reason: 'installation', detail: collected.issue };
   }
 
   const opened = await openLoggedStore(
-    plan,
+    { ...plan, features },
     {
       step: 'stage',
       declared: plan.actors,

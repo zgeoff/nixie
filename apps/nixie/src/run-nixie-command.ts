@@ -6,22 +6,19 @@ import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
 import type { HostSocket } from './host/serve-host-socket.ts';
 import { makePreviewRelay } from './loop/make-preview-relay.ts';
-import type { PreviewRelay } from './loop/make-preview-relay.ts';
 import { pickModelHostDeps } from './model-guest/pick-model-host-deps.ts';
 import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
 import type { ModelFromSettings, ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { pickNixieEncoder } from './search/pick-nixie-encoder.ts';
-import { serveNixie } from './serve/serve-nixie.ts';
-import type { NixieServer } from './serve/serve-nixie.ts';
+import { openStartingServer } from './serve/open-starting-server.ts';
 import { installNixieHost } from './start/install-nixie-host.ts';
 import { openNixieHost } from './start/open-nixie-host.ts';
 import type { NixieHost } from './start/open-nixie-host.ts';
 import { openNixieStore } from './start/open-nixie-store.ts';
 import { pickNixieSettings } from './start/pick-nixie-settings.ts';
-import type { NixieServeSettings, NixieSettings } from './start/pick-nixie-settings.ts';
+import type { NixieSettings } from './start/pick-nixie-settings.ts';
 import type { NixieStartDeps } from './start/start-nixie-host.ts';
 import { systemIDs } from './start/system-ids.ts';
-import { createHTTPTransport } from './transport/create-http-transport.ts';
 import type { NixieEnv } from './types.ts';
 
 export interface CommandIO {
@@ -200,6 +197,24 @@ async function runStart(
   const encoder = pickNixieEncoder(settings.encoderDir);
   const previews = makePreviewRelay();
 
+  const served =
+    settings.serve === null
+      ? null
+      : openStartingServer(settings.serve, {
+          clock: io.clock ?? systemClock,
+          print: io.print,
+          previews,
+        });
+
+  if (served?.kind === 'failed') {
+    await opened.store.close();
+    await model?.stop();
+
+    io.print(`start failed at serve: ${served.error}`);
+
+    return 1;
+  }
+
   const hosted = await openNixieHost(
     opened.store,
     opened.keyRing,
@@ -207,16 +222,21 @@ async function runStart(
     {
       ...deps,
       onUpdate: previews.writeUpdate,
+      onWorkerFailure: (failure) => {
+        io.print(`worker warning: ${failure.worker}: ${failure.reason}`);
+      },
       ...pickModelHostDeps(model),
       ...(encoder === null ? {} : { encoder }),
     },
   ).catch(async (error: unknown) => {
+    await served?.server.stop();
     await model?.stop();
 
     throw error;
   });
 
   if (hosted.kind === 'refused') {
+    await served?.server.stop();
     await model?.stop();
 
     io.print(`refused ${hosted.reason}: ${hosted.detail}`);
@@ -229,6 +249,7 @@ async function runStart(
   const claimed = await claimModel(model, nixie.installationID);
 
   if (claimed.kind === 'failed') {
+    await served?.server.stop();
     await nixie.stop();
     await model?.stop();
 
@@ -241,6 +262,7 @@ async function runStart(
   const socket = openHostSocket(nixie, socketPath);
 
   if (socket.kind === 'failed') {
+    await served?.server.stop();
     await nixie.stop();
     await model?.stop();
 
@@ -249,25 +271,7 @@ async function runStart(
     return 1;
   }
 
-  const served =
-    settings.serve === null
-      ? null
-      : openServer(nixie, settings.serve, {
-          clock: io.clock ?? systemClock,
-          print: io.print,
-          previews,
-        });
-
-  if (served?.kind === 'failed') {
-    await socket.socket.stop();
-    await nixie.stop();
-    await model?.stop();
-
-    io.print(`start failed at serve: ${served.error}`);
-
-    return 1;
-  }
-
+  served?.attach(nixie);
   io.print(`running ${settings.dataPath}`);
 
   if (served !== null) {
@@ -347,50 +351,5 @@ function openHostSocket(nixie: NixieHost, socketPath: string): Opened<{ socket: 
     return { kind: 'open', socket: serveHostSocket(nixie.hostCodes, socketPath) };
   } catch (error) {
     return { kind: 'failed', error: `${socketPath}: ${String(error)}` };
-  }
-}
-
-// How often an open live stream checks its session again, so a revoke reaches it.
-const SESSION_RECHECK_MS = 30_000;
-
-interface ServerIO {
-  readonly clock: Clock;
-  readonly print: (line: string) => void;
-
-  // Where the loop's updates arrive; the served live stream carries the conversation's.
-  readonly previews: PreviewRelay;
-}
-
-function openServer(
-  nixie: NixieHost,
-  serve: NixieServeSettings,
-  io: ServerIO,
-): Opened<{ server: NixieServer }> {
-  const api = createHTTPTransport({
-    you: nixie.you,
-    actor: nixie.actors.owner,
-    sessions: nixie.sessions,
-    readHeadSeq: () => nixie.host.readHeadSeq(),
-    verifyPresence: null,
-    clock: io.clock,
-    sessionRecheckMs: SESSION_RECHECK_MS,
-    printFailure: (line) => {
-      io.print(`warning: ${line}`);
-    },
-  });
-
-  try {
-    const server = serveNixie({
-      api,
-      readHeadSeq: () => nixie.host.readHeadSeq(),
-      clock: io.clock,
-      ...serve,
-    });
-
-    io.previews.connect(api.writePreview);
-
-    return { kind: 'open', server };
-  } catch (error) {
-    return { kind: 'failed', error: `port ${String(serve.port)}: ${String(error)}` };
   }
 }

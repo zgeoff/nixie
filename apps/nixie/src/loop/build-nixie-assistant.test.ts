@@ -1234,7 +1234,7 @@ test('it edits a memory to come from your message and a note together, citing bo
   ]);
 });
 
-test('it runs a one-time job and a reminder due at the same moment on the one scheduler, and later rounds run neither again', async () => {
+test('it runs a one-time job and a reminder due at the same moment on the timers service, and later rounds run neither again', async () => {
   const ctx = await setupTest([
     {
       text: 'The gutters are clear.',

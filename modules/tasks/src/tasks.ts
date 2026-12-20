@@ -8,11 +8,16 @@ import type {
   TurnEnded,
 } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
+import { timers } from '@heynixie/timers';
+import type { DueResult, DueTime } from '@heynixie/timers';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
 import {
   DEFAULT_CLEANUP_EVERY_MS,
   DEFAULT_HOP_LIMIT,
   DEFAULT_SLOTS,
+  RUN_SUBJECT_TYPE,
+  TASK_SUBJECT_TYPE,
   ZONE_CHECK_EVERY_MS,
 } from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
@@ -45,7 +50,7 @@ import { writeDeliveredItem } from './thread/write-delivered-item.ts';
 import { writeReply } from './thread/write-reply.ts';
 import { writeRequestMeter } from './thread/write-request-meter.ts';
 import { writeTaskEnd } from './thread/write-task-end.ts';
-import type { DueHandler, TasksOptions, TasksTables } from './types.ts';
+import type { TasksOptions, TasksScope, TasksTables } from './types.ts';
 
 // Background tasks, each a model loop thread whose capability reaches only the tools its start
 // names. A started task reports its final reply and ends; a job's task reports each run and rests.
@@ -72,6 +77,10 @@ export function tasks(options: TasksOptions) {
     );
   }
 
+  // Each job's timers. The handler reads slotPorts only when a timer comes due, after start.
+  const handleDue = (tx: WriteTx<TasksScope>, due: DueTime): Promise<DueResult> =>
+    runJobDue(slotPorts, tx, due);
+
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
@@ -81,8 +90,10 @@ export function tasks(options: TasksOptions) {
       settings: { shortIDPrefix: 'tse' },
     },
     migrations: TASKS_MIGRATIONS,
+    uses: { due: timers.use<TasksScope>({ onDue: handleDue }) },
   });
 
+  const jobTimers = kit.uses.due;
   const turns = buildLiveTurns(options.ids);
 
   const readMarks = new Map<string, ReadMark>();
@@ -100,7 +111,7 @@ export function tasks(options: TasksOptions) {
     hasPrices: options.hasPrices,
     deliver: options.deliver,
     readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
-    timers: options.timers,
+    timers: jobTimers,
   };
 
   const startPorts = {
@@ -117,20 +128,20 @@ export function tasks(options: TasksOptions) {
       'tasks.start': kit.operation(buildStartTask(startPorts)),
       'tasks.list': kit.operation(buildListTasks()),
       'tasks.questions': kit.operation(buildListQuestions(options.family ?? {})),
-      'tasks.stop': kit.operation(buildStopTask(slotPorts)),
+      'tasks.stop': kit.operation(buildStopTask()),
       'tasks.forget': kit.operation(buildForgetTask(forgetPorts)),
       'tasks.schedule': kit.operation(
         buildScheduleTask({
           ...startPorts,
-          timers: options.timers,
+          timers: jobTimers,
           readZone: options.readZone,
           readCarriedJob: options.readCarriedJob ?? readNoCarriedJob,
           grantableTools,
         }),
       ),
       'tasks.jobs': kit.operation(buildListJobs()),
-      'tasks.unschedule': kit.operation(buildUnscheduleJob(options.timers)),
-      'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: options.timers })),
+      'tasks.unschedule': kit.operation(buildUnscheduleJob(jobTimers)),
+      'tasks.forget-job': kit.operation(buildForgetJob({ ...forgetPorts, timers: jobTimers })),
       'tasks.message': kit.operation(buildMessageTask(messagePorts)),
       'tasks.send': kit.operation(buildSendTaskMessage(messagePorts)),
       'tasks.raise-limits': kit.operation(buildRaiseLimits()),
@@ -148,8 +159,7 @@ export function tasks(options: TasksOptions) {
       kit.worker({
         name: 'zone-rearm',
         everyMs: ZONE_CHECK_EVERY_MS,
-        work: (context) =>
-          runZoneRearm(context, { timers: options.timers, readZone: options.readZone }),
+        work: (context) => runZoneRearm(context, { timers: jobTimers, readZone: options.readZone }),
       }),
     ],
   });
@@ -178,6 +188,7 @@ export function tasks(options: TasksOptions) {
   const pool: ThreadPool = {
     name: 'tasks',
     slots: options.slots ?? DEFAULT_SLOTS,
+    wakesOn: { subjectTypes: [TASK_SUBJECT_TYPE, RUN_SUBJECT_TYPE] },
 
     // A read port, so an idle poll writes nothing.
     list: kit.readPort(async (tx) => {
@@ -212,9 +223,6 @@ export function tasks(options: TasksOptions) {
     }),
   };
 
-  // The distribution passes it to scheduling as the handler for topic 'tasks'.
-  const onDue: DueHandler = kit.port((tx, due) => runJobDue(slotPorts, tx, due));
-
   const deliverItem = kit.port((tx, sender: string, threadID: string, item: DeliveryItem) =>
     writeDeliveredItem(tx, { sender, taskID: threadID.slice('tasks/'.length), item }),
   );
@@ -229,7 +237,7 @@ export function tasks(options: TasksOptions) {
     readNoticeThread(tx, notice),
   );
 
-  return { feature, pool, onDue, threadInbox, resolveNoticeThread };
+  return { feature, pool, threadInbox, resolveNoticeThread };
 }
 
 // A running system carries no job over.

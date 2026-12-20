@@ -9,14 +9,18 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed' },
+      cutting: { shortIDPrefix: 'cut' },
+      graft: { shortIDPrefix: 'grf' },
+    },
     migrations: [],
   });
 
   const weedings = kit.projection({
     name: 'weedings',
     version: '1',
-    kinds: ['garden.weeded'],
+    kinds: ['garden.weeded', 'garden.watered'],
     reset: () => Promise.resolve(),
     apply: () => Promise.resolve(),
     forget: () => Promise.resolve(),
@@ -84,6 +88,33 @@ function setupTest() {
           throw new Error('the hoe broke');
         }),
       writeNothing: () => testHost.write(garden, () => Promise.resolve()),
+      weedWithCutting: () =>
+        testHost.write(garden, async (tx) => {
+          const bed = tx.newSubject('garden.bed');
+
+          await tx.append({ kind: 'garden.weeded', subject: bed });
+
+          const cutting = tx.newSubject('garden.cutting');
+
+          await tx.append({
+            kind: 'garden.weeded',
+            subject: cutting,
+            references: [{ role: 'copies', target: bed }],
+          });
+
+          // A copy of the copy, which a forget of the bed erases only by its event ID.
+          await tx.append({
+            kind: 'garden.weeded',
+            subject: tx.newSubject('garden.graft'),
+            references: [{ role: 'copies', target: cutting }],
+          });
+
+          return bed;
+        }),
+      forget: (bedID: string) =>
+        testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
+      pause: () => testHost.capability().act('kernel.pause', {}),
+      resume: () => testHost.capability().act('kernel.resume', {}),
 
       // Waits until every loop sleeps before and after the move, so each worker shows its own time.
       advance: async (durationMs: number) => {
@@ -110,7 +141,7 @@ test.each([
     const started = await ctx.start({
       name: 'weeder',
       everyMs: 60_000,
-      wakesOnCommit: true,
+      wakesOn: { kinds: ['garden.weeded'] },
       work: () => Promise.resolve(),
     });
 
@@ -123,17 +154,119 @@ test.each([
   },
 );
 
-test("it runs an opted-in worker again once the kernel records another worker's first failure, and not for the next", async () => {
+test("it runs a worker that wakes on worker subjects again once the kernel records another worker's first failure, and not for the next", async () => {
   const ctx = setupTest();
 
   const started = await ctx.start(
-    { name: 'weeder', everyMs: 60_000, wakesOnCommit: true, work: () => Promise.resolve() },
+    {
+      name: 'weeder',
+      everyMs: 60_000,
+      wakesOn: { subjectTypes: ['kernel.worker'] },
+      work: () => Promise.resolve(),
+    },
     { name: 'digger', everyMs: 10, work: () => Promise.reject(new Error('the spade bent')) },
   );
 
   await started.advance(10);
 
   expect(ctx.readRounds('weeder')).toStrictEqual([0, 0]);
+});
+
+test.each([
+  { wakesOn: { kinds: ['garden.weeded'] }, by: 'its kind' },
+  { wakesOn: { subjectTypes: ['garden.bed'] }, by: 'its subject type' },
+])('it runs a worker again for a commit that touched $by', async (row) => {
+  const ctx = setupTest();
+
+  const started = await ctx.start({
+    name: 'weeder',
+    everyMs: 60_000,
+    wakesOn: row.wakesOn,
+    work: () => Promise.resolve(),
+  });
+
+  await started.weedInPort();
+
+  await waitForQuiet();
+
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 0]);
+});
+
+test.each([
+  { wakesOn: { kinds: ['garden.watered'] }, by: 'another kind' },
+  { wakesOn: { subjectTypes: ['garden.hose'] }, by: 'another subject type' },
+])('it leaves a worker that wakes on $by asleep after a commit', async (row) => {
+  const ctx = setupTest();
+
+  const started = await ctx.start({
+    name: 'weeder',
+    everyMs: 60_000,
+    wakesOn: row.wakesOn,
+    work: () => Promise.resolve(),
+  });
+
+  await started.weedInPort();
+  await started.advance(60_000);
+
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
+});
+
+test.each([
+  { subjectType: 'garden.cutting', copy: 'a copy of the bed' },
+  { subjectType: 'garden.graft', copy: 'a copy of that copy' },
+])(
+  "it runs a worker that wakes on $copy's subject type again when a forget of the bed erases it",
+  async (row) => {
+    const ctx = setupTest();
+
+    const started = await ctx.start({
+      name: 'grafter',
+      everyMs: 60_000,
+      wakesOn: { subjectTypes: [row.subjectType] },
+      work: () => Promise.resolve(),
+    });
+
+    const bed = await started.weedWithCutting();
+
+    await started.advance(10);
+    await started.forget(bed.id);
+
+    await waitForQuiet();
+
+    expect(ctx.readRounds('grafter')).toStrictEqual([0, 0, 10]);
+  },
+);
+
+test('it runs a worker that waits on a hold for everything again after any commit', async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.start({
+    name: 'weeder',
+    everyMs: 60_000,
+    wakesOn: { kinds: ['garden.watered'] },
+    work: () => Promise.resolve(),
+  });
+
+  await started.pause();
+  await started.advance(60_000);
+  await started.resume();
+
+  await waitForQuiet();
+
+  expect(ctx.readRounds('weeder')).toStrictEqual([0, 60_000]);
+});
+
+test('it refuses to start a worker that wakes on a kind no projection of its feature lists', () => {
+  const ctx = setupTest();
+
+  const started = ctx.start({
+    name: 'weeder',
+    everyMs: 60_000,
+    wakesOn: { kinds: ['garden.mulched'] },
+    work: () => Promise.resolve(),
+  });
+
+  expect(started).rejects.toThrow(/wakes on garden\.mulched/u);
 });
 
 test('it leaves a worker that did not opt in asleep after a commit', async () => {
@@ -158,7 +291,7 @@ test('it does exactly one more round, with the clock still, for the commits that
   const started = await ctx.start({
     name: 'weeder',
     everyMs: 60_000,
-    wakesOnCommit: true,
+    wakesOn: { kinds: ['garden.weeded'] },
     work: async () => {
       await gate.promise;
     },
@@ -180,7 +313,7 @@ test('it does exactly one round for a commit that lands while the worker sleeps'
   const started = await ctx.start({
     name: 'weeder',
     everyMs: 60_000,
-    wakesOnCommit: true,
+    wakesOn: { kinds: ['garden.weeded'] },
     work: () => Promise.resolve(),
   });
 
@@ -200,7 +333,12 @@ test.each([
     const gate = Promise.withResolvers<undefined>();
 
     const started = await ctx.start(
-      { name: 'weeder', everyMs: 60_000, wakesOnCommit: true, work: () => Promise.resolve() },
+      {
+        name: 'weeder',
+        everyMs: 60_000,
+        wakesOn: { kinds: ['garden.weeded'] },
+        work: () => Promise.resolve(),
+      },
       {
         name: 'waterer',
         everyMs: 60_000,
@@ -235,7 +373,7 @@ test('it lets a worker whose every round appends, itself and through a port, sle
   const started = await ctx.start({
     name: 'weeder',
     everyMs: 60_000,
-    wakesOnCommit: true,
+    wakesOn: { kinds: ['garden.weeded'] },
     work: (context) =>
       context.write(async (tx) => {
         await tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed') });
@@ -253,11 +391,16 @@ test("it wakes an opted-in worker for another's commit, and not the worker that 
   const gate = Promise.withResolvers<undefined>();
 
   const started = await ctx.start(
-    { name: 'weeder', everyMs: 60_000, wakesOnCommit: true, work: () => Promise.resolve() },
+    {
+      name: 'weeder',
+      everyMs: 60_000,
+      wakesOn: { kinds: ['garden.weeded'] },
+      work: () => Promise.resolve(),
+    },
     {
       name: 'digger',
       everyMs: 60_000,
-      wakesOnCommit: true,
+      wakesOn: { kinds: ['garden.weeded'] },
       work: async (context) => {
         await gate.promise;
 
@@ -283,7 +426,7 @@ test('it retries failed work after its back-off, and no sooner for a commit', as
     name: 'weeder',
     everyMs: 60_000,
     backOffMs: 500,
-    wakesOnCommit: true,
+    wakesOn: { kinds: ['garden.weeded'] },
     work: () => Promise.reject(new Error('the hoe broke')),
   });
 
@@ -300,7 +443,7 @@ test('it wakes nobody for a write that rolls back, a port that declines or a wri
   const started = await ctx.start({
     name: 'weeder',
     everyMs: 60_000,
-    wakesOnCommit: true,
+    wakesOn: { kinds: ['garden.weeded'] },
     work: () => Promise.resolve(),
   });
 
@@ -383,7 +526,12 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
   const gate = Promise.withResolvers<undefined>();
 
   const started = await ctx.start(
-    { name: 'weeder', everyMs: 60_000, wakesOnCommit: true, work: () => Promise.resolve() },
+    {
+      name: 'weeder',
+      everyMs: 60_000,
+      wakesOn: { kinds: ['garden.weeded'] },
+      work: () => Promise.resolve(),
+    },
     {
       name: 'digger',
       everyMs: 60_000,

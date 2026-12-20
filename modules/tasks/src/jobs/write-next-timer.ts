@@ -1,12 +1,11 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { TASKS_TIMER_TOPIC } from '../constants.ts';
 import type { ArmedTimer, TasksScope, Timers } from '../types.ts';
 import { pickNextTimer } from './pick-next-timer.ts';
 import type { NextTimer } from './pick-next-timer.ts';
 
 export interface ZonedNextTimer extends NextTimer {
-  // The owner's zone when the trigger follows it, else null.
+  // The owner's zone when the timing follows it, else null.
   readonly followedZone: string | null;
 }
 
@@ -37,7 +36,6 @@ export async function writeNextTimer(
 
     const result = await timers.at(tx.wired, {
       key: slot.key,
-      topic: TASKS_TIMER_TOPIC,
       dueAtMs: slot.dueAtMs,
       payload: { jobID: next.jobID },
     });

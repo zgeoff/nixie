@@ -1,39 +1,47 @@
 import type { WriteTransaction } from '../core-tier/types.ts';
-import type { CommitListener, CommitWakes } from './types.ts';
+import type { Commit, CommitListener, CommitWakes } from './types.ts';
+
+const ERASED_KIND = 'events.erased';
+
+interface Touched {
+  readonly kinds: Set<string>;
+  readonly subjectTypes: Set<string>;
+}
 
 export function createCommitWakes(): CommitWakes {
   const listeners = new Set<CommitListener>();
 
   // Every handle of one write shares its signal, so the signal names the transaction to a savepoint.
   const claims = new WeakMap<AbortSignal, string>();
-  const told = new WeakSet<AbortSignal>();
 
-  // Each held loop, and whether it has committed since its hold.
-  const held = new Map<string, boolean>();
+  // Each held loop, and what its commits touched since its hold.
+  const held = new Map<string, Touched>();
 
-  const tellListeners = (loop: string | null): void => {
+  const tellListeners = (commit: Commit): void => {
     for (const listener of listeners) {
-      listener(loop);
+      listener(commit);
     }
   };
 
-  // Each append queues a hook, since a savepoint that rolls back drops the hooks queued in it.
-  const queueTell = (tx: WriteTransaction): void => {
+  // Each append queues a hook of its own, since a savepoint that rolls back drops the hooks queued
+  // in it, and with them what its appends touched.
+  const queueTell = (tx: WriteTransaction, kind: string, subjectTypes: readonly string[]): void => {
     const signal = tx.signal;
 
     tx.queueCommitHook(() => {
-      if (told.has(signal)) {
+      const loop = claims.get(signal) ?? null;
+      const holding = loop === null ? undefined : held.get(loop);
+
+      if (holding === undefined) {
+        tellListeners({ loop, kinds: new Set([kind]), subjectTypes: new Set(subjectTypes) });
+
         return;
       }
 
-      told.add(signal);
+      holding.kinds.add(kind);
 
-      const loop = claims.get(signal) ?? null;
-
-      if (loop !== null && held.has(loop)) {
-        held.set(loop, true);
-      } else {
-        tellListeners(loop);
+      for (const subjectType of subjectTypes) {
+        holding.subjectTypes.add(subjectType);
       }
     });
   };
@@ -44,7 +52,7 @@ export function createCommitWakes(): CommitWakes {
       append: async (tx, draft) => {
         const envelope = await log.append(tx, draft);
 
-        queueTell(tx);
+        queueTell(tx, draft.kind, [draft.subject.type]);
 
         return envelope;
       },
@@ -52,7 +60,7 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.erase(tx, target, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx);
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
         }
 
         return erased;
@@ -61,7 +69,7 @@ export function createCommitWakes(): CommitWakes {
         const erased = await log.eraseQuotes(tx, subject, by);
 
         if (erased.erasedEventIDs.length > 0) {
-          queueTell(tx);
+          queueTell(tx, ERASED_KIND, erased.erasedSubjectTypes);
         }
 
         return erased;
@@ -71,15 +79,15 @@ export function createCommitWakes(): CommitWakes {
       claims.set(tx.signal, loop);
     },
     hold: (loop) => {
-      held.set(loop, false);
+      held.set(loop, { kinds: new Set(), subjectTypes: new Set() });
 
       return () => {
-        const hasCommitted = held.get(loop) === true;
+        const touched = held.get(loop);
 
         held.delete(loop);
 
-        if (hasCommitted) {
-          tellListeners(loop);
+        if (touched !== undefined && touched.kinds.size > 0) {
+          tellListeners({ loop, ...touched });
         }
       };
     },

@@ -1,7 +1,7 @@
 import { describeError } from '../act/describe-error.ts';
-import type { Clock, NextWake } from '../types.ts';
+import type { AnyScope, Clock, NextWake, Worker } from '../types.ts';
 import { createWaker } from '../wake/create-waker.ts';
-import type { CommitWakes } from '../wake/types.ts';
+import type { Commit, CommitWakes } from '../wake/types.ts';
 import { pickSleepMs } from './workers/pick-sleep-ms.ts';
 
 // isWaiting: a hold on everything kept the work from running, so the next commit may lift it.
@@ -15,7 +15,7 @@ export interface WorkerLoop {
 
   // everyMs by default.
   readonly backOffMs?: number;
-  readonly wakesOnCommit?: boolean;
+  readonly wakesOn?: Worker<AnyScope>['wakesOn'];
   readonly batchesWakes?: boolean;
   readonly work: (atMs: number, signal: AbortSignal) => Promise<LoopWake | void>;
 }
@@ -98,12 +98,12 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   const backOffMs = loop.backOffMs ?? loop.everyMs;
   const round = { hasAppended: false, hasSeenCommit: false, isWaiting: false };
 
-  const endListening = deps.wakes.listen((writer) => {
+  const endListening = deps.wakes.listen((commit) => {
     round.hasSeenCommit = true;
 
-    if (writer === loop.name) {
+    if (commit.loop === loop.name) {
       round.hasAppended = true;
-    } else if (loop.wakesOnCommit === true || round.isWaiting) {
+    } else if (round.isWaiting || isWokenBy(loop, commit)) {
       waker.wake();
     }
   });
@@ -154,6 +154,16 @@ async function runLoop(loop: WorkerLoop, deps: LoopDeps): Promise<void> {
   }
 
   endListening();
+}
+
+function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
+  const kinds = loop.wakesOn?.kinds ?? [];
+  const subjectTypes = loop.wakesOn?.subjectTypes ?? [];
+
+  return (
+    kinds.some((kind) => commit.kinds.has(kind)) ||
+    subjectTypes.some((type) => commit.subjectTypes.has(type))
+  );
 }
 
 // Returns null for work that failed, once the failure is reported.

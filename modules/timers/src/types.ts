@@ -1,0 +1,194 @@
+import type { JsonObject, NewEvent, SubjectRef, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type { RepeatSchedule } from './schedule/types.ts';
+
+export interface TimerDraft {
+  // Starts with `<topic>/`, so one topic can never replace or cancel another topic's timer.
+  readonly key: string;
+  readonly topic: string;
+  readonly dueAtMs: number;
+
+  // IDs only. The service keeps it until the timer fires and hands it back in Due.
+  readonly payload: JsonObject;
+
+  // The caller's subject that this timer serves. Each timer event names it as a copy, so forgetting
+  // that subject erases the timer's events too.
+  readonly copies?: SubjectRef;
+}
+
+export type TimerReferences = NonNullable<NewEvent['references']>;
+
+export type SetTimer =
+  | { readonly kind: 'set' }
+  | { readonly kind: 'replaced' }
+  | { readonly kind: 'already-fired' };
+
+export type CancelTimer = { readonly kind: 'cancelled' } | { readonly kind: 'not-pending' };
+
+// The service's own ports, run in the caller's transaction. Before the key fires, the same key
+// replaces the pending timer. After it fires, nothing changes.
+export interface Timers {
+  readonly at: WiredPort<[timer: TimerDraft], SetTimer>;
+  readonly cancel: WiredPort<[key: string], CancelTimer>;
+
+  // A time that repeats. The same key again replaces the schedule. The caller checks the schedule
+  // first, so a user hears what is wrong with it.
+  readonly repeat: WiredPort<[repeat: RepeatDraft], NextTime>;
+
+  // Drops the next time, and keeps the ones after it.
+  readonly skip: WiredPort<[key: string], SkipResult>;
+
+  // Moves the next time later, and keeps the ones after it.
+  readonly postpone: WiredPort<[key: string, untilMs: number], PostponeResult>;
+
+  // The next times of a repeat, the soonest first.
+  readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
+}
+
+export interface RepeatDraft {
+  // As a timer's key, and cancelled as one.
+  readonly key: string;
+  readonly topic: string;
+  readonly schedule: RepeatSchedule;
+  readonly payload: JsonObject;
+  readonly copies?: SubjectRef;
+}
+
+// null: the schedule has no time left.
+export interface NextTime {
+  readonly nextAtMs: number | null;
+}
+
+export type SkipResult =
+  | ({ readonly kind: 'skipped'; readonly skippedMs: number } & NextTime)
+  | { readonly kind: 'not-pending' };
+
+// too-far: at or past the time after it, where skipping says what is meant.
+export type PostponeResult =
+  | { readonly kind: 'postponed' }
+  | { readonly kind: 'not-later' | 'too-far' | 'not-pending' };
+
+export interface Due {
+  readonly key: string;
+  readonly topic: string;
+
+  // The time the timer was set for, never moved by a retry.
+  readonly dueAtMs: number;
+
+  // 1 on the first try. A crash before commit repeats the same attempt.
+  readonly attempt: number;
+  readonly payload: JsonObject;
+
+  // How many earlier times of a repeat went by unheard, such as while nixie was off.
+  readonly missed: number;
+}
+
+export type DueResult =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'retry'; readonly reason: string };
+
+// The receiving feature's port, run inside the transaction that marks the timer fired. A throw
+// rolls back only the handler's own writes, and the timer is tried again later.
+export type DueHandler = WiredPort<[due: Due], DueResult>;
+
+// The service's port around a handler, which checks what the handler returned.
+export type DeliverDue = WiredPort<[handler: DueHandler, due: Due], DueResult>;
+
+export interface TimerSetPayload {
+  readonly key: string;
+  readonly topic: string;
+  readonly dueAtMs: number;
+  readonly payload: JsonObject;
+}
+
+export interface TimerCancelledPayload {
+  readonly key: string;
+  readonly setEventID: string;
+}
+
+export interface TimerDeferredPayload {
+  readonly key: string;
+  readonly setEventID: string;
+  readonly attempt: number;
+  readonly reason: string;
+  readonly retryAtMs: number;
+}
+
+export interface TimerFailedPayload {
+  readonly key: string;
+  readonly setEventID: string;
+  readonly attempt: number;
+  readonly error: string;
+  readonly retryAtMs: number;
+}
+
+export interface TimerFiredPayload {
+  readonly key: string;
+  readonly setEventID: string;
+  readonly attempt: number;
+}
+
+type TimerState = 'pending' | 'fired';
+
+interface TimerTable {
+  key: string;
+  topic: string;
+  set_event_id: string;
+  set_seq: number;
+  due_at_ms: number;
+  next_try_at_ms: number;
+  attempts: number;
+  state: TimerState;
+  copies_type: string | null;
+  copies_id: string | null;
+}
+
+interface RepeatTable {
+  key: string;
+  topic: string;
+
+  // The event that holds the schedule and the payload.
+  set_event_id: string;
+
+  // The newest time handled, or when the repeat was set.
+  after_ms: number;
+
+  // The next time by the schedule, and the timer armed for it, or null when none is left.
+  slot_ms: number | null;
+  timer_key: string | null;
+
+  // 1 once the user moved it, so the timer's own time stands.
+  is_postponed: 0 | 1;
+
+  // The user's zone it was armed in, or null for a schedule in a zone of its own.
+  zone: string | null;
+  copies_type: string | null;
+  copies_id: string | null;
+}
+
+export interface TimersTables {
+  timers_timers: TimerTable;
+  timers_repeats: RepeatTable;
+}
+
+export interface TimersScope {
+  readonly name: 'timers';
+  readonly tables: TimersTables;
+  readonly subjects: 'timers.timer' | 'timers.repeat';
+}
+
+// A timer as the timers table holds it.
+export interface TimerRow {
+  readonly key: string;
+  readonly topic: string;
+  readonly setEventID: string;
+  readonly dueAtMs: number;
+  readonly nextTryAtMs: number;
+  readonly attempts: number;
+  readonly state: TimerState;
+  readonly copies: SubjectRef | null;
+}
+
+// The outcome of one call to a handler, as the delivery saw it.
+export type HandlerOutcome =
+  | { readonly kind: 'returned'; readonly value: DueResult }
+  | { readonly kind: 'threw'; readonly error: string };

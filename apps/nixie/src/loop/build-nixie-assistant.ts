@@ -21,9 +21,10 @@ import { formatClockText, inactiveModelLoop, modelLoop } from '@heynixie/model-l
 import type { WriteUpdate } from '@heynixie/model-loop';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
+import { reminders } from '@heynixie/reminders';
 import type { Search } from '@heynixie/search';
 import { skills } from '@heynixie/skills';
-import { TASKS_TIMER_TOPIC, TASK_SENDER } from '@heynixie/tasks';
+import { TASK_SENDER } from '@heynixie/tasks';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
 import invariant from 'tiny-invariant';
@@ -31,7 +32,6 @@ import { CODE_REACH, buildCodeFeature } from '../code/build-code-feature.ts';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieConversation } from '../conversation/build-nixie-conversation.ts';
 import { NOTEBOOK_REACH, buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
-import { REMINDERS_REACH, buildNixieReminders } from '../reminders/build-nixie-reminders.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import type { NixieTaskPrices } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
@@ -117,6 +117,15 @@ export interface AssistantBinding {
   ) => ReturnType<MemoryContextOptions['act']>;
 }
 
+// The reminder operations the assistant's tools reach, as v1's reminder tools did. Forgetting a
+// reminder stays with the owner.
+const REMINDERS_REACH = [
+  'reminders.set',
+  'reminders.list',
+  'reminders.reschedule',
+  'reminders.cancel',
+] as const;
+
 // The operations the assistant's regular tools reach, which a task may be given too. skills.list,
 // notebook.versions and the instructions operations stay the owner's, as in v1.
 const REGULAR_REACH = [
@@ -164,13 +173,11 @@ export const ASSISTANT_REACH = [
 // tasks.send shares its tool name with tasks.message, so only a task's own capability holds it.
 export const TASK_ONLY_OPERATIONS = ['tasks.send'] as const;
 
-// The scheduling topic of the tasks feature's job timers.
-
 // The sender name a late notice carries in the conversation.
 const NOTICE_SENDER = 'notices';
 
 // The assistant half of the standard distribution: the conversation and each task as the loop's
-// threads, their tools, one scheduler for reminders and jobs, and the outbox for late results. The
+// threads, their tools, and the outbox for late results. The
 // capabilities and the short IDs arrive at bind, once the host exists.
 export function buildNixieAssistant(options: NixieAssistantOptions) {
   let binding: AssistantBinding | null = null;
@@ -182,18 +189,11 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
   // The window of the conversation's model as of its latest request, which the skill catalog fits.
   // While no model is picked, the catalog fits a window of 0 and stays empty.
   let conversationWindow = 0;
-  let onTaskDue: ReturnType<typeof buildNixieTasks>['onDue'] | null = null;
 
-  const reminding = buildNixieReminders({
+  const reminding = reminders({
     deliver: inbox.deliverFrom('reminders'),
+    readZone: options.zone,
     seesAll: (actor: Actor) => actor.id === readBinding(binding).ownerActorID,
-    handlers: {
-      [TASKS_TIMER_TOPIC]: (tx, due) => {
-        invariant(onTaskDue !== null, 'a job timer came due before tasks was built');
-
-        return onTaskDue(tx, due);
-      },
-    },
   });
 
   const skilling = skills({
@@ -246,7 +246,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ...keeping.operations,
     ...skilling.feature.operations,
     ...telling.operations,
-    ...reminding.features[1].operations,
+    ...reminding.feature.operations,
     ...coding.operations,
     ...remembering.operations,
   };
@@ -259,7 +259,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     taskTools: usableTools,
     grantableTools,
     system: (task) => instructing.renderTask({ owner: { name: ownerName }, task }),
-    timers: reminding.timers,
     readZone: options.zone,
     readLastOwnerMessageAtMs: (wired) =>
       inbox.readLastMessageAtMs(wired, readBinding(binding).ownerActorID),
@@ -267,8 +266,6 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
     ids: options.ids,
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
   });
-
-  onTaskDue = tasked.onDue;
 
   const thread = buildAssistantThread(inbox, capability, options, () =>
     instructing.renderSession({ owner: { name: ownerName }, places }),
@@ -344,7 +341,7 @@ export function buildNixieAssistant(options: NixieAssistantOptions) {
       remembering,
       instructing.feature,
       telling,
-      ...reminding.features,
+      reminding.feature,
       coding,
       tasked.feature,
     ] as const,

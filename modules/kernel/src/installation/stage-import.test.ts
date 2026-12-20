@@ -3,14 +3,17 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { sql } from 'kysely';
 import { allowAll } from '../authoring/allow-all.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startHost } from '../host/start-host.ts';
 import type { StartOptions } from '../host/start-host.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
-import type { ActorRole, AnyFeature, HostPlan, ImportedActor } from '../types.ts';
+import type { ActorRole, AnyFeature, HostPlan, ImportedActor, Service } from '../types.ts';
 import { activateImport } from './activate-import.ts';
 import { stageImport, stageImportAt } from './stage-import.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
@@ -31,7 +34,28 @@ async function setupTest() {
     { role: 'assistant', label: 'Assistant' },
   ];
 
-  const buildPlan = (actors: readonly ActorRole[]): HostPlan<readonly AnyFeature[]> => ({
+  // A service whose owner keeps a table of its own, as the timers service does.
+  const pantry = buildTestService({
+    key: 'pantry',
+    owner: defineFeature<{ pantry_shelves: { shelf_id: string } }>()({
+      name: 'pantry',
+      subjects: {},
+      migrations: [
+        {
+          name: 'create-shelves',
+          up: async (db) => {
+            await sql`CREATE TABLE pantry_shelves (shelf_id TEXT PRIMARY KEY) STRICT`.execute(db);
+          },
+        },
+      ],
+    }).feature({ operations: {} }),
+  });
+
+  const buildPlan = (
+    actors: readonly ActorRole[],
+    services: readonly Service[] = [],
+  ): HostPlan<readonly AnyFeature[]> => ({
+    services,
     store: {
       ...store,
       close: () => {
@@ -104,6 +128,18 @@ async function setupTest() {
     stageOrThrow,
     actAsOwner,
     stage: (imported: readonly ImportedActor[]) => stageImport(buildPlan(roles), imported),
+    stageWithPantry: (imported: readonly ImportedActor[]) =>
+      stageImport(buildPlan(roles, [pantry.service]), imported),
+
+    // The pantry service's shelves, which a read refuses while the table is missing.
+    readShelves: () =>
+      store.withReadTransaction((tx) =>
+        buildOwner<{ pantry_shelves: { shelf_id: string } }>('pantry', [])
+          .toTables(tx)
+          .selectFrom('pantry_shelves')
+          .select('shelf_id')
+          .execute(),
+      ),
     stageCrashingAfterMigrations: (imported: readonly ImportedActor[]) =>
       stageImportAt(buildPlan(roles), imported, {
         afterMigrations: () => Promise.reject(new Error('the import process was killed')),
@@ -171,6 +207,16 @@ test('#stageImport writes the imported actors and appends no event', async () =>
       assistant: { id: 'actor-assistant-9d02', label: 'Assistant' },
     },
     events: [],
+  });
+});
+
+test("#stageImport migrates the tables of each service the plan turns on, so the import can write a service's rows", async () => {
+  const ctx = await setupTest();
+  const staged = await ctx.stageWithPantry([]);
+
+  expect({ staged: staged.kind, shelves: await ctx.readShelves() }).toStrictEqual({
+    staged: 'staged',
+    shelves: [],
   });
 });
 

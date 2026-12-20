@@ -274,7 +274,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
     const texts = await readTexts(first);
 
     expect(texts.slice(-2)).toStrictEqual([
-      'Plumber\n\nCall the plumber about the boiler.',
+      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and fired 10 h late.',
       'Noted.',
     ]);
   });
@@ -374,9 +374,9 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.',
-      'Kiln\n\nUnload the kiln.',
-      'Plumber\n\nCall the plumber about the boiler.',
+      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and fired 11 h 56 min late.',
+      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and fired 11 h late.',
+      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and fired 10 h late.',
       'Noted.',
       question,
       'The fern is retired.',
@@ -578,9 +578,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.',
-      'Kiln\n\nUnload the kiln.',
-      'Plumber\n\nCall the plumber about the boiler.',
+      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and fired 11 h 56 min late.',
+      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and fired 11 h late.',
+      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and fired 10 h late.',
       'Noted.',
       question,
       'Here is the plan.',
@@ -692,9 +692,9 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.',
-      'Kiln\n\nUnload the kiln.',
-      'Plumber\n\nCall the plumber about the boiler.',
+      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and fired 11 h 56 min late.',
+      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and fired 11 h late.',
+      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and fired 10 h late.',
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],

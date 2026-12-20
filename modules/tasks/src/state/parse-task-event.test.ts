@@ -167,13 +167,12 @@ test("it reads a run's metered use", () => {
   });
 });
 
-test('it reads a queued slot judged again at its run end', () => {
+test('it reads a slot skipped while the last run still works', () => {
   const clear = {
     slotMs: 1000,
     missedCount: 0,
-    reason: 'not-a-slot',
-    armed: { key: null, dueAtMs: null, zone: null },
-    queued: true,
+    reason: 'still-running',
+    armed: { key: 'job-1:2000', dueAtMs: 2000, zone: null },
   } as const;
 
   expect(parseTaskEvent('tasks.skipped', clear)).toStrictEqual({

@@ -1,8 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
-import type { Trigger } from '../schedule/types.ts';
-import type { Parsed } from '../types.ts';
+import { parseJobTiming } from '../schedule/parse-job-timing.ts';
+import type { JobTiming, Parsed } from '../types.ts';
 
 const hop = z.int().nonnegative();
 const id = z.string().min(1);
@@ -23,13 +22,22 @@ const armed = z
     error: 'set both key and dueAtMs, or neither',
   });
 
-const trigger = z.custom<Trigger>((value) => parseTrigger(value).kind === 'valid');
+const trigger = z.custom<JobTiming>((value) => parseJobTiming(value).kind === 'valid');
 const starterThread = z.string().nullable();
 const ended = z.object({ state: runEndState, reportHop: hop.optional() });
 const slot = { slotMs: z.number(), missedCount: z.int().nonnegative(), armed };
 const optionalLimits = limits.optional();
 const fired = z.object({ ...slot, taskID: id, limits: optionalLimits });
-const skipReason = z.enum(['too-late', 'catch-up-off', 'window-closed', 'not-a-slot', 'unpriced']);
+
+const skipReason = z.enum([
+  'too-late',
+  'catch-up-off',
+  'window-closed',
+  'not-a-slot',
+  'still-running',
+  'task-held',
+]);
+
 const messageState = z.enum(['sent', 'held', 'next-run']);
 const deliveredState = z.enum(['sent', 'next-run']);
 
@@ -56,8 +64,8 @@ const scheduled = z.object({
   armed,
 });
 
-const skipped = z.object({ ...slot, reason: skipReason, queued: z.boolean().optional() });
-const waited = z.object({ slotMs: z.number(), armed, queued: z.boolean().optional() });
+const skipped = z.object({ ...slot, reason: skipReason });
+const waited = z.object({ slotMs: z.number(), armed });
 const messaged = z.object({ from: id, to: id, hop, state: messageState, wakes: z.boolean() });
 const delivered = z.object({ key: id, sender: id, source: subject, state: deliveredState });
 
@@ -86,7 +94,6 @@ const taskEventSchema = z.discriminatedUnion('kind', [
   buildEventSchema('tasks.scheduled', scheduled),
   buildEventSchema('tasks.fired', fired),
   buildEventSchema('tasks.skipped', skipped),
-  buildEventSchema('tasks.queued', z.object(slot)),
   buildEventSchema('tasks.waited', waited),
   buildEventSchema('tasks.rearmed', z.object({ armed })),
   buildBareEventSchema('tasks.unscheduled'),

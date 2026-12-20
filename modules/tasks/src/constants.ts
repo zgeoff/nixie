@@ -12,7 +12,6 @@ export const TASK_EVENT_KINDS = [
   'tasks.scheduled',
   'tasks.fired',
   'tasks.skipped',
-  'tasks.queued',
   'tasks.waited',
   'tasks.rearmed',
   'tasks.unscheduled',
@@ -31,9 +30,6 @@ export const JOB_SUBJECT_TYPE = 'tasks.job';
 // One run: a started task's only run, or one fire of a job. Every call of the run names it in its
 // cause, and a stop revokes it alone, so a job's next run acts with a fresh capability.
 export const RUN_SUBJECT_TYPE = 'tasks.run';
-
-// The scheduling topic of a job's timers, and the start of each timer key.
-export const TASKS_TIMER_TOPIC = 'tasks';
 
 // v1's shortest gap between 2 fires of a task's schedule.
 export const MIN_GAP_MINUTES = 5;

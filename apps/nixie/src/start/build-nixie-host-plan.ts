@@ -12,12 +12,18 @@ import { closeNixieSearch } from '../search/close-nixie-search.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
+import { buildNixieServices } from './build-nixie-services.ts';
 import { NIXIE_ACTOR_ROLES, NIXIE_STOP_TIMEOUT_MS, RESULTS_KEPT_MS } from './constants.ts';
 import { makeCapabilityFor } from './make-capability-for.ts';
 import { pickNixieActors } from './pick-nixie-actors.ts';
 import type { NixieActors } from './pick-nixie-actors.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
+
+interface NixieWorkerFailure {
+  readonly worker: string;
+  readonly reason: string;
+}
 
 export interface NixieHostDeps {
   readonly clock: Clock;
@@ -39,6 +45,10 @@ export interface NixieHostDeps {
   // Gets each step of every thread's running turn, such as the previews the served live stream
   // carries. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
+
+  // Gets each worker's failed work, and each service still not ready 10 s into the start. Left
+  // out, nobody hears of either.
+  readonly onWorkerFailure?: (failure: NixieWorkerFailure) => void;
 }
 
 export interface NixiePlanOptions {
@@ -128,6 +138,7 @@ export function buildNixieHostPlan(
       clock: deps.clock,
       ids: deps.ids,
       features: built.features,
+      services: buildNixieServices(options.zone),
       policy: built.ruling.policy(
         buildNixieConsent(
           () => bound,

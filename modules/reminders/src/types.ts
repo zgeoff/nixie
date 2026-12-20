@@ -1,9 +1,9 @@
 import type { Deliver } from '@heynixie/agent';
-import type { Actor, JsonObject, WiredPort } from '@heynixie/kernel';
-import type { REMINDER_SUBJECT_TYPE } from './constants.ts';
+import type { Actor } from '@heynixie/kernel';
+import type { FeatureTimers } from '@heynixie/timers';
 
-// Ports. Reminders declares the shapes it needs; the distribution passes scheduling's timers and
-// the conversation's receiver, which match them structurally.
+// Ports. Reminders declares the shapes it needs; the distribution passes the conversation's
+// receiver, which matches it structurally.
 
 export interface ReminderOccurrence {
   readonly reminderID: string;
@@ -11,41 +11,14 @@ export interface ReminderOccurrence {
   readonly dueAtMs: number;
 }
 
-export interface TimerDraft {
-  readonly key: string;
-  readonly topic: string;
-  readonly dueAtMs: number;
-  readonly payload: JsonObject;
-
-  // The reminder the timer serves. Each timer event names it as a copy, so forgetting the reminder
-  // erases the timer's events with it.
-  readonly copies: { readonly type: typeof REMINDER_SUBJECT_TYPE; readonly id: string };
-}
-
-export interface Timers {
-  readonly at: WiredPort<[timer: TimerDraft], unknown>;
-  readonly cancel: WiredPort<[key: string], unknown>;
-}
-
-export interface Due {
-  readonly key: string;
-  readonly topic: string;
-  readonly dueAtMs: number;
-
-  // 1 on the first try. Scheduling counts every try of this timer, waits and failures alike.
-  readonly attempt: number;
-  readonly payload: JsonObject;
-}
-
-export type DueResult =
-  | { readonly kind: 'done' }
-  | { readonly kind: 'retry'; readonly reason: string };
-
-export type DueHandler = WiredPort<[due: Due], DueResult>;
+// What a reminder needs of the timers service: a time it can set, move and take back.
+export type ReminderTimers = Pick<FeatureTimers, 'at' | 'cancel'>;
 
 export interface ReminderOptions {
-  readonly timers: Timers;
   readonly deliver: Deliver;
+
+  // The owner's IANA zone, read as each reminder is delivered, for the time a late one was set for.
+  readonly readZone: () => string;
 
   // Whether an actor sees every reminder, as the owner does, or only the ones it set.
   readonly seesAll: (actor: Actor) => boolean;
@@ -54,7 +27,7 @@ export interface ReminderOptions {
 // State.
 
 // scheduled: waiting for its time. waiting: the receiver asked to wait. failing: the receiver
-// threw; scheduling keeps retrying until it is delivered, rescheduled or cancelled.
+// threw; the timer keeps retrying until it is delivered, rescheduled or cancelled.
 export type ReminderState = 'scheduled' | 'waiting' | 'failing' | 'delivered' | 'cancelled';
 
 interface ReminderItemsTable {

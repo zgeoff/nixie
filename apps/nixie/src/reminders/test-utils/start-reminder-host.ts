@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { openLocalKeyRing } from '@heynixie/events';
+import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import type { ReadTransaction, Store } from '@heynixie/storage';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -27,7 +27,7 @@ interface JobLine {
   readonly fires: number;
 }
 
-// What a test reads back: the conversation's texts, each reminder, each scheduler timer and each job.
+// What a test reads back: the conversation's texts, each reminder, each timer and each job.
 export interface ReminderHostState {
   readonly texts: readonly (string | null)[];
   readonly reminders: readonly ReminderLine[];
@@ -35,9 +35,9 @@ export interface ReminderHostState {
   readonly jobs: readonly JobLine[];
 }
 
-// Runs inside the write that fired the first reminder timer, after its writes and before its
-// commit, with the timers as that write sees them, as a fault point a crash test arms.
-export type AfterReminderFired = (timers: readonly TimerLine[]) => void;
+// Runs inside each write that leaves a timer of the named feature fired, after its writes and before
+// its commit, with the timers as that write sees them, as a fault point a crash test arms.
+export type AfterTimerFired = (timers: readonly TimerLine[]) => void;
 
 // One key for every process a test starts, so each opens the same log.
 const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 23);
@@ -47,7 +47,8 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 23);
 export async function startReminderHost(
   dataPath: string,
   clock: Clock,
-  afterReminderFired: AfterReminderFired | null,
+  afterTimerFired: AfterTimerFired | null,
+  faultingFeature: 'reminders' | 'tasks' = 'reminders',
 ) {
   const mode = existsSync(dataPath) ? 'start' : 'install';
 
@@ -60,7 +61,11 @@ export async function startReminderHost(
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
   let armed = false;
-  const store = armFaultPoint(opened.store, () => armed, afterReminderFired);
+
+  const store = armFaultPoint(opened.store, () => armed, {
+    feature: faultingFeature,
+    afterTimerFired,
+  });
 
   const started = await openNixieHost(
     store,
@@ -91,6 +96,31 @@ export async function startReminderHost(
 
       invariant(result.kind === 'done', `the job was not scheduled: ${JSON.stringify(result)}`);
     },
+
+    // Schedules a job that repeats on each fifth minute.
+    scheduleRepeatingJob: async (name: string) => {
+      const result = await you.act('tasks.schedule', {
+        name,
+        brief: 'Check the gutters, and say what you find.',
+        schedule: {
+          repeat: { frequency: 'minutely', interval: 5, starts: '2026-01-01' },
+          zone: 'UTC',
+          catchUp: 'once',
+        },
+      });
+
+      invariant(result.kind === 'done', `the job was not scheduled: ${JSON.stringify(result)}`);
+    },
+    countRuns: () =>
+      opened.store.withReadTransaction(async (tx) => {
+        const rows = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'tasks.run-opened')
+          .execute();
+
+        return rows.length;
+      }),
     readState: async (): Promise<ReminderHostState> => {
       const read = await you.act('conversation.read', {});
       const listed = await you.act('reminders.list', { include: 'all' });
@@ -119,24 +149,27 @@ export async function startReminderHost(
   };
 }
 
-function armFaultPoint(
-  store: Store,
-  readArmed: () => boolean,
-  afterReminderFired: AfterReminderFired | null,
-): Store {
+interface Fault {
+  readonly feature: string;
+  readonly afterTimerFired: AfterTimerFired | null;
+}
+
+function armFaultPoint(store: Store, readArmed: () => boolean, fault: Fault): Store {
   return {
     ...store,
     withWriteTransaction: (work) =>
       store.withWriteTransaction(async (tx) => {
         const result = await work(tx);
 
-        if (afterReminderFired !== null && readArmed()) {
+        if (fault.afterTimerFired !== null && readArmed()) {
           const timers = await readTimerRows(tx);
 
           if (
-            timers.some((timer) => timer.key.startsWith('reminders/') && timer.state !== 'pending')
+            timers.some(
+              (timer) => timer.key.startsWith(`${fault.feature}/`) && timer.state !== 'pending',
+            )
           ) {
-            afterReminderFired(timers);
+            fault.afterTimerFired(timers);
           }
         }
 
@@ -146,20 +179,20 @@ function armFaultPoint(
 }
 
 interface TimerTables {
-  readonly scheduling_timers: {
+  readonly timers_timers: {
     readonly key: string;
     readonly state: string;
     readonly attempts: number;
   };
 }
 
-// Reads the scheduler's own rows, so a test sees each timer's state and attempts apart from its
-// receiver.
-const TIMERS_VIEW = buildOwner<TimerTables>('scheduling', []);
+// Reads the timers service's own rows, so a test sees each timer's state and attempts apart from
+// its receiver.
+const TIMERS_VIEW = buildOwner<TimerTables>('timers', []);
 
 async function readTimerRows(tx: ReadTransaction): Promise<TimerLine[]> {
   const rows = await TIMERS_VIEW.toTables(tx)
-    .selectFrom('scheduling_timers')
+    .selectFrom('timers_timers')
     .select(['key', 'state', 'attempts'])
     .orderBy('key')
     .execute();

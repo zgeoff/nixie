@@ -793,7 +793,7 @@ test('it stops the host and the model when the host socket cannot open', async (
   });
 });
 
-test('it stops the host socket, the host and the model when the port is taken', async () => {
+test('it stops the model and frees the store, before the host starts, when the port is taken', async () => {
   const ctx = setupTest();
 
   const model = await ctx.startFakeModel();

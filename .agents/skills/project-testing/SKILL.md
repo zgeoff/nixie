@@ -117,8 +117,11 @@ metadata:
 
 ## Workers that wake on a commit
 
-- Expect a worker that sets `wakesOnCommit` to do its work when another writer commits an event.
-  Find those workers with `git grep wakesOnCommit`. Any other worker sleeps through a commit.
+- Find the workers that wake on a commit with `git grep wakesOn`. Expect such a worker to do its
+  work when another writer commits an event of a kind its `wakesOn` names, or an event on a subject
+  of a type it names. It sleeps through every other commit, and through its own commits, except
+  after a round that a hold on everything, such as a pause, kept from running: the next commit wakes
+  it then.
 - Expect every worker to do its work at the due time its last round returned, or after `everyMs`
   when that comes first.
 - To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
@@ -126,6 +129,9 @@ metadata:
 - To test that a commit wakes a worker, pass `workers: 'running'` to `startTestHost`, leave the
   clock still after the commit, and await `waitForQuiet`. When you move the clock, the test passes
   even if only the timer woke the worker.
+- To test that a worker sleeps through a commit, call `recordStatements` on the test host's `store`
+  before the commit, await `waitForQuiet` after it, and check that no recorded statement reads the
+  worker's table.
 - To test that a worker starts work when it comes due, pass `workers: 'running'`, `advance` the
   clock to the due time, then await `waitForQuiet`.
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.

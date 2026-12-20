@@ -1,5 +1,9 @@
 import { systemActor } from '../authoring/system-actor.ts';
+import { HELD_ANSWERS_PROJECTION } from '../holds/held-answers-projection.ts';
+import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
 import type { KernelContext } from '../kernel-parts.ts';
+import { NOTICES_PROJECTION } from '../notices/notices-projection.ts';
+import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
 import type { ActionResult, AnyFeature, HostPlan } from '../types.ts';
 import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
@@ -55,6 +59,16 @@ const KERNEL_DUE_LOOP = 'kernel.due';
 const KERNEL_DUE_EVERY_MS = 60_000;
 const KERNEL_DUE_BACK_OFF_MS = 1000;
 
+// What the loop reads: the questions and their expiry, the notices, the holds and the held answers.
+const KERNEL_DUE_KINDS = [
+  ...new Set([
+    ...QUESTIONS_PROJECTION.kinds,
+    ...NOTICES_PROJECTION.kinds,
+    ...HOLDS_PROJECTION.kinds,
+    ...HELD_ANSWERS_PROJECTION.kinds,
+  ]),
+];
+
 // Expires due questions and delivers due notices, then returns when the next of either falls due.
 function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
   const write: KernelContext['write'] = (work) =>
@@ -68,7 +82,7 @@ function buildDueLoop(opened: OpenedKernel, fence: WorkerFence): WorkerLoop {
     name: KERNEL_DUE_LOOP,
     everyMs: KERNEL_DUE_EVERY_MS,
     backOffMs: KERNEL_DUE_BACK_OFF_MS,
-    wakesOnCommit: true,
+    wakesOn: { kinds: KERNEL_DUE_KINDS },
     work: async (atMs) => {
       const areas = opened.parts();
 
@@ -121,7 +135,7 @@ function buildFeatureLoops(
       name,
       everyMs: worker.everyMs,
       ...(worker.backOffMs === undefined ? {} : { backOffMs: worker.backOffMs }),
-      ...(worker.wakesOnCommit === undefined ? {} : { wakesOnCommit: worker.wakesOnCommit }),
+      ...(worker.wakesOn === undefined ? {} : { wakesOn: worker.wakesOn }),
       ...(worker.batchesWakes === undefined ? {} : { batchesWakes: worker.batchesWakes }),
       work: (atMs, signal) => {
         if (worker.runsWhileHeld !== true && parts.opened.context.allHeld.isHeld) {
