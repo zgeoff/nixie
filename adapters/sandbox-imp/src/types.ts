@@ -33,7 +33,7 @@ interface ImpCreateInput {
   readonly policy: ImpPolicyMode;
 }
 
-export type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
+type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
 
 interface ImpRow {
   readonly name: string;
