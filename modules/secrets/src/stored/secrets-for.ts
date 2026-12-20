@@ -120,6 +120,26 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           actorID: row.actor_id,
         }));
       },
+      readKeptVersion: async (tx, ref) => {
+        const row = await toTableReader<SecretRow>(tx.db)
+          .selectFrom(names.current)
+          .select(['version', 'event_id'])
+          .where('ref', '=', ref)
+          .executeTakeFirst();
+
+        if (row === undefined) {
+          return null;
+        }
+
+        const withdrawn = await toTableReader<SecretAuditRow>(tx.db)
+          .selectFrom(names.audit)
+          .select('event_id')
+          .where('event_id', '=', row.event_id)
+          .where('change', '=', 'withdrawn')
+          .executeTakeFirst();
+
+        return withdrawn === undefined ? row.version : null;
+      },
       readIntoScrub: async (tx) => {
         const rows = await toTableReader<SecretAuditRow>(tx.db)
           .selectFrom(names.audit)

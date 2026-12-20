@@ -132,17 +132,14 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   });
 
   const writeValue = kit.port(async (tx, ref: SecretRef, value: string | undefined) => {
-    const heads = await stored.list(tx);
-    const removing = await stored.listWithdrawn(tx);
+    const base = await stored.readKeptVersion(tx, ref);
 
-    const base = removing.includes(ref) ? undefined : heads.find((head) => head.ref === ref);
-
-    if (base === undefined) {
+    if (base === null) {
       throw new SecretRefusedError('that secret is gone');
     }
 
     if (value !== undefined) {
-      await stored.replace(tx, ref, value, { base: base.version });
+      await stored.replace(tx, ref, value, { base });
 
       // A live token came from the value before.
       tx.afterCommit(() => {

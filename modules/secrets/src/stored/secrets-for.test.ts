@@ -55,6 +55,9 @@ async function setupTest() {
       testHost.write(locker, (tx) => secrets.replace(tx, ref, value, { base })),
     list: () => testHost.read(locker, (tx) => secrets.list(tx)),
     audit: (ref: SecretRef) => testHost.read(locker, (tx) => secrets.audit(tx, ref)),
+    withdraw: (ref: SecretRef) => testHost.write(locker, (tx) => secrets.withdraw(tx, ref)),
+    readKeptVersion: (ref: SecretRef) =>
+      testHost.read(locker, (tx) => secrets.readKeptVersion(tx, ref)),
     readSource: (ref: SecretRef) =>
       secrets.source(ref, (work) => testHost.read(locker, work)).read(new AbortController().signal),
     readAfterRestart: async (ref: SecretRef) => {
@@ -144,6 +147,35 @@ test('it returns missing for a replace of a secret it never stored', async () =>
   const replaced = await ctx.replace(parseSecretRef('no-such-ref'), 'trowel-token-2', 1);
 
   expect(replaced).toStrictEqual({ kind: 'missing' });
+});
+
+test('#readKeptVersion reads the version of a replaced secret', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.replace(head.ref, 'trowel-token-2', 1);
+
+  const version = await ctx.readKeptVersion(head.ref);
+
+  expect(version).toBe(2);
+});
+
+test('#readKeptVersion reads a withdrawn secret as null', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.create('trowel-token-1', 'seed shop');
+
+  await ctx.withdraw(head.ref);
+
+  const version = await ctx.readKeptVersion(head.ref);
+
+  expect(version).toBeNull();
+});
+
+test('#readKeptVersion reads a secret it never stored as null', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.readKeptVersion(parseSecretRef('no-such-ref'));
+
+  expect(version).toBeNull();
 });
 
 test('it reads a secret it never stored as missing', async () => {

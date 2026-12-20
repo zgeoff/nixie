@@ -152,6 +152,12 @@ export interface StoredSecrets<
     ref: SecretRef,
   ) => Promise<readonly SecretAuditLine[]>;
 
+  // The version of one kept secret, without opening any value; null once it is withdrawn or gone.
+  readonly readKeptVersion: (
+    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<number | null>;
+
   // Adds every value the log holds for this feature to the host's scrub, once at start. Returns no
   // value.
   readonly readIntoScrub: (tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>) => Promise<void>;
