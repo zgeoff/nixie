@@ -81,7 +81,9 @@ function setupTest() {
         startToolRelay({ host: '127.0.0.1', port: listenerPort }, accept);
       });
 
-      onTestFinished(() => forward.stop());
+      onTestFinished(() => {
+        forward.stop();
+      });
 
       return forward;
     },
