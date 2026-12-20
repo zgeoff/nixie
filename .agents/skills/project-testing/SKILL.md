@@ -117,10 +117,10 @@ metadata:
 
 ## Workers that wake on a commit
 
-- Expect a worker to do its work when another writer commits an event of a kind its `wakesOn` names,
-  or an event on a subject of a type it names. Find those workers with `git grep wakesOn`. A worker
-  sleeps through every other commit, and through its own, unless a hold kept its last round from
-  running.
+- Find the workers that wake on a commit with `git grep wakesOn`. Expect such a worker to do its
+  work when another writer commits an event of a kind its `wakesOn` names, or an event on a subject
+  of a type it names. It sleeps through every other commit, and through its own commits, unless a
+  hold kept its last round from running.
 - Expect every worker to do its work at the due time its last round returned, or after `everyMs`
   when that comes first.
 - To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
