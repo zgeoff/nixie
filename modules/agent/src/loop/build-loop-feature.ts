@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { Worker } from '@heynixie/kernel';
+import { AGENT_SERVICE } from '../constants.ts';
 import type { AgentRuntime } from '../types.ts';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
@@ -30,8 +31,8 @@ export function buildLoopFeature(
   return {
     feature: kit.feature({
       operations: {
-        'loop.interrupt': buildInterrupt(kit, active),
-        'loop.transcript': buildReadTranscript(kit),
+        'agent.interrupt': buildInterrupt(kit, active),
+        'agent.transcript': buildReadTranscript(kit),
       },
       projections: [buildRecordsProjection(kit)],
       workers: workers(kit),
@@ -42,7 +43,7 @@ export function buildLoopFeature(
 
 function defineLoopKit() {
   return defineFeature<LoopTables>()({
-    name: 'loop',
+    name: AGENT_SERVICE,
     subjects: { thread: { shortIDPrefix: 'thr' } },
     migrations: [{ name: 'create-records', up: createLoopTables }],
   });

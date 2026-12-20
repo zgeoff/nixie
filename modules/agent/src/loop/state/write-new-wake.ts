@@ -19,7 +19,7 @@ export async function writeNewWake(tx: WriteTx<LoopScope>, item: WakeItem): Prom
   }
 
   const known = await tx.db
-    .selectFrom('loop_records')
+    .selectFrom('agent_records')
     .select('event_id')
     .where('thread_id', '=', item.threadID)
     .where('kind', '=', LOOP_KINDS.wake)

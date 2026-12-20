@@ -12,7 +12,7 @@ export function buildRecordsProjection(kit: FeatureKit<LoopScope>): Projection<L
     version: '2',
     kinds: Object.values(LOOP_KINDS),
     reset: async (db) => {
-      await db.deleteFrom('loop_records').execute();
+      await db.deleteFrom('agent_records').execute();
     },
     apply: async (db, event) => {
       await writeRecord(db, event, false);
@@ -31,7 +31,7 @@ async function writeRecord(
   const erasedFlag = erased ? 1 : 0;
 
   await db
-    .insertInto('loop_records')
+    .insertInto('agent_records')
     .values({
       event_id: event.eventID,
       seq: event.seq,

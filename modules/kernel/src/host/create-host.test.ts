@@ -911,7 +911,9 @@ test('#start starts every service before the first worker does its work', async 
     return Promise.resolve();
   });
 
-  await waitFor(() => ctx.order.includes('work'));
+  await waitFor(() => {
+    expect(ctx.order).toContain('work');
+  });
 
   expect(ctx.order).toStrictEqual(['gate started', 'work']);
 });

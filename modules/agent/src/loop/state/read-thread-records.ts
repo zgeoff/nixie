@@ -9,7 +9,7 @@ export async function readThreadRecords(
   threadID: string,
 ): Promise<readonly LoopRecord[]> {
   const rows = await tx.db
-    .selectFrom('loop_records')
+    .selectFrom('agent_records')
     .selectAll()
     .where('thread_id', '=', threadID)
     .orderBy('seq')

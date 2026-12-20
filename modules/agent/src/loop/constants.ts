@@ -1,24 +1,22 @@
 export const LOOP_KINDS = {
-  input: 'loop.input',
-  cursor: 'loop.cursor',
-  context: 'loop.context',
-  headsUp: 'loop.heads-up',
-  requestStarted: 'loop.request-started',
-  message: 'loop.message',
-  callInput: 'loop.call-input',
-  callStarted: 'loop.call-started',
-  callEnded: 'loop.call-ended',
-  requestEnded: 'loop.request-ended',
-  turnEnded: 'loop.turn-ended',
-  compacted: 'loop.compacted',
-  interrupt: 'loop.interrupt',
-  limited: 'loop.limited',
-  cleared: 'loop.cleared',
-  renewed: 'loop.renewed',
-  wake: 'loop.wake',
+  input: 'agent.input',
+  cursor: 'agent.cursor',
+  context: 'agent.context',
+  headsUp: 'agent.heads-up',
+  requestStarted: 'agent.request-started',
+  message: 'agent.message',
+  callInput: 'agent.call-input',
+  callStarted: 'agent.call-started',
+  callEnded: 'agent.call-ended',
+  requestEnded: 'agent.request-ended',
+  turnEnded: 'agent.turn-ended',
+  compacted: 'agent.compacted',
+  interrupt: 'agent.interrupt',
+  limited: 'agent.limited',
+  cleared: 'agent.cleared',
+  renewed: 'agent.renewed',
+  wake: 'agent.wake',
 } as const;
-
-export const LOOP_THREAD_TYPE = 'loop.thread';
 
 // The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
 export const SILENT_END_TOOL = {
