@@ -104,7 +104,7 @@ if (mode === 'stream') {
 
   console.log(
     JSON.stringify({
-      first: new TextDecoder().decode(first.value),
+      first: first.value instanceof Uint8Array ? new TextDecoder().decode(first.value) : '',
       next: next.status === 'rejected' ? String(next.reason) : 'more',
     }),
   );
