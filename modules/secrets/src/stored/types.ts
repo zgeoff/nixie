@@ -167,9 +167,11 @@ export interface StoredSecrets<
 
   // Adds every value the log holds for this feature to the host's scrub, once at start, each as the
   // part of a card that its secret is now, and as no card's without findCardPart. Returns no value.
+  // With only, it adds the values of that one secret, as a start would.
   readonly readIntoScrub: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
     findCardPart?: (ref: SecretRef) => CardPart | undefined,
+    only?: SecretRef,
   ) => Promise<void>;
   readonly source: (
     ref: SecretRef,

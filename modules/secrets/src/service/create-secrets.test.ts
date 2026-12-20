@@ -381,6 +381,48 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
   });
 });
 
+test('it scrubs a kept value from a result as soon as a put of new sites makes it a card code', async () => {
+  const ctx = await setupTest();
+
+  const ref = await ctx.host.host.writePorts((wired) =>
+    ctx.account.put({ wired }, { value: '693', label: 'pin' }),
+  );
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.account.put(
+      { wired, action: { widensAccess: true } },
+      {
+        ref,
+        sites: {
+          origins: ['https://shop.test'],
+          methods: [],
+          placement: { kind: 'typed', cardPart: 'security-code' },
+        },
+      },
+    ),
+  );
+
+  const noted = await ctx.host
+    .capability()
+    .actUnchecked('post.note', { text: 'The code is 693, order 46931.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  const payloads = await ctx.host.readActionPayloads(noted.actionID);
+
+  expect(payloads.settled).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'done',
+        actionID: noted.actionID,
+        sources: [],
+        value: { text: 'The code is [secret removed], order 46931.' },
+      },
+    },
+  });
+});
+
 test("it lists a card's expiry as too short to scrub, and its number as long enough", async () => {
   const ctx = await setupTest();
 

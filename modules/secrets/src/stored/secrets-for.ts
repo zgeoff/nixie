@@ -155,13 +155,13 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return withdrawn === undefined ? row.version : null;
       },
-      readIntoScrub: async (tx, findCardPart) => {
-        const rows = await toTableReader<SecretAuditRow>(tx.db)
+      readIntoScrub: async (tx, findCardPart, only) => {
+        const all = toTableReader<SecretAuditRow>(tx.db)
           .selectFrom(names.audit)
           .select(['event_id', 'ref'])
-          .orderBy('event_id')
-          .execute();
+          .orderBy('event_id');
 
+        const rows = await (only === undefined ? all : all.where('ref', '=', only)).execute();
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
         for (const row of rows) {

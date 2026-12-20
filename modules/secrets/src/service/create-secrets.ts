@@ -20,21 +20,16 @@ import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { SecretDoor } from '../use/create-secret-door.ts';
 import type { SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
-import type {
-  DefaultSignIn,
-  KeptSecret,
-  SecretHandle,
-  SecretOptions,
-  SignIn,
-  Sites,
-} from './attach-use.ts';
+import type { KeptSecret, SecretHandle, SecretOptions } from './attach-use.ts';
 import { collectSignInRenewals } from './collect-sign-in-renewals.ts';
 import type { RenewalRetry, SignInRenewals } from './collect-sign-in-renewals.ts';
 import { findCardPart } from './find-card-part.ts';
 import { parseSignIn, readAllOwnSites, readOwnSites, writeOwnSites } from './own-sites.ts';
 import type { OwnSites, SitesRead } from './own-sites.ts';
+import { pickSites } from './pick-sites.ts';
 import { SITES_KINDS, SITES_MIGRATION, SITES_PROJECTION } from './sites-projection.ts';
 import type { RemovalOutcome, ServiceTables } from './sites-projection.ts';
+import { toDefaultSignIn } from './to-default-sign-in.ts';
 
 export interface SecretsOptions {
   // What a renewal and the last word to a provider leave through. The network adapter's, which
@@ -134,6 +129,14 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
     scrub.add(value, findSecretCardPart(ref, own));
   };
+
+  // A put that changes only the sites may make the kept value a card's code, which then takes its
+  // own form, as a start would add it.
+  const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
+    const own = await readOwnSites(tx, ref);
+
+    await stored.readIntoScrub(tx, (each) => findSecretCardPart(each, own), ref);
+  });
 
   const add = kit.port(async (tx, prefix: string, given: NewValue) => {
     const head = await stored.create(tx, given.value, { label: given.label, prefix });
@@ -308,6 +311,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         if (given.value !== undefined) {
           await addPutValue(tx.wired, ref, given.value);
+        } else if (given.sites !== undefined) {
+          await readKeptIntoScrub(tx.wired, ref);
         }
 
         return ref;
@@ -588,26 +593,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 // The start of a ref that names its feature and type, as each holder is kept by.
 function toHolderPrefix(ref: string): string {
   return ref.slice(0, ref.lastIndexOf('/') + 1);
-}
-
-// The sites a kept secret goes to: its own, else its feature's, and none once its own are lost.
-function pickSites(own: SitesRead | undefined, fallback: Sites | undefined): Sites | null {
-  if (own?.kind === 'lost') {
-    return null;
-  }
-
-  return (own?.kind === 'own' ? own.sites : undefined) ?? fallback ?? null;
-}
-
-function toDefaultSignIn(own: SignIn): DefaultSignIn {
-  const { clientSecret, ...signIn } = own;
-
-  return clientSecret === undefined
-    ? signIn
-    : {
-        ...signIn,
-        clientSecret: { read: () => Promise.resolve({ kind: 'present', value: clientSecret }) },
-      };
 }
 
 // How long a provider has to answer that it ended a secret.
