@@ -13,7 +13,7 @@ export interface Trust {
 // The private range the user named for a host, or null for every other host.
 export type ReadRange = (host: string) => Promise<string | null>;
 
-export type NetworkFetch = (url: string, init?: RequestInit) => Promise<Response>;
+type NetworkFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface SocketRequest {
   readonly headers: Headers;
@@ -27,7 +27,7 @@ export interface NetworkSocket {
   readonly close: () => void;
 }
 
-export type NetworkConnect = (url: string, request: SocketRequest) => Promise<NetworkSocket>;
+type NetworkConnect = (url: string, request: SocketRequest) => Promise<NetworkSocket>;
 
 export interface WaysOut {
   readonly fetch: NetworkFetch;
