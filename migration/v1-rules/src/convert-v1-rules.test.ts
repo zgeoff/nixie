@@ -107,13 +107,28 @@ test('it leaves out an allow from a mandate, since the mandate ends within a day
     { id: 'invites-today', outcome: 'allow', tools: ['calendar.invite'], mandate: 'mandate-1' },
   ]);
 
-  expect(convertV1Rules(source, buildMockConversionContext())).toMatchObject({
+  expect(convertV1Rules(source, buildMockConversionContext())).toStrictEqual({
     changes: [],
     unrepresentable: [
       {
         v1RuleID: 'invites-today',
         reason:
           'it belongs to a mandate, which ends within a day, so the import leaves it out and the assistant can ask again',
+      },
+    ],
+    matchesNothing: [],
+    refusals: [],
+    excluded: [
+      {
+        table: 'runtime_rules',
+        rows: 1,
+        reason:
+          "a rule change; its records stay in imported history, and each converted rule's notes name its change",
+      },
+      {
+        table: 'rule_versions',
+        rows: 1,
+        reason: 'a rule version; the conversion reads each version in force',
       },
     ],
   });
