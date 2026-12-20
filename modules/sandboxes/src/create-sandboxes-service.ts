@@ -114,7 +114,8 @@ export function createSandboxesService(
       const round = { isFirst: true };
 
       const readIsUnused = (row: SandboxRow): boolean => {
-        const closedAtMs = persistent.get(row.kind)?.readClosedAtMs(row.key ?? '') ?? startedAtMs;
+        const closedAtMs =
+          persistent.get(row.kind)?.readClosedAtMs(row.key ?? '') ?? row.sleptAtMs ?? startedAtMs;
 
         return context.clock.now() - closedAtMs >= UNUSED_MS;
       };

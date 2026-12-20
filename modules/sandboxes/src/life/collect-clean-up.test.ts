@@ -46,6 +46,7 @@ test.each<{
     },
     matters: true,
     isAwake: false,
+    sleptAtMs: 0,
     ...entry.row,
   };
 

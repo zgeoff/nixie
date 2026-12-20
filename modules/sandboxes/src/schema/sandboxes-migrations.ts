@@ -12,7 +12,8 @@ export const SANDBOXES_MIGRATIONS: readonly Migration[] = [
         state TEXT NOT NULL,
         spec TEXT NOT NULL,
         matters INTEGER NOT NULL,
-        is_awake INTEGER NOT NULL
+        is_awake INTEGER NOT NULL,
+        slept_at_ms INTEGER
       ) STRICT`.execute(db);
 
       // One sandbox stands for a key, however a crash cut its replacement.

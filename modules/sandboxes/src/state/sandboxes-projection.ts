@@ -29,6 +29,7 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
             spec: clear.spec,
             matters: clear.matters ? 1 : 0,
             is_awake: 1,
+            slept_at_ms: null,
           })
           .execute();
       })
@@ -41,7 +42,7 @@ export const SANDBOXES_PROJECTION: Projection<SandboxesTables> = {
 
         await setRow(db, id, { state: 'ready' });
       })
-      .with(SANDBOX_KINDS.slept, () => setRow(db, id, { is_awake: 0 }))
+      .with(SANDBOX_KINDS.slept, () => setRow(db, id, { is_awake: 0, slept_at_ms: event.atMs }))
       .with(SANDBOX_KINDS.woken, () => setRow(db, id, { is_awake: 1 }))
       .with(SANDBOX_KINDS.leaving, () => setRow(db, id, { state: 'leaving' }))
       .with(SANDBOX_KINDS.gone, async () => {
@@ -57,7 +58,9 @@ type Db = Parameters<Projection<SandboxesTables>['apply']>[0];
 async function setRow(
   db: Db,
   id: string,
-  values: Partial<Pick<SandboxesTables['sandboxes_sandboxes'], 'state' | 'is_awake'>>,
+  values: Partial<
+    Pick<SandboxesTables['sandboxes_sandboxes'], 'state' | 'is_awake' | 'slept_at_ms'>
+  >,
 ): Promise<void> {
   await db.updateTable('sandboxes_sandboxes').set(values).where('sandbox_id', '=', id).execute();
 }

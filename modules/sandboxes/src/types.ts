@@ -68,6 +68,9 @@ export interface SandboxesTables {
 
     // 1 from its create or a wake until it sleeps, so each sleep and wake has one record.
     is_awake: number;
+
+    // When it last went to sleep, which outlasts a restart.
+    slept_at_ms: number | null;
   };
 }
 
@@ -87,6 +90,7 @@ export interface SandboxRow {
   readonly spec: RuntimeSpec;
   readonly matters: boolean;
   readonly isAwake: boolean;
+  readonly sleptAtMs: number | null;
 }
 
 // A failure that no caller waits on, such as a destroy the clean-up tries again.

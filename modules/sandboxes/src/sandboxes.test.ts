@@ -609,6 +609,24 @@ test('it destroys a persistent sandbox with nothing that matters once nobody ope
   });
 });
 
+test('it counts the day unopened from the last close, across restarts', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  ctx.clock.advance(23 * 60 * 60 * 1000);
+
+  await ctx.restart();
+
+  ctx.clock.advance(60 * 60 * 1000);
+
+  await ctx.restart();
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual([]);
+});
+
 test('it destroys a persistent sandbox that was given up, even while it is open, and starts anew', async () => {
   const ctx = await setupTest();
 

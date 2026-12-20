@@ -34,5 +34,6 @@ function toSandboxRow(row: SandboxesTables['sandboxes_sandboxes']): SandboxRow {
     spec: SANDBOX_SCHEMAS.spec.parse(JSON.parse(row.spec)),
     matters: row.matters === 1,
     isAwake: row.is_awake === 1,
+    sleptAtMs: row.slept_at_ms,
   };
 }
