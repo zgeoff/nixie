@@ -89,6 +89,7 @@ async function readQuestionShortIDs(
     .select(['action_id', 'short_id'])
     .where('action_id', 'in', actionIDs)
     .orderBy('raised_at_ms', 'asc')
+    .orderBy(sql`rowid`, 'asc')
     .execute();
 
   return new Map(raised.map((row) => [row.action_id, row.short_id]));

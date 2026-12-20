@@ -65,8 +65,22 @@ async function setupTest() {
     },
   });
 
+  const graft = gardenKit.operation({
+    description: 'Grafts a crop onto a tree, which the test policy always asks about.',
+    input: z.strictObject({ crop: z.string() }),
+    output: z.string(),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: (input) => ({ sentence: `Graft ${input.crop}`, fields: [] }),
+    apply: (_tx, input) => done(input.crop),
+  });
+
   const garden = gardenKit.feature({
-    operations: { 'garden.survey': survey, 'garden.plant': plant, 'garden.census': census },
+    operations: {
+      'garden.survey': survey,
+      'garden.plant': plant,
+      'garden.census': census,
+      'garden.graft': graft,
+    },
     projections: [
       gardenKit.projection({
         name: 'beds',
@@ -93,7 +107,14 @@ async function setupTest() {
     ],
   });
 
-  const testHost = await startTestHost({ features: [garden, shed] });
+  const testHost = await startTestHost({
+    features: [garden, shed],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'garden.graft' ? 'ask' : 'allow',
+        reason: { text: 'ask before grafting', credits: [] },
+      }),
+  });
 
   return {
     ...testHost,
@@ -157,6 +178,7 @@ async function setupTest() {
     plant: (crop: string, code: string) =>
       testHost.capability().act('garden.plant', { crop, code }),
     takeCensus: () => testHost.capability().act('garden.census', {}),
+    graft: (crop: string) => testHost.capability().act('garden.graft', { crop }),
     readOwnActions: (operation: string, limit: number) =>
       testHost.read(garden, (tx) => tx.readOwnActions(operation, { limit })),
     fingerprint: (text: string) =>
@@ -439,6 +461,27 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
       askedAtMs: expect.any(Number),
       state: 'done',
       input: { kind: 'present', value: { crop: 'pea', code: expect.any(String) } },
+    },
+  ]);
+});
+
+test('#readOwnActions gives an action that asked the short ID of the question its caller was given', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.graft('apple');
+
+  invariant(asked.kind === 'asked', `the graft ended ${asked.kind}`);
+
+  const listed = await ctx.readOwnActions('garden.graft', 1);
+
+  expect(listed).toStrictEqual([
+    {
+      id: asked.actionID,
+      shortID: expect.any(String),
+      questionShortID: asked.shortID,
+      actorID: expect.any(String),
+      askedAtMs: expect.any(Number),
+      state: 'asked',
+      input: { kind: 'present', value: { crop: 'apple' } },
     },
   ]);
 });
