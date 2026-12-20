@@ -85,7 +85,7 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
   });
 
   socket.addEventListener('error', (event) => {
-    end({ error: toSocketError(pinned.host, event) });
+    end({ error: toSocketError(pinned, event) });
   });
 
   socket.addEventListener('close', () => {
@@ -108,22 +108,21 @@ export async function openPinnedSocket(pinned: PinnedSocket): Promise<NetworkSoc
   };
 }
 
-// Bun's WebSocket has no connect event, so the stage comes from its error message. A stage it does
-// not name as before the connection, such as an upgrade answered with 302, stays a plain error.
+// Bun's WebSocket has no connect event, so the stage comes from its error message.
 const beforeConnection = /failed: (?<cause>(?:Failed to connect|TLS handshake failed).*)$/su;
 
-function toSocketError(host: string, event: Event): Error {
+function toSocketError(pinned: PinnedSocket, event: Event): Error {
   if (!(event instanceof ErrorEvent)) {
-    return new Error(`the socket to ${host} failed`);
+    return new Error(`the socket to ${pinned.target.host} failed`);
   }
 
   const cause = beforeConnection.exec(event.message)?.groups?.['cause'];
 
   if (cause === undefined) {
-    return new Error(`the socket to ${host} failed: ${event.message}`);
+    return new Error(`the socket to ${pinned.target.host} failed: ${event.message}`);
   }
 
-  return new AddressRefusedError(`the connection to ${host} failed: ${cause}`);
+  return new AddressRefusedError(`the connection to ${pinned.host} failed: ${cause}`);
 }
 
 // What came before the end is still read.

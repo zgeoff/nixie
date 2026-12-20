@@ -768,7 +768,7 @@ test('#connect fails, with no refusal, when a site drops the upgrade it received
       signal: new AbortController().signal,
     });
 
-  expect(opening).rejects.toThrow('the socket to shed.test failed');
+  expect(opening).rejects.toThrow(`the socket to shed.test:${String(site.port)} failed`);
   expect(opening).rejects.not.toBeInstanceOf(SendRefusedError);
 
   await settle(opening);
