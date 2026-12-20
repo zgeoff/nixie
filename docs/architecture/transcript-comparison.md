@@ -27,6 +27,9 @@ part that differs once more than its `steps` say fails the comparison.
 v2's short IDs after the task starts change from one run to the next, so the comparison masks every
 short ID in v2's half. It can't tell whether v2 cites the right record.
 
+The comparison strips the `mcp__nixie__` prefix from v1's tool names, because v1's harness added
+that prefix and the model was told nothing about it.
+
 Give each entry one of these reasons:
 
 - a decision of the repo's owner;

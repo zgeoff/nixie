@@ -28,8 +28,8 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__web_fetch",
-          "digest": "f05ce99ec411",
+          "part": "the tool web_fetch",
+          "digest": "29af7fe87133",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -41,15 +41,15 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__code_run",
-          "digest": "44d7bf07aab0",
+          "part": "the tool code_run",
+          "digest": "6c8f7cf44969",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__file_send",
-          "digest": "b9a2b4a44d72",
+          "part": "the tool file_send",
+          "digest": "4e7e26254bec",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -75,71 +75,71 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__time_now",
-          "digest": "3eb34c77ba41",
+          "part": "the tool time_now",
+          "digest": "ea0be16f40ee",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list",
-          "digest": "8dd834061a0b",
+          "part": "the tool task_list",
+          "digest": "fed86a099d88",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_message",
-          "digest": "58f154b3d20f",
+          "part": "the tool task_message",
+          "digest": "f183e675ccae",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_start",
-          "digest": "0a0a81a4b0ad",
+          "part": "the tool task_start",
+          "digest": "e50fc7be2304",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_close",
-          "digest": "74fc93cd47d6",
+          "part": "the tool task_close",
+          "digest": "73c371e9adf5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list_definitions",
-          "digest": "ad62f3ba957d",
+          "part": "the tool task_list_definitions",
+          "digest": "94a3be9ec093",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_list_runs",
-          "digest": "55c74458c45b",
+          "part": "the tool task_list_runs",
+          "digest": "10e4af436aaa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_define",
-          "digest": "046f85d8e06b",
+          "part": "the tool task_define",
+          "digest": "c14614e1d9c4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_undefine",
-          "digest": "d138e9506270",
+          "part": "the tool task_undefine",
+          "digest": "f0d5be16af33",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__task_report",
-          "digest": "db61a137da8a",
+          "part": "the tool task_report",
+          "digest": "d502799d0c59",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -201,29 +201,29 @@
         {
           "side": "v1",
           "thread": "task",
-          "part": "the tool mcp__nixie__task_list",
-          "digest": "8dd834061a0b",
+          "part": "the tool task_list",
+          "digest": "fed86a099d88",
           "steps": [6]
         },
         {
           "side": "v1",
           "thread": "task",
-          "part": "the tool mcp__nixie__task_message",
-          "digest": "58f154b3d20f",
+          "part": "the tool task_message",
+          "digest": "f183e675ccae",
           "steps": [6]
         },
         {
           "side": "v1",
           "thread": "task",
-          "part": "the tool mcp__nixie__task_report",
-          "digest": "db61a137da8a",
+          "part": "the tool task_report",
+          "digest": "d502799d0c59",
           "steps": [6]
         },
         {
           "side": "v1",
           "thread": "task",
-          "part": "the tool mcp__nixie__time_now",
-          "digest": "3eb34c77ba41",
+          "part": "the tool time_now",
+          "digest": "ea0be16f40ee",
           "steps": [6]
         }
       ]
@@ -235,15 +235,15 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__log_read",
-          "digest": "e46ca6e03fe8",
+          "part": "the tool log_read",
+          "digest": "5a45290923ac",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__log_read_image",
-          "digest": "0f237bd42ccb",
+          "part": "the tool log_read_image",
+          "digest": "b638c60372ad",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -255,43 +255,43 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_message",
-          "digest": "8b41d18fc52e",
+          "part": "the tool forget_message",
+          "digest": "604c505bdfab",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__prompt_read",
-          "digest": "bc997bd88f7f",
+          "part": "the tool prompt_read",
+          "digest": "713dcffb9440",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_list_stuck",
-          "digest": "a3cf7de0f7ff",
+          "part": "the tool forget_list_stuck",
+          "digest": "c7ec5429797d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__forget_retry",
-          "digest": "081f6bc08004",
+          "part": "the tool forget_retry",
+          "digest": "ca6051d42e36",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__turn_end_silently",
-          "digest": "d01ef62e7ef3",
+          "part": "the tool turn_end_silently",
+          "digest": "8fbc210af553",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "task",
-          "part": "the tool mcp__nixie__turn_end_silently",
-          "digest": "d01ef62e7ef3",
+          "part": "the tool turn_end_silently",
+          "digest": "8fbc210af553",
           "steps": [6]
         }
       ]
@@ -303,29 +303,29 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_read",
-          "digest": "41ff82c3c71b",
+          "part": "the tool skill_read",
+          "digest": "70c24d220882",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_write",
-          "digest": "0f1de57e3dba",
+          "part": "the tool skill_write",
+          "digest": "edd71b6f3959",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_edit",
-          "digest": "58e610f8f32f",
+          "part": "the tool skill_edit",
+          "digest": "ff6bfee45916",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__skill_retire",
-          "digest": "2a916dd6b310",
+          "part": "the tool skill_retire",
+          "digest": "82674bc56d8f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -365,64 +365,64 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_recall",
-          "digest": "ff71d0eba399",
+          "part": "the tool memory_recall",
+          "digest": "55abf3f00733",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_list_unused",
-          "digest": "5e9c23637312",
+          "part": "the tool memory_list_unused",
+          "digest": "d5248ffdf3d9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_remember",
-          "digest": "fec698185997",
+          "part": "the tool memory_remember",
+          "digest": "aab16ceb4a27",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_edit",
-          "digest": "e833ec586c75",
+          "part": "the tool memory_edit",
+          "digest": "d38a28b3f42b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_retire",
-          "digest": "738667938196",
+          "part": "the tool memory_retire",
+          "digest": "749cf3e660ff",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_pin",
-          "digest": "a1cdc9ee0d40",
+          "part": "the tool memory_pin",
+          "digest": "896a792610e7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_unpin",
-          "digest": "20929c6db3c6",
+          "part": "the tool memory_unpin",
+          "digest": "5bd5a8f69fa5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_retopic",
-          "digest": "5ed006c949f5",
+          "part": "the tool memory_retopic",
+          "digest": "e81d05a73704",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__memory_set_fold",
-          "digest": "5516d8e4449d",
+          "part": "the tool memory_set_fold",
+          "digest": "438c8e86774d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -476,80 +476,43 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_keep",
-          "digest": "6eb2948c12c3",
+          "part": "the tool moment_keep",
+          "digest": "a68777a9f9fd",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_edit",
-          "digest": "76c5a92ad353",
+          "part": "the tool moment_edit",
+          "digest": "6e6cd63b99e9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_link",
-          "digest": "9025d536f84c",
+          "part": "the tool moment_link",
+          "digest": "db28807fbbc3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_retire",
-          "digest": "04089a85df39",
+          "part": "the tool moment_retire",
+          "digest": "6f1ca4c130b6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_find",
-          "digest": "25bebd6a3376",
+          "part": "the tool moment_find",
+          "digest": "00f639e05ac2",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__moment_read",
-          "digest": "956532ba9274",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 names the proposal tools with an mcp__nixie__ prefix, and v2 names them with none",
-      "why": {
-        "kind": "decision",
-        "decision": "v1's tools reached the model through its harness's MCP, and v2's own model loop names tools with no such prefix. The prefix came from the harness, not from anything the model was told"
-      },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__proposal_list_pending",
-          "digest": "ccaf90ce54f6",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool mcp__nixie__proposal_withdraw",
-          "digest": "88420cc2a071",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool proposal_list_pending",
-          "digest": "0e27787e47e3",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool proposal_withdraw",
-          "digest": "a476e56b03d2",
+          "part": "the tool moment_read",
+          "digest": "8c32f44b7aa4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -561,92 +524,92 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_write",
-          "digest": "843673667dc6",
+          "part": "the tool notebook_write",
+          "digest": "8ee7cfd152ab",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_edit",
-          "digest": "5e5a3d2cd515",
+          "part": "the tool notebook_edit",
+          "digest": "98155a35a699",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_edit_checklist",
-          "digest": "4e196476df56",
+          "part": "the tool notebook_edit_checklist",
+          "digest": "0c9b7f62c839",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_read",
-          "digest": "6f160905d5b8",
+          "part": "the tool notebook_read",
+          "digest": "24f0d69f8d55",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_read_history",
-          "digest": "5679530acc5b",
+          "part": "the tool notebook_read_history",
+          "digest": "397cff78a15b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_find",
-          "digest": "93c15a120a72",
+          "part": "the tool notebook_find",
+          "digest": "68bcac2b5714",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_check",
-          "digest": "b0a63c83f5f8",
+          "part": "the tool notebook_check",
+          "digest": "4019ca5fe227",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_link",
-          "digest": "b21e1aa7f29f",
+          "part": "the tool notebook_link",
+          "digest": "32eaf6593d3a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_unlink",
-          "digest": "445439ba8ff5",
+          "part": "the tool notebook_unlink",
+          "digest": "5e8032117d88",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_walk",
-          "digest": "f664c1c98beb",
+          "part": "the tool notebook_walk",
+          "digest": "735408804b90",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_forget",
-          "digest": "ecedb1f2674c",
+          "part": "the tool notebook_forget",
+          "digest": "9382ffc78676",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_retire",
-          "digest": "125c909901e2",
+          "part": "the tool notebook_retire",
+          "digest": "62ef8f617350",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__notebook_unretire",
-          "digest": "bbd95a691b7c",
+          "part": "the tool notebook_unretire",
+          "digest": "e6d33bf7baaa",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -714,8 +677,8 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__model_list",
-          "digest": "3eb12490be16",
+          "part": "the tool model_list",
+          "digest": "58c3ef0d3b4d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -727,43 +690,43 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_set",
-          "digest": "a4d5c56790ce",
+          "part": "the tool reminder_set",
+          "digest": "46cf195dd014",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_update",
-          "digest": "68da6a93f23e",
+          "part": "the tool reminder_update",
+          "digest": "d10922cd50e3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_cancel",
-          "digest": "46a08b8131e0",
+          "part": "the tool reminder_cancel",
+          "digest": "c4b800911618",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_snooze",
-          "digest": "f23698dfd35e",
+          "part": "the tool reminder_snooze",
+          "digest": "7fc268f7fc9f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_skip",
-          "digest": "208383e98e03",
+          "part": "the tool reminder_skip",
+          "digest": "7f6a0b50adc3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__reminder_list",
-          "digest": "028ecaf07524",
+          "part": "the tool reminder_list",
+          "digest": "cf5b2a7e47d7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -803,8 +766,8 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__contact_mark_known",
-          "digest": "b0d6dfe44dbf",
+          "part": "the tool contact_mark_known",
+          "digest": "c671bec425cf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -816,22 +779,22 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__place_propose",
-          "digest": "d284822f55eb",
+          "part": "the tool place_propose",
+          "digest": "9679077bfad6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__place_narrow",
-          "digest": "c95583fdc684",
+          "part": "the tool place_narrow",
+          "digest": "9e5c021130e1",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__place_list",
-          "digest": "487b0a099369",
+          "part": "the tool place_list",
+          "digest": "9cdfd3bb0388",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -843,15 +806,15 @@
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__rule_propose_mandate",
-          "digest": "a1380512233a",
+          "part": "the tool rule_propose_mandate",
+          "digest": "72894c35ed84",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v1",
           "thread": "conversation",
-          "part": "the tool mcp__nixie__rule_list",
-          "digest": "e18e55872256",
+          "part": "the tool rule_list",
+          "digest": "fb783af83460",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

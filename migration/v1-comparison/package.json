@@ -15,6 +15,7 @@
     "@heynixie/kernel": "workspace:*",
     "@heynixie/model-loop": "workspace:*",
     "@heynixie/nixie": "workspace:*",
+    "@heynixie/v1-definitions": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

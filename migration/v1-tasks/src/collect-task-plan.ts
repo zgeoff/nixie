@@ -1,3 +1,4 @@
+import { V1_SDK_PREFIX } from '@heynixie/v1-definitions';
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type {
@@ -390,10 +391,8 @@ function pickTools(
     : { kind: 'names', names: [...new Set(pairs.map((pair) => pair.name))] };
 }
 
-const SDK_PREFIX = 'mcp__nixie__';
-
 function toBareToolName(v1Name: string): string {
-  return v1Name.startsWith(SDK_PREFIX) ? v1Name.slice(SDK_PREFIX.length) : v1Name;
+  return v1Name.startsWith(V1_SDK_PREFIX) ? v1Name.slice(V1_SDK_PREFIX.length) : v1Name;
 }
 
 function toV2ToolName(bare: string): string {

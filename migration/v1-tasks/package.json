@@ -15,6 +15,7 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/tasks": "workspace:*",
+    "@heynixie/v1-definitions": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@zgeoff/std": "catalog:"
   },
