@@ -33,67 +33,220 @@ function setupTest() {
         }),
         addedRows,
       }).assistant.taskToolNames,
-    startHost: () => {
+    startHost: (withCodeRunner: boolean) => {
       const fake = buildFakeCodeSandboxes(runFakeLines);
 
-      return startAssistantTestHost([{ text: 'Noted.' }], {
-        codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
-      });
+      const options = withCodeRunner
+        ? { codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' } }
+        : {};
+
+      return startAssistantTestHost(
+        [
+          { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+          { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+        ],
+        options,
+      );
     },
   };
 }
 
-test("it offers the conversation's model its tools in the table's order, the code ones included, when a code runner is set", async () => {
+test("it offers the conversation's model and a task's model their tools in the table's order, the code ones included, when a code runner is set", async () => {
   const ctx = setupTest();
 
-  const testHost = await ctx.startHost();
+  const testHost = await ctx.startHost(true);
+
+  await testHost.nixie.you.act('tasks.start', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles and report the quietest.',
+  });
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
 
   await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(1);
+    expect(testHost.scripted.requests).toHaveLength(2);
   });
 
-  expect(testHost.scripted.requests[0]?.tools.map((tool) => tool.name)).toStrictEqual([
-    'notebook_write',
-    'notebook_edit',
-    'notebook_read',
-    'notebook_versions',
-    'notebook_list',
-    'notebook_find',
-    'notebook_link',
-    'notebook_retire',
-    'notebook_forget',
-    'skills_read',
-    'skills_write',
-    'skills_edit',
-    'skills_retire',
-    'time_now',
-    'reminders_set',
-    'reminders_list',
-    'reminders_reschedule',
-    'reminders_cancel',
-    'memory_remember',
-    'memory_edit',
-    'memory_recall',
-    'memory_retire',
-    'memory_restore',
-    'memory_pin',
-    'code_run',
-    'code_send_file',
-    'tasks_start',
-    'tasks_list',
-    'tasks_stop',
-    'tasks_schedule',
-    'tasks_jobs',
-    'tasks_unschedule',
-    'tasks_message',
-    'proposal_list_pending',
-    'proposal_withdraw',
-    'kernel_activity',
-    'rule_list',
-    'rule_propose_mandate',
-  ]);
+  const conversation = testHost.scripted.requests.find(
+    (request) => !request.system.includes('Compare kettles'),
+  );
+
+  const task = testHost.scripted.requests.find((request) =>
+    request.system.includes('Compare kettles'),
+  );
+
+  expect({
+    conversation: conversation?.tools.map((tool) => tool.name),
+    task: task?.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    conversation: [
+      'notebook_write',
+      'notebook_edit',
+      'notebook_read',
+      'notebook_versions',
+      'notebook_list',
+      'notebook_find',
+      'notebook_link',
+      'notebook_retire',
+      'notebook_forget',
+      'skills_read',
+      'skills_write',
+      'skills_edit',
+      'skills_retire',
+      'time_now',
+      'reminders_set',
+      'reminders_list',
+      'reminders_reschedule',
+      'reminders_cancel',
+      'memory_remember',
+      'memory_edit',
+      'memory_recall',
+      'memory_retire',
+      'memory_restore',
+      'memory_pin',
+      'code_run',
+      'code_send_file',
+      'tasks_start',
+      'tasks_list',
+      'tasks_stop',
+      'tasks_schedule',
+      'tasks_jobs',
+      'tasks_unschedule',
+      'tasks_message',
+      'proposal_list_pending',
+      'proposal_withdraw',
+      'kernel_activity',
+      'rule_list',
+      'rule_propose_mandate',
+    ],
+    task: [
+      'notebook_write',
+      'notebook_edit',
+      'notebook_read',
+      'notebook_versions',
+      'notebook_list',
+      'notebook_find',
+      'notebook_link',
+      'notebook_retire',
+      'notebook_forget',
+      'skills_read',
+      'skills_write',
+      'skills_edit',
+      'skills_retire',
+      'time_now',
+      'reminders_set',
+      'reminders_list',
+      'reminders_reschedule',
+      'reminders_cancel',
+      'memory_remember',
+      'memory_edit',
+      'memory_recall',
+      'memory_retire',
+      'memory_restore',
+      'memory_pin',
+      'code_run',
+      'code_send_file',
+      'tasks_message',
+      'proposal_withdraw',
+    ],
+  });
+});
+
+test("it offers the conversation's model and a task's model their tools in the table's order, without the code ones, when no code runner is set", async () => {
+  const ctx = setupTest();
+
+  const testHost = await ctx.startHost(false);
+
+  await testHost.nixie.you.act('tasks.start', {
+    name: 'Compare kettles',
+    brief: 'Compare three kettles and report the quietest.',
+  });
+
+  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
+
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(2);
+  });
+
+  const conversation = testHost.scripted.requests.find(
+    (request) => !request.system.includes('Compare kettles'),
+  );
+
+  const task = testHost.scripted.requests.find((request) =>
+    request.system.includes('Compare kettles'),
+  );
+
+  expect({
+    conversation: conversation?.tools.map((tool) => tool.name),
+    task: task?.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    conversation: [
+      'notebook_write',
+      'notebook_edit',
+      'notebook_read',
+      'notebook_versions',
+      'notebook_list',
+      'notebook_find',
+      'notebook_link',
+      'notebook_retire',
+      'notebook_forget',
+      'skills_read',
+      'skills_write',
+      'skills_edit',
+      'skills_retire',
+      'time_now',
+      'reminders_set',
+      'reminders_list',
+      'reminders_reschedule',
+      'reminders_cancel',
+      'memory_remember',
+      'memory_edit',
+      'memory_recall',
+      'memory_retire',
+      'memory_restore',
+      'memory_pin',
+      'tasks_start',
+      'tasks_list',
+      'tasks_stop',
+      'tasks_schedule',
+      'tasks_jobs',
+      'tasks_unschedule',
+      'tasks_message',
+      'proposal_list_pending',
+      'proposal_withdraw',
+      'kernel_activity',
+      'rule_list',
+      'rule_propose_mandate',
+    ],
+    task: [
+      'notebook_write',
+      'notebook_edit',
+      'notebook_read',
+      'notebook_versions',
+      'notebook_list',
+      'notebook_find',
+      'notebook_link',
+      'notebook_retire',
+      'notebook_forget',
+      'skills_read',
+      'skills_write',
+      'skills_edit',
+      'skills_retire',
+      'time_now',
+      'reminders_set',
+      'reminders_list',
+      'reminders_reschedule',
+      'reminders_cancel',
+      'memory_remember',
+      'memory_edit',
+      'memory_recall',
+      'memory_retire',
+      'memory_restore',
+      'memory_pin',
+      'tasks_message',
+      'proposal_withdraw',
+    ],
+  });
 });
 
 test('it lets a task be granted its tools in the table order, the code ones included, and leaves out the two its own thread adds', () => {
