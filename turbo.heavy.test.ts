@@ -333,6 +333,24 @@ test('it fails the name check when core names a feature', async () => {
   });
 });
 
+test('it fails the name check when core names a service other than its own', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/agent/src/index.ts',
+    'export const agentName = "agent";\n\nexport const dueKey = "timers";\n',
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: [],
+    nameLeaks: 'fail',
+    typecheck: 'pass',
+  });
+});
+
 test('it fails lint when a feature names v1, and passes the same name in migration', async () => {
   const ctx = await setupTest();
 

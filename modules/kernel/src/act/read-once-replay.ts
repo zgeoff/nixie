@@ -53,10 +53,10 @@ export async function readOnceReplay(
 
   const result = await readActionResult(deps, ktx, actionID);
 
-  const secrets = deps.context.operations.get(key.operation)?.operation.secret?.output ?? [];
+  const secretFields = deps.context.operations.get(key.operation)?.operation.secret?.output ?? [];
 
   // The log keeps only digests of a secret output, which would read as the real value.
-  return result.kind === 'done' && secrets.length > 0
+  return result.kind === 'done' && secretFields.length > 0
     ? { kind: 'result', result: { kind: 'failed', actionID, reason: SECRET_RESULT_REASON } }
     : { kind: 'result', result };
 }

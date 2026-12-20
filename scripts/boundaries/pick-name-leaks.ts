@@ -11,8 +11,20 @@ const ignoredIdentifiers = [
   'MemoryFeed',
   'MemoryProjection',
   'MemoryReplay',
+  'searchParams',
   'timeMs',
 ];
+
+// The kernel knows a service only by the key a use names, so a core package holds no service's
+// name beyond its own. `secret` and `file` stay plain words, so only the keys are banned.
+const serviceNames = ['timers', 'search', 'files', 'secrets', 'threads', 'agent', 'sandboxes'];
+
+// The core package that each service lives in, whose code holds its own name.
+const owned = {
+  agent: ['modules/agent/src'],
+  search: ['modules/search/src'],
+  secrets: ['modules/secrets/src'],
+};
 
 const exceptions = [
   {
@@ -35,11 +47,21 @@ const exceptions = [
     names: ['time'],
     reason: 'a time is one kind of answer a question can ask for',
   },
+  {
+    where: 'modules/kernel/src',
+    names: ['search'],
+    reason: 'the kernel holds the search declarations until 4a makes search a service',
+  },
+  {
+    where: 'modules/kernel/src/host/collect-features.ts',
+    names: ['agent'],
+    reason: 'the agent is a reserved feature name until 3c makes it a service',
+  },
 ];
 
-// A core package serves every feature, so its code holds no feature's name: the folders are the
-// src folders of the core packages, and the names are the folder names of the feature packages.
-// chex refuses an exception that matches nothing, so only the exceptions in a checked folder go in.
+// A core package serves every feature, so its code names no feature and no service it doesn't own.
+// chex refuses an exception or an owned path that matches nothing, so only those in a checked
+// folder go in.
 export function pickNameLeaks(packages: readonly WorkspacePackage[]): NameLeaksConfig {
   const folders = packages
     .filter((workspacePackage) => workspacePackage.tags?.includes('core') === true)
@@ -47,13 +69,24 @@ export function pickNameLeaks(packages: readonly WorkspacePackage[]): NameLeaksC
 
   return {
     folders,
-    names: packages
-      .filter((workspacePackage) => workspacePackage.tags?.includes('feature') === true)
-      .map((workspacePackage) => workspacePackage.folder.split('/').at(-1) ?? ''),
+    names: [
+      ...packages
+        .filter((workspacePackage) => workspacePackage.tags?.includes('feature') === true)
+        .map((workspacePackage) => workspacePackage.folder.split('/').at(-1) ?? ''),
+      ...serviceNames,
+    ],
     plainWords,
     ignoredIdentifiers,
-    exceptions: exceptions.filter((exception) =>
-      folders.some((folder) => exception.where.startsWith(`${folder}/`)),
+    exceptions: exceptions.filter((exception) => isChecked(exception.where, folders)),
+    owned: Object.fromEntries(
+      Object.entries(owned).map(([name, paths]) => [
+        name,
+        paths.filter((path) => isChecked(path, folders)),
+      ]),
     ),
   };
+}
+
+function isChecked(path: string, folders: readonly string[]): boolean {
+  return folders.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
