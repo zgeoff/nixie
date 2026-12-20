@@ -28,15 +28,71 @@ export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { done } from './authoring/done.ts';
 export type { KernelSubjectType } from './schema/kernel-tables.ts';
-export { field, type FileRule, type SubjectID, type SubjectType } from './authoring/field.ts';
+export { field, type SubjectID, type SubjectType } from './authoring/field.ts';
 export { invalid } from './authoring/invalid.ts';
 export type { UseLimit } from './authoring/is-use-allowed.ts';
-export { toBroughtReach, type BroughtReach } from './authoring/to-brought-reach.ts';
 export { refuse } from './authoring/refuse.ts';
 export { NeedsUserError, type NeedsUserAsk } from './authoring/needs-user-error.ts';
 export { SendRefusedError } from './authoring/send-refused-error.ts';
 export { systemActor } from './authoring/system-actor.ts';
-export type * from './types.ts';
+
+export type {
+  ActionID,
+  ActionResult,
+  Actor,
+  ActorRole,
+  AnyFeature,
+  ApplyTx,
+  AttemptContext,
+  Capability,
+  Clock,
+  CoreSubjects,
+  Deferred,
+  Description,
+  DescriptionField,
+  Feature,
+  FeatureKit,
+  Host,
+  HostPlan,
+  IDSource,
+  Impact,
+  InputOf,
+  InvalidInput,
+  Issue,
+  LateNotice,
+  Listing,
+  NextWake,
+  NoIntent,
+  Operation,
+  OperationMap,
+  OperationsOf,
+  Outbox,
+  OutboxReceipt,
+  OutputOf,
+  PayloadOpened,
+  Policy,
+  PolicyInput,
+  PrepareContext,
+  Presence,
+  ProbeResult,
+  Question,
+  QuestionID,
+  ReadTx,
+  ResultOf,
+  RetryRule,
+  Ruling,
+  Scope,
+  SendID,
+  ShortIDs,
+  UntypedCapability,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+  WiredTx,
+  Worker,
+  WorkerContext,
+  WriteTx,
+} from './types.ts';
 
 export type {
   DerivedAttachments,

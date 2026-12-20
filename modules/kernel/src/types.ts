@@ -32,7 +32,7 @@ import type { Send } from './sends/types.ts';
 
 export type * from './host/types.ts';
 
-export type Awaitable<T> = T | Promise<T>;
+type Awaitable<T> = T | Promise<T>;
 
 // ---------------------------------------------------------------------------------------------
 // Ports the distribution passes in. No kernel code calls Date.now, setTimeout or randomUUID.
@@ -98,12 +98,12 @@ interface FieldEditFacts {
   readonly clears?: readonly (readonly (string | number)[])[];
 }
 
-export type FieldEdit =
+type FieldEdit =
   | (FieldEditFacts & { readonly kind: 'text' | 'time' | 'list' })
   | (FieldEditFacts & { readonly kind: 'schema'; readonly schema: Record<string, unknown> });
 
 // A point on a picture, from 0 to 1 across and down, so it holds at any size.
-export interface PicturePoint {
+interface PicturePoint {
   readonly x: number;
   readonly y: number;
 }
@@ -173,7 +173,7 @@ export type Applied<Output, Refusal> =
 
 // What tx.send returns, and what an apply that sends must return: its result comes only from the
 // send's record, so the caller gets no value until the service answers.
-export interface Sending {
+interface Sending {
   readonly kind: 'sending';
   readonly sendID: SendID;
 }
@@ -339,7 +339,6 @@ export type {
   ProbeContext,
   ProbeResult,
   RetryRule,
-  Send,
   SendTimes,
 } from './sends/types.ts';
 
@@ -350,7 +349,7 @@ export interface ActionOrigin {
   readonly cause: readonly SubjectRef[];
 }
 
-export interface CheckTx<S extends Scope> extends ReadTx<S> {
+interface CheckTx<S extends Scope> extends ReadTx<S> {
   readonly action: ActionOrigin;
 }
 
@@ -502,12 +501,12 @@ export interface WorkerContext<S extends Scope> {
   readonly atMs: number;
 }
 
-export interface OwnSubject<S extends Scope> {
+interface OwnSubject<S extends Scope> {
   readonly type: S['subjects'];
   readonly id: string;
 }
 
-export interface SubjectDecl {
+interface SubjectDecl {
   readonly shortIDPrefix: string;
 }
 
@@ -540,7 +539,7 @@ export type AnyFeature = Feature;
 // A feature that brings others says who may use them, because nobody can name them before they come.
 // The kernel asks for them each time it lists operations, so features must not throw, and must read
 // only memory the feature fills from its own events.
-export type Brings =
+type Brings =
   | { readonly features: () => readonly AnyFeature[]; readonly usableBy: readonly string[] }
   | { readonly features?: undefined; readonly usableBy?: undefined };
 

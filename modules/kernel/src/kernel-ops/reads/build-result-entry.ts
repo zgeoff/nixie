@@ -9,7 +9,7 @@ const DESCRIPTION = [
   'A private result reads only to the actor who asked for the action.',
 ].join(' ');
 
-export const ONLY_WHOEVER_ASKED = 'only whoever asked for this may read it';
+const ONLY_WHOEVER_ASKED = 'only whoever asked for this may read it';
 
 export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.result'] = {
