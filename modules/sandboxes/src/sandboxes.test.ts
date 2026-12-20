@@ -56,6 +56,7 @@ async function setupTest() {
           image: 'guest:1',
           limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
           answer,
+          carryOver: null,
         }),
       },
     });
@@ -643,6 +644,19 @@ test('it destroys a persistent sandbox with nothing that matters once nobody ope
     before: ['guest:1 asleep'],
     after: [],
   });
+});
+
+test('it keeps a persistent sandbox whose kind carries over, however long nobody opens it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
+  await ctx.restart();
+
+  ctx.clock.advance(30 * 24 * 60 * 60 * 1000);
+
+  await ctx.cleanUp();
+
+  expect(ctx.listHeld()).toStrictEqual(['studio:1 asleep']);
 });
 
 test('it counts the day unopened from the last close, across restarts', async () => {

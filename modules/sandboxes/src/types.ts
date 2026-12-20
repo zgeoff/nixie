@@ -31,11 +31,13 @@ export interface DisposableKind extends SandboxKind {
   readonly slots?: number;
 }
 
+// Brings what matters from the old disk to the new one when the image or a limit changed, and
+// throws unless the new one holds it all. The old sandbox goes only after it returns.
+export type CarryOver = (from: Guest, to: Guest) => Promise<void>;
+
 export interface PersistentKind extends SandboxKind {
-  // Brings what matters from the old disk to the new one when the image or a limit changed, and
-  // throws unless the new one holds it all. The old sandbox goes only after it returns. Left out,
-  // nothing in the sandbox matters, and one that nobody opens for a day goes.
-  readonly carryOver?: (from: Guest, to: Guest) => Promise<void>;
+  // Null when the kind keeps nothing that matters, so a sandbox that nobody opens for a day goes.
+  readonly carryOver: CarryOver | null;
 }
 
 export interface OpenOptions {

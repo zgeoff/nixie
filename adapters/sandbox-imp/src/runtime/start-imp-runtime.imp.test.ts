@@ -76,7 +76,7 @@ async function setupTest() {
         desk: sandboxes.persistent({
           name: 'desk',
           ...kind,
-          ...(row.carriesOver === true ? { carryOver } : {}),
+          carryOver: row.carriesOver === true ? carryOver : null,
         }),
       },
     });
@@ -171,7 +171,12 @@ async function setupTest() {
         subjects: {},
         migrations: [],
         uses: {
-          desk: sandboxes.persistent({ name: 'desk', ...specOf(network), answer: answerWithKey }),
+          desk: sandboxes.persistent({
+            name: 'desk',
+            ...specOf(network),
+            answer: answerWithKey,
+            carryOver: null,
+          }),
           run: sandboxes.disposable({ name: 'run', ...specOf(network), answer: answerWithKey }),
         },
       });
