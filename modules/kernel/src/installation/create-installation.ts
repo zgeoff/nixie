@@ -156,7 +156,7 @@ async function runCreation<
 // Runs each import on a host over the staged store, with no worker and no send, and stops it after
 // the last, or after a throw, which comes out unchanged.
 async function runImports<Role extends string>(
-  plan: KernelPlan<readonly AnyFeature[], readonly Service[]>,
+  plan: KernelPlan<readonly AnyFeature[]>,
   imports: readonly Import<Role>[],
   actors: Readonly<Record<Role, Actor>>,
 ): Promise<InstallationRefused | null> {

@@ -50,7 +50,7 @@ async function setupTest() {
       }),
 
     // An orchard built after its installation, as a distribution builds its features.
-    startOrchard: async (installation: OpenedInstallation<string>) => {
+    startOrchard: async (installation: OpenedInstallation) => {
       const started = await startHost(installation, buildTestPlan({ features: [orchard] }));
 
       if (started.kind === 'started') {

@@ -19,6 +19,6 @@ export function readSchemaVersion(db: Kysely<unknown>): Promise<number> {
       .select((builder) => builder.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
 
-    return Number(counted.count);
+    return counted.count;
   });
 }
