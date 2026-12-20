@@ -33,7 +33,7 @@ export function makeDisposableSandboxes(
         const remove = async (): Promise<void> => {
           await removeSandbox(life, created.id);
 
-          signal?.removeEventListener('abort', close);
+          signal?.removeEventListener('abort', onAbort);
           release();
         };
 
@@ -43,7 +43,11 @@ export function makeDisposableSandboxes(
           return closing.done;
         };
 
-        signal?.addEventListener('abort', close, { once: true });
+        const onAbort = (): void => {
+          void close();
+        };
+
+        signal?.addEventListener('abort', onAbort, { once: true });
 
         // It may have aborted as the sandbox arrived.
         if (signal?.aborted === true) {

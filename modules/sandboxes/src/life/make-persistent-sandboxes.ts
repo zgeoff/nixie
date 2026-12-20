@@ -101,7 +101,7 @@ export function makePersistentSandboxes(
       const leave = async (): Promise<void> => {
         await inTurn(hold, () => closeOne(life, hold, opened));
 
-        options.signal?.removeEventListener('abort', close);
+        options.signal?.removeEventListener('abort', onAbort);
       };
 
       const close = (): Promise<void> => {
@@ -110,7 +110,11 @@ export function makePersistentSandboxes(
         return closing.done;
       };
 
-      options.signal?.addEventListener('abort', close, { once: true });
+      const onAbort = (): void => {
+        void close();
+      };
+
+      options.signal?.addEventListener('abort', onAbort, { once: true });
 
       if (options.signal?.aborted === true) {
         await close();
