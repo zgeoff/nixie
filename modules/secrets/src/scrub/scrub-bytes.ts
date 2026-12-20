@@ -4,6 +4,14 @@ import type { ValueForm } from './build-value-forms.ts';
 const removedMarker = '[secret removed]';
 const markerBytes = Buffer.from(removedMarker, 'utf8');
 
+interface Found {
+  readonly index: number;
+  readonly length: number;
+}
+
+// A pattern's next match, null when it has none left, or unread when it must be run again.
+type Ahead = Found | null | 'unread';
+
 // Replaces each occurrence of any form with the marker. Where 2 forms start at the same place, the
 // longer match is scrubbed whole.
 export function scrubBytes(bytes: Uint8Array, forms: readonly ValueForm[]): Uint8Array {
@@ -13,10 +21,11 @@ export function scrubBytes(bytes: Uint8Array, forms: readonly ValueForm[]): Uint
   // latin1 reads each byte as one character, so an index into the text is an index into the bytes
   const text = source.toString('latin1');
   const parts: Buffer[] = [];
+  const ahead = patterns.map((): Ahead => 'unread');
   let position = 0;
 
   while (position < source.length) {
-    const found = findNearest(text, patterns, position);
+    const found = findNearest(text, patterns, ahead, position);
 
     if (found === null) {
       break;
@@ -68,32 +77,51 @@ function makeGlobal(pattern: RegExp): RegExp {
   return global;
 }
 
-interface Found {
-  readonly index: number;
-  readonly length: number;
-}
-
-function findNearest(text: string, patterns: readonly RegExp[], from: number): Found | null {
+// Keeps each pattern's next match in ahead, and runs a pattern again only once the scrub passed the
+// start of that match, so a text with many secrets is read about once per pattern. A match found
+// from an earlier place that starts at or after from is the first one from there too.
+function findNearest(
+  text: string,
+  patterns: readonly RegExp[],
+  ahead: Ahead[],
+  from: number,
+): Found | null {
   let nearest: Found | null = null;
 
-  for (const pattern of patterns) {
-    pattern.lastIndex = from;
+  for (const [index, pattern] of patterns.entries()) {
+    const kept = ahead[index] ?? 'unread';
+    const isStale = kept === 'unread' || (kept !== null && kept.index < from);
+    const match = isStale ? findMatch(text, pattern, from) : kept;
 
-    const match = pattern.exec(text);
+    ahead[index] = match;
 
-    if (match === null || match[0] === '') {
+    if (match === null || match === 'unread') {
       continue;
     }
 
     const isBetter =
       nearest === null ||
       match.index < nearest.index ||
-      (match.index === nearest.index && match[0].length > nearest.length);
+      (match.index === nearest.index && match.length > nearest.length);
 
     if (isBetter) {
-      nearest = { index: match.index, length: match[0].length };
+      nearest = match;
     }
   }
 
   return nearest;
+}
+
+// The first match at or after from. An empty match counts as none here, and the pattern runs again
+// from the next place.
+function findMatch(text: string, pattern: RegExp, from: number): Ahead {
+  pattern.lastIndex = from;
+
+  const match = pattern.exec(text);
+
+  if (match === null) {
+    return null;
+  }
+
+  return match[0] === '' ? 'unread' : { index: match.index, length: match[0].length };
 }

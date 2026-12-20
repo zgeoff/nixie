@@ -16,6 +16,26 @@ test('it scrubs the longer form whole when one form holds another', () => {
   expect(Buffer.from(scrubbed).toString()).toBe('x [secret removed] y');
 });
 
+test('it scrubs each form in turn when the forms take turns in the text', () => {
+  const scrubbed = scrubBytes(Buffer.from('fake-one fake-two fake-one fake-two'), [
+    'fake-one',
+    'fake-two',
+  ]);
+
+  expect(Buffer.from(scrubbed).toString()).toBe(
+    '[secret removed] [secret removed] [secret removed] [secret removed]',
+  );
+});
+
+test('it finds a form again after a scrub passed the start of its first match', () => {
+  const scrubbed = scrubBytes(Buffer.from('fake-value-tail value-tail'), [
+    'fake-value',
+    'value-tail',
+  ]);
+
+  expect(Buffer.from(scrubbed).toString()).toBe('[secret removed]-tail [secret removed]');
+});
+
 test('it returns the bytes it was given when no form occurs', () => {
   const bytes = Buffer.from('nothing here');
 
