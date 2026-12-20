@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { manualClock } from '@heynixie/kernel/test-utils';
 import type { HTTPTransport } from '../transport/types.ts';
 import { serveNixie } from './serve-nixie.ts';
 
@@ -19,12 +20,24 @@ function setupTest(hasWebDir = true) {
       Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
   };
 
-  const store = { isReadable: true };
+  const store = { isReadable: true, isStuck: false };
+  const clock = manualClock(1_800_000_000_000);
+  const stuckRead = Promise.withResolvers<void>();
 
   const server = serveNixie({
     api,
-    readHeadSeq: () =>
-      store.isReadable ? Promise.resolve(7) : Promise.reject(new Error('the store is closed')),
+    readHeadSeq: () => {
+      if (store.isStuck) {
+        stuckRead.resolve();
+
+        return Promise.withResolvers<number>().promise;
+      }
+
+      return store.isReadable
+        ? Promise.resolve(7)
+        : Promise.reject(new Error('the store is closed'));
+    },
+    clock,
     port: 0,
     ...(hasWebDir ? { webDir } : {}),
   });
@@ -51,6 +64,11 @@ function setupTest(hasWebDir = true) {
     closeStore: () => {
       store.isReadable = false;
     },
+    stickStore: () => {
+      store.isStuck = true;
+    },
+    clock,
+    waitForStuckRead: () => stuckRead.promise,
   };
 }
 
@@ -74,6 +92,25 @@ test('it answers readiness as unready, with 503, when the store cannot be read',
   ctx.closeStore();
 
   const health = await ctx.read('/health/ready');
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 503,
+    body: '{"status":"unready"}',
+  });
+});
+
+test('it answers readiness as unready, with 503, once 2 s pass with the store read unanswered', async () => {
+  const ctx = setupTest();
+
+  ctx.stickStore();
+
+  const pending = ctx.read('/health/ready');
+
+  await ctx.waitForStuckRead();
+
+  ctx.clock.advance(2000);
+
+  const health = await pending;
 
   expect({ status: health.status, body: health.body }).toStrictEqual({
     status: 503,
