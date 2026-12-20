@@ -206,13 +206,20 @@ async function wakeSandbox(
   current: NotedSandbox,
   answer: AnswerGuest | null,
 ): Promise<Guest | null> {
-  const guest = await life.runtime.open(current.id, current.spec, answer);
+  try {
+    const guest = await life.runtime.open(current.id, current.spec, answer);
 
-  if (guest !== null) {
-    await life.notes.woken(current.id);
+    if (guest !== null) {
+      await life.notes.woken(current.id);
+    }
+
+    return guest;
+  } catch (error) {
+    // A runtime may wake the sandbox before the open fails, and nobody would hold it.
+    await Promise.allSettled([sleepSandbox(life, current.id)]);
+
+    throw error;
   }
-
-  return guest;
 }
 
 // A stored spec comes back from JSON, so its keys may come in another order.

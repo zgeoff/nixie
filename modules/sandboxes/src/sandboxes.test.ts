@@ -527,6 +527,33 @@ test('it puts the old sandbox back to sleep when the runtime refuses the new one
   });
 });
 
+test('it puts a sandbox back to sleep when the runtime wakes it and then fails the open', async () => {
+  const ctx = await setupTest();
+  const box = await ctx.getParts().guest.open('thread-1');
+
+  await box.close();
+
+  // The container unpauses, and then its answer never starts listening.
+  ctx.fake.at = (moment: RuntimeMoment) => {
+    if (moment !== 'open') {
+      return Promise.resolve();
+    }
+
+    for (const sandbox of ctx.fake.held.values()) {
+      sandbox.isAwake = true;
+    }
+
+    return Promise.reject(new Error('the answer would not listen'));
+  };
+
+  const [failed] = await Promise.allSettled([ctx.getParts().guest.open('thread-1')]);
+
+  expect({ failed: failed.status, held: ctx.listHeld() }).toStrictEqual({
+    failed: 'rejected',
+    held: ['guest:1 asleep'],
+  });
+});
+
 test('it never touches a sandbox that it has no note of', async () => {
   const ctx = await setupTest();
 
