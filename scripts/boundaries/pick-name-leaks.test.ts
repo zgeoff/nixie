@@ -3,7 +3,7 @@ import { collectNameLeaks } from '@zgeoff/chex/src/name-leaks/collect-name-leaks
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
 import { pickNameLeaks } from './pick-name-leaks.ts';
 
-test('it checks the src folder of each core package for the name of each feature package', () => {
+test('it checks the src folder of each core package for each feature name and service key', () => {
   expect(
     pickNameLeaks([
       {
@@ -49,11 +49,27 @@ test('it checks the src folder of each core package for the name of each feature
     ]),
   ).toStrictEqual({
     folders: ['modules/storage/src', 'modules/events/src'],
-    names: ['alpha'],
+    names: ['alpha', 'timers', 'search', 'files', 'secrets', 'threads', 'agent', 'sandboxes'],
     plainWords: ['code', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
+    owned: { agent: [], search: [], secrets: [] },
   });
+});
+
+test('it lets a core package that holds a service name that service', () => {
+  expect(
+    pickNameLeaks([
+      {
+        folder: 'modules/search',
+        group: 'modules',
+        name: '@heynixie/search',
+        tags: ['core'],
+        description: 'a package for this test',
+        exportKeys: ['.'],
+      },
+    ]).owned,
+  ).toStrictEqual({ agent: [], search: ['modules/search/src'], secrets: [] });
 });
 
 test('it keeps an exception only when its file sits in a core package', () => {
@@ -73,6 +89,8 @@ test('it keeps an exception only when its file sits in a core package', () => {
     'modules/kernel/src/kernel-ops/kernel-op-schemas.ts',
     'modules/kernel/src/questions/question-schemas.ts',
     'modules/kernel/src/types.ts',
+    'modules/kernel/src',
+    'modules/kernel/src/host/collect-features.ts',
   ]);
 });
 
@@ -86,6 +104,11 @@ test.each<{ source: string; leaks: string[] }>([
   { source: 'export const memoryItems = 1;', leaks: ['memory'] },
   { source: 'export const timeZone = 1;', leaks: ['time'] },
   { source: "export const kind = 'time';", leaks: ['time'] },
+  { source: 'export const url = new URL("https://example.test").searchParams;', leaks: [] },
+  { source: 'export const secret = 1;', leaks: [] },
+  { source: 'export const file = 1;', leaks: [] },
+  { source: "export const key = 'timers';", leaks: ['timers'] },
+  { source: 'export const sandboxesOpen = 1;', leaks: ['sandboxes'] },
 ])('it finds $leaks in a core file that says $source', async (row) => {
   const config = pickNameLeaks([
     {
@@ -104,7 +127,7 @@ test.each<{ source: string; leaks: string[] }>([
     collectNameLeaks(
       parser,
       [{ path: 'modules/events/src/feed.ts', text: row.source }],
-      ['code', 'memory', 'time'],
+      ['code', 'memory', 'time', ...config.names],
       {
         plainWords: config.plainWords ?? [],
         ignoredIdentifiers: config.ignoredIdentifiers ?? [],

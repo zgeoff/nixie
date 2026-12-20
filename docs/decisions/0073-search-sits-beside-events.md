@@ -1,16 +1,17 @@
 # 0073: Search is shared, and each feature owns its derived attachments
 
 - Date: 2026-12-17
-- Updated: 2026-12-17
+- Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-The distribution builds one search service beside the event log and passes each feature its own
-port. Search owns the keyword and vector indexes, ranking and the encoder. Each feature chooses
-which event kinds to index and feeds search through its own in-memory projection. The log replays
-the projection at startup and feeds it committed changes in order.
+The distribution builds one search service (`modules/search`) beside the event log and passes each
+feature its own port. Search owns the keyword and vector indexes, ranking and the encoder, which
+runs on `adapters/encoder-onnx`. Each feature chooses which event kinds to index and feeds search
+through its own in-memory projection. The log replays the projection at startup and feeds it
+committed changes in order.
 
 The log seals a derived attachment under the key of one source event, outside that event's original
 attachment list. Use one only for data you can compute again from that event, such as a vector.
@@ -42,7 +43,6 @@ Find the derived attachment calls in
 | ------------------------------------------------- | ------------------------------------------------------------------- |
 | Keep derived attachments private to core packages | Search would have to reach across features to update their vectors. |
 | Give the kernel a search hook                     | The kernel would have to know how search starts and stops.          |
-| Add a second kind of plug-in for core packages    | Search can use the same projections and workers as any feature.     |
 | Put search inside events                          | The log would have to handle ranking and an optional encoder.       |
 | Build search separately in each feature           | Each author would have to write the same indexing and ranking code. |
 | Store vectors as events                           | Erasing the source event by ID can leave its vectors behind.        |

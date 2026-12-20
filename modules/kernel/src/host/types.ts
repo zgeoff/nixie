@@ -18,11 +18,13 @@ import type {
   Operation,
   Outcome,
   OutputOf,
+  OwnOperationsOf,
   Presence,
   QuestionID,
   RefusalOf,
   SendID,
   SentOf,
+  Service,
   WiredPort,
   WiredRead,
   WiredReadPort,
@@ -412,21 +414,29 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   ? I
   : never;
 
-export type OperationsOf<Features extends readonly AnyFeature[]> = UnionToIntersection<
-  Features[number]['operations']
-> &
+export type OperationsOf<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly [],
+> = UnionToIntersection<Features[number]['operations']> &
+  UnionToIntersection<OwnOperationsOf<Services[number]>> &
   KernelOperations;
 
 export interface Deferred<T> {
   readonly get: () => T;
 }
 
-export interface HostPlan<Features extends readonly AnyFeature[]> {
+export interface HostPlan<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly Service[],
+> {
   readonly store: Store;
   readonly keyRing: KeyRing;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly features: Features;
+
+  // The services this distribution turns on; none when left out.
+  readonly services?: Services;
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
 
@@ -445,7 +455,7 @@ export interface HostPlan<Features extends readonly AnyFeature[]> {
   // The subject types of core-tier packages, such as the agent's thread, each declared by its own
   // package. A feature's types come from the feature, so they never appear here.
   readonly coreSubjects: readonly CoreSubjects[];
-  readonly bind: (host: Host<OperationsOf<Features>>) => void;
+  readonly bind: (host: Host<OperationsOf<Features, Services>>) => void;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.

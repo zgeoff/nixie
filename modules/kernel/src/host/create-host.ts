@@ -1,6 +1,7 @@
 import { describeError } from '../act/describe-error.ts';
+import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import { toBroughtReach } from '../authoring/to-brought-reach.ts';
-import type { ReadTransaction, Store } from '../core-tier/types.ts';
+import type { Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
   AnyFeature,
@@ -8,9 +9,11 @@ import type {
   Host,
   HostPlan,
   OperationMap,
-  WiredRead,
+  RunningService,
+  UntypedCapability,
 } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
+import { buildShortIDs } from './build-short-ids.ts';
 import { buildWorkerLoops } from './build-worker-loops.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { createCapability } from './create-capability.ts';
@@ -20,16 +23,26 @@ import type { Scrubber } from './scrub/create-scrubber.ts';
 import { runScrub } from './scrub/run-scrub.ts';
 import { startWorkerLoops } from './start-worker-loops.ts';
 import type { WorkerFailure, WorkerFence } from './start-worker-loops.ts';
+import { stopServices } from './stop-services.ts';
 import { typeCapability } from './type-capability.ts';
 import type { StopReport } from './types.ts';
 import type { StoreGate } from './workers/create-store-gate.ts';
 import { createWorkerFence } from './workers/create-worker-fence.ts';
 import { writeWorkerFailure } from './workers/write-worker-failure.ts';
 
+// A running service under its key, which is its owner's name.
+export interface NamedService {
+  readonly name: string;
+  readonly running: RunningService;
+}
+
 export interface HostParts {
   readonly plan: HostPlan<readonly AnyFeature[]>;
   readonly opened: OpenedKernel;
   readonly releases: readonly (() => void)[];
+
+  // The plan's services as they started, each stopped after the workers.
+  readonly services: readonly NamedService[];
   readonly controller: AbortController;
   readonly onWorkerFailure: (failure: WorkerFailure) => void;
   readonly workers: 'running' | 'manual';
@@ -53,6 +66,15 @@ export interface CreatedHost<Ops extends OperationMap> {
   // Starts the send worker and the worker loops; start calls it once the plan is bound and the
   // start sweeps are done, so no feature hook runs before bind.
   readonly begin: () => void;
+
+  // A capability for an installed actor by its ID, for work that names its operations as plain
+  // text, such as a service's.
+  readonly capability: (
+    actorID: string,
+    reach: readonly string[],
+    cause: readonly SubjectRef[],
+    onlyUses?: readonly UseLimit[],
+  ) => UntypedCapability;
 }
 
 // The host, with nothing running until begin: a capability only for an installed actor, and one
@@ -77,7 +99,10 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
   const loops =
     parts.workers === 'running'
-      ? [...buildWorkerLoops(plan, parts.opened, kitDeps, fence), buildScrubLoop(parts.scrubber)]
+      ? [
+          ...buildWorkerLoops(plan, parts.opened, kitDeps, { fence, services: parts.services }),
+          buildScrubLoop(parts.scrubber),
+        ]
       : [];
 
   const loggedFailures = new Set<string>();
@@ -125,6 +150,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     actor: Parameters<Host<Ops>['capability']>[0],
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
+    onlyUses: readonly UseLimit[] = [],
   ) => {
     if (!actorIDs.has(actor.id)) {
       throw new Error(`the actor ${actor.id} is not installed in this host`);
@@ -136,7 +162,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         actor,
         reach,
         cause: cause?.cause ?? [],
-        onlyUses: [],
+        onlyUses,
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
       },
@@ -162,13 +188,16 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     parts.gate.close();
 
+    // After the workers, so a service's own worker never runs on what its stop closed.
+    const services = await stopServices(parts.services, parts.stopTimeoutMs);
+
     for (const release of parts.releases) {
       release();
     }
 
     const finish = async (): Promise<StopReport> => ({
       abandoned,
-      errors: [...sends.errors, ...(await closeStore(plan.store, fence))],
+      errors: [...sends.errors, ...services, ...(await closeStore(plan.store, fence))],
     });
 
     const finishing = finish();
@@ -182,27 +211,12 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     stopping = finishing;
 
-    return { abandoned, errors: [...sends.errors, HELD_STORE_ERROR] };
+    return { abandoned, errors: [...sends.errors, ...services, HELD_STORE_ERROR] };
   };
 
   const host: Host<Ops> = {
     readHeadSeq: () => context.read((ktx) => context.log.readHeadSeq(ktx.tx)),
-    shortIDs: {
-      readShortID: (subject, wired) =>
-        readShortIDsIn(parts, wired, (tx) => context.log.readShortID(tx, subject)),
-      resolve: (shortID, wired) =>
-        readShortIDsIn(parts, wired, async (tx) => {
-          const subject = await context.log.resolveShortID(tx, shortID);
-
-          if (subject === null) {
-            return null;
-          }
-
-          const erased = await context.log.readIsErased(tx, subject);
-
-          return erased ? null : subject;
-        }),
-    },
+    shortIDs: buildShortIDs(parts.opened),
     effects: () => new Map(context.operations.values().map((entry) => [entry.name, entry.effects])),
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
 
@@ -245,6 +259,15 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       }
 
       running.workers = startWorkerLoops(loops, loopsDeps);
+    },
+    capability: (actorID, reach, cause, onlyUses) => {
+      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
+
+      if (actor === undefined) {
+        throw new Error(`the actor ${actorID} is not installed in this host`);
+      }
+
+      return grant(actor, reach, { cause }, onlyUses);
     },
   };
 }
@@ -326,19 +349,4 @@ async function settleWithin<T>(
   timer.abort();
 
   return settled;
-}
-
-// A short-ID read runs in its own read transaction, or inside the caller's when it passes its handle.
-function readShortIDsIn<T>(
-  parts: HostParts,
-  wired: WiredRead | undefined,
-  read: (tx: ReadTransaction) => Promise<T>,
-): Promise<T> {
-  const context = parts.opened.context;
-
-  if (wired === undefined) {
-    return context.read((ktx) => read(ktx.tx));
-  }
-
-  return read(parts.opened.env.wired.readRead(wired));
 }

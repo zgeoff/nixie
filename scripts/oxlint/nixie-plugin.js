@@ -1,8 +1,16 @@
+import { readdirSync } from 'node:fs';
+import { relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 // nixie's own lint rules for the boundaries that no shared rule holds. turbo.heavy.test.ts proves
 // each one refuses a real violation.
 const nixiePlugin = {
   meta: { name: 'nixie' },
-  rules: { 'no-v1-names': buildNoV1Names(), 'no-lib-state': buildNoLibState() },
+  rules: {
+    'no-v1-names': buildNoV1Names(),
+    'no-lib-state': buildNoLibState(),
+    'choose-in-start': buildChooseInStart(),
+  },
 };
 
 export default nixiePlugin;
@@ -147,4 +155,170 @@ function reportDeclaration(context, declaration) {
       });
     }
   }
+}
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+// every package in adapters/, by its package name, which follows its folder
+const adapterNames = readdirSync(new URL('../../adapters', import.meta.url), {
+  withFileTypes: true,
+})
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => `@heynixie/${entry.name}`);
+
+// The distribution chooses each adapter, the clock and the ID source in start/ or a process entry
+// file, and passes each in as a value, so a test can hand in a fake. Test code is exempt.
+function buildChooseInStart() {
+  return {
+    meta: {
+      type: 'problem',
+      messages: {
+        chosen:
+          'Only start/ or a process entry file chooses {{what}}. Choose it in apps/nixie/src/start/, or in the entry file of the process that runs this code, and pass it in as a value.',
+      },
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            allow: { type: 'array', items: { type: 'string' } },
+            ignore: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  files: { type: 'array', items: { type: 'string' } },
+                  movedBy: { type: 'string' },
+                },
+                required: ['files', 'movedBy'],
+                additionalProperties: false,
+              },
+            },
+          },
+          additionalProperties: false,
+        },
+      ],
+    },
+    create(context) {
+      const options = context.options[0] ?? {};
+      const file = pickRepoPath(context);
+      const ignored = (options.ignore ?? []).flatMap((entry) => entry.files);
+
+      if (
+        isTestCode(context) ||
+        [...(options.allow ?? []), ...ignored].some((place) => holdsPath(place, file))
+      ) {
+        return {};
+      }
+
+      const report = (node, what) => {
+        context.report({ node, messageId: 'chosen', data: { what } });
+      };
+
+      const checkSource = (node, source) => {
+        if (typeof source === 'string' && isAdapter(source)) {
+          report(node, `an adapter (\`${source}\`)`);
+        }
+      };
+
+      return {
+        ImportDeclaration: (node) => {
+          if (node.importKind === 'type') {
+            return;
+          }
+
+          const values = node.specifiers.filter((specifier) => specifier.importKind !== 'type');
+
+          if (node.specifiers.length === 0 || values.length > 0) {
+            checkSource(node, node.source.value);
+          }
+
+          for (const specifier of values) {
+            if (
+              specifier.type === 'ImportSpecifier' &&
+              pickName(specifier.imported) === 'systemClock'
+            ) {
+              report(specifier, 'the clock (`systemClock`)');
+            }
+          }
+        },
+        ExportNamedDeclaration: (node) => {
+          if (node.source === null || node.source === undefined || node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          for (const specifier of node.specifiers) {
+            if (specifier.exportKind !== 'type' && pickName(specifier.local) === 'systemClock') {
+              report(specifier, 'the clock (`systemClock`)');
+            }
+          }
+        },
+        ExportAllDeclaration: (node) => {
+          if (node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          // every name of the package, the clock among them
+          if (node.source.value === '@zgeoff/std') {
+            report(node, 'the clock (`systemClock`)');
+          }
+        },
+        ImportExpression: (node) => {
+          if (node.source.type === 'Literal') {
+            checkSource(node, node.source.value);
+          }
+        },
+        MemberExpression: (node) => {
+          if (pickPropertyName(node) === 'randomUUID' && isCrypto(node.object)) {
+            report(node, 'the ID source (`crypto.randomUUID()`)');
+          }
+        },
+      };
+    },
+  };
+}
+
+function pickRepoPath(context) {
+  return relative(repoRoot, context.physicalFilename ?? context.filename)
+    .split(sep)
+    .join('/');
+}
+
+// a place ending in / holds every file under that folder; any other place names one file
+function holdsPath(place, file) {
+  return place.endsWith('/') ? file.startsWith(place) : file === place;
+}
+
+function isAdapter(source) {
+  return adapterNames.some((name) => source === name || source.startsWith(`${name}/`));
+}
+
+function pickName(node) {
+  if (node.type === 'Identifier') {
+    return node.name;
+  }
+
+  return node.type === 'Literal' ? node.value : null;
+}
+
+// the property a member expression names, or null when a variable picks it
+function pickPropertyName(node) {
+  return node.computed && node.property.type !== 'Literal' ? null : pickName(node.property);
+}
+
+// crypto, or globalThis.crypto
+function isCrypto(node) {
+  if (node.type === 'Identifier') {
+    return node.name === 'crypto';
+  }
+
+  return (
+    node.type === 'MemberExpression' &&
+    node.object.type === 'Identifier' &&
+    node.object.name === 'globalThis' &&
+    pickPropertyName(node) === 'crypto'
+  );
 }

@@ -5,6 +5,7 @@ import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
+import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
 import { FENCE_CLOSED, refuseFenced } from './refuse-fenced.ts';
 import { buildResultExpiryLoop } from './result-expiry/build-result-expiry-loop.ts';
@@ -18,20 +19,33 @@ const OPEN_FENCE: WorkerFence = {
   waitUntilFree: () => Promise.resolve(),
 };
 
+interface LoopOptions {
+  readonly fence?: WorkerFence;
+  readonly services?: readonly NamedService[];
+}
+
 // The kernel's own loops, named kernel.due and, when results expire, kernel.result-expiry, then each
-// feature worker as <feature>.<worker>.
+// feature worker as <feature>.<worker>, then each worker a service started, as its owner.
 export function buildWorkerLoops(
   plan: HostPlan<readonly AnyFeature[]>,
   opened: OpenedKernel,
   deps: KitBindingDeps,
-  fence: WorkerFence = OPEN_FENCE,
+  options: LoopOptions = {},
 ): WorkerLoop[] {
+  const fence = options.fence ?? OPEN_FENCE;
+
   return [
     buildDueLoop(opened, fence),
     ...(opened.context.resultsKeptMs === null
       ? []
       : [buildResultExpiryLoop(opened.context, fence, opened.context.resultsKeptMs)]),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, { opened, deps, fence })),
+    ...(options.services ?? []).flatMap((service) =>
+      buildFeatureLoops(
+        { name: service.name, workers: service.running.workers ?? [] },
+        { opened, deps, fence },
+      ),
+    ),
   ];
 }
 
@@ -96,7 +110,10 @@ interface FeatureLoopParts {
   readonly fence: WorkerFence;
 }
 
-function buildFeatureLoops(feature: AnyFeature, parts: FeatureLoopParts): WorkerLoop[] {
+function buildFeatureLoops(
+  feature: Pick<AnyFeature, 'name' | 'workers'>,
+  parts: FeatureLoopParts,
+): WorkerLoop[] {
   return feature.workers.map((worker) => {
     const name = `${feature.name}.${worker.name}`;
 

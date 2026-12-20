@@ -29,8 +29,10 @@ import type {
   Ruling,
 } from './host/types.ts';
 import type { Send } from './sends/types.ts';
+import type { ServiceUse } from './service/types.ts';
 
 export type * from './host/types.ts';
+export type * from './service/types.ts';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -321,6 +323,7 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     readonly cause: readonly SubjectRef[];
     readonly askedAtMs: number;
     readonly appliedAtMs: number;
+    readonly widensAccess: boolean;
 
     // The log seq of the action's own start, the same when it applies after an answer, so a
     // feature can order a change made while the action waited, even within one millisecond.
@@ -526,6 +529,7 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   readonly search: readonly SearchDeclaration[];
   readonly operations: Ops;
   readonly workers: readonly Worker<S>[];
+  readonly uses: readonly ServiceUse<string, S>[];
 
   // The features it brings now, which come and go while nixie runs, or null for one that brings none.
   readonly features: (() => readonly AnyFeature[]) | null;
@@ -551,8 +555,9 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly workers?: readonly Worker<S>[];
 }
 
-export interface FeatureKit<S extends Scope> {
+export interface FeatureKit<S extends Scope, Uses = unknown> {
   readonly name: S['name'];
+  readonly uses: Uses;
   readonly operation: <
     Input,
     Output,

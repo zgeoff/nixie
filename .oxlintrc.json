@@ -157,6 +157,72 @@
       "files": ["libs/**"],
       "rules": { "nixie/no-lib-state": "error" }
     },
+    {
+      // The distribution's start chooses each adapter, the clock and the ID source. A process
+      // entry file is its own composition root. The web client is left out, because a browser
+      // makes its own clientActionID.
+      "files": ["apps/nixie/src/**"],
+      "rules": {
+        "nixie/choose-in-start": [
+          "error",
+          {
+            "allow": [
+              "apps/nixie/src/start/",
+              "apps/nixie/src/run-nixie-command.ts",
+              "apps/nixie/src/once/run-once-child.ts",
+              "apps/nixie/src/image/run-image-check.ts"
+            ],
+            // Each step named here deletes its own entries, so the list only shrinks.
+            "ignore": [
+              {
+                "movedBy": "3c",
+                "files": [
+                  "apps/nixie/src/once/start-once-host.ts",
+                  "apps/nixie/src/sends/start-send-host.ts"
+                ]
+              },
+              {
+                "movedBy": "4a",
+                "files": [
+                  "apps/nixie/src/encoder/check-nixie-encoder.ts",
+                  "apps/nixie/src/search/build-nixie-search.ts",
+                  "apps/nixie/src/search/pick-nixie-encoder.ts"
+                ]
+              },
+              {
+                "movedBy": "8c",
+                "files": [
+                  "apps/nixie/src/model-guest/start-model-from-settings.ts",
+                  "apps/nixie/src/model-guest/start-model-sandboxes.ts",
+                  "apps/nixie/src/model-guest/start-nixie-model.ts"
+                ]
+              },
+              {
+                "movedBy": "8d",
+                "files": [
+                  "apps/nixie/src/model-guest/pick-model-settings.ts",
+                  "apps/nixie/src/model-guest/serve-model-broker.ts"
+                ]
+              },
+              {
+                "movedBy": "9a",
+                "files": [
+                  "apps/nixie/src/tools/render/render-outside-text.ts",
+                  "apps/nixie/src/tools/resolve-tool-outcome.ts"
+                ]
+              },
+              {
+                "movedBy": "the end of the core",
+                "files": [
+                  "apps/nixie/src/release/write-release-bundle.ts",
+                  "apps/nixie/src/transport/operation-types/read-nixie-listings.ts"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
     // Transitional: the skills definitions reader, which the one-time definitions converter in
     // migration/ replaces when skills moves onto the kernel. Delete this block with it.
     {

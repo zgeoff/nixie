@@ -195,7 +195,7 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   return entry;
 }
 
-function buildListing(entry: InstalledOperation): Listing {
+export function buildListing(entry: InstalledOperation): Listing {
   const operation = entry.operation;
 
   return {

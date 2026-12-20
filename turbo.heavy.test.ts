@@ -333,6 +333,24 @@ test('it fails the name check when core names a feature', async () => {
   });
 });
 
+test('it fails the name check when core names a service other than its own', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'modules/agent/src/index.ts',
+    'export const agentName = "agent";\n\nexport const dueKey = "timers";\n',
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: [],
+    nameLeaks: 'fail',
+    typecheck: 'pass',
+  });
+});
+
 test('it fails lint when a feature names v1, and passes the same name in migration', async () => {
   const ctx = await setupTest();
 
@@ -384,6 +402,84 @@ test.each([
   expect(checks).toStrictEqual({
     boundaries: 'pass',
     lint: ['nixie(no-lib-state)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test.each([
+  {
+    choice: 'an adapter',
+    boundaries: 'pass',
+    file: 'apps/nixie/src/alpha/open-alpha-store.ts',
+    source:
+      "import { openStore } from '@heynixie/store-sqlite';\n\nexport function openAlphaStore(path: string) {\n  return openStore(path);\n}\n",
+  },
+  {
+    choice: 'the clock',
+
+    // boundaries fails too, because the distribution fixture doesn't list @zgeoff/std
+    boundaries: 'fail',
+    file: 'apps/nixie/src/alpha/read-alpha-time.ts',
+    source:
+      "import { systemClock } from '@zgeoff/std';\n\nexport function readAlphaTime() {\n  return systemClock.now();\n}\n",
+  },
+  {
+    choice: 'an ID',
+    boundaries: 'pass',
+    file: 'apps/nixie/src/alpha/create-alpha-id.ts',
+    source: 'export function createAlphaID() {\n  return crypto.randomUUID();\n}\n',
+  },
+  {
+    choice: 'the clock through a re-export',
+    boundaries: 'fail',
+    file: 'apps/nixie/src/alpha/system-clock.ts',
+    source: "export { systemClock } from '@zgeoff/std';\n",
+  },
+  {
+    choice: 'the clock through a re-export of every name',
+    boundaries: 'fail',
+    file: 'apps/nixie/src/alpha/index.ts',
+    source: "export * from '@zgeoff/std';\n",
+  },
+])('it fails lint when the distribution chooses $choice outside start', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(row.file, row.source);
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: row.boundaries,
+    lint: ['nixie(choose-in-start)'],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test('it passes lint when the distribution chooses in start or an entry file, or only names a type', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writeFile(
+    'apps/nixie/src/start/open-start-store.ts',
+    "import { openStore } from '@heynixie/store-sqlite';\n\nexport function openStartStore(path: string) {\n  return openStore(path);\n}\n",
+  );
+
+  await ctx.workspace.writeFile(
+    'apps/nixie/src/run-nixie-command.ts',
+    'export function runNixieCommand() {\n  return crypto.randomUUID();\n}\n',
+  );
+
+  await ctx.workspace.writeFile(
+    'apps/nixie/src/alpha/alpha-store.ts',
+    "import type { openStore } from '@heynixie/store-sqlite';\n\nexport type AlphaStore = ReturnType<typeof openStore>;\n",
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: [],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });

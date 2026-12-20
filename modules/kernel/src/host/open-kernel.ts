@@ -49,6 +49,7 @@ export interface KernelOpening {
   readonly outbox: Deferred<Outbox>;
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
+  readonly inputChecks: KernelContext['inputChecks'];
 
   // The features that bring others, and the names none of those may take.
   readonly bringers: readonly AnyFeature[];
@@ -112,6 +113,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     resultsKeptMs: opening.resultsKeptMs,
     scrubText: opening.scrubText,
     operations,
+    inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     readFileFacts: (ktx, file) => {
       const read = opening.readFileFacts;
