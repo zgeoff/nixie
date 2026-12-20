@@ -429,11 +429,11 @@ export interface Deferred<T> {
   readonly get: () => T;
 }
 
-// What start checks of the capabilities table: its rows, its callers, and the features that bring.
+// What start checks of the capabilities table: its rows, its callers, and each bringer's usableBy.
 export interface TableFacts {
   readonly rows: readonly string[];
   readonly callers: readonly string[];
-  readonly bringers: readonly string[];
+  readonly bringers: readonly Pick<AnyFeature, 'name' | 'usableBy'>[];
 }
 
 // What a distribution starts on an opened installation, which already holds the store, the clock,

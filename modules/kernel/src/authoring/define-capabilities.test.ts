@@ -80,6 +80,6 @@ test('it gives what a feature brings to the callers its usableBy names, with no 
     signIn: ['pond.feed'],
     rows: ['pond.feed'],
     callers: ['you', 'sign-in'],
-    bringers: ['market'],
+    bringers: [{ name: 'market', usableBy: ['you', 'tasks'] }],
   });
 });

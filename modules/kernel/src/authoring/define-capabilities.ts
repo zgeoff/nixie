@@ -41,7 +41,9 @@ export function defineCapabilities<Operations extends object>(features: readonly
     return {
       rows: Object.keys(table),
       callers: [...new Set(Object.values(table).flat())],
-      bringers: features.flatMap((feature) => (feature.features === null ? [] : [feature.name])),
+      bringers: features.flatMap((feature) =>
+        feature.features === null ? [] : [{ name: feature.name, usableBy: feature.usableBy }],
+      ),
       for: <Caller extends CallerOf<Table>>(caller: Caller) => [
         ...listNames(caller).filter((name): name is OperationsFor<Table, Caller> => name in table),
         ...listBrought(caller),

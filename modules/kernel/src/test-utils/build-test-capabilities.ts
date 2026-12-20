@@ -11,6 +11,8 @@ export function buildTestCapabilities(
   return {
     rows: listFixedOperations(features, services),
     callers: features.flatMap((feature) => feature.usableBy),
-    bringers: features.flatMap((feature) => (feature.features === null ? [] : [feature.name])),
+    bringers: features.flatMap((feature) =>
+      feature.features === null ? [] : [{ name: feature.name, usableBy: feature.usableBy }],
+    ),
   };
 }
