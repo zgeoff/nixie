@@ -667,6 +667,50 @@ test('it lets the model list your notes and shows each note by its short ID', as
   );
 });
 
+test('it lets the model read what nixie did, with each summary fenced as text from outside', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'kernel_activity', input: { newestFirst: true } }], stop: 'calls' },
+    { text: 'You wrote a shopping note.' },
+  ]);
+
+  await ctx.writeNote('Shop', 'Oats.');
+  await ctx.post('What did you do today?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual(
+    expect.objectContaining({
+      role: 'result',
+      name: 'kernel_activity',
+      isError: false,
+      text: expect.stringMatching(
+        /<tool-result source="untrusted" field="records\.\d+\.summary\.fields\.0\.value" fence="[0-9a-f-]+">\nShop\n/u,
+      ),
+    }),
+  );
+});
+
+test("it keeps the value of a past action's result from the model", async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'kernel_result', input: { actionID: 'a-1' } }], stop: 'calls' },
+    { text: 'I cannot read that.' },
+  ]);
+
+  await ctx.post('What did that note say?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
+    role: 'result',
+    name: 'kernel_result',
+    isError: true,
+  });
+});
+
 test('it reads an empty skill catalog, and no failure, while the conversation has no model', async () => {
   const ctx = await setupTest([]);
 
@@ -741,6 +785,7 @@ test('it asks the model for a readable time only in the fields that carry a time
       .map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
+    'kernel_activity',
     'memory_edit',
     'memory_remember',
     'notebook_find',

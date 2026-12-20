@@ -4,6 +4,9 @@ import type { HTTPTransport } from '../transport/types.ts';
 export interface NixieServePlan {
   readonly api: Pick<HTTPTransport, 'answerRequest'>;
 
+  // Opens the store for the readiness check, and throws when it can't be read.
+  readonly readHeadSeq: () => Promise<number>;
+
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;
 
@@ -41,6 +44,15 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
     return plan.api.answerRequest(request);
   }
 
+  // Each answers one status word with v1's status codes, so a probe written for v1 still reads it.
+  if (pathname === '/health/live') {
+    return Response.json({ status: 'ready' });
+  }
+
+  if (pathname === '/health/ready') {
+    return readReadiness(plan);
+  }
+
   const webDir = plan.webDir;
 
   if (webDir === undefined) {
@@ -62,4 +74,14 @@ async function answerRequest(plan: NixieServePlan, request: Request): Promise<Re
   return new Response(Bun.file(join(webDir, 'index.html')), {
     headers: { 'cache-control': 'no-store' },
   });
+}
+
+async function readReadiness(plan: NixieServePlan): Promise<Response> {
+  try {
+    await plan.readHeadSeq();
+
+    return Response.json({ status: 'ready' });
+  } catch {
+    return Response.json({ status: 'unready' }, { status: 503 });
+  }
 }

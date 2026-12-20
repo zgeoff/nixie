@@ -19,7 +19,15 @@ function setupTest(hasWebDir = true) {
       Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
   };
 
-  const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });
+  const store = { isReadable: true };
+
+  const server = serveNixie({
+    api,
+    readHeadSeq: () =>
+      store.isReadable ? Promise.resolve(7) : Promise.reject(new Error('the store is closed')),
+    port: 0,
+    ...(hasWebDir ? { webDir } : {}),
+  });
 
   onTestFinished(async () => {
     await server.stop();
@@ -37,8 +45,54 @@ function setupTest(hasWebDir = true) {
     };
   };
 
-  return { server, read };
+  return {
+    server,
+    read,
+    closeStore: () => {
+      store.isReadable = false;
+    },
+  };
 }
+
+test.each(['/health/live', '/health/ready'])(
+  'it answers %s as ready while the store reads',
+  async (path) => {
+    const ctx = setupTest();
+
+    const health = await ctx.read(path);
+
+    expect({ status: health.status, body: health.body }).toStrictEqual({
+      status: 200,
+      body: '{"status":"ready"}',
+    });
+  },
+);
+
+test('it answers readiness as unready, with 503, when the store cannot be read', async () => {
+  const ctx = setupTest();
+
+  ctx.closeStore();
+
+  const health = await ctx.read('/health/ready');
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 503,
+    body: '{"status":"unready"}',
+  });
+});
+
+test('it answers liveness as ready while the store cannot be read', async () => {
+  const ctx = setupTest();
+
+  ctx.closeStore();
+
+  const health = await ctx.read('/health/live');
+
+  expect({ status: health.status, body: health.body }).toStrictEqual({
+    status: 200,
+    body: '{"status":"ready"}',
+  });
+});
 
 test('it listens on loopback only', () => {
   const ctx = setupTest();

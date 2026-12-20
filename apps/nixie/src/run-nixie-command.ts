@@ -380,7 +380,7 @@ function openServer(
   });
 
   try {
-    const server = serveNixie({ api, ...serve });
+    const server = serveNixie({ api, readHeadSeq: () => nixie.host.readHeadSeq(), ...serve });
 
     io.previews.connect(api.writePreview);
 

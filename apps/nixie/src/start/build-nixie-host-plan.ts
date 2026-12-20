@@ -12,7 +12,7 @@ import { closeNixieSearch } from '../search/close-nixie-search.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
-import { NIXIE_ACTOR_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
+import { NIXIE_ACTOR_ROLES, NIXIE_STOP_TIMEOUT_MS, RESULTS_KEPT_MS } from './constants.ts';
 import { makeCapabilityFor } from './make-capability-for.ts';
 import { pickNixieActors } from './pick-nixie-actors.ts';
 import type { NixieActors } from './pick-nixie-actors.ts';
@@ -135,6 +135,7 @@ export function buildNixieHostPlan(
         ),
       ),
       policyTimeoutMs: POLICY_TIMEOUT_MS,
+      resultsKeptMs: RESULTS_KEPT_MS,
       actors: NIXIE_ACTOR_ROLES,
       outbox: { get: () => built.assistant.outbox },
       coreSubjects: [AGENT_SUBJECTS],

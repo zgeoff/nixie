@@ -147,6 +147,9 @@ const TASKS_REACH = [
 // capability reaches the withdraw too.
 const KERNEL_REACH = ['kernel.withdraw'] as const;
 
+// What nixie did and why, which only the conversation reads. A result's value stays the owner's.
+const ACTIVITY_REACH = ['kernel.activity'] as const;
+
 // The operations the conversation's tools reach. They reach the code operations only with a code
 // runner, as v1 offered the code tools only when a code image was set. A task may be given only the
 // regular reach, so an operation listed here alone stays the conversation's.
@@ -155,6 +158,7 @@ export const ASSISTANT_REACH = [
   ...CODE_REACH,
   ...TASKS_REACH,
   ...KERNEL_REACH,
+  ...ACTIVITY_REACH,
 ] as const;
 
 // tasks.send shares its tool name with tasks.message, so only a task's own capability holds it.
