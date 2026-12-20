@@ -60,6 +60,7 @@ test('it asks about an action that an ask rule matches, past a matching allow', 
     kind: 'ask',
     text: 'the rule ask-writes asks before notebook.write',
     credits: [ask],
+    held: { by: 'ask-rule', rule: 'ask-writes' },
   });
 });
 
@@ -91,6 +92,7 @@ test('it asks about an action that no rule matches', () => {
     kind: 'ask',
     text: 'no rule allows notebook.write',
     credits: [],
+    held: { by: 'no-rule' },
   });
 });
 
@@ -108,6 +110,7 @@ test('it credits every matching rule of the deciding kind, whatever the order of
     kind: 'ask' as const,
     text: 'the rule a-ask asks before notebook.write; the rule b-ask asks before notebook.write',
     credits: [first, second],
+    held: { by: 'ask-rule' as const, rule: 'a-ask' },
   };
 
   expect([
@@ -131,18 +134,27 @@ test('it asks about an action whose effects an allow rule covers only in part', 
     kind: 'ask',
     text: 'no rule allows notebook.write',
     credits: [],
+    held: { by: 'no-rule' },
   });
 });
 
 test.each([
-  ['allow', { kind: 'ask', text: 'no rule allows notebook.write' }],
+  ['allow', { kind: 'ask', text: 'no rule allows notebook.write', held: { by: 'no-rule' } }],
   [
     'ask',
-    { kind: 'ask', text: "the rule cond may decide notebook.write, and can't be checked (a note)" },
+    {
+      kind: 'ask',
+      text: "the rule cond may decide notebook.write, and can't be checked (a note)",
+      held: { by: 'condition-error', rule: 'cond' },
+    },
   ],
   [
     'deny',
-    { kind: 'ask', text: "the rule cond may decide notebook.write, and can't be checked (a note)" },
+    {
+      kind: 'ask',
+      text: "the rule cond may decide notebook.write, and can't be checked (a note)",
+      held: { by: 'condition-error', rule: 'cond' },
+    },
   ],
 ] as const)('it reads a condition that errors on a %s rule', (ruling, expected) => {
   const ctx = setupTest();
@@ -438,18 +450,25 @@ test.each(['allow', 'ask', 'deny'] as const)(
       ctx.pick([gone], buildMockRuledAction()),
     ]).toStrictEqual([
       { kind: 'allow', text: 'the rule allow-notes allows notebook.write', credits: [allow] },
-      { kind: 'ask', text: 'no rule allows notebook.write', credits: [] },
+      { kind: 'ask', text: 'no rule allows notebook.write', credits: [], held: { by: 'no-rule' } },
     ]);
   },
 );
 
 test.each([
-  ['deny', 'deny', 'the rule mixed refuses notebook.write'],
-  ['ask', 'ask', 'the rule mixed asks before notebook.write'],
-  ['allow', 'allow', 'the rule mixed allows notebook.write'],
+  ['deny', { kind: 'deny', text: 'the rule mixed refuses notebook.write' }],
+  [
+    'ask',
+    {
+      kind: 'ask',
+      text: 'the rule mixed asks before notebook.write',
+      held: { by: 'ask-rule', rule: 'mixed' },
+    },
+  ],
+  ['allow', { kind: 'allow', text: 'the rule mixed allows notebook.write' }],
 ] as const)(
   'it applies a %s rule to the present effect it names beside an absent one',
-  (ruling, kind, text) => {
+  (ruling, expected) => {
     const ctx = setupTest();
 
     const mixed = buildMockStoredRule({
@@ -459,8 +478,7 @@ test.each([
     });
 
     expect(ctx.pick([mixed], buildMockRuledAction())).toStrictEqual({
-      kind,
-      text,
+      ...expected,
       credits: [mixed],
     });
   },
@@ -483,8 +501,13 @@ test('it keeps an ask rule in force when its block names only an absent effect',
       buildMockRuledAction({ operation: 'reminders.set', effects: ['reminders.set'] }),
     ),
   ]).toStrictEqual([
-    { kind: 'ask', text: 'the rule ask-notes asks before notebook.write', credits: [rule] },
-    { kind: 'ask', text: 'no rule allows reminders.set', credits: [] },
+    {
+      kind: 'ask',
+      text: 'the rule ask-notes asks before notebook.write',
+      credits: [rule],
+      held: { by: 'ask-rule', rule: 'ask-notes' },
+    },
+    { kind: 'ask', text: 'no rule allows reminders.set', credits: [], held: { by: 'no-rule' } },
   ]);
 });
 
@@ -502,6 +525,7 @@ test('it spares an action from a deny when a block names its present effect besi
     kind: 'ask',
     text: 'no rule allows notebook.write',
     credits: [],
+    held: { by: 'no-rule' },
   });
 });
 

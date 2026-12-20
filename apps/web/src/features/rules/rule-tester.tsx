@@ -48,6 +48,8 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
     undoable: true,
     widensAccess: false,
     destinationsText: '',
+    priceText: '',
+    usesText: '',
   });
 
   const actorID =
@@ -142,6 +144,27 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
           }}
           rows={2}
           value={form.destinationsText}
+        />
+      </label>
+      <label className={field}>
+        Things it uses, one a line as its type, a space, then its short ID
+        <textarea
+          className={box}
+          onChange={(event) => {
+            setForm({ ...form, usesText: event.target.value });
+          }}
+          rows={2}
+          value={form.usesText}
+        />
+      </label>
+      <label className={field}>
+        Price in dollars, or no rate; leave it empty when it costs nothing
+        <input
+          className={box}
+          onChange={(event) => {
+            setForm({ ...form, priceText: event.target.value });
+          }}
+          value={form.priceText}
         />
       </label>
       <button

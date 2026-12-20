@@ -1,15 +1,17 @@
 // The kernel's public types. Every hook that runs inside a write transaction is async (Kysely).
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
+import type { ReadOwnActions } from './act/types.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type {
+  AttachmentOpened,
   DerivedAttachments,
   EventEnvelope,
   EventID,
-  JsonObject,
   JsonValue,
   MemoryProjection,
   NewEvent,
+  PayloadOpened,
   Projection,
   ReadDb,
   SearchDeclaration,
@@ -238,16 +240,6 @@ export interface WiredRead {
   readonly [wiredKey]: 'read' | 'write';
 }
 
-export type PayloadOpened =
-  | { readonly kind: 'present'; readonly payload: JsonObject }
-  | { readonly kind: 'erased' }
-  | { readonly kind: 'damaged'; readonly detail: string };
-
-export type AttachmentOpened =
-  | { readonly kind: 'present'; readonly bytes: Uint8Array }
-  | { readonly kind: 'erased' }
-  | { readonly kind: 'damaged'; readonly detail: string };
-
 export interface ReadTx<S extends Scope> {
   readonly db: ReadDb<S['tables']>;
   readonly readPayload: (eventID: EventID) => Promise<PayloadOpened>;
@@ -277,6 +269,10 @@ export interface ReadTx<S extends Scope> {
   readonly readOpenQuestions: (
     cause: SubjectRef,
   ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
+
+  // The newest actions of one of this feature's own operations first, at most limit of them, each
+  // with what its record holds. Another owner's operation throws.
+  readonly readOwnActions: ReadOwnActions;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {

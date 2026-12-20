@@ -1,6 +1,7 @@
 import type { ActionResult } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import { UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { FieldSlot, SchemaNode } from '../types.ts';
 import { renderFenced } from './render-fenced.ts';
@@ -110,11 +111,52 @@ function renderUntrusted(text: string, fence: string): string {
   return renderFenced({ tag: 'tool-result', attributes: { source: 'untrusted' }, text, fence });
 }
 
+const EFFECTS = z.array(z.string());
+
+const HELD = z.discriminatedUnion('by', [
+  z.object({ by: z.literal('ask-rule'), rule: z.string(), effects: EFFECTS }),
+  z.object({ by: z.literal('condition-error'), rule: z.string(), effects: EFFECTS }),
+  z.object({ by: z.literal('no-rule'), effects: EFFECTS }),
+]);
+
+const HELD_DETAIL = z.object({ held: HELD });
+
 // v1's words for a call that waits, which name the question so the model can withdraw it.
 function renderAsked(asked: Extract<ActionResult, { kind: 'asked' }>): string {
   const waiting = `Waiting for approval as \`${asked.shortID}\`. You can keep working; you will hear the answer in your inbox.`;
 
-  return asked.reason === undefined ? waiting : `${waiting} Held because ${asked.reason.text}.`;
+  if (asked.reason === undefined) {
+    return waiting;
+  }
+
+  const held = HELD_DETAIL.safeParse(asked.reason.detail);
+
+  return held.success
+    ? `${waiting} ${renderHeld(held.data.held)}`
+    : `${waiting} Held because ${asked.reason.text}.`;
+}
+
+// v1's sentence for each hold that v2 has too. A rule's name is the user's own, and an effect is a
+// name from nixie's own list.
+function renderHeld(held: z.output<typeof HELD>): string {
+  const effects = held.effects.length === 0 ? 'none' : held.effects.join(', ');
+
+  return match(held)
+    .with(
+      { by: 'ask-rule' },
+      (rule) =>
+        `Held by the rule \`${rule.rule}\`, which asks for calls with the effects ${effects}; an ask rule outranks any allow rule that also matches.`,
+    )
+    .with(
+      { by: 'condition-error' },
+      (rule) =>
+        `Held because the condition of the rule \`${rule.rule}\` failed to run, so the call asks. Its effects are ${effects}.`,
+    )
+    .with(
+      { by: 'no-rule' },
+      () => `Held because no allow rule matched. The call's effects are ${effects}.`,
+    )
+    .exhaustive();
 }
 
 function renderSent(

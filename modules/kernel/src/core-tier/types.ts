@@ -36,6 +36,16 @@ export interface NewEvent<Payload extends JsonObject = JsonObject> {
   readonly attachments?: readonly AttachmentDraft[];
 }
 
+export type PayloadOpened =
+  | { readonly kind: 'present'; readonly payload: JsonObject }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
+export type AttachmentOpened =
+  | { readonly kind: 'present'; readonly bytes: Uint8Array }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
 export type ReadDb<Tables> = Pick<Kysely<Tables>, 'selectFrom' | 'selectNoFrom' | 'fn'>;
 
 export interface SearchDeclaration {

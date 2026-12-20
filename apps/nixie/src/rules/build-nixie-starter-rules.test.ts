@@ -85,7 +85,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'notebook.retire'
         | 'notebook.forget'
         | 'skills.retire'
-        | 'memory.forget',
+        | 'memory.forget'
+        | 'rules.list-standing'
+        | 'rules.propose-mandate',
       input: unknown,
     ) =>
       nixie.host
@@ -479,6 +481,27 @@ test('it shows you the rule and the card of a call you approved, with the answer
   });
 });
 
+test('it lets the assistant list its mandates and standing rules in a new nixie without asking, and asks before a mandate', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.actAsAssistant('rules.list-standing', {});
+
+  const proposed = await ctx.actAsAssistant('rules.propose-mandate', {
+    title: 'Notes today',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+  });
+
+  expect({ listed: listed.kind, proposed }).toStrictEqual({
+    listed: 'done',
+    proposed: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.stringMatching(/^qst_/u),
+      reason: { text: 'it widens access, so it always asks', credits: [] },
+    },
+  });
+});
+
 test('it lets the assistant start a task, write a skill and retire a note in a new nixie without asking', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote('Garlic');
@@ -806,6 +829,10 @@ test('it asks before the assistant forgets a memory, because no starter rule all
     actionID: expect.any(String),
     questionID: expect.any(String),
     shortID: expect.any(String),
-    reason: { text: 'no rule allows memory.forget', credits: [] },
+    reason: {
+      text: 'no rule allows memory.forget',
+      credits: [],
+      detail: { held: { by: 'no-rule', effects: ['memory.forget'] } },
+    },
   });
 });

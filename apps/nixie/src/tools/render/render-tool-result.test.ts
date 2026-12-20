@@ -46,6 +46,59 @@ test.each<[string, ActionResult, string, boolean]>([
     false,
   ],
   [
+    'asked by an ask rule that outranked a matching allow rule',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: {
+        text: 'the rule ask-pruning asks before garden.prune',
+        credits: [],
+        detail: { held: { by: 'ask-rule', rule: 'ask-pruning', effects: ['garden.prune'] } },
+      },
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held by the rule `ask-pruning`, which asks for calls with the effects garden.prune; an ask rule outranks any allow rule that also matches.',
+    false,
+  ],
+  [
+    'asked by a rule whose condition failed',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: {
+        text: "the rule spring may decide garden.prune, and can't be checked",
+        credits: [],
+        detail: {
+          held: { by: 'condition-error', rule: 'spring', effects: ['garden.prune', 'garden.dig'] },
+        },
+      },
+    },
+    'Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because the condition of the rule `spring` failed to run, so the call asks. Its effects are garden.prune, garden.dig.',
+    false,
+  ],
+  [
+    'asked because no rule allows it, beside the rule a card offers',
+    {
+      kind: 'asked',
+      actionID: toTagged<ActionID>('a1'),
+      questionID: toTagged<QuestionID>('q1'),
+      shortID: 'q1',
+      reason: {
+        text: 'no rule allows garden.prune',
+        credits: [],
+        detail: {
+          held: { by: 'no-rule', effects: ['garden.prune'] },
+          always: { name: 'always garden.prune', ruling: 'allow' },
+        },
+      },
+    },
+    "Waiting for approval as `q1`. You can keep working; you will hear the answer in your inbox. Held because no allow rule matched. The call's effects are garden.prune.",
+    false,
+  ],
+  [
     'denied',
     {
       kind: 'denied',

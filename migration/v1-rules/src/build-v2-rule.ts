@@ -51,7 +51,8 @@ export function buildV2Rule(
   if (role === 'grant' && v1['mandate'] !== undefined) {
     return {
       kind: 'unrepresentable',
-      reason: 'it belongs to a mandate, which v2 has not ported yet',
+      reason:
+        'it belongs to a mandate, which ends within a day, so the import leaves it out and the assistant can ask again',
     };
   }
 

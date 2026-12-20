@@ -102,6 +102,38 @@ test('it keeps out an allow that reads a field v2 has not ported yet', () => {
   });
 });
 
+test('it leaves out an allow from a mandate, since the mandate ends within a day', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'invites-today', outcome: 'allow', tools: ['calendar.invite'], mandate: 'mandate-1' },
+  ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext())).toStrictEqual({
+    changes: [],
+    unrepresentable: [
+      {
+        v1RuleID: 'invites-today',
+        reason:
+          'it belongs to a mandate, which ends within a day, so the import leaves it out and the assistant can ask again',
+      },
+    ],
+    matchesNothing: [],
+    refusals: [],
+    excluded: [
+      {
+        table: 'runtime_rules',
+        rows: 1,
+        reason:
+          "a rule change; its records stay in imported history, and each converted rule's notes name its change",
+      },
+      {
+        table: 'rule_versions',
+        rows: 1,
+        reason: 'a rule version; the conversion reads each version in force',
+      },
+    ],
+  });
+});
+
 test('it refuses the import over a deny v2 cannot hold, since the starter rules would allow what it stopped', () => {
   const source = buildMockV1RuleSource([
     { id: 'no-outside', outcome: 'deny', sources: ['outside'] },

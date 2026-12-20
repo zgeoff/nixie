@@ -1,0 +1,76 @@
+import { expect, test } from 'bun:test';
+import { renderRuleWords } from './render-rule-words.ts';
+import type { WordedRule } from './render-rule-words.ts';
+
+test.each<[string, WordedRule, string]>([
+  [
+    'an allow rule on effects',
+    { ruling: 'allow', effects: ['notebook.write'] },
+    '**Allow** `notebook.write`.',
+  ],
+  ['an ask rule on any action', { ruling: 'ask' }, '**Ask** before any action.'],
+  [
+    'a deny rule with two effects',
+    { ruling: 'deny', effects: ['notebook.write', 'notebook.tag'] },
+    '**Deny** `notebook.write` or `notebook.tag`.',
+  ],
+  [
+    'the impact fields',
+    {
+      ruling: 'allow',
+      impact: { changesData: true, undoable: true, widensAccess: false, destinations: 'none' },
+    },
+    '**Allow** any action when it changes data, it can be undone, it widens no access and it reaches no place outside nixie.',
+  ],
+  [
+    'the places an allow rule covers',
+    {
+      ruling: 'allow',
+      effects: ['web.open'],
+      impact: {
+        destinations: [{ kind: 'host', in: ['*.example.org', '@known'] }, { kind: 'email' }],
+      },
+    },
+    '**Allow** `web.open` when every place it reaches is host `*.example.org` or `@known` or any email.',
+  ],
+  [
+    'a price',
+    { ruling: 'ask', effects: ['wallet.pay'], impact: { price: { over: 20 } } },
+    '**Ask** before `wallet.pay` when it costs over $20.',
+  ],
+  [
+    'the uses, cause, subjects and actors',
+    {
+      ruling: 'allow',
+      cause: ['tasks.run'],
+      subjects: [{ type: 'tasks.job', id: 'job-1' }],
+      uses: [{ type: 'skills.skill', in: ['skl_ab12'] }],
+      actors: ['assistant'],
+    },
+    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.job job-1`, every thing it uses is `skills.skill` `skl_ab12` and the actor is `assistant`.',
+  ],
+  [
+    'checks',
+    {
+      ruling: 'ask',
+      checks: [
+        { arg: 'subject', op: 'eq', value: 'self' },
+        { arg: 'count', op: 'gt', value: 3 },
+      ],
+    },
+    '**Ask** before any action when `subject` is `self` and `count` is above 3.',
+  ],
+  [
+    'an end, a condition and an except block',
+    {
+      ruling: 'allow',
+      effects: ['notebook.write'],
+      expiresAtMs: Date.parse('2031-03-03T13:00:00Z'),
+      condition: 'now.getHours("UTC") < 17',
+      except: [{ effects: ['notebook.publish'] }],
+    },
+    '**Allow** `notebook.write`, until 2031-03-04T00:00:00+11:00, when its condition holds, except when it has the effect `notebook.publish`.',
+  ],
+])('#renderRuleWords words %s', (_case, rule, expected) => {
+  expect(renderRuleWords(rule, 'Australia/Sydney')).toBe(expected);
+});

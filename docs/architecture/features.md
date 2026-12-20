@@ -66,9 +66,14 @@ field is optional.
   reason in [the event log](./event-log.md#what-the-root-key-protects). To read the current versions
   of several items of a versioned type, pass them all to the type's `readMany`. Call the type's
   `read` in a loop only when the loop stops early, so it opens no item past the one it stops at.
+- Read the actions of one of the feature's own operations, newest first, with
+  `tx.readOwnActions(operation, { limit })`. Each comes with its short ID, the short ID of the
+  latest question it raised, its state and the input its record holds, with each secret field as its
+  digest and a forgotten input as erased. Another feature's operation throws.
 - Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
   one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
-  event that copies it. A forget of the subject also erases the results drawn from it.
+  event that copies it. It also counts each subject that an action read with `readOwnActions` drew
+  on. A forget of the subject also erases the results drawn from it.
 - Read a result only from the feature's own tables and a forget of its subject leaves that result in
   place.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
@@ -221,9 +226,9 @@ description word for word and an input schema whose `glasses` field reads "How m
 Keep each feature free of every other feature, which the [boundary checks](code-layout.md#tags)
 enforce. When a feature needs another's help, it declares the port it needs in its own types, and
 the distribution passes an implementation in. Make a port that writes with `kit.port`. It runs in
-the caller's transaction and writes only the implementing feature's own tables. When the
-implementation returns `declined`, the kernel rolls back only those writes and hands the declined
-value to the caller.
+the caller's transaction and appends only the implementing feature's own events, which that
+feature's projection turns into its own tables. When the implementation returns `declined`, the
+kernel rolls back only those writes and hands the declined value to the caller.
 
 To bring outside input into a feature that has no operation for it, give the feature a write port,
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction

@@ -118,7 +118,7 @@ function pickByRules(config: ConsentConfig, facts: ConsentFacts): Ruling {
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
   return match(ruled.kind)
-    .with('ask', () => buildRuledAsk(config, facts, ruled.text, credits))
+    .with('ask', () => buildRuledAsk(config, facts, ruled, credits))
     .with('allow', () => ({ kind: 'allow' as const, reason: { text: ruled.text, credits } }))
     .exhaustive();
 }
@@ -134,23 +134,33 @@ function buildAsk(
   return { kind: 'ask', reason: { text, credits }, expiresAtMs: input.atMs + limitMs };
 }
 
-// When only a missing rule made it ask, the question carries the rule that would allow this action,
-// and nothing wider, for the user to save. No allow rule beats an ask rule, so a question an ask rule
-// raised offers none.
+// The question carries why the rules held the action, with its effects, for each client to word.
+// When only a missing rule made it ask, it also offers the rule that allows this action and nothing
+// wider. No allow rule beats an ask rule, so a question an ask rule raised offers none.
 function buildRuledAsk(
   config: ConsentConfig,
   facts: ConsentFacts,
-  text: string,
+  ruled: RulesRuling,
   credits: Ruling['reason']['credits'],
 ): Ruling {
   const input = facts.input;
-  const ask = buildAsk(config, input, text, credits);
+  const ask = buildAsk(config, input, ruled.text, credits);
+  const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
+  const always = credits.length > 0 ? null : buildOffer(facts);
+  const offered = always?.kind === 'rule' ? { always: always.body } : {};
+  const detail = { ...held, ...offered };
 
-  if (credits.length > 0) {
+  if (Object.keys(detail).length === 0) {
     return ask;
   }
 
-  const always = buildAlwaysAllowRule({
+  return { ...ask, reason: { ...ask.reason, detail: z.json().parse(detail) } };
+}
+
+function buildOffer(facts: ConsentFacts) {
+  const input = facts.input;
+
+  return buildAlwaysAllowRule({
     operation: input.operation,
     effects: input.effects,
     actorID: input.actor.id,
@@ -161,10 +171,4 @@ function buildRuledAsk(
     uses: facts.uses,
     ...(input.impact.price === undefined ? {} : { price: input.impact.price }),
   });
-
-  if (always.kind === 'none') {
-    return ask;
-  }
-
-  return { ...ask, reason: { ...ask.reason, detail: { always: z.json().parse(always.body) } } };
 }

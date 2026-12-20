@@ -9,6 +9,9 @@ import type { RuleChange } from './change/is-widening.ts';
 import { checkCondition } from './condition/check-condition.ts';
 import { LAPSE_EVERY_MS, RULE_LAPSED_KIND } from './constants.ts';
 import { collectDraftRules } from './draft/collect-draft-rules.ts';
+import { buildListStanding } from './mandate/build-list-standing.ts';
+import { buildProposeMandate } from './mandate/build-propose-mandate.ts';
+import { DEFAULT_MAX_MANDATE_HOURS } from './mandate/constants.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import type { RulesRuling } from './match/pick-ruling.ts';
@@ -21,6 +24,8 @@ import type { ListKeeper, RulesPolicyConfig } from './policy/types.ts';
 import { collectJobRuleChanges } from './propose/collect-job-rule-changes.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
+import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
+import { buildMandateRulesProjection } from './schema/build-mandate-rules-projection.ts';
 import {
   changeInputSchema,
   changeOutputSchema,
@@ -39,7 +44,7 @@ import type { ChangeInput } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
-import type { RuledAction, StoredRule } from './types.ts';
+import type { RuleBody, RuledAction, StoredRule } from './types.ts';
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 
@@ -55,7 +60,14 @@ const READ_IMPACT = {
 const OWN_ACTION_ISSUE =
   "the rules never decide your own actions, so these rulings don't apply to this one; only a change that widens access may need your tap";
 
-export function createRules() {
+export interface RulesOptions {
+  // the longest a mandate may last
+  readonly maxMandateHours?: number;
+}
+
+export function createRules(options: RulesOptions = {}) {
+  const maxMandateHours = options.maxMandateHours ?? DEFAULT_MAX_MANDATE_HOURS;
+
   const items = versioned<RulesTables>()({
     owner: 'rules',
     type: 'rule',
@@ -66,7 +78,7 @@ export function createRules() {
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: { rule: { shortIDPrefix: 'rul' } },
-    migrations: [...items.migrations, buildLapsesMigration()],
+    migrations: [...items.migrations, buildLapsesMigration(), buildMandateRulesMigration()],
   });
 
   // The policy's config, which says which operations there are, the zone and your actor.
@@ -195,7 +207,30 @@ export function createRules() {
       .exhaustive();
   };
 
+  const readZone = () => config?.readZone() ?? 'UTC';
+
+  const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
+    const written = await items.write(tx, body);
+
+    // The mandate's check keeps the title a rule name, so only a bug writes no rule.
+    invariant(written.kind === 'applied', `a new rule was ${written.kind}, not written`);
+
+    return written.item;
+  };
+
   const operations = {
+    'rules.propose-mandate': kit.operation(
+      buildProposeMandate({ maxHours: maxMandateHours, readZone, writeRule }),
+    ),
+
+    'rules.list-standing': kit.operation(
+      buildListStanding({
+        maxHours: maxMandateHours,
+        readZone,
+        readActiveRules: (tx) => readStoredRules(tx, 'active'),
+      }),
+    ),
+
     'rules.list': kit.operation({
       description:
         "Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.",
@@ -378,7 +413,7 @@ export function createRules() {
           input: input.action.input,
           contentArgs: marked === undefined || marked === null ? 'all' : new Set(marked),
           atMs: tx.nowMs,
-          zone: config?.readZone() ?? 'UTC',
+          zone: readZone(),
         };
 
         const condition = toConditionInput(action);
@@ -446,7 +481,7 @@ export function createRules() {
 
   const feature = kit.feature({
     operations,
-    projections: [items.projection, buildLapsesProjection()],
+    projections: [items.projection, buildLapsesProjection(), buildMandateRulesProjection()],
     workers: [lapses],
   });
 

@@ -3,7 +3,7 @@
 import type { Transaction } from 'kysely';
 import type { CauseGrants } from './act/create-cause-grants.ts';
 import type { PreparesInFlight } from './act/create-prepares-in-flight.ts';
-import type { WaitMarks } from './act/types.ts';
+import type { ActionInput, ActionsRequest, ReadActions, WaitMarks } from './act/types.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type {
   EventEnvelope,
@@ -116,6 +116,7 @@ export interface FeatureTxScope {
   // The cause of the action the transaction runs for, or empty outside an action.
   readonly cause: readonly SubjectRef[];
   readonly readOpenQuestions: (tx: ReadTransaction, cause: SubjectRef) => Promise<OpenQuestions>;
+  readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
@@ -277,10 +278,7 @@ export interface ActionView {
   readonly onlyUses: readonly UseLimit[];
   readonly askedAtMs: number;
   readonly startedSeq: number;
-  readonly input:
-    | { readonly kind: 'present'; readonly value: unknown }
-    | { readonly kind: 'erased' }
-    | { readonly kind: 'damaged'; readonly detail: string };
+  readonly input: ActionInput;
   readonly state: KernelTables['kernel_actions']['state'];
   readonly value: unknown;
 }

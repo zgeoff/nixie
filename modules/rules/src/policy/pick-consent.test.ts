@@ -181,6 +181,61 @@ test.each(['allow', 'ask', 'deny'] as const)(
   },
 );
 
+test('it gives an ask rule that held the action and the effects in the detail, and offers no rule', () => {
+  const ctx = setupTest();
+  const rule = buildMockStoredRule({ name: 'ask-notes', ruling: 'ask' });
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput(),
+    isTapped: false,
+    isAnswerTapped: false,
+    ruleRuling: () => ({
+      kind: 'ask',
+      text: 'the rule ask-notes asks before notebook.write',
+      credits: [rule],
+      held: { by: 'ask-rule', rule: 'ask-notes' },
+    }),
+  });
+
+  expect(ruling).toStrictEqual({
+    kind: 'ask',
+    reason: {
+      text: 'the rule ask-notes asks before notebook.write',
+      credits: [{ item: { type: 'rules.rule', id: 'ask-notes' }, version: 1 }],
+      detail: { held: { by: 'ask-rule', rule: 'ask-notes', effects: ['notebook.write'] } },
+    },
+    expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
+  });
+});
+
+test('it gives the hold of no matching rule beside the rule that would allow the action', () => {
+  const ctx = setupTest();
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({ contentArgs: [] }),
+    isTapped: false,
+    isAnswerTapped: false,
+    ruleRuling: () => ({
+      kind: 'ask',
+      text: 'no rule allows notebook.write',
+      credits: [],
+      held: { by: 'no-rule' },
+    }),
+  });
+
+  expect(ruling.reason.detail).toStrictEqual({
+    held: { by: 'no-rule', effects: ['notebook.write'] },
+    always: {
+      name: expect.any(String),
+      ruling: 'allow',
+      effects: ['notebook.write'],
+      actors: ['assistant'],
+      checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
+      impact: { destinations: 'none' },
+    },
+  });
+});
+
 test.each([
   ['allows your answer to a widening with a fresh tap', 'owner', true, 'allow'],
   ['refuses your answer to a widening with no fresh tap', 'owner', false, 'deny'],

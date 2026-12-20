@@ -28,6 +28,8 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['reminder.skip', ['schedule']],
   ['reminder.snooze', ['schedule']],
   ['reminder.update', ['schedule']],
+  ['rule.list', ['read']],
+  ['rule.propose_mandate', ['write']],
   ['skill.edit', ['write']],
   ['skill.read', ['read']],
   ['skill.retire', ['write']],

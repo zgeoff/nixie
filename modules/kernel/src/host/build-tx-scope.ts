@@ -53,6 +53,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
       deps.env.forget(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
     cause: request.cause ?? [],
     readOpenQuestions: deps.env.readOpenQuestions,
+    readActions: deps.env.readActions,
     stopCause: (tx, cause) =>
       deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
     withdrawQuestions: (tx, subject) =>
