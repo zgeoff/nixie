@@ -319,25 +319,35 @@ test('it keeps no secret that has nowhere to go', async () => {
   await expect(adding).rejects.toThrow('say where this password may go');
 });
 
+// v1: create-vault-procedures, it saves a 1-character password, says nixie cannot redact it, and
+// lists the warning
 test('it lists a value too short to scrub, so the feature can warn in v1’s words', async () => {
   const ctx = await setupTest();
 
-  const short = await ctx.host.host.writePorts((wired) =>
+  await ctx.host.host.writePorts((wired) =>
     ctx.keyring.passwords.put(
       { wired },
-      { value: 'pea7', label: 'shed', sites: buildPasswordSites(['https://shed.test']) },
+      { value: 'p', label: 'shed', sites: buildPasswordSites(['https://shed.test']) },
     ),
   );
 
-  const long = await ctx.addPassword('https://barn.test');
-  const list = await ctx.host.host.readPorts((wired) => ctx.keyring.passwords.list({ wired }));
+  await ctx.addPassword('https://barn.test');
 
-  expect(list.kept.map((entry) => [entry.ref, entry.isTooShortToScrub])).toStrictEqual([
-    [short, true],
-    [long, false],
-  ]);
+  const listed = await ctx.act('keyring.passwords', {});
 
-  expect(ctx.service.scrubText('the code is pea7')).toBe('the code is pea7');
+  expect({ listed, scrubbed: ctx.service.scrubText('the code is p') }).toMatchObject({
+    listed: {
+      kind: 'done',
+      value: [
+        {
+          label: 'shed',
+          warning: "its password is shorter than 8 characters, so nixie can't redact it",
+        },
+        { label: 'https://barn.test', warning: null },
+      ],
+    },
+    scrubbed: 'the code is p',
+  });
 });
 
 test('it asks before a password may go to one more site, and refuses an action that hides it', async () => {

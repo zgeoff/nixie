@@ -2,6 +2,7 @@ import { defineFeature, done, refuse } from '@heynixie/kernel';
 import type { Impact, JsonObject, ReadDb } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { SHORTEST_SCRUBBED_LENGTH } from '../scrub/constants.ts';
 import type { FetchWithSecret } from '../sealed/types.ts';
 import type { RemovedSecret, Sites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
@@ -13,6 +14,7 @@ const LEAK = REF.extend({ into: z.enum(['result', 'event']) });
 const LINE = z.object({ line: z.string() });
 const SWITCH = REF.extend({ isOn: z.boolean() });
 const DONE = z.boolean();
+const WARNING = z.object({ label: z.string(), warning: z.string().nullable() });
 
 // v1's words
 const OFF = 'Off: you turned it off, and it keeps its grant';
@@ -140,6 +142,27 @@ export function buildKeyring(fetch: FetchWithSecret) {
           impact: () => INSIDE,
           describe: () => ({ sentence: 'Forget a server', fields: [] }),
           apply: () => Promise.resolve(done(true)),
+        }),
+
+        // v1's warning, for each password the scrub leaves alone
+        'keyring.passwords': kit.operation({
+          description: 'Lists the passwords, with a warning for each one too short to redact.',
+          input: z.object({}),
+          output: z.array(WARNING),
+          impact: () => ({ ...INSIDE, changesData: false }),
+          describe: () => ({ sentence: 'List the passwords', fields: [] }),
+          apply: async (tx) => {
+            const list = await passwords.list(tx);
+
+            const warning = `its password is shorter than ${SHORTEST_SCRUBBED_LENGTH} characters, so nixie can't redact it`;
+
+            const entries = list.kept.map((entry) => ({
+              label: entry.label ?? '',
+              warning: entry.isTooShortToScrub ? warning : null,
+            }));
+
+            return done(entries);
+          },
         }),
         'keyring.switch': kit.operation({
           description: 'Turns a server on or off.',

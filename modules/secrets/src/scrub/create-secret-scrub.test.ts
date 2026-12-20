@@ -80,6 +80,37 @@ test('it keeps a value known while another hold of the same one lasts', () => {
   expect(scrub.scrubText('the beetroot-key')).toBe('the [secret removed]');
 });
 
+// v1's leak tests of a settled result, each row named after the v1 test it ports. v2 scrubs the
+// text of a result, so each row's content is the JSON a result keeps.
+test.each([
+  {
+    v1: 'remove-guarded-values: it cuts a value from the content and the typed reply, down to nested lists and keys',
+    content: { text: 'a fake-own-1 b', 'k-fake-own-1': ['fake-own-1', { deep: 'fake-own-1' }] },
+    expected:
+      '{"text":"a [secret removed] b","k-[secret removed]":["[secret removed]",{"deep":"[secret removed]"}]}',
+  },
+  {
+    v1: 'remove-guarded-values: it cuts a card number and a card code that a tool returns as JSON numbers',
+    content: { number: 4_929_111_122_223_333, code: 581, count: 3, nested: [581] },
+    expected:
+      '{"number":[secret removed],"code":[secret removed],"count":3,"nested":[[secret removed]]}',
+  },
+  {
+    v1: 'remove-guarded-values: it leaves a text that holds a value shorter than the minimum as it is',
+    content: { text: 'pea7 is short' },
+    expected: '{"text":"pea7 is short"}',
+  },
+])('it scrubs a result as v1 did: $v1', (row) => {
+  const scrub = createSecretScrub();
+
+  scrub.add('fake-own-1');
+  scrub.add('4929111122223333');
+  scrub.add('pea7');
+  scrub.hold('581', 'security-code');
+
+  expect(scrub.scrubText(JSON.stringify(row.content))).toBe(row.expected);
+});
+
 test('it scrubs a held card code of 3 digits, which no other value of that length is', () => {
   const scrub = createSecretScrub();
 
