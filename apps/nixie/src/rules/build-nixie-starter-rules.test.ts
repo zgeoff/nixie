@@ -85,7 +85,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'notebook.retire'
         | 'notebook.forget'
         | 'skills.retire'
-        | 'memory.forget',
+        | 'memory.forget'
+        | 'rules.list-standing'
+        | 'rules.propose-mandate',
       input: unknown,
     ) =>
       nixie.host
@@ -476,6 +478,21 @@ test('it shows you the rule and the card of a call you approved, with the answer
         state: { kind: 'answered', choice: 'approve' },
       },
     ],
+  });
+});
+
+test('it lets the assistant list its mandates and standing rules in a new nixie without asking, and asks before a mandate', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.actAsAssistant('rules.list-standing', {});
+
+  const proposed = await ctx.actAsAssistant('rules.propose-mandate', {
+    title: 'Notes today',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+  });
+
+  expect({ listed: listed.kind, proposed: proposed.kind }).toStrictEqual({
+    listed: 'done',
+    proposed: 'asked',
   });
 });
 

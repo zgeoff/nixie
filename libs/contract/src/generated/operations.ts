@@ -3291,6 +3291,40 @@ export interface Operations {
     readonly refusal: never;
   };
 
+  // Lists your 50 newest mandates and the standing allow and ask rules of this conversation, each with its ID and its rules in words. A mandate also shows its title, expiry and state, which is pending while it waits for {{ owner.name }} on a card, then active, rejected, lapsed, ended or expired. Use it before rule_propose_mandate, to see what you may already do without asking. A rule with a condition also shows its note, the condition in words and the raw CEL. Deny rules are left out.
+  // effects: rules.list-standing
+  readonly 'rules.list-standing': {
+    readonly input: Readonly<Record<string, never>>;
+    readonly output: {
+      readonly mandates: readonly {
+        readonly mandate: string;
+        readonly title: string | null;
+        readonly state: 'pending' | 'active' | 'rejected' | 'lapsed' | 'ended' | 'expired';
+        readonly expiresAtMs: number | null;
+        readonly rules: readonly {
+          readonly words: string;
+          readonly condition?: {
+            readonly note: string;
+            readonly words: string;
+            readonly cel: string;
+          };
+        }[];
+      }[];
+      readonly rules: readonly {
+        readonly words: string;
+        readonly condition?: {
+          readonly note: string;
+          readonly words: string;
+          readonly cel: string;
+        };
+        readonly rule: string;
+        readonly name: string;
+        readonly ruling: 'allow' | 'ask';
+      }[];
+    };
+    readonly refusal: never;
+  };
+
   // Builds the rule changes a yes to a job proposes: an exception for the job on each ask rule its runs always meet, and an allow for the job for each operation no rule covers. Changes no rule.
   // effects: rules.propose-job
   readonly 'rules.propose-job': {
@@ -3558,6 +3592,145 @@ export interface Operations {
       readonly refused: readonly string[];
     };
     readonly refusal: never;
+  };
+
+  // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today, and returns its ID, its expiry and each rule in words. Use it when {{ owner.name }} wants you to act without asking for a while. Check rule_list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect. A mandate lasts at most 24 hours, and ends at the next midnight when expires is left out. When that midnight is further off than the limit, give expires.
+  // effects: rules.propose-mandate
+  readonly 'rules.propose-mandate': {
+    readonly input: {
+      readonly title: string;
+      readonly rules: readonly {
+        readonly ruling: 'allow';
+        readonly effects?: readonly string[];
+        readonly impact?: {
+          readonly changesData?: boolean;
+          readonly undoable?: boolean;
+          readonly widensAccess?: boolean;
+          readonly destinations?:
+            | 'none'
+            | readonly {
+                readonly kind: string;
+                readonly in?: readonly string[];
+              }[];
+          readonly price?: {
+            readonly atMost?: number;
+            readonly over?: number;
+          };
+        };
+        readonly cause?: readonly string[];
+        readonly subjects?: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+        readonly uses?: readonly {
+          readonly type: string;
+          readonly in?: readonly string[];
+        }[];
+        readonly actors?: readonly string[];
+        readonly checks?: readonly (
+          | {
+              readonly arg: string;
+              readonly op: 'eq';
+              readonly value: string | number | boolean;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'in';
+              readonly value: readonly (string | number | boolean)[];
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'matches';
+              readonly value: string;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'lt';
+              readonly value: number;
+            }
+          | {
+              readonly arg: string;
+              readonly op: 'gt';
+              readonly value: number;
+            }
+        )[];
+        readonly except?: readonly {
+          readonly effects?: readonly string[];
+          readonly impact?: {
+            readonly changesData?: boolean;
+            readonly undoable?: boolean;
+            readonly widensAccess?: boolean;
+            readonly destinations?:
+              | 'none'
+              | readonly {
+                  readonly kind: string;
+                  readonly in?: readonly string[];
+                }[];
+            readonly price?: {
+              readonly atMost?: number;
+              readonly over?: number;
+            };
+          };
+          readonly cause?: readonly string[];
+          readonly subjects?: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+          readonly uses?: readonly {
+            readonly type: string;
+            readonly in?: readonly string[];
+          }[];
+          readonly actors?: readonly string[];
+          readonly checks?: readonly (
+            | {
+                readonly arg: string;
+                readonly op: 'eq';
+                readonly value: string | number | boolean;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'in';
+                readonly value: readonly (string | number | boolean)[];
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'matches';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'lt';
+                readonly value: number;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'gt';
+                readonly value: number;
+              }
+          )[];
+        }[];
+        readonly condition?: string;
+        readonly note?: string;
+      }[];
+      readonly expires?: string;
+    };
+    readonly output: {
+      // field: time
+      readonly expiresAtMs: number;
+      readonly rules: readonly {
+        readonly words: string;
+        readonly condition?: {
+          readonly note: string;
+          readonly words: string;
+          readonly cel: string;
+        };
+        readonly rule: string;
+      }[];
+    };
+    readonly refusal: {
+      readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max';
+      readonly message: string;
+    };
   };
 
   // Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. Reads the rules alone, before the consent the distribution adds.

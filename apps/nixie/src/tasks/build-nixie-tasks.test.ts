@@ -565,6 +565,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_list',
       'reminders_reschedule',
       'reminders_set',
+      'rule_list',
+      'rule_propose_mandate',
       'skills_edit',
       'skills_read',
       'skills_retire',
