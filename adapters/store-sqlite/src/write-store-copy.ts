@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  fchmodSync,
+  mkdirSync,
+  openSync,
+  renameSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { CopyRequest, Store } from '@heynixie/storage';
 
@@ -19,7 +27,21 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
     throw new Error(`${request.folder} or its .partial folder exists; name a new folder`);
   }
 
-  mkdirSync(partial);
+  // Together the two files decrypt everything, so only the store's user may open them, whatever the
+  // umask, which masks a mode given at creation. Each file starts empty at its mode before any data
+  // goes in, which vacuum into and attach both accept.
+  mkdirSync(partial, { mode: 0o700 });
+  chmodSync(partial, 0o700);
+
+  const dataPath = join(partial, COPY_FILES.data);
+  const apartPath = join(partial, COPY_FILES.apart);
+
+  for (const path of [dataPath, apartPath]) {
+    const file = openSync(path, 'wx', 0o600);
+
+    fchmodSync(file, 0o600);
+    closeSync(file);
+  }
 
   await store.writeCopy({
     copyID: request.copyID,
@@ -27,8 +49,8 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
     apart: request.apart,
     seqFrom: request.seqFrom,
     lineID: request.lineID,
-    dataPath: join(partial, COPY_FILES.data),
-    apartPath: join(partial, COPY_FILES.apart),
+    dataPath,
+    apartPath,
   });
 
   renameSync(partial, request.folder);
