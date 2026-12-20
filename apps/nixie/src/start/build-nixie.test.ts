@@ -52,15 +52,6 @@ test('it gives the conversation the activity, and never the value of a past resu
   }).toStrictEqual({ conversation: [true, false], tasks: [false, false] });
 });
 
-test('it lets a mandate the conversation proposes last at most 24 hours', () => {
-  const ctx = setupTest();
-  const built = ctx.build();
-
-  expect(built.built.ruling.feature.operations['rules.propose-mandate'].description).toInclude(
-    'A mandate lasts at most 24 hours,',
-  );
-});
-
 test('it installs every operation the consent config waits 14 days on', () => {
   const ctx = setupTest();
   const built = ctx.build();

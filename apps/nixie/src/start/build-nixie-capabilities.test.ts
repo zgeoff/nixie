@@ -11,6 +11,7 @@ function setupTest() {
 
   return {
     build: (hasCode: boolean) => buildNixieCapabilities({ hasCode, features: built.features }),
+    readTaskToolNames: () => built.assistant.taskTools.map((tool) => tool.name),
     startHost: () => {
       const fake = buildFakeCodeSandboxes(runFakeLines);
 
@@ -71,6 +72,39 @@ test("it offers the conversation's model its tools in the table's order, the cod
     'kernel_activity',
     'rule_list',
     'rule_propose_mandate',
+  ]);
+});
+
+test('it lets a task be granted its tools in the table order, the code ones included, and leaves out the two its own thread adds', () => {
+  const ctx = setupTest();
+
+  expect(ctx.readTaskToolNames()).toStrictEqual([
+    'notebook_write',
+    'notebook_edit',
+    'notebook_read',
+    'notebook_versions',
+    'notebook_list',
+    'notebook_find',
+    'notebook_link',
+    'notebook_retire',
+    'notebook_forget',
+    'skills_read',
+    'skills_write',
+    'skills_edit',
+    'skills_retire',
+    'time_now',
+    'reminders_set',
+    'reminders_list',
+    'reminders_reschedule',
+    'reminders_cancel',
+    'memory_remember',
+    'memory_edit',
+    'memory_recall',
+    'memory_retire',
+    'memory_restore',
+    'memory_pin',
+    'code_run',
+    'code_send_file',
   ]);
 });
 

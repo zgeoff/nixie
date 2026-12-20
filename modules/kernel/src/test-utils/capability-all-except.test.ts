@@ -65,6 +65,16 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
   });
 });
 
+test('#capabilityAllExcept answers an excluded operation as unreachable', async () => {
+  const ctx = await setupTest();
+
+  const capability = capabilityAllExcept(ctx.host, ctx, ctx.owner, ['garden.sow']);
+
+  const result = await capability.actUnchecked('garden.sow', { rows: 2 });
+
+  expect(result).toStrictEqual({ kind: 'unreachable', operation: 'garden.sow' });
+});
+
 test('#capabilityAllExcept reaches what a feature brings', async () => {
   const ctx = await setupTest();
 

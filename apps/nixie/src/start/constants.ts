@@ -24,8 +24,8 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol', 'devices.check'] as const;
 
-// The longest a mandate the conversation proposes may last, as v1's policy.mandates.max_hours
-// defaulted to.
+// The longest a mandate the conversation proposes may last, v1's default for
+// policy.mandates.maxHours.
 export const MAX_MANDATE_HOURS = 24;
 
 // A change to what the assistant knows or may do waits two weeks for your answer, as v1's skill,

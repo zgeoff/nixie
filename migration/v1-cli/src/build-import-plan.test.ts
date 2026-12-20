@@ -1239,7 +1239,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
   expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
 });
 
-test("it grants a task v1's note history tool as notebook_versions, so a v1 schedule that lists it imports", () => {
+test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
     buildNixieFeatures(LISTED_ACTORS).assistant.taskTools,
