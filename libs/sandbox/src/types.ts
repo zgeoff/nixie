@@ -130,3 +130,46 @@ export interface SandboxAdapter {
   readonly removeOwned: (owner: string) => Promise<number>;
   readonly checkRuntime: (signal?: AbortSignal) => Promise<RuntimeReport>;
 }
+
+// What a guest reaches. A runtime that gives public access refuses the host's own addresses itself.
+export type NetworkAccess = 'none' | 'public' | { readonly hosts: readonly string[] };
+
+export interface RuntimeSpec {
+  readonly image: string;
+  readonly limits: SandboxLimits;
+  readonly network: NetworkAccess;
+}
+
+// A guest's commands and files, with no say over its sandbox's life.
+export type Guest = Pick<
+  Sandbox,
+  'exec' | 'spawn' | 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'
+>;
+
+// Answers what a guest sends to the one port on its own loopback that the runtime gives it. The
+// runtime listens for it for as long as the sandbox is awake.
+export type AnswerGuest = (request: Request) => Promise<Response>;
+
+// What the sandboxes service asks of a runtime, such as impd or Docker. A runtime holds no
+// credential: what a guest needs from outside comes through its answer.
+export interface SandboxRuntime {
+  // The kinds of network access it can enforce. The service refuses at start a kind that needs more.
+  readonly networks: readonly ('none' | 'public' | 'hosts')[];
+
+  // Makes an awake sandbox under the ID, which the service has already noted. A failure may leave
+  // one behind, which the service then destroys by the same ID.
+  readonly create: (id: string, spec: RuntimeSpec, answer: AnswerGuest | null) => Promise<Guest>;
+
+  // Wakes the sandbox if it sleeps, or null once the runtime has it no more.
+  readonly open: (
+    id: string,
+    spec: RuntimeSpec,
+    answer: AnswerGuest | null,
+  ) => Promise<Guest | null>;
+
+  // Keeps the disk, and stops the answer's port. One that is gone or asleep is no error.
+  readonly sleep: (id: string) => Promise<void>;
+
+  // One that is gone is no error.
+  readonly destroy: (id: string) => Promise<void>;
+}

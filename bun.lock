@@ -581,6 +581,21 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/sandboxes": {
+      "name": "@heynixie/sandboxes",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/scheduling": {
       "name": "@heynixie/scheduling",
       "version": "0.0.0",
@@ -926,6 +941,8 @@
     "@heynixie/sandbox-docker": ["@heynixie/sandbox-docker@workspace:adapters/sandbox-docker"],
 
     "@heynixie/sandbox-imp": ["@heynixie/sandbox-imp@workspace:adapters/sandbox-imp"],
+
+    "@heynixie/sandboxes": ["@heynixie/sandboxes@workspace:modules/sandboxes"],
 
     "@heynixie/scheduling": ["@heynixie/scheduling@workspace:modules/scheduling"],
 

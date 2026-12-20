@@ -1,0 +1,246 @@
+import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
+import type { OpenOptions, OpenSandbox, PersistentKind } from '../types.ts';
+import { createSandbox } from './create-sandbox.ts';
+import { removeSandbox } from './remove-sandbox.ts';
+import { sleepSandbox } from './sleep-sandbox.ts';
+import type { SandboxLife } from './types.ts';
+
+export interface PersistentLife {
+  readonly open: (key: string, options?: OpenOptions) => Promise<OpenSandbox>;
+
+  // When each key this process opened was last closed, for the clean-up of what nobody uses.
+  readonly readClosedAtMs: (key: string) => number | null;
+
+  // Does the work in the key's turn, unless somebody has its sandbox open.
+  readonly whileClosed: (key: string, work: () => Promise<void>) => Promise<void>;
+}
+
+// A sandbox that someone has open, and how many do.
+interface Opened {
+  readonly id: string;
+  readonly guest: Guest;
+  readonly isNew: boolean;
+  count: number;
+}
+
+interface KeyHold {
+  opened: Opened | null;
+  closedAtMs: number | null;
+
+  // Opens, replacements and sleeps of one key take turns.
+  turn: Promise<unknown>;
+}
+
+// One sandbox for each key, asleep while nobody has it open, and replaced when its image or a limit
+// changed.
+export function makePersistentSandboxes(
+  life: SandboxLife,
+  kind: PersistentKind,
+  name: string,
+  spec: RuntimeSpec,
+): PersistentLife {
+  const keys = new Map<string, KeyHold>();
+
+  const getKey = (key: string): KeyHold => {
+    const held = keys.get(key) ?? { opened: null, closedAtMs: null, turn: Promise.resolve() };
+
+    keys.set(key, held);
+
+    return held;
+  };
+
+  return {
+    readClosedAtMs: (key) => keys.get(key)?.closedAtMs ?? null,
+    whileClosed: (key, work) => {
+      const hold = getKey(key);
+
+      return inTurn(hold, () => (hold.opened === null ? work() : Promise.resolve()));
+    },
+    open: async (key, options = {}) => {
+      const hold = getKey(key);
+
+      const opened = await inTurn(hold, async () => {
+        options.signal?.throwIfAborted();
+
+        // One given up while somebody had it open never serves another.
+        const rows = await life.notes.readKeyRows(name, key);
+
+        const current = rows.find((row) => row.state === 'ready') ?? null;
+
+        if (hold.opened !== null && hold.opened.id === current?.id) {
+          hold.opened.count += 1;
+
+          return hold.opened;
+        }
+
+        const reply = kind.answer;
+
+        const answer: AnswerGuest | null =
+          reply === undefined ? null : (request) => reply(key, request);
+
+        const fresh = { kind: name, key, spec, matters: kind.carryOver !== undefined };
+
+        const ready = await readySandbox(life, {
+          kind,
+          current,
+          answer,
+          fresh,
+          ...(options.signal === undefined ? {} : { signal: options.signal }),
+        });
+
+        life.live.add(ready.id);
+
+        hold.opened = { ...ready, count: 1 };
+
+        return hold.opened;
+      });
+
+      const closing: { done: Promise<void> | null } = { done: null };
+
+      const leave = async (): Promise<void> => {
+        await inTurn(hold, () => closeOne(life, hold, opened));
+
+        options.signal?.removeEventListener('abort', close);
+      };
+
+      const close = (): Promise<void> => {
+        closing.done ??= leave();
+
+        return closing.done;
+      };
+
+      options.signal?.addEventListener('abort', close, { once: true });
+
+      if (options.signal?.aborted === true) {
+        await close();
+
+        throw new Error('the wait for a sandbox was called off');
+      }
+
+      return { ...opened.guest, isNew: opened.isNew, close, [Symbol.asyncDispose]: close };
+    },
+  };
+}
+
+async function inTurn<T>(hold: KeyHold, work: () => Promise<T>): Promise<T> {
+  const before = hold.turn;
+  const ended = Promise.withResolvers<void>();
+
+  hold.turn = ended.promise;
+
+  await before;
+
+  try {
+    return await work();
+  } finally {
+    ended.resolve();
+  }
+}
+
+interface NotedSandbox {
+  readonly id: string;
+  readonly spec: RuntimeSpec;
+}
+
+interface ReadyRequest {
+  readonly kind: PersistentKind;
+  readonly current: NotedSandbox | null;
+  readonly answer: AnswerGuest | null;
+  readonly fresh: Parameters<typeof createSandbox>[1];
+  readonly signal?: AbortSignal;
+}
+
+async function readySandbox(
+  life: SandboxLife,
+  request: ReadyRequest,
+): Promise<Omit<Opened, 'count'>> {
+  const current = request.current;
+  const old = current === null ? null : await wakeSandbox(life, current, request.answer);
+
+  if (current !== null && old !== null && isSameSpec(current.spec, request.fresh.spec)) {
+    return { id: current.id, guest: old, isNew: false };
+  }
+
+  const created = await createSandbox(life, request.fresh, request.answer, request.signal);
+
+  const carryOver = request.kind.carryOver;
+  const hasCarried = old !== null && carryOver !== undefined;
+
+  try {
+    if (hasCarried) {
+      await carryOver(old, created.guest);
+    }
+
+    // Until this commits the old one stands, and after it the new one does.
+    const isReady = await life.notes.ready(created.id, current?.id ?? null);
+
+    if (!isReady) {
+      throw new Error('the sandbox was given up while it was being made');
+    }
+  } catch (error) {
+    await removeSandbox(life, created.id);
+
+    if (current !== null && old !== null) {
+      await Promise.allSettled([sleepSandbox(life, current.id)]);
+    }
+
+    throw error;
+  }
+
+  if (current !== null) {
+    await removeSandbox(life, current.id);
+  }
+
+  return { ...created, isNew: !hasCarried };
+}
+
+async function wakeSandbox(
+  life: SandboxLife,
+  current: NotedSandbox,
+  answer: AnswerGuest | null,
+): Promise<Guest | null> {
+  const guest = await life.runtime.open(current.id, current.spec, answer);
+
+  if (guest !== null) {
+    await life.notes.woken(current.id);
+  }
+
+  return guest;
+}
+
+// A stored spec comes back from JSON, so its keys may come in another order.
+function isSameSpec(stored: RuntimeSpec, wanted: RuntimeSpec): boolean {
+  const limits = ['vcpus', 'memoryMiB', 'diskMiB'] as const;
+
+  return (
+    stored.image === wanted.image &&
+    limits.every((limit) => stored.limits[limit] === wanted.limits[limit]) &&
+    toNetworkText(stored.network) === toNetworkText(wanted.network)
+  );
+}
+
+function toNetworkText(network: RuntimeSpec['network']): string {
+  return typeof network === 'string' ? network : JSON.stringify(network.hosts);
+}
+
+async function closeOne(life: SandboxLife, hold: KeyHold, opened: Opened): Promise<void> {
+  opened.count -= 1;
+
+  if (opened.count > 0) {
+    return;
+  }
+
+  if (hold.opened === opened) {
+    hold.opened = null;
+    hold.closedAtMs = life.clock.now();
+  }
+
+  try {
+    await sleepSandbox(life, opened.id);
+  } catch (error) {
+    // It stays awake, which costs only memory.
+    life.onFailure({ sandboxID: opened.id, doing: 'sleep', error });
+  } finally {
+    life.live.delete(opened.id);
+  }
+}

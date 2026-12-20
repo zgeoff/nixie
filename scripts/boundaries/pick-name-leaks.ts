@@ -22,6 +22,7 @@ const serviceNames = ['timers', 'search', 'files', 'secrets', 'threads', 'agent'
 // The core package that each service lives in, whose code holds its own name.
 const owned = {
   agent: ['modules/agent/src'],
+  sandboxes: ['modules/sandboxes/src'],
   search: ['modules/search/src'],
   secrets: ['modules/secrets/src'],
 };
@@ -46,6 +47,11 @@ const exceptions = [
     where: 'modules/kernel/src/types.ts',
     names: ['time'],
     reason: 'a time is one kind of answer a question can ask for',
+  },
+  {
+    where: 'modules/sandboxes/src',
+    names: ['memory'],
+    reason: "a sandbox's memory is one of its limits, as memoryMiB",
   },
   {
     where: 'modules/kernel/src',
