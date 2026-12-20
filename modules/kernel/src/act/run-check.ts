@@ -27,8 +27,8 @@ interface CheckRequest {
   readonly value: unknown;
 }
 
-// Asks the operation whether the action can work at all, from its input and the store as it stands.
-// Null lets the action go on to the policy.
+// Asks each service, then the operation, whether the action can work at all, from its input and the
+// store as it stands. Null lets the action go on to the policy.
 export async function runCheck(
   deps: ActDeps,
   tx: ReadTransaction,
@@ -36,8 +36,9 @@ export async function runCheck(
 ): Promise<Checked | null> {
   const installed = request.installed;
   const check = installed.operation.check;
+  const inputChecks = deps.context.inputChecks;
 
-  if (check === undefined) {
+  if (check === undefined && inputChecks.length === 0) {
     return null;
   }
 
@@ -58,7 +59,19 @@ export async function runCheck(
   );
 
   try {
-    const found = await check(request.value, { ...ftx, action: request.origin });
+    for (const checkInput of inputChecks) {
+      const issues = await checkInput({
+        schema: installed.operation.input,
+        value: request.value,
+        tx: { wired: ftx.wired, action: request.origin },
+      });
+
+      if (issues.length > 0) {
+        return toInvalid(issues);
+      }
+    }
+
+    const found = await check?.(request.value, { ...ftx, action: request.origin });
 
     if (found === undefined) {
       return null;

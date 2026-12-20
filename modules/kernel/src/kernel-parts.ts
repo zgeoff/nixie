@@ -62,6 +62,7 @@ import type {
   RefusedSendChoice,
   Ruling,
   SendID,
+  Service,
   UnknownSendChoice,
   WiredRead,
   WiredTx,
@@ -229,6 +230,9 @@ export interface KernelContext {
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
   readonly operations: InstalledOperations;
+
+  // What the services ask of every input, before the operation's own check.
+  readonly inputChecks: readonly NonNullable<Service['checkInput']>[];
   readonly outbox: Deferred<Outbox>;
 
   // The name and type of a file a card shows, or null when the distribution reads none.

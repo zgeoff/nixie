@@ -9,6 +9,7 @@ export { RULING_MEANING } from './constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
+export { useKey } from './feature-kit/use-key.ts';
 export { done } from './authoring/done.ts';
 export { field, type SubjectID } from './authoring/field.ts';
 export { invalid } from './authoring/invalid.ts';
@@ -32,11 +33,13 @@ export type {
   DescriptionField,
   Feature,
   FeatureKit,
+  GrantCapability,
   Host,
   HostPlan,
   IDSource,
   Impact,
   InputOf,
+  InstalledUse,
   InvalidInput,
   Issue,
   LateNotice,
@@ -61,10 +64,15 @@ export type {
   ResultOf,
   RetryRule,
   Ruling,
+  RunningService,
   Scope,
   SendID,
+  Service,
+  ServiceAccess,
+  ServiceContext,
   ShortIDs,
   UntypedCapability,
+  UseProjection,
   WiredPort,
   WiredRead,
   WiredReadPort,

@@ -1,0 +1,583 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { openLocalKeyRing } from '@heynixie/events';
+import { createTestStore } from '@heynixie/storage/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import { z } from 'zod';
+import { allowAll } from '../authoring/allow-all.ts';
+import { done } from '../authoring/done.ts';
+import { defineFeature } from '../feature-kit/define-feature.ts';
+import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
+import { startHost } from '../host/start-host.ts';
+import type {
+  ActionResult,
+  AnyFeature,
+  HostPlan,
+  Impact,
+  InvalidInput,
+  Scope,
+  Service,
+  ServiceContext,
+  WriteTx,
+} from '../types.ts';
+import { buildMarket } from './build-market.ts';
+import { buildTestService } from './build-test-service.ts';
+import type { TestUse } from './build-test-service.ts';
+import { createTestIDs } from './create-test-ids.ts';
+import { manualClock } from './manual-clock.ts';
+import { startTestHost } from './start-test-host.ts';
+import { waitForQuiet } from './wait-for-quiet.ts';
+
+interface GardenScope extends Scope {
+  readonly name: 'garden';
+  readonly tables: object;
+  readonly subjects: 'garden.bed';
+}
+
+interface PostScope extends Scope {
+  readonly name: 'post';
+  readonly tables: object;
+  readonly subjects: 'post.letter';
+}
+
+function setupTest() {
+  const counts = { checks: 0, rounds: 0 };
+
+  const inside: Impact = {
+    changesData: true,
+    undoable: true,
+    destinations: [],
+    widensAccess: false,
+  };
+
+  // A garden that hands the notes service each of its transactions in its own way.
+  const buildGarden = (
+    notes: TestUse<GardenScope>,
+    reach: (tx: WriteTx<GardenScope>) => Promise<string>,
+  ): AnyFeature => {
+    const kit = defineFeature<object>()({
+      name: 'garden',
+      subjects: { bed: { shortIDPrefix: 'bed' } },
+      migrations: [],
+      uses: { notes },
+    });
+
+    const bedName = z.object({ name: z.string() });
+
+    return kit.feature({
+      operations: {
+        'garden.reach': kit.operation({
+          description: 'Lets the notes service work in this action.',
+          input: z.object({}),
+          output: z.string(),
+          impact: () => inside,
+          describe: () => ({ sentence: 'Reach', fields: [] }),
+          apply: async (tx) => {
+            const reached = await kit.uses.notes.write(tx.wired, reach);
+
+            return done(reached);
+          },
+        }),
+        'garden.share': kit.operation({
+          description: 'Lets someone else into the garden.',
+          input: z.object({}),
+          output: z.boolean().nullable(),
+          impact: () => ({ ...inside, widensAccess: true }),
+          describe: () => ({ sentence: 'Share the garden', fields: [] }),
+          apply: (tx) => Promise.resolve(done(kit.uses.notes.readWidensAccess(tx))),
+        }),
+        'garden.plant': kit.operation({
+          description: 'Plants a bed.',
+          input: bedName,
+          output: z.null(),
+          impact: () => inside,
+          describe: () => ({ sentence: 'Plant a bed', fields: [] }),
+          check: () => {
+            counts.checks += 1;
+
+            return Promise.resolve(undefined);
+          },
+          apply: () => Promise.resolve(done(null)),
+        }),
+      },
+      workers: [
+        kit.worker({
+          name: 'weeder',
+          everyMs: 60_000,
+          work: () => {
+            counts.rounds += 1;
+
+            return Promise.resolve();
+          },
+        }),
+      ],
+    });
+  };
+
+  // A service whose owner rings, as whoever acts.
+  const buildChime = (start: Service['start']) => {
+    const kit = defineFeature<object>()({ name: 'chime', subjects: {}, migrations: [] });
+
+    const owner = kit.feature({
+      operations: {
+        'chime.ring': kit.operation({
+          description: 'Rings the chime.',
+          input: z.object({}),
+          output: z.string(),
+          impact: () => inside,
+          describe: () => ({ sentence: 'Ring', fields: [] }),
+          apply: (tx) => Promise.resolve(done(tx.action.actor.id)),
+        }),
+      },
+    });
+
+    return buildTestService({ key: 'chime', owner, start });
+  };
+
+  const clock = manualClock(0);
+  const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1));
+
+  // Starts on a store of its own and counts each time start migrates it.
+  const startCounting = async (features: readonly AnyFeature[], services: readonly Service[]) => {
+    const store = await createTestStore(listOwnerSchemas(features));
+
+    const migrations = { count: 0 };
+
+    const plan: HostPlan<readonly AnyFeature[]> = {
+      store: {
+        ...store,
+        runMigrations: (owners, nowMs) => {
+          migrations.count += 1;
+
+          return store.runMigrations(owners, nowMs);
+        },
+      },
+      keyRing,
+      clock,
+      ids: createTestIDs(),
+      features,
+      services,
+      policy: allowAll,
+      policyTimeoutMs: 5000,
+      actors: [{ role: 'owner', label: 'Owner' }],
+      outbox: { get: () => () => Promise.resolve({ kind: 'delivered' }) },
+      coreSubjects: [],
+      bind: () => {},
+    };
+
+    const result = await startHost(plan, {
+      mode: 'install',
+      importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+    });
+
+    return { result, migrations: migrations.count };
+  };
+
+  return { counts, buildGarden, buildChime, startCounting };
+}
+
+test('it hands a service what its access picks of a feature transaction', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    access: { write: (tx) => ({ derived: tx.derived }) },
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), (tx) =>
+    Promise.resolve(typeof tx.derived.read),
+  );
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.reach', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: 'function',
+  });
+});
+
+test('it throws when a service reaches past its access in a feature transaction', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    access: { write: (tx) => ({ derived: tx.derived }) },
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), async (tx) => {
+    await tx.append({ kind: 'garden.noted', subject: tx.newSubject('garden.bed') });
+
+    return 'noted';
+  });
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.reach', {});
+
+  expect(result).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringMatching(/the notes service may not use append/u),
+  });
+});
+
+test('it refuses wired to a service whose picker hands it out', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    access: { write: () => ({ wired: 'any port' }) },
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), (tx) =>
+    Promise.resolve(String(tx.wired)),
+  );
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.reach', {});
+
+  expect(result).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringMatching(/the notes service may not use wired/u),
+  });
+});
+
+test("it runs a service that another service's owner uses in that owner's transaction", async () => {
+  const stamps = buildTestService({
+    key: 'stamps',
+    access: { write: (tx) => ({ append: tx.append, newSubject: tx.newSubject }) },
+  });
+
+  const kit = defineFeature<object>()({
+    name: 'post',
+    subjects: { letter: { shortIDPrefix: 'let' } },
+    migrations: [],
+    uses: { stamps: stamps.buildUse<PostScope>() },
+  });
+
+  const owner = kit.feature({
+    operations: {
+      'post.send': kit.operation({
+        description: 'Sends a letter.',
+        input: z.object({}),
+        output: z.string(),
+        impact: () => ({
+          changesData: true,
+          undoable: true,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Send a letter', fields: [] }),
+        apply: async (tx) => {
+          const stamped = await kit.uses.stamps.write(tx.wired, (stampTx) =>
+            stampTx.append({ kind: 'post.stamped', subject: stampTx.newSubject('post.letter') }),
+          );
+
+          return done(stamped.kind);
+        },
+      }),
+    },
+    inMemory: [{ name: 'post.stamps', kinds: ['post.stamped'], apply: () => {}, forget: () => {} }],
+  });
+
+  const post = buildTestService({ key: 'post', owner });
+
+  const testHost = await startTestHost({ features: [], services: [stamps.service, post.service] });
+  const result = await testHost.capability().act('post.send', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [{ type: 'post.letter', id: expect.any(String) }],
+    value: 'post.stamped',
+  });
+});
+
+test('it binds the use that a listed use runs on to the same feature', async () => {
+  const ctx = setupTest();
+  const stamps = buildTestService({ key: 'stamps' });
+  const notes = buildTestService({ key: 'notes' });
+  const under = stamps.buildUse<GardenScope>();
+  const garden = ctx.buildGarden(notes.buildUse(under), () => Promise.resolve('reached'));
+
+  await startTestHost({ features: [garden], services: [notes.service, stamps.service] });
+
+  expect(under.readFeature()).toBe('garden');
+});
+
+test('it asks each service about an input before the operation checks it', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    checkInput: (input) => {
+      const isWeeds = z.object({ name: z.literal('weeds') }).safeParse(input.value).success;
+
+      const issues: InvalidInput[] = isWeeds
+        ? [{ kind: 'invalid', path: ['name'], message: 'nobody plants weeds' }]
+        : [];
+
+      return Promise.resolve(issues);
+    },
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.plant', { name: 'weeds' });
+
+  expect({ result, checks: ctx.counts.checks }).toStrictEqual({
+    result: { kind: 'invalid', issues: [{ path: ['name'], message: 'nobody plants weeds' }] },
+    checks: 0,
+  });
+});
+
+test("it hands a service the action's word on access with the transaction", async () => {
+  const ctx = setupTest();
+  const notes = buildTestService({ key: 'notes' });
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.share', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: true,
+  });
+});
+
+test('it starts no worker and hands over no host until every service is ready', async () => {
+  const ctx = setupTest();
+  const ready = Promise.withResolvers<undefined>();
+  const notes = buildTestService({ key: 'notes', start: () => ({ ready: ready.promise }) });
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+  const state = { isStarted: false };
+
+  const starting = (async () => {
+    await startTestHost({ features: [garden], services: [notes.service], workers: 'running' });
+
+    state.isStarted = true;
+  })();
+
+  onTestFinished(async () => {
+    ready.resolve(undefined);
+
+    await starting;
+  });
+
+  await waitForQuiet();
+
+  expect({ isStarted: state.isStarted, rounds: ctx.counts.rounds }).toStrictEqual({
+    isStarted: false,
+    rounds: 0,
+  });
+});
+
+test('it keeps no failure uncut of a secret that a service loads before it is ready', async () => {
+  const known: string[] = [];
+  const ready = Promise.withResolvers<undefined>();
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: () => ({
+      ready: (async () => {
+        await ready.promise;
+
+        known.push('turnip-7');
+      })(),
+    }),
+  });
+
+  const kit = defineFeature<object>()({ name: 'hose', subjects: {}, migrations: [] });
+
+  const sprayer = kit.worker({
+    name: 'sprayer',
+    everyMs: 60_000,
+    work: () => Promise.reject(new Error('the hose leaks turnip-7')),
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {}, workers: [sprayer] })],
+    services: [notes.service],
+    workers: 'running',
+    scrubText: (text) => known.reduce((cut, secret) => cut.replaceAll(secret, '[cut]'), text),
+  });
+
+  await waitForQuiet();
+
+  ready.resolve(undefined);
+
+  const testHost = await starting;
+
+  await waitFor(async () => {
+    const failures = await testHost.readKindPayloads('kernel.worker-failed');
+
+    expect(failures).toHaveLength(1);
+  });
+
+  const failures = await testHost.readKindPayloads('kernel.worker-failed');
+
+  expect(failures).toStrictEqual([
+    { kind: 'present', payload: { reason: 'the hose leaks [cut]' } },
+  ]);
+});
+
+test('it refuses a feature that uses a service the plan leaves out, before anything migrates', async () => {
+  const ctx = setupTest();
+  const notes = buildTestService({ key: 'notes' });
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const started = await ctx.startCounting([garden], []);
+
+  expect(started).toStrictEqual({
+    result: {
+      kind: 'refused',
+      reason: 'installation',
+      detail:
+        "garden uses the service notes, which the plan does not turn on; add it to the plan's services",
+    },
+    migrations: 0,
+  });
+});
+
+test("it refuses the start a service's check refuses, before anything migrates", async () => {
+  const ctx = setupTest();
+  const notes = buildTestService({ key: 'notes', check: () => 'it keeps no notes for a garden' });
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const started = await ctx.startCounting([garden], [notes.service]);
+
+  expect(started).toStrictEqual({
+    result: {
+      kind: 'refused',
+      reason: 'installation',
+      detail: 'the service notes refuses: it keeps no notes for a garden',
+    },
+    migrations: 0,
+  });
+});
+
+test("it runs a service's worker as the service's owner", async () => {
+  const ctx = setupTest();
+  const rang: ActionResult[] = [];
+
+  const chime = ctx.buildChime(() => ({
+    workers: [
+      {
+        name: 'ringer',
+        everyMs: 60_000,
+        work: async (round) => {
+          const rung = await round.act('chime.ring', {});
+
+          rang.push(rung);
+        },
+      },
+    ],
+  }));
+
+  const testHost = await startTestHost({ features: [], services: [chime.service] });
+
+  await testHost.runWorker('chime.ringer');
+
+  expect(rang).toStrictEqual([
+    { kind: 'done', actionID: expect.any(String), sources: [], value: 'system/chime' },
+  ]);
+});
+
+test('it refuses a service a capability in its start', async () => {
+  const ctx = setupTest();
+  const refused: string[] = [];
+
+  const chime = ctx.buildChime((_uses, context) => {
+    try {
+      context.capability('owner', ['chime.ring'], []);
+    } catch (error) {
+      refused.push(String(error));
+    }
+
+    return {};
+  });
+
+  await startTestHost({ features: [], services: [chime.service] });
+
+  expect(refused).toStrictEqual([expect.stringMatching(/chime service made a capability/u)]);
+});
+
+test("it grants a service a capability from its worker's round", async () => {
+  const ctx = setupTest();
+  const rang: ActionResult[] = [];
+
+  const chime = ctx.buildChime((_uses, context) => ({
+    workers: [
+      {
+        name: 'ringer',
+        everyMs: 60_000,
+        work: async () => {
+          const capability = context.capability('owner', ['chime.ring'], []);
+
+          const rung = await capability.actUnchecked('chime.ring', {});
+
+          rang.push(rung);
+        },
+      },
+    ],
+  }));
+
+  const testHost = await startTestHost({ features: [], services: [chime.service] });
+
+  await testHost.runWorker('chime.ringer');
+
+  expect(rang).toStrictEqual([
+    { kind: 'done', actionID: expect.any(String), sources: [], value: 'owner' },
+  ]);
+});
+
+test('it finds an installed operation for a service as a model has it', async () => {
+  const held: { context: ServiceContext | null } = { context: null };
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: (_uses, context) => {
+      held.context = context;
+
+      return {};
+    },
+  });
+
+  await startTestHost({ features: [buildMarket()], services: [notes.service] });
+
+  expect(held.context?.findOperation('market.open')).toStrictEqual({
+    operation: 'market.open',
+    toolName: 'market_open',
+    description: 'Opens a stall.',
+    input: expect.any(Object),
+    output: expect.any(Object),
+    refusal: null,
+    effects: expect.any(Array),
+    keepsResult: true,
+  });
+});
+
+test('it finds nothing for a service once an operation has gone', async () => {
+  const held: { context: ServiceContext | null } = { context: null };
+
+  const notes = buildTestService({
+    key: 'notes',
+    start: (_uses, context) => {
+      held.context = context;
+
+      return {};
+    },
+  });
+
+  const testHost = await startTestHost({ features: [buildMarket()], services: [notes.service] });
+
+  const you = testHost.capability();
+
+  await you.act('market.open', { name: 'kiosk', words: ['greet'] });
+  await you.act('market.close', { name: 'kiosk', words: ['greet'] });
+
+  expect(held.context?.findOperation('kiosk.greet')).toBeNull();
+});

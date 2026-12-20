@@ -1,5 +1,6 @@
 import { buildOwnedProjections, openEventLog } from '@heynixie/events';
 import type { CopyMark } from '@heynixie/storage';
+import invariant from 'tiny-invariant';
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { readIsAllHeld } from '../holds/read-holds.ts';
@@ -14,14 +15,25 @@ import type {
   AnyFeature,
   HostPlan,
   ImportedActor,
+  InstalledUse,
   OperationsOf,
+  Service,
+  ServiceContext,
   StartMode,
   StartResult,
 } from '../types.ts';
-import { bindKits } from './bind-kits.ts';
+import { addUseProjections } from './add-use-projections.ts';
+import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
+import type { KitBindingDeps } from './bind-kits.ts';
+import { buildFeatureReadTx } from './build-feature-read-tx.ts';
+import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
+import { buildShortIDs } from './build-short-ids.ts';
 import { pickCoreSubjectsIssue } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
+import { collectServices } from './collect-services.ts';
+import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
+import type { CreatedHost, NamedService } from './create-host.ts';
 import { createWiredRegistry } from './create-wired-registry.ts';
 import { buildFeatureOwners, listOwnerSchemas } from './list-owner-schemas.ts';
 import { openKernel } from './open-kernel.ts';
@@ -50,23 +62,30 @@ const DEFAULT_STOP_TIMEOUT_MS = 5000;
 
 type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 
-// Checks every feature, migrates, checks the installation and its actors, opens the event log under
-// its key, rebuilds what is stale, then binds each feature's ports and starts its workers. A
-// refusal closes the store and changes nothing past the step that refused.
-export async function startHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+// Checks every feature and service, migrates, opens the event log, rebuilds what is stale, binds
+// each port and use, then starts each service and the workers. A refusal closes the store and
+// changes nothing past the step that refused.
+export async function startHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: StartOptions = {},
-): Promise<StartResult<OperationsOf<Features>>> {
+): Promise<StartResult<OperationsOf<Features, Services>>> {
   const started = await startKernelHost(plan, { ...options, workers: 'running' });
 
   return started.result;
 }
 
-export interface KernelHostStart<Features extends readonly AnyFeature[]> {
-  readonly result: StartResult<OperationsOf<Features>>;
+export interface KernelHostStart<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[] = readonly [],
+> {
+  readonly result: StartResult<OperationsOf<Features, Services>>;
 
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
+  readonly services: readonly NamedService[];
 }
 
 export interface KernelStartOptions extends StartOptions {
@@ -74,13 +93,32 @@ export interface KernelStartOptions extends StartOptions {
   readonly workers: 'running' | 'manual';
 }
 
-export async function startKernelHost<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+export async function startKernelHost<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[] = readonly [],
+>(
+  plan: HostPlan<Features, Services>,
   options: KernelStartOptions,
-): Promise<KernelHostStart<Features>> {
+): Promise<KernelHostStart<Features, Services>> {
   const mode = options.mode ?? 'start';
+  const services = plan.services ?? [];
+  const collected = collectServices(services, plan.features);
 
-  const refusal = await openStoreClosingOnThrow(plan, {
+  if (collected.kind === 'refused') {
+    await plan.store.close();
+
+    return {
+      result: { kind: 'refused', reason: 'installation', detail: collected.issue },
+      opened: null,
+      services: [],
+    };
+  }
+
+  // Each service's owner joins the features, so it migrates, projects, binds and runs its workers as
+  // a feature does. The plan's own features keep their order after the owners.
+  const installed = { ...plan, features: addUseProjections(services, collected) };
+
+  const refusal = await openStoreClosingOnThrow(installed, {
     step: mode,
     declared: plan.actors,
     imported: options.importedActors ?? [],
@@ -91,13 +129,13 @@ export async function startKernelHost<const Features extends readonly AnyFeature
   if (refusal.kind === 'refused') {
     await plan.store.close();
 
-    return { result: refusal, opened: null };
+    return { result: refusal, opened: null, services: [] };
   }
 
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
 
   try {
-    return await runStart(plan, options, refusal, cleanup);
+    return await runStart(installed, options, refusal, { cleanup, services, uses: collected.uses });
   } catch (error) {
     await cleanup.stop().catch(() => {});
 
@@ -124,14 +162,31 @@ interface StartCleanup {
   stop: () => Promise<unknown>;
 }
 
-// Opens the kernel, binds each kit and the plan, runs the start sweeps, then starts the workers, so
-// no feature hook runs before bind.
-async function runStart<const Features extends readonly AnyFeature[]>(
-  plan: HostPlan<Features>,
+// The plan with each service's owner among its features.
+type InstalledPlan<
+  Features extends readonly AnyFeature[],
+  Services extends readonly Service[],
+> = Omit<HostPlan<Features, Services>, 'features'> & { readonly features: readonly AnyFeature[] };
+
+interface StartServices {
+  readonly cleanup: StartCleanup;
+  readonly services: readonly Service[];
+  readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
+}
+
+// Opens the kernel, binds each kit and each use, starts each service, waits until every service is
+// ready, binds the plan, runs the start sweeps, then starts the workers, so no feature hook runs
+// before bind.
+async function runStart<
+  const Features extends readonly AnyFeature[],
+  const Services extends readonly Service[],
+>(
+  plan: InstalledPlan<Features, Services>,
   options: KernelStartOptions,
   refusal: OpenedStore,
-  cleanup: StartCleanup,
-): Promise<KernelHostStart<Features>> {
+  start: StartServices,
+): Promise<KernelHostStart<Features, Services>> {
+  const cleanup = start.cleanup;
   const conversion = options.mode === 'conversion';
 
   // A scrub a reader blocks stays pending, and the host retries it on the clock.
@@ -158,6 +213,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     outbox: plan.outbox,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
+    inputChecks: start.services.flatMap((service) => service.checkInput ?? []),
 
     // A conversion reaches nothing outside, so it takes no brought feature, which could send.
     bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),
@@ -172,12 +228,14 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     signal: controller.signal,
   });
 
-  const releases = bindKits(plan.features, {
+  const bindingDeps: KitBindingDeps = {
     env: opened.env,
     log: opened.context.log,
     ids: plan.ids,
     clock: plan.clock,
-  });
+  };
+
+  const releases = bindKits(plan.features, bindingDeps);
 
   cleanup.stop = async () => {
     for (const release of releases) {
@@ -187,10 +245,46 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     await plan.store.close();
   };
 
-  const created = createHost<OperationsOf<Features>>({
+  releases.push(...bindUses(plan.features, start.services, bindingDeps));
+
+  const host: { created: CreatedHost<OperationsOf<Features, Services>> | null } = { created: null };
+  const shortIDs = buildShortIDs(opened);
+
+  // A service reads and writes as its owner.
+  const buildContext = (owner: string): ServiceContext => ({
+    read: (work) =>
+      opened.context.store.withReadTransaction((tx) =>
+        work(buildFeatureReadTx(tx, buildPortScope(owner, bindingDeps))),
+      ),
+    write: (work) =>
+      opened.context.store.withWriteTransaction((tx) =>
+        work(buildFeatureWriteTx(tx, buildPortScope(owner, bindingDeps))),
+      ),
+    clock: plan.clock,
+    shortIDs,
+    findOperation: (name) => {
+      const entry = opened.context.operations.get(name);
+
+      return entry === undefined ? null : buildListing(entry);
+    },
+    capability: (actorID, reach, cause, onlyUses) => {
+      invariant(host.created !== null, () => `the ${owner} service made a capability in its start`);
+
+      return host.created.capability(actorID, reach, cause, onlyUses);
+    },
+  });
+
+  // Each service starts once, after every use is bound and before any worker runs.
+  const running: NamedService[] = start.services.map((service) => ({
+    name: service.key,
+    running: service.start(start.uses.get(service.key) ?? [], buildContext(service.key)),
+  }));
+
+  const created = createHost<OperationsOf<Features, Services>>({
     plan,
     opened,
     releases,
+    services: running,
     controller,
     onWorkerFailure: options.onWorkerFailure ?? (() => {}),
     stopTimeoutMs: options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
@@ -201,7 +295,12 @@ async function runStart<const Features extends readonly AnyFeature[]>(
     gate,
   });
 
+  host.created = created;
   cleanup.stop = created.host.stop;
+
+  // Before the plan has the host and before any sweep settles a result, so nothing acts or is kept
+  // before a service can do its part, such as cut the secrets it loads.
+  await Promise.all(running.map((service) => service.running.ready));
 
   plan.bind(created.host);
 
@@ -224,7 +323,7 @@ async function runStart<const Features extends readonly AnyFeature[]>(
 
   created.begin();
 
-  return { result: { kind: 'started', host: created.host }, opened };
+  return { result: { kind: 'started', host: created.host }, opened, services: running };
 }
 
 type CollectedOperations = Extract<

@@ -254,6 +254,7 @@ function startKernel(
       taken: new Set(),
       owners: new Map(),
     }),
+    inputChecks: [],
     outbox: { get: () => outbox },
     readFileFacts: () => Promise.resolve(null),
     signal: new AbortController().signal,
