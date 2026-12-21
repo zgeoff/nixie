@@ -87,7 +87,7 @@ const NO_MODEL: NixieFeatureOptions = {
 // every migration a start applies.
 export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) {
   const options = given ?? NO_MODEL;
-  const searching = buildNixieSearch(options.encoder);
+  const searching = buildNixieSearch(options.encoder, options.ownerName);
   const parts = buildNixieFeatureParts(actors, options);
   const added = options.addedRows === undefined ? {} : { addedRows: options.addedRows };
 

@@ -49,7 +49,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
     },
     roles: { owner: 'Owner' },
     features: [notebook.feature],
-    services: [buildNixieSearch(plan.encoder)],
+    services: [buildNixieSearch(plan.encoder, null)],
     stopTimeoutMs,
   });
 

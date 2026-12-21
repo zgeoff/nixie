@@ -6,7 +6,7 @@ import { buildSearchNotebook } from './build-search-notebook.ts';
 function setupTest() {
   const notebook = buildSearchNotebook('notes');
 
-  return startTestHost({ features: [notebook.feature], services: [buildNixieSearch(null)] });
+  return startTestHost({ features: [notebook.feature], services: [buildNixieSearch(null, null)] });
 }
 
 test('it writes a note and returns its id', async () => {
