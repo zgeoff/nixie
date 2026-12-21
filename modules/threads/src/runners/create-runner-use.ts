@@ -32,7 +32,7 @@ export function createRunnerUse<S extends Scope>(
 
       // A run is the feature's own subject, so the stop goes through the feature's transaction, the
       // same one that took the run out of the thread's cause.
-      if (run !== null && isOwnSubject<S>(run, binding.feature)) {
+      if (run !== null && isOwnSubject(run, binding)) {
         await binding.runPort(wired, (tx) => tx.stopCause(run));
       }
     },
@@ -47,7 +47,7 @@ export function createRunnerUse<S extends Scope>(
 
 function isOwnSubject<S extends Scope>(
   subject: SubjectRef,
-  feature: string,
+  binding: UseBinding<S>,
 ): subject is SubjectRef & { readonly type: S['subjects'] } {
-  return subject.type.startsWith(`${feature}.`);
+  return subject.type.startsWith(`${binding.feature}.`);
 }
