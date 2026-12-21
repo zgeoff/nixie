@@ -54,23 +54,26 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
     sends: await readStagedSends(tx, log, data.sends, target.eventIDOf),
   }));
 
-  // Each v1 tool result that wrote files can become one run, so that many short IDs cover them all.
+  // The plan decides which runs the import keeps, so it draws a short ID for each kept run only.
   const written = await target.write(async (tx, log) => {
-    const newRunShortID = await mintImportShortIDs(tx, log, {
-      prefix: RUN_SHORT_ID_PREFIX,
-      count: new Set(data.files.map((file) => file.sequence)).size,
-      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
-    });
-
-    const planned = collectCodePlan({
+    const inputs = {
       source: data,
       staged: staged.files,
       sendRecords: staged.sends,
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
       newID: () => crypto.randomUUID(),
-      newRunShortID,
+    };
+
+    const drafted = collectCodePlan({ ...inputs, newRunShortID: () => RUN_SHORT_ID_PREFIX });
+
+    const newRunShortID = await mintImportShortIDs(tx, log, {
+      prefix: RUN_SHORT_ID_PREFIX,
+      count: drafted.plan.runs.length,
+      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
     });
+
+    const planned = collectCodePlan({ ...inputs, newRunShortID });
 
     const already = await countImported(tx, log, planned);
 

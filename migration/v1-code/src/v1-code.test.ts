@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { code } from '@heynixie/code';
 import type { FileMessage } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
@@ -219,6 +219,14 @@ async function setupTest(contents: V1Contents) {
 
   await store.withWriteTransaction((tx) => importEvents(tx, log, history));
 
+  // The import probes the log once for each short ID it draws, so the probes count the draws. The
+  // spy keeps the log itself, because the event import finds its internals by that object.
+  const probes = spyOn(log, 'probeShortIDTaken');
+
+  onTestFinished(() => {
+    probes.mockRestore();
+  });
+
   const target: StagedStore = {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
@@ -289,6 +297,7 @@ async function setupTest(contents: V1Contents) {
     runImport: () => importer.run(v1.source, target),
     verify: () => importer.verify(v1.source, target),
     eventIDOf,
+    readProbedShortIDs: () => probes.mock.calls.map(([, shortID]) => shortID),
     writeCodeImport: (plan: CodeImportPlan) =>
       store.withWriteTransaction(async (tx) => {
         const events = buildCodeImportEvents(plan, () => crypto.randomUUID());
@@ -719,6 +728,34 @@ test('it leaves out a file on a thread that is neither the conversation nor a v1
       },
     ],
   });
+});
+
+test('it draws a run short ID only for a run whose files it keeps', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 12,
+        thread: 'conversation',
+        files: [
+          { fileID: 'r5t7y9u1io', path: 'out/kale.txt', text: 'kale', mediaType: 'text/plain' },
+        ],
+        fate: 'forgotten',
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  expect(ctx.readProbedShortIDs()).toStrictEqual([expect.any(String)]);
 });
 
 test('it names a file by its v1 ID, and counts it, when the tool result named no path', async () => {
