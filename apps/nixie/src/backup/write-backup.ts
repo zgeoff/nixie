@@ -1,5 +1,5 @@
-import { existsSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
@@ -37,6 +37,16 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
+  const realFolder = join(realpathSync(dirname(request.folder)), basename(request.folder));
+
+  if (isReservedFolder(realFolder, readStoreNames(request.dataPath))) {
+    return {
+      kind: 'refused',
+      reason: 'folder-reserved',
+      detail: `${request.folder} is a name nixie keeps for itself; name another folder`,
+    };
+  }
+
   const copyID = request.ids.uuid();
   const takenAtMs = request.clock.now();
 
@@ -59,6 +69,17 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   });
 
   return { kind: 'written', copyID, copyMs };
+}
+
+// A restore refuses a folder that ends in .partial, and nixie removes or reuses what sits beside the
+// store under the store's own name, such as an upgrade copy or what a restore leaves.
+function isReservedFolder(folder: string, storeNames: readonly string[]): boolean {
+  return folder.endsWith('.partial') || storeNames.some((store) => folder.startsWith(`${store}.`));
+}
+
+// The store's path as named and with every symlink resolved, each through its real folder.
+function readStoreNames(dataPath: string): readonly string[] {
+  return [join(realpathSync(dirname(dataPath)), basename(dataPath)), realpathSync(dataPath)];
 }
 
 interface BackupRecord {

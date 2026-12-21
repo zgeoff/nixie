@@ -549,6 +549,33 @@ test('it refuses a backup into a folder that exists, and leaves the folder as it
   });
 });
 
+test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
+  'it refuses a backup into %s, a name nixie keeps for itself, and writes nothing',
+  async (name) => {
+    const ctx = setupTest();
+
+    await ctx.writeInstalledStore();
+
+    const code = await ctx.run(['backup', '--to', join(ctx.folder, name)]);
+
+    expect({
+      code,
+      lines: ctx.lines,
+      isMade: existsSync(join(ctx.folder, name)),
+      isRecorded: existsSync(`${ctx.dataPath}.last-backup`),
+    }).toStrictEqual({
+      code: 1,
+      lines: [
+        expect.stringMatching(
+          /^refused folder-reserved: .* is a name nixie keeps for itself; name another folder$/u,
+        ),
+      ],
+      isMade: false,
+      isRecorded: false,
+    });
+  },
+);
+
 test('it refuses a backup into a folder whose parent does not exist', async () => {
   const ctx = setupTest();
 
