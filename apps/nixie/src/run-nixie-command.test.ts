@@ -995,6 +995,37 @@ test('it gives up on a socket that never answers, and says no nixie answers', as
   });
 });
 
+test('it backs up the store itself when the socket never answers, once a short wait ends', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const silent = Bun.listen({ unix: ctx.socketPath, socket: { data: () => void 0 } });
+
+  onTestFinished(() => {
+    silent.stop(true);
+  });
+
+  // the command's own wait is 3 s of real time, which no fake clock moves
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const waits = spyOn(AbortSignal, 'timeout').mockImplementation((waitMs) => timeout(waitMs / 30));
+
+  onTestFinished(() => {
+    waits.mockRestore();
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines, waits: waits.mock.calls }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(/^backed up .* into .*saved; the copy held writes for \d+ ms$/u),
+      expect.stringMatching(/^the backup holds no root key/u),
+    ],
+    waits: [[expect.toBeWithin(1, 10_000)]],
+  });
+});
+
 test("it starts the model from its settings, removes its own installation's leftover guests, and stops it with the host", async () => {
   const ctx = setupTest();
 

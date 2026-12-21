@@ -32,6 +32,7 @@ export function serveHostSocket(
 
       return { code: issued.value.code, expiresAtMs: issued.value.expiresAtMs };
     }),
+    ping: implementer.ping.handler(() => ({})),
     backup: implementer.backup.handler((call) => backup(call.input.folder)),
   });
 
