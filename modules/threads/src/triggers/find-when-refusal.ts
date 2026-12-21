@@ -1,10 +1,9 @@
-import { z } from 'zod';
 import type { When } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
 import type { Refused } from './types.ts';
 
 // Why a wait for when is refused, or null: a trigger the waiter may not wait for, which the reason
-// never names, or a match the trigger can't read, with the shape it takes.
+// never names, or a match the trigger can't read, with what is wrong in it.
 export function findWhenRefusal(
   when: When,
   allowed: readonly string[],
@@ -33,9 +32,11 @@ export function findWhenRefusal(
     [issue.path.map(String).join('.'), issue.message].filter((part) => part !== '').join(' '),
   );
 
+  // Worded from the parse alone: a JSON Schema of the match throws on schemas a trigger may offer,
+  // such as z.custom or two fields that share a schema ID.
   return {
     kind: 'refused',
     path: 'match',
-    reason: `${when.on} can't match that: ${issues.join('; ')}. It takes ${JSON.stringify(z.toJSONSchema(offer.trigger.match, { io: 'input', unrepresentable: 'any' }))}.`,
+    reason: `${when.on} can't match that: ${issues.join('; ')}.`,
   };
 }

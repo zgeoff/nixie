@@ -52,6 +52,8 @@ async function setupTest() {
           : z.object({
               pond: z.string().optional(),
               depth: z.custom<number>((value) => typeof value === 'number').optional(),
+              bank: z.string().meta({ id: 'shore' }).optional(),
+              beach: z.string().meta({ id: 'shore' }).optional(),
             }),
         whileRunning: 'count',
         message: frogs,
@@ -731,6 +733,26 @@ test('it refuses a wrong match for a trigger whose match no JSON Schema can show
       {
         path: ['when', 'match'],
         message: expect.stringContaining("pond.frogs can't match that: depth Invalid input"),
+      },
+    ],
+  });
+});
+
+test('it refuses a wrong match for a trigger whose match has two fields that share a schema ID', async () => {
+  const ctx = await setupTest();
+
+  const wrongMatch = await ctx.act('chores.create', {
+    brief: 'Count.',
+    when: { on: 'pond.frogs', match: { bank: 3 } },
+  });
+
+  expect(wrongMatch).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['when', 'match'],
+        message:
+          "pond.frogs can't match that: bank Invalid input: expected string, received number.",
       },
     ],
   });
