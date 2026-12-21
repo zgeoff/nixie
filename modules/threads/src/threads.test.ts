@@ -1,10 +1,12 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import type { Actor, Ruling, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { RecordQuery } from './record/types.ts';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
 import { buildScript } from './test-utils/build-script.ts';
@@ -385,6 +387,15 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       });
     },
     readClock: () => running.host.clock,
+    readRecord: (query: RecordQuery, threadID = 'home') =>
+      running.host.read(current.parts.desk.feature, (tx) =>
+        current.parts.desk.work.readRecord(tx.wired, threadID, query),
+      ),
+    forgetMessage: (messageID: string, threadID = 'home') =>
+      inDesk((tx) => current.parts.desk.work.forgetMessage(tx.wired, threadID, messageID)),
+
+    // The next start rebuilds every table from the log.
+    markTablesStale: () => seedStaleProjections(running.host.store),
     restart: async () => {
       current.parts = buildAll();
 
@@ -1025,6 +1036,113 @@ test('it leads from a message a step takes back to the action that sent it', asy
   expect({ from: message?.from, value: message?.value }).toStrictEqual({
     from: { kind: 'user', actorID: 'user', actionID: sentBy ?? '' },
     value: { text: 'water the peas', session: 'phone' },
+  });
+});
+
+test('#readRecord pages through the record both ways, with what the service told the thread left out', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.dig');
+
+  ctx.script.model = buildScript({
+    'heard: dig please': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.dig', input: { bed: 'north' } }],
+    },
+  });
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'dig please');
+  await ctx.runDesk();
+  await ctx.approve();
+  await ctx.runDue();
+  await ctx.tell('home', 'thanks');
+
+  const first = await ctx.readRecord({ limit: 2 });
+  const rest = await ctx.readRecord({ after: first[1]?.id ?? '', limit: 10 });
+  const before = await ctx.readRecord({ before: rest[0]?.id ?? '', limit: 1 });
+  const newest = await ctx.readRecord({ isNewest: true, limit: 1 });
+
+  const toWords = (page: typeof first) =>
+    page.map((message) => [message.sender, message.type, message.value]);
+
+  expect([first, rest, before, newest].map((page) => toWords(page))).toStrictEqual([
+    [
+      ['desk', 'threads.text', { text: 'dig please' }],
+      ['desk', 'threads.text', { text: 'ok' }],
+    ],
+    [['desk', 'threads.text', { text: 'thanks' }]],
+    [['desk', 'threads.text', { text: 'ok' }]],
+    [['desk', 'threads.text', { text: 'thanks' }]],
+  ]);
+});
+
+test('#forgetMessage keeps the place of a forgotten message, after a rebuild of the tables too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'the gate code');
+  await ctx.tell('home', 'hello');
+
+  const [secret] = await ctx.readRecord({ limit: 10 });
+
+  const secretID = secret?.id ?? '';
+
+  const forgotten = await ctx.forgetMessage(secretID);
+  const again = await ctx.forgetMessage(secretID);
+  const before = await ctx.readRecord({ limit: 10 });
+
+  await ctx.markTablesStale();
+  await ctx.restart();
+
+  const after = await ctx.readRecord({ limit: 10 });
+  const found = await ctx.readRecord({ isForgotten: true, limit: 10 });
+
+  expect({
+    results: [forgotten, again],
+    before: before.map((message) => [message.id, message.state, message.value]),
+    after: after.map((message) => [message.id, message.state, message.value]),
+    found: found.map((message) => message.id),
+  }).toStrictEqual({
+    results: [{ kind: 'forgotten', sender: 'desk', copies: [] }, { kind: 'already-forgotten' }],
+    before: [
+      [secretID, 'forgotten', null],
+      [expect.any(String), 'present', { text: 'hello' }],
+    ],
+    after: before.map((message) => [message.id, message.state, message.value]),
+    found: [secretID],
+  });
+});
+
+test('#forgetMessage answers not-found for a message of another thread', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('shed');
+  await ctx.tell('shed', 'the gate code');
+
+  const [message] = await ctx.readRecord({ limit: 1 }, 'shed');
+  const forgotten = await ctx.forgetMessage(message?.id ?? '', 'home');
+
+  expect(forgotten).toStrictEqual({ kind: 'not-found' });
+});
+
+test('#readRecord reads only what the user wrote, and refuses a thread another feature opened', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'from the desk');
+  await ctx.postAs('user', 'from the user', 'phone');
+  await ctx.openBench('bench-1');
+
+  const mine = await ctx.readRecord({ isFromUser: true, limit: 10 });
+
+  expect({
+    mine: mine.map((message) => message.value),
+    other: await Promise.allSettled([ctx.readRecord({ limit: 10 }, 'bench-1')]),
+  }).toStrictEqual({
+    mine: [{ text: 'from the user', session: 'phone' }],
+    other: [{ status: 'rejected', reason: new Error('desk has no thread bench-1') }],
   });
 });
 

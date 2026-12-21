@@ -39,6 +39,10 @@ export function createRunnerUse<S extends Scope>(
     interrupt: (wired, threadID) => attachment.getPorts().interrupt(wired, getFeature(), threadID),
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
     readAllowed: (wired, threadID) => attachment.getPorts().readAllowed(wired, threadID),
+    readRecord: (wired, threadID, query) =>
+      attachment.getPorts().readRecord(wired, { feature: getFeature(), threadID, query }),
+    forgetMessage: (wired, threadID, messageID) =>
+      attachment.getPorts().forgetMessage(wired, { feature: getFeature(), threadID, messageID }),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [runnerKey]: { options, getBinding: attachment.getBinding },

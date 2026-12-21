@@ -13,6 +13,8 @@ import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
+import { readRecordMessages } from '../record/read-record-messages.ts';
+import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import type { Runnable } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
@@ -233,6 +235,8 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
       return thread === null ? null : pickAllowed(thread, options.operationsFor, isTrigger);
     }),
+    readRecord: kit.readPort((tx, read) => readRecordMessages(tx, read, known.types)),
+    forgetMessage: kit.port(writeMessageForgotten),
     readWaiting: kit.readPort(async (tx, threadID) => {
       const waiting = await tx.db
         .selectFrom('threads_messages')

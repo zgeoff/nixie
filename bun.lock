@@ -715,6 +715,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@zgeoff/testing": "catalog:",

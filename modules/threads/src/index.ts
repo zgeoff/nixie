@@ -12,3 +12,4 @@ export type { ThreadsOptions, ThreadsService } from './service/create-threads-se
 export { StepOverError } from './steps/step-over-error.ts';
 export { threads } from './threads.ts';
 export type * from './types.ts';
+export type * from './record/types.ts';
