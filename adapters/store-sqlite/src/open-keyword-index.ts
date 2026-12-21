@@ -48,16 +48,35 @@ export function openKeywordIndex(): KeywordIndex {
     throw error;
   }
 
+  // FTS5 finds a row by an unindexed column only by reading every row, so each key's row number is
+  // kept here, and a set or a remove touches one row.
+  const rows = new Map<string, number>();
+
+  const insert = db.query('INSERT INTO keyword_index (rowid, key, words) VALUES (?, ?, ?)');
+  const drop = db.query('DELETE FROM keyword_index WHERE rowid = ?');
+  const last = { row: 0 };
+
+  const remove = (key: string) => {
+    const row = rows.get(key);
+
+    if (row !== undefined) {
+      drop.run(row);
+      rows.delete(key);
+    }
+  };
+
   return {
     set: (key, words) => {
       db.transaction(() => {
-        db.run('DELETE FROM keyword_index WHERE key = ?', [key]);
-        db.run('INSERT INTO keyword_index (key, words) VALUES (?, ?)', [key, words.join(' ')]);
+        remove(key);
+
+        last.row += 1;
+
+        insert.run(last.row, key, words.join(' '));
+        rows.set(key, last.row);
       })();
     },
-    remove: (key) => {
-      db.run('DELETE FROM keyword_index WHERE key = ?', [key]);
-    },
+    remove,
     readMatches: (words, query) => readKeywordMatches(db, words, query),
     close: () => {
       db.close();

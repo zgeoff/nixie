@@ -5,18 +5,25 @@ import type {
   SubjectRef,
 } from '@heynixie/events';
 
-// One searchable event kind. Each function picks the text of an event for its subject's index, or
-// returns null to leave that index out. The latest event of a declared kind that gives any text is
-// the subject's current source.
+// One searchable event kind. Each function picks the texts of an event for its subject's index. The
+// latest event of a declared kind that gives any text is the subject's current source.
 export interface SearchDeclaration {
   readonly kind: string;
-  readonly keywords?: (payload: JsonObject) => string | null;
-  readonly vectors?: (payload: JsonObject) => string | null;
+  readonly keywords?: (payload: JsonObject) => SearchText;
+  readonly vectors?: (payload: JsonObject) => SearchText;
 }
+
+// Null leaves the index out. A list holds several texts, such as the phrases that each bring a
+// memory to mind: each is matched alone, and the subject scores by its best.
+export type SearchText = string | readonly string[] | null;
 
 // The declarations of one owner, such as a feature. Every kind must be the owner's own.
 export interface SearchOwner {
   readonly owner: string;
+
+  // Set when an owner searches the same events in two ways, such as memory by its text and by its
+  // phrases. Each name has an index of its own.
+  readonly name?: string;
   readonly declarations: readonly SearchDeclaration[];
 }
 
@@ -102,8 +109,8 @@ export interface SearchWriteTx {
   readonly afterCommit: (hook: () => void) => void;
 }
 
-// The owner runs it as one of its own workers.
-export interface EncodeWorker {
+// The service runs it under the name of the feature whose events it encodes.
+interface EncodeWorker {
   readonly name: string;
   readonly everyMs: number;
 

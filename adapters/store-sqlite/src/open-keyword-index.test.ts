@@ -114,6 +114,19 @@ test('it replaces the words of a key that is set again, and forgets a removed ke
   expect(ctx.readKeys('Oak', { limit: 10 })).toStrictEqual(['item-a']);
 });
 
+test('it forgets the old words of an entry that is set again after another entry is removed', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'lemon cake', 'item-b': 'lemon tart', 'item-c': 'lemon curd' });
+  ctx.index.remove('item-b');
+  ctx.setEntries({ 'item-c': 'plum jam', 'item-b': 'plum tart' });
+
+  expect([
+    ctx.readKeys('lemon', { limit: 10 }),
+    ctx.readKeys('plum', { limit: 10 }).toSorted(),
+  ]).toStrictEqual([['item-a'], ['item-b', 'item-c']]);
+});
+
 test('it finds nothing for a query with no words', () => {
   const ctx = setupTest();
 

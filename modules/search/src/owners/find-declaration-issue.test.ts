@@ -14,6 +14,19 @@ test('it finds no issue in owners that each declare their own kinds once', () =>
   ).toBeUndefined();
 });
 
+test('it finds no issue in an owner that indexes one kind twice under two names', () => {
+  expect(
+    findDeclarationIssue([
+      { owner: 'garden', declarations: [{ kind: 'garden.planted', keywords: () => 'words' }] },
+      {
+        owner: 'garden',
+        name: 'labels',
+        declarations: [{ kind: 'garden.planted', keywords: () => ['a label', 'another'] }],
+      },
+    ]),
+  ).toBeUndefined();
+});
+
 test.each([
   [
     "another owner's kind",
@@ -39,7 +52,15 @@ test.each([
       { owner: 'garden', declarations: [] },
       { owner: 'garden', declarations: [] },
     ],
-    'garden is listed twice; list each owner once with all its declarations',
+    'garden is listed twice; list each owner once with all its declarations, or give each index a name',
+  ],
+  [
+    'an owner that names two indexes alike',
+    [
+      { owner: 'garden', name: 'labels', declarations: [] },
+      { owner: 'garden', name: 'labels', declarations: [] },
+    ],
+    'garden names two indexes labels; give each index its own name',
   ],
   [
     'a kind that gives no text',

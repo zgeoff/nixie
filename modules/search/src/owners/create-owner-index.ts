@@ -7,16 +7,18 @@ import { splitContentWords } from '../ranking/split-content-words.ts';
 import { pickSearchMode } from '../search-modes/pick-search-mode.ts';
 import type {
   KeywordIndex,
+  KeywordMatch,
   SearchDeclaration,
   SearchHit,
   SearchRequest,
   SearchResult,
+  SearchText,
 } from '../types.ts';
 
 // What the subject's current source gives the vector index.
 type VectorState =
   | { readonly kind: 'none' }
-  | { readonly kind: 'waiting'; readonly text: string }
+  | { readonly kind: 'waiting'; readonly texts: readonly string[] }
   | { readonly kind: 'failed' }
   | { readonly kind: 'ready' };
 
@@ -24,14 +26,16 @@ interface SubjectEntry {
   readonly subject: SubjectRef;
   readonly seq: number;
   readonly eventID: string;
-  readonly hasKeywords: boolean;
+
+  // The keyword index's key for each of the source's texts.
+  readonly keywordKeys: readonly string[];
   readonly vectors: VectorState;
 }
 
 interface WaitingText {
   readonly key: string;
   readonly eventID: string;
-  readonly text: string;
+  readonly texts: readonly string[];
 }
 
 export interface OwnerIndexOptions {
@@ -69,8 +73,18 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
     options.hasEncoder &&
     options.declarations.some((declaration) => declaration.vectors !== undefined);
 
+  const countKeywordKeys = () =>
+    [...entries.values()].reduce((count, entry) => count + entry.keywordKeys.length, 0);
+
+  const removeKeywords = (key: string) => {
+    for (const keywordKey of entries.get(key)?.keywordKeys ?? []) {
+      options.keywords.remove(keywordKey);
+    }
+  };
+
   const remove = (key: string) => {
-    options.keywords.remove(key);
+    removeKeywords(key);
+
     vectorIndex.remove(key);
     entries.delete(key);
   };
@@ -79,19 +93,22 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
     isVectoring,
     apply: (event) => {
       const declaration = declarations.get(event.kind);
-      const keywordText = declaration?.keywords?.(event.data) ?? null;
-      const vectorText = isVectoring ? (declaration?.vectors?.(event.data) ?? null) : null;
+      const keywordTexts = toTexts(declaration?.keywords?.(event.data) ?? null);
+      const vectorTexts = isVectoring ? toTexts(declaration?.vectors?.(event.data) ?? null) : null;
 
-      if (keywordText === null && vectorText === null) {
+      if (keywordTexts === null && vectorTexts === null) {
         return;
       }
 
       const key = toSubjectKey(event.subject);
 
-      if (keywordText === null) {
-        options.keywords.remove(key);
-      } else {
-        options.keywords.set(key, splitContentWords(keywordText));
+      removeKeywords(key);
+
+      // Each text gets an entry of its own, so the words of two texts never add up to one match.
+      const keywordKeys = (keywordTexts ?? []).map((_, place) => toTextKey(key, place));
+
+      for (const [place, text] of (keywordTexts ?? []).entries()) {
+        options.keywords.set(toTextKey(key, place), splitContentWords(text));
       }
 
       vectorIndex.remove(key);
@@ -100,8 +117,8 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
         subject: event.subject,
         seq: event.seq,
         eventID: event.eventID,
-        hasKeywords: keywordText !== null,
-        vectors: vectorText === null ? { kind: 'none' } : { kind: 'waiting', text: vectorText },
+        keywordKeys,
+        vectors: vectorTexts === null ? { kind: 'none' } : { kind: 'waiting', texts: vectorTexts },
       });
     },
 
@@ -120,7 +137,7 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
       [...entries]
         .flatMap(([key, entry]) =>
           entry.vectors.kind === 'waiting'
-            ? [{ key, eventID: entry.eventID, text: entry.vectors.text }]
+            ? [{ key, eventID: entry.eventID, texts: entry.vectors.texts }]
             : [],
         )
         .slice(0, limit),
@@ -171,12 +188,15 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
         return isVisible;
       };
 
-      const keywordMatches = options.keywords
-        .readMatches(splitContentWords(request.text), {
-          limit: Math.max(1, entries.size),
-          minScore: request.minScore ?? 0,
-          excludedWords: options.excludedWords,
-        })
+      const keywordLimit = Math.max(1, countKeywordKeys());
+
+      const textMatches = options.keywords.readMatches(splitContentWords(request.text), {
+        limit: keywordLimit,
+        minScore: request.minScore ?? 0,
+        excludedWords: options.excludedWords,
+      });
+
+      const keywordMatches = pickBestTexts(textMatches)
         .filter((found) => isShown(found.key))
         .slice(0, request.limit);
 
@@ -208,8 +228,36 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
   };
 }
 
+function toTexts(text: SearchText): readonly string[] | null {
+  if (text === null) {
+    return null;
+  }
+
+  return typeof text === 'string' ? [text] : text;
+}
+
 function toSubjectKey(subject: SubjectRef): string {
   return JSON.stringify([subject.type, subject.id]);
+}
+
+// The place holds no #, so the last # in a text key ends its subject key.
+function toTextKey(subjectKey: string, place: number): string {
+  return `${subjectKey}#${String(place)}`;
+}
+
+// The matches come best first, so a subject's first is its best.
+function pickBestTexts(matches: readonly KeywordMatch[]): readonly KeywordMatch[] {
+  const best = new Map<string, KeywordMatch>();
+
+  for (const found of matches) {
+    const key = found.key.slice(0, found.key.lastIndexOf('#'));
+
+    if (!best.has(key)) {
+      best.set(key, { key, score: found.score });
+    }
+  }
+
+  return [...best.values()];
 }
 
 function toSearchHit(subject: SubjectRef, ranked: RankedMatch): SearchHit {

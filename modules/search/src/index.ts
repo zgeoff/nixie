@@ -1,6 +1,7 @@
 export { ENCODE_EVERY_MS } from './constants.ts';
-export { createSearch } from './create-search.ts';
-export type { Search } from './create-search.ts';
+export { search } from './service/search.ts';
+export type { SearchService, SearchServiceOptions } from './service/create-search-service.ts';
+export type { SearchQueries, SearchUse, SearchUseOptions } from './service/create-search-use.ts';
 
 export type {
   EncodeKind,
@@ -8,20 +9,16 @@ export type {
   EncoderSession,
   SearchRequest,
   SearchResult,
+  SearchText,
   KeywordIndex,
   KeywordMatch,
   KeywordQuery,
-  OwnerSearch,
-  EncodeWorker,
-  WorkContext,
   QueryVector,
   SearchDeclaration,
   SearchFailure,
   SearchFallback,
   SearchHit,
   SearchMode,
-  SearchOptions,
-  SearchOwner,
   SearchReadTx,
   SearchWriteTx,
 } from './types.ts';
