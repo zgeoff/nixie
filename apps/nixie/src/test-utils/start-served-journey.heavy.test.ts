@@ -1191,7 +1191,7 @@ test('it tells the model nixie runs no code when nixie starts with no code image
   expect({
     requests: model.requests.length,
     hasCodeRun: offered.includes('"name":"code_run"'),
-    hasSendFile: offered.includes('"name":"code_send_file"'),
+    hasSendFile: offered.includes('"name":"file_send"'),
     hasNotebookWrite: offered.includes('"name":"notebook_write"'),
   }).toStrictEqual({
     requests: 1,

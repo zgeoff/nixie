@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -34,10 +36,17 @@ async function setupTest(image = TEST_IMAGE) {
     },
     deliver: () => Promise.reject(new Error('the test sends no file')),
     clock,
-    homeThreadID: 'conversation',
   });
 
   const testHost = await startTestHost({
+    services: [
+      files.create({
+        storage: createOutsideStorage().storage,
+        userID: 'user',
+        threadType: 'agent.thread',
+        uploads: [],
+      }),
+    ],
     features: [feature],
     actors: [{ id: 'assistant', label: 'Assistant' }],
   });
@@ -99,7 +108,7 @@ test('it copies a file of an earlier run into a javascript program that reads it
   const second = await ctx.run.act('code.run', {
     language: 'javascript',
     program: "console.log(require('node:fs').readFileSync('data/orders.csv', 'utf8'));",
-    files: [{ path: 'data/orders.csv', file: written.file }],
+    files: [{ path: 'data/orders.csv', file: written }],
   });
 
   expect(second).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'apples,3\n' } });

@@ -105,7 +105,6 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     'instructions.read': ['you'],
     'instructions.change': ['you'],
     'reminders.forget': ['you'],
-    'code.read-file': ['you'],
     'code.forget': ['you'],
     'tasks.forget': ['you'],
     'tasks.forget-job': ['you'],

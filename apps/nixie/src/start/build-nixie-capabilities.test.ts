@@ -110,7 +110,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_restore',
       'memory_pin',
       'code_run',
-      'code_send_file',
+      'file_send',
       'tasks_start',
       'tasks_list',
       'tasks_stop',
@@ -150,7 +150,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_restore',
       'memory_pin',
       'code_run',
-      'code_send_file',
+      'file_send',
       'tasks_message',
       'proposal_withdraw',
     ],
@@ -283,7 +283,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'memory_restore',
     'memory_pin',
     'code_run',
-    'code_send_file',
+    'file_send',
   ]);
 });
 
@@ -385,7 +385,7 @@ test('it keeps the code operations from the conversation and a task with no code
   }).toStrictEqual({
     conversation: [],
     tasks: [],
-    you: ['code.run', 'code.send-file', 'code.read-file', 'code.forget'],
+    you: ['code.run', 'code.send-file', 'code.forget'],
   });
 });
 

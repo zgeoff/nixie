@@ -85,7 +85,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
         {
           type: 'tool_use',
           id: 'toolu_send',
-          name: 'code_send_file',
+          name: 'file_send',
           input: {
             file: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
             caption: 'The sowing plan',
@@ -119,24 +119,22 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     return messages;
   });
 
-  const sent = shown.find((message) => message.state === 'present' && message.file !== undefined);
+  const sent = shown.find((message) => message.state === 'present' && message.files !== undefined);
 
-  invariant(sent?.state === 'present' && sent.file !== undefined, 'the conversation shows no file');
+  invariant(
+    sent?.state === 'present' && sent.files !== undefined,
+    'the conversation shows no file',
+  );
 
-  const opened = await you.act('code.read-file', { file: sent.file.file });
+  const opened = await you.act('files.open', { file: sent.files[0] ?? '' });
   const open = await you.act('kernel.questions', { state: 'open' });
 
   expect({
     requests: model.requests.length,
     hasCodeRun: (model.requests[0] ?? '').includes('"name":"code_run"'),
     ran: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
-    sent: {
-      author: sent.author,
-      text: sent.text,
-      name: sent.file.name,
-      mediaType: sent.file.mediaType,
-    },
-    opened: opened.kind === 'done' ? atob(opened.value.content) : opened.kind,
+    sent: { author: sent.author, text: sent.text, files: sent.files.length },
+    opened: opened.kind === 'done' ? opened.value : opened.kind,
     open: open.kind === 'done' ? open.value : open.kind,
   }).toStrictEqual({
     requests: 3,
@@ -145,10 +143,9 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     sent: {
       author: { kind: 'sender', sender: 'code' },
       text: 'The sowing plan',
-      name: 'plan.csv',
-      mediaType: 'text/csv',
+      files: 1,
     },
-    opened: 'row,seeds\n1,beans\n',
+    opened: { name: 'plan.csv', mediaType: 'text/csv', bytes: 18 },
     open: [],
   });
 });

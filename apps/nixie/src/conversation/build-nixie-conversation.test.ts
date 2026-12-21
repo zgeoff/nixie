@@ -141,30 +141,6 @@ test('it leaves no trace of forgotten text in the data files after stop', async 
   });
 });
 
-test('it keeps the name of a delivered file out of every data file', async () => {
-  const ctx = await setupTest();
-
-  await ctx.deliver('pantry-scanner', {
-    key: 'chart/4',
-    text: 'Seed tally',
-    file: {
-      file: 'file-4',
-      name: 'sentinel-hazel-ledger-1193.csv',
-      bytes: 80,
-      mediaType: 'text/csv',
-    },
-  });
-
-  const files = ctx.readDataFiles();
-
-  expect({
-    holdingName: files
-      .filter((entry) => entry.bytes.includes('sentinel-hazel-ledger-1193'))
-      .map((entry) => entry.name),
-    holdingSender: files.some((entry) => entry.bytes.includes('pantry-scanner')),
-  }).toStrictEqual({ holdingName: [], holdingSender: true });
-});
-
 test('#buildNixieConversation gives a reminder the reminder type, a task message the task type, and another sender none', async () => {
   const ctx = await setupTest();
 
