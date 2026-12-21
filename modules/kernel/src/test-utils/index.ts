@@ -5,6 +5,7 @@ export {
 } from '../installation/activate-import.ts';
 
 export { createInstallationAt, type CreationPoints } from '../installation/create-installation.ts';
+export { readInstallation, type ImportSummary } from '../installation/read-installation.ts';
 export { stageImport, stageImportAt, type StagePoints } from '../installation/stage-import.ts';
 export { buildMarket, buildStall, type StallSpec } from './build-market.ts';
 export { buildTestCapabilities } from './build-test-capabilities.ts';

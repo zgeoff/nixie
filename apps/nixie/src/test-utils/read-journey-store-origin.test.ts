@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInstallation } from '@heynixie/kernel';
-import type { ImportSummary } from '@heynixie/kernel';
+import type { ImportSummary } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';

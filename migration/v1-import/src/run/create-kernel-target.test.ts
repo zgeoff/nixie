@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { readInstallation } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ConversionSession } from '../extension/types.ts';

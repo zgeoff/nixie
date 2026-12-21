@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openLocalKeyRing } from '@heynixie/events';
-import { readInstallation } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel/test-utils';
 import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
