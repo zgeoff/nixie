@@ -214,6 +214,10 @@ async function setupTest() {
     holdTool: (toolID: string, reason: string) =>
       testHost.write(shed, (tx) => tx.hold({ type: 'shed.tool', id: toolID }, reason)),
     readHolds: () => testHost.read(garden, (tx) => tx.readHolds()),
+    stopTool: (toolID: string) =>
+      testHost.write(shed, (tx) => tx.stopCause({ type: 'shed.tool', id: toolID })),
+    readStoppedCause: (cause: readonly SubjectRef[]) =>
+      testHost.read(garden, (tx) => tx.readStoppedCause(cause)),
     readAttachment: (eventID: string, attachmentID: string) =>
       testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
     readAttachmentText: (eventID: string, attachmentID: string) =>
@@ -293,6 +297,26 @@ test("#readHolds gives a feature no hold on another feature's subject, with its 
       sinceMs: pausedAtMs + 2000,
     },
   ]);
+});
+
+test('#readStoppedCause gives null while no subject of the cause was stopped', async () => {
+  const ctx = await setupTest();
+  const tool = await ctx.hangTool('rake');
+  const stopped = await ctx.readStoppedCause([tool]);
+
+  expect(stopped).toBeNull();
+});
+
+test("#readStoppedCause gives the stopped subject of a cause, another feature's too", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.stopTool(tool.id);
+
+  const stopped = await ctx.readStoppedCause([bed, tool]);
+
+  expect(stopped).toStrictEqual(tool);
 });
 
 test('#readPayload opens a present payload, and reports an erased one', async () => {

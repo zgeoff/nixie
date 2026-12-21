@@ -247,6 +247,10 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       ),
     finishBench: (tx: StepTx<BenchScope>, id: string) =>
       current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
+    stopJob: (id: string) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        tx.stopCause({ type: 'bench.job', id }),
+      ),
     endBench: (id: string) =>
       running.host.write(current.parts.bench.feature, (tx) =>
         current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
@@ -1062,6 +1066,39 @@ test('it keeps nothing a step commits after its round is over', async () => {
     {
       type: 'threads.text',
       state: 'taken',
+      sender_key: expect.any(String),
+      is_forgotten: 0,
+      is_answered: 0,
+    },
+  ]);
+});
+
+test('it starts no step for a thread whose cause was stopped before the thread was opened', async () => {
+  const ctx = await setupTest();
+
+  const stepped: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    stepped.push(step.thread.id);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.stopJob('job');
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  const rows = await ctx.readMessageRows('job');
+
+  expect(stepped).toStrictEqual([]);
+
+  expect(rows).toStrictEqual([
+    {
+      type: 'threads.text',
+      state: 'unread',
       sender_key: expect.any(String),
       is_forgotten: 0,
       is_answered: 0,

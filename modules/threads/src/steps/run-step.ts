@@ -60,18 +60,20 @@ export async function runStep(
   threadID: string,
   running: RunningStep,
 ): Promise<StepEnd> {
-  const thread = await ctx.read((tx) => readSteppingThread(tx, threadID));
+  const stepping = await ctx.read((tx) => readSteppingThread(tx, threadID));
 
-  // The thread finished, or a hold came, since it was listed.
-  if (thread === null) {
-    return 'ended';
+  // The thread finished, a hold came, or its cause was stopped, since it was listed.
+  if (stepping.kind === 'over') {
+    return stepping.end;
   }
 
-  const capability = deps.makeCapability(
-    deps.operationsFor(thread.kind),
-    collectThreadSubjects(thread),
-    [],
-  );
+  const thread = stepping.thread;
+  const cause = collectThreadSubjects(thread);
+  const capability = deps.makeCapability(deps.operationsFor(thread.kind), cause, []);
+
+  // Set once the step finds its cause stopped, though the capability's signal may never hear of a
+  // stop that came before it was made.
+  let isRevoked = false;
 
   // Aborts once the step returns, so a runner that kept the step can do nothing more with it.
   const roundOver = new AbortController();
@@ -88,6 +90,11 @@ export async function runStep(
       const now = await readThreadRow(tx, threadID);
 
       if (stopped.aborted || now?.epoch !== thread.epoch) {
+        throw new StepOverError(threadID);
+      }
+
+      if ((await tx.readStoppedCause(cause)) !== null) {
+        isRevoked = true;
         throw new StepOverError(threadID);
       }
 
@@ -136,6 +143,10 @@ export async function runStep(
       const result = await capability.actUnchecked(operation, input, {
         once: `${threadID}/${key}`,
       });
+
+      if (result.kind === 'revoked') {
+        isRevoked = true;
+      }
 
       // Nothing to record: the host is going down, or the thread finished while this ran.
       if (stopped.aborted || result.kind === 'stopped' || result.kind === 'revoked') {
@@ -187,7 +198,7 @@ export async function runStep(
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.
     if (error instanceof StepOverError || stopped.aborted) {
-      return capability.stopped.aborted ? 'revoked' : 'ended';
+      return isRevoked || capability.stopped.aborted ? 'revoked' : 'ended';
     }
 
     throw error;
@@ -209,21 +220,30 @@ export async function runStep(
   return 'ended';
 }
 
-// The thread as the step begins, or null when it is no longer open or a hold came since it was
-// listed. The holds are read again here, so one that committed since wins.
+type SteppingThread =
+  | { readonly kind: 'open'; readonly thread: ThreadRow }
+  | { readonly kind: 'over'; readonly end: StepEnd };
+
+// The thread as the step begins, or how the step ends at once: the thread is no longer open, a hold
+// came since it was listed, or its cause was stopped. The holds and stops are read again here, so
+// one that committed since wins.
 async function readSteppingThread(
   tx: ReadTx<ThreadsScope>,
   threadID: string,
-): Promise<ThreadRow | null> {
+): Promise<SteppingThread> {
   const thread = await readThreadRow(tx, threadID);
 
   if (thread?.state !== 'open') {
-    return null;
+    return { kind: 'over', end: 'ended' };
+  }
+
+  if ((await tx.readStoppedCause(collectThreadSubjects(thread))) !== null) {
+    return { kind: 'over', end: 'revoked' };
   }
 
   const holds = await tx.readHolds();
 
-  return isThreadHeld(holds, threadID) ? null : thread;
+  return isThreadHeld(holds, threadID) ? { kind: 'over', end: 'ended' } : { kind: 'open', thread };
 }
 
 // Whether a repeat of the operation under the same key gives its result again. Unknown to the
