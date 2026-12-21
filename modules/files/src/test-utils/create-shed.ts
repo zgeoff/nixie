@@ -39,6 +39,12 @@ export function createShed(options: ShedOptions = {}) {
 
   const files = kit.uses.files;
 
+  const writeOrdered = async (wired: Parameters<typeof files.save>[0], sent: unknown) => {
+    const picture = await files.save(wired, parcel.parse(sent), { copies: [] });
+
+    return done({ picture: picture.id });
+  };
+
   const feature = kit.feature({
     projections: [
       kit.projection({
@@ -93,17 +99,8 @@ export function createShed(options: ShedOptions = {}) {
               { name: `${intent.subject}.png`, mediaType: 'image/png', bytes: PNG },
               context,
             ),
-          record: async (tx, _intent, outcome) => {
-            if (outcome.kind !== 'done') {
-              return;
-            }
-
-            const staged = parcel.parse(outcome.sent);
-
-            const picture = await files.save(tx.wired, staged, { copies: [] });
-
-            return done({ picture: picture.id });
-          },
+          record: (tx, _intent, outcome) =>
+            outcome.kind === 'done' ? writeOrdered(tx.wired, outcome.sent) : Promise.resolve(),
         },
       }),
 
