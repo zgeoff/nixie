@@ -10,9 +10,9 @@
 Search (`modules/search`) is a service that the distribution lists among the host's services, and a
 feature uses it by declaring `search.use()` in its `uses`. Search owns the keyword and vector
 indexes, ranking and the encoder, which runs on `adapters/encoder-onnx`. Each use chooses which of
-its feature's event kinds to index, and a feature that indexes the same events twice names each use.
-Search feeds each use's index through an in-memory projection of the feature's events. The log
-replays the projection at startup and feeds it committed changes in order.
+its feature's event kinds to index, and a feature that indexes the same events twice names its
+second use. Search feeds each use's index through an in-memory projection of the feature's events.
+The log replays the projection at startup and feeds it committed changes in order.
 
 The log seals a derived attachment under the key of one source event, outside that event's original
 attachment list. Use one only for data you can compute again from that event, such as a vector.
