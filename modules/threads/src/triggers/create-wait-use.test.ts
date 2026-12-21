@@ -918,6 +918,44 @@ test('it delivers news inside the window at once and wakes for it once the windo
   });
 });
 
+test.each([
+  ['the held wake', ['threads.chores-1', 'letters.poll', 'threads.chores-1']],
+  ['the news', ['letters.poll', 'threads.chores-1']],
+])(
+  'it wakes no wait twice inside its window when news comes as the window ends, and %s is handled first',
+  async (_case, workers) => {
+    const ctx = await setupTest();
+
+    await ctx.create({
+      brief: 'Read them.',
+      ongoing: true,
+      when: { on: 'letters.arrived', match: {} },
+      windowMs: 3_600_000,
+    });
+
+    ctx.letters.push({ sender: 'robin', subject: 'beans' });
+
+    await ctx.pass();
+
+    ctx.letters.push({ sender: 'wren', subject: 'peas' });
+
+    await ctx.pass(10 * 60_000);
+
+    ctx.clock.advance(50 * 60_000);
+    ctx.letters.push({ sender: 'kit', subject: 'kale' });
+
+    for (const worker of workers) {
+      await ctx.runWorker(worker);
+    }
+
+    await ctx.pass(59 * 60_000);
+
+    const chores = await ctx.readChores();
+
+    expect(chores.map((chore) => chore.runs)).toStrictEqual([2]);
+  },
+);
+
 test('it lets a thread that wakes for something else read news held by the window', async () => {
   const ctx = await setupTest();
 
