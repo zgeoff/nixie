@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -44,17 +45,26 @@ export function buildForgetRun(): Operation<
         return refuse({ kind: 'not-found' } as const);
       }
 
-      const files = await tx.db
+      const outputs = await tx.db
         .selectFrom('code_outputs')
         .select('file_id')
         .where('run_id', '=', input.run)
         .execute();
 
+      // A file can be forgotten on its own, which leaves the run's row of it in place.
+      const kept = [];
+
+      for (const output of outputs) {
+        if (!(await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: output.file_id }))) {
+          kept.push(output.file_id);
+        }
+      }
+
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({
         kind: 'forgotten',
-        files: files.length,
+        files: kept.length,
         erasedEvents: erased.erasedEvents,
         erasedResults: erased.erasedResults,
       } as const);

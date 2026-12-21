@@ -552,6 +552,17 @@ test("it counts a run's files after a rebuild of its tables from the log", async
   expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 1 } });
 });
 
+test('it leaves a file an earlier forget erased out of the count of a run it forgets', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeRun('out/radish.txt', 'radish');
+
+  await ctx.forget({ type: 'files.file', id: written.file });
+
+  const forgotten = await ctx.user.actUnchecked('code.forget', { run: written.run });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 0 } });
+});
+
 test('it opens no file of a forgotten run after a rebuild of its tables from the log', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
