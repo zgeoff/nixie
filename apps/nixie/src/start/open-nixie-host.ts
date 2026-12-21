@@ -121,16 +121,12 @@ async function startNixie(
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
     ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
   }).catch(async (error: unknown) => {
-    deps.stopNetwork();
-
     await nixie.closeSearch();
 
     throw error;
   });
 
   if (started.kind === 'refused') {
-    deps.stopNetwork();
-
     const closing = await nixie.closeSearch();
 
     return { ...started, detail: [started.detail, ...closing].join('; ') };
@@ -177,7 +173,7 @@ async function startNixie(
           throw error;
         });
 
-        // Ends a renewal or revoke still in flight, which the host's stop doesn't wait for.
+        // Ends a renewal still in flight, which the host's stop doesn't wait for.
         deps.stopNetwork();
 
         const closing = await nixie.closeSearch();
