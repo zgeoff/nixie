@@ -186,9 +186,9 @@ async function probeListening(
     return false;
   }
 
-  const stopped = await tx.readStoppedCause(SUBJECT_LIST.parse(JSON.parse(row.cause)));
+  const state = await tx.readCauseState(SUBJECT_LIST.parse(JSON.parse(row.cause)));
 
-  return stopped === null;
+  return state.stopped === null;
 }
 
 // Marks the wait broken and tells its waiter. A waiter that throws must not take the source's commit
