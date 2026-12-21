@@ -1,12 +1,13 @@
 import { isRecord } from '@zgeoff/std';
 
 // true when the value could be what the schema node describes: its type, const and enum, each field
-// it gives, and its choices and parts. A file field matches any text.
+// and item it gives, and its choices and parts. A file field matches any text. The schema false
+// matches nothing.
 export function isMatchingNode(schema: unknown, value: unknown, root: unknown): boolean {
   const node = pickTarget(schema, root);
 
   if (!isRecord(node)) {
-    return true;
+    return node !== false;
   }
 
   if (node['field'] === 'file') {
@@ -17,6 +18,7 @@ export function isMatchingNode(schema: unknown, value: unknown, root: unknown): 
     isMatchingType(node['type'], value) &&
     isMatchingConstant(node, value) &&
     isMatchingFields(node, value, root) &&
+    isMatchingItems(node, value, root) &&
     isMatchingBranches(node, value, root)
   );
 }
@@ -92,6 +94,30 @@ function isMatchingFields(
     Object.entries(properties).every(
       ([name, field]) => !(name in value) || isMatchingNode(field, value[name], root),
     )
+  );
+}
+
+function isMatchingItems(
+  node: Readonly<Record<string, unknown>>,
+  value: unknown,
+  root: unknown,
+): boolean {
+  if (!Array.isArray(value)) {
+    return true;
+  }
+
+  const places: readonly unknown[] = Array.isArray(node['prefixItems']) ? node['prefixItems'] : [];
+  const minItems = node['minItems'];
+  const maxItems = node['maxItems'];
+
+  return (
+    (typeof minItems !== 'number' || value.length >= minItems) &&
+    (typeof maxItems !== 'number' || value.length <= maxItems) &&
+    value.every((item: unknown, index) => {
+      const place = index < places.length ? places[index] : node['items'];
+
+      return isMatchingNode(place, item, root);
+    })
   );
 }
 

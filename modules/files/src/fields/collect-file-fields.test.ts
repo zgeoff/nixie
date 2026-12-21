@@ -55,6 +55,43 @@ test.each([
   );
 });
 
+test.each([
+  {
+    title: 'words, with the photo branch first',
+    isWordsFirst: false,
+    value: ['words', 'text'],
+    paths: [],
+  },
+  {
+    title: 'a photo, with the words branch first',
+    isWordsFirst: true,
+    value: ['photo', 'a'],
+    paths: ['1'],
+  },
+  {
+    title: 'a list of files, after a list of numbers',
+    isWordsFirst: false,
+    value: ['a'],
+    paths: ['0'],
+  },
+  {
+    title: 'a list of files too long for the photo pair',
+    isWordsFirst: false,
+    value: ['photo', 'a', 'b'],
+    paths: ['0', '1', '2'],
+  },
+])('it reads the items of a list to pick its branch, for $title', (row) => {
+  const file = field.file({ maxBytes: 8 });
+  const photo = z.tuple([z.literal('photo'), file]);
+  const words = z.tuple([z.literal('words'), z.string()]);
+  const pairs = row.isWordsFirst ? [words, photo] : [photo, words];
+  const union = z.union([...pairs, z.array(z.number()), z.array(file)]);
+  const schema = z.toJSONSchema(union, { unrepresentable: 'any' });
+  const found = collectFileFields(schema, row.value);
+
+  expect(found.map((entry) => entry.path.join('.'))).toStrictEqual(row.paths);
+});
+
 test('it holds a file under two fields at once to the types both take, and shows it when either does', () => {
   const shown = z.object({ cover: field.file({ types: ['image/*'], isShown: true }) });
   const typed = z.object({ cover: field.file({ types: ['image/png', 'text/plain'] }) });
