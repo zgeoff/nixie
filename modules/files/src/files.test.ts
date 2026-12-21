@@ -474,19 +474,12 @@ test('it keeps an upload that a send started to store when a later send of wrong
 
 test('it counts saved uploads against the rule that took them, past its most per message', async () => {
   const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
   const writeSavedUpload = async (name: string) => {
-    const made = await ctx.actAs(ctx.user, [], 'files.upload', {
-      name,
-      mediaType: 'image/png',
-      bytes: PNG.length,
-    });
+    const file = await ctx.startUpload(name, 'image/png', picture.length);
 
-    invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
-
-    const file = z.object({ file: z.string() }).parse(made.value).file;
-
-    await ctx.service.web.writeUpload(file, PNG);
+    await ctx.service.web.writeUpload(file, picture);
     await ctx.giveAs(ctx.user, [], [file]);
 
     return file;
