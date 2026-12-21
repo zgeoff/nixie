@@ -89,7 +89,7 @@ test.each([
   const schema = z.toJSONSchema(union, { unrepresentable: 'any' });
   const found = collectFileFields(schema, row.value);
 
-  expect(found.map((entry) => entry.path.join('.'))).toStrictEqual(row.paths);
+  expect(found.map((entry) => entry.path.join('.'))).toStrictEqual([...row.paths]);
 });
 
 test('it holds a file under two fields at once to the types both take, and shows it when either does', () => {
