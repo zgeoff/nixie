@@ -11,6 +11,7 @@ import type {
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
+import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 
 export interface RestoreCommand {
   // The backup's folder as the operator named it, which may be relative to where the command runs.
@@ -119,8 +120,8 @@ async function writeRestoredStore(
   files: BackupFiles,
 ): Promise<Restored> {
   const storePath = lock.realPath;
-  const keysFolder = `${storePath}.restore-keys`;
-  const restoring = `${storePath}.restoring`;
+  const keysFolder = `${storePath}${RESTORE_KEYS_SUFFIX}`;
+  const restoring = `${storePath}${RESTORING_SUFFIX}`;
 
   for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
     rmSync(path, { recursive: true, force: true });
@@ -218,13 +219,16 @@ function formatJoinRefusal(command: RestoreCommand, joined: RestoreRefusal): str
     .with(
       'apart-older',
       () =>
-        `the store at ${command.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was`,
+        `the store at ${command.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was. Restore an older backup, or move the store aside first to restore this one with its own keys, and anything you forgot after the backup comes back`,
     )
     .with(
       'apart-other-line',
       () =>
         `the backup comes from another line of history than the store at ${command.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first, and anything you forgot after the backup comes back`,
     )
-    .with('store-exists', () => `${command.dataPath}.restoring exists; run the restore again`)
+    .with(
+      'store-exists',
+      () => `${command.dataPath}${RESTORING_SUFFIX} exists; run the restore again`,
+    )
     .exhaustive();
 }

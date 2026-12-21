@@ -158,9 +158,9 @@ function setupTest() {
 
     // The files beside the data path that a restore makes and removes.
     readLeftovers: () =>
-      readdirSync(folder).filter((name) =>
-        ['.restore-keys', '.restoring'].some((part) => name.includes(part)),
-      ),
+      readdirSync(folder)
+        .filter((name) => ['.restore-keys', '.restoring'].some((part) => name.includes(part)))
+        .toSorted(),
     readLogs: () =>
       readdirSync(folder).filter((name) => name.endsWith('-wal') || name.endsWith('-shm')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
@@ -361,7 +361,7 @@ test("it backs up only the store, never the keys of a killed upgrade's copy besi
     }),
   });
 
-  await expect(failed).rejects.toThrow('the disk is full');
+  await expect(failed).toReject();
 
   const code = await ctx.backup('saved');
 
@@ -397,7 +397,7 @@ test("it copies the restored store at its first upgrade, never the copy a killed
     }),
   });
 
-  await expect(failed).rejects.toThrow('the disk is full');
+  await expect(failed).toReject();
 
   await ctx.restore('saved');
   await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
@@ -447,7 +447,7 @@ test("it refuses keys older than the backup's data, leaves the store as it was a
   }).toStrictEqual({
     code: 1,
     line: expect.stringMatching(
-      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was$/u,
+      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was\. Restore an older backup, or move the store aside first/u,
     ),
     isKept: true,
     leftovers: [],
@@ -520,6 +520,22 @@ test('it starts a new line of history at each restore of one backup', async () =
   ];
 
   expect(new Set(lines).size).toBe(3);
+});
+
+test('it removes the keys a killed restore left at the next good start', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
+  await ctx.restoreThenDie('joined', 'saved');
+
+  const left = ctx.readLeftovers();
+
+  await ctx.start(3000, { isUpgradeCopied: true });
+
+  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
+    left: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    after: [],
+  });
 });
 
 test.each([

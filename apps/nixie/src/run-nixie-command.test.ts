@@ -549,6 +549,24 @@ test('it refuses a backup into a folder that exists, and leaves the folder as it
   });
 });
 
+test('it refuses a backup into a folder whose parent does not exist', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'shelf', 'saved')]);
+
+  expect({ code, lines: ctx.lines, isMade: existsSync(join(ctx.folder, 'shelf')) }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-parent: .*shelf does not exist; make it first, or name a folder in one that does$/u,
+      ),
+    ],
+    isMade: false,
+  });
+});
+
 test('it refuses a backup of a data path with no store, and says to install first', async () => {
   const ctx = setupTest();
 

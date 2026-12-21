@@ -1,5 +1,6 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 
 // Ends any upgrade once a start is good, so a forget from then on reaches every copy. The mark goes
 // first: a kill between the two leaves keys the next good start removes, and never a marked copy
@@ -14,5 +15,12 @@ export function removeUpgradeKeys(dataPath: string, apartFile: string): void {
     if (name.startsWith(prefix) && !name.endsWith('.partial')) {
       rmSync(join(parent, name, apartFile), { force: true });
     }
+  }
+
+  // A good start holds the writer lock, so what a restore left belongs to one that was killed.
+  const realPath = existsSync(dataPath) ? realpathSync(dataPath) : dataPath;
+
+  for (const suffix of [RESTORE_KEYS_SUFFIX, `${RESTORE_KEYS_SUFFIX}.partial`, RESTORING_SUFFIX]) {
+    rmSync(`${realPath}${suffix}`, { recursive: true, force: true });
   }
 }

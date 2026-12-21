@@ -105,20 +105,20 @@ function writeMark(path: string, folderName: string): void {
 const KEPT_COPIES = 3;
 
 // The copy just taken stays even when copies of a higher version sit beside it, as they do after a
-// restore of older data. Of the others, the ones of the highest versions stay, without their keys.
+// restore of older data, and so does every other copy of its version, which holds other data. Of
+// the rest, the ones of the highest versions stay. Only the copy just taken keeps its keys.
 function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   const parent = dirname(request.dataPath);
   const prefix = `${basename(request.dataPath)}.schema-`;
+  const copies = collectCopies(readdirSync(parent), prefix);
+  const version = copies.find((copy) => join(parent, copy.name) === folder)?.version;
+  const others = copies.filter((copy) => join(parent, copy.name) !== folder);
+  const ranked = others.filter((copy) => copy.version !== version);
 
-  const others = collectCopyNames(
-    readdirSync(parent).filter((name) => join(parent, name) !== folder),
-    prefix,
-  );
+  for (const copy of others) {
+    const path = join(parent, copy.name);
 
-  for (const [index, name] of others.entries()) {
-    const path = join(parent, name);
-
-    if (index < KEPT_COPIES - 1) {
+    if (copy.version === version || ranked.indexOf(copy) < KEPT_COPIES - 1) {
       rmSync(join(path, request.apartFile), { force: true });
     } else {
       rmSync(path, { recursive: true, force: true });
@@ -134,7 +134,10 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
 
 // The whole copies among the names, newest first: by version, then the later of two copies at one
 // version, which a restore of older data makes.
-function collectCopyNames(names: readonly string[], prefix: string): string[] {
+function collectCopies(
+  names: readonly string[],
+  prefix: string,
+): { readonly name: string; readonly version: number }[] {
   return names
     .filter((name) => name.startsWith(prefix))
     .flatMap((name) => {
@@ -148,5 +151,5 @@ function collectCopyNames(names: readonly string[], prefix: string): string[] {
         : [{ name, version: Number(version), taken: Number(taken) }];
     })
     .toSorted((left, right) => right.version - left.version || right.taken - left.taken)
-    .map((copy) => copy.name);
+    .map((copy) => ({ name: copy.name, version: copy.version }));
 }

@@ -470,6 +470,38 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
   });
 });
 
+test('it backs up the store itself when a crashed nixie left its socket behind', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  const listener = Bun.spawn(
+    [
+      'bun',
+      '-e',
+      'Bun.listen({ unix: process.argv[1], socket: { data() {} } }); console.log("ready"); setInterval(() => {}, 1000);',
+      ctx.socketPath,
+    ],
+    { stdout: 'pipe' },
+  );
+
+  await listener.stdout.getReader().read();
+
+  listener.kill('SIGKILL');
+
+  await listener.exited;
+
+  const isLeft = existsSync(ctx.socketPath);
+
+  const code = await ctx.run(['backup', '--to', join(ctx.socketPath, '..', 'saved')]);
+
+  expect({ isLeft, code, line: ctx.lines.at(-2) }).toStrictEqual({
+    isLeft: true,
+    code: 0,
+    line: expect.stringMatching(/^backed up .*nixie\.db into .*saved; /u),
+  });
+});
+
 interface EventRows {
   events_log: {
     subject_type: string;

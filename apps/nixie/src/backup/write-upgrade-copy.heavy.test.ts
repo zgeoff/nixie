@@ -237,6 +237,42 @@ test('it keeps the older copy with the same count of migrations when restored ol
   });
 });
 
+test('it keeps the older copy with the same count of migrations when 3 newer copies sit beside it', async () => {
+  const ctx = await setupTest();
+  const restored = await ctx.openStore('restored.db');
+
+  await ctx.runSheds(restored, 1);
+  await ctx.runSheds(ctx.store, 1);
+
+  for (const count of [2, 3]) {
+    await ctx.writeCopy(ctx.store, 'nixie.db');
+    await ctx.runSheds(ctx.store, count);
+
+    ctx.endUpgrade('nixie.db');
+  }
+
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  const older = ctx.readCopyData(1);
+
+  await ctx.writeCopy(restored, 'nixie.db');
+
+  expect({
+    copies: ctx.readCopies(),
+    isOlderKept: ctx.readCopyData(1).equals(older),
+  }).toStrictEqual({
+    copies: [
+      { sheds: 1, files: ['nixie.db'] },
+      { sheds: 1, files: ['keys.db', 'nixie.db'] },
+      { sheds: 2, files: ['nixie.db'] },
+      { sheds: 3, files: ['nixie.db'] },
+    ],
+    isOlderKept: true,
+  });
+});
+
 test('it keeps the 3 newest copies when two share a count of migrations, the later one first', async () => {
   const ctx = await setupTest();
   const restored = await ctx.openStore('restored.db');
