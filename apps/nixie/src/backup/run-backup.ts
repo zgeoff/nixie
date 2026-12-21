@@ -88,6 +88,14 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
     return { kind: 'refused', ...issue };
   }
 
+  if (command.filesDir !== null && command.rootKeyPath === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key-path',
+      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${command.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
+  }
+
   const opened = await command.openStore(command.dataPath);
 
   if (opened.kind === 'opened') {

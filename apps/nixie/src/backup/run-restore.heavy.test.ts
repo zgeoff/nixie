@@ -77,6 +77,7 @@ function setupTest() {
       to: join(folder, to),
       dataPath: source,
       filesDir: null,
+      rootKeyPath: null,
       socketPath: join(folder, 'no-nixie.sock'),
       send: fetch,
       print,

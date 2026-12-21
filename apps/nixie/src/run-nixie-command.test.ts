@@ -1,10 +1,12 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -617,6 +619,82 @@ test("it copies a running nixie's files folder into the backup its host writes, 
     code: 0,
     line: expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
     copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it leaves the root key out of the backup a running nixie writes when the root key file sits in the files folder', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  renameSync(ctx.rootKeyPath, join(filesDir, 'root.key'));
+
+  await ctx.startRunning({
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: join(filesDir, 'root.key'),
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+    code: 0,
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it leaves a hard link to the root key out of the backup of a stopped nixie', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  linkSync(ctx.rootKeyPath, join(filesDir, 'spare.key'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+    code: 0,
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROOT_KEY_PATH is unset, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: '',
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-root-key-path: NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in .*kept-files; set it to the root key file nixie start reads, then back up again$/u,
+      ),
+    ],
+    made: [],
   });
 });
 

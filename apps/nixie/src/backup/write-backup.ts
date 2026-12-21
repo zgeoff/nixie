@@ -4,6 +4,7 @@ import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
 import type { BackupAnswer } from '../host/host-contract.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
@@ -17,6 +18,10 @@ export interface BackupRequest {
 
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
+
+  // The root key file that start reads, which the files' copy leaves out. A stopped backup's command
+  // may have none, and then refuses before it copies files.
+  readonly rootKeyPath: string | null;
 
   // The adapter's copy, which the command or start passes in.
   readonly writeCopy: (store: Store, request: StoreCopyRequest) => Promise<void>;
@@ -89,8 +94,14 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 
   // After the store, so each file the copied store names was in the folder before the copy began.
   if (request.filesDir !== null) {
+    invariant(request.rootKeyPath !== null, 'a backup with files refuses with no root key path');
+
     try {
-      await writeFilesCopy(request.filesDir, join(copyFolder, BACKUP_FILES_FOLDER));
+      await writeFilesCopy(
+        request.filesDir,
+        join(copyFolder, BACKUP_FILES_FOLDER),
+        request.rootKeyPath,
+      );
     } catch (error) {
       rmSync(copyFolder, { recursive: true, force: true });
       throw error;

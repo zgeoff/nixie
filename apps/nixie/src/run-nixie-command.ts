@@ -84,7 +84,11 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       return 2;
     }
 
-    return runCopyCommand(io, parsed, dataPath, settings.NIXIE_FILES_DIR ?? null);
+    return runCopyCommand(io, parsed, {
+      dataPath,
+      filesDir: settings.NIXIE_FILES_DIR ?? null,
+      rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
+    });
   }
 
   if (command === 'check-encoder') {
@@ -150,22 +154,30 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   return exitCode;
 }
 
+interface CopyPaths {
+  readonly dataPath: string;
+
+  // Each null when its setting is unset.
+  readonly filesDir: string | null;
+  readonly rootKeyPath: string | null;
+}
+
 // Chooses the store's adapter, the clock and the ID source for a backup or a restore, which hold
 // no host of their own.
 function runCopyCommand(
   io: CommandIO,
   parsed: Exclude<CopyArgs, { kind: 'usage' }>,
-  dataPath: string,
-  filesDir: string | null,
+  paths: CopyPaths,
 ): Promise<number> {
   const clock = io.clock ?? systemClock;
 
   if (parsed.kind === 'backup') {
     return runBackup({
       to: parsed.to,
-      dataPath,
-      filesDir,
-      socketPath: readSocketPath(dataPath),
+      dataPath: paths.dataPath,
+      filesDir: paths.filesDir,
+      rootKeyPath: paths.rootKeyPath,
+      socketPath: readSocketPath(paths.dataPath),
       send: io.fetch,
       print: io.print,
       hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
@@ -183,8 +195,8 @@ function runCopyCommand(
 
   return runRestore({
     from: parsed.from,
-    dataPath,
-    filesDir,
+    dataPath: paths.dataPath,
+    filesDir: paths.filesDir,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
     clock,
@@ -343,6 +355,7 @@ async function runStart(
       folder,
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
+      rootKeyPath: settings.rootKeyPath,
       clock: deps.clock,
       ids: deps.ids,
       writeCopy: writeStoreCopy,

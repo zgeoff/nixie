@@ -99,6 +99,7 @@ function setupTest(storage: string) {
         to: join(folder, 'saved'),
         dataPath: join(folder, 'nixie.db'),
         filesDir: join(folder, 'bytes'),
+        rootKeyPath: join(folder, 'root.key'),
         socketPath: join(folder, 'no-nixie.sock'),
         send: fetch,
         print: () => {},
