@@ -26,6 +26,7 @@ export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Pro
     .select(['message_id', 'type', 'state', 'wakes', 'wakes_at_ms', 'wakes_in_row'])
     .where('message_id', 'in', messageIDs)
     .where('thread_id', '=', threadID)
+    .orderBy('seq')
     .execute();
 
   // One dropped since it was read told of a result the step has from the call itself.

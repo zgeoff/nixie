@@ -276,7 +276,7 @@ async function writeSteppingThread(
     return { kind: 'open', thread };
   }
 
-  const isOnlyTidying = await readIsOnlyTidying(tx, threadID);
+  const isOnlyTidying = await readIsOnlyTidying(tx, thread);
 
   if (isOnlyTidying) {
     return { kind: 'open', thread };
@@ -290,18 +290,23 @@ async function writeSteppingThread(
 }
 
 // The step tidies up after a stop and nothing else woke it, so it begins no run. A message beside
-// the stop lets the feature decide.
-async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, threadID: string): Promise<boolean> {
+// the stop lets the feature decide. A step cut once it took runStopped runs again the same way.
+async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, thread: ThreadRow): Promise<boolean> {
   const due = await tx.db
     .selectFrom('threads_messages')
     .select('type')
-    .where('thread_id', '=', threadID)
+    .where('thread_id', '=', thread.thread_id)
     .where('state', '=', 'unread')
     .where('wakes', '=', 1)
     .where('wakes_at_ms', '<=', tx.nowMs)
     .execute();
 
-  return due.length > 0 && due.every((message) => message.type === 'threads.runStopped');
+  const wokenBy = [
+    ...(thread.woken_by === null ? [] : [thread.woken_by]),
+    ...due.map((message) => message.type),
+  ];
+
+  return wokenBy.length > 0 && wokenBy.every((type) => type === 'threads.runStopped');
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.

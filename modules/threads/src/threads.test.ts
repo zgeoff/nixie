@@ -2450,3 +2450,32 @@ test('it counts a reply from what woke the step, after the step took only a mess
 
   expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 2 }]);
 });
+
+test('it begins no run when it runs again a step after a stop that was cut once it took runStopped', async () => {
+  const ctx = await setupTest();
+
+  const runs: (SubjectRef | null)[] = [];
+
+  ctx.script.benchWoken = (tx, threadID) =>
+    ctx.parts().bench.work.begin(tx.wired, threadID, { run: { type: 'bench.job', id: 'run-2' } });
+
+  ctx.script.bench = async (step) => {
+    runs.push(step.thread.run);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    if (runs.length === 1) {
+      throw new Error('cut');
+    }
+  };
+
+  await ctx.openBench('job');
+  await ctx.beginBench('job', { run: { type: 'bench.job', id: 'run-1' } });
+  await ctx.inBench((tx) => ctx.parts().bench.work.stop(tx.wired, 'job', { leave: 'open' }));
+  await Promise.allSettled([ctx.runBench()]);
+  await ctx.runBench();
+
+  expect(runs).toStrictEqual([null, null]);
+});
