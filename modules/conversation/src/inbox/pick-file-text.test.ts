@@ -31,3 +31,19 @@ test.each([
 ])('#pickFileText writes $title', (row) => {
   expect(pickFileText('look at these', row.files)).toBe(row.expected);
 });
+
+test.each([
+  { title: 'a vertical tab', breaking: '\u000B', escaped: '&#11;' },
+  { title: 'a form feed', breaking: '\u000C', escaped: '&#12;' },
+  { title: 'a next line', breaking: '\u0085', escaped: '&#133;' },
+  { title: 'a line separator', breaking: '\u2028', escaped: '&#8232;' },
+  { title: 'a paragraph separator', breaking: '\u2029', escaped: '&#8233;' },
+])('#pickFileText keeps a name with $title on its one line', (row) => {
+  const files = [
+    { shortID: 'fle_ab12', name: `left${row.breaking}right.png`, mediaType: 'image/png', bytes: 1 },
+  ];
+
+  expect(pickFileText('look at these', files)).toBe(
+    `look at these\n<file id="fle_ab12" name="left${row.escaped}right.png" type="image/png" bytes="1"/>`,
+  );
+});
