@@ -357,6 +357,7 @@ test("it calls the mail off as a stop, and sends nothing, when a change withdraw
       {
         actionID: mailed.actionID,
         operation: 'courier.mail',
+        once: null,
         cause: [],
         result: {
           kind: 'sent',
@@ -506,6 +507,7 @@ test("it calls the mail off as a stop, and sends nothing more, when a newer mail
       {
         actionID: mailed.actionID,
         operation: 'courier.mail',
+        once: null,
         cause: [{ type: 'courier.note', id: 'run-3' }],
         result: {
           kind: 'sent',

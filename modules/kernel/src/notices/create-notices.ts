@@ -167,6 +167,7 @@ async function readLateNotice(
   return {
     actionID,
     operation: action.operation,
+    once: action.once,
     cause: action.cause,
     result,
     hasSend: send !== undefined,

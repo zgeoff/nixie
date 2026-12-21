@@ -119,6 +119,36 @@ test('it answers that the answer is still to come, then tells the thread, when t
   ]);
 });
 
+test('it names the key the caller acted under in the late notice', async () => {
+  const ctx = await setupTest();
+
+  const slow = Promise.withResolvers<OutsideAnswer>();
+
+  ctx.outside.answer = () => slow.promise;
+
+  const acting = ctx.you.act(
+    'post.fetch',
+    { url: 'https://garden.test/peas' },
+    { once: 'thread-1/call-1' },
+  );
+
+  await waitFor(() => {
+    expect(ctx.outside.asked).toHaveLength(1);
+  });
+
+  ctx.clock.advance(30_000);
+
+  await acting;
+
+  slow.resolve({ kind: 'page', text: 'Sow in April' });
+
+  await waitFor(() => {
+    expect(ctx.readNotices()).toStrictEqual(['done']);
+  });
+
+  expect(ctx.notices.map((notice) => notice.once)).toStrictEqual(['thread-1/call-1']);
+});
+
 test('it refuses with the fields the far side gave', async () => {
   const ctx = await setupTest();
 

@@ -147,6 +147,7 @@
       "devDependencies": {
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -686,6 +687,20 @@
         "@heynixie/events": "workspace:*",
       },
     },
+    "modules/threads": {
+      "name": "@heynixie/threads",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/time": {
       "name": "@heynixie/time",
       "version": "0.0.0",
@@ -968,6 +983,8 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
 

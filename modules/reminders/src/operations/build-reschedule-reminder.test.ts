@@ -84,6 +84,7 @@ test('it lets an asked reschedule expire at the new time and keeps the old one',
     {
       actionID: asked.actionID,
       operation: 'reminders.reschedule',
+      once: null,
       cause: [],
       result: { kind: 'expired', actionID: asked.actionID, source: 'operation' },
       hasSend: false,

@@ -17,7 +17,8 @@ export interface Capabilities<Table extends Rows> extends TableFacts {
     caller: Caller,
   ) => readonly (OperationsFor<Table, Caller> | BroughtReach)[];
 
-  // The same for a kind of thread, which its feature names. A kind that no row names gets nothing.
+  // The same for a kind of thread, which its feature names. A kind that no row names gets only what
+  // features bring to it.
   readonly forKind: (kind: string) => readonly string[];
 }
 

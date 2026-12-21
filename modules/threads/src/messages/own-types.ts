@@ -1,0 +1,47 @@
+import type { ActionResult } from '@heynixie/kernel';
+import { z } from 'zod';
+import type { PastedSpan } from '../types.ts';
+import { createMessageType } from './create-message-type.ts';
+
+const span: z.ZodType<PastedSpan> = z.object({
+  start: z.int().nonnegative(),
+  end: z.int().nonnegative(),
+  source: z.enum(['pasted', 'dropped']),
+});
+
+// Words from the user, a feature or another thread.
+export const text = createMessageType({
+  value: z.object({
+    text: z.string(),
+    pasted: z.array(span).exactOptional(),
+    session: z.string().exactOptional(),
+    zone: z.string().exactOptional(),
+  }),
+});
+
+const actionResult = z.custom<ActionResult>(
+  (value) => typeof value === 'object' && value !== null && 'kind' in value,
+);
+
+const later = z.object({
+  shortID: z.string(),
+  untilMs: z.number(),
+  isBack: z.boolean(),
+  note: z.string().exactOptional(),
+});
+
+// The result of an action that came after its step moved on. key is what the step acted under, or
+// null for an action of a thread that has since ended. later says that the user put the question
+// off.
+export const lateResult = createMessageType({
+  value: z.object({
+    key: z.string().nullable(),
+    operation: z.string(),
+    result: actionResult,
+    later: later.exactOptional(),
+  }),
+});
+
+// The other thread ended, and never answered.
+export const unanswered = createMessageType({ value: z.object({ asked: z.string() }) });
+export const OWN_TYPES = { text, lateResult, unanswered } as const;

@@ -276,6 +276,9 @@ export interface ActionView {
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
 
+  // The key the caller acted under, or null when it gave none.
+  readonly once: string | null;
+
   // What the work that asked may use, so an approval is judged under the same limits.
   readonly onlyUses: readonly UseLimit[];
   readonly askedAtMs: number;

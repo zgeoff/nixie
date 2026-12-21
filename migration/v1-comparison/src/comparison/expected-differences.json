@@ -18,6 +18,7 @@
     "5c",
     "6a",
     "6b",
+    "7a",
     "10b"
   ],
   "differences": [
@@ -993,7 +994,7 @@
     },
     {
       "what": "v1 writes each of the user's messages with the device and the time since the last turn, and numbers it",
-      "why": { "kind": "step", "step": "7a" },
+      "why": { "kind": "step", "step": "8b" },
       "parts": [
         {
           "side": "v2",
@@ -1123,7 +1124,7 @@
     },
     {
       "what": "v1 numbers the message that a question was put off and sends it as an approval, where v2 sends it as an outcome",
-      "why": { "kind": "step", "step": "7a" },
+      "why": { "kind": "step", "step": "8e" },
       "parts": [
         {
           "side": "v1",
