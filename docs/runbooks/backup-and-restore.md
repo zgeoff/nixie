@@ -6,9 +6,7 @@ and what to do when it can't go on.
 
 ## Back up
 
-1. Run the backup, and name a folder that doesn't exist yet. The command refuses a name that ends in
-   `.partial`, and a folder beside the store whose name starts with the store's own name, such as
-   `<data_path>.schema-3`, because nixie keeps those names for itself:
+1. Run the backup, and name a folder that doesn't exist yet:
 
    ```bash
    nixie backup --to <backup_folder>

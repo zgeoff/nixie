@@ -550,7 +550,7 @@ test('it refuses a backup into a folder that exists, and leaves the folder as it
 });
 
 test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
-  'it refuses a backup into %s, a name nixie keeps for itself, and writes nothing',
+  'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder or record',
   async (name) => {
     const ctx = setupTest();
 
