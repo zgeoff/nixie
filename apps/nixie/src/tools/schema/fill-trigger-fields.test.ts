@@ -29,6 +29,12 @@ interface AlarmScope extends Scope {
   readonly subjects: never;
 }
 
+interface TideScope extends Scope {
+  readonly name: 'tide';
+  readonly tables: object;
+  readonly subjects: never;
+}
+
 async function setupTest() {
   const planned: unknown[] = [];
 
@@ -38,10 +44,11 @@ async function setupTest() {
   };
 
   // The column of the home kind in the capabilities table.
-  const column = ['home.plan', 'bell.rang', 'alarm.set'];
+  const column = ['home.plan', 'bell.rang', 'alarm.set', 'tide.turned'];
 
-  // A feature that runs threads, with a tool that takes what to wait for and gives it back, and two
-  // sources of triggers, one with a time in its match. Each start takes fresh ones.
+  // A feature that runs threads, with a tool that takes what to wait for and gives it back, and three
+  // sources of triggers: one with a time in its match, and one whose match names its time and holds
+  // itself. Each start takes fresh ones.
   const buildAll = (left: readonly ('bell' | 'alarm')[]) => {
     const homeKit = defineFeature<object>()({
       name: 'home',
@@ -67,6 +74,7 @@ async function setupTest() {
 
     const rang = threads.messages.type({ value: z.object({}) });
     const went = threads.messages.type({ value: z.object({}) });
+    const turned = threads.messages.type({ value: z.object({}) });
 
     const bellOffers = {
       rang: {
@@ -83,6 +91,22 @@ async function setupTest() {
         match: z.object({ atMs: field.time().describe('When it goes off.') }),
         whileRunning: 'count',
         message: went,
+      },
+    } as const;
+
+    const tideMatch = z.object({
+      atMs: field.time().describe('When it turns.').meta({ id: 'turnAt' }),
+      get next() {
+        return tideMatch.optional();
+      },
+    });
+
+    const tideOffers = {
+      turned: {
+        description: 'The tide turns.',
+        match: tideMatch,
+        whileRunning: 'count',
+        message: turned,
       },
     } as const;
 
@@ -106,12 +130,23 @@ async function setupTest() {
       },
     });
 
+    const tide = defineFeature<object>()({
+      name: 'tide',
+      subjects: {},
+      migrations: [],
+      uses: {
+        threads: threads.messages.use({ turned }),
+        triggers: threads.triggers.offer<TideScope, typeof tideOffers>({ offers: tideOffers }),
+      },
+    });
+
     const home = homeKit.feature({ operations: { 'home.plan': plan } });
 
     const features: Feature[] = [
       home,
       ...(left.includes('bell') ? [] : [bell.feature({ operations: {} })]),
       ...(left.includes('alarm') ? [] : [alarm.feature({ operations: {} })]),
+      tide.feature({ operations: {} }),
     ];
 
     const service: ThreadsService = threads.create({
@@ -179,6 +214,8 @@ async function setupTest() {
 
       return isRecord(properties) ? properties['when'] : null;
     },
+    readNamedParts: () =>
+      tools.specs().find((one) => one.name === 'home_plan')?.inputSchema['$defs'] ?? null,
     restartWithout: async (left: readonly ('bell' | 'alarm')[]) => {
       const next = buildAll(left);
 
@@ -242,6 +279,23 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
           required: ['on', 'match'],
           additionalProperties: false,
         },
+        {
+          type: 'object',
+          description: 'The tide turns.',
+          properties: {
+            on: { const: 'tide.turned' },
+            match: {
+              type: 'object',
+              properties: {
+                atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+                next: { $ref: '#/$defs/trigger:tide.turned' },
+              },
+              required: ['atMs'],
+            },
+          },
+          required: ['on', 'match'],
+          additionalProperties: false,
+        },
       ],
     },
     after: {
@@ -267,6 +321,23 @@ test('it offers what the caller may wait for now, and drops what has gone', asyn
           required: ['on', 'match'],
           additionalProperties: false,
         },
+        {
+          type: 'object',
+          description: 'The tide turns.',
+          properties: {
+            on: { const: 'tide.turned' },
+            match: {
+              type: 'object',
+              properties: {
+                atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+                next: { $ref: '#/$defs/trigger:tide.turned' },
+              },
+              required: ['atMs'],
+            },
+          },
+          required: ['on', 'match'],
+          additionalProperties: false,
+        },
       ],
     },
   });
@@ -285,6 +356,54 @@ test('it reads a time inside a match as it reads any other', async () => {
     planned: [{ on: 'alarm.set', match: { atMs: Date.UTC(2031, 1, 3, 22) } }],
     isError: false,
     text: expect.stringContaining('2031-02-04T09:00:00+11:00 (Tuesday)'),
+  });
+});
+
+test('it reads a named time inside a match, and one in a match that holds itself, as it reads any other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTriggers();
+
+  const outcome = await ctx.plan({
+    when: {
+      on: 'tide.turned',
+      match: { atMs: '2031-02-04T09:00', next: { atMs: '2031-02-05T09:00' } },
+    },
+  });
+
+  expect({ planned: ctx.planned, isError: outcome.isError }).toStrictEqual({
+    planned: [
+      {
+        on: 'tide.turned',
+        match: { atMs: Date.UTC(2031, 1, 3, 22), next: { atMs: Date.UTC(2031, 1, 4, 22) } },
+      },
+    ],
+    isError: false,
+  });
+});
+
+test("it shows the named parts of a match beside the tool's own, under the trigger's name", async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTriggers();
+
+  const time = {
+    type: 'string',
+    description:
+      'When it turns. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in Australia/Sydney, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
+  };
+
+  expect(ctx.readNamedParts()).toStrictEqual({
+    __schema0: expect.any(Object),
+    'trigger:tide.turned': {
+      type: 'object',
+      properties: {
+        atMs: { $ref: '#/$defs/trigger:tide.turned:turnAt' },
+        next: { $ref: '#/$defs/trigger:tide.turned' },
+      },
+      required: ['atMs'],
+    },
+    'trigger:tide.turned:turnAt': time,
   });
 });
 
