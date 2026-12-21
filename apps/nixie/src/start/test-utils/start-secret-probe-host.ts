@@ -20,8 +20,13 @@ export interface SecretProbePlan {
   // /token and answers a read at /shed.
   readonly origin: string;
 
-  // The network the host starts with in place of the real one.
+  // The network the host starts with in place of the real one, which the probe's read also leaves
+  // through.
   readonly network: WaysOut;
+
+  // Set, the host opens the real network with these ranges denied, as nixie start does, and only
+  // the probe's read leaves through the test network.
+  readonly deniedRanges?: readonly string[];
 }
 
 type ProbeFeature = ReturnType<typeof buildProbeFeature>;
@@ -40,7 +45,9 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
       ids: systemIDs,
       onCommitHookError: logError,
       onWorkerFailure: logError,
-      network: plan.network,
+      ...(plan.deniedRanges === undefined
+        ? { network: plan.network }
+        : { deniedRanges: plan.deniedRanges }),
       addedRows: { 'probe.read': ['conversation'] },
       buildAddedFeatures: (vault) => {
         probe = buildProbeFeature(plan.origin, withSecrets(plan.network, vault.unsealing).fetch);

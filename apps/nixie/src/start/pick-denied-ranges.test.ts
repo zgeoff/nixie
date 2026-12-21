@@ -43,6 +43,24 @@ function setupTest() {
         origin: 'https://shed.example',
         network,
       }),
+
+    // Starts the host on the real network it opens with the picked ranges, with a probe whose site
+    // is the address 93.184.216.34, so the vault's renewal there finds no name to look up.
+    startOnOwnNetwork: async (settings: Parameters<typeof pickDeniedRanges>[0]) => {
+      const picked = pickDeniedRanges(settings);
+
+      invariant(picked.kind === 'picked', `the settings were refused: ${JSON.stringify(picked)}`);
+
+      return startSecretProbeHost({
+        store: await writeInstalledStore(folder),
+        origin: 'https://93.184.216.34',
+        network: {
+          fetch: () => Promise.reject(new Error('the probe read went out')),
+          connect: () => Promise.reject(new Error('the probe read went out')),
+        },
+        deniedRanges: picked.ranges,
+      });
+    },
   };
 }
 
@@ -97,6 +115,28 @@ test('it refuses a fetch with a sealed secret to a name that resolves into the d
       },
     },
     lookups: ['shed.example'],
+  });
+});
+
+test("it refuses the vault's renewal to an address on the deny list, on the network a start opens", async () => {
+  const ctx = setupTest();
+
+  const probe = await ctx.startOnOwnNetwork({ NIXIE_EGRESS_DENY: '93.184.216.0/24' });
+  const sent = await probe.put('shed-token-larkspur');
+  const kept = await probe.read(sent);
+
+  expect(kept).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason:
+          'prepare failed: 93.184.216.34 resolves to 93.184.216.34, which is not a public address',
+      },
+    },
   });
 });
 

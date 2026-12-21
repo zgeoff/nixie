@@ -10,6 +10,11 @@ test('#collectFollowUps names the bootstrap settings, with no value, for a sourc
       names: ['NIXIE_OWNER_NAME', 'NIXIE_OWNER_ZONE', 'NIXIE_WAKE_AFTER'],
       detail: expect.any(String),
     },
+    {
+      kind: 'set-bootstrap',
+      names: ['NIXIE_HOST_ADDRESSES', 'NIXIE_EGRESS_DENY'],
+      detail: expect.stringContaining('IMP_HOST_ADDRESSES and IMP_EGRESS_DENY'),
+    },
     { kind: 'unset', names: ['NIXIE_DEFINITIONS_DIR'], detail: expect.any(String) },
   ]);
 });
@@ -20,7 +25,7 @@ test('#collectFollowUps asks to pair again when v1 sign-in tables hold rows', ()
       { table: 'identities', rows: 2, class: 'not-supported', feature: 'sign-in' },
       { table: 'passkeys', rows: 1, class: 'not-supported', feature: 'sign-in' },
       { table: 'refusals', rows: 0, class: 'not-supported', feature: 'sign-in' },
-    ]).slice(2),
+    ]).slice(3),
   ).toStrictEqual([
     {
       kind: 'pair-again',
@@ -36,7 +41,7 @@ test('#collectFollowUps groups the rows of each feature v2 lacks, so the source 
       { table: 'mail_messages', rows: 3, class: 'no-feature-yet', feature: 'mail' },
       { table: 'mail_threads', rows: 2, class: 'no-feature-yet', feature: 'mail' },
       { table: 'places', rows: 0, class: 'no-feature-yet', feature: 'places' },
-    ]).slice(2),
+    ]).slice(3),
   ).toStrictEqual([
     {
       kind: 'keep-source',
@@ -57,7 +62,7 @@ test('#collectFollowUps lists lapsed rows as dropped with their reason and count
         class: 'lapsed',
         reason: 'v1 enrolment codes lapse 15 minutes after they are issued',
       },
-    ]).slice(2),
+    ]).slice(3),
   ).toStrictEqual([
     {
       kind: 'dropped',
