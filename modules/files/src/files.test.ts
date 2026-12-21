@@ -363,6 +363,28 @@ test('it names a file by its name and type on the card that shows it', async () 
   expect(facts).toStrictEqual({ name: 'beans.png', type: 'image/png' });
 });
 
+test('it names a fresh upload by its name and type on the card of the post that holds it', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
+    name: 'robin.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+
+  await ctx.service.web.writeUpload(file, PNG);
+
+  const facts = await ctx.host.host.readPorts((wired) =>
+    ctx.service.readFileFacts(wired, { type: 'files.file', id: file }),
+  );
+
+  expect(facts).toStrictEqual({ name: 'robin.png', type: 'image/png' });
+});
+
 test('it saves a picture that a send got, for the thread that asked', async () => {
   const ctx = await setupTest();
   const ordered = await ctx.order('home');

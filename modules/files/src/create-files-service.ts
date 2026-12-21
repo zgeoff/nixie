@@ -337,7 +337,16 @@ export function createFilesService(options: FilesOptions): FilesService {
     }),
     readThreadFile,
     web,
+
+    // An upload is saved only as the message that holds it is delivered, so the card of that message
+    // names it from what the upload said.
     readFileFacts: kit.readPort(async (tx, file: SubjectRef) => {
+      const held = file.type === FILE_SUBJECT_TYPE ? heldFiles.get(file.id) : undefined;
+
+      if (held?.isUpload === true) {
+        return { name: held.name, type: held.mediaType };
+      }
+
       const saved = file.type === FILE_SUBJECT_TYPE ? await readSavedFile(tx, file.id) : null;
 
       return saved === null ? null : { name: saved.info.name, type: saved.info.mediaType };
