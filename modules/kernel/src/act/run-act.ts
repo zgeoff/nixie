@@ -4,7 +4,8 @@ import { match } from 'ts-pattern';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
-import { CALLED_OFF_REASON, CUT_OFF_REASON } from './constants.ts';
+import { CALLED_OFF_REASON, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
+import type { CauseRun } from './create-cause-grants.ts';
 import type { OnceFlight, OnceFlights } from './create-once-flights.ts';
 import { isRoutine } from './is-routine.ts';
 import { judgeAction } from './judge-action.ts';
@@ -21,16 +22,6 @@ import type { ActDeps, ActRequest } from './types.ts';
 import { writeClaim } from './write-claim.ts';
 import { ActionStoppedError, writeNewAction } from './write-new-action.ts';
 import type { NewAction, RunOutside } from './write-new-action.ts';
-
-// The parsed request, before the action is recorded.
-interface Keyed {
-  readonly request: ActRequest;
-  readonly installed: InstalledOperation;
-  readonly value: unknown;
-  readonly plain: NewAction['plain'];
-  readonly inputDigest: string;
-  readonly signal: AbortSignal;
-}
 
 // One action, start to end: parse, what the caller's key already did, the operation's own check,
 // impact and policy before prepare, prepare outside any transaction, then the commit. A check that
@@ -63,23 +54,62 @@ export async function runAct(
     return { kind: 'invalid', issues: input.issues };
   }
 
-  const signal = buildSignal(deps, request);
-
   if (deps.context.signal.aborted || request.signal?.aborted === true) {
     return { kind: 'stopped', hasBegun: false };
   }
 
-  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+  const run = deps.context.grants.startRun(request.cause);
 
-  const keyed: Keyed = {
-    request,
-    installed,
-    value: input.value,
-    plain: input.plain,
-    inputDigest,
-    signal,
-  };
+  try {
+    return await runStarted(deps, flights, {
+      request,
+      installed,
+      value: input.value,
+      plain: input.plain,
+      inputDigest: buildInputDigest(installed.name, input.plain, deps.env.fingerprint),
+      signal: buildSignal(deps, request, run.signal),
+      run,
+    });
+  } finally {
+    deps.context.grants.endRun(run);
+  }
+}
 
+function buildSignal(
+  deps: ActDeps,
+  request: ActRequest,
+  forgotten: AbortSignal | null = null,
+): AbortSignal {
+  return AbortSignal.any([
+    deps.context.signal,
+    deps.context.grants.signalFor(request.cause),
+    ...(request.signal === null ? [] : [request.signal]),
+    ...(forgotten === null ? [] : [forgotten]),
+  ]);
+}
+
+// The parsed request, before the action is recorded.
+interface Keyed {
+  readonly request: ActRequest;
+  readonly installed: InstalledOperation;
+  readonly value: unknown;
+  readonly plain: NewAction['plain'];
+  readonly inputDigest: string;
+  readonly signal: AbortSignal;
+  readonly run: CauseRun;
+}
+
+// A wait for another call under the key ends only on a stop: a forget during it cuts off this
+// action once it begins.
+async function runStarted(
+  deps: ActDeps,
+  flights: OnceFlights,
+  keyed: Keyed,
+): Promise<ActionResult> {
+  const request = keyed.request;
+  const installed = keyed.installed;
+  const signal = keyed.signal;
+  const inputDigest = keyed.inputDigest;
   const once = request.once;
 
   if (once === null) {
@@ -88,7 +118,7 @@ export async function runAct(
 
   const key = { operation: installed.name, once };
 
-  const ran = await runUnderKey(flights, key, signal, async (flight) => {
+  const ran = await runUnderKey(flights, key, buildSignal(deps, request), async (flight) => {
     const replay = await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, inputDigest));
 
     return match(replay)
@@ -107,14 +137,6 @@ export async function runAct(
   });
 
   return ran.kind === 'ran' ? ran.result : readStop(deps, request);
-}
-
-function buildSignal(deps: ActDeps, request: ActRequest): AbortSignal {
-  return AbortSignal.any([
-    deps.context.signal,
-    deps.context.grants.signalFor(request.cause),
-    ...(request.signal === null ? [] : [request.signal]),
-  ]);
 }
 
 async function runNew(
@@ -184,7 +206,11 @@ async function runNew(
   );
 
   if (judged.kind === 'stopped') {
-    return readStop(deps, request);
+    const stop = await readStop(deps, request);
+
+    return stop.kind === 'stopped' && isForgotten(deps, keyed.run)
+      ? writeForgotten(deps, { ...common, routine: false })
+      : stop;
   }
 
   const action = { ...common, routine: isRoutine(request, judged, installed.isLook === true) };
@@ -266,9 +292,9 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
   });
 }
 
-// The prepare began and was called off. A stopped cause records the action as revoked. A caller
-// that gave up records why, when the action holds a claim, so activity shows work that may have
-// reached outside. A host that stops leaves its claim for the next start to settle.
+// The prepare began and was called off. A stopped cause records the action as revoked, a forget in
+// its cause as failed, and a caller that gave up with a claim as called off, so activity shows work
+// that may have reached outside. A host that stops leaves its claim for the next start to settle.
 async function writeCalledOff(
   deps: ActDeps,
   action: Omit<NewAction, 'before'>,
@@ -284,6 +310,10 @@ async function writeCalledOff(
     return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } });
   }
 
+  if (isForgotten(deps, action.run)) {
+    return writeForgotten(deps, action);
+  }
+
   if (action.claimed !== null) {
     await writeActionOrStop(deps, {
       ...action,
@@ -292,6 +322,19 @@ async function writeCalledOff(
   }
 
   return { kind: 'stopped', hasBegun };
+}
+
+function isForgotten(deps: ActDeps, run: CauseRun): boolean {
+  return run.signal.aborted && !deps.context.signal.aborted;
+}
+
+// A forget cut the action off: it keeps nothing, and the caller hears it failed, so its thread goes
+// on and nothing calls it again.
+function writeForgotten(deps: ActDeps, action: Omit<NewAction, 'before'>): Promise<ActionResult> {
+  return writeActionOrStop(deps, {
+    ...action,
+    before: { kind: 'failed', reason: FORGOTTEN_REASON },
+  });
 }
 
 // An operation with no prepare does nothing outside the store, so a stop at its commit look leaves

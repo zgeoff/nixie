@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -50,8 +52,60 @@ async function setupTest() {
     apply: (_tx, input) => Promise.resolve(done({ label: input.label })),
   });
 
+  const tending = {
+    started: Promise.withResolvers<undefined>(),
+    gate: Promise.withResolvers<undefined>(),
+  };
+
+  // Reads the event it names, if any, then waits until its call is cut off, or until the gate
+  // opens.
+  const tend = kit.operation({
+    description: 'Tends a bed.',
+    input: z.object({ eventID: z.string().nullable(), until: z.enum(['abort', 'gate']) }),
+    output: z.object({ tended: z.literal(true) }),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Tend a bed.', fields: [] }),
+    prepare: async (input, context) => {
+      const eventID = input.eventID;
+
+      if (eventID !== null) {
+        await context.read((tx) => tx.readPayload(eventID));
+      }
+
+      tending.started.resolve(undefined);
+
+      if (input.until === 'abort') {
+        return waitForAbort(context.signal);
+      }
+
+      await tending.gate.promise;
+
+      return null;
+    },
+    apply: () => Promise.resolve(done({ tended: true as const })),
+  });
+
+  const uproot = kit.operation({
+    description: 'Uproots a bed and forgets it.',
+    input: z.object({ bedID: z.string() }),
+    output: z.object({ erasedEvents: z.int() }),
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Uproot a bed.', fields: [] }),
+    apply: async (tx, input) => {
+      const forgotten = await tx.forget({ type: 'garden.bed', id: input.bedID });
+
+      return done({ erasedEvents: forgotten.erasedEvents });
+    },
+  });
+
   const garden = kit.feature({
-    operations: { 'garden.look': look, 'garden.plant': plant, 'garden.label': label },
+    operations: {
+      'garden.look': look,
+      'garden.plant': plant,
+      'garden.label': label,
+      'garden.tend': tend,
+      'garden.uproot': uproot,
+    },
     projections: [
       kit.projection({
         name: 'names',
@@ -132,6 +186,27 @@ async function setupTest() {
       ),
     forget: (bedID: string) =>
       testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
+    forgetThenFail: (bedID: string) =>
+      testHost.write(garden, async (tx) => {
+        await tx.forget({ type: 'garden.bed', id: bedID });
+
+        throw new Error('the port failed after the forget');
+      }),
+    inBed: (bedID: string) =>
+      testHost.capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] }),
+    tendingStarted: tending.started.promise,
+    readTendResults: async () => {
+      const page = await testHost.capability().act('kernel.activity', {});
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records
+        .filter((record) => record.operation === 'garden.tend')
+        .map((record) => record.result);
+    },
+    openGate: () => {
+      tending.gate.resolve(undefined);
+    },
     readPayloadKinds: (eventIDs: readonly string[]) =>
       testHost.read(garden, async (tx) => {
         const kinds: string[] = [];
@@ -376,5 +451,156 @@ test('#forget erases a held action and the words it keeps, and withdraws its car
         },
       },
     ],
+  });
+});
+
+test('#forget aborts the prepare of an action whose cause holds the forgotten subject, and the action ends failed', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  const tending = ctx
+    .inBed(planted.subject.id)
+    .act('garden.tend', { eventID: null, until: 'abort' });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(planted.subject.id);
+
+  const result = await tending;
+  const activity = await ctx.readTendResults();
+
+  expect({ result, activity }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+    },
+    activity: ['failed'],
+  });
+});
+
+test('#forget aborts the prepare of an action whose cause holds a subject the forget wholly erased with a copy', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const shed = await ctx.plantBed('shed', [north.subject.id]);
+
+  const tending = ctx.inBed(shed.subject.id).act('garden.tend', { eventID: null, until: 'abort' });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(north.subject.id);
+
+  const result = await tending;
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+  });
+});
+
+test('#forget leaves running the prepare of an action whose cause holds another subject, and changes nothing but what it erases', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const south = await ctx.plantBed('south');
+
+  const tending = ctx.inBed(south.subject.id).act('garden.tend', { eventID: null, until: 'gate' });
+
+  await ctx.tendingStarted;
+
+  const forgotten = await ctx.forget(north.subject.id);
+
+  ctx.openGate();
+
+  const result = await tending;
+
+  expect({ forgotten, result }).toStrictEqual({
+    forgotten: { erasedEvents: 1, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    result: { kind: 'done', actionID: expect.any(String), value: { tended: true }, sources: [] },
+  });
+});
+
+test('#forget records no stop, so a new action in the cause it aborted runs', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const south = await ctx.plantBed('south');
+
+  const bed = ctx.inBed(north.subject.id);
+  const tending = bed.act('garden.tend', { eventID: null, until: 'abort' });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(north.subject.id);
+
+  await tending;
+
+  const result = await bed.act('garden.look', { eventID: south.eventID });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { name: 'south' },
+    sources: [south.subject],
+  });
+});
+
+test('#forget in a write transaction that rolls back aborts nothing', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  const tending = ctx
+    .inBed(planted.subject.id)
+    .act('garden.tend', { eventID: null, until: 'gate' });
+
+  await ctx.tendingStarted;
+
+  await Promise.allSettled([ctx.forgetThenFail(planted.subject.id)]);
+
+  ctx.openGate();
+
+  const result = await tending;
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { tended: true },
+    sources: [],
+  });
+});
+
+test('#forget keeps no result of an action whose prepare read the subject before the forget, and whose commit came after it', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  const tending = ctx.capability().act('garden.tend', { eventID: planted.eventID, until: 'gate' });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(planted.subject.id);
+
+  ctx.openGate();
+
+  const result = await tending;
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+  });
+});
+
+test('#forget leaves the action that runs it to finish its own apply', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  const result = await ctx
+    .inBed(planted.subject.id)
+    .act('garden.uproot', { bedID: planted.subject.id });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 1 },
+    sources: [],
   });
 });

@@ -128,6 +128,9 @@ export interface ForgetRequest {
   readonly subject: SubjectRef;
   readonly actorID: string;
   readonly atMs: number;
+
+  // The action whose apply forgets, which the forget leaves to finish; null outside an action.
+  readonly actionID: ActionID | null;
 }
 
 export interface InstalledOperation {

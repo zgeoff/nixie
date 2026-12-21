@@ -78,6 +78,11 @@ field is optional.
   event that copies it. It also counts each subject that an action read with `readOwnActions` drew
   on. A forget of the subject also erases the results drawn from it.
 - Expect a forget to leave in place a result drawn only from the feature's own tables.
+- Expect a forget to cut off an action still running when the forget commits. When the action's
+  cause holds a subject the forget erased, the kernel aborts the prepare's signal once. When the
+  action read such a subject, the kernel keeps no result at commit, unless apply refused. Either way
+  the action ends failed, the cause records no stop, and its next action runs. A forget never cuts
+  off the action whose apply runs it.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again

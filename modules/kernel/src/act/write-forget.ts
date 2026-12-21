@@ -38,9 +38,12 @@ export async function writeForget(
     .parts()
     .questions.withdraw(ktx, { kind: 'forget', subject: request.subject }, erased);
 
-  // The store's scrub never throws: one a reader blocks stays pending and is retried.
+  // The store's scrub never throws: one a reader blocks stays pending and is retried. Work still
+  // running in a cause the forget erased is cut off once, so it can't write what was forgotten back;
+  // the cause records no stop, and its next action runs.
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
+    deps.context.grants.abortRunning(subjects, request.actionID);
   });
 
   return { erasedEvents: erased.length, erasedResults, withdrawnQuestions, abandonedSends };
