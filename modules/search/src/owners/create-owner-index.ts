@@ -4,6 +4,7 @@ import { collectMergedRankings } from '../ranking/collect-merged-rankings.ts';
 import type { RankedMatch } from '../ranking/collect-merged-rankings.ts';
 import { createVectorIndex } from '../ranking/create-vector-index.ts';
 import { splitContentWords } from '../ranking/split-content-words.ts';
+import { splitWords } from '../ranking/split-words.ts';
 import { pickSearchMode } from '../search-modes/pick-search-mode.ts';
 import type {
   KeywordIndex,
@@ -45,6 +46,7 @@ export interface OwnerIndexOptions {
   // False with no encoder wired, so no text waits for vectors that never come.
   readonly hasEncoder: boolean;
   readonly excludedWords: readonly string[];
+  readonly keepsFunctionWords: boolean;
 }
 
 export interface OwnerIndex {
@@ -68,6 +70,7 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
   const entries = new Map<string, SubjectEntry>();
 
   const vectorIndex = createVectorIndex();
+  const split = options.keepsFunctionWords ? splitWords : splitContentWords;
 
   const isVectoring =
     options.hasEncoder &&
@@ -108,7 +111,7 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
       const keywordKeys = (keywordTexts ?? []).map((_, place) => toTextKey(key, place));
 
       for (const [place, text] of (keywordTexts ?? []).entries()) {
-        options.keywords.set(toTextKey(key, place), splitContentWords(text));
+        options.keywords.set(toTextKey(key, place), split(text));
       }
 
       vectorIndex.remove(key);
@@ -193,10 +196,11 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
 
       const keywordLimit = Math.max(1, countKeywordKeys());
 
-      const textMatches = options.keywords.readMatches(splitContentWords(request.text), {
+      const textMatches = options.keywords.readMatches(split(request.text), {
         limit: keywordLimit,
         minScore: request.minScore ?? 0,
         excludedWords: options.excludedWords,
+        ...(request.isEveryWord === true ? { isEveryWord: true } : {}),
       });
 
       const keywordMatches = pickBestTexts(textMatches)

@@ -25,6 +25,10 @@ export interface SearchOwner {
   // phrases. Each name has an index of its own.
   readonly name?: string;
   readonly declarations: readonly SearchDeclaration[];
+
+  // Indexes and queries every word, such as "before" and "the", so that "book before dawn" never
+  // finds "book after dawn". Left out, function words drop from both texts and queries.
+  readonly keepsFunctionWords?: true;
 }
 
 // The distribution wires one. id names the model and its settings and is known without loading
@@ -57,6 +61,10 @@ export interface KeywordQuery {
   readonly minScore?: number;
   readonly excludedKeys?: readonly string[];
   readonly excludedWords?: readonly string[];
+
+  // Matches only a key that holds every query word left after excludedWords. Left out, a key that
+  // holds any of them matches.
+  readonly isEveryWord?: true;
 }
 
 // A full-text index held in process memory only, ranked by BM25 with stemming. The distribution
@@ -133,6 +141,10 @@ export interface SearchRequest {
   readonly isVisible?: (subject: SubjectRef) => boolean;
   readonly minScore?: number;
   readonly minSimilarity: number;
+
+  // A text matches by its words only when it holds every word of text. A query that keeps no word
+  // then matches nothing by words.
+  readonly isEveryWord?: true;
 }
 
 export interface SearchHit {

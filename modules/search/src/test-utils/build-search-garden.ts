@@ -6,6 +6,9 @@ import type { SearchDeclaration } from '../types.ts';
 export interface SearchGardenOptions {
   // What the labels use declares in place of each bed's labels.
   readonly labels?: readonly SearchDeclaration[];
+
+  // Whether the notes use keeps function words.
+  readonly keepsFunctionWords?: true;
 }
 
 // A garden whose beds are searchable twice: by their note, and by each of their labels alone, under
@@ -17,6 +20,7 @@ export function buildSearchGarden(options: SearchGardenOptions = {}) {
     migrations: [],
     uses: {
       notes: search.use({
+        ...(options.keepsFunctionWords === true ? { keepsFunctionWords: true } : {}),
         declarations: [{ kind: 'garden.planted', keywords: readNote, vectors: readNote }],
       }),
       labels: search.use({

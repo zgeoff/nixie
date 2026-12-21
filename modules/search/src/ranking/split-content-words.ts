@@ -1,7 +1,9 @@
+import { splitWords } from './split-words.ts';
+
 // Porter stems some content words to a function word ("one" to "on"), so a filter on the query
 // side alone lets "one" match an item that holds "on".
 export function splitContentWords(text: string): readonly string[] {
-  return (text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((word) => !isFunctionWord(word));
+  return splitWords(text).filter((word) => !isFunctionWord(word));
 }
 
 const functionWords: ReadonlySet<string> = new Set([

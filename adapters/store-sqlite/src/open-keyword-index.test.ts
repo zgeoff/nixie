@@ -88,6 +88,49 @@ test('it ranks the entries that hold any query word, best first, with higher sco
   expect(found[1]?.score).toBePositive();
 });
 
+test('it matches only the entries that hold every query word when every word counts', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'library closes six',
+    'item-b': 'library Elm Street closes six Sundays',
+    'item-c': 'Sundays swim',
+  });
+
+  expect(ctx.readKeys('Sundays library', { limit: 10, isEveryWord: true })).toStrictEqual([
+    'item-b',
+  ]);
+});
+
+test('it keeps "before" apart from "after" when the words of both and of the query are kept whole', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'book before dawn', 'item-b': 'book after dawn' });
+
+  expect(ctx.readKeys('book before dawn', { limit: 10, isEveryWord: true })).toStrictEqual([
+    'item-a',
+  ]);
+});
+
+test('it matches nothing for a removed key, even when every word counts', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'gate code', 'item-b': 'gate hinge' });
+  ctx.index.remove('item-a');
+
+  expect(ctx.readKeys('gate code', { limit: 10, isEveryWord: true })).toStrictEqual([]);
+});
+
+test('it matches nothing when every word counts and each query word is excluded', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'Nixie keeps spare key list' });
+
+  expect(
+    ctx.readKeys('Nixie', { limit: 10, excludedWords: ['Nixie'], isEveryWord: true }),
+  ).toStrictEqual([]);
+});
+
 test('it matches a word through its porter stem and a composed accent to a decomposed one', () => {
   const ctx = setupTest();
 
