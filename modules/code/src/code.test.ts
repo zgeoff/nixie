@@ -537,12 +537,9 @@ test('it keeps nothing from a run whose input file was forgotten between its pre
   const result = await running;
 
   expect(result).toStrictEqual({
-    kind: 'refused',
+    kind: 'failed',
     actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      message: `The file ${file} was forgotten during the run, so nixie kept nothing from it.`,
-    },
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 
@@ -744,7 +741,7 @@ test('it destroys its sandbox and runs nothing when its thread is forgotten duri
     result: {
       kind: 'failed',
       actionID: expect.any(String),
-      reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+      reason: 'A forget came during this action, so nixie kept nothing from it.',
     },
     programs: [],
     made: 2,
@@ -987,12 +984,9 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
   const result = await running;
 
   expect(result).toStrictEqual({
-    kind: 'refused',
+    kind: 'failed',
     actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      message: `The file ${written.file} was forgotten during the run, so nixie kept nothing from it.`,
-    },
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 

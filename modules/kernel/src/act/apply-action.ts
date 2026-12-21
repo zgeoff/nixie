@@ -155,12 +155,13 @@ export async function applyAction(
           },
         );
 
-        if (outcome.kind === 'refused') {
-          throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
-        }
-
+        // Before a refusal, whose text may come from what the forget erased.
         if (hasForgottenRead(reads, request.run.erased)) {
           throw new UnkeptApplyError({ kind: 'forgotten' });
+        }
+
+        if (outcome.kind === 'refused') {
+          throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
         }
 
         if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {

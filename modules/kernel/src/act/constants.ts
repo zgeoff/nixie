@@ -71,10 +71,8 @@ export const CAUSE_STOPPED_CLEAR = z.object({
 export const CUT_OFF_REASON =
   'This call was interrupted, and nixie does not know whether it ran. Check before you call.';
 
-// What the assistant reads of an action that a forget cut off, because something it used was
-// forgotten while it ran, in v1's words.
-export const FORGOTTEN_REASON =
-  'Something this used was forgotten while it ran, so nixie kept nothing from it.';
+// What the assistant reads of an action that a forget came during, in v1's words for a code run.
+export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';
 
 // What the record of an action reads when its caller gave up on it while it ran.
 export const CALLED_OFF_REASON =

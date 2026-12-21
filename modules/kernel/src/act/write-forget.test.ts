@@ -2,8 +2,11 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
+import { refuse } from '../authoring/refuse.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import type { ActionResult } from '../types.ts';
+import { runTestThread } from './test-utils/run-test-thread.ts';
 import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
 async function setupTest() {
@@ -85,6 +88,26 @@ async function setupTest() {
     apply: () => Promise.resolve(done({ tended: true as const })),
   });
 
+  // Reads the name a garden event holds, waits until the gate opens, then refuses with the name.
+  const weed = kit.operation({
+    description: 'Weeds the bed a garden event names.',
+    input: z.object({ eventID: z.string() }),
+    output: z.null(),
+    refusal: z.object({ name: z.string() }),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
+    prepare: async (input, context) => {
+      const read = await context.read((tx) => tx.readPayload(input.eventID));
+
+      tending.started.resolve(undefined);
+
+      await tending.gate.promise;
+
+      return read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
+    },
+    apply: (_tx, _input, name) => Promise.resolve(refuse({ name })),
+  });
+
   // Asks first, then waits until its call is cut off, or until the gate opens.
   const prune = kit.operation({
     description: 'Prunes a bed.',
@@ -127,6 +150,7 @@ async function setupTest() {
       'garden.tend': tend,
       'garden.uproot': uproot,
       'garden.prune': prune,
+      'garden.weed': weed,
     },
     projections: [
       kit.projection({
@@ -226,13 +250,20 @@ async function setupTest() {
     afterAction: (actionID: string) =>
       testHost.capability(undefined, { cause: [{ type: 'kernel.action', id: actionID }] }),
     tendingStarted: tending.started.promise,
-    readTendResults: async () => {
+    readSettledPayload: async (result: ActionResult) => {
+      invariant('actionID' in result, 'only a recorded action has records');
+
+      const payloads = await testHost.readActionPayloads(result.actionID);
+
+      return payloads.settled;
+    },
+    readResults: async (operation: string) => {
       const page = await testHost.capability().act('kernel.activity', {});
 
       invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
 
       return page.value.records
-        .filter((record) => record.operation === 'garden.tend')
+        .filter((record) => record.operation === operation)
         .map((record) => record.result);
     },
     approvePrune: async () => {
@@ -516,13 +547,13 @@ test('#forget aborts the prepare of an action whose cause holds the forgotten su
   await ctx.forget(planted.subject.id);
 
   const result = await tending;
-  const activity = await ctx.readTendResults();
+  const activity = await ctx.readResults('garden.tend');
 
   expect({ result, activity }).toStrictEqual({
     result: {
       kind: 'failed',
       actionID: expect.any(String),
-      reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+      reason: 'A forget came during this action, so nixie kept nothing from it.',
     },
     activity: ['failed'],
   });
@@ -550,7 +581,7 @@ test('#forget aborts the prepare of an approved action whose cause holds the for
       result: {
         kind: 'failed',
         actionID: expect.any(String),
-        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+        reason: 'A forget came during this action, so nixie kept nothing from it.',
       },
     },
     sources: expect.any(Array),
@@ -583,7 +614,7 @@ test('#forget keeps no result of an approved action whose cause holds the subjec
       result: {
         kind: 'failed',
         actionID: expect.any(String),
-        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+        reason: 'A forget came during this action, so nixie kept nothing from it.',
       },
     },
     sources: expect.any(Array),
@@ -617,7 +648,7 @@ test('#forget fails an approved action whose cause holds the subject, when the r
       result: {
         kind: 'failed',
         actionID: expect.any(String),
-        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+        reason: 'A forget came during this action, so nixie kept nothing from it.',
       },
     },
     sources: expect.any(Array),
@@ -640,7 +671,7 @@ test('#forget aborts the prepare of an action whose cause holds a subject the fo
   expect(result).toStrictEqual({
     kind: 'failed',
     actionID: expect.any(String),
-    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 
@@ -648,6 +679,8 @@ test('#forget keeps no result of an action whose cause holds an earlier action w
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const looked = await ctx.capability().act('garden.look', { eventID: planted.eventID });
+
+  invariant(looked.kind === 'done', `the look ended ${looked.kind}`);
 
   const tending = ctx
     .afterAction(looked.actionID)
@@ -664,7 +697,7 @@ test('#forget keeps no result of an action whose cause holds an earlier action w
   expect(result).toStrictEqual({
     kind: 'failed',
     actionID: expect.any(String),
-    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 
@@ -754,8 +787,66 @@ test('#forget keeps no result of an action whose prepare read the subject before
   expect(result).toStrictEqual({
     kind: 'failed',
     actionID: expect.any(String),
-    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
+});
+
+test('#forget keeps no refusal whose text an action read from the subject before the forget', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  const weeding = ctx.capability().act('garden.weed', { eventID: planted.eventID });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(planted.subject.id);
+
+  ctx.openGate();
+
+  const result = await weeding;
+  const activity = await ctx.readResults('garden.weed');
+  const stored = await ctx.readSettledPayload(result);
+
+  expect({ result, activity }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'A forget came during this action, so nixie kept nothing from it.',
+    },
+    activity: ['failed'],
+  });
+
+  expect(stored).toStrictEqual({
+    kind: 'present',
+    payload: {
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'A forget came during this action, so nixie kept nothing from it.',
+      },
+    },
+  });
+});
+
+test('#forget records no stop, so a thread that hears its action failed steps again', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const south = await ctx.plantBed('south');
+
+  const bed = ctx.inBed(north.subject.id);
+
+  const thread = runTestThread([
+    () => bed.act('garden.tend', { eventID: null, until: 'abort' }),
+    () => bed.act('garden.look', { eventID: south.eventID }),
+  ]);
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(north.subject.id);
+
+  const heard = await thread;
+
+  expect(heard).toStrictEqual(['failed', 'done']);
 });
 
 test('#forget leaves the action that runs it to finish its own apply', async () => {
