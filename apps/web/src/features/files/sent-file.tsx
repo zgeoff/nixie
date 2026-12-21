@@ -1,8 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import type { AttachedFile } from '../../system/modules/types.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
@@ -11,10 +10,10 @@ import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
 
 export interface SentFileProps {
-  readonly file: AttachedFile;
+  readonly file: string;
 }
 
-// The types nixie serves as themselves. nixie serves every other file as a download.
+// The types nixie serves as themselves. nixie serves every other file as bytes to download.
 const inlineTypes: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
@@ -30,15 +29,38 @@ const wrapper = css({
   marginTop: '1',
 });
 
-// A file nixie sent on a message: an image shows inline, and any other file is a chip that
-// downloads. The bytes stay a blob in the page, and the page never navigates to them.
+const muted = css({ color: 'textMuted', fontSize: 'sm' });
+
+// A file a message holds: an image shows inline, and any other file is a chip that downloads. The
+// page fetches the bytes once, keeps them as a blob, and never navigates to them.
 export function SentFile(props: SentFileProps): ReactNode {
-  const file = props.file;
-  const label = `${file.name} · ${formatFileSize(file.bytes)}`;
+  const nixie = useNixieClient();
+
+  const read = useQuery({
+    queryKey: ['file', props.file],
+    queryFn: () => nixie.client.openFile(props.file),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+
+  if (read.isError) {
+    return <span className={muted}>{`File · ${describeFileFailure(read.error)}`}</span>;
+  }
+
+  if (read.data === undefined) {
+    return <span className={muted}>File · Loading…</span>;
+  }
+
+  if (read.data.kind !== 'opened') {
+    return <span className={muted}>{`File · ${describeFileFailure(read.data)}`}</span>;
+  }
+
+  const file = read.data.file;
+  const label = `${file.name} · ${formatFileSize(file.size)}`;
 
   return (
     <div aria-label={`File ${file.name}`} className={wrapper} role="group">
-      {inlineTypes.has(file.mediaType) ? (
+      {inlineTypes.has(file.type) ? (
         <InlineImage file={file} label={label} />
       ) : (
         <DownloadChip file={file} label={label} />
@@ -48,7 +70,7 @@ export function SentFile(props: SentFileProps): ReactNode {
 }
 
 interface FileViewProps {
-  readonly file: AttachedFile;
+  readonly file: File;
   readonly label: string;
 }
 
@@ -61,24 +83,9 @@ const inlineImage = css({
   objectFit: 'contain',
 });
 
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
-
 function InlineImage(props: FileViewProps): ReactNode {
-  const nixie = useNixieClient();
   const [isOpen, setOpen] = useState(false);
-
-  const read = useQuery({
-    queryKey: ['file', props.file.file],
-    queryFn: () => nixie.client.download('code.read-file', { file: props.file.file }),
-    staleTime: Number.POSITIVE_INFINITY,
-    retry: false,
-  });
-
-  const url = useBlobURL(read.data);
-
-  if (read.isError) {
-    return <span className={muted}>{`${props.label} · ${describeFileFailure(read.error)}`}</span>;
-  }
+  const url = useBlobURL(props.file);
 
   if (url === null) {
     return <span className={muted}>{`${props.label} · Loading…`}</span>;
@@ -110,28 +117,11 @@ function InlineImage(props: FileViewProps): ReactNode {
 }
 
 function DownloadChip(props: FileViewProps): ReactNode {
-  const nixie = useNixieClient();
-
-  const download = useMutation({
-    mutationFn: async () => {
-      const blob = await nixie.client.download('code.read-file', { file: props.file.file });
-
-      writeBlobDownload(blob, props.file.name);
-    },
-  });
-
-  if (download.isError) {
-    return (
-      <span className={muted}>{`${props.label} · ${describeFileFailure(download.error)}`}</span>
-    );
-  }
-
   return (
     <button
       aria-label={`Download ${props.file.name}`}
-      disabled={download.isPending}
       onClick={() => {
-        download.mutate();
+        writeBlobDownload(props.file, props.file.name);
       }}
       type="button"
     >

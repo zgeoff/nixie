@@ -33,13 +33,6 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
-export interface AttachedFile {
-  readonly file: string;
-  readonly name: string;
-  readonly bytes: number;
-  readonly mediaType: string;
-}
-
 // A record that words came from, such as the run that sent a file, which a forget may also offer to
 // forget.
 export interface SourceRef {
@@ -88,6 +81,6 @@ export interface WebModule {
   readonly Provider?: ComponentType<ModuleProviderProps>;
 
   readonly useTimelineNotes?: () => TimelineNotes;
-  readonly FileView?: ComponentType<{ readonly file: AttachedFile }>;
+  readonly FileView?: ComponentType<{ readonly file: string }>;
   readonly SourceOffer?: ComponentType<SourceOfferProps>;
 }

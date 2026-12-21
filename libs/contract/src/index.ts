@@ -4,6 +4,7 @@ export {
   type NixieClient,
 } from './client/build-nixie-client.ts';
 
+export type { OpenedFile } from './client/open-file.ts';
 export { buildRPCLink, type NixieLinkOptions } from './link/build-rpc-link.ts';
 export { clientHeaderName } from './contract/client-header-name.ts';
 export { contract } from './contract/contract.ts';

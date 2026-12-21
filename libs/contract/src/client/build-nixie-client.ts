@@ -9,6 +9,8 @@ import type {
   ResultOf,
   WireActionResult,
 } from '../types.ts';
+import { openFile } from './open-file.ts';
+import type { OpenedFile } from './open-file.ts';
 
 export interface ActRequestOptions {
   readonly waitForOutcomeMs?: number;
@@ -28,6 +30,9 @@ export interface NixieClient {
   // operation; every other ending is a value too, never a thrown error.
   readonly act: Act;
   readonly download: Download;
+
+  // A file's bytes, through the file route rather than an operation.
+  readonly openFile: (fileID: string) => Promise<OpenedFile>;
   readonly list: ContractClient['operations']['list'];
   readonly digest: ContractClient['operations']['digest'];
   readonly follow: ContractClient['live']['follow'];
@@ -40,6 +45,7 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
   return {
     act: (name, input, actOptions) => runAct(client, name, input, actOptions),
     download: (name, input) => client.operations.download({ operation: name, input }),
+    openFile: (fileID) => openFile(options, fileID),
     list: client.operations.list,
     digest: client.operations.digest,
     follow: client.live.follow,

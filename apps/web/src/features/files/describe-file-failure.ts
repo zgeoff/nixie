@@ -1,17 +1,14 @@
-import { ORPCError } from '@orpc/client';
+import type { OpenedFile } from '@heynixie/contract';
 import { pickField } from '../../system/utils/pick-field.ts';
 
-// Why a file shows no bytes: forgotten only when nixie refused the read because the file is gone.
-export function describeFileFailure(error: unknown): string {
-  if (!(error instanceof ORPCError) || error.code !== 'NOT_DONE') {
-    return 'Unavailable';
-  }
-
-  const result: unknown = error.data;
+// Why a file shows no bytes: forgotten only when nixie refused to open it because no such file is
+// left to open. A thrown error, such as a dropped connection, is unavailable.
+export function describeFileFailure(failure: OpenedFile | Error): string {
+  const result = failure instanceof Error ? null : pickField(failure, 'result');
 
   const isGone =
     pickField(result, 'kind') === 'refused' &&
-    pickField(pickField(result, 'refusal'), 'kind') === 'not-found';
+    pickField(pickField(result, 'refusal'), 'kind') === 'no-file';
 
   return isGone ? 'Forgotten' : 'Unavailable';
 }
