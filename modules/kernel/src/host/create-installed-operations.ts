@@ -146,7 +146,6 @@ function findFeatureIssue(
     ...feature.workers,
     ...feature.projections,
     ...feature.inMemory,
-    ...feature.search,
   ];
 
   return extra.length === 0

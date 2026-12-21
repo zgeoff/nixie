@@ -14,7 +14,6 @@ import type {
   PayloadOpened,
   Projection,
   ReadDb,
-  SearchDeclaration,
   SubjectRef,
   SubjectState,
 } from './core-tier/types.ts';
@@ -489,7 +488,6 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   readonly subjects: SubjectDecls;
   readonly projections: readonly Projection<ScopeTables<S>>[];
   readonly inMemory: readonly MemoryProjection[];
-  readonly search: readonly SearchDeclaration[];
   readonly operations: Ops;
   readonly workers: readonly Worker<S>[];
   readonly uses: readonly ServiceUse<string, S>[];
@@ -512,7 +510,6 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly operations: Ops;
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
-  readonly search?: readonly SearchDeclaration[];
   readonly workers?: readonly Worker<S>[];
 }
 
