@@ -967,6 +967,35 @@ test('it refuses a restore of a backup that holds files while NIXIE_FILES_DIR is
   });
 });
 
+test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR names a file, before its warning, and changes nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  rmSync(filesDir, { recursive: true });
+  writeFileSync(filesDir, 'a note where the folder was');
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused files-dir-not-folder: NIXIE_FILES_DIR names .*kept-files, which is not a folder; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again$/u,
+      ),
+    ],
+    folder: before,
+  });
+});
+
 test('it refuses a restore while nixie runs, and leaves the store to the running nixie', async () => {
   const ctx = setupTest();
 

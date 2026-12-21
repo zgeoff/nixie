@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
@@ -83,6 +83,14 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
     return 1;
   }
 
+  if (hasFiles && command.filesDir !== null && probeIsNotFolder(command.filesDir)) {
+    command.print(
+      `refused files-dir-not-folder: NIXIE_FILES_DIR names ${command.filesDir}, which is not a folder; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
+    );
+
+    return 1;
+  }
+
   const filesCopy =
     hasFiles && command.filesDir !== null ? { from: backupFiles, to: command.filesDir } : null;
 
@@ -141,6 +149,11 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   );
 
   return 0;
+}
+
+// A missing folder is fine: the restore makes it.
+function probeIsNotFolder(path: string): boolean {
+  return existsSync(path) && !statSync(path).isDirectory();
 }
 
 interface BackupFiles {
