@@ -581,6 +581,24 @@ test('it refuses an after that points inside a character of a whole message', as
   });
 });
 
+test('it refuses an after that points past the end of a whole message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tell('home', { text: 'sow the beans' });
+
+  const listed = await ctx.readPage({ include: ['others'] });
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  const read = await ctx.readPage({ message: messageID, after: 'm13' });
+
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'past-end' },
+    sentence: 'after is past the end of the message; pass a next value as given.',
+  });
+});
+
 test('it cuts a listed message shorter when its pasted spans would pass the byte limit', async () => {
   const ctx = await setupTest();
 

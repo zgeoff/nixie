@@ -14,10 +14,12 @@ test.each([
   ['an emoji whole, never split', ['😀a', 0, 1], { kind: 'page', start: 0, end: 2, next: 2 }],
   ['an emoji whole after a letter', ['a😀b', 1, 4], { kind: 'page', start: 1, end: 3, next: 3 }],
   ['no page from a start inside an emoji', ['😀a', 1, 10], { kind: 'inside-character' }],
+  ['no page from a start at the end of a text', ['abc', 3, 10], { kind: 'past-end' }],
+  ['no page from a start past the end of a text', ['abc', 9, 10], { kind: 'past-end' }],
   [
-    'an empty page at the end of a text',
-    ['abc', 3, 10],
-    { kind: 'page', start: 3, end: 3, next: null },
+    'a page of an empty text from its start',
+    ['', 0, 10],
+    { kind: 'page', start: 0, end: 0, next: null },
   ],
 ] as const)('it takes %s', (_name, [text, start, maxBytes], expected) => {
   const measureBytes = (end: number) =>

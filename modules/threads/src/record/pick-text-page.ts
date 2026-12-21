@@ -1,4 +1,5 @@
-// inside-character: start falls between the two halves of one character.
+// inside-character: start falls between the two halves of one character. past-end: start is at or
+// past the end of a text, which no page's next ever is.
 export type TextPage =
   | {
       readonly kind: 'page';
@@ -8,7 +9,8 @@ export type TextPage =
       // Where the next page starts, or null when this page reaches the end.
       readonly next: number | null;
     }
-  | { readonly kind: 'inside-character' };
+  | { readonly kind: 'inside-character' }
+  | { readonly kind: 'past-end' };
 
 // The longest page of text from start whose whole result fits the bytes, as measureBytes counts it
 // for the page that ends at end. The count must grow with end. A page holds at least one code
@@ -19,6 +21,10 @@ export function pickTextPage(
   measureBytes: (end: number) => number,
   maxBytes: number,
 ): TextPage {
+  if (start > 0 && start >= text.length) {
+    return { kind: 'past-end' };
+  }
+
   if (start > 0 && start < text.length && (text.codePointAt(start - 1) ?? 0) > 0xff_ff) {
     return { kind: 'inside-character' };
   }

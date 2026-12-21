@@ -7,11 +7,13 @@ import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordPage } from './types.ts';
 
 // unknown-message: no thread holds words under the ID. inside-character: start falls between the
-// two halves of one character, which no page's next ever does.
+// two halves of one character, which no page's next ever does. past-end: start is at or past the
+// end of the text, which no page's next ever is.
 export type WholeMessagePage =
   | { readonly kind: 'page'; readonly page: RecordPage }
   | { readonly kind: 'unknown-message' }
-  | { readonly kind: 'inside-character' };
+  | { readonly kind: 'inside-character' }
+  | { readonly kind: 'past-end' };
 
 // The longest cursor a page can carry, so the measured page is never smaller than the one returned.
 const LONGEST_NEXT = `m${'9'.repeat(15)}`;
@@ -39,19 +41,18 @@ export async function readWholeMessage(
 
   const value = parseTextValue(payloads.get(row.event_id));
   const text = value?.text ?? '';
-  const from = Math.min(start, text.length);
 
   const measureBytes = (end: number) =>
     Buffer.byteLength(
       JSON.stringify({
-        entries: [toRecordEntry(row, { value, start: from, end })],
+        entries: [toRecordEntry(row, { value, start, end })],
         next: LONGEST_NEXT,
       }),
     );
 
-  const page = pickTextPage(text, from, measureBytes, RECORD_PAGE_BYTES);
+  const page = pickTextPage(text, start, measureBytes, RECORD_PAGE_BYTES);
 
-  if (page.kind === 'inside-character') {
+  if (page.kind !== 'page') {
     return page;
   }
 

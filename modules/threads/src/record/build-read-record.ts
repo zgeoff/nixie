@@ -99,7 +99,13 @@ const entry = z.strictObject({
 const output = z.strictObject({ entries: z.array(entry), next: z.string().nullable() });
 
 const refusal = z.strictObject({
-  kind: z.enum(['unknown-thread', 'unknown-message', 'meaning-not-ready', 'inside-character']),
+  kind: z.enum([
+    'unknown-thread',
+    'unknown-message',
+    'meaning-not-ready',
+    'inside-character',
+    'past-end',
+  ]),
 });
 
 type ReadRecordInput = z.infer<typeof input>;
@@ -131,6 +137,7 @@ const REFUSALS = {
 
   // v1's words, with this tool's name for the cursor.
   'inside-character': 'after is inside a character; pass a next value as given.',
+  'past-end': 'after is past the end of the message; pass a next value as given.',
 } as const;
 
 const DEFAULT_LIMIT = 20;
