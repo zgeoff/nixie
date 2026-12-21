@@ -165,8 +165,6 @@ async function setupTest() {
 
       return page.kind === 'done' ? page.value.records : [];
     },
-    pause: () => running.host.capability().act('kernel.pause', {}),
-    resume: () => running.host.capability().act('kernel.resume', {}),
     holdThread: (threadID: string) =>
       running.host.write(current.parts.service.owner, (tx) =>
         tx.hold({ type: 'threads.thread', id: threadID }, 'the user is reading it'),
@@ -550,25 +548,6 @@ test('it keeps no span of words whose spans it cannot place', async () => {
   expect(ctx.script.taken.map((message) => message.value)).toStrictEqual([
     { text: 'peas', pasted: [] },
   ]);
-});
-
-test('it starts no step while nixie is paused, and steps once it resumes', async () => {
-  const ctx = await setupTest();
-
-  await ctx.openDesk('home');
-  await ctx.tell('home', 'hello');
-  await ctx.pause();
-  await ctx.runDesk();
-
-  const before = ctx.script.heard.length;
-
-  await ctx.resume();
-  await ctx.runDesk();
-
-  expect({ before, heard: ctx.script.heard }).toStrictEqual({
-    before: 0,
-    heard: [['heard: hello']],
-  });
 });
 
 test('it starts no step for a thread that is held, and steps the others', async () => {

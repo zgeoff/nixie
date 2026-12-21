@@ -134,7 +134,7 @@ test.each(['in-attempt', 'after-act', 'after-commit'])(
   },
 );
 
-test('it runs a step again that was killed after it heard a late result, before it kept anything', async () => {
+test('it runs a step again that was killed after it heard a late result, before it kept the result', async () => {
   const ctx = setupTest();
 
   await ctx.killAt('yard.plant', 'after-act');

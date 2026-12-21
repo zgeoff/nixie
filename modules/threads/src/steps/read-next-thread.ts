@@ -13,7 +13,7 @@ export interface NextThread {
 
 // The open thread of the feature to step now: one that a crash cut mid-step, one that is due, or one
 // with an unread message that wakes it, the longest waiting first. A held thread keeps its messages
-// unread, and the release of its hold commits, which looks here again.
+// unread until a later round, after its hold is released, finds it here.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
   feature: string,
