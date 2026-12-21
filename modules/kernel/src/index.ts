@@ -104,5 +104,4 @@ export type {
 
 export type { UseLimit } from './authoring/is-use-allowed.ts';
 export type { StoreHold } from './holds/types.ts';
-export type { ActionState } from './schema/kernel-tables.ts';
-export type { OwnAction } from './act/types.ts';
+export type { ActionState, OwnAction } from './act/types.ts';

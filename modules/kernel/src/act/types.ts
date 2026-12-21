@@ -10,8 +10,14 @@ import type {
   KernelParts,
   OpenQuestions,
 } from '../kernel-parts.ts';
-import type { ActionState } from '../schema/kernel-tables.ts';
-import type { ActionID, Actor, CauseStopped, ForgetResult, Presence } from '../types.ts';
+import type {
+  ActionID,
+  ActionResult,
+  Actor,
+  CauseStopped,
+  ForgetResult,
+  Presence,
+} from '../types.ts';
 
 // The newest actions of one of a feature's own operations first, at most limit of them, each with
 // what its record holds.
@@ -38,6 +44,11 @@ export interface OwnAction {
   readonly state: ActionState;
   readonly input: ActionInput;
 }
+
+export type ActionState =
+  | 'asked'
+  | 'preparing'
+  | Exclude<ActionResult['kind'], 'asked' | 'invalid' | 'unreachable' | 'stopped' | 'diverged'>;
 
 export type ActionInput =
   | { readonly kind: 'present'; readonly value: unknown }
