@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DemoTables } from '@heynixie/storage/test-utils';
@@ -78,6 +78,27 @@ async function setupTest() {
         lineID: `${file}-line`,
       }),
     probeRestored: (file = 'restored.db') => existsSync(join(folder, file)),
+
+    // A folder with a copy's two file names, each a SQLite file that no copy wrote.
+    writeBareCopy: (name: string) => {
+      mkdirSync(join(folder, name));
+
+      for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
+        const db = new Database(join(folder, name, file), { create: true });
+
+        db.run('create table demo_blobs (id text primary key, body blob)');
+        db.close();
+      }
+    },
+
+    // A folder with a copy's two file names, each a text file.
+    writeTextCopy: (name: string) => {
+      mkdirSync(join(folder, name));
+
+      for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
+        writeFileSync(join(folder, name, file), 'a shopping list, not a store');
+      }
+    },
   };
 }
 
@@ -199,6 +220,36 @@ test('#restoreStoreCopy refuses keys older than the data, and leaves no store', 
   expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-older' });
   expect(ctx.probeRestored()).toBe(false);
 });
+
+test.each([
+  { data: 'bare', keys: 'copy' },
+  { data: 'copy', keys: 'bare' },
+  { data: 'text', keys: 'copy' },
+  { data: 'copy', keys: 'text' },
+])(
+  '#restoreStoreCopy refuses data from $data and keys from $keys as carrying no copy mark, and leaves no store',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+    await ctx.copy('copy', 10_000);
+
+    ctx.writeBareCopy('bare');
+    ctx.writeTextCopy('text');
+
+    const restored = await ctx.restore(row.data, row.keys);
+
+    expect({
+      restored,
+      isRestored: ctx.probeRestored(),
+      isPartial: ctx.probeRestored('restored.db.partial'),
+    }).toStrictEqual({
+      restored: { kind: 'refused', reason: 'no-mark' },
+      isRestored: false,
+      isPartial: false,
+    });
+  },
+);
 
 test('#restoreStoreCopy refuses to replace a store that exists', async () => {
   const ctx = await setupTest();
