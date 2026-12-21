@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DemoTables } from '@heynixie/storage/test-utils';
@@ -47,6 +47,7 @@ async function setupTest() {
           lineID: `${file}-line`,
         }),
       readMark: () => store.readCopyMark(),
+      readLineID: () => store.readLineID(),
     };
   };
 
@@ -58,6 +59,7 @@ async function setupTest() {
     openAt,
     write: original.write,
     copy: original.copy,
+    readLineID: original.readLineID,
 
     // Reads one of the test's files by its path under the test's folder.
     readRows: (path: readonly string[], query: string) => {
@@ -78,6 +80,27 @@ async function setupTest() {
         lineID: `${file}-line`,
       }),
     probeRestored: (file = 'restored.db') => existsSync(join(folder, file)),
+
+    // A folder with a copy's two file names, each a SQLite file that no copy wrote.
+    writeBareCopy: (name: string) => {
+      mkdirSync(join(folder, name));
+
+      for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
+        const db = new Database(join(folder, name, file), { create: true });
+
+        db.run('create table demo_blobs (id text primary key, body blob)');
+        db.close();
+      }
+    },
+
+    // A folder with a copy's two file names, each a text file.
+    writeTextCopy: (name: string) => {
+      mkdirSync(join(folder, name));
+
+      for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
+        writeFileSync(join(folder, name, file), 'a shopping list, not a store');
+      }
+    },
   };
 }
 
@@ -200,6 +223,36 @@ test('#restoreStoreCopy refuses keys older than the data, and leaves no store', 
   expect(ctx.probeRestored()).toBe(false);
 });
 
+test.each([
+  { data: 'bare', keys: 'copy' },
+  { data: 'copy', keys: 'bare' },
+  { data: 'text', keys: 'copy' },
+  { data: 'copy', keys: 'text' },
+])(
+  '#restoreStoreCopy refuses data from $data and keys from $keys as carrying no copy mark, and leaves no store',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
+    await ctx.copy('copy', 10_000);
+
+    ctx.writeBareCopy('bare');
+    ctx.writeTextCopy('text');
+
+    const restored = await ctx.restore(row.data, row.keys);
+
+    expect({
+      restored,
+      isRestored: ctx.probeRestored(),
+      isPartial: ctx.probeRestored('restored.db.partial'),
+    }).toStrictEqual({
+      restored: { kind: 'refused', reason: 'no-mark' },
+      isRestored: false,
+      isPartial: false,
+    });
+  },
+);
+
 test('#restoreStoreCopy refuses to replace a store that exists', async () => {
   const ctx = await setupTest();
 
@@ -299,6 +352,54 @@ test('#restoreStoreCopy starts the restored store on a new line at the seq after
     { line_id: 'store.db-line', from_seq: 0 },
     { line_id: 'restored.db-line', from_seq: 5 },
   ]);
+});
+
+test('#readLineID reads no line from a store that was never copied', async () => {
+  const ctx = await setupTest();
+  const lineID = await ctx.readLineID();
+
+  expect(lineID).toBeNull();
+});
+
+test('#readLineID reads the line a copy gave the store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.copy('copy', 10_000);
+
+  const lineID = await ctx.readLineID();
+
+  expect(lineID).toBe('store.db-line');
+});
+
+test('#readLineID reads the line a restore started, not the line of the store it came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.openAt('restored.db');
+  const lineID = await restored.readLineID();
+
+  expect(lineID).toBe('restored.db-line');
+});
+
+test('#readLineID reads the later of two restores that start at the same seq', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.openAt('restored.db');
+
+  await restored.copy('second-copy', 20_000);
+  await ctx.restore('second-copy', 'second-copy', 'restored-again.db');
+
+  const again = await ctx.openAt('restored-again.db');
+  const lineID = await again.readLineID();
+
+  expect(lineID).toBe('restored-again.db-line');
 });
 
 test.each([

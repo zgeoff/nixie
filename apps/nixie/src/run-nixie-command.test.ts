@@ -1,5 +1,14 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,10 +16,11 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { requestHostBackup } from './host/request-host-backup.ts';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
@@ -89,6 +99,48 @@ function setupTest() {
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     },
     writeInstalledStore: () => writeInstalledStore(folder),
+
+    // starts nixie with its host socket alone, and waits until it runs
+    startRunning: async () => {
+      const started = startUntilStopped({});
+
+      await waitFor(() => {
+        invariant(
+          lines.some((line) => line.startsWith('running ')),
+          `nixie does not run yet: ${lines.join('\n')}`,
+        );
+      });
+
+      return started;
+    },
+
+    // holds the store's writer lock, as a restore does while it runs
+    holdWriterLock: () => {
+      const lock = openWriterLock(dataPath);
+
+      invariant(lock.kind === 'held', `the writer lock was not taken: ${lock.kind}`);
+
+      onTestFinished(() => {
+        lock.release();
+      });
+    },
+
+    // every file in the test's folder with its bytes, and each folder by name
+    readFolder: () =>
+      Object.fromEntries(
+        readdirSync(folder)
+          .toSorted()
+          .map((name) => {
+            const path = join(folder, name);
+
+            return [
+              name,
+              statSync(path).isDirectory() ? 'folder' : readFileSync(path).toString('base64'),
+            ];
+          }),
+      ),
+    readBackupRecord: (): unknown => JSON.parse(readFileSync(`${dataPath}.last-backup`, 'utf8')),
+    readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
 
     // serves the API on a free port until the test stops it or ends
     startServed: async () => {
@@ -221,6 +273,10 @@ test.each([
   ['a command it does not know', ['grow']],
   ['a known command followed by another argument', ['start', 'now']],
   ['no command', []],
+  ['a backup that names no folder', ['backup']],
+  ['a backup followed by another argument', ['backup', '--to', 'saved', 'now']],
+  ['a restore that names no folder', ['restore', '--yes']],
+  ['a restore with a flag it does not read', ['restore', '--from', 'saved', '--force']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
   const ctx = setupTest();
 
@@ -406,6 +462,255 @@ test('it refuses an operator code when no nixie runs', async () => {
     lines: [
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
+  });
+});
+
+test('it names backup and restore with their flags in the usage line', async () => {
+  const ctx = setupTest();
+
+  await ctx.run([]);
+
+  expect(ctx.lines).toStrictEqual([
+    expect.stringMatching(
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie restore --from <folder> --yes, /u,
+    ),
+  ]);
+});
+
+test('it backs up a running nixie through its host, which says how long it held writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const saved = join(ctx.folder, 'saved');
+
+  const code = await ctx.run(['backup', '--to', saved]);
+
+  expect({ code, lines: ctx.lines.slice(1), files: ctx.readFiles('saved') }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
+      expect.stringMatching(
+        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
+      ),
+      expect.stringMatching(/^the backup holds no root key/u),
+    ],
+    files: ['keys.db', 'nixie.db'],
+  });
+});
+
+test("it refuses a host backup into a relative folder, so the host's working folder never decides where it goes", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
+
+  expect({ answer, isRecorded: existsSync(`${ctx.dataPath}.last-backup`) }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      reason: 'not-absolute',
+      detail: 'saved is not an absolute path; name the folder by its absolute path',
+    },
+    isRecorded: false,
+  });
+});
+
+test('it backs up a stopped nixie by opening the store, and records the backup beside it', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const saved = join(ctx.folder, 'saved');
+
+  const code = await ctx.run(['backup', '--to', saved]);
+
+  expect({
+    code,
+    lines: ctx.lines,
+    files: ctx.readFiles('saved'),
+    record: ctx.readBackupRecord(),
+  }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(
+        /^backed up .*nixie\.db into .*saved; the copy held writes for \d+ ms$/u,
+      ),
+      'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
+    ],
+    files: ['keys.db', 'nixie.db'],
+    record: {
+      version: 1,
+      copyID: expect.any(String),
+      takenAtMs: expect.any(Number),
+      folder: saved,
+    },
+  });
+});
+
+test('it refuses a backup into a folder that exists, and leaves the folder as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  mkdirSync(join(ctx.folder, 'saved'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines, files: ctx.readFiles('saved') }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(/^refused folder-exists: .*saved or its \.partial folder exists/u),
+    ],
+    files: [],
+  });
+});
+
+test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
+  'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder or record',
+  async (name) => {
+    const ctx = setupTest();
+
+    await ctx.writeInstalledStore();
+
+    const code = await ctx.run(['backup', '--to', join(ctx.folder, name)]);
+
+    expect({
+      code,
+      lines: ctx.lines,
+      isMade: existsSync(join(ctx.folder, name)),
+      isRecorded: existsSync(`${ctx.dataPath}.last-backup`),
+    }).toStrictEqual({
+      code: 1,
+      lines: [
+        expect.stringMatching(
+          /^refused folder-reserved: .* is a name nixie keeps for itself; name another folder$/u,
+        ),
+      ],
+      isMade: false,
+      isRecorded: false,
+    });
+  },
+);
+
+test('it refuses a backup into a folder whose parent does not exist', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'shelf', 'saved')]);
+
+  expect({ code, lines: ctx.lines, isMade: existsSync(join(ctx.folder, 'shelf')) }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-parent: .*shelf does not exist; make it first, or name a folder in one that does$/u,
+      ),
+    ],
+    isMade: false,
+  });
+});
+
+test('it refuses a backup of a data path with no store, and says to install first', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [`refused not-installed: no store at ${ctx.dataPath}; run nixie install first`],
+  });
+});
+
+test('it refuses a backup while a restore holds the store, and writes no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  ctx.holdWriterLock();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    lines: ctx.lines,
+    isWritten: existsSync(join(ctx.folder, 'saved')),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused store-locked: .* is held by a nixie that did not answer at .*, or by a restore; try again once it ends$/u,
+      ),
+    ],
+    isWritten: false,
+  });
+});
+
+test('it says what a restore loses before it asks for --yes, and without it changes nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
+    code: 2,
+    lines: [
+      expect.stringMatching(
+        /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; what you forgot since the backup stays forgotten/u,
+      ),
+      expect.stringMatching(
+        /^refused unconfirmed: to restore, run nixie restore --from .*saved --yes$/u,
+      ),
+    ],
+    folder: before,
+  });
+});
+
+test('it warns that a restore with no store brings back what you forgot, before it asks for --yes, and without it changes nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  rmSync(ctx.dataPath);
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
+    code: 2,
+    lines: [
+      `warning: there is no store at ${ctx.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`,
+      expect.stringMatching(/^refused unconfirmed: /u),
+    ],
+    folder: before,
+  });
+});
+
+test('it refuses a restore while nixie runs, and leaves the store to the running nixie', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+  await ctx.startRunning();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes']);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    hasCopy: existsSync(`${ctx.dataPath}.restore-keys`),
+  }).toStrictEqual({
+    code: 1,
+    line: `refused store-locked: nixie runs on ${ctx.dataPath}, or a backup or another restore holds it; stop nixie first`,
+    hasCopy: false,
   });
 });
 
@@ -705,6 +1010,37 @@ test('it gives up on a socket that never answers, and says no nixie answers', as
   expect({ code, lines: ctx.lines, waits: waits.mock.calls }).toStrictEqual({
     code: 1,
     lines: [expect.stringMatching(/^refused not-running: no nixie answers at /u)],
+    waits: [[expect.toBeWithin(1, 10_000)]],
+  });
+});
+
+test('it backs up the store itself when the socket never answers, once a short wait ends', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const silent = Bun.listen({ unix: ctx.socketPath, socket: { data: () => void 0 } });
+
+  onTestFinished(() => {
+    silent.stop(true);
+  });
+
+  // the command's own wait is 3 s of real time, which no fake clock moves
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const waits = spyOn(AbortSignal, 'timeout').mockImplementation((waitMs) => timeout(waitMs / 30));
+
+  onTestFinished(() => {
+    waits.mockRestore();
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, lines: ctx.lines, waits: waits.mock.calls }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(/^backed up .* into .*saved; the copy held writes for \d+ ms$/u),
+      expect.stringMatching(/^the backup holds no root key/u),
+    ],
     waits: [[expect.toBeWithin(1, 10_000)]],
   });
 });

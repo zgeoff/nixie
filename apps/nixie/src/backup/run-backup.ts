@@ -1,0 +1,120 @@
+import { resolve } from 'node:path';
+import type { OpenStore } from '@heynixie/store-sqlite';
+import { match } from 'ts-pattern';
+import type { BackupAnswer } from '../host/host-contract.ts';
+import { requestHostBackup } from '../host/request-host-backup.ts';
+import { checkDataFile } from '../start/check-data-file.ts';
+import { writeBackup } from './write-backup.ts';
+import type { BackupRequest } from './write-backup.ts';
+
+export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
+  // The folder the operator named, which may be relative to where the command runs.
+  readonly to: string;
+  readonly socketPath: string;
+  readonly send: typeof fetch;
+  readonly print: (line: string) => void;
+
+  // How long a running nixie that answered its ping gets to finish the backup.
+  readonly hostDeadlineMs: number;
+
+  // The adapter's open, which the command passes in, for a nixie that isn't running.
+  readonly openStore: (path: string) => Promise<OpenStore>;
+}
+
+// Backs up the store of a running nixie through its host, which holds the store, or opens the store
+// itself when no nixie answers. Returns the exit code.
+export async function runBackup(command: BackupCommand): Promise<number> {
+  const folder = resolve(command.to);
+
+  const requested = await requestHostBackup(
+    command.socketPath,
+    command.send,
+    folder,
+    command.hostDeadlineMs,
+  );
+
+  if (requested.kind === 'failed') {
+    command.print(
+      `refused failed: nixie answered ${requested.detail}; this command changed nothing. Read nixie's log for the cause, then run nixie backup again`,
+    );
+
+    return 1;
+  }
+
+  if (requested.kind === 'unfinished') {
+    command.print(
+      `refused unfinished: the nixie running at ${command.socketPath} took the backup on, but did not finish it within ${formatDeadline(command.hostDeadlineMs)}; this command changed nothing, and ${folder} is a backup only once it exists. Look for it later, or stop nixie and run nixie backup again into a new folder`,
+    );
+
+    return 1;
+  }
+
+  const written =
+    requested.kind === 'not-running' ? await writeStoppedBackup(command, folder) : requested;
+
+  if (written.kind === 'refused') {
+    command.print(`refused ${written.reason}: ${written.detail}`);
+
+    return 1;
+  }
+
+  command.print(
+    `backed up ${command.dataPath} into ${folder}; the copy held writes for ${String(written.copyMs)} ms`,
+  );
+
+  command.print(
+    'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
+  );
+
+  return 0;
+}
+
+const MINUTE_MS = 60_000;
+
+function formatDeadline(deadlineMs: number): string {
+  return deadlineMs >= MINUTE_MS
+    ? `${String(Math.ceil(deadlineMs / MINUTE_MS))} minutes`
+    : `${String(Math.ceil(deadlineMs / 1000))} s`;
+}
+
+type StoppedBackup =
+  | BackupAnswer
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+async function writeStoppedBackup(command: BackupCommand, folder: string): Promise<StoppedBackup> {
+  const issue = checkDataFile(command.dataPath);
+
+  if (issue !== null) {
+    return { kind: 'refused', ...issue };
+  }
+
+  const opened = await command.openStore(command.dataPath);
+
+  if (opened.kind === 'opened') {
+    try {
+      return await writeBackup(opened.store, { ...command, folder });
+    } finally {
+      await opened.store.close();
+    }
+  }
+
+  const detail = match(opened)
+    .with(
+      { kind: 'locked' },
+      () =>
+        `${command.dataPath} is held by a nixie that did not answer at ${command.socketPath}, or by a restore; try again once it ends`,
+    )
+    .with(
+      { kind: 'hard-linked' },
+      () =>
+        `${command.dataPath} has a second hard link; remove the other link, so only the store's own path names the file, then try again`,
+    )
+    .with(
+      { kind: 'unreadable' },
+      (unreadable) =>
+        `${command.dataPath}: ${unreadable.reason}; check that this user can read the store, then try again`,
+    )
+    .exhaustive();
+
+  return { kind: 'refused', reason: `store-${opened.kind}`, detail };
+}

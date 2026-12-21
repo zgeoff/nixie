@@ -1,0 +1,739 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  openWriterLock,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
+import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
+import invariant from 'tiny-invariant';
+import { systemIDs } from '../start/system-ids.ts';
+import { runBackup } from './run-backup.ts';
+import { runRestore } from './run-restore.ts';
+import { startBarnHost } from './test-utils/start-barn-host.ts';
+import type { BarnPlan } from './test-utils/start-barn-host.ts';
+
+type Barn = Awaited<ReturnType<typeof startBarnHost>>;
+
+function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const dataPath = join(folder, 'nixie.db');
+  const lines: string[] = [];
+  const clock = { now: () => 5000, sleep: () => Promise.resolve() };
+
+  const print = (line: string) => {
+    lines.push(line);
+  };
+
+  const start = async (atMs: number, more: Partial<BarnPlan> = {}) => {
+    const barn = await startBarnHost({
+      path: dataPath,
+      atMs,
+      retry: { kind: 'never' },
+      post: () => Promise.resolve('posted'),
+      ...more,
+    });
+
+    onTestFinished(async () => {
+      await barn.stop();
+    });
+
+    return barn;
+  };
+
+  // A start that copies the store, then fails the upgrade it copied for, so the mark stays.
+  const startFailingUpgrade = (atMs: number) =>
+    start(atMs, {
+      isUpgradeCopied: true,
+      sheds: 1,
+      wrap: (store) => ({
+        ...store,
+        runMigrations: (owners, migratedAtMs) =>
+          owners.some((owner) => owner.name === 'barn')
+            ? Promise.reject(new Error('the disk is full'))
+            : store.runMigrations(owners, migratedAtMs),
+      }),
+    });
+
+  const backup = (to: string, source = dataPath) =>
+    runBackup({
+      to: join(folder, to),
+      dataPath: source,
+      socketPath: join(folder, 'no-nixie.sock'),
+      send: fetch,
+      print,
+      hostDeadlineMs: 60_000,
+      clock,
+      ids: systemIDs,
+      writeCopy: writeStoreCopy,
+      openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+    });
+
+  return {
+    dataPath,
+    lines,
+    start,
+    startFailingUpgrade,
+    backup,
+    writeNote: async (barn: Barn, note: string) => {
+      const noted = await barn.capability.act('barn.note', { note });
+
+      invariant(noted.kind === 'done', `the note was not kept: ${noted.kind}`);
+
+      return noted.value;
+    },
+    forget: (barn: Barn, note: string) =>
+      barn.capability.act('kernel.forget', { subject: { type: 'barn.note', id: note } }),
+    restore: (from: string, openLock: typeof openWriterLock = openWriterLock) =>
+      runRestore({
+        from: join(folder, from),
+        dataPath,
+        isConfirmed: true,
+        print,
+        clock,
+        ids: systemIDs,
+        openLock,
+        openStore: openSqliteStore,
+        writeCopy: writeStoreCopy,
+        restoreCopy: restoreStoreCopy,
+        copyFiles: COPY_FILES,
+        moveStore: renameSync,
+      }),
+
+    // Keeps two notes, backs up, then forgets the first on the store that runs on.
+    writeBackupThenForget: async (
+      more: { readonly before?: Partial<BarnPlan>; readonly after?: Partial<BarnPlan> } = {},
+    ) => {
+      const original = await start(1000, more.before);
+      const gone = await original.capability.act('barn.note', { note: 'the gate code' });
+      const kept = await original.capability.act('barn.note', { note: 'buy seed' });
+
+      invariant(gone.kind === 'done' && kept.kind === 'done', 'both notes were kept');
+
+      await original.stop();
+
+      const backedUp = await backup('saved');
+      const live = await start(2000, more.after);
+
+      await live.capability.act('kernel.forget', {
+        subject: { type: 'barn.note', id: gone.value },
+      });
+
+      await live.stop();
+
+      return { gone: gone.value, kept: kept.value, backedUp };
+    },
+    readIsErased: async (barn: Barn, note: string) => {
+      const read = await barn.capability.act('barn.read', { note });
+
+      invariant(read.kind === 'done', `the note read ended ${read.kind}`);
+
+      return read.value;
+    },
+
+    // Runs a restore in a child that kills itself at the point it names.
+    restoreThenDie: async (point: string, from: string) => {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, 'test-utils', 'run-restore-child.ts'),
+          point,
+          join(folder, from),
+          dataPath,
+        ],
+        { cwd: folder, env: { HOME: folder }, stdout: 'pipe', stderr: 'inherit' },
+      );
+
+      onTestFinished(async () => {
+        child.kill('SIGKILL');
+
+        await child.exited;
+      });
+
+      const output = await new Response(child.stdout).text();
+
+      await child.exited;
+
+      return { signal: child.signalCode, output };
+    },
+
+    // The files beside the data path that a restore makes and removes.
+    readLeftovers: () =>
+      readdirSync(folder)
+        .filter((name) => ['.restore-keys', '.restoring'].some((part) => name.includes(part)))
+        .toSorted(),
+    readLogs: () =>
+      readdirSync(folder).filter((name) => name.endsWith('-wal') || name.endsWith('-shm')),
+    readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
+    readDataFile: () => readFileSync(dataPath),
+
+    // Each copy an upgrade took beside the data path, with its files, in name order.
+    readUpgradeCopies: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .toSorted()
+        .map((name) => readdirSync(join(folder, name)).toSorted()),
+    readUpgradeCopyName: () => {
+      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
+
+      invariant(name !== undefined, 'a start upgraded nixie.db and copied it first');
+
+      return name;
+    },
+
+    // The newest line of history a backup's store was on, from the backup's own mark.
+    readNewestLine: async (name: string) => {
+      const opened = await openSqliteStore(join(folder, name, COPY_FILES.data), {
+        onCommitHookError: () => {},
+      });
+
+      invariant(opened.kind === 'opened', `the backup did not open: ${opened.kind}`);
+
+      const mark = await opened.store.readCopyMark();
+
+      await opened.store.close();
+
+      invariant(mark !== null, 'the backup carries its mark');
+
+      return mark.lines.at(-1)?.lineID;
+    },
+    removeStore: () => {
+      for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${dataPath}${suffix}`, { force: true });
+      }
+    },
+    writeLeftLog: () => {
+      writeFileSync(`${dataPath}-wal`, 'a log the old store left');
+      writeFileSync(`${dataPath}-shm`, 'its index');
+    },
+
+    // Another process that holds a read open on the store until the test ends.
+    openReader: () => {
+      const reader = openBusyReader(dataPath);
+
+      onTestFinished(() => {
+        reader.release();
+      });
+    },
+
+    // What a restore killed inside its join leaves: the joined store before its rename, and its log.
+    writeLeftJoin: () => {
+      for (const suffix of ['', '-wal', '-shm']) {
+        writeFileSync(`${dataPath}.restoring.partial${suffix}`, 'a joined store cut short');
+      }
+    },
+    moveFolder: (from: string, to: string) => {
+      renameSync(join(folder, from), join(folder, to));
+    },
+  };
+}
+
+test('it keeps forgotten what you forgot after the backup, keeps the rest, and starts held', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+  const code = await ctx.restore('saved');
+  const restored = await ctx.start(3000);
+
+  expect({
+    backedUp: notes.backedUp,
+    code,
+    gone: await ctx.readIsErased(restored, notes.gone),
+    kept: await ctx.readIsErased(restored, notes.kept),
+    holds: await restored.readHolds(),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    backedUp: 0,
+    code: 0,
+    gone: true,
+    kept: false,
+    holds: ['kernel.restored'],
+    leftovers: [],
+  });
+});
+
+test('it joins the newer keys across an upgrade, migrates the restored data and keeps both copies', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget({
+    before: { isUpgradeCopied: true },
+    after: { isUpgradeCopied: true, sheds: 1 },
+  });
+
+  const code = await ctx.restore('saved');
+  const restored = await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect({
+    code,
+    gone: await ctx.readIsErased(restored, notes.gone),
+    kept: await ctx.readIsErased(restored, notes.kept),
+    holds: await restored.readHolds(),
+    copies: ctx.readUpgradeCopies(),
+  }).toStrictEqual({
+    code: 0,
+    gone: true,
+    kept: false,
+    holds: ['kernel.restored'],
+    copies: [['nixie.db'], ['nixie.db']],
+  });
+});
+
+test('it restores an upgrade copy that lost its keys, with the keys of the store at the data path', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+  const gone = await ctx.writeNote(original, 'the gate code');
+  const kept = await ctx.writeNote(original, 'buy seed');
+
+  await original.stop();
+
+  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await ctx.forget(upgraded, gone);
+  await upgraded.stop();
+
+  const copy = ctx.readUpgradeCopyName();
+  const files = ctx.readFiles(copy);
+
+  const code = await ctx.restore(copy);
+  const restored = await ctx.start(3000, { sheds: 1 });
+
+  expect({
+    files,
+    code,
+    gone: await ctx.readIsErased(restored, gone),
+    kept: await ctx.readIsErased(restored, kept),
+  }).toStrictEqual({ files: ['nixie.db'], code: 0, gone: true, kept: false });
+});
+
+test('it refuses a folder with no keys when no store gives newer ones, and changes nothing', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await upgraded.stop();
+
+  ctx.removeStore();
+
+  const code = await ctx.restore(ctx.readUpgradeCopyName());
+
+  expect({ code, lines: ctx.lines, hasStore: existsSync(ctx.dataPath) }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused no-keys: .* holds no keys\.db, and no store at /u)],
+    hasStore: false,
+  });
+});
+
+test("it restores with the backup's own keys when no store is at the data path, so a forgotten note comes back", async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+
+  ctx.removeStore();
+
+  const code = await ctx.restore('saved');
+  const restored = await ctx.start(3000);
+
+  expect({
+    code,
+    lines: ctx.lines.slice(-2),
+    gone: await ctx.readIsErased(restored, notes.gone),
+    kept: await ctx.readIsErased(restored, notes.kept),
+    holds: await restored.readHolds(),
+  }).toStrictEqual({
+    code: 0,
+    lines: [
+      expect.stringMatching(
+        /^warning: there is no store at .*anything you forgot after the backup comes back$/u,
+      ),
+      expect.stringMatching(/^restored .* nixie starts held/u),
+    ],
+    gone: false,
+    kept: false,
+    holds: ['kernel.restored'],
+  });
+});
+
+test("it backs up only the store, never the keys of a killed upgrade's copy beside it", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'the gate code');
+  await original.stop();
+
+  const failed = ctx.start(2000, {
+    isUpgradeCopied: true,
+    sheds: 1,
+    wrap: (store) => ({
+      ...store,
+      runMigrations: (owners, atMs) =>
+        owners.some((owner) => owner.name === 'barn')
+          ? Promise.reject(new Error('the disk is full'))
+          : store.runMigrations(owners, atMs),
+    }),
+  });
+
+  await expect(failed).toReject();
+
+  const code = await ctx.backup('saved');
+
+  expect({
+    code,
+    upgradeCopy: ctx.readFiles(ctx.readUpgradeCopyName()),
+    backup: ctx.readFiles('saved'),
+  }).toStrictEqual({
+    code: 0,
+    upgradeCopy: ['keys.db', 'nixie.db'],
+    backup: ['keys.db', 'nixie.db'],
+  });
+});
+
+test("it copies the restored store at its first upgrade, never the copy a killed upgrade's mark names", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  const failed = ctx.start(2000, {
+    isUpgradeCopied: true,
+    sheds: 1,
+    wrap: (store) => ({
+      ...store,
+      runMigrations: (owners, atMs) =>
+        owners.some((owner) => owner.name === 'barn')
+          ? Promise.reject(new Error('the disk is full'))
+          : store.runMigrations(owners, atMs),
+    }),
+  });
+
+  await expect(failed).toReject();
+
+  await ctx.restore('saved');
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
+});
+
+test("it keeps a failed upgrade's copy and its keys when a restore is killed before the swap", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  await expect(ctx.startFailingUpgrade(2000)).toReject();
+
+  await ctx.restoreThenDie('moving', 'saved');
+
+  await expect(ctx.startFailingUpgrade(3000)).toReject();
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([['keys.db', 'nixie.db']]);
+});
+
+test("it copies the restored store at its first upgrade when a restore is killed after the swap, never the old store's marked copy", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  await expect(ctx.startFailingUpgrade(2000)).toReject();
+
+  await ctx.restoreThenDie('moved', 'saved');
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
+});
+
+test('it removes a log left beside the data path, so it never replays into the restored store', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.removeStore();
+  ctx.writeLeftLog();
+
+  const code = await ctx.restore('saved');
+
+  expect({ code, logs: ctx.readLogs() }).toStrictEqual({ code: 0, logs: [] });
+});
+
+test("it refuses keys older than the backup's data, leaves the store as it was and says why", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('older');
+
+  const busy = await ctx.start(2000);
+
+  await ctx.writeNote(busy, 'mend the fence');
+  await ctx.writeNote(busy, 'paint the shed');
+  await busy.stop();
+  await ctx.backup('newer');
+  await ctx.restore('older');
+
+  const before = ctx.readDataFile();
+
+  const code = await ctx.restore('newer');
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(
+      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was\. Restore an older backup, or move the store aside first/u,
+    ),
+    isKept: true,
+    leftovers: [],
+  });
+});
+
+test('it refuses a backup of another installation, and says how to restore it with its own keys', async () => {
+  const ctx = setupTest();
+  const other = join(ctx.dataPath, '..', 'other.db');
+
+  const elsewhere = await startBarnHost({
+    path: other,
+    atMs: 1000,
+    retry: { kind: 'never' },
+    post: () => Promise.resolve('posted'),
+  });
+
+  await elsewhere.stop();
+  await ctx.backup('saved', other);
+
+  const live = await ctx.start(1000);
+
+  await ctx.writeNote(live, 'buy seed');
+  await live.stop();
+
+  const code = await ctx.restore('saved');
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(
+      /^refused apart-other-line: the backup comes from another line of history .* move the store aside first, and anything you forgot after the backup comes back$/u,
+    ),
+  });
+});
+
+test('it refuses when a store appears at the data path while it waits for the lock, and leaves that store as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const before = ctx.readDataFile();
+
+  ctx.moveFolder('nixie.db', 'elsewhere.db');
+
+  const code = await ctx.restore('saved', (path) => {
+    ctx.moveFolder('elsewhere.db', 'nixie.db');
+
+    return openWriterLock(path);
+  });
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(
+      /^refused store-changed: a store appeared at .* since the restore warned you; run the restore again/u,
+    ),
+    isKept: true,
+    leftovers: [],
+  });
+});
+
+test('it refuses while another process has the store open, and keeps the log that holds its last writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.openReader();
+
+  const live = await ctx.start(3000);
+  const late = await ctx.writeNote(live, 'oil the hinge');
+
+  await live.stop();
+
+  const before = ctx.readLogs().toSorted();
+
+  const code = await ctx.restore('saved');
+
+  expect({
+    before,
+    code,
+    line: ctx.lines.at(-1),
+    logs: ctx.readLogs().toSorted(),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    before: ['nixie.db-shm', 'nixie.db-wal'],
+    code: 1,
+    line: expect.stringMatching(
+      /^refused store-open: another process has .* open; close it, then run the restore again$/u,
+    ),
+    logs: ['nixie.db-shm', 'nixie.db-wal'],
+    leftovers: [],
+  });
+
+  const after = await ctx.start(4000);
+  const isLateErased = await ctx.readIsErased(after, late);
+
+  expect(isLateErased).toBe(false);
+});
+
+test('it refuses a backup that was cut before it was whole', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  ctx.moveFolder('saved', 'saved.partial');
+
+  const code = await ctx.restore('saved.partial');
+
+  expect({ code, lines: ctx.lines.slice(-1) }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused no-backup: .*saved\.partial holds no whole backup/u)],
+  });
+});
+
+test('it starts a new line of history at each restore of one backup', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved');
+  await ctx.restore('saved');
+  await ctx.backup('first');
+  await ctx.restore('saved');
+  await ctx.backup('second');
+
+  const lines = [
+    await ctx.readNewestLine('saved'),
+    await ctx.readNewestLine('first'),
+    await ctx.readNewestLine('second'),
+  ];
+
+  expect(new Set(lines).size).toBe(3);
+});
+
+test('it removes the keys a killed restore left at the next good start', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
+  await ctx.restoreThenDie('joined', 'saved');
+
+  const left = ctx.readLeftovers();
+
+  await ctx.start(3000, { isUpgradeCopied: true });
+
+  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
+    left: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    after: [],
+  });
+});
+
+test('it removes the joined store a restore killed inside its join left, with its log, at the next good start', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  ctx.writeLeftJoin();
+
+  const left = ctx.readLeftovers();
+
+  await ctx.start(2000, { isUpgradeCopied: true });
+
+  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
+    left: [
+      'nixie.db.restoring.partial',
+      'nixie.db.restoring.partial-shm',
+      'nixie.db.restoring.partial-wal',
+    ],
+    after: [],
+  });
+});
+
+test.each([
+  { point: 'copied-keys', restored: false },
+  { point: 'joined', restored: false },
+  { point: 'moving', restored: false },
+  { point: 'moved', restored: true },
+  { point: 'swapped', restored: true },
+])(
+  'it leaves a whole store when killed at $point, and a rerun restores the backup',
+  async (row) => {
+    const ctx = setupTest();
+
+    const notes = await ctx.writeBackupThenForget();
+    const killed = await ctx.restoreThenDie(row.point, 'saved');
+    const after = await ctx.start(3000);
+    const holds = await after.readHolds();
+    const kept = await ctx.readIsErased(after, notes.kept);
+
+    await after.stop();
+
+    const code = await ctx.restore('saved');
+    const rerun = await ctx.start(4000);
+
+    expect({
+      killed: killed.signal,
+      isRestored: holds.includes('kernel.restored'),
+      kept,
+      code,
+      gone: await ctx.readIsErased(rerun, notes.gone),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      killed: 'SIGKILL',
+      isRestored: row.restored,
+      kept: false,
+      code: 0,
+      gone: true,
+      leftovers: [],
+    });
+  },
+);

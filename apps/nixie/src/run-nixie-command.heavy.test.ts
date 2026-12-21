@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listOwnerSchemas } from '@heynixie/kernel';
@@ -215,6 +223,82 @@ function setupTest() {
         .filter((name) => name.startsWith('nixie.db.schema-'))
         .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
 
+    // Forgets the rule as you, on a host that then stops.
+    forgetRuleAndStop: async (ruleID: string) => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+
+      const forgotten = await started.nixie.you.act('kernel.forget', {
+        subject: { type: 'rules.rule', id: ruleID },
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+
+      await started.nixie.stop();
+    },
+
+    // The reason of each hold on a host that starts on the store, then stops.
+    readHoldsAndStop: async () => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+
+      const status = await started.nixie.you.act('kernel.status', {});
+
+      await started.nixie.stop();
+
+      invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+      return status.value.holds.map((hold) => hold.reason).toSorted();
+    },
+
+    // The permission bits of a backup's folder and of each file in it.
+    readBackupModes: (name: string) => {
+      const backup = join(folder, name);
+
+      return [backup, join(backup, 'nixie.db'), join(backup, 'keys.db')].map((path) =>
+        (statSync(path).mode & 0o777).toString(8),
+      );
+    },
+
+    // Runs the command as its own process, under a umask that lets others read what it makes.
+    runMainUnderLooseUmask: async (argv: readonly string[]) => {
+      const child = Bun.spawn(
+        [
+          'sh',
+          '-c',
+          'umask 022 && exec "$0" "$@"',
+          'bun',
+          join(import.meta.dir, 'main.ts'),
+          ...argv,
+        ],
+        { env: { ...process.env, ...env }, stdout: 'pipe', timeout: 4000 },
+      );
+
+      const output = await new Response(child.stdout).text();
+
+      return { code: await child.exited, output };
+    },
+
     runMain: (argv: readonly string[]) =>
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },
@@ -257,6 +341,50 @@ test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
   expect({ code, output: new TextDecoder().decode(first.value) + rest }).toStrictEqual({
     code: 0,
     output: expect.stringMatching(/^running .*nixie\.db\nstopped\n$/u),
+  });
+});
+
+test('it restores a backup with the newer keys, so a rule you forgot after the backup stays forgotten, and starts held', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  const forgotten = await ctx.writeRuleAndStop('moss-gate-2291');
+  const kept = await ctx.writeRuleAndStop('fern-path-8814');
+
+  const saved = join(ctx.socketPath, '..', 'saved');
+
+  await ctx.run(['backup', '--to', saved]);
+  await ctx.forgetRuleAndStop(forgotten);
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes']);
+  const holds = await ctx.readHoldsAndStop();
+
+  const states = [await ctx.readForgetState(forgotten), await ctx.readForgetState(kept)];
+
+  expect({ code, line: ctx.lines.at(-1), states, holds }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(/^restored .*nixie\.db from .*saved; nixie starts held/u),
+    states: [
+      { isErased: true, hasPayload: false },
+      { isErased: false, hasPayload: true },
+    ],
+    holds: ['kernel.restored'],
+  });
+});
+
+test('it lets only the store user open a backup that the command writes under a loose umask', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  const saved = join(ctx.socketPath, '..', 'saved');
+
+  const backedUp = await ctx.runMainUnderLooseUmask(['backup', '--to', saved]);
+
+  expect({ code: backedUp.code, modes: ctx.readBackupModes('saved') }).toStrictEqual({
+    code: 0,
+    modes: ['700', '600', '600'],
   });
 });
 
@@ -339,6 +467,38 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
         /^refused not-running: no nixie answers at .*host\.sock; run nixie start first$/u,
       ),
     ],
+  });
+});
+
+test('it backs up the store itself when a crashed nixie left its socket behind', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install']);
+
+  const listener = Bun.spawn(
+    [
+      'bun',
+      '-e',
+      'Bun.listen({ unix: process.argv[1], socket: { data() {} } }); console.log("ready"); setInterval(() => {}, 1000);',
+      ctx.socketPath,
+    ],
+    { stdout: 'pipe' },
+  );
+
+  await listener.stdout.getReader().read();
+
+  listener.kill('SIGKILL');
+
+  await listener.exited;
+
+  const isLeft = existsSync(ctx.socketPath);
+
+  const code = await ctx.run(['backup', '--to', join(ctx.socketPath, '..', 'saved')]);
+
+  expect({ isLeft, code, line: ctx.lines.at(-2) }).toStrictEqual({
+    isLeft: true,
+    code: 0,
+    line: expect.stringMatching(/^backed up .*nixie\.db into .*saved; /u),
   });
 });
 

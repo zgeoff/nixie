@@ -1,5 +1,6 @@
+import { Database } from 'bun:sqlite';
 import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
-import { writeJoined } from '@heynixie/storage';
+import { COPY_MARK_TABLE, writeJoined } from '@heynixie/storage';
 import type { Joined } from '@heynixie/storage';
 import { Kysely } from 'kysely';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
@@ -23,6 +24,10 @@ export async function restoreStoreCopy(
 ): Promise<Joined | { readonly kind: 'refused'; readonly reason: 'store-exists' }> {
   if (existsSync(request.storePath)) {
     return { kind: 'refused', reason: 'store-exists' };
+  }
+
+  if (!probeCopyMark(request.dataPath) || !probeCopyMark(request.apartPath)) {
+    return { kind: 'refused', reason: 'no-mark' };
   }
 
   const partial = `${request.storePath}.partial`;
@@ -67,4 +72,28 @@ export async function restoreStoreCopy(
   renameSync(partial, request.storePath);
 
   return joined;
+}
+
+// Whether the file is a SQLite file with a copy mark's table. A file no copy wrote, such as another
+// program's database or no database at all, makes the join throw.
+function probeCopyMark(path: string): boolean {
+  let db: Database;
+
+  try {
+    db = new Database(path, { readonly: true });
+  } catch {
+    return false;
+  }
+
+  try {
+    return (
+      db
+        .query('select 1 from sqlite_schema where type = ? and name = ?')
+        .get('table', COPY_MARK_TABLE) !== null
+    );
+  } catch {
+    return false;
+  } finally {
+    db.close();
+  }
 }

@@ -15,7 +15,8 @@
     "@heynixie/storage": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "@zgeoff/std": "catalog:",
-    "kysely": "catalog:"
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:"
   },
   "devDependencies": {
     "zod": "catalog:"

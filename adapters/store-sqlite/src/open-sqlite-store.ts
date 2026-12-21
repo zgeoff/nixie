@@ -1,10 +1,10 @@
-import { Database } from 'bun:sqlite';
-import { lstatSync, realpathSync, statSync, statfsSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { statSync } from 'node:fs';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { Kysely, sql } from 'kysely';
-import { pickNetworkFilesystem } from './pick-network-filesystem.ts';
+import invariant from 'tiny-invariant';
+import { openWriterLock } from './open-writer-lock.ts';
+import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
 
 export type OpenStore =
@@ -16,56 +16,42 @@ export type OpenStore =
 export interface SqliteStoreOptions {
   // Gets each error a commit hook threw. The write that queued the hook still returns its result.
   readonly onCommitHookError: (error: unknown) => void;
+
+  // A writer lock the caller already holds on this path, which outlives the store's close. Left
+  // out, the store takes its own and releases it on close.
+  readonly writerLock?: HeldWriterLock;
 }
 
-// The writer lock is a transaction held open on a sidecar file beside the real path, so a symlink
-// or another spelling meets the same lock; it ends when the holder dies or drops the store. Queries
-// run on a worker thread, so a long one leaves the event loop free.
+// Holds the writer lock for as long as the store is open. Queries run on a worker thread, so a long
+// one leaves the event loop free.
 export async function openSqliteStore(
   path: string,
   options: SqliteStoreOptions,
 ): Promise<OpenStore> {
-  if (path === '' || path === ':memory:' || path.startsWith('file:')) {
-    return { kind: 'unreadable', path, reason: 'the store needs a plain path to a file on disk' };
+  invariant(
+    options.writerLock === undefined || options.writerLock.path === path,
+    'the writer lock guards another path',
+  );
+
+  const lock = options.writerLock ?? openWriterLock(path);
+
+  if (lock.kind !== 'held') {
+    return lock;
   }
 
-  const resolved = resolveStorePath(path);
-
-  if (resolved.kind === 'unreadable') {
-    return resolved;
-  }
-
-  const network = pickNetworkFilesystem(statfsSync(dirname(resolved.realPath)).type);
-
-  if (network !== undefined) {
-    return {
-      kind: 'unreadable',
-      path,
-      reason: `the store's folder is on a network filesystem (${network}), where the writer lock can't keep a second host from writing; put the store on a local disk`,
-    };
-  }
-
-  const lock = openWriterLock(path, resolved.realPath);
-
-  if (lock.kind === 'locked') {
-    return { kind: 'locked', path };
-  }
-
-  if (lock.kind === 'failed') {
-    return lock.result;
-  }
+  const release = options.writerLock === undefined ? lock.release : () => {};
 
   // A second hard link is a second name for the same file whose lock file would differ.
-  if (readLinkCount(resolved.realPath) > 1) {
-    lock.release();
+  if (readLinkCount(lock.realPath) > 1) {
+    release();
 
     return { kind: 'hard-linked', path };
   }
 
-  const opened = await openDatabase(path, resolved.realPath);
+  const opened = await openDatabase(path, lock.realPath);
 
   if (opened.kind === 'unreadable') {
-    lock.release();
+    release();
 
     return opened;
   }
@@ -84,96 +70,12 @@ export async function openSqliteStore(
           return store.close();
         }
 
-        life.closing ??= closeAndRelease(store, lock.release);
+        life.closing ??= closeAndRelease(store, release);
 
         return life.closing;
       },
     },
   };
-}
-
-// Resolves symlinks in the folders and in the file itself. A file that does not exist yet resolves
-// through its folder.
-function resolveStorePath(
-  path: string,
-): { kind: 'resolved'; realPath: string } | Extract<OpenStore, { kind: 'unreadable' }> {
-  try {
-    return { kind: 'resolved', realPath: realpathSync(path) };
-  } catch (error) {
-    if (!isMissingError(error)) {
-      return { kind: 'unreadable', path, reason: formatError(error) };
-    }
-  }
-
-  if (probeLinkExists(path)) {
-    return {
-      kind: 'unreadable',
-      path,
-      reason: 'the path is a symlink whose target does not exist',
-    };
-  }
-
-  try {
-    return { kind: 'resolved', realPath: join(realpathSync(dirname(path)), basename(path)) };
-  } catch (error) {
-    return { kind: 'unreadable', path, reason: formatError(error) };
-  }
-}
-
-function isMissingError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function probeLinkExists(path: string): boolean {
-  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
-}
-
-type WriterLock =
-  | { readonly kind: 'held'; readonly release: () => void }
-  | { readonly kind: 'locked' }
-  | { readonly kind: 'failed'; readonly result: OpenStore };
-
-function openWriterLock(path: string, realPath: string): WriterLock {
-  let lockDB: Database;
-
-  try {
-    lockDB = new Database(`${realPath}-lock`, { create: true });
-  } catch (error) {
-    return { kind: 'failed', result: { kind: 'unreadable', path, reason: formatError(error) } };
-  }
-
-  try {
-    lockDB.run('PRAGMA busy_timeout = 0');
-    lockDB.run('BEGIN EXCLUSIVE');
-  } catch (error) {
-    lockDB.close();
-
-    if (isBusyError(error)) {
-      return { kind: 'locked' };
-    }
-
-    return { kind: 'failed', result: { kind: 'unreadable', path, reason: formatError(error) } };
-  }
-
-  return {
-    kind: 'held',
-    release: () => {
-      lockDB.run('ROLLBACK');
-      lockDB.close();
-    },
-  };
-}
-
-function isBusyError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED')
-  );
 }
 
 function readLinkCount(realPath: string): number {
@@ -215,6 +117,10 @@ async function openDatabase(
 
     return { kind: 'unreadable', path, reason: formatError(error) };
   }
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function closeAndRelease(store: Store, release: () => void): Promise<void> {

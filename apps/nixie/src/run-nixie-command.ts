@@ -1,7 +1,22 @@
+import { renameSync } from 'node:fs';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  openWriterLock,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
+import { parseCopyArgs } from './backup/parse-copy-args.ts';
+import type { CopyArgs } from './backup/parse-copy-args.ts';
+import { runBackup } from './backup/run-backup.ts';
+import { runRestore } from './backup/run-restore.ts';
+import { writeBackup } from './backup/write-backup.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
+import { HOST_BACKUP_TIMEOUT_MS } from './host/constants.ts';
+import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
 import type { HostSocket } from './host/serve-host-socket.ts';
@@ -41,20 +56,34 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie restore --from <folder> --yes, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone your rules read the time in; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with an error, 2 a usage
 // mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
-  const [command] = io.argv;
+  const [command, ...args] = io.argv;
+  const isCopyCommand = command === 'backup' || command === 'restore';
 
-  if (io.argv.length !== 1 || command === undefined) {
+  if (command === undefined || (args.length > 0 && !isCopyCommand)) {
     io.print(usage);
 
     return 2;
   }
 
   const settings = parseNixieEnv(io.env);
+
+  if (command === 'backup' || command === 'restore') {
+    const parsed = parseCopyArgs(command, args);
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (parsed.kind === 'usage' || dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return runCopyCommand(io, parsed, dataPath);
+  }
 
   if (command === 'check-encoder') {
     const encoderDir = settings.NIXIE_ENCODER_DIR;
@@ -119,6 +148,56 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   return exitCode;
 }
 
+// Chooses the store's adapter, the clock and the ID source for a backup or a restore, which hold
+// no host of their own.
+function runCopyCommand(
+  io: CommandIO,
+  parsed: Exclude<CopyArgs, { kind: 'usage' }>,
+  dataPath: string,
+): Promise<number> {
+  const clock = io.clock ?? systemClock;
+
+  if (parsed.kind === 'backup') {
+    return runBackup({
+      to: parsed.to,
+      dataPath,
+      socketPath: readSocketPath(dataPath),
+      send: io.fetch,
+      print: io.print,
+      hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
+      clock,
+      ids: systemIDs,
+      writeCopy: writeStoreCopy,
+      openStore: (path) =>
+        openSqliteStore(path, {
+          onCommitHookError: (error) => {
+            io.print(`warning: a commit hook failed: ${String(error)}`);
+          },
+        }),
+    });
+  }
+
+  return runRestore({
+    from: parsed.from,
+    dataPath,
+    isConfirmed: parsed.isConfirmed,
+    print: io.print,
+    clock,
+    ids: systemIDs,
+    openLock: openWriterLock,
+    openStore: openSqliteStore,
+    writeCopy: writeStoreCopy,
+    restoreCopy: restoreStoreCopy,
+    copyFiles: COPY_FILES,
+    moveStore: renameSync,
+  });
+}
+
+// The running host's socket for the operator's commands, beside the store it holds.
+function readSocketPath(dataPath: string): string {
+  return `${dataPath}.host.sock`;
+}
+
 // The operator's way to enrol a device: it works while other devices are signed in, so an owner
 // who lost every device gets back in.
 async function printOperatorCode(io: CommandIO, socketPath: string): Promise<number> {
@@ -141,11 +220,6 @@ async function printOperatorCode(io: CommandIO, socketPath: string): Promise<num
   );
 
   return 0;
-}
-
-// The running host's socket for the operator's commands, beside the store it holds.
-function readSocketPath(dataPath: string): string {
-  return `${dataPath}.host.sock`;
 }
 
 async function runInstall(
@@ -254,7 +328,25 @@ async function runStart(
   }
 
   const socketPath = readSocketPath(settings.dataPath);
-  const socket = openHostSocket(nixie, socketPath);
+
+  // A backup copies the store this start holds, and holds its writes while it copies.
+  const backup = async (folder: string) => {
+    const written = await writeBackup(opened.store, {
+      folder,
+      dataPath: settings.dataPath,
+      clock: deps.clock,
+      ids: deps.ids,
+      writeCopy: writeStoreCopy,
+    });
+
+    if (written.kind === 'written') {
+      io.print(`backed up into ${folder}, holding writes for ${String(written.copyMs)} ms`);
+    }
+
+    return written;
+  };
+
+  const socket = openHostSocket(nixie, backup, socketPath);
 
   if (socket.kind === 'failed') {
     await served?.server.stop();
@@ -341,9 +433,13 @@ async function claimModel(
   }
 }
 
-function openHostSocket(nixie: NixieHost, socketPath: string): Opened<{ socket: HostSocket }> {
+function openHostSocket(
+  nixie: NixieHost,
+  backup: (folder: string) => Promise<BackupAnswer>,
+  socketPath: string,
+): Opened<{ socket: HostSocket }> {
   try {
-    return { kind: 'open', socket: serveHostSocket(nixie.hostCodes, socketPath) };
+    return { kind: 'open', socket: serveHostSocket(nixie.hostCodes, backup, socketPath) };
   } catch (error) {
     return { kind: 'failed', error: `${socketPath}: ${String(error)}` };
   }

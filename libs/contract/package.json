@@ -5,7 +5,8 @@
   "description": "the oRPC contract of nixie's API, and the link every client calls it with",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

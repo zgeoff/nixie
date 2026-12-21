@@ -51,7 +51,7 @@ package's import extension, and `./guest-main` is the entry that runs inside a s
 | `modules/skills`            | feature      | the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers                                          | `./import`                     |
 | `modules/tasks`             | feature      | tasks and their scheduled jobs                                                                                                                   | `./test-utils`                 |
 | `modules/time`              | feature      | the time tool                                                                                                                                    |                                |
-| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        |                                |
+| `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                        | `./test-utils`                 |
 | `libs/sandbox`              | lib          | what sandbox adapters share: commands, streams and files in a guest, and the sandbox they hand out                                               | `./test-utils`                 |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                         |                                |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                             |                                |
@@ -153,8 +153,10 @@ config for a whole file, or in a disable comment above a single line.
 
 - a package map in this doc that differs from what `bun run package-map` writes;
 - an API contract that differs from
-  [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json). Run
-  `bun run contract:snapshot`, and review the diff for a break.
+  [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json), or a host
+  socket contract that differs from
+  [`apps/nixie/src/host/host-contract-snapshot.json`](../../apps/nixie/src/host/host-contract-snapshot.json).
+  Run `bun run contract:snapshot`, and review the diff for a break.
 
 [`turbo.heavy.test.ts`](../../turbo.heavy.test.ts) proves that each boundary and lint rule above
 refuses a real violation, in a scratch copy of the workspace.
