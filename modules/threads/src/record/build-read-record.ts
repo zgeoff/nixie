@@ -99,7 +99,7 @@ const entry = z.strictObject({
 const output = z.strictObject({ entries: z.array(entry), next: z.string().nullable() });
 
 const refusal = z.strictObject({
-  kind: z.enum(['unknown-thread', 'unknown-message', 'meaning-not-ready']),
+  kind: z.enum(['unknown-thread', 'unknown-message', 'meaning-not-ready', 'inside-character']),
 });
 
 type ReadRecordInput = z.infer<typeof input>;
@@ -128,6 +128,9 @@ const REFUSALS = {
   'unknown-thread': 'There is no such thread.',
   'unknown-message': 'There is no message with words under that ID.',
   'meaning-not-ready': 'The search by meaning is not ready yet. Search by words.',
+
+  // v1's words, with this tool's name for the cursor.
+  'inside-character': 'after is inside a character; pass a next value as given.',
 } as const;
 
 const DEFAULT_LIMIT = 20;
@@ -159,9 +162,9 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
       if (request.message !== undefined) {
         const start = cursor.kind === 'message' ? cursor.start : 0;
 
-        const page = await readWholeMessage(tx, request.message, start);
+        const read = await readWholeMessage(tx, request.message, start);
 
-        return page === null ? refuse({ kind: 'unknown-message' as const }) : done(page);
+        return read.kind === 'page' ? done(read.page) : refuse({ kind: read.kind });
       }
 
       const own = tx.action.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;

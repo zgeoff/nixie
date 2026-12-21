@@ -6,13 +6,23 @@ import { pickTextPage } from './pick-text-page.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordPage } from './types.ts';
 
-// One page of one message of any thread, from a place in its text, or null when no thread holds
-// words under the ID. A forgotten message reads as one page with no text.
+// unknown-message: no thread holds words under the ID. inside-character: start falls between the
+// two halves of one character, which no page's next ever does.
+export type WholeMessagePage =
+  | { readonly kind: 'page'; readonly page: RecordPage }
+  | { readonly kind: 'unknown-message' }
+  | { readonly kind: 'inside-character' };
+
+// The longest cursor a page can carry, so the measured page is never smaller than the one returned.
+const LONGEST_NEXT = `m${'9'.repeat(15)}`;
+
+// One page of one message of any thread, from a place in its text. The page counts the whole
+// result, its pasted spans included. A forgotten message reads as one page with no text.
 export async function readWholeMessage(
   tx: ReadTx<ThreadsScope>,
   messageID: string,
   start: number,
-): Promise<RecordPage | null> {
+): Promise<WholeMessagePage> {
   const row = await tx.db
     .selectFrom('threads_messages')
     .selectAll()
@@ -22,29 +32,34 @@ export async function readWholeMessage(
     .executeTakeFirst();
 
   if (row === undefined) {
-    return null;
+    return { kind: 'unknown-message' };
   }
 
   const payloads = await tx.readPayloads([row.event_id]);
 
   const value = parseTextValue(payloads.get(row.event_id));
-  const length = value?.text.length ?? 0;
+  const text = value?.text ?? '';
+  const from = Math.min(start, text.length);
 
-  // The page around the text, with every pasted span and the longest cursor, so the whole result
-  // fits the bytes.
-  const shell = {
-    entries: [{ ...toRecordEntry(row, { value, start: 0, end: length }), text: '' }],
-    next: `m${'9'.repeat(15)}`,
-  };
+  const measureBytes = (end: number) =>
+    Buffer.byteLength(
+      JSON.stringify({
+        entries: [toRecordEntry(row, { value, start: from, end })],
+        next: LONGEST_NEXT,
+      }),
+    );
 
-  const page = pickTextPage(
-    value?.text ?? '',
-    Math.min(start, length),
-    RECORD_PAGE_BYTES - Buffer.byteLength(JSON.stringify(shell)),
-  );
+  const page = pickTextPage(text, from, measureBytes, RECORD_PAGE_BYTES);
+
+  if (page.kind === 'inside-character') {
+    return page;
+  }
 
   return {
-    entries: [toRecordEntry(row, { value, start: page.start, end: page.end })],
-    next: page.next === null ? null : `m${String(page.next)}`,
+    kind: 'page',
+    page: {
+      entries: [toRecordEntry(row, { value, start: page.start, end: page.end })],
+      next: page.next === null ? null : `m${String(page.next)}`,
+    },
   };
 }

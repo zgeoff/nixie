@@ -4,6 +4,7 @@ import type { MessageRow } from '../messages/to-message.ts';
 import type { ThreadsScope } from '../types.ts';
 import { parseTextValue } from './parse-text-value.ts';
 import { pickPageEntries } from './pick-page-entries.ts';
+import { pickTextPage } from './pick-text-page.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordEntry } from './types.ts';
 
@@ -13,7 +14,10 @@ const PAGE_SHELL_BYTES = JSON.stringify({
   next: `${'9'.repeat(15)}_${'9'.repeat(15)}`,
 }).length;
 
-// The entries of the first rows that fit one page, in their order, each cut short of a long text.
+const ENTRY_MAX_BYTES = RECORD_PAGE_BYTES - PAGE_SHELL_BYTES;
+
+// The entries of the first rows that fit one page, in their order, each cut short of a long text,
+// and shorter still when its pasted spans would pass the page alone.
 export async function readRecordEntries(
   tx: ReadTx<ThreadsScope>,
   rows: readonly MessageRow[],
@@ -23,12 +27,15 @@ export async function readRecordEntries(
   const entries = rows.map((row) => {
     const value = parseTextValue(payloads.get(row.event_id));
 
-    return toRecordEntry(row, {
-      value,
-      start: 0,
-      end: Math.min(value?.text.length ?? 0, RECORD_CUT_AT),
-    });
+    const measureBytes = (end: number) =>
+      end > RECORD_CUT_AT
+        ? Number.POSITIVE_INFINITY
+        : Buffer.byteLength(JSON.stringify(toRecordEntry(row, { value, start: 0, end })));
+
+    const page = pickTextPage(value?.text ?? '', 0, measureBytes, ENTRY_MAX_BYTES);
+
+    return toRecordEntry(row, { value, start: 0, end: page.kind === 'page' ? page.end : 0 });
   });
 
-  return pickPageEntries(entries, RECORD_PAGE_BYTES - PAGE_SHELL_BYTES);
+  return pickPageEntries(entries, ENTRY_MAX_BYTES);
 }

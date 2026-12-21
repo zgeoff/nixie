@@ -1,31 +1,57 @@
-export interface TextPage {
-  readonly start: number;
-  readonly end: number;
+// inside-character: start falls between the two halves of one character.
+export type TextPage =
+  | {
+      readonly kind: 'page';
+      readonly start: number;
+      readonly end: number;
 
-  // Where the next page starts, or null when this page reaches the end.
-  readonly next: number | null;
-}
-
-// The page of text from start, or from the character start lies inside, that fits the bytes as JSON
-// escapes them. A page holds at least one code point, so a reader that pages on reaches the end.
-export function pickTextPage(text: string, from: number, maxBytes: number): TextPage {
-  const encoder = new TextEncoder();
-
-  const start = from > 0 && (text.codePointAt(from - 1) ?? 0) > 0xff_ff ? from - 1 : from;
-  let end = start;
-  let used = 0;
-
-  while (end < text.length) {
-    const point = String.fromCodePoint(text.codePointAt(end) ?? 0);
-    const size = encoder.encode(JSON.stringify(point)).length - 2;
-
-    if (end > start && used + size > maxBytes) {
-      break;
+      // Where the next page starts, or null when this page reaches the end.
+      readonly next: number | null;
     }
+  | { readonly kind: 'inside-character' };
 
-    used += size;
-    end += point.length;
+// The longest page of text from start whose whole result fits the bytes, as measureBytes counts it
+// for the page that ends at end. The count must grow with end. A page holds at least one code
+// point, so a reader that pages on reaches the end.
+export function pickTextPage(
+  text: string,
+  start: number,
+  measureBytes: (end: number) => number,
+  maxBytes: number,
+): TextPage {
+  if (start > 0 && start < text.length && (text.codePointAt(start - 1) ?? 0) > 0xff_ff) {
+    return { kind: 'inside-character' };
   }
 
-  return { start, end, next: end >= text.length ? null : end };
+  const ends = collectCodePointEnds(text, start);
+
+  // The first end always counts, so only the ends after it are searched.
+  let low = 0;
+  let high = ends.length - 1;
+
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+
+    if (measureBytes(ends[middle] ?? start) <= maxBytes) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+
+  const end = ends[low] ?? start;
+
+  return { kind: 'page', start, end, next: end >= text.length ? null : end };
+}
+
+function collectCodePointEnds(text: string, start: number): readonly number[] {
+  const ends: number[] = [];
+
+  for (let end = start; end < text.length;) {
+    end += String.fromCodePoint(text.codePointAt(end) ?? 0).length;
+
+    ends.push(end);
+  }
+
+  return ends;
 }

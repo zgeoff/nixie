@@ -88,6 +88,47 @@ async function setupTest() {
 
       return Buffer.byteLength(JSON.stringify(page));
     },
+
+    // Every page of one whole message, each with its size as JSON and the place its text starts.
+    readWholePages: async (messageID: string) => {
+      const spanSchema = z.object({
+        start: z.int(),
+        end: z.int(),
+        source: z.enum(['pasted', 'dropped']),
+      });
+
+      const pages = [];
+      let after: string | null = null;
+      let start = 0;
+
+      do {
+        const result = await host.host
+          .capability(assistant, ['threads.read'], {
+            cause: [{ type: 'threads.thread', id: 'home' }],
+          })
+          .actByName('threads.read', {
+            message: messageID,
+            ...(after === null ? {} : { after }),
+          });
+
+        const value = result.kind === 'done' ? result.value : null;
+        const page = pageSchema.parse(value);
+        const [entry] = page.entries;
+
+        pages.push({
+          bytes: Buffer.byteLength(JSON.stringify(value)),
+          start,
+          text: entry?.text ?? null,
+          pasted: z.array(spanSchema).parse(entry?.pasted ?? []),
+          next: page.next,
+        });
+
+        after = page.next;
+        start = Number(page.next?.slice(1));
+      } while (after !== null && pages.length < 100);
+
+      return pages;
+    },
     readTexts: async (input: object, threadID?: string) => {
       const page = await readPage(input, threadID);
 
@@ -522,7 +563,7 @@ test('it marks a message longer than 2,000 characters in a list, and reads it wh
   });
 });
 
-test('it reads a whole message from the start of a character when after points inside it', async () => {
+test('it refuses an after that points inside a character of a whole message', async () => {
   const ctx = await setupTest();
 
   await ctx.tell('home', { text: '🌱 sow the beans' });
@@ -531,9 +572,84 @@ test('it reads a whole message from the start of a character when after points i
 
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
-  const read = await ctx.readTexts({ message: messageID, after: 'm1' });
+  const read = await ctx.readPage({ message: messageID, after: 'm1' });
 
-  expect(read).toStrictEqual([['others', '🌱 sow the beans']]);
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'inside-character' },
+    sentence: 'after is inside a character; pass a next value as given.',
+  });
+});
+
+test('it cuts a listed message shorter when its pasted spans would pass the byte limit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tell('home', {
+    text: 'ab'.repeat(1000),
+    pasted: Array.from({ length: 1000 }, (_, place) => ({
+      start: place * 2 + 1,
+      end: place * 2 + 2,
+      source: 'dropped' as const,
+    })),
+  });
+
+  const listed = await ctx.readPage({ include: ['others'] });
+
+  const read = {
+    bytes: await ctx.readPageBytes({ include: ['others'] }),
+    entries:
+      'entries' in listed
+        ? listed.entries.map((one) => ({
+            isShort: (one.text?.length ?? 0) < 2000,
+            isCut: one.isCut,
+          }))
+        : listed,
+  };
+
+  expect(read).toStrictEqual({
+    bytes: expect.toBeWithin(0, 20_001),
+    entries: [{ isShort: true, isCut: true }],
+  });
+});
+
+test('it splits the pasted spans of a whole message across pages, each within the byte limit, that together give back the message', async () => {
+  const ctx = await setupTest();
+
+  const text = 'ab'.repeat(1000);
+
+  const pasted = Array.from({ length: 1000 }, (_, place) => ({
+    start: place * 2 + 1,
+    end: place * 2 + 2,
+    source: 'dropped' as const,
+  }));
+
+  await ctx.tell('home', { text, pasted });
+
+  const listed = await ctx.readPage({ include: ['others'] });
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  const pages = await ctx.readWholePages(messageID);
+
+  const read = {
+    isSplit: pages.length > 1,
+    bytes: pages.map((page) => page.bytes),
+    text: pages.map((page) => page.text).join(''),
+    pasted: pages.flatMap((page) =>
+      page.pasted.map((span) => ({
+        start: span.start + page.start,
+        end: span.end + page.start,
+        source: span.source,
+      })),
+    ),
+  };
+
+  expect(read).toStrictEqual({
+    isSplit: true,
+    bytes: expect.toSatisfyAll((bytes: number) => bytes <= 20_000),
+    text,
+    pasted,
+  });
 });
 
 test('it marks the pasted part of what the user wrote, counted from the text shown', async () => {
