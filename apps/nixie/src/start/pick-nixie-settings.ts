@@ -3,6 +3,7 @@ import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import type { NixiePlanOptions } from './build-nixie.ts';
+import { pickDeniedRanges } from './pick-denied-ranges.ts';
 
 export interface NixieServeSettings {
   // 0 picks a free port.
@@ -32,6 +33,10 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // The folder the files' sealed bytes go in. Null keeps them in the store, and install never
   // reads it.
   readonly filesDir: string | null;
+
+  // The addresses and networks nixie's network never reaches. Install reaches nothing, and denies
+  // none.
+  readonly deniedRanges: readonly string[];
 }
 
 export type PickedSettings =
@@ -86,6 +91,7 @@ export function pickNixieSettings(
         model: null,
         encoderDir: null,
         filesDir: null,
+        deniedRanges: [],
       },
     };
   }
@@ -130,6 +136,12 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: 'NIXIE_PORT must be a port number' };
   }
 
+  const denied = pickDeniedRanges(settings);
+
+  if (denied.kind === 'invalid') {
+    return { kind: 'refused', reason: 'network', detail: denied.issue };
+  }
+
   return {
     kind: 'picked',
     settings: {
@@ -140,6 +152,7 @@ export function pickNixieSettings(
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
+      deniedRanges: denied.ranges,
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },

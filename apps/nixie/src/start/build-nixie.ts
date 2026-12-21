@@ -62,6 +62,10 @@ export interface NixieHostDeps {
   // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
   // vault sends nothing, as install and a plan built only to be listed need.
   readonly network?: WaysOut;
+
+  // The host's own addresses, then the deny list, which the network a start opens never reaches
+  // when no network is passed. Left out, it denies only what is not public.
+  readonly deniedRanges?: readonly string[];
 }
 
 export interface NixiePlanOptions {
