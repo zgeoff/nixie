@@ -419,6 +419,47 @@ test('it finds the one match behind actions that hold none, in one call', async 
   });
 });
 
+test('it stops a query once the page holds limit matches, and says more actions wait', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lend('Dune', 'Okafor');
+  await ctx.lend('Emma', 'Lee');
+
+  const page = await ctx.readSentences({ query: 'okafor', limit: 1 });
+
+  expect(page).toStrictEqual({
+    records: ['Lend Dune.'],
+    nextAfterSeq: expect.any(Number),
+    nextBeforeSeq: expect.any(Number),
+    hasMore: true,
+    isStoppedEarly: false,
+  });
+});
+
+test.each<[string, ActivityRequest]>([
+  ['oldest first', { query: 'okafor' }],
+  ['newest first', { query: 'okafor', newestFirst: true }],
+])(
+  '#readActivityPage reads %s to the last action at exactly its most, and says nothing more waits',
+  async (_name, request) => {
+    const ctx = await setupTest();
+
+    await ctx.lend('Dune', 'Lee');
+    await ctx.lend('Emma', 'Lee');
+    await ctx.lend('Walden', 'Lee');
+
+    const page = await ctx.readOwnerPage(request, 3);
+
+    expect(page).toStrictEqual({
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    });
+  },
+);
+
 test('it lists every match a query finds short of its most, and says it did not stop early', async () => {
   const ctx = await setupTest();
 

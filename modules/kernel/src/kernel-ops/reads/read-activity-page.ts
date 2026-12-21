@@ -37,7 +37,8 @@ export async function readActivityPage(
       ? { order: 'newest-first', beforeSeq: request.beforeSeq ?? null, limit }
       : { order: 'oldest-first', afterSeq: request.afterSeq ?? 0, limit };
 
-  // One row more than the limit, so the page knows whether another follows.
+  // A read with no query takes one row more than the limit, so the page knows whether another
+  // follows. A query's scan says so with the seq it stopped at.
   const found =
     request.query === undefined
       ? { rows: await readActionRows(ktx, page, request, limit + 1), stoppedAtSeq: null }
@@ -129,16 +130,17 @@ interface MatchScan {
 interface MatchedRows {
   readonly rows: readonly ActionRow[];
 
-  // The seq of the last action read when the scan stopped at its most, or null when it reached the
-  // end or found one more match than the page holds.
+  // The seq of the last action read when the scan stopped with more actions left to read, or null
+  // when it read to the end.
   readonly stoppedAtSeq: number | null;
 }
 
 // Each batch opens its payloads in a few statements, and stays small enough to list its IDs in one.
 const SCAN_BATCH = 500;
 
-// Reads batches in the page's order and keeps the rows whose words match, until it has one more
-// match than the page holds, reaches the end, or has read scanMost actions.
+// Reads batches in the page's order and keeps the rows whose words match, until the page holds limit
+// matches, the scan reaches the end, or it has read scanMost actions. Each batch reads one row past
+// those it opens, so the scan knows whether another action follows without opening it.
 async function readMatchingRows(
   context: KernelContext,
   ktx: KernelReadTx,
@@ -151,24 +153,29 @@ async function readMatchingRows(
   for (;;) {
     const most = Math.min(SCAN_BATCH, scan.scanMost - scanned);
 
-    const batch = await readActionRows(ktx, page, scan.filter, most);
+    const listed = await readActionRows(ktx, page, scan.filter, most + 1);
+
+    const batch = listed.slice(0, most);
+
     const texts = await readActionTexts(context, ktx, batch, scan.readerID);
 
-    for (const row of batch) {
+    for (const [index, row] of batch.entries()) {
       scanned += 1;
 
       if (hasEveryWord(texts.get(row.action_id) ?? [], scan.words)) {
         matched.push(row);
       }
 
-      if (matched.length > scan.page.limit) {
-        return { rows: matched, stoppedAtSeq: null };
+      if (matched.length === scan.page.limit) {
+        const isMore = index < listed.length - 1;
+
+        return { rows: matched, stoppedAtSeq: isMore ? (row.settled_seq ?? 0) : null };
       }
     }
 
     const last = batch.at(-1);
 
-    if (batch.length < most || last === undefined) {
+    if (listed.length <= most || last === undefined) {
       return { rows: matched, stoppedAtSeq: null };
     }
 

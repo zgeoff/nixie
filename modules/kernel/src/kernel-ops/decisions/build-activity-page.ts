@@ -11,8 +11,8 @@ export type PageRequest =
   | { readonly order: 'newest-first'; readonly beforeSeq: number | null; readonly limit: number };
 
 // Takes one more row than the limit, so a full page knows whether another follows. An empty page
-// keeps the caller's cursor. A query that stopped at its most short of the limit points its cursor
-// at stoppedAtSeq, the last action it read, so the next call reads on from there.
+// keeps the caller's cursor. stoppedAtSeq is the last action a query read with more left; a query
+// that stopped there short of the limit points its cursor at it, so the next call reads on.
 export function buildActivityPage(
   rows: readonly ListedRecord[],
   request: PageRequest,
