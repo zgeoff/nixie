@@ -31,6 +31,9 @@ export interface ThreadsOptions {
 
   // The operations in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
+
+  // Whether a row of the capabilities table names the kind.
+  readonly isKindNamed: (kind: string) => boolean;
 }
 
 type ThreadsOwner = Feature<ThreadsScope, Readonly<Record<string, never>>>;
@@ -115,7 +118,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
     access: 'feature-code',
-    check: (uses) => findUsesIssue(uses, options.operationsFor),
+    check: (uses) => findUsesIssue(uses, options.isKindNamed),
     start: (uses, context) => {
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 

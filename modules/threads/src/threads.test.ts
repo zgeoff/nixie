@@ -113,6 +113,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
             'yard.measure',
           ])
           .otherwise(() => ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock']),
+      isKindNamed: () => true,
     });
 
     return { desk, crew, yard, bench, service };
@@ -958,7 +959,14 @@ test('it leads from a message a step takes back to the action that sent it', asy
 
 test('it refuses to start when no row names a kind of thread that a feature runs', () => {
   const desk = buildDesk({ model: buildScript({}) });
-  const service = threads.create({ actorID: 'assistant', userID: 'user', operationsFor: () => [] });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => false,
+  });
+
   const starting = startTestHost({ features: [desk.feature], services: [service] });
 
   expect(starting).rejects.toThrow(
@@ -974,7 +982,14 @@ test('it refuses to start beside a feature that takes the short ID prefix of a m
   });
 
   const mail = kit.feature({ operations: {} });
-  const service = threads.create({ actorID: 'assistant', userID: 'user', operationsFor: () => [] });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+  });
+
   const starting = startTestHost({ features: [mail], services: [service] });
 
   expect(starting).rejects.toThrow('share the short ID prefix msg');
@@ -991,7 +1006,13 @@ test('it throws when a feature delivers a type it never declared', async () => {
   });
 
   const mail = kit.feature({ operations: {} });
-  const service = threads.create({ actorID: 'assistant', userID: 'user', operationsFor: () => [] });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+  });
 
   const host = await startTestHost({ features: [mail], services: [service] });
 
@@ -1375,13 +1396,14 @@ test('it refuses a step a page of its past that starts at another thread', async
   expect(pages).toStrictEqual([`the thread job has no message ${foreignID}`]);
 });
 
-test('it refuses to start when only what features bring reaches a kind of thread', () => {
+test('it refuses to start when no row names a kind whose reach is what features bring', () => {
   const desk = buildDesk({ model: buildScript({}) });
 
   const service = threads.create({
     actorID: 'assistant',
     userID: 'user',
     operationsFor: () => ['what yard brings'],
+    isKindNamed: () => false,
   });
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
@@ -1389,6 +1411,21 @@ test('it refuses to start when only what features bring reaches a kind of thread
   expect(starting).rejects.toThrow(
     'desk runs threads of the kind desk, which no row of the capabilities table names',
   );
+});
+
+test('it starts when a row names a kind whose only reach is what features bring', () => {
+  const desk = buildDesk({ model: buildScript({}) });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => ['what yard brings'],
+    isKindNamed: (kind) => kind === 'desk',
+  });
+
+  const starting = startTestHost({ features: [desk.feature], services: [service] });
+
+  expect(starting).resolves.toBeDefined();
 });
 
 test.each(['task', 'nowhere'])(
@@ -1432,7 +1469,14 @@ test('it refuses to start when a feature declares one message type twice', () =>
   });
 
   const mail = kit.feature({ operations: {} });
-  const service = threads.create({ actorID: 'assistant', userID: 'user', operationsFor: () => [] });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+  });
+
   const starting = startTestHost({ features: [mail], services: [service] });
 
   expect(starting).rejects.toThrow('mail declares the message type letter twice');

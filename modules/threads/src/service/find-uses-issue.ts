@@ -1,4 +1,3 @@
-import { isBroughtReach } from '@heynixie/kernel';
 import type { InstalledUse } from '@heynixie/kernel';
 import { isRunnable } from '../runners/runner-key.ts';
 import type { AnyMessageType } from '../types.ts';
@@ -9,7 +8,7 @@ import { attachKey, pickAttachable } from './attach-key.ts';
 // message types.
 export function findUsesIssue(
   uses: readonly InstalledUse[],
-  operationsFor: (kind: string) => readonly string[],
+  isKindNamed: (kind: string) => boolean,
 ): string | null {
   const runners: string[] = [];
 
@@ -35,8 +34,7 @@ export function findUsesIssue(
 
     const kind = installed.feature;
 
-    // What features bring reaches a kind only beside a row of its own.
-    if (operationsFor(kind).every((name) => isBroughtReach(name))) {
+    if (!isKindNamed(kind)) {
       return `${installed.feature} runs threads of the kind ${kind}, which no row of the capabilities table names`;
     }
 

@@ -119,6 +119,7 @@ const service = threads.create({
   userID: 'user',
   operationsFor: (kind) =>
     kind === 'crew' ? ['crew.spawn', 'crew.note'] : ['yard.dig', 'yard.fetch', 'yard.plant'],
+  isKindNamed: () => true,
 });
 
 const allow: Ruling = { kind: 'allow', reason: { text: 'fine', credits: [] } };
