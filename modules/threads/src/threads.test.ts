@@ -2704,12 +2704,54 @@ test('it tells the home thread once when a step past the wake limit writes to on
   await ctx.runDesk();
   await ctx.tell('job', 'first', { from: { thread: 'b' } });
   await ctx.tell('job', 'second', { from: { thread: 'b' } });
+
+  const before = await ctx.readMessageRows('home');
+
   await ctx.runBench();
 
   const rows = await ctx.readMessageRows('home');
 
-  expect(rows.map((row) => row.type)).toStrictEqual([
-    'threads.wakeLimitReached',
+  expect(rows.slice(before.length).map((row) => row.type)).toStrictEqual([
     'threads.wakeLimitReached',
   ]);
+});
+
+test('it counts a reply from the message a cut step took, when the step runs again for a later one', async () => {
+  const ctx = await setupTest();
+
+  const steps = { count: 0 };
+
+  ctx.script.bench = async (step) => {
+    steps.count += 1;
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    if (steps.count === 1) {
+      throw new Error('cut');
+    }
+
+    await ctx.inDesk((tx) =>
+      ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
+        key: 'answer',
+        value: { text: 'answer' },
+        copies: [],
+        wake: true,
+        from: { thread: step.thread.id },
+      }),
+    );
+  };
+
+  await ctx.openDesk('asker');
+  await ctx.openDesk('reply');
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await Promise.allSettled([ctx.runBench()]);
+  await ctx.tell('job', 'question', { from: { thread: 'asker' } });
+  await ctx.runBench();
+
+  const wakes = await ctx.readWakes('reply');
+
+  expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 1 }]);
 });

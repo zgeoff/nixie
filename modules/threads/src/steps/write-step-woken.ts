@@ -18,7 +18,8 @@ export async function writeStepWoken(tx: WriteTx<ThreadsScope>, thread: ThreadRo
     .orderBy('seq')
     .execute();
 
-  // A step cut after it took what woke it runs again with the count it began with.
+  // A step cut after it took what woke it runs again as woken by that message too, beside any
+  // that came due since.
   const current =
     thread.is_stepping === 1 && thread.woken_by !== null && thread.wakes_in_row_from !== null
       ? {
