@@ -3,6 +3,7 @@ import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { hostContract } from './host-contract.ts';
+import type { BackupAnswer } from './host-contract.ts';
 
 export interface HostSocket {
   readonly stop: () => Promise<void>;
@@ -14,7 +15,11 @@ const OWNER_ONLY_UMASK = 0o177;
 // Serves the operator's host calls on a Unix socket that only the user running nixie may open, as
 // v1's host socket did. Call it only on a started host, which holds the store, so a socket file
 // left at the path belongs to a host that is gone. Throws when the socket can't open.
-export function serveHostSocket(hostCodes: NixieHost['hostCodes'], socketPath: string): HostSocket {
+export function serveHostSocket(
+  hostCodes: NixieHost['hostCodes'],
+  backup: (folder: string) => Promise<BackupAnswer>,
+  socketPath: string,
+): HostSocket {
   const implementer = implement(hostContract);
 
   const router = implementer.router({
@@ -27,6 +32,7 @@ export function serveHostSocket(hostCodes: NixieHost['hostCodes'], socketPath: s
 
       return { code: issued.value.code, expiresAtMs: issued.value.expiresAtMs };
     }),
+    backup: implementer.backup.handler((call) => backup(call.input.folder)),
   });
 
   const handler = new RPCHandler(router);
@@ -40,6 +46,9 @@ export function serveHostSocket(hostCodes: NixieHost['hostCodes'], socketPath: s
   try {
     const server = Bun.serve({
       unix: socketPath,
+
+      // The copy of a large store runs past Bun's default idle limit, which would cut its answer.
+      idleTimeout: 0,
       fetch: async (request) => {
         const result = await handler.handle(request, { prefix: '/rpc' });
 

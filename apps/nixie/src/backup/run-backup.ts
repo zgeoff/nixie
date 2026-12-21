@@ -1,0 +1,86 @@
+import { resolve } from 'node:path';
+import type { OpenStore } from '@heynixie/store-sqlite';
+import { match } from 'ts-pattern';
+import type { BackupAnswer } from '../host/host-contract.ts';
+import { requestHostBackup } from '../host/request-host-backup.ts';
+import { checkDataFile } from '../start/check-data-file.ts';
+import { writeBackup } from './write-backup.ts';
+import type { BackupRequest } from './write-backup.ts';
+
+export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
+  // The folder the operator named, which may be relative to where the command runs.
+  readonly to: string;
+  readonly socketPath: string;
+  readonly send: typeof fetch;
+  readonly print: (line: string) => void;
+
+  // The adapter's open, which the command passes in, for a nixie that isn't running.
+  readonly openStore: (path: string) => Promise<OpenStore>;
+}
+
+// Backs up the store of a running nixie through its host, which holds the store, or opens the store
+// itself when no nixie answers. Returns the exit code.
+export async function runBackup(command: BackupCommand): Promise<number> {
+  const folder = resolve(command.to);
+
+  const requested = await requestHostBackup(command.socketPath, command.send, folder);
+
+  if (requested.kind === 'failed') {
+    command.print(`refused failed: nixie answered ${requested.detail}`);
+
+    return 1;
+  }
+
+  const written =
+    requested.kind === 'not-running' ? await writeStoppedBackup(command, folder) : requested;
+
+  if (written.kind === 'refused') {
+    command.print(`refused ${written.reason}: ${written.detail}`);
+
+    return 1;
+  }
+
+  command.print(
+    `backed up ${command.dataPath} into ${folder}; the copy held writes for ${String(written.copyMs)} ms`,
+  );
+
+  command.print(
+    'the backup holds no root key, and opens only with the one nixie reads now: keep a copy of the root key file somewhere safe, apart from the backup',
+  );
+
+  return 0;
+}
+
+type StoppedBackup =
+  | BackupAnswer
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+async function writeStoppedBackup(command: BackupCommand, folder: string): Promise<StoppedBackup> {
+  const issue = checkDataFile(command.dataPath);
+
+  if (issue !== null) {
+    return { kind: 'refused', ...issue };
+  }
+
+  const opened = await command.openStore(command.dataPath);
+
+  if (opened.kind === 'opened') {
+    try {
+      return await writeBackup(opened.store, { ...command, folder });
+    } finally {
+      await opened.store.close();
+    }
+  }
+
+  const detail = match(opened)
+    .with(
+      { kind: 'locked' },
+      () =>
+        `${command.dataPath} is held by a nixie that did not answer at ${command.socketPath}, or by a restore; try again once it ends`,
+    )
+    .with({ kind: 'hard-linked' }, () => `${command.dataPath} has a second hard link`)
+    .with({ kind: 'unreadable' }, (unreadable) => `${command.dataPath}: ${unreadable.reason}`)
+    .exhaustive();
+
+  return { kind: 'refused', reason: `store-${opened.kind}`, detail };
+}

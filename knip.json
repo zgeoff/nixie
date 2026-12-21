@@ -23,6 +23,7 @@
     "apps/nixie": {
       "entry": [
         "src/start/test-utils/run-start-child.ts",
+        "src/backup/test-utils/run-restore-child.ts",
         "src/release/run-release-build.ts",
         "src/sends/test-utils/run-send-child.ts",
         "src/once/test-utils/run-once-child.ts",

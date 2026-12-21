@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs';
-import { buildRPCLink } from '@heynixie/contract';
-import { ORPCError, createORPCClient } from '@orpc/client';
-import type { ContractRouterClient } from '@orpc/contract';
-import type { hostContract } from './host-contract.ts';
+import { ORPCError } from '@orpc/client';
+import { buildHostClient } from './build-host-client.ts';
 
 export type RequestedCode =
   | { readonly kind: 'issued'; readonly code: string; readonly expiresAtMs: number }
@@ -22,12 +20,7 @@ export async function requestOperatorCode(
     return { kind: 'not-running', detail: 'no socket' };
   }
 
-  const link = buildRPCLink({
-    baseURL: 'http://nixie-host',
-    fetch: (url, init) => send(url, { ...init, unix: socketPath }),
-  });
-
-  const client: ContractRouterClient<typeof hostContract> = createORPCClient(link);
+  const client = buildHostClient(socketPath, send);
 
   try {
     const issued = await client.issueCode({}, { signal: AbortSignal.timeout(OPERATOR_TIMEOUT_MS) });

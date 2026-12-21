@@ -132,19 +132,20 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   }
 }
 
-const COPY_SUFFIX = /^(?<version>\d+)(?:-(?<taken>\d+))?$/u;
-
 // The whole copies among the names, newest first: by version, then the later of two copies at one
 // version, which a restore of older data makes.
 function collectCopyNames(names: readonly string[], prefix: string): string[] {
   return names
     .filter((name) => name.startsWith(prefix))
     .flatMap((name) => {
-      const groups = COPY_SUFFIX.exec(name.slice(prefix.length))?.groups;
+      const parts = name.slice(prefix.length).split('-');
+      const [version, taken = '1'] = parts;
 
-      return groups?.version === undefined
+      return version === undefined ||
+        parts.length > 2 ||
+        !parts.every((part) => /^\d+$/u.test(part))
         ? []
-        : [{ name, version: Number(groups.version), taken: Number(groups.taken ?? '1') }];
+        : [{ name, version: Number(version), taken: Number(taken) }];
     })
     .toSorted((left, right) => right.version - left.version || right.taken - left.taken)
     .map((copy) => copy.name);

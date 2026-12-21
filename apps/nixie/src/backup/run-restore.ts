@@ -1,0 +1,230 @@
+import { existsSync, renameSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import type { Clock, IDSource } from '@heynixie/kernel';
+import type {
+  COPY_FILES,
+  HeldWriterLock,
+  openSqliteStore,
+  openWriterLock,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
+import { match } from 'ts-pattern';
+
+export interface RestoreCommand {
+  // The backup's folder as the operator named it, which may be relative to where the command runs.
+  readonly from: string;
+  readonly dataPath: string;
+  readonly isConfirmed: boolean;
+  readonly print: (line: string) => void;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+
+  // The adapter's lock, open, copy and restore, and the names of a copy's files, which the command
+  // passes in.
+  readonly openLock: typeof openWriterLock;
+  readonly openStore: typeof openSqliteStore;
+  readonly writeCopy: typeof writeStoreCopy;
+  readonly restoreCopy: typeof restoreStoreCopy;
+  readonly copyFiles: typeof COPY_FILES;
+}
+
+type Restored =
+  | { readonly kind: 'restored' }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+// Restores a backup with nixie stopped, with the newest keys there are: a fresh copy of the store
+// at the data path, or the backup's own when there is none. Unconfirmed, it says what the restore
+// would lose or bring back, and changes nothing. Returns the exit code.
+export async function runRestore(command: RestoreCommand): Promise<number> {
+  const from = resolve(command.from);
+  const backupData = join(from, command.copyFiles.data);
+  const backupKeys = join(from, command.copyFiles.apart);
+  const hasLive = existsSync(command.dataPath);
+
+  if (from.endsWith('.partial') || !existsSync(backupData)) {
+    command.print(
+      `refused no-backup: ${from} holds no whole backup; name the folder that nixie backup wrote`,
+    );
+
+    return 1;
+  }
+
+  if (!hasLive && !existsSync(backupKeys)) {
+    command.print(
+      `refused no-keys: ${from} holds no ${command.copyFiles.apart}, and no store at ${command.dataPath} gives newer keys; name a folder that nixie backup wrote`,
+    );
+
+    return 1;
+  }
+
+  const warning = hasLive
+    ? `warning: the restore replaces the store at ${command.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; what you forgot since the backup stays forgotten, because the restore keeps the store's newer keys`
+    : `warning: there is no store at ${command.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`;
+
+  command.print(warning);
+
+  if (!command.isConfirmed) {
+    command.print(`refused unconfirmed: to restore, run nixie restore --from ${from} --yes`);
+
+    return 2;
+  }
+
+  const lock = command.openLock(command.dataPath);
+
+  if (lock.kind !== 'held') {
+    const detail =
+      lock.kind === 'locked'
+        ? `nixie runs on ${command.dataPath}, or a backup or another restore holds it; stop nixie first`
+        : `${command.dataPath}: ${lock.reason}`;
+
+    command.print(`refused store-${lock.kind}: ${detail}`);
+
+    return 1;
+  }
+
+  let restored: Restored;
+
+  try {
+    restored = await writeRestoredStore(command, lock, { backupData, backupKeys, hasLive });
+  } finally {
+    lock.release();
+  }
+
+  if (restored.kind === 'refused') {
+    command.print(`refused ${restored.reason}: ${restored.detail}`);
+
+    return 1;
+  }
+
+  command.print(
+    `restored ${command.dataPath} from ${from}; nixie starts held, and runs its work again once you resume it`,
+  );
+
+  return 0;
+}
+
+interface BackupFiles {
+  readonly backupData: string;
+  readonly backupKeys: string;
+  readonly hasLive: boolean;
+}
+
+// Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
+// the old store or the restored one, whole, and a rerun clears what it left.
+async function writeRestoredStore(
+  command: RestoreCommand,
+  lock: HeldWriterLock,
+  files: BackupFiles,
+): Promise<Restored> {
+  const storePath = lock.realPath;
+  const keysFolder = `${storePath}.restore-keys`;
+  const restoring = `${storePath}.restoring`;
+
+  for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
+    rmSync(path, { recursive: true, force: true });
+  }
+
+  // The fresh copy holds the newest keys, so it goes before the swap: a forget after the restore
+  // reaches every key that remains.
+  try {
+    const keysPath = files.hasLive
+      ? await writeLiveKeys(command, lock, keysFolder)
+      : files.backupKeys;
+
+    if (typeof keysPath !== 'string') {
+      return keysPath;
+    }
+
+    const joined = await command.restoreCopy({
+      dataPath: files.backupData,
+      apartPath: keysPath,
+      apart: KEY_TABLES,
+      storePath: restoring,
+      lineID: command.ids.uuid(),
+    });
+
+    if (joined.kind === 'refused') {
+      return { kind: 'refused', reason: joined.reason, detail: formatJoinRefusal(command, joined) };
+    }
+  } finally {
+    rmSync(keysFolder, { recursive: true, force: true });
+    rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
+  }
+
+  // SQLite would replay the old store's log into the restored file.
+  rmSync(`${storePath}-wal`, { force: true });
+  rmSync(`${storePath}-shm`, { force: true });
+  renameSync(restoring, storePath);
+
+  // The mark names a copy of the old store, which the restored store's first upgrade must not reuse.
+  rmSync(`${command.dataPath}.upgrading`, { force: true });
+
+  return { kind: 'restored' };
+}
+
+// Copies the store at the data path, under the lock the restore holds, and returns the path of its
+// keys.
+async function writeLiveKeys(
+  command: RestoreCommand,
+  lock: HeldWriterLock,
+  keysFolder: string,
+): Promise<string | Extract<Restored, { kind: 'refused' }>> {
+  const opened = await command.openStore(command.dataPath, {
+    writerLock: lock,
+    onCommitHookError: (error) => {
+      command.print(`warning: a commit hook failed: ${String(error)}`);
+    },
+  });
+
+  if (opened.kind !== 'opened') {
+    const detail =
+      opened.kind === 'unreadable'
+        ? `${command.dataPath}: ${opened.reason}; move it aside to restore with the backup's own keys`
+        : `${command.dataPath} has a second hard link`;
+
+    return { kind: 'refused', reason: `store-${opened.kind}`, detail };
+  }
+
+  try {
+    await command.writeCopy(opened.store, {
+      folder: keysFolder,
+      copyID: command.ids.uuid(),
+      takenAtMs: command.clock.now(),
+      apart: KEY_TABLES,
+      seqFrom: LOG_SEQ,
+      lineID: command.ids.uuid(),
+    });
+  } finally {
+    await opened.store.close();
+  }
+
+  return join(keysFolder, command.copyFiles.apart);
+}
+
+type RestoreRefusal = Extract<
+  Awaited<ReturnType<RestoreCommand['restoreCopy']>>,
+  { kind: 'refused' }
+>;
+
+function formatJoinRefusal(command: RestoreCommand, joined: RestoreRefusal): string {
+  return match(joined.reason)
+    .with(
+      'no-mark',
+      () =>
+        `the backup or the store's keys carry no copy mark; name a folder that nixie backup wrote. The store at ${command.dataPath} stays as it was`,
+    )
+    .with(
+      'apart-older',
+      () =>
+        `the store at ${command.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was`,
+    )
+    .with(
+      'apart-other-line',
+      () =>
+        `the backup comes from another line of history than the store at ${command.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first, and anything you forgot after the backup comes back`,
+    )
+    .with('store-exists', () => `${command.dataPath}.restoring exists; run the restore again`)
+    .exhaustive();
+}
