@@ -40,10 +40,8 @@ export async function runBackup(command: BackupCommand): Promise<number> {
   }
 
   if (requested.kind === 'unfinished') {
-    const seconds = Math.ceil(command.hostDeadlineMs / 1000);
-
     command.print(
-      `refused unfinished: the nixie running at ${command.socketPath} took the backup on, but did not finish it within ${String(seconds)} s; this command changed nothing, and ${folder} is a backup only once it exists`,
+      `refused unfinished: the nixie running at ${command.socketPath} took the backup on, but did not finish it within ${formatDeadline(command.hostDeadlineMs)}; this command changed nothing, and ${folder} is a backup only once it exists. Look for it later, or stop nixie and run nixie backup again into a new folder`,
     );
 
     return 1;
@@ -67,6 +65,14 @@ export async function runBackup(command: BackupCommand): Promise<number> {
   );
 
   return 0;
+}
+
+const MINUTE_MS = 60_000;
+
+function formatDeadline(deadlineMs: number): string {
+  return deadlineMs >= MINUTE_MS
+    ? `${String(Math.ceil(deadlineMs / MINUTE_MS))} minutes`
+    : `${String(Math.ceil(deadlineMs / 1000))} s`;
 }
 
 type StoppedBackup =
