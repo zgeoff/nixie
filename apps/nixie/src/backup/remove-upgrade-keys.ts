@@ -20,7 +20,14 @@ export function removeUpgradeKeys(dataPath: string, apartFile: string): void {
   // A good start holds the writer lock, so what a restore left belongs to one that was killed.
   const realPath = existsSync(dataPath) ? realpathSync(dataPath) : dataPath;
 
-  for (const suffix of [RESTORE_KEYS_SUFFIX, `${RESTORE_KEYS_SUFFIX}.partial`, RESTORING_SUFFIX]) {
+  for (const suffix of [
+    RESTORE_KEYS_SUFFIX,
+    `${RESTORE_KEYS_SUFFIX}.partial`,
+    RESTORING_SUFFIX,
+    `${RESTORING_SUFFIX}.partial`,
+    `${RESTORING_SUFFIX}.partial-wal`,
+    `${RESTORING_SUFFIX}.partial-shm`,
+  ]) {
     rmSync(`${realPath}${suffix}`, { recursive: true, force: true });
   }
 }

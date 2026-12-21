@@ -205,6 +205,13 @@ function setupTest() {
       writeFileSync(`${dataPath}-wal`, 'a log the old store left');
       writeFileSync(`${dataPath}-shm`, 'its index');
     },
+
+    // What a restore killed inside its join leaves: the joined store before its rename, and its log.
+    writeLeftJoin: () => {
+      for (const suffix of ['', '-wal', '-shm']) {
+        writeFileSync(`${dataPath}.restoring.partial${suffix}`, 'a joined store cut short');
+      }
+    },
     moveFolder: (from: string, to: string) => {
       renameSync(join(folder, from), join(folder, to));
     },
@@ -534,6 +541,29 @@ test('it removes the keys a killed restore left at the next good start', async (
 
   expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
     left: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    after: [],
+  });
+});
+
+test('it removes the joined store a restore killed inside its join left, with its log, at the next good start', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  ctx.writeLeftJoin();
+
+  const left = ctx.readLeftovers();
+
+  await ctx.start(2000, { isUpgradeCopied: true });
+
+  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
+    left: [
+      'nixie.db.restoring.partial',
+      'nixie.db.restoring.partial-shm',
+      'nixie.db.restoring.partial-wal',
+    ],
     after: [],
   });
 });
