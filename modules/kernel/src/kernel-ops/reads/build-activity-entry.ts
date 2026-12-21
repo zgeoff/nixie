@@ -23,6 +23,10 @@ export const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
+// Each batch of a query opens its payloads in a few statements, and stays small enough to list its
+// IDs in one.
+const SCAN_BATCH = 500;
+
 export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.activity'] = {
     description: DESCRIPTION,
@@ -47,6 +51,7 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
         request,
         readerID: tx.action.actor.id,
         scanMost: ACTIVITY_SCAN_MOST,
+        scanBatch: SCAN_BATCH,
       }),
     }),
   };

@@ -186,12 +186,13 @@ async function setupTest() {
 
       return page.value.records.map((record) => record.operation);
     },
-    readOwnerPage: (request: ActivityRequest, scanMost: number) =>
+    readOwnerPage: (request: ActivityRequest, scanMost: number, scanBatch: number) =>
       host.readKernel(async (context, ktx) => {
         const page = await readActivityPage(context, ktx, {
           request,
           readerID: 'owner',
           scanMost,
+          scanBatch,
         });
 
         const records = page.records.map((record) => record.summary?.sentence ?? null);
@@ -489,7 +490,7 @@ test.each<[string, ActivityRequest]>([
     await ctx.lend('Emma', 'Lee');
     await ctx.lend('Walden', 'Lee');
 
-    const page = await ctx.readOwnerPage(request, 3);
+    const page = await ctx.readOwnerPage(request, 3, 500);
 
     expect(page).toStrictEqual({
       records: [],
@@ -526,8 +527,8 @@ test('#readActivityPage stops a query at its most, with the cursor at the last a
   await ctx.lend('Persuasion', 'Lee');
   await ctx.lend('Ulysses', 'Okafor');
 
-  const firstThree = await ctx.readOwnerPage({ limit: 3 }, 3);
-  const page = await ctx.readOwnerPage({ query: 'okafor' }, 3);
+  const firstThree = await ctx.readOwnerPage({ limit: 3 }, 3, 500);
+  const page = await ctx.readOwnerPage({ query: 'okafor' }, 3, 500);
 
   expect(page).toStrictEqual({
     records: [],
@@ -547,11 +548,33 @@ test('#readActivityPage goes on from the cursor of a query that stopped at its m
   await ctx.lend('Persuasion', 'Lee');
   await ctx.lend('Ulysses', 'Okafor');
 
-  const stopped = await ctx.readOwnerPage({ query: 'okafor' }, 3);
-  const page = await ctx.readOwnerPage({ query: 'okafor', afterSeq: stopped.nextAfterSeq }, 3);
+  const stopped = await ctx.readOwnerPage({ query: 'okafor' }, 3, 500);
+  const page = await ctx.readOwnerPage({ query: 'okafor', afterSeq: stopped.nextAfterSeq }, 3, 500);
 
   expect({ records: page.records, isStoppedEarly: page.isStoppedEarly }).toStrictEqual({
     records: ['Lend Ulysses.'],
+    isStoppedEarly: false,
+  });
+});
+
+test('#readActivityPage finds the first action of each batch, with no repeat and no gap', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lend('Dune', 'Okafor');
+  await ctx.lend('Emma', 'Lee');
+  await ctx.lend('Walden', 'Okafor');
+  await ctx.lend('Persuasion', 'Lee');
+  await ctx.lend('Ulysses', 'Okafor');
+
+  const page = await ctx.readOwnerPage({ query: 'okafor' }, 5000, 2);
+
+  expect({
+    records: page.records,
+    hasMore: page.hasMore,
+    isStoppedEarly: page.isStoppedEarly,
+  }).toStrictEqual({
+    records: ['Lend Dune.', 'Lend Walden.', 'Lend Ulysses.'],
+    hasMore: false,
     isStoppedEarly: false,
   });
 });

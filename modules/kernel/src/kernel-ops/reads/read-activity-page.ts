@@ -18,8 +18,9 @@ export interface ActivityRead {
   readonly request: ActivityRequest;
   readonly readerID: string;
 
-  // The most actions a query reads in one call.
+  // The most actions a query reads in one call, and the most it opens in one batch.
   readonly scanMost: number;
+  readonly scanBatch: number;
 }
 
 // Records in the order their results last changed, routine reads left out. A private summary reads
@@ -49,6 +50,7 @@ export async function readActivityPage(
           words: parseQueryWords(request.query),
           readerID: read.readerID,
           scanMost: read.scanMost,
+          scanBatch: read.scanBatch,
         });
 
   if (found.rows.length === 0) {
@@ -127,6 +129,7 @@ interface MatchScan {
   readonly words: readonly string[];
   readonly readerID: string;
   readonly scanMost: number;
+  readonly scanBatch: number;
 }
 
 interface MatchedRows {
@@ -136,9 +139,6 @@ interface MatchedRows {
   // when it read to the end.
   readonly stoppedAtSeq: number | null;
 }
-
-// Each batch opens its payloads in a few statements, and stays small enough to list its IDs in one.
-const SCAN_BATCH = 500;
 
 // Reads batches in the page's order and keeps the rows whose words match, until the page holds limit
 // matches, the scan reaches the end, or it has read scanMost actions. Each batch reads one row past
@@ -153,7 +153,7 @@ async function readMatchingRows(
   let scanned = 0;
 
   for (;;) {
-    const most = Math.min(SCAN_BATCH, scan.scanMost - scanned);
+    const most = Math.min(scan.scanBatch, scan.scanMost - scanned);
 
     const listed = await readActionRows(ktx, page, scan.filter, most + 1);
 
