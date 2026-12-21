@@ -92,6 +92,12 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
   readonly readFileFacts: WiredReadPort<[file: SubjectRef], CardFacts | null>;
 }
 
+interface StoredBytes {
+  readonly bytes: Uint8Array;
+  readonly mediaType: string;
+  readonly durationMs: number | null;
+}
+
 const CLEAN_UP_EVERY_MS = 10 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
 
@@ -115,14 +121,22 @@ export function createFilesService(options: FilesOptions): FilesService {
   const writing = new Set<string>();
 
   // Leaves the set in the same step that marks the bytes stored, so the clean-up never sees between.
-  const writeSealed = async (fileID: string, key: Uint8Array, bytes: Uint8Array) => {
+  // An upload takes the facts of what was stored only then, so one whose put fails still waits for
+  // the bytes it said.
+  const writeSealed = async (fileID: string, key: Uint8Array, stored: StoredBytes) => {
     try {
-      await storage.write(fileID, sealBytes(key, bytes, ['file', fileID]));
+      await storage.write(fileID, sealBytes(key, stored.bytes, ['file', fileID]));
 
       const held = heldFiles.get(fileID);
 
       if (held !== undefined && !held.isStored) {
-        heldFiles.set(fileID, { ...held, isStored: true });
+        heldFiles.set(fileID, {
+          ...held,
+          mediaType: stored.mediaType,
+          bytes: stored.bytes.byteLength,
+          durationMs: stored.durationMs,
+          isStored: true,
+        });
       }
     } finally {
       writing.delete(fileID);
@@ -174,11 +188,12 @@ export function createFilesService(options: FilesOptions): FilesService {
     return fileID;
   });
 
-  // An upload's bytes go only to a file still staged, still held as the send found it, and whose
-  // bytes nobody else is putting. A send of wrong bytes drops the upload under the same check, in its
-  // own write transaction, so it never drops one that another send has started to put.
+  // An upload's bytes go only to a file still staged, still held as the send found it and so still
+  // waiting for them, and whose bytes nobody else is putting. A second send of the same bytes may
+  // have stored them while these were fitted. A send of bytes that don't fit drops the upload under
+  // the same check, in its own write transaction, so it never drops one another send started to put.
   const writeUploadStart = kit.port(
-    async (tx, fileID: string, held: HeldFile, isWhole: boolean) => {
+    async (tx, fileID: string, held: HeldFile, isFitted: boolean) => {
       const row = await tx.db
         .selectFrom('files_files')
         .select('state')
@@ -190,14 +205,14 @@ export function createFilesService(options: FilesOptions): FilesService {
       }
 
       tx.afterCommit(() => {
-        if (isWhole) {
+        if (isFitted) {
           writing.add(fileID);
         } else {
           heldFiles.delete(fileID);
         }
       });
 
-      return isWhole;
+      return isFitted;
     },
   );
 
@@ -254,8 +269,11 @@ export function createFilesService(options: FilesOptions): FilesService {
       const mediaType = pickMediaType(file.mediaType);
 
       // A feature's file stays whole, and a recording's bytes give its type and length when they
-      // can.
-      const audio = mediaType.startsWith('audio/') ? findAudioInfo(file.bytes) : null;
+      // can. Bytes of no stated type may be a recording too; any other type is taken at its word.
+      const isMaybeAudio =
+        mediaType.startsWith('audio/') || mediaType === 'application/octet-stream';
+
+      const audio = isMaybeAudio ? findAudioInfo(file.bytes) : null;
 
       const held: HeldFile = {
         key,
@@ -272,7 +290,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       const fileID = await readContext().write((tx) => writeStaged(tx.wired, held));
 
       try {
-        await writeSealed(fileID, key, file.bytes);
+        await writeSealed(fileID, key, { ...held, bytes: file.bytes });
       } catch (error) {
         heldFiles.delete(fileID);
         throw error;
@@ -360,14 +378,7 @@ export function createFilesService(options: FilesOptions): FilesService {
         return { kind: 'no-upload' };
       }
 
-      heldFiles.set(fileID, {
-        ...held,
-        mediaType: fitted.mediaType,
-        bytes: fitted.bytes.byteLength,
-        durationMs: fitted.durationMs,
-      });
-
-      await writeSealed(fileID, held.key, fitted.bytes);
+      await writeSealed(fileID, held.key, fitted);
 
       return { kind: 'stored' };
     },

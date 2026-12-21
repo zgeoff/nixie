@@ -8,7 +8,7 @@ export interface HeldFile {
   readonly mediaType: string;
 
   // The type a message counts the file under: for an upload, the type it said, which its rule
-  // took.
+  // took, even once its bytes are stored as another.
   readonly ruleType: string;
   readonly bytes: number;
   readonly durationMs: number | null;

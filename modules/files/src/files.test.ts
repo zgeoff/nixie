@@ -47,6 +47,7 @@ async function setupTest() {
       pictureLongEdge: 1200,
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
+        { types: ['image/webp'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 1 },
         {
           types: ['audio/mpeg', 'audio/flac', 'audio/ogg'],
           maxBytes: 50 * 1024 * 1024,
@@ -919,6 +920,69 @@ test('it refuses an uploaded webp that says it is a PNG', async () => {
   expect(refused).toStrictEqual({ kind: 'not-what-it-said' });
 });
 
+test('it stores an uploaded photo sent again after the storage failed to put it', async () => {
+  const ctx = await setupTest();
+  const photo = await encodeTestPicture({ width: 2400, height: 1800 }, 'jpeg');
+  const file = await ctx.startUpload('pond.jpg', 'image/jpeg', photo.length);
+
+  ctx.outside.at = (moment) =>
+    moment === 'put' ? Promise.reject(new Error('the disk is full')) : Promise.resolve();
+
+  await Promise.allSettled([ctx.service.web.writeUpload(file, photo)]);
+
+  ctx.outside.at = () => Promise.resolve();
+
+  const written = await ctx.service.web.writeUpload(file, photo);
+
+  expect(written).toStrictEqual({ kind: 'stored' });
+});
+
+test('it stores the bytes of an upload once when they are sent twice at once', async () => {
+  const ctx = await setupTest();
+  const large = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
+  const small = await encodeTestPicture({ width: 40, height: 30 }, 'jpeg');
+
+  // A JPEG ends at its end marker, so the zeros after it only make both the same length.
+  const padded = Uint8Array.from([...small, ...new Uint8Array(large.length - small.length)]);
+
+  const file = await ctx.startUpload('pond.jpg', 'image/jpeg', large.length);
+
+  const puts: string[] = [];
+
+  ctx.outside.at = (moment, id) => {
+    if (moment === 'put') {
+      puts.push(id);
+    }
+
+    return Promise.resolve();
+  };
+
+  const written = await Promise.all([
+    ctx.service.web.writeUpload(file, large),
+    ctx.service.web.writeUpload(file, padded),
+  ]);
+
+  expect({ kinds: written.map((result) => result.kind).toSorted(), puts }).toStrictEqual({
+    kinds: ['no-upload', 'stored'],
+    puts: [file],
+  });
+});
+
+test('it counts an uploaded picture against the rule that took it, though it is stored as another type', async () => {
+  const ctx = await setupTest();
+  const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
+  const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
+  const first = await ctx.startUpload('robin.webp', 'image/webp', robin.length);
+  const second = await ctx.startUpload('wren.webp', 'image/webp', wren.length);
+
+  await ctx.service.web.writeUpload(first, robin);
+  await ctx.service.web.writeUpload(second, wren);
+
+  const given = await ctx.giveAs(ctx.user, [], [first, second]);
+
+  expect(given).toStrictEqual({ kind: 'too-many-files', fileID: second });
+});
+
 test.each([
   {
     title: 'a header that claims more than 25 million pixels',
@@ -1044,6 +1108,46 @@ test('it stores a recording a feature stages whole, with the type and length its
     mediaType: 'audio/ogg',
     bytes: opus.length,
     durationMs: 20_000,
+  });
+});
+
+test('it stores a recording a feature stages with no type, with the type and length its bytes give', async () => {
+  const ctx = await setupTest();
+
+  const opus = buildOpusBytes({ preSkip: 312, lastGranule: 48_000 * 20 + 312 });
+
+  const saved = await ctx.writeStaged({
+    name: 'wren',
+    mediaType: 'application/octet-stream',
+    bytes: opus,
+  });
+
+  expect(saved).toStrictEqual({
+    id: expect.any(String),
+    name: 'wren',
+    mediaType: 'audio/ogg',
+    bytes: opus.length,
+    durationMs: 20_000,
+  });
+});
+
+test('it stores a file a feature stages with no type as it is, when no reader of audio reads it', async () => {
+  const ctx = await setupTest();
+
+  const bytes = new TextEncoder().encode('rows of beans, rows of peas');
+
+  const saved = await ctx.writeStaged({
+    name: 'beds',
+    mediaType: 'application/octet-stream',
+    bytes,
+  });
+
+  expect(saved).toStrictEqual({
+    id: expect.any(String),
+    name: 'beds',
+    mediaType: 'application/octet-stream',
+    bytes: bytes.length,
+    durationMs: null,
   });
 });
 
