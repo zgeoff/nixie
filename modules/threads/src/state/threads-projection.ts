@@ -125,14 +125,14 @@ async function writeThreadEvent(
 
       await writeReleased(db, id);
 
-      // An ended thread takes nothing, so news that a window still holds for later is dropped.
+      // An ended thread takes nothing, so news that a window still holds for later is dropped. A
+      // forget clears wakes, so a rebuild matches the live drop only by the time.
       if (clear.state === 'ended') {
         await db
           .updateTable('threads_messages')
           .set({ state: 'dropped' })
           .where('thread_id', '=', id)
           .where('state', '=', 'unread')
-          .where('wakes', '=', 1)
           .where('wakes_at_ms', '>', event.atMs)
           .execute();
       }
