@@ -76,6 +76,7 @@ function setupTest() {
     runBackup({
       to: join(folder, to),
       dataPath: source,
+      filesDir: null,
       socketPath: join(folder, 'no-nixie.sock'),
       send: fetch,
       print,

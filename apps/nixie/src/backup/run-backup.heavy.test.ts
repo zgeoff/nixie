@@ -37,6 +37,7 @@ async function setupTest() {
       runBackup({
         to: join(folder, to),
         dataPath,
+        filesDir: null,
         socketPath,
         send: fetch,
         print: (line) => {

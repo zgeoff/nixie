@@ -101,8 +101,8 @@ function setupTest() {
     writeInstalledStore: () => writeInstalledStore(folder),
 
     // starts nixie with its host socket alone, and waits until it runs
-    startRunning: async () => {
-      const started = startUntilStopped({});
+    startRunning: async (extraEnv: Readonly<Record<string, string>> = {}) => {
+      const started = startUntilStopped(extraEnv);
 
       await waitFor(() => {
         invariant(
@@ -141,6 +141,25 @@ function setupTest() {
       ),
     readBackupRecord: (): unknown => JSON.parse(readFileSync(`${dataPath}.last-backup`, 'utf8')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
+
+    // each file in a folder of the test's folder, with its text
+    readTexts: (name: string) =>
+      Object.fromEntries(
+        readdirSync(join(folder, name))
+          .toSorted()
+          .map((file) => [file, readFileSync(join(folder, name, file), 'utf8')]),
+      ),
+
+    // a folder of the test's folder holding these files, as the folder storage keeps files
+    writeFilesFolder: (name: string, files: Readonly<Record<string, string>>) => {
+      mkdirSync(join(folder, name), { recursive: true });
+
+      for (const [file, text] of Object.entries(files)) {
+        writeFileSync(join(folder, name, file), text);
+      }
+
+      return join(folder, name);
+    },
 
     // serves the API on a free port until the test stops it or ends
     startServed: async () => {
@@ -547,6 +566,83 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
       takenAtMs: expect.any(Number),
       folder: saved,
     },
+  });
+});
+
+test("it copies a stopped nixie's files folder into the backup beside the store, and skips each .partial file", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'c4d2f9e1-file': 'a recording of rain',
+    'd5a8b6c3-file.partial': 'half a picture',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({
+    code,
+    files: ctx.readFiles('saved'),
+    copied: ctx.readTexts(join('saved', 'files')),
+  }).toStrictEqual({
+    code: 0,
+    files: ['files', 'keys.db', 'nixie.db'],
+    copied: { 'b7e3c1a0-file': 'a picture of the beans', 'c4d2f9e1-file': 'a recording of rain' },
+  });
+});
+
+test("it copies a running nixie's files folder into the backup its host writes, and skips each .partial file", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'd5a8b6c3-file.partial': 'half a picture',
+  });
+
+  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    line: ctx.lines.at(1),
+    copied: ctx.readTexts(join('saved', 'files')),
+  }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exist, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
+      (name) => existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-files-folder: NIXIE_FILES_DIR names .*kept-files, which does not exist; /u,
+      ),
+    ],
+    made: [],
   });
 });
 

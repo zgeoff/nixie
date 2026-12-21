@@ -84,7 +84,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       return 2;
     }
 
-    return runCopyCommand(io, parsed, dataPath);
+    return runCopyCommand(io, parsed, dataPath, settings.NIXIE_FILES_DIR ?? null);
   }
 
   if (command === 'check-encoder') {
@@ -156,6 +156,7 @@ function runCopyCommand(
   io: CommandIO,
   parsed: Exclude<CopyArgs, { kind: 'usage' }>,
   dataPath: string,
+  filesDir: string | null,
 ): Promise<number> {
   const clock = io.clock ?? systemClock;
 
@@ -163,6 +164,7 @@ function runCopyCommand(
     return runBackup({
       to: parsed.to,
       dataPath,
+      filesDir,
       socketPath: readSocketPath(dataPath),
       send: io.fetch,
       print: io.print,
@@ -339,6 +341,7 @@ async function runStart(
     const written = await writeBackup(opened.store, {
       folder,
       dataPath: settings.dataPath,
+      filesDir: settings.filesDir,
       clock: deps.clock,
       ids: deps.ids,
       writeCopy: writeStoreCopy,
