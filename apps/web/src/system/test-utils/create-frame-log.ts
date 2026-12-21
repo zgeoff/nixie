@@ -1,6 +1,6 @@
 import { waitFor } from '@zgeoff/testing';
 
-export interface PolicyBlock {
+interface PolicyBlock {
   readonly directive: string;
   readonly url: string;
 }
