@@ -1,6 +1,7 @@
 import type { KeyRing } from '@heynixie/events';
 import { createInstallation } from '@heynixie/kernel';
-import type { Actor, Clock, Feature, HostPlan, IDSource, ImportInto } from '@heynixie/kernel';
+import type { Actor, Clock, Feature, HostPlan, IDSource } from '@heynixie/kernel';
+import type { ImportInto } from '@heynixie/kernel/import';
 import { pickConversionResult } from './pick-conversion-result.ts';
 import type {
   GeneratedActor,

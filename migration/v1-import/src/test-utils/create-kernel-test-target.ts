@@ -2,14 +2,8 @@ import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
-import type {
-  Actor,
-  Feature,
-  HostPlan,
-  InstallationRefused,
-  Policy,
-  Service,
-} from '@heynixie/kernel';
+import type { Actor, Feature, HostPlan, Policy, Service } from '@heynixie/kernel';
+import type { InstallationRefused } from '@heynixie/kernel/import';
 import { buildTestCapabilities, createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { createKernelTarget } from '../run/create-kernel-target.ts';

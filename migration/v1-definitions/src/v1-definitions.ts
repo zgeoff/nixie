@@ -1,6 +1,6 @@
 import type { EventEnvelope, EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { SHORT_ID_BYTES, buildShortID } from '@heynixie/kernel';
+import { makeImportShortIDs } from '@heynixie/kernel/import';
 import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from '@heynixie/skills';
 import { buildSkillVersion } from '@heynixie/skills/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -99,14 +99,17 @@ async function runDefinitionsImport(
     );
   }
 
-  const shortIDs = new Set<string>();
+  // v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
+  const newShortID = makeImportShortIDs(SKILL_SHORT_ID_PREFIX, {
+    bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
+  });
 
   const records = plan.skills.flatMap((skill) =>
     buildSkillRecords(skill, {
       assistantID: target.actors.assistantID,
       eventIDOf: (sequence) => target.eventIDOf(sequence),
       newID: () => crypto.randomUUID(),
-      newShortID: () => pickFreeShortID(shortIDs),
+      newShortID,
     }),
   );
 
@@ -126,22 +129,6 @@ async function runDefinitionsImport(
     accounted: plan.accounted,
     excluded: plan.excluded,
   };
-}
-
-// v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
-function pickFreeShortID(taken: Set<string>): string {
-  for (;;) {
-    const id = buildShortID(
-      SKILL_SHORT_ID_PREFIX,
-      crypto.getRandomValues(new Uint8Array(SHORT_ID_BYTES)),
-    );
-
-    if (!taken.has(id)) {
-      taken.add(id);
-
-      return id;
-    }
-  }
 }
 
 async function runConversion(

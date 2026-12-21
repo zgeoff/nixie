@@ -1,4 +1,3 @@
-export { buildShortID, SHORT_ID_BYTES } from './host/build-short-id.ts';
 export { listOwnerSchemas } from './host/list-owner-schemas.ts';
 export { startHost } from './host/start-host.ts';
 
@@ -6,15 +5,9 @@ export {
   createInstallation,
   type CreatedInstallation,
   type Import,
-  type ImportInto,
 } from './installation/create-installation.ts';
 
-export {
-  openInstallation,
-  type InstallationRefused,
-  type OpenedInstallation,
-} from './installation/open-installation.ts';
-
+export { openInstallation, type OpenedInstallation } from './installation/open-installation.ts';
 export { readInstallation, type ImportSummary } from './installation/read-installation.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
