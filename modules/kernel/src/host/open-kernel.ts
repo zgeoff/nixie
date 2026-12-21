@@ -22,9 +22,9 @@ import { createQuestions } from '../questions/create-questions.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createSends } from '../sends/create-sends.ts';
 import type {
-  AnyFeature,
   Clock,
   Deferred,
+  Feature,
   IDSource,
   Outbox,
   Policy,
@@ -54,7 +54,7 @@ export interface KernelOpening {
   readonly inputChecks: KernelContext['inputChecks'];
 
   // The features that bring others, and the names none of those may take.
-  readonly bringers: readonly AnyFeature[];
+  readonly bringers: readonly Feature[];
   readonly taken: ReadonlySet<string>;
   readonly owners: ActionsEnv['owners'];
   readonly shortIDPrefixes: ReadonlyMap<string, string>;

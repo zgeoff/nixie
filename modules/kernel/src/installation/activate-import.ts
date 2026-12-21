@@ -1,12 +1,12 @@
 import type { Store } from '@heynixie/storage';
 import { parsePlainData } from '../act/parse-plain-data.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { AnyFeature, KernelPlan } from '../types.ts';
+import type { Feature, KernelPlan } from '../types.ts';
 import { isImportSummary } from './read-installation.ts';
 import type { ImportSummary } from './read-installation.ts';
 import type { InstallationRefusal } from './types.ts';
 
-export type ActivationPlan = Pick<KernelPlan<readonly AnyFeature[]>, 'store' | 'clock' | 'actors'>;
+export type ActivationPlan = Pick<KernelPlan<readonly Feature[]>, 'store' | 'clock' | 'actors'>;
 
 export type Activation =
   | { readonly kind: 'activated'; readonly installationID: string }

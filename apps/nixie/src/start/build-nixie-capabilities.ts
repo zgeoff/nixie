@@ -1,5 +1,5 @@
 import { defineCapabilities } from '@heynixie/kernel';
-import type { AnyFeature } from '@heynixie/kernel';
+import type { Feature } from '@heynixie/kernel';
 import type { NixieOperations } from './build-nixie-features.ts';
 
 export interface NixieCapabilitiesOptions {
@@ -7,7 +7,7 @@ export interface NixieCapabilitiesOptions {
   readonly hasCode: boolean;
 
   // The features built before the table, whose usableBy says who may use what each one brings.
-  readonly features: readonly AnyFeature[];
+  readonly features: readonly Feature[];
 
   // Rows for the operations of a feature a test adds to the plan, after the table's own.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;

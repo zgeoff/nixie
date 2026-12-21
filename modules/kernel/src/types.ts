@@ -495,19 +495,17 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
   readonly uses: readonly ServiceUse<string, S>[];
 
   // The features it brings now, which come and go while nixie runs, or null for one that brings none.
-  readonly features: (() => readonly AnyFeature[]) | null;
+  readonly features: (() => readonly Feature[]) | null;
 
   // Who may use what it brings, by the caller names of the capabilities table.
   readonly usableBy: readonly string[];
 }
 
-export type AnyFeature = Feature;
-
 // A feature that brings others says who may use them, because nobody can name them before they come.
 // The kernel asks for them each time it lists operations, so features must not throw, and must read
 // only memory the feature fills from its own events.
 type Brings =
-  | { readonly features: () => readonly AnyFeature[]; readonly usableBy: readonly string[] }
+  | { readonly features: () => readonly Feature[]; readonly usableBy: readonly string[] }
   | { readonly features?: undefined; readonly usableBy?: undefined };
 
 export interface FeatureParts<S extends Scope, Ops> {

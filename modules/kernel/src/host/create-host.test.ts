@@ -15,7 +15,7 @@ import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { AnyFeature, Policy } from '../types.ts';
+import type { Feature, Policy } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
 import { startHost } from './start-host.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
@@ -194,7 +194,7 @@ function setupTest() {
       workers: [weeder],
     });
 
-    const features: readonly AnyFeature[] = [garden];
+    const features: readonly Feature[] = [garden];
 
     const store = await createTestStore(listOwnerSchemas(features));
 

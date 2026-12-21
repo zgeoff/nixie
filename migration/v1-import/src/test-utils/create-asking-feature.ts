@@ -1,9 +1,9 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { AnyFeature, Policy, PolicyInput, Ruling } from '@heynixie/kernel';
+import type { Feature, Policy, PolicyInput, Ruling } from '@heynixie/kernel';
 import { z } from 'zod';
 
 export interface AskingFeature {
-  readonly feature: AnyFeature;
+  readonly feature: Feature;
   readonly policy: Policy;
 }
 

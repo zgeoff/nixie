@@ -5,11 +5,11 @@ import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts
 import type {
   ActionID,
   Actor,
-  AnyFeature,
   AnyOperation,
   Clock,
   Description,
   Effect,
+  Feature,
   ForgetResult,
   Hold,
   IDSource,
@@ -394,7 +394,7 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   : never;
 
 export type OperationsOf<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly [],
 > = UnionToIntersection<Features[number]['operations']> &
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
@@ -408,13 +408,13 @@ export interface Deferred<T> {
 export interface TableFacts {
   readonly rows: readonly string[];
   readonly callers: readonly string[];
-  readonly bringers: readonly Pick<AnyFeature, 'name' | 'usableBy'>[];
+  readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
 }
 
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly Service[],
 > {
   readonly features: Features;
@@ -443,7 +443,7 @@ export interface HostPlan<
 
 // The plan with what the installation holds, as the kernel starts it.
 export interface KernelPlan<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly Service[],
 > extends HostPlan<Features, Services> {
   readonly store: Store;

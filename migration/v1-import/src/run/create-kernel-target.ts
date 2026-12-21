@@ -1,6 +1,6 @@
 import type { KeyRing } from '@heynixie/events';
 import { createInstallation } from '@heynixie/kernel';
-import type { Actor, AnyFeature, Clock, HostPlan, IDSource, ImportInto } from '@heynixie/kernel';
+import type { Actor, Clock, Feature, HostPlan, IDSource, ImportInto } from '@heynixie/kernel';
 import { pickConversionResult } from './pick-conversion-result.ts';
 import type {
   GeneratedActor,
@@ -20,7 +20,7 @@ export interface KernelTargetParts<Role extends string> {
   readonly roles: Readonly<Record<Role | ImportedActor['role'], string>>;
 
   // The distribution's plan for the installation's actors.
-  readonly build: (actors: Readonly<Record<Role, Actor>>) => HostPlan<readonly AnyFeature[]>;
+  readonly build: (actors: Readonly<Record<Role, Actor>>) => HostPlan<readonly Feature[]>;
   readonly close: ImportTarget['close'];
 }
 

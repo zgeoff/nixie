@@ -15,7 +15,7 @@ import type {
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
 import { KERNEL_OWNER, KERNEL_PROJECTIONS } from '../schema/kernel-owner.ts';
 import type {
-  AnyFeature,
+  Feature,
   HostPlan,
   InstalledUse,
   KernelPlan,
@@ -65,7 +65,7 @@ type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 // Takes the opened installation's store over, and ends an upgrade only once the host is whole. A
 // refusal closes the store and changes nothing past the step that refused, and stop closes it too.
 export async function startHost<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   installation: OpenedInstallation,
@@ -84,7 +84,7 @@ export async function startHost<
 
 // The plan with the parts the installation holds.
 export function toKernelPlan<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[],
 >(
   installation: OpenedInstallation,
@@ -103,7 +103,7 @@ export function toKernelPlan<
 }
 
 export interface KernelHostStart<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly [],
 > {
   readonly result: StartResult<OperationsOf<Features, Services>>;
@@ -130,7 +130,7 @@ export interface KernelStartOptions extends StartOptions {
 }
 
 export async function startKernelHost<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   plan: KernelPlan<Features, Services>,
@@ -187,7 +187,7 @@ export async function startKernelHost<
 }
 
 async function openStoreClosingOnThrow(
-  plan: KernelPlan<readonly AnyFeature[]>,
+  plan: KernelPlan<readonly Feature[]>,
   request: InstallationRequest,
   points: OpenPoints,
 ): ReturnType<typeof openStore> {
@@ -207,10 +207,10 @@ interface StartCleanup {
 }
 
 // The plan with each service's owner among its features.
-type InstalledPlan<
-  Features extends readonly AnyFeature[],
-  Services extends readonly Service[],
-> = Omit<KernelPlan<Features, Services>, 'features'> & { readonly features: readonly AnyFeature[] };
+type InstalledPlan<Features extends readonly Feature[], Services extends readonly Service[]> = Omit<
+  KernelPlan<Features, Services>,
+  'features'
+> & { readonly features: readonly Feature[] };
 
 interface StartServices {
   readonly cleanup: StartCleanup;
@@ -221,7 +221,7 @@ interface StartServices {
 // Opens the kernel, binds each kit and each use, starts each service, waits until every service is
 // ready, runs the start sweeps, then starts the workers, so no worker runs before the host is whole.
 async function runStart<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[],
 >(
   plan: InstalledPlan<Features, Services>,
@@ -420,7 +420,7 @@ interface OpenedStore extends LoggedStore {
 }
 
 async function openStore(
-  plan: KernelPlan<readonly AnyFeature[]>,
+  plan: KernelPlan<readonly Feature[]>,
   request: InstallationRequest,
   points: OpenPoints,
 ): Promise<OpenedStore | Refusal> {
@@ -481,7 +481,7 @@ export interface OpenPoints {
 // Migrates, opens the log, then checks and writes the installation, binds the key on a new store,
 // and rebuilds the projections, in one transaction. Staging an import opens the store this way too.
 export async function openLoggedStore(
-  plan: Pick<KernelPlan<readonly AnyFeature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
+  plan: Pick<KernelPlan<readonly Feature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
   request: InstallationRequest,
   points: OpenPoints,
 ): Promise<LoggedStore | Refusal> {

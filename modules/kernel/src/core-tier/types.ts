@@ -5,9 +5,7 @@ export type { Migration, Owner, ReadTransaction, Store, WriteTransaction } from 
 
 export type {
   DerivedAttachments,
-  DerivedDraft,
   DerivedRead,
-  DerivedWrite,
   EventEnvelope,
   EventLog,
   JsonObject,

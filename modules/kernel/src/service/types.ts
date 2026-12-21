@@ -4,9 +4,9 @@ import type { MemoryProjection, SubjectRef } from '../core-tier/types.ts';
 import type { useKey } from '../feature-kit/use-key.ts';
 import type {
   ActionOrigin,
-  AnyFeature,
   AnyScope,
   Clock,
+  Feature,
   InvalidInput,
   KitBinding,
   Listing,
@@ -102,7 +102,7 @@ interface InputToCheck {
 
 // Owner types the operations a service declares of its own, so a host offers them as it does a
 // feature's.
-export interface Service<Key extends string = string, Owner extends AnyFeature = AnyFeature> {
+export interface Service<Key extends string = string, Owner extends Feature = Feature> {
   readonly key: Key;
 
   // The service's own tables, events, projections and workers, built with defineFeature under the

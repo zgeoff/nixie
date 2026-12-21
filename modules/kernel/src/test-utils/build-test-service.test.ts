@@ -12,7 +12,7 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type {
   ActionResult,
-  AnyFeature,
+  Feature,
   Impact,
   InvalidInput,
   Scope,
@@ -55,7 +55,7 @@ function setupTest() {
   const buildGarden = (
     notes: TestUse<GardenScope>,
     reach: (tx: WriteTx<GardenScope>) => Promise<string>,
-  ): AnyFeature => {
+  ): Feature => {
     const kit = defineFeature<object>()({
       name: 'garden',
       subjects: { bed: { shortIDPrefix: 'bed' } },
@@ -139,7 +139,7 @@ function setupTest() {
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1));
 
   // Starts on a store of its own and counts each time start migrates it.
-  const startCounting = async (features: readonly AnyFeature[], services: readonly Service[]) => {
+  const startCounting = async (features: readonly Feature[], services: readonly Service[]) => {
     const store = await createTestStore(listOwnerSchemas(features));
 
     const migrations = { count: 0 };

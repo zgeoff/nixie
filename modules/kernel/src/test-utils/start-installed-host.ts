@@ -5,11 +5,11 @@ import type { StartOptions } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
-import type { AnyFeature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
+import type { Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
 
 export interface InstalledHostOptions<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[],
 >
   extends
@@ -27,7 +27,7 @@ export interface InstalledHostOptions<
 // running. Left out, the policy allows all, nothing is scrubbed and every late notice is taken. A
 // refusal closes the store.
 export async function startInstalledHost<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   store: Store,
@@ -62,7 +62,7 @@ export async function startInstalledHost<
 
 // The plan of a test's host, with the defaults above for each part the test leaves out.
 export function buildTestPlan<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   options: Pick<InstalledHostOptions<Features, Services>, keyof HostPlan<Features, Services>>,

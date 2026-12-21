@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { done } from '../../authoring/done.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
-import type { AnyFeature } from '../../types.ts';
+import type { Feature } from '../../types.ts';
 import { whenDone } from './when-done.ts';
 
 // What the bell reaches outside for, which a test sets: whether the tower brings the bell now, what
@@ -26,7 +26,7 @@ export function buildTestTower(belfry: Belfry) {
 
 const TUNE = z.object({ tune: z.string() });
 
-function buildBell(belfry: Belfry): AnyFeature {
+function buildBell(belfry: Belfry): Feature {
   const kit = defineFeature()({ name: 'bell', subjects: {}, migrations: [] });
 
   const ring = kit.operation({

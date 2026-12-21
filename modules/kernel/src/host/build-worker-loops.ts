@@ -4,7 +4,7 @@ import { HOLDS_PROJECTION } from '../holds/holds-projection.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { NOTICES_PROJECTION } from '../notices/notices-projection.ts';
 import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
-import type { ActionResult, AnyFeature, HostPlan } from '../types.ts';
+import type { ActionResult, Feature, HostPlan } from '../types.ts';
 import { buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildFeatureReadTx } from './build-feature-read-tx.ts';
@@ -31,7 +31,7 @@ interface LoopOptions {
 // The kernel's own loops, named kernel.due and, when results expire, kernel.result-expiry, then each
 // feature worker as <feature>.<worker>, then each worker a service started, as its owner.
 export function buildWorkerLoops(
-  plan: HostPlan<readonly AnyFeature[]>,
+  plan: HostPlan<readonly Feature[]>,
   opened: OpenedKernel,
   deps: KitBindingDeps,
   options: LoopOptions = {},
@@ -125,7 +125,7 @@ interface FeatureLoopParts {
 }
 
 function buildFeatureLoops(
-  feature: Pick<AnyFeature, 'name' | 'workers'>,
+  feature: Pick<Feature, 'name' | 'workers'>,
   parts: FeatureLoopParts,
 ): WorkerLoop[] {
   return feature.workers.map((worker) => {

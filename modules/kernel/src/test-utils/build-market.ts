@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
-import type { AnyFeature, AnyOperation, Effect } from '../types.ts';
+import type { AnyOperation, Effect, Feature } from '../types.ts';
 
 const effectSchema = z.templateLiteral([z.string(), '.', z.string()]);
 
@@ -72,7 +72,7 @@ export function buildMarket() {
 }
 
 // A feature whose every operation says hello.
-export function buildStall(spec: StallSpec): AnyFeature {
+export function buildStall(spec: StallSpec): Feature {
   const kit = defineFeature()({
     name: spec.name,
     subjects: spec.extra === 'subject' ? { bell: { shortIDPrefix: 'bel' } } : {},

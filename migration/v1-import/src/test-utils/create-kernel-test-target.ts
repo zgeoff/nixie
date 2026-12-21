@@ -4,7 +4,7 @@ import type { KeyRing } from '@heynixie/events';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
 import type {
   Actor,
-  AnyFeature,
+  Feature,
   HostPlan,
   InstallationRefused,
   Policy,
@@ -16,11 +16,11 @@ import { createKernelTarget } from '../run/create-kernel-target.ts';
 import type { ImportTarget } from '../run/types.ts';
 import { openTargetStore } from './open-target-store.ts';
 
-type Started<Features extends readonly AnyFeature[]> = Awaited<
+type Started<Features extends readonly Feature[]> = Awaited<
   ReturnType<typeof startHost<Features, readonly Service[]>>
 >;
 
-export interface KernelTestTarget<Features extends readonly AnyFeature[]> {
+export interface KernelTestTarget<Features extends readonly Feature[]> {
   readonly target: ImportTarget;
 
   // Opens the imported installation over another store and starts it with fresh features, as nixie
@@ -37,7 +37,7 @@ const ROLES = { owner: 'Owner', assistant: 'Assistant', host: 'Host' };
 
 type TestActors = Readonly<Record<keyof typeof ROLES, Actor>>;
 
-export interface KernelTestTargetOptions<Features extends readonly AnyFeature[]> {
+export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
   // The features, or how to build them for the installation's actors, as a distribution does.
   readonly features?: Features | ((actors: TestActors) => Features);
   readonly services?: readonly Service[];
@@ -46,7 +46,7 @@ export interface KernelTestTargetOptions<Features extends readonly AnyFeature[]>
 
 // The import target on the real kernel, with a manual clock and no outside sends: the stand-in for
 // the distribution's target in the import's own tests.
-export function createKernelTestTarget<const Features extends readonly AnyFeature[] = readonly []>(
+export function createKernelTestTarget<const Features extends readonly Feature[] = readonly []>(
   options: KernelTestTargetOptions<Features> = {},
 ): KernelTestTarget<Features> {
   const clock = manualClock(1_900_000_000_000);

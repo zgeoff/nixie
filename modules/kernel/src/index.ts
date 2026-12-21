@@ -13,14 +13,12 @@ export {
   openInstallation,
   type InstallationRefused,
   type OpenedInstallation,
-  type Opening,
 } from './installation/open-installation.ts';
 
 export { readInstallation, type ImportSummary } from './installation/read-installation.ts';
 export { allowAll } from './authoring/allow-all.ts';
-export { defineCapabilities, type Capabilities } from './authoring/define-capabilities.ts';
+export { defineCapabilities } from './authoring/define-capabilities.ts';
 export { listOperations } from './authoring/list-operations.ts';
-export { RULING_MEANING } from './constants.ts';
 export { createDeferred } from './feature-kit/create-deferred.ts';
 export { declined, type Declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
@@ -37,8 +35,6 @@ export type {
   ActionOrigin,
   ActionResult,
   Actor,
-  ActorRole,
-  AnyFeature,
   AnyScope,
   ApplyTx,
   AttemptContext,
@@ -54,7 +50,6 @@ export type {
   HostPlan,
   IDSource,
   Impact,
-  ImportedActor,
   InputOf,
   InstalledUse,
   InvalidInput,
@@ -64,7 +59,6 @@ export type {
   NextWake,
   NoIntent,
   Operation,
-  OperationMap,
   OperationsOf,
   Outbox,
   OutboxReceipt,
@@ -102,8 +96,6 @@ export type {
 } from './types.ts';
 
 export type {
-  DerivedDraft,
-  DerivedWrite,
   EventEnvelope,
   EventID,
   JsonObject,
@@ -119,6 +111,6 @@ export type {
 } from './core-tier/types.ts';
 
 export type { UseLimit } from './authoring/is-use-allowed.ts';
-export type { HoldReason, StoreHold } from './holds/types.ts';
+export type { StoreHold } from './holds/types.ts';
 export type { ActionState } from './schema/kernel-tables.ts';
 export type { OwnAction } from './act/types.ts';

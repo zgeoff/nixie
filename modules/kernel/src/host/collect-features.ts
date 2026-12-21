@@ -1,6 +1,6 @@
 import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constants.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
@@ -14,7 +14,7 @@ export type CollectedFeatures =
 
 // Checks every feature before anything migrates, so a wiring mistake fails start with nothing
 // changed.
-export function collectFeatures(features: readonly AnyFeature[]): CollectedFeatures {
+export function collectFeatures(features: readonly Feature[]): CollectedFeatures {
   const names = new Set<string>();
   const operations = new Map<string, InstalledOperation>();
 
@@ -51,7 +51,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'system',
 ]);
 
-function findNameIssue(feature: AnyFeature, names: ReadonlySet<string>): string | null {
+function findNameIssue(feature: Feature, names: ReadonlySet<string>): string | null {
   if (!NAMESPACE_NAME.test(feature.name)) {
     return `name the feature ${JSON.stringify(feature.name)} in lowercase letters and digits, starting with a letter`;
   }
@@ -69,7 +69,7 @@ function findNameIssue(feature: AnyFeature, names: ReadonlySet<string>): string 
 
 const PREFIX = /^[a-z]{3}$/u;
 
-function findSubjectIssue(feature: AnyFeature, prefixes: Map<string, string>): string | null {
+function findSubjectIssue(feature: Feature, prefixes: Map<string, string>): string | null {
   for (const [local, declaration] of Object.entries(feature.subjects)) {
     const type = `${feature.name}.${local}`;
 
@@ -96,7 +96,7 @@ function findSubjectIssue(feature: AnyFeature, prefixes: Map<string, string>): s
 // Any feature may read the log's record of each erasure, to drop what it derived from erased content.
 const ERASED_KIND = 'events.erased';
 
-function findProjectionIssue(feature: AnyFeature): string | null {
+function findProjectionIssue(feature: Feature): string | null {
   const projectionNames = new Set<string>();
 
   for (const projection of [...feature.projections, ...feature.inMemory]) {
@@ -124,7 +124,7 @@ function hasFeaturePrefix(name: string, featureName: string): name is `${string}
   return name.startsWith(prefix) && WORD_NAME.test(name.slice(prefix.length));
 }
 
-function findWorkerIssue(feature: AnyFeature): string | null {
+function findWorkerIssue(feature: Feature): string | null {
   const workerNames = new Set<string>();
 
   for (const worker of feature.workers) {
@@ -158,7 +158,7 @@ function findWorkerIssue(feature: AnyFeature): string | null {
   return null;
 }
 
-function pickUnknownKind(feature: AnyFeature, kinds: readonly string[]): string | undefined {
+function pickUnknownKind(feature: Feature, kinds: readonly string[]): string | undefined {
   const installed = new Set(
     [...feature.projections, ...feature.inMemory].flatMap((projection) => projection.kinds),
   );
@@ -167,7 +167,7 @@ function pickUnknownKind(feature: AnyFeature, kinds: readonly string[]): string 
 }
 
 function findOperationIssue(
-  feature: AnyFeature,
+  feature: Feature,
   operations: Map<string, InstalledOperation>,
 ): string | null {
   for (const [name, operation] of Object.entries(feature.operations)) {

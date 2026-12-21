@@ -1,4 +1,4 @@
-import type { AnyFeature, TableFacts } from '../types.ts';
+import type { Feature, TableFacts } from '../types.ts';
 import { toBroughtReach } from './to-brought-reach.ts';
 import type { BroughtReach } from './to-brought-reach.ts';
 
@@ -25,7 +25,7 @@ export interface Capabilities<Table extends Rows> extends TableFacts {
 // Who may ask for each operation: one row, with its callers, for each operation installed and no
 // other, or it doesn't compile. Each feature's usableBy gives the callers it names what the feature
 // brings, since no row can name an operation that isn't there yet.
-export function defineCapabilities<Operations extends object>(features: readonly AnyFeature[]) {
+export function defineCapabilities<Operations extends object>(features: readonly Feature[]) {
   return <const Table extends Readonly<Record<keyof Operations & string, readonly string[]>>>(
     rows: Table & Readonly<Record<Exclude<keyof Table, keyof Operations>, never>>,
   ): Capabilities<Table> => {

@@ -6,7 +6,7 @@ import type { EventEnvelope } from '../core-tier/types.ts';
 import { declined } from '../feature-kit/declined.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 
 interface GardenTables {
   readonly garden_beds: { bed_id: string };
@@ -271,7 +271,7 @@ async function setupTest() {
 
       return found;
     },
-    start: (features: readonly AnyFeature[]) => startTestHost({ features }),
+    start: (features: readonly Feature[]) => startTestHost({ features }),
     plantFromHost: (mode: 'plant' | 'throw' | 'decline') =>
       testHost.host.writePorts((wired) => plantBed(wired, mode)),
     plant: (mode: 'plant' | 'throw' | 'decline') =>

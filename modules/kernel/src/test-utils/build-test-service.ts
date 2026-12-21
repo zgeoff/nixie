@@ -1,6 +1,6 @@
 import { useKey } from '../feature-kit/use-key.ts';
 import type {
-  AnyFeature,
+  Feature,
   InstalledUse,
   ReadTx,
   RunningService,
@@ -15,7 +15,7 @@ import type {
   WriteTx,
 } from '../types.ts';
 
-export interface TestServiceSpec<Key extends string, Owner extends AnyFeature> {
+export interface TestServiceSpec<Key extends string, Owner extends Feature> {
   readonly key: Key;
   readonly owner?: Owner;
   readonly access?: ServiceAccess;
@@ -43,13 +43,13 @@ export interface TestUse<S extends Scope> extends ServiceUse<string, S> {
   readonly readWidensAccess: (tx: HandedTx) => boolean | null;
 }
 
-export interface TestService<Key extends string, Owner extends AnyFeature> {
+export interface TestService<Key extends string, Owner extends Feature> {
   readonly service: Service<Key, Owner>;
   readonly buildUse: <S extends Scope>(runsOn?: ServiceUse<string, S>) => TestUse<S>;
 }
 
 // A small service for the kernel's own tests, which does only what each test gives it.
-export function buildTestService<const Key extends string, Owner extends AnyFeature = AnyFeature>(
+export function buildTestService<const Key extends string, Owner extends Feature = Feature>(
   spec: TestServiceSpec<Key, Owner>,
 ): TestService<Key, Owner> {
   return {

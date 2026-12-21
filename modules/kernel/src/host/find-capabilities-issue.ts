@@ -1,5 +1,5 @@
 import { KERNEL_OPERATION_FACTS } from '../kernel-ops/constants.ts';
-import type { AnyFeature, TableFacts } from '../types.ts';
+import type { Feature, TableFacts } from '../types.ts';
 import { findBroughtIssue } from './find-brought-issue.ts';
 import { findRowsIssue } from './find-rows-issue.ts';
 
@@ -7,7 +7,7 @@ import { findRowsIssue } from './find-rows-issue.ts';
 // the start, the kernel's included, and the features that bring others. What they bring has no row.
 export function findCapabilitiesIssue(
   table: TableFacts,
-  features: readonly AnyFeature[],
+  features: readonly Feature[],
 ): string | null {
   const installed = [
     ...features.flatMap((feature) => Object.keys(feature.operations)),

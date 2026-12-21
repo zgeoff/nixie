@@ -8,7 +8,7 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 
@@ -72,7 +72,7 @@ async function setupTest() {
     brokenOrchard,
     start,
     startOrThrow,
-    create: (roles: Record<string, string>, features: readonly AnyFeature[] = [orchard]) =>
+    create: (roles: Record<string, string>, features: readonly Feature[] = [orchard]) =>
       createInstallation(kept, {
         ...platform,
         roles,
