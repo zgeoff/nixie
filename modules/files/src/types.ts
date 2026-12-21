@@ -16,7 +16,8 @@ export interface FileInfo {
   readonly mediaType: string;
   readonly bytes: number;
 
-  // A recording's length, read from its bytes, or null when nothing has read it.
+  // A recording's length, read from its bytes, or null for any file whose bytes no reader of audio
+  // reads.
   readonly durationMs: number | null;
 }
 
@@ -97,17 +98,39 @@ export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRe
 // What a client may upload: each media type by name, and how big.
 export interface UploadRule {
   readonly types: readonly string[];
+
+  // as the bytes arrive, before a picture is shrunk
   readonly maxBytes: number;
 
   // How many of these types one message takes from whoever sends it. No limit when left out.
   readonly maxPerMessage?: number;
+
+  // The longest recording, counted in whole seconds rounded up. No limit when left out.
+  readonly maxDurationMs?: number;
 }
+
+// Why the bytes of an upload were not stored. no-upload: no upload waits for these bytes, because it
+// was never made, its bytes came already, or its time ran out.
+export type UploadRefusal =
+  | { readonly kind: 'no-upload' }
+
+  // not as long as the upload said, or not of the type it said
+  | { readonly kind: 'not-what-it-said' }
+
+  // a picture that doesn't decode, or a recording that no reader of audio reads
+  | { readonly kind: 'unreadable' }
+
+  // a picture still past the limit once it is shrunk
+  | { readonly kind: 'too-big'; readonly maxBytes: number }
+  | { readonly kind: 'too-long'; readonly maxDurationMs: number };
+
+type UploadWrite = { readonly kind: 'stored' } | UploadRefusal;
 
 // What the web route does beside the two operations.
 export interface FilesWeb {
-  // Takes the bytes of an upload the operation made room for. They count only when they are as long
-  // as it said, and a picture only when it is one.
-  readonly writeUpload: (fileID: string, bytes: Uint8Array) => Promise<'stored' | 'refused'>;
+  // Takes the bytes of an upload the operation made room for. A picture is stored shrunk, and a
+  // recording with the type and the length read from its bytes.
+  readonly writeUpload: (fileID: string, bytes: Uint8Array) => Promise<UploadWrite>;
 
   // The bytes of a file whose open operation answered done.
   readonly readOpened: (fileID: string) => Promise<FileRead>;

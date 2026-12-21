@@ -41,7 +41,7 @@ export async function writeSaved(
       bytes: held.bytes,
       threadIDs: [...new Set(saving.threadIDs)],
     },
-    payload: { name: held.name, key: held.key.toBase64(), durationMs: null },
+    payload: { name: held.name, key: held.key.toBase64(), durationMs: held.durationMs },
   });
 
   // Only now: a transaction that rolls back leaves the file staged, for the next try to save.
@@ -54,6 +54,6 @@ export async function writeSaved(
     name: held.name,
     mediaType: held.mediaType,
     bytes: held.bytes,
-    durationMs: null,
+    durationMs: held.durationMs,
   };
 }

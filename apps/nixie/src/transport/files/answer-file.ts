@@ -62,11 +62,11 @@ async function answerUpload(
   const file = uploaded.parse(result.value).file;
 
   const bytes = await request.bytes();
-  const stored = await web.writeUpload(file, bytes);
+  const written = await web.writeUpload(file, bytes);
 
-  return stored === 'stored'
+  return written.kind === 'stored'
     ? Response.json({ file })
-    : new Response('the file is not what it said it was', { status: 422 });
+    : Response.json(written, { status: 422 });
 }
 
 const opened = z.object({ name: z.string(), mediaType: z.string() });

@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFolderStorage } from '@heynixie/files';
-import { PNG } from '@heynixie/files/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
@@ -1063,19 +1063,20 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   const filesDir = ctx.writeFilesFolder('kept-files', {});
 
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const saving = await ctx.startFilesHost(filesDir);
 
   const made = await saving.you.actUnchecked('files.upload', {
     name: 'beans.png',
     mediaType: 'image/png',
-    bytes: PNG.length,
+    bytes: picture.length,
   });
 
   invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
 
   const fileID = z.object({ file: z.string() }).parse(made.value).file;
 
-  await saving.files.writeUpload(fileID, PNG);
+  await saving.files.writeUpload(fileID, picture);
 
   const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
 

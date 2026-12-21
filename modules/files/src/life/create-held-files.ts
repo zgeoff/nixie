@@ -8,9 +8,10 @@ export interface HeldFile {
   readonly mediaType: string;
 
   // The type a message counts the file under: for an upload, the type it said, which its rule
-  // took.
+  // took, even once its bytes are stored as another.
   readonly ruleType: string;
   readonly bytes: number;
+  readonly durationMs: number | null;
   readonly action: ActionOrigin | null;
 
   // Uploaded by a client, which names it by its ID. Any other staged file is named by its holder.
