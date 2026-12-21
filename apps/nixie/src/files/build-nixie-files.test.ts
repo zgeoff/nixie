@@ -150,7 +150,7 @@ test.each([
 
 test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no location, once a message names it', async () => {
   const ctx = await setupTest();
-  const jpeg = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
+  const jpeg = await encodeTestPicture({ width: 2000, height: 1500 }, 'jpeg');
 
   const located = addEXIFSegment(jpeg, { orientation: 1, note: 'lat 51.5 long -0.12' });
   const photo = addCameraData(located, 12_000_000);
