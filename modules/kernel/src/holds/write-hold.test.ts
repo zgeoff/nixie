@@ -411,6 +411,35 @@ test("it keeps a send of work let through a pause waiting on a restored store's 
   expect(before).toStrictEqual([]);
 });
 
+test("it lets no work through a later pause when it was resumed under only a restored store's hold", async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.writeRestored();
+  await ctx.resume(ctx.job);
+  await ctx.pause();
+
+  const answer = await ctx.answer('approve');
+
+  expect(answer).toStrictEqual({
+    kind: 'held',
+    by: [
+      {
+        subject: { type: 'kernel.everything', id: 'everything' },
+        reason: 'kernel.paused',
+        sinceMs: 0,
+      },
+      {
+        subject: { type: 'kernel.everything', id: 'everything' },
+        reason: 'kernel.restored',
+        sinceMs: 0,
+      },
+    ],
+  });
+});
+
 test('it refuses to pause a subject nixie has never seen', async () => {
   const ctx = await setupTest();
   const paused = await ctx.pause({ type: 'pump.job', id: 'job-9' });

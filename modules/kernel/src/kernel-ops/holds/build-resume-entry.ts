@@ -1,5 +1,4 @@
 import { EVERYTHING, HOLD_KINDS, PAUSED_REASON, RESTORED_REASON } from '../../holds/constants.ts';
-import { readIsAllHeld } from '../../holds/read-holds.ts';
 import { writeHold } from '../../holds/write-hold.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
@@ -47,10 +46,17 @@ export function buildResumeEntry(kit: KernelOpsKit): KernelOperationEntry {
           reason: PAUSED_REASON,
         });
 
-        const isAllHeld = await readIsAllHeld(ktx);
+        const pause = await ktx.db
+          .selectFrom('kernel_holds')
+          .select('reason')
+          .where('subject_type', '=', EVERYTHING.type)
+          .where('subject_id', '=', EVERYTHING.id)
+          .where('reason', '=', PAUSED_REASON)
+          .executeTakeFirst();
 
-        // Kept after the pause ends, it would let the subject through the next pause too.
-        if (isAllHeld) {
+        // Only a pause lets a subject through. Recorded with none standing, the let-through would
+        // outlive no pause and let the subject through the next one.
+        if (pause !== undefined) {
           await ktx.append({
             kind: HOLD_KINDS.letThrough,
             subject: { type: 'kernel.hold', id: ktx.newID() },
