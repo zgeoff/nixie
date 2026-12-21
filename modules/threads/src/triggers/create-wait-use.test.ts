@@ -48,7 +48,10 @@ async function setupTest() {
         description: 'Frogs come.',
         match: installed.isPondStrict
           ? z.object({ pond: z.string() })
-          : z.object({ pond: z.string().optional() }),
+          : z.object({
+              pond: z.string().optional(),
+              depth: z.custom<number>((value) => typeof value === 'number').optional(),
+            }),
         whileRunning: 'count',
         message: frogs,
       },
@@ -515,7 +518,7 @@ test('it refuses a wait that a narrowing leaves out, and names only what the cal
     issues: [
       {
         path: ['when', 'on'],
-        message: 'letters.arrived is nothing you can wait for. Wait for one of clock.daily.',
+        message: 'That is nothing you can wait for. Wait for one of clock.daily.',
       },
     ],
   });
@@ -537,7 +540,7 @@ test('it holds a wait to the run of the thread that sets it, and names only what
     issues: [
       {
         path: ['when', 'on'],
-        message: 'letters.arrived is nothing you can wait for. Wait for one of pond.frogs.',
+        message: 'That is nothing you can wait for. Wait for one of pond.frogs.',
       },
     ],
   });
@@ -646,7 +649,7 @@ test('it refuses a wrong name or match before anything is kept, with what would 
         {
           path: ['when', 'on'],
           message:
-            'mail.came is nothing you can wait for. Wait for one of letters.arrived, clock.daily, pond.frogs.',
+            'That is nothing you can wait for. Wait for one of letters.arrived, clock.daily, pond.frogs.',
         },
       ],
     },
@@ -660,6 +663,25 @@ test('it refuses a wrong name or match before anything is kept, with what would 
       ],
     },
     chores: [],
+  });
+});
+
+test('it refuses a wrong match for a trigger whose match no JSON Schema can show', async () => {
+  const ctx = await setupTest();
+
+  const wrongMatch = await ctx.act('chores.create', {
+    brief: 'Count.',
+    when: { on: 'pond.frogs', match: { depth: 'deep' } },
+  });
+
+  expect(wrongMatch).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['when', 'match'],
+        message: expect.stringContaining("pond.frogs can't match that: depth Invalid input"),
+      },
+    ],
   });
 });
 

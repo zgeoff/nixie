@@ -19,7 +19,7 @@ export function findWhenRefusal(
       reason:
         allowed.length === 0
           ? 'There is nothing to wait for.'
-          : `${when.on} is nothing you can wait for. Wait for one of ${allowed.join(', ')}.`,
+          : `That is nothing you can wait for. Wait for one of ${allowed.join(', ')}.`,
     };
   }
 
@@ -36,6 +36,6 @@ export function findWhenRefusal(
   return {
     kind: 'refused',
     path: 'match',
-    reason: `${when.on} can't match that: ${issues.join('; ')}. It takes ${JSON.stringify(z.toJSONSchema(offer.trigger.match, { io: 'input' }))}.`,
+    reason: `${when.on} can't match that: ${issues.join('; ')}. It takes ${JSON.stringify(z.toJSONSchema(offer.trigger.match, { io: 'input', unrepresentable: 'any' }))}.`,
   };
 }
