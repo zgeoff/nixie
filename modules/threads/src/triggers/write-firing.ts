@@ -151,11 +151,14 @@ async function readListeners(
       continue;
     }
 
-    await writeWaitMended(tx, row, 'match');
+    // A refusal later in this firing checks the mark as this mend leaves it, so it tells the waiter.
+    const broken = await writeWaitMended(tx, row);
 
     if (firing.isMatch(match.data, row.wait_id)) {
       listeners.push({
         ...row,
+        gone_since_ms: null,
+        broken,
         waiter,
         windowMs: row.window_ms,
         lastWakeAtMs: row.last_wake_at_ms,

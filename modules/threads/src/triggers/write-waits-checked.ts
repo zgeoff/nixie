@@ -52,23 +52,25 @@ export async function writeWaitsChecked(
       await tx.append({ kind: WAIT_KINDS.gone, subject, clear: { goneSinceMs: null } });
     }
 
-    const match = await readWaitMatch(tx, row);
+    // The source is back, which cleared a mark its going left.
+    const back = {
+      ...row,
+      gone_since_ms: null,
+      broken: row.broken === 'source-gone' ? null : row.broken,
+    };
+
+    const match = await readWaitMatch(tx, back);
 
     if (match === undefined) {
       continue;
     }
 
     if (offer.trigger.match.safeParse(match).success) {
-      await writeWaitMended(tx, row, 'match');
+      await writeWaitMended(tx, back);
 
       continue;
     }
 
-    await writeWaitBroken(
-      tx,
-      deps,
-      { ...row, broken: row.broken === 'source-gone' ? null : row.broken },
-      'match',
-    );
+    await writeWaitBroken(tx, deps, back, 'match');
   }
 }
