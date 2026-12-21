@@ -2,7 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PNG } from '@heynixie/files/test-utils';
+import {
+  buildMP3Bytes,
+  buildOpusBytes,
+  buildPNGHeader,
+  encodeTestPicture,
+} from '@heynixie/files/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -49,15 +54,18 @@ async function setupTest() {
 
     const stored = await nixie.files.writeUpload(file, bytes);
 
-    invariant(stored === 'stored', `the bytes of ${name} were refused`);
+    invariant(stored.kind === 'stored', `the bytes of ${name} were refused`);
 
     return file;
   };
 
-  const writePicture = (name: string) => writeUpload(name, 'image/png', PNG);
+  const writePicture = async (name: string) => {
+    const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
-  const writeRecording = (name: string) =>
-    writeUpload(name, 'audio/mpeg', Uint8Array.from([0xff, 0xfb, 1, 2]));
+    return writeUpload(name, 'image/png', picture);
+  };
+
+  const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));
 
   // The web route, for a signed-in phone.
   const answerWeb = (path: string, init: RequestInit = {}) =>
@@ -109,7 +117,7 @@ test('it posts a message with 4 pictures and 1 recording, and opens its recordin
     opened: {
       kind: 'done',
       actionID: expect.any(String),
-      value: { name: 'robin.mp3', mediaType: 'audio/mpeg', bytes: 4 },
+      value: { name: 'robin.mp3', mediaType: 'audio/mpeg', bytes: buildMP3Bytes(3).length },
       sources: [
         { type: 'files.file', id: recording },
         { type: 'conversation.message', id: expect.any(String) },
@@ -138,13 +146,14 @@ test.each([
   });
 });
 
-test('it serves a picture uploaded on the web as an attachment, once a message names it', async () => {
+test('it serves a picture uploaded on the web shrunk, as an attachment, once a message names it', async () => {
   const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 2000, height: 1000 }, 'png');
 
   const uploaded = await ctx.answerWeb('?name=bean.png', {
     method: 'POST',
-    headers: { 'content-type': 'image/png', 'content-length': String(PNG.length) },
-    body: PNG,
+    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
+    body: picture,
   });
 
   const body: unknown = await uploaded.json();
@@ -161,33 +170,30 @@ test('it serves a picture uploaded on the web as an attachment, once a message n
   expect({
     before: before.status,
     status: opened.status,
-    bytes,
+    size: await new Bun.Image(bytes).metadata(),
     type: opened.headers.get('content-type'),
     name: opened.headers.get('content-disposition'),
   }).toStrictEqual({
     before: 403,
     status: 200,
-    bytes: PNG,
+    size: { width: 1568, height: 784, format: 'png' },
     type: 'image/png',
     name: "attachment; filename*=UTF-8''bean.png",
   });
 });
 
 test.each([
-  { title: 'a type nixie takes no files of', type: 'text/html', body: PNG, status: 403 },
   {
-    title: 'a page that says it is a picture',
-    type: 'image/png',
-    body: new TextEncoder().encode('<script>'),
-    status: 422,
+    title: 'a type nixie takes no files of',
+    type: 'text/html',
+    body: new TextEncoder().encode('<p>'),
   },
   {
-    title: 'a picture that is too big',
+    title: 'a picture past 25 MiB as it arrives',
     type: 'image/png',
-    body: new Uint8Array(5 * 1024 * 1024 + 1),
-    status: 403,
+    body: new Uint8Array(25 * 1024 * 1024 + 1),
   },
-])('it refuses an upload of $title', async (row) => {
+])('it refuses an upload of $title with 403, before reading it', async (row) => {
   const ctx = await setupTest();
 
   const response = await ctx.answerWeb('?name=bean', {
@@ -196,5 +202,51 @@ test.each([
     body: row.body,
   });
 
-  expect(response.status).toBe(row.status);
+  expect(response.status).toBe(403);
+});
+
+test.each([
+  {
+    title: 'a page that says it is a picture',
+    type: 'image/png',
+    body: new TextEncoder().encode('<script>'),
+    refusal: { kind: 'not-what-it-said' },
+  },
+  {
+    title: 'a picture whose header claims more than 25 million pixels',
+    type: 'image/png',
+    body: buildPNGHeader({ width: 10_000, height: 8000 }),
+    refusal: { kind: 'unreadable' },
+  },
+  {
+    title: 'a picture whose pixels never arrive',
+    type: 'image/png',
+    body: buildPNGHeader({ width: 100, height: 100 }),
+    refusal: { kind: 'unreadable' },
+  },
+  {
+    title: 'a recording of 20 minutes and 1 second',
+    type: 'audio/ogg',
+    body: buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1201 }),
+    refusal: { kind: 'too-long', maxDurationMs: 1_200_000 },
+  },
+  {
+    title: 'a page that says it is a recording',
+    type: 'audio/mpeg',
+    body: new TextEncoder().encode('<script>'),
+    refusal: { kind: 'unreadable' },
+  },
+])('it refuses an upload of $title with 422 and the reason', async (row) => {
+  const ctx = await setupTest();
+
+  const response = await ctx.answerWeb('?name=bean', {
+    method: 'POST',
+    headers: { 'content-type': row.type, 'content-length': String(row.body.length) },
+    body: row.body,
+  });
+
+  expect({ status: response.status, body: await response.json() }).toStrictEqual({
+    status: 422,
+    body: row.refusal,
+  });
 });

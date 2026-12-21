@@ -6,7 +6,7 @@ import { parseOggSeconds } from './parse-ogg-seconds.ts';
 import { parseWAVSeconds } from './parse-wav-seconds.ts';
 import { skipID3Tag } from './skip-id3-tag.ts';
 
-export type AudioMediaType =
+type AudioMediaType =
   | 'audio/mpeg'
   | 'audio/wav'
   | 'audio/mp4'

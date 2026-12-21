@@ -25,12 +25,12 @@ async function setupTest() {
       const isWhole = expected.get(fileID) === bytes.length;
 
       if (!isWhole) {
-        return Promise.resolve('refused');
+        return Promise.resolve({ kind: 'not-what-it-said' });
       }
 
       stored.set(fileID, Uint8Array.from(bytes));
 
-      return Promise.resolve('stored');
+      return Promise.resolve({ kind: 'stored' });
     },
     readOpened: (fileID) => {
       const bytes = stored.get(fileID);
@@ -178,7 +178,7 @@ test('it refuses an upload that files.upload refuses with 403 and the result', a
   });
 });
 
-test('it refuses bytes that are not as long as the upload said with 422', async () => {
+test('it refuses bytes that the files service refuses with 422 and the reason', async () => {
   const ctx = await setupTest();
 
   const response = await ctx.upload(Uint8Array.from([1, 2, 3, 4]), {
@@ -186,7 +186,10 @@ test('it refuses bytes that are not as long as the upload said with 422', async 
     length: '9',
   });
 
-  expect(response.status).toBe(422);
+  expect({ status: response.status, body: await response.json() }).toStrictEqual({
+    status: 422,
+    body: { kind: 'not-what-it-said' },
+  });
 });
 
 test('it sends an opened file to download, never to run as a page, and keeps no copy', async () => {

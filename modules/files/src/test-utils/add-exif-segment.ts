@@ -45,14 +45,14 @@ export function addEXIFSegment(jpeg: Uint8Array, exif: TestEXIF): Uint8Array {
   ];
 
   const length = body.length + 2;
+  const segment = [0xff, 0xe1, length >> 8, length & 0xff, ...body];
 
-  return Uint8Array.from([
-    ...jpeg.subarray(0, 2),
-    0xff,
-    0xe1,
-    length >> 8,
-    length & 0xff,
-    ...body,
-    ...jpeg.subarray(2),
-  ]);
+  // set in place, so a photo of many megabytes is never spread into an array
+  const tagged = new Uint8Array(jpeg.length + segment.length);
+
+  tagged.set(jpeg.subarray(0, 2));
+  tagged.set(segment, 2);
+  tagged.set(jpeg.subarray(2), 2 + segment.length);
+
+  return tagged;
 }

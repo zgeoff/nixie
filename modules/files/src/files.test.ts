@@ -6,8 +6,15 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { files } from './files.ts';
 import { createStoreStorage } from './storage/create-store-storage.ts';
+import { addCameraData } from './test-utils/add-camera-data.ts';
+import { addEXIFSegment } from './test-utils/add-exif-segment.ts';
+import { buildFLACBytes } from './test-utils/build-flac-bytes.ts';
+import { buildMP4Bytes } from './test-utils/build-mp4-bytes.ts';
+import { buildOpusBytes } from './test-utils/build-opus-bytes.ts';
+import { buildPNGHeader } from './test-utils/build-png-header.ts';
+import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
 import { PNG, createOutsideStorage, createShed } from './test-utils/index.ts';
-import type { FileStorage, StagedFile } from './types.ts';
+import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'you' };
@@ -37,7 +44,15 @@ async function setupTest() {
       },
       userID: user.id,
       threadType: 'desk.thread',
-      uploads: [{ types: ['image/png'], maxBytes: 64, maxPerMessage: 2 }],
+      uploads: [
+        { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
+        {
+          types: ['audio/mpeg', 'audio/flac', 'audio/ogg'],
+          maxBytes: 50 * 1024 * 1024,
+          maxPerMessage: 1,
+          maxDurationMs: 20 * 60 * 1000,
+        },
+      ],
     }),
   });
 
@@ -90,6 +105,15 @@ async function setupTest() {
     assistant,
     actAs,
     inThread,
+
+    // Makes room for an upload of yours, and returns its file ID.
+    startUpload: async (name: string, mediaType: string, byteCount: number) => {
+      const made = await actAs(user, [], 'files.upload', { name, mediaType, bytes: byteCount });
+
+      invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+      return z.object({ file: z.string() }).parse(made.value).file;
+    },
     paint: async (threadID: string) => {
       const painted = await inThread(threadID, 'shed.paint', { subject: 'beans' });
 
@@ -123,6 +147,15 @@ async function setupTest() {
       );
 
       return saved.id;
+    },
+
+    // Stages a feature's file and saves it, and returns what the save says of it.
+    writeStaged: async (file: NewFile) => {
+      const staged = await current.parts.shed.files.stage(file);
+
+      return running.host.host.writePorts((wired) =>
+        current.parts.shed.files.save(wired, staged, { copies: [] }),
+      );
     },
     stagePicture: () =>
       current.parts.shed.files.stage({ name: 'bean.png', mediaType: 'image/png', bytes: PNG }),
@@ -389,17 +422,19 @@ test('it will not let another session claim an upload', async () => {
   const phone = [{ type: 'desk.thread', id: 'phone' }];
   const laptop = [{ type: 'desk.thread', id: 'laptop' }];
 
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
   const made = await ctx.actAs(ctx.user, phone, 'files.upload', {
     name: 'bean.png',
     mediaType: 'image/png',
-    bytes: PNG.length,
+    bytes: picture.length,
   });
 
   invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
 
   const file = z.object({ file: z.string() }).parse(made.value).file;
 
-  await ctx.service.web.writeUpload(file, PNG);
+  await ctx.service.web.writeUpload(file, picture);
 
   const refused = await ctx.giveAs(ctx.user, laptop, [file]);
 
@@ -489,18 +524,10 @@ test('it names a file by its name and type on the card that shows it', async () 
 
 test('it names a fresh upload by its name and type on the card of the post that holds it', async () => {
   const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const file = await ctx.startUpload('robin.png', 'image/png', picture.length);
 
-  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
-    name: 'robin.png',
-    mediaType: 'image/png',
-    bytes: PNG.length,
-  });
-
-  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
-
-  const file = z.object({ file: z.string() }).parse(made.value).file;
-
-  await ctx.service.web.writeUpload(file, PNG);
+  await ctx.service.web.writeUpload(file, picture);
 
   const facts = await ctx.host.host.readPorts((wired) =>
     ctx.service.readFileFacts(wired, { type: 'files.file', id: file }),
@@ -676,16 +703,9 @@ test('it fails the action, and saves nothing, when the clean-up took a file stag
 
 test('it refuses the bytes of an upload that the clean-up drops after deciding to, and keeps none', async () => {
   const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
 
-  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
-    name: 'bean.png',
-    mediaType: 'image/png',
-    bytes: PNG.length,
-  });
-
-  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
-
-  const file = z.object({ file: z.string() }).parse(made.value).file;
   const put = Promise.withResolvers<void>();
 
   ctx.outside.at = (moment) => (moment === 'put' ? put.promise : Promise.resolve());
@@ -715,7 +735,7 @@ test('it refuses the bytes of an upload that the clean-up drops after deciding t
 
   await ctx.settle();
 
-  const writing = ctx.service.web.writeUpload(file, PNG);
+  const writing = ctx.service.web.writeUpload(file, picture);
 
   await ctx.settle();
   await third.release();
@@ -728,21 +748,17 @@ test('it refuses the bytes of an upload that the clean-up drops after deciding t
 
   await ctx.cleanUp();
 
-  expect({ result, bytes: ctx.outside.held.size }).toStrictEqual({ result: 'refused', bytes: 0 });
+  expect({ result, bytes: ctx.outside.held.size }).toStrictEqual({
+    result: { kind: 'no-upload' },
+    bytes: 0,
+  });
 });
 
 test('it removes the bytes of an upload whose time ran out while they were put, once they are put', async () => {
   const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
 
-  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
-    name: 'bean.png',
-    mediaType: 'image/png',
-    bytes: PNG.length,
-  });
-
-  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
-
-  const file = z.object({ file: z.string() }).parse(made.value).file;
   const resume = Promise.withResolvers<void>();
   const reached = Promise.withResolvers<void>();
 
@@ -756,7 +772,7 @@ test('it removes the bytes of an upload whose time ran out while they were put, 
     return resume.promise;
   };
 
-  const writing = ctx.service.web.writeUpload(file, PNG);
+  const writing = ctx.service.web.writeUpload(file, picture);
 
   await reached.promise;
 
@@ -856,4 +872,187 @@ test('it saves a staged file once', async () => {
   const staged = await ctx.stagePicture();
 
   await expect(ctx.writeSavedTwice(staged)).toReject();
+});
+
+test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its long edge, with no location', async () => {
+  const ctx = await setupTest();
+  const jpeg = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
+
+  const located = addEXIFSegment(jpeg, { orientation: 1, note: 'lat 51.5 long -0.12' });
+  const photo = addCameraData(located, 12_000_000);
+
+  const file = await ctx.startUpload('allotment.jpg', 'image/jpeg', photo.length);
+  const written = await ctx.service.web.writeUpload(file, photo);
+
+  await ctx.giveAs(ctx.user, [], [file]);
+
+  const read = await ctx.service.readThreadFile.readBytes('home', file);
+
+  invariant(read.kind === 'read', `the photo read as ${read.kind}`);
+
+  expect(written).toStrictEqual({ kind: 'stored' });
+
+  expect({
+    file: read.file,
+    size: await new Bun.Image(read.bytes).metadata(),
+    hasLocation: Buffer.from(read.bytes).includes('lat 51.5'),
+  }).toStrictEqual({
+    file: {
+      id: file,
+      name: 'allotment.jpg',
+      mediaType: 'image/jpeg',
+      bytes: read.bytes.byteLength,
+      durationMs: null,
+    },
+    size: { width: 1568, height: 1176, format: 'jpeg' },
+    hasLocation: false,
+  });
+});
+
+test('it refuses an uploaded webp that says it is a PNG', async () => {
+  const ctx = await setupTest();
+  const webp = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
+  const file = await ctx.startUpload('robin.png', 'image/png', webp.length);
+  const refused = await ctx.service.web.writeUpload(file, webp);
+
+  expect(refused).toStrictEqual({ kind: 'not-what-it-said' });
+});
+
+test.each([
+  {
+    title: 'a header that claims more than 25 million pixels',
+    build: () => Promise.resolve(buildPNGHeader({ width: 10_000, height: 8000 })),
+  },
+  {
+    title: 'a header whose pixels never arrive',
+    build: () => Promise.resolve(buildPNGHeader({ width: 100, height: 100 })),
+  },
+])('it refuses an uploaded picture with $title, and keeps none of it', async (row) => {
+  const ctx = await setupTest();
+  const picture = await row.build();
+  const file = await ctx.startUpload('bean.png', 'image/png', picture.length);
+  const written = await ctx.service.web.writeUpload(file, picture);
+  const given = await ctx.giveAs(ctx.user, [], [file]);
+
+  expect({ written, given, held: ctx.outside.held.size }).toStrictEqual({
+    written: { kind: 'unreadable' },
+    given: { kind: 'no-file', fileID: file },
+    held: 0,
+  });
+});
+
+test('it stores an uploaded recording with the type and length its bytes give, whatever the upload said', async () => {
+  const ctx = await setupTest();
+
+  const flac = buildFLACBytes({ sampleRate: 44_100, samples: 90 * 44_100 });
+
+  const file = await ctx.startUpload('robin.mp3', 'audio/mpeg', flac.length);
+
+  await ctx.service.web.writeUpload(file, flac);
+  await ctx.giveAs(ctx.user, [], [file]);
+
+  const info = await ctx.service.readThreadFile.readInfo('home', file);
+
+  expect(info).toStrictEqual({
+    id: file,
+    name: 'robin.mp3',
+    mediaType: 'audio/flac',
+    bytes: flac.length,
+    durationMs: 90_000,
+  });
+});
+
+test('it takes an uploaded recording of exactly 20 minutes', async () => {
+  const ctx = await setupTest();
+
+  const flac = buildFLACBytes({ sampleRate: 44_100, samples: 20 * 60 * 44_100 });
+
+  const file = await ctx.startUpload('dawn.flac', 'audio/flac', flac.length);
+  const written = await ctx.service.web.writeUpload(file, flac);
+
+  expect(written).toStrictEqual({ kind: 'stored' });
+});
+
+test.each([
+  {
+    title: '20 minutes and 1 second',
+    bytes: buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1201 }),
+    type: 'audio/ogg',
+  },
+  {
+    title: '20 minutes and half a second',
+    bytes: buildFLACBytes({ sampleRate: 44_100, samples: 1200.5 * 44_100 }),
+    type: 'audio/flac',
+  },
+])('it refuses an uploaded recording of $title as too long', async (row) => {
+  const ctx = await setupTest();
+  const file = await ctx.startUpload('dusk', row.type, row.bytes.length);
+  const written = await ctx.service.web.writeUpload(file, row.bytes);
+  const given = await ctx.giveAs(ctx.user, [], [file]);
+
+  expect({ written, given }).toStrictEqual({
+    written: { kind: 'too-long', maxDurationMs: 1_200_000 },
+    given: { kind: 'no-file', fileID: file },
+  });
+});
+
+test('it refuses bytes uploaded as a recording that no reader of audio reads', async () => {
+  const ctx = await setupTest();
+
+  const bytes = new TextEncoder().encode('<script>alert(1)</script>');
+
+  const file = await ctx.startUpload('song.mp3', 'audio/mpeg', bytes.length);
+  const written = await ctx.service.web.writeUpload(file, bytes);
+
+  expect(written).toStrictEqual({ kind: 'unreadable' });
+});
+
+test('it refuses an uploaded recording whose bytes are of a type its rule takes none of', async () => {
+  const ctx = await setupTest();
+
+  const m4a = buildMP4Bytes({ timescale: 1000, duration: 5000 });
+
+  const file = await ctx.startUpload('song.mp3', 'audio/mpeg', m4a.length);
+  const written = await ctx.service.web.writeUpload(file, m4a);
+
+  expect(written).toStrictEqual({ kind: 'not-what-it-said' });
+});
+
+test('it refuses the bytes of an upload nobody made room for', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.service.web.writeUpload('no-such-file', PNG);
+
+  expect(written).toStrictEqual({ kind: 'no-upload' });
+});
+
+test('it stores a recording a feature stages whole, with the type and length its bytes give', async () => {
+  const ctx = await setupTest();
+
+  const opus = buildOpusBytes({ preSkip: 312, lastGranule: 48_000 * 20 + 312 });
+
+  const saved = await ctx.writeStaged({ name: 'wren.opus', mediaType: 'audio/mpeg', bytes: opus });
+
+  expect(saved).toStrictEqual({
+    id: expect.any(String),
+    name: 'wren.opus',
+    mediaType: 'audio/ogg',
+    bytes: opus.length,
+    durationMs: 20_000,
+  });
+});
+
+test('it stores a file a feature stages as a recording, with no length, when no reader of audio reads it', async () => {
+  const ctx = await setupTest();
+
+  const bytes = Uint8Array.from([1, 2, 3, 4]);
+
+  const saved = await ctx.writeStaged({ name: 'hum.mp3', mediaType: 'audio/mpeg', bytes });
+
+  expect(saved).toStrictEqual({
+    id: expect.any(String),
+    name: 'hum.mp3',
+    mediaType: 'audio/mpeg',
+    bytes: 4,
+    durationMs: null,
+  });
 });

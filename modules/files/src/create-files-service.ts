@@ -11,13 +11,21 @@ import type {
 import { z } from 'zod';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
-import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from './constants.ts';
+import { findAudioInfo } from './audio/find-audio-info.ts';
+import {
+  BYTES_SUBJECT_TYPE,
+  FILES_SERVICE,
+  FILE_KINDS,
+  FILE_SUBJECT_TYPE,
+  PICTURE_LONG_EDGE,
+  STORED_PICTURE_MAX_BYTES,
+} from './constants.ts';
 import { collectFileFields } from './fields/collect-file-fields.ts';
 import { findFileIssue } from './fields/find-file-issue.ts';
 import { createHeldFiles } from './life/create-held-files.ts';
 import type { HeldFile } from './life/create-held-files.ts';
+import { fitUpload } from './life/fit-upload.ts';
 import { isOwnUpload } from './life/is-own-upload.ts';
-import { isUploadWhole } from './life/is-upload-whole.ts';
 import { pickMediaType } from './life/pick-media-type.ts';
 import { runCleanUp } from './life/run-clean-up.ts';
 import { writeGiven } from './life/write-given.ts';
@@ -50,6 +58,9 @@ export interface FilesOptions extends OpenRules {
 
   // What a client may upload; nothing when empty.
   readonly uploads: readonly UploadRule[];
+
+  // The most pixels an uploaded picture keeps on its longer side. 1568 when left out.
+  readonly pictureLongEdge?: number;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
@@ -89,6 +100,14 @@ const CLEAN_UP_BACK_OFF_MS = 10_000;
 export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
+
+  const uploadLimits = {
+    rules: options.uploads,
+    picture: {
+      longEdge: options.pictureLongEdge ?? PICTURE_LONG_EDGE,
+      maxBytes: STORED_PICTURE_MAX_BYTES,
+    },
+  };
 
   // The staged files whose bytes are being put. Each joins as a write transaction commits, and the
   // clean-up drops a file only in a write transaction that finds it absent, so a put never outlives
@@ -131,6 +150,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       ...upload,
       ruleType: upload.mediaType,
       key: createContentKey(),
+      durationMs: null,
       isUpload: true,
       isStored: false,
     });
@@ -233,12 +253,17 @@ export function createFilesService(options: FilesOptions): FilesService {
       const key = createContentKey();
       const mediaType = pickMediaType(file.mediaType);
 
+      // A feature's file stays whole, and a recording's bytes give its type and length when they
+      // can.
+      const audio = mediaType.startsWith('audio/') ? findAudioInfo(file.bytes) : null;
+
       const held: HeldFile = {
         key,
         name: file.name,
-        mediaType,
-        ruleType: mediaType,
+        mediaType: audio?.mediaType ?? mediaType,
+        ruleType: audio?.mediaType ?? mediaType,
         bytes: file.bytes.byteLength,
+        durationMs: audio?.durationMs ?? null,
         action: asker === undefined ? null : asker.action,
         isUpload: false,
         isStored: true,
@@ -317,22 +342,34 @@ export function createFilesService(options: FilesOptions): FilesService {
       const held = heldFiles.get(fileID);
 
       if (held === undefined || !held.isUpload || held.isStored) {
-        return 'refused';
+        return { kind: 'no-upload' };
       }
 
-      const isWhole = isUploadWhole(held, bytes);
+      // Before the bytes are marked as coming, so a refusal leaves the clean-up a file to drop.
+      const fitted = await fitUpload(held, bytes, uploadLimits);
 
       const isStarted = await readContext().write((tx) =>
-        writeUploadStart(tx.wired, fileID, held, isWhole),
+        writeUploadStart(tx.wired, fileID, held, fitted.kind === 'fitted'),
       );
 
-      if (!isStarted) {
-        return 'refused';
+      if (fitted.kind !== 'fitted') {
+        return fitted;
       }
 
-      await writeSealed(fileID, held.key, bytes);
+      if (!isStarted) {
+        return { kind: 'no-upload' };
+      }
 
-      return 'stored';
+      heldFiles.set(fileID, {
+        ...held,
+        mediaType: fitted.mediaType,
+        bytes: fitted.bytes.byteLength,
+        durationMs: fitted.durationMs,
+      });
+
+      await writeSealed(fileID, held.key, fitted.bytes);
+
+      return { kind: 'stored' };
     },
     readOpened: async (fileID) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
