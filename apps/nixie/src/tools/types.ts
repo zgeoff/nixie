@@ -14,6 +14,18 @@ export interface ToolSurfaceOptions {
 
   // What a thread reads of a file a result shows. Without it, a file shows only its short ID.
   readonly readFile?: ReadShownFile;
+
+  // What a thread may wait for now, by the thread's ID, which fills each trigger field of its tools.
+  // Without it, or with nothing to wait for, a trigger field takes any trigger by name.
+  readonly triggers?: (threadID: string) => readonly TriggerListing[];
+}
+
+// A trigger as a thread that may wait for it sees it: when it fires, and the JSON Schema of what a
+// wait may ask of it.
+export interface TriggerListing {
+  readonly on: string;
+  readonly description: string;
+  readonly match: SchemaNode;
 }
 
 // The file as the thread may read it, or null when the thread may not open it. It reads inside the

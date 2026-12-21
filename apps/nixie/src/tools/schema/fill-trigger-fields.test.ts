@@ -1,0 +1,298 @@
+import { expect, test } from 'bun:test';
+import type { Thread } from '@heynixie/agent';
+import { defineFeature, done, field } from '@heynixie/kernel';
+import type { Feature, Scope } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { threads } from '@heynixie/threads';
+import type { ThreadsService } from '@heynixie/threads';
+import { isRecord } from '@zgeoff/std';
+import { z } from 'zod';
+import { makeToolSurface } from '../make-tool-surface.ts';
+import type { TriggerListing } from '../types.ts';
+
+interface HomeScope extends Scope {
+  readonly name: 'home';
+  readonly tables: object;
+  readonly subjects: never;
+}
+
+interface BellScope extends Scope {
+  readonly name: 'bell';
+  readonly tables: object;
+  readonly subjects: never;
+}
+
+interface AlarmScope extends Scope {
+  readonly name: 'alarm';
+  readonly tables: object;
+  readonly subjects: never;
+}
+
+async function setupTest() {
+  const planned: unknown[] = [];
+
+  const plain = {
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Plan something.', fields: [] }),
+  };
+
+  // The column of the home kind in the capabilities table.
+  const column = ['home.plan', 'bell.rang', 'alarm.set'];
+
+  // A feature that runs threads, with a tool that takes what to wait for and gives it back, and two
+  // sources of triggers, one with a time in its match. Each start takes fresh ones.
+  const buildAll = (left: readonly ('bell' | 'alarm')[]) => {
+    const homeKit = defineFeature<object>()({
+      name: 'home',
+      subjects: {},
+      migrations: [],
+      uses: {
+        threads: threads.messages.use({}),
+        work: threads.runners.use<HomeScope>({ slots: 1, runStep: () => Promise.resolve() }),
+      },
+    });
+
+    const plan = homeKit.operation({
+      ...plain,
+      description: 'Plans something for when a trigger fires.',
+      input: z.strictObject({ when: field.trigger().describe('What to wait for.') }),
+      output: z.strictObject({ when: field.trigger() }),
+      apply: (_tx, input) => {
+        planned.push(input.when);
+
+        return done({ when: input.when });
+      },
+    });
+
+    const rang = threads.messages.type({ value: z.object({}) });
+    const went = threads.messages.type({ value: z.object({}) });
+
+    const bellOffers = {
+      rang: {
+        description: 'The doorbell rings.',
+        match: z.object({}),
+        whileRunning: 'count',
+        message: rang,
+      },
+    } as const;
+
+    const alarmOffers = {
+      set: {
+        description: 'An alarm goes off.',
+        match: z.object({ atMs: field.time().describe('When it goes off.') }),
+        whileRunning: 'count',
+        message: went,
+      },
+    } as const;
+
+    const bell = defineFeature<object>()({
+      name: 'bell',
+      subjects: {},
+      migrations: [],
+      uses: {
+        threads: threads.messages.use({ rang }),
+        triggers: threads.triggers.offer<BellScope, typeof bellOffers>({ offers: bellOffers }),
+      },
+    });
+
+    const alarm = defineFeature<object>()({
+      name: 'alarm',
+      subjects: {},
+      migrations: [],
+      uses: {
+        threads: threads.messages.use({ went }),
+        triggers: threads.triggers.offer<AlarmScope, typeof alarmOffers>({ offers: alarmOffers }),
+      },
+    });
+
+    const home = homeKit.feature({ operations: { 'home.plan': plan } });
+
+    const features: Feature[] = [
+      home,
+      ...(left.includes('bell') ? [] : [bell.feature({ operations: {} })]),
+      ...(left.includes('alarm') ? [] : [alarm.feature({ operations: {} })]),
+    ];
+
+    const service: ThreadsService = threads.create({
+      actorID: 'assistant',
+      userID: 'user',
+      operationsFor: (kind) => (kind === 'home' ? column : []),
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'home' },
+    });
+
+    return { homeKit, home, features, service };
+  };
+
+  const parts = buildAll([]);
+
+  const first = await startTestHost({
+    features: parts.features,
+    services: [parts.service],
+    actors: [
+      { id: 'user', label: 'User' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
+    startMs: Date.UTC(2031, 1, 3),
+  });
+
+  const running = { host: first, parts };
+
+  await first.write(parts.home, (tx) =>
+    parts.homeKit.uses.work.open(tx.wired, { id: 'home/1', name: 'home/1', cause: [] }),
+  );
+
+  // What each thread may wait for, as threads read it last.
+  const listed = new Map<string, readonly TriggerListing[]>();
+
+  const surface = makeToolSurface({
+    gate: null,
+    shortIDs: first.host.shortIDs,
+    zone: () => 'Australia/Sydney',
+    collectResultMarks: null,
+    triggers: (threadID) => listed.get(threadID) ?? [],
+  });
+
+  const thread: Thread = {
+    threadID: 'home/1',
+    capability: first.capability(['home.plan']),
+    read: () => Promise.reject(new Error('a tool surface reads no messages')),
+    deliver: () => Promise.reject(new Error('a tool surface delivers nothing')),
+    receiptType: 'home.receipt',
+  };
+
+  const tools = surface(thread);
+
+  return {
+    planned,
+    readTriggers: async () => {
+      const triggers = await running.host.read(running.parts.home, (tx) =>
+        running.parts.service.readTriggers(tx.wired, 'home/1'),
+      );
+
+      listed.set('home/1', triggers);
+    },
+    readWhen: () => {
+      const spec = tools.specs().find((one) => one.name === 'home_plan');
+      const properties = spec?.inputSchema['properties'];
+
+      return isRecord(properties) ? properties['when'] : null;
+    },
+    restartWithout: async (left: readonly ('bell' | 'alarm')[]) => {
+      const next = buildAll(left);
+
+      running.host = await running.host.restart(next.features, [next.service]);
+
+      running.parts = next;
+    },
+    plan: (input: unknown) =>
+      tools.use({
+        toolUseID: 'use-1',
+        name: 'home_plan',
+        input,
+        threadID: 'home/1',
+        seen: [],
+        seenMarks: [],
+        signal: new AbortController().signal,
+      }),
+  };
+}
+
+test('it offers what the caller may wait for now, and drops what has gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTriggers();
+
+  const before = ctx.readWhen();
+
+  await ctx.restartWithout(['bell']);
+  await ctx.readTriggers();
+
+  const after = ctx.readWhen();
+
+  expect({ before, after }).toStrictEqual({
+    before: {
+      description: 'What to wait for.',
+      anyOf: [
+        {
+          type: 'object',
+          description: 'The doorbell rings.',
+          properties: { on: { const: 'bell.rang' }, match: { type: 'object', properties: {} } },
+          required: ['on', 'match'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          description: 'An alarm goes off.',
+          properties: {
+            on: { const: 'alarm.set' },
+            match: {
+              type: 'object',
+              properties: {
+                atMs: {
+                  type: 'string',
+                  description:
+                    'When it goes off. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in Australia/Sydney, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
+                },
+              },
+              required: ['atMs'],
+            },
+          },
+          required: ['on', 'match'],
+          additionalProperties: false,
+        },
+      ],
+    },
+    after: {
+      description: 'What to wait for.',
+      anyOf: [
+        {
+          type: 'object',
+          description: 'An alarm goes off.',
+          properties: {
+            on: { const: 'alarm.set' },
+            match: {
+              type: 'object',
+              properties: {
+                atMs: {
+                  type: 'string',
+                  description:
+                    'When it goes off. Write it as an ISO 8601 date and time, such as 2027-01-01T09:00, read in Australia/Sydney, or with a UTC offset, such as 2027-01-01T09:00+00:00.',
+                },
+              },
+              required: ['atMs'],
+            },
+          },
+          required: ['on', 'match'],
+          additionalProperties: false,
+        },
+      ],
+    },
+  });
+});
+
+test('it reads a time inside a match as it reads any other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTriggers();
+
+  const outcome = await ctx.plan({
+    when: { on: 'alarm.set', match: { atMs: '2031-02-04T09:00' } },
+  });
+
+  expect({ planned: ctx.planned, isError: outcome.isError, text: outcome.text }).toStrictEqual({
+    planned: [{ on: 'alarm.set', match: { atMs: Date.UTC(2031, 1, 3, 22) } }],
+    isError: false,
+    text: expect.stringContaining('2031-02-04T09:00:00+11:00 (Tuesday)'),
+  });
+});
+
+test('it takes any trigger by name in a trigger field while the caller has nothing to wait for', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.plan({ when: { on: 'bell.rang', match: {} } });
+
+  expect({ planned: ctx.planned, isError: outcome.isError }).toStrictEqual({
+    planned: [{ on: 'bell.rang', match: {} }],
+    isError: false,
+  });
+});
