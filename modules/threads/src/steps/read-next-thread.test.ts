@@ -5,7 +5,7 @@ import { buildBench, buildDesk, buildScript, buildYard } from '../test-utils/ind
 import type { DeskModel, DeskScope } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 
-async function setupTest(workers: 'running' | 'manual' = 'manual') {
+async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const script: { model: DeskModel; asked: number } = { model: buildScript({}), asked: 0 };
@@ -50,7 +50,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     features: [desk.feature, bench.feature, yard],
     services: [service],
     actors: [user, assistant],
-    workers,
+    workers: 'running',
     outbox: (wired, notice) => service.outbox(wired, notice),
   });
 
@@ -94,8 +94,6 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
       return host.capability().actByName('kernel.resume', input);
     },
-    runDesk: () => host.runWorker('threads.desk-1'),
-    runBench: () => host.runWorker('threads.bench-1'),
     readTranscript: (threadID: string) =>
       host.read(desk.feature, (tx) => desk.readTranscript(tx, threadID)),
   };
@@ -107,12 +105,12 @@ test('it takes messages for a paused thread and hears them once it is resumed', 
   await ctx.openDesk('home');
   await ctx.pause({ type: 'threads.thread', id: 'home' });
   await ctx.tell('home', 'water the peas');
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const before = await ctx.readTranscript('home');
 
   await ctx.resume({ type: 'threads.thread', id: 'home' });
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const after = await ctx.readTranscript('home');
 
@@ -127,7 +125,7 @@ test('it runs other threads while one is paused', async () => {
   await ctx.pause({ type: 'threads.thread', id: 'home' });
   await ctx.tell('home', 'water the peas');
   await ctx.tell('greenhouse', 'open the vents');
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const transcript = await ctx.readTranscript('greenhouse');
 
@@ -150,12 +148,12 @@ test('it ends the turn that was running when the pause landed, and starts no oth
     return { text: 'The peas are watered.' };
   };
 
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
   await ctx.tell('home', 'and the beans');
 
   const asked = ctx.script.asked;
 
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const transcript = await ctx.readTranscript('home');
 
@@ -174,12 +172,12 @@ test('it keeps a limit on a run standing when the user resumes the thread', asyn
   await ctx.pause({ type: 'threads.thread', id: 'home' });
   await ctx.tell('home', 'water the peas');
   await ctx.resume({ type: 'threads.thread', id: 'home' });
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const before = await ctx.readTranscript('home');
 
   await ctx.releaseRun('run-1');
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const after = await ctx.readTranscript('home');
 
@@ -195,7 +193,7 @@ test('it steps only the thread let through while nixie is paused', async () => {
   await ctx.tell('home', 'water the peas');
   await ctx.tell('greenhouse', 'open the vents');
   await ctx.resume({ type: 'threads.thread', id: 'greenhouse' });
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const home = await ctx.readTranscript('home');
   const greenhouse = await ctx.readTranscript('greenhouse');
@@ -215,7 +213,7 @@ test('it keeps no pass for a resumed thread, so the next pause of everything hol
   await ctx.resume();
   await ctx.pause();
   await ctx.tell('home', 'water the peas');
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const transcript = await ctx.readTranscript('home');
 
@@ -243,8 +241,8 @@ test("it starts no step of a task's thread while nixie is paused, and steps the 
   await ctx.pause();
   await ctx.tell('task', 'plant peas');
   await ctx.tell('chat', 'hello');
-  await ctx.runDesk();
-  await ctx.runBench();
+  await ctx.waitForQuiet();
+  await ctx.waitForQuiet();
 
   const task = await ctx.readTranscript('task');
 
@@ -259,7 +257,7 @@ test('it keeps a thread paused on its own held once nixie resumes', async () => 
   await ctx.pause();
   await ctx.tell('home', 'water the peas');
   await ctx.resume();
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const transcript = await ctx.readTranscript('home');
 
@@ -275,7 +273,7 @@ test('it keeps a limit on a run standing for a thread let through while nixie is
   await ctx.holdRun('run-1');
   await ctx.tell('home', 'water the peas');
   await ctx.resume({ type: 'threads.thread', id: 'home' });
-  await ctx.runDesk();
+  await ctx.waitForQuiet();
 
   const transcript = await ctx.readTranscript('home');
 
@@ -292,13 +290,13 @@ test('it keeps a hold on its cause for a runner that steps through a pause of al
 
   await ctx.holdJob('chat');
   await ctx.tell('chat', 'hello');
-  await ctx.runBench();
+  await ctx.waitForQuiet();
 
   expect(ctx.benchStepped).toStrictEqual([]);
 });
 
 test('it steps a thread that a pause of all of nixie held once nixie resumes', async () => {
-  const ctx = await setupTest('running');
+  const ctx = await setupTest();
 
   await ctx.openDesk('home');
   await ctx.pause();
@@ -316,7 +314,7 @@ test('it steps a thread that a pause of all of nixie held once nixie resumes', a
 });
 
 test('it steps a thread once the hold on its run is released', async () => {
-  const ctx = await setupTest('running');
+  const ctx = await setupTest();
 
   await ctx.openDesk('home');
   await ctx.begin('home', 'run-1');
