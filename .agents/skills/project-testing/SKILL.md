@@ -47,8 +47,10 @@ a lib.
   matches and to fail the test in `afterEach`. A request to a loopback host goes to Bun's own
   `fetch`.
 - When many feature tests check the same shared guarantee, replace their checks with one test at the
-  shared layer. That one test covers what the feature tests repeat. This replaces the `testing`
-  skill's rule never to cut a test that checks behaviour.
+  shared layer. That one test covers what the feature tests repeat. This replaces the rule in the
+  `testing` skill's
+  [Principles](https://github.com/zgeoff/skills/blob/main/skills/testing/SKILL.md#principles) never
+  to cut a test that checks behaviour.
 
 ## What a test guards
 
