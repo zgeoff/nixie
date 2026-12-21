@@ -41,8 +41,11 @@ export interface StepDeps {
   readonly types: ReadonlyMap<string, AnyMessageType>;
   readonly makeCapability: MakeCapability;
 
-  // The operations in a kind's column of the capabilities table.
+  // The names in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
+
+  // Whether a name in a column is a trigger, which a capability can't take.
+  readonly isTrigger: (name: string) => boolean;
 
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], void>;
@@ -82,7 +85,7 @@ export async function runStep(
       : { type: thread.run_type, id: thread.run_id };
 
   const cause = collectThreadSubjects(thread);
-  const allowed = pickAllowed(thread, deps.operationsFor);
+  const allowed = pickAllowed(thread, deps.operationsFor, deps.isTrigger);
   const capability = deps.makeCapability(allowed.operations, cause, allowed.onlyUses);
 
   // Set once the step finds its cause stopped, though the capability's signal may never hear of a

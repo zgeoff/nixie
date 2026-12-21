@@ -1,5 +1,5 @@
-import { defineFeature } from '@heynixie/kernel';
-import type { Feature, Outbox, Scope, Service, Worker, WriteTx } from '@heynixie/kernel';
+import { declined, defineFeature } from '@heynixie/kernel';
+import type { Declined, Feature, Outbox, Scope, Service, Worker, WriteTx } from '@heynixie/kernel';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
@@ -20,6 +20,19 @@ import { writeSaid } from '../steps/write-said.ts';
 import { writeTaken } from '../steps/write-taken.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
+import { collectTriggers } from '../triggers/collect-triggers.ts';
+import type { KnownTriggers } from '../triggers/collect-triggers.ts';
+import { findWhenRefusal } from '../triggers/find-when-refusal.ts';
+import { pickWaitTriggers } from '../triggers/pick-wait-triggers.ts';
+import { readNewGrant } from '../triggers/read-new-grant.ts';
+import { readWaitRow } from '../triggers/read-wait-row.ts';
+import { readWaitView } from '../triggers/read-wait-view.ts';
+import type { Heard, TriggerDeps } from '../triggers/types.ts';
+import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
+import { writeFiring } from '../triggers/write-firing.ts';
+import { writeWaitSet } from '../triggers/write-wait-set.ts';
+import { writeWaitStopped } from '../triggers/write-wait-stopped.ts';
+import { writeWaitsChecked } from '../triggers/write-waits-checked.ts';
 import type { AnyMessageType, ThreadsScope, ThreadsTables } from '../types.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 import type { ThreadsPorts } from './attach-key.ts';
@@ -42,6 +55,10 @@ export interface ThreadsOptions {
   // How many wakes in a row threads may give each other, 1 or more, and the thread told once a
   // message passes it. A message past it arrives without a wake.
   readonly wakeLimit: WakeLimit;
+
+  // How long nothing may offer a wait's trigger before the wait is marked broken and its waiter is
+  // told. A day by default, so a restart that leaves a feature out for a while tells nobody.
+  readonly sourceGoneMs?: number;
 }
 
 type ThreadsOwner = Feature<ThreadsScope, Readonly<Record<string, never>>>;
@@ -57,6 +74,8 @@ export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsO
 const HOLD_SUBJECT_TYPE = 'kernel.hold';
 const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
+const WAITS_EVERY_MS = 15 * 60_000;
+const SOURCE_GONE_MS = 24 * 60 * 60_000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
 export function createThreadsService(options: ThreadsOptions): ThreadsService {
@@ -68,7 +87,11 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
-    subjects: { thread: { shortIDPrefix: 'thr' }, message: { shortIDPrefix: 'msg' } },
+    subjects: {
+      thread: { shortIDPrefix: 'thr' },
+      message: { shortIDPrefix: 'msg' },
+      wait: { shortIDPrefix: 'wai' },
+    },
     migrations: THREADS_MIGRATIONS,
   });
 
@@ -80,7 +103,12 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
   const failed = new Set<string>();
 
   // Every type installed, known once the service starts.
-  const known: { types: ReadonlyMap<string, AnyMessageType> } = { types: new Map() };
+  const known: { types: ReadonlyMap<string, AnyMessageType>; triggers: KnownTriggers } = {
+    types: new Map(),
+    triggers: { offers: new Map(), waiters: new Map() },
+  };
+
+  const isTrigger = (name: string) => known.triggers.offers.has(name);
 
   const facts: DeliveryFacts = {
     userID: options.userID,
@@ -97,8 +125,56 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     });
   };
 
+  const triggerDeps: TriggerDeps = {
+    operationsFor: options.operationsFor,
+    getKnown: () => known.triggers,
+
+    // A refused delivery declines, so what onFired opened for it rolls back with it.
+    hear: kit.port(async (tx, request): Promise<Heard | Declined<Heard>> => {
+      const waiting = request.waiter.waiting;
+
+      const threadID = await waiting
+        .getBinding()
+        .runPort(tx.wired, (own) => waiting.options.onFired(own, request.fired));
+
+      if (threadID === null) {
+        return { kind: 'skipped' };
+      }
+
+      const delivered = await writeDelivery(tx, facts, {
+        threadID,
+        sender: request.sender,
+        type: request.type,
+        delivery: request.delivery,
+      });
+
+      return delivered.kind === 'accepted'
+        ? { kind: 'delivered', threadID, delivered }
+        : declined<Heard>({ kind: 'refused', threadID, refused: delivered.kind });
+    }),
+  };
+
   const ports: ThreadsPorts = {
     deliver: kit.port((tx, request) => writeDelivery(tx, facts, request)),
+    fire: kit.port((tx, request) => writeFiring(tx, triggerDeps, request)),
+    setWait: kit.port((tx, feature, wait) => writeWaitSet(tx, triggerDeps, feature, wait)),
+    checkWait: kit.readPort(async (tx, feature, wait) => {
+      const grant = await readNewGrant(tx, options.operationsFor, feature, wait);
+
+      return findWhenRefusal(
+        wait.when,
+        pickWaitTriggers(grant, options.operationsFor, isTrigger),
+        known.triggers.offers,
+      );
+    }),
+    stopWait: kit.port(async (tx, feature, key) => {
+      const row = await readWaitRow(tx, feature, key);
+
+      if (row !== null) {
+        await writeWaitStopped(tx, triggerDeps, row);
+      }
+    }),
+    readWait: kit.readPort((tx, feature, key) => readWaitView(tx, triggerDeps, feature, key)),
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -138,7 +214,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     readAllowed: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
-      return thread === null ? null : pickAllowed(thread, options.operationsFor);
+      return thread === null ? null : pickAllowed(thread, options.operationsFor, isTrigger);
     }),
     readWaiting: kit.readPort(async (tx, threadID) => {
       const waiting = await tx.db
@@ -158,7 +234,15 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
   const owner = kit.feature({
     operations: {},
-    projections: [kit.projection(THREADS_PROJECTION)],
+    projections: [kit.projection(THREADS_PROJECTION), kit.projection(WAITS_PROJECTION)],
+  });
+
+  const sourceGoneMs = options.sourceGoneMs ?? SOURCE_GONE_MS;
+
+  const waitsWorker = kit.worker({
+    name: 'waits',
+    everyMs: WAITS_EVERY_MS,
+    work: (ctx) => ctx.write((tx) => writeWaitsChecked(tx, triggerDeps, sourceGoneMs)),
   });
 
   return {
@@ -171,6 +255,14 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
       known.types = collectMessageTypes(uses);
+      known.triggers = collectTriggers(uses);
+
+      // Operations and triggers share the capabilities table, so one name can't be both.
+      for (const on of known.triggers.offers.keys()) {
+        if (context.findOperation(on) !== null) {
+          throw new Error(`${on} names a trigger and an operation; rename one of them`);
+        }
+      }
 
       const workers = uses.flatMap((installed): Worker<ThreadsScope>[] => {
         const use: object = installed.use;
@@ -185,6 +277,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
           take,
           say,
           operationsFor: options.operationsFor,
+          isTrigger,
           makeCapability: (reach, cause, onlyUses) =>
             context.capability(options.actorID, reach, cause, onlyUses),
         };
@@ -255,7 +348,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
       });
 
       return {
-        workers,
+        workers: [...workers, waitsWorker],
         stop: () => {
           for (const release of releases) {
             release();

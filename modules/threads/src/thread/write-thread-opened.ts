@@ -29,7 +29,8 @@ export async function writeThreadOpened(
     );
   }
 
-  const allowed = starter === null ? null : pickAllowed(starter, operationsFor);
+  // Operations and triggers share the column, so this keeps them together.
+  const allowed = starter === null ? null : pickAllowed(starter, operationsFor, () => false);
 
   // The table may give this kind what the starter's kind never has, so what the starter's own
   // column holds and it was not given stays out of everything it starts.

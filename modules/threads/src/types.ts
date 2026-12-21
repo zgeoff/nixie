@@ -2,6 +2,7 @@ import type {
   ActionOrigin,
   ActionResult,
   AnyScope,
+  JsonValue,
   Scope,
   SubjectRef,
   UntypedCapability,
@@ -250,7 +251,8 @@ export interface NewRun {
   // The runner feature's own subject, which is in the cause of each action while the run lasts.
   readonly run: SubjectRef;
 
-  // Narrows the run inside its kind's column. Left out, the run may do all the thread may.
+  // Narrows the run inside its kind's column, its triggers too. Left out, the run may do all the
+  // thread may.
   readonly operations?: readonly string[];
 
   // The only things of a type that the run may use, such as two of the user's skills.
@@ -261,6 +263,9 @@ export interface NewRun {
 // held to its run's and its starter's onlyUses.
 export interface Allowed {
   readonly operations: readonly string[];
+
+  // The triggers in the same column, which it may wait for.
+  readonly triggers: readonly string[];
   readonly onlyUses: readonly UseLimit[];
 }
 
@@ -295,6 +300,170 @@ export interface OwnThreads {
   // What any thread may do now, such as the one that asks to start another, or null for a thread
   // nixie doesn't know.
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Triggers and waits.
+
+// Something that can happen, as the feature that notices it offers it. Others know it as
+// <feature>.<name>, and the capabilities table names it so in a kind's column.
+export interface Trigger<Match = unknown, V = unknown> {
+  // When it fires, for whoever chooses one.
+  readonly description: string;
+
+  // What a wait may ask for, such as a sender.
+  readonly match: z.ZodType<Match>;
+
+  // What a firing is worth while the waiter's last run still works: skip drops it, count delivers it.
+  // The waiter hears it and decides.
+  readonly whileRunning: 'skip' | 'count';
+
+  // The type of the message a firing delivers, which a threads.messages.use() of the same feature
+  // declares.
+  readonly message: MessageType<V>;
+}
+
+// oxlint-disable-next-line typescript/no-explicit-any -- each trigger has a match and a message of its own
+export type AnyTrigger = Trigger<any, any>;
+
+export type TriggerMap = Readonly<Record<string, AnyTrigger>>;
+
+// Which trigger a wait is for, by its full name, and what it asks for. The waiter reads neither.
+export interface When {
+  readonly on: string;
+  readonly match: JsonValue;
+}
+
+// A wait as the feature that offers its trigger sees it.
+export interface Wait {
+  readonly waitID: string;
+  readonly on: string;
+  readonly match: JsonValue;
+}
+
+export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
+  // By name, without the feature's.
+  readonly offers: Offers;
+
+  // Somebody waits from now on, or asks for something else under the same wait. Runs in the
+  // setter's commit, as the feature, such as to set a timer for the wait.
+  readonly onWaitSet?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
+
+  // Nobody waits under the wait any more. Runs in the stopper's commit, as the feature.
+  readonly onWaitStopped?: (tx: WriteTx<S>, wait: Wait) => Promise<void>;
+}
+
+export interface Firing<Match = unknown, V = unknown> {
+  // When it happened. A wait set later doesn't hear it, and one that ended by then doesn't either.
+  readonly atMs: number;
+
+  // Whether a wait asks for this, from what it asks, as the offer's match reads it.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every trigger's firing as one type and hands each only a match its own offer's schema read
+  isMatch(match: Match, waitID: string): boolean;
+
+  // What each thread that hears it is told. A wait hears one key once.
+  readonly message: {
+    readonly key: string;
+    readonly value: V;
+
+    // Forgetting any of them erases what the message says.
+    readonly copies: readonly SubjectRef[];
+  };
+}
+
+type MatchOf<T> = T extends { readonly match: z.ZodType<infer Match> } ? Match : never;
+
+type MessageOf<T> = T extends { readonly message: MessageType<infer V> } ? V : never;
+
+export interface OfferedTriggers<Offers extends TriggerMap> {
+  // Finds each wait that hears the firing, and delivers the message to the thread its waiter names,
+  // in the caller's transaction. A thread that can't take it opens nothing, and the caller's work
+  // goes on.
+  readonly fire: <Name extends keyof Offers & string>(
+    wired: WiredTx,
+    name: Name,
+    firing: Firing<MatchOf<Offers[Name]>, MessageOf<Offers[Name]>>,
+  ) => Promise<void>;
+}
+
+// The waiter's own key, as it set the wait, with what the trigger is worth while its run works.
+export interface Fired {
+  readonly key: string;
+  readonly waitID: string;
+  readonly whileRunning: Trigger['whileRunning'];
+}
+
+// Why a wait can't fire: what it asks for no longer fits the trigger, the feature that offers it has
+// gone for longer than sourceGoneMs, or a thread refused what it fired.
+export type WaitBreak = 'match' | 'source-gone' | 'refused';
+
+export interface BrokenWait {
+  readonly key: string;
+  readonly waitID: string;
+  readonly reason: WaitBreak;
+}
+
+export interface WaitUseOptions<S extends Scope> {
+  // Picks the thread that hears a firing, which it may open here, or null for none. The delivery
+  // goes in the same commit, and a thread that refuses it takes back what this wrote.
+  readonly onFired: (tx: WriteTx<S>, fired: Fired) => Promise<string | null>;
+
+  // A wait can no longer fire, told once for each time it breaks.
+  readonly onWaitBroken?: (tx: WriteTx<S>, broken: BrokenWait) => Promise<void>;
+}
+
+export interface NewWait {
+  // The waiter's own key. The same key again asks for something else, and keeps the wait when its
+  // trigger is the same.
+  readonly key: string;
+  readonly when: When;
+
+  // The action's cause. Its last thread is a ceiling on what the wait may hear, as a starter is.
+  // A stop of any of it stops the wait from hearing.
+  readonly cause: readonly SubjectRef[];
+
+  // Narrows what the wait may hear, as a run's operations narrow a run.
+  readonly operations?: readonly string[];
+
+  // Forgetting any of them erases what the wait asks for, and the wait stops firing.
+  readonly copies?: readonly SubjectRef[];
+
+  // At most one wake in this time. A firing sooner is delivered at once, and wakes the thread once
+  // the window passes.
+  readonly windowMs?: number;
+
+  // Nothing fires at or after it.
+  readonly untilMs?: number;
+}
+
+export type SetWait =
+  | { readonly kind: 'set'; readonly waitID: string }
+
+  // reason names what may be waited for, or the shape the match takes.
+  | { readonly kind: 'refused'; readonly path: 'on' | 'match'; readonly reason: string };
+
+export interface WaitView {
+  readonly waitID: string;
+  readonly on: string;
+  readonly match: JsonValue;
+
+  // false while nothing offers the trigger, or the waiter may not wait for it.
+  readonly canFire: boolean;
+  readonly broken: WaitBreak | null;
+}
+
+export interface Waits {
+  readonly set: (wired: WiredTx, wait: NewWait) => Promise<SetWait>;
+
+  // Why set would refuse the wait now, or null.
+  readonly check: (
+    wired: WiredRead,
+    wait: NewWait,
+  ) => Promise<Extract<SetWait, { readonly kind: 'refused' }> | null>;
+  readonly stop: (wired: WiredTx, key: string) => Promise<void>;
+
+  // null for no wait under the key, or one whose match was forgotten.
+  readonly read: (wired: WiredRead, key: string) => Promise<WaitView | null>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -398,10 +567,47 @@ export interface ThreadsTables {
 
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
+
+  // The waits that stand. What one asks for stays in its event's payload, since it may hold words.
+  threads_waits: {
+    wait_id: string;
+    event_id: string;
+
+    // The waiter, and its own key.
+    feature: string;
+    key: string;
+    trigger_name: string;
+
+    // The grant it hears by: the waiter's kind of thread, the narrowing, and the ceiling of the
+    // thread that set it, as names, so each firing checks them against the table as it is then.
+    kind: string;
+
+    // JSON: the narrowing, or null for none.
+    operations: string | null;
+    ceiling_kind: string | null;
+
+    // JSON: what the ceiling thread's column holds and it was not given.
+    ceiling_withheld: string;
+
+    // JSON: the cause it was set in.
+    cause: string;
+    since_ms: number;
+    until_ms: number | null;
+    window_ms: number;
+    last_wake_at_ms: number | null;
+
+    // Since when nothing offers its trigger, or null while something does.
+    gone_since_ms: number | null;
+    broken: WaitBreak | null;
+    is_forgotten: 0 | 1;
+  };
+
+  // A digest of each message key a wait heard, since a key may hold words.
+  threads_heard: { wait_id: string; key_digest: string };
 }
 
 export interface ThreadsScope {
   readonly name: 'threads';
   readonly tables: ThreadsTables;
-  readonly subjects: 'threads.thread' | 'threads.message';
+  readonly subjects: 'threads.thread' | 'threads.message' | 'threads.wait';
 }
