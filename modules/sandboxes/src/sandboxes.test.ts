@@ -8,7 +8,7 @@ import { sandboxes } from './sandboxes.ts';
 import { readSandboxRows } from './state/read-sandbox-rows.ts';
 import { createFakeRuntime, createPress, createStudio } from './test-utils/index.ts';
 import type { RuntimeMoment } from './test-utils/index.ts';
-import type { SandboxFailure } from './types.ts';
+import type { DisposableKind, OpenSandbox, SandboxFailure } from './types.ts';
 
 async function setupTest() {
   const fake = createFakeRuntime();
@@ -251,6 +251,124 @@ test('it holds the slot of a disposable sandbox whose destroy failed, and frees 
   });
 });
 
+test('it tries a failed destroy of a disposable sandbox again only 60 s on, though the clean-up runs between', async () => {
+  const ctx = await setupTest();
+
+  const proofs = ctx.getParts().press.proofs;
+
+  const first = await proofs.open();
+
+  invariant(first !== null, 'a slot was free');
+
+  await proofs.open();
+
+  const startedAtMs = ctx.clock.now();
+  const triesAtMs: number[] = [];
+  const runtime = { isDown: true };
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'destroy') {
+      return Promise.resolve();
+    }
+
+    triesAtMs.push(ctx.clock.now() - startedAtMs);
+
+    return runtime.isDown ? Promise.reject(new Error('the runtime is down')) : Promise.resolve();
+  };
+
+  await first.close();
+
+  runtime.isDown = false;
+
+  await ctx.cleanUp();
+
+  const whileRetrying = await proofs.open();
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(1);
+  });
+
+  const afterRetry = await proofs.open();
+
+  expect({ triesAtMs, whileRetrying, isOpenAfterRetry: afterRetry !== null }).toStrictEqual({
+    triesAtMs: [0, 60_000],
+    whileRetrying: null,
+    isOpenAfterRetry: true,
+  });
+});
+
+test('it holds the slot of a disposable sandbox whose caller gave up during the create until the late sandbox goes', async () => {
+  const ctx = await setupTest();
+
+  const proofs = ctx.getParts().press.proofs;
+
+  await proofs.open();
+
+  const asked = Promise.withResolvers<void>();
+  const made = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return made.promise;
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([proofs.open({ signal: caller.signal })]);
+
+  await asked.promise;
+
+  caller.abort();
+
+  const [gaveUp] = await opening;
+
+  const runtime = { isDown: true };
+
+  ctx.fake.at = (moment) =>
+    moment === 'destroy' && runtime.isDown
+      ? Promise.reject(new Error('the runtime is down'))
+      : Promise.resolve();
+
+  const whileCreating = await proofs.open();
+
+  made.resolve();
+
+  await waitFor(() => {
+    expect(ctx.failures.map((failure) => failure.doing)).toStrictEqual(['destroy']);
+  });
+
+  const whileRetrying = await proofs.open();
+
+  runtime.isDown = false;
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(1);
+  });
+
+  const afterRetry = await proofs.open();
+
+  expect({
+    gaveUp: gaveUp.status,
+    whileCreating,
+    whileRetrying,
+    isOpenAfterRetry: afterRetry !== null,
+  }).toStrictEqual({
+    gaveUp: 'rejected',
+    whileCreating: null,
+    whileRetrying: null,
+    isOpenAfterRetry: true,
+  });
+});
+
 test('it destroys a sandbox that the runtime makes after its caller gave up', async () => {
   const ctx = await setupTest();
 
@@ -337,12 +455,17 @@ test('it leaves a disposable sandbox alone while it is in use', async () => {
 
 test('it tries again to destroy a sandbox that would not go, and reports it', async () => {
   const ctx = await setupTest();
-  const box = await ctx.getParts().press.runs.open();
+
+  await ctx.getParts().studio.write('profile', 'signed in');
 
   ctx.fake.at = (moment) =>
     moment === 'destroy' ? Promise.reject(new Error('busy')) : Promise.resolve();
 
-  await box.close();
+  await ctx
+    .getHost()
+    .write(ctx.getParts().studio.feature, (tx) => ctx.getParts().studio.remove(tx.wired));
+
+  await Promise.allSettled([ctx.cleanUp()]);
 
   const notes = await ctx.readNotes();
 
@@ -354,7 +477,7 @@ test('it tries again to destroy a sandbox that would not go, and reports it', as
     notes,
     doing: ctx.failures.map((failure) => failure.doing),
     held: ctx.listHeld(),
-  }).toStrictEqual({ notes: ['press.run leaving'], doing: ['destroy'], held: [] });
+  }).toStrictEqual({ notes: ['studio.desktop leaving'], doing: ['destroy'], held: [] });
 });
 
 test('it shares a persistent sandbox between those who open it, and puts it to sleep after the last', async () => {
@@ -815,4 +938,19 @@ test('it refuses to compile a persistent kind that leaves out carryOver', () => 
   type PersistentKindInput = Parameters<typeof sandboxes.persistent>[0];
 
   expectTypeOf<Omit<PersistentKindInput, 'carryOver'>>().not.toExtend<PersistentKindInput>();
+});
+
+test('it types the open of a disposable kind as one that may answer null unless the kind waits when full', () => {
+  const kind: DisposableKind = {
+    name: 'run',
+    image: 'press:1',
+    limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
+    whenFull: 'refuse',
+  };
+
+  const unknown = sandboxes.disposable(kind);
+  const waits = sandboxes.disposable({ ...kind, whenFull: 'wait' });
+
+  expectTypeOf(unknown.open).returns.toEqualTypeOf<Promise<OpenSandbox | null>>();
+  expectTypeOf(waits.open).returns.toEqualTypeOf<Promise<OpenSandbox>>();
 });

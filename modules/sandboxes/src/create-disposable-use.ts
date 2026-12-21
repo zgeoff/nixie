@@ -10,10 +10,11 @@ import type { DisposableKind, DisposableSandboxes, RefusingSandboxes } from './t
 
 // A kind of sandbox used once, such as a code run's. List the result in the feature's uses.
 export function createDisposableUse(
-  kind: DisposableKind & { readonly whenFull: 'refuse' },
-): RefusingSandboxes & SandboxUse;
+  kind: DisposableKind & { readonly whenFull?: 'wait' },
+): DisposableSandboxes & SandboxUse;
 
-export function createDisposableUse(kind: DisposableKind): DisposableSandboxes & SandboxUse;
+// One that refuses when full, or may, answers null then.
+export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse;
 
 export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse {
   const held: { sandboxes: DisposableLife | null } = { sandboxes: null };

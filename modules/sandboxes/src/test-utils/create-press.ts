@@ -4,7 +4,7 @@ import type { DisposableKind } from '../types.ts';
 
 // Runs programs, each in a sandbox of its own: a run waits for a free slot, and a proof is refused
 // when every slot is taken, as a code run is.
-export function createPress(kind: Partial<DisposableKind> = {}) {
+export function createPress(kind: Partial<Omit<DisposableKind, 'whenFull'>> = {}) {
   const shared = { image: 'press:1', limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 } };
 
   const kit = defineFeature<object>()({

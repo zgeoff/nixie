@@ -171,7 +171,12 @@ async function readySandbox(
   const made: { created: CreatedSandbox | null } = { created: null };
 
   try {
-    made.created = await createSandbox(life, request.fresh, request.answer, request.signal);
+    made.created = await createSandbox(life, request.fresh, request.answer, {
+      signal: request.signal,
+      giveUp: (id, creating) => {
+        void removeLate(life, id, creating);
+      },
+    });
 
     if (hasCarried) {
       await carryOver(old, made.created.guest);
@@ -239,6 +244,13 @@ function isSameSpec(stored: RuntimeSpec, wanted: RuntimeSpec): boolean {
 
 function toNetworkText(network: RuntimeSpec['network']): string {
   return typeof network === 'string' ? network : JSON.stringify(network.hosts);
+}
+
+// A create that failed may still have left a sandbox behind, which goes once the create settles.
+async function removeLate(life: SandboxLife, id: string, creating: Promise<Guest>): Promise<void> {
+  await Promise.allSettled([creating]);
+
+  await removeSandbox(life, id);
 }
 
 async function closeOne(life: SandboxLife, hold: KeyHold, opened: Opened): Promise<void> {
