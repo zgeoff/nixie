@@ -62,6 +62,6 @@ test('it refuses to start with a row for the trigger of a feature that is not in
   const started = ctx.start([]);
 
   expect(started).rejects.toThrow(
-    /it has a row for letters\.arrived,letters\.forget, which nothing installs/u,
+    /it has a row for letters\.arrived, letters\.forget, which nothing installs/u,
   );
 });
