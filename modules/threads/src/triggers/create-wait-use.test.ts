@@ -231,7 +231,12 @@ test('it runs once for one firing of a letter, cut inside the commit', async () 
     throw new Error('cut');
   };
 
-  await ctx.runPoll().catch(() => {});
+  const cut = await ctx
+    .runPoll()
+    .then(() => 'committed')
+    .catch((error: unknown) => (error instanceof Error ? error.message : 'threw'));
+
+  const afterCut = await ctx.readChores();
 
   delete ctx.script.cutLetters;
 
@@ -242,7 +247,9 @@ test('it runs once for one firing of a letter, cut inside the commit', async () 
   const heard = await ctx.readHeard();
   const failures = await ctx.readWorkerFailures();
 
-  expect({ chores, heard, failures }).toStrictEqual({
+  expect({ cut, afterCut, chores, heard, failures }).toStrictEqual({
+    cut: 'cut',
+    afterCut: [{ choreID: expect.any(String), state: 'open', runs: 0, running: 0 }],
     chores: [{ choreID: expect.any(String), state: 'open', runs: 1, running: 0 }],
     heard: [['File it.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
     failures: [],
