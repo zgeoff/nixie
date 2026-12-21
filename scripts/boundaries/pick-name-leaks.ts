@@ -58,6 +58,18 @@ const exceptions = [
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",
   },
+  {
+    where: 'modules/threads/src/record',
+    names: ['search'],
+    reason:
+      "threads.read searches the record through its own search use, as the design's table allows",
+  },
+  {
+    where: 'modules/threads/src/service/create-threads-service.ts',
+    names: ['search'],
+    reason:
+      'threads uses search for the record only when the distribution makes the record searchable',
+  },
 ];
 
 // A core package serves every feature, so its code names no feature and no service it doesn't own.
