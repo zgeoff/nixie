@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OpenStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
@@ -100,7 +100,7 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
   if (
     command.filesDir !== null &&
     command.rootKeyPath !== null &&
-    !existsSync(command.rootKeyPath)
+    statSync(command.rootKeyPath, { throwIfNoEntry: false })?.isFile() !== true
   ) {
     return {
       kind: 'refused',
