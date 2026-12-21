@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/kernel';
-import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import type { NewSandbox } from '../state/write-notes.ts';
 import type { SandboxFailure, SandboxRow } from '../types.ts';
 
@@ -28,4 +28,15 @@ export interface SandboxLife {
   // The sandboxes this process is making or using, which no clean-up touches. One process holds the
   // store, so memory is enough.
   readonly live: Set<string>;
+}
+
+// A create that failed or was given up, which the runtime may still be making.
+export interface LateCreate {
+  readonly creating: Promise<Guest>;
+
+  // When the runtime's time limit for the create ends, measured from the create's start.
+  readonly limitEndsAtMs: number;
+
+  // False once the create settled, as soon as it settled.
+  readonly readIsPending: () => boolean;
 }

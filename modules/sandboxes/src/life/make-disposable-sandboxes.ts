@@ -1,10 +1,10 @@
-import type { AnswerGuest, Guest, RuntimeSpec } from '@heynixie/sandbox';
+import type { AnswerGuest, RuntimeSpec } from '@heynixie/sandbox';
 import { DESTROY_RETRY_MS } from '../constants.ts';
 import type { DisposableKind, OpenOptions, OpenSandbox } from '../types.ts';
 import { createSandbox } from './create-sandbox.ts';
 import { createSlots } from './create-slots.ts';
 import { removeOnce } from './remove-once.ts';
-import type { SandboxLife } from './types.ts';
+import type { LateCreate, SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
 export interface DisposableLife {
@@ -27,7 +27,7 @@ export function makeDisposableSandboxes(
   name: string,
   spec: RuntimeSpec,
 ): DisposableLife {
-  const slots = createSlots(kind.slots ?? Number.POSITIVE_INFINITY);
+  const slots = createSlots(kind.slots ?? Number.POSITIVE_INFINITY, life.stopping);
 
   return {
     open: async (options) => {
@@ -46,10 +46,10 @@ export function makeDisposableSandboxes(
         toAnswer(kind),
         {
           signal,
-          giveUp: (id, creating, limitEndsAtMs) => {
+          giveUp: (id, create) => {
             late.isTakenOver = true;
-            late.isGivenUp = signal?.aborted === true || life.clock.now() >= limitEndsAtMs;
-            late.removing = removeLate(life, id, release, { creating, limitEndsAtMs });
+            late.isGivenUp = signal?.aborted === true || life.clock.now() >= create.limitEndsAtMs;
+            late.removing = removeLate(life, id, release, create);
           },
         },
       ).catch(async (error: unknown) => {
@@ -105,11 +105,6 @@ function toAnswer(kind: DisposableKind): AnswerGuest | null {
   return answer === undefined ? null : (request) => answer(null, request);
 }
 
-interface LateCreate {
-  readonly creating: Promise<Guest>;
-  readonly limitEndsAtMs: number;
-}
-
 // A create that failed or was given up may have made a sandbox, so it holds the slot until the
 // sandbox is gone, through a failed destroy's retries. Only a create that never answers frees it
 // early, when the runtime's time limit for it ends, and its sandbox goes all the same.
@@ -121,38 +116,34 @@ async function removeLate(
 ): Promise<void> {
   const settled = Promise.allSettled([late.creating]);
 
-  void releaseAtLimit(life, settled, release, late.limitEndsAtMs);
+  void releaseAtLimit(life, settled, release, late);
 
   await settled;
   await removeHeld(life, id, release);
 }
 
+// A create that settled by the limit leaves its slot to the removal, even one that settled at the
+// very moment the limit ended.
 async function releaseAtLimit(
   life: SandboxLife,
   settled: Promise<unknown>,
   release: () => void,
-  limitEndsAtMs: number,
+  late: LateCreate,
 ): Promise<void> {
-  const waitMs = limitEndsAtMs - life.clock.now();
+  const waitMs = late.limitEndsAtMs - life.clock.now();
 
-  if (waitMs <= 0) {
-    release();
-
-    return;
+  if (waitMs > 0) {
+    await Promise.allSettled([waitWithin(settled, { clock: life.clock, limitMs: waitMs })]);
   }
 
-  const [wait] = await Promise.allSettled([
-    waitWithin(settled, { clock: life.clock, limitMs: waitMs }),
-  ]);
-
-  if (wait.status === 'rejected') {
+  if (late.readIsPending()) {
     release();
   }
 }
 
-// Destroys the sandbox, then frees its slot. One that would not go may still run and use the host,
-// so it keeps its slot, and stays live so that no clean-up takes it, while a retry every 60 s
-// destroys it. A stop ends the retries, and the next start's clean-up takes what is left.
+// Destroys the sandbox, then frees its slot. One that would not go keeps its slot and stays live,
+// while a retry every 60 s destroys it. A stop ends the retries with the slot still held, and the
+// next start's clean-up takes what is left.
 async function removeHeld(life: SandboxLife, id: string, release: () => void): Promise<void> {
   const isGone = await removeOnce(life, id);
 
@@ -178,7 +169,7 @@ async function retryRemove(life: SandboxLife, id: string, release: () => void): 
 
   if (isGone) {
     life.live.delete(id);
-  }
 
-  release();
+    release();
+  }
 }

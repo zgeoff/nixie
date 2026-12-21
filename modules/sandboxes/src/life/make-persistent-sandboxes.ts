@@ -173,8 +173,8 @@ async function readySandbox(
   try {
     made.created = await createSandbox(life, request.fresh, request.answer, {
       signal: request.signal,
-      giveUp: (id, creating) => {
-        void removeLate(life, id, creating);
+      giveUp: (id, late) => {
+        void removeLate(life, id, late.creating);
       },
     });
 

@@ -1,4 +1,5 @@
 import { RUNTIME_WAIT_MS } from '../constants.ts';
+import type { SandboxFailure } from '../types.ts';
 import type { SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
@@ -12,8 +13,18 @@ export async function removeOnce(life: SandboxLife, id: string): Promise<boolean
 
     return true;
   } catch (error) {
-    life.onFailure({ sandboxID: id, doing: 'destroy', error });
+    writeFailure(life, { sandboxID: id, doing: 'destroy', error });
 
     return false;
+  }
+}
+
+// The caller retries a destroy that failed, and holds the slot meanwhile, so a reporter that throws
+// must not stop the retry, or the slot is never freed.
+function writeFailure(life: SandboxLife, failure: SandboxFailure): void {
+  try {
+    life.onFailure(failure);
+  } catch {
+    // The report is lost, and the retry goes on.
   }
 }
