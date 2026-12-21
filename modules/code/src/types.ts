@@ -4,7 +4,7 @@ import type { ActionOrigin, Clock, SubjectRef, WiredPort } from '@heynixie/kerne
 // What a code run calls on its open sandbox, which the sandboxes service's sandbox fits
 // structurally.
 
-export interface CodeCommand {
+interface CodeCommand {
   readonly argv: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
