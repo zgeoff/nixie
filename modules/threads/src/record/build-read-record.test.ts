@@ -77,6 +77,17 @@ async function setupTest() {
     clock: host.clock,
     answers,
     readPage,
+    readPageBytes: async (input: object) => {
+      const result = await host.host
+        .capability(assistant, ['threads.read'], {
+          cause: [{ type: 'threads.thread', id: 'home' }],
+        })
+        .actByName('threads.read', input);
+
+      const page = result.kind === 'done' ? result.value : result;
+
+      return Buffer.byteLength(JSON.stringify(page));
+    },
     readTexts: async (input: object, threadID?: string) => {
       const page = await readPage(input, threadID);
 
@@ -431,6 +442,18 @@ test('it says meaning search is still being built, each time it is asked before 
   ]);
 });
 
+test('it says meaning search is still being built while a stored message waits for its vector', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('cake tins');
+  await ctx.encode();
+  await ctx.say('we looked at the apartment');
+
+  const read = await ctx.readPage({ about: 'moving flat' });
+
+  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'meaning-not-ready' } });
+});
+
 test.each([
   ['a call with both about and query', { query: 'cake', about: 'baking' }],
   ['an order with a search', { query: 'cake', order: 'newest' }],
@@ -461,22 +484,44 @@ test('it marks a message longer than 2,000 characters in a list, and reads it wh
   const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
 
   const first = await ctx.readPage({ message: messageID });
+  const firstBytes = await ctx.readPageBytes({ message: messageID });
 
   const after = 'next' in first ? first.next : null;
 
   const second = await ctx.readPage({ message: messageID, ...(after === null ? {} : { after }) });
 
-  const read = [listed, first, second].map((page) =>
-    'entries' in page
-      ? [page.entries.map((entry) => [entry.text?.length, entry.isCut]), page.next]
-      : page,
-  );
+  const pages = [first, second];
 
-  expect(read).toStrictEqual([
-    [[[2000, true]], null],
-    [[[20_000, true]], 'm20000'],
-    [[[5000, false]], null],
-  ]);
+  const read = {
+    listed:
+      'entries' in listed ? listed.entries.map((one) => [one.text?.length, one.isCut]) : listed,
+    isCut: pages.map((page) => ('entries' in page ? page.entries.map((one) => one.isCut) : page)),
+    last: 'next' in second ? second.next : second,
+    isFirstInLimit: firstBytes <= 20_000,
+    text: pages.map((page) => ('entries' in page ? page.entries[0]?.text : '')).join(''),
+  };
+
+  expect(read).toStrictEqual({
+    listed: [[2000, true]],
+    isCut: [[true], [false]],
+    last: null,
+    isFirstInLimit: true,
+    text: 'a'.repeat(25_000),
+  });
+});
+
+test('it reads a whole message from the start of a character when after points inside it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tell('home', { text: '🌱 sow the beans' });
+
+  const listed = await ctx.readPage({ include: ['others'] });
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  const read = await ctx.readTexts({ message: messageID, after: 'm1' });
+
+  expect(read).toStrictEqual([['others', '🌱 sow the beans']]);
 });
 
 test('it marks the pasted part of what the user wrote, counted from the text shown', async () => {

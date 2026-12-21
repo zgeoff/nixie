@@ -11,6 +11,7 @@ import type { RecordCursor } from './pick-record-cursor.ts';
 import { readFoundPage } from './read-found-page.ts';
 import { readRecordPage } from './read-record-page.ts';
 import { readWholeMessage } from './read-whole-message.ts';
+import type { RecordPage } from './types.ts';
 
 const speaker = z.enum(['user', 'assistant', 'others']);
 
@@ -105,7 +106,7 @@ type ReadRecordInput = z.infer<typeof input>;
 export type ReadRecordOperation = Operation<
   ThreadsScope,
   ReadRecordInput,
-  z.infer<typeof output>,
+  RecordPage,
   z.infer<typeof refusal>,
   QueryVector
 >;
@@ -159,9 +160,7 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
 
         const page = await readWholeMessage(tx, request.message, start);
 
-        return page === null
-          ? refuse({ kind: 'unknown-message' as const })
-          : done(output.parse(page));
+        return page === null ? refuse({ kind: 'unknown-message' as const }) : done(page);
       }
 
       const own = tx.action.cause.find((subject) => subject.type === THREAD_SUBJECT_TYPE)?.id;
@@ -191,7 +190,7 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
           limit,
         });
 
-        return done(output.parse(page));
+        return done(page);
       }
 
       const found = search.readHits({
@@ -202,8 +201,11 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
         minSimilarity: MIN_SIMILARITY,
       });
 
-      // Until the vectors load, a search by meaning finds nothing, which reads as nothing to find.
-      if (request.about !== undefined && found.mode !== 'hybrid') {
+      // Until every stored message has its vector, a search by meaning misses some, which reads as
+      // nothing more to find.
+      const isMeaningReady = found.mode === 'hybrid' && found.fallback === undefined;
+
+      if (request.about !== undefined && !isMeaningReady) {
         return refuse({ kind: 'meaning-not-ready' as const });
       }
 
@@ -214,7 +216,7 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
         limit,
       });
 
-      return done(output.parse(page));
+      return done(page);
     },
   };
 }

@@ -8,6 +8,7 @@ test.each([
   ['quotes at their escaped size', ['"a"b', 0, 2], { start: 0, end: 1, next: 1 }],
   ['a letter outside ASCII at its UTF-8 size', ['éa', 0, 2], { start: 0, end: 1, next: 1 }],
   ['an emoji whole, never split', ['😀a', 0, 1], { start: 0, end: 2, next: 2 }],
+  ['an emoji whole from a start inside it', ['😀a', 1, 10], { start: 0, end: 3, next: null }],
 ] as const)('it takes %s', (_name, [text, start, maxBytes], expected) => {
   expect(pickTextPage(text, start, maxBytes)).toStrictEqual(expected);
 });

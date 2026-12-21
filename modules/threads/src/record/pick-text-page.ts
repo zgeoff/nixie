@@ -6,12 +6,12 @@ export interface TextPage {
   readonly next: number | null;
 }
 
-// The page of text from start that fits the bytes, measured as JSON escapes it, so quotes, newlines
-// and text outside ASCII count at their size in a result. A page holds at least one code point, so
-// a reader that pages on always reaches the end.
-export function pickTextPage(text: string, start: number, maxBytes: number): TextPage {
+// The page of text from start, or from the character start lies inside, that fits the bytes as JSON
+// escapes them. A page holds at least one code point, so a reader that pages on reaches the end.
+export function pickTextPage(text: string, from: number, maxBytes: number): TextPage {
   const encoder = new TextEncoder();
 
+  const start = from > 0 && (text.codePointAt(from - 1) ?? 0) > 0xff_ff ? from - 1 : from;
   let end = start;
   let used = 0;
 

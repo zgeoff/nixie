@@ -7,6 +7,12 @@ import { pickPageEntries } from './pick-page-entries.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordEntry } from './types.ts';
 
+// The page around its entries, with the longest cursor a page carries.
+const PAGE_SHELL_BYTES = JSON.stringify({
+  entries: [],
+  next: `${'9'.repeat(15)}_${'9'.repeat(15)}`,
+}).length;
+
 // The entries of the first rows that fit one page, in their order, each cut short of a long text.
 export async function readRecordEntries(
   tx: ReadTx<ThreadsScope>,
@@ -24,5 +30,5 @@ export async function readRecordEntries(
     });
   });
 
-  return pickPageEntries(entries, RECORD_PAGE_BYTES);
+  return pickPageEntries(entries, RECORD_PAGE_BYTES - PAGE_SHELL_BYTES);
 }

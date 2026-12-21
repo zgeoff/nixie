@@ -28,11 +28,19 @@ export async function readWholeMessage(
   const payloads = await tx.readPayloads([row.event_id]);
 
   const value = parseTextValue(payloads.get(row.event_id));
+  const length = value?.text.length ?? 0;
+
+  // The page around the text, with every pasted span and the longest cursor, so the whole result
+  // fits the bytes.
+  const shell = {
+    entries: [{ ...toRecordEntry(row, { value, start: 0, end: length }), text: '' }],
+    next: `m${'9'.repeat(15)}`,
+  };
 
   const page = pickTextPage(
     value?.text ?? '',
-    Math.min(start, value?.text.length ?? 0),
-    RECORD_PAGE_BYTES,
+    Math.min(start, length),
+    RECORD_PAGE_BYTES - Buffer.byteLength(JSON.stringify(shell)),
   );
 
   return {

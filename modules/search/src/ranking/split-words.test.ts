@@ -10,3 +10,7 @@ test('it keeps the function words of a message, and drops its punctuation', () =
     'dawn',
   ]);
 });
+
+test('it splits full-width digits and letters into the words a plain query types', () => {
+  expect(splitWords('Ｒｏｏｍ ４２')).toStrictEqual(['Room', '42']);
+});
