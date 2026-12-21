@@ -182,7 +182,9 @@ async function runInSandbox(
   } finally {
     control.call.signal.removeEventListener('abort', onCallEnd);
 
-    await sandbox.close();
+    // The run answers without waiting for the destroy, which can hang past the call limit and lose
+    // the program's output; the service holds the slot until the sandbox is gone.
+    void sandbox.close();
   }
 }
 

@@ -255,6 +255,19 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
   });
 });
 
+test('it answers with the run when the destroy after it never answers', async () => {
+  const ctx = await setupTest();
+
+  ctx.steps.destroy = () => new Promise<void>(() => {});
+
+  const result = await ctx.run();
+
+  expect({ kind: result.kind, calls: ctx.calls }).toStrictEqual({
+    kind: 'ran',
+    calls: expect.arrayContaining(['destroy']),
+  });
+});
+
 test('it holds the slot of a sandbox whose destroy failed, and frees it when a retry 60 s later succeeds', async () => {
   const ctx = await setupTest();
 
@@ -262,12 +275,18 @@ test('it holds the slot of a sandbox whose destroy failed, and frees it when a r
 
   await ctx.run();
 
+  await waitFor(() => {
+    expect(ctx.calls).toContain('destroy');
+  });
+
   const whileHeld = await ctx.run();
 
   delete ctx.steps.destroy;
-  ctx.advance(60_000);
 
+  // the run answers before its destroy fails, so the retry may not wait on the clock yet
   await waitFor(() => {
+    ctx.advance(60_000);
+
     expect(ctx.calls).toContain('destroyed');
   });
 
