@@ -17,8 +17,13 @@ export type { NixieOperations } from './build-nixie-features.ts';
 // The host command's: the codes that sign a device in while nobody can.
 type HostCodeOperation = 'devices.issue-operator-code';
 
-// The task's own, and what only the host command and sign-in reach.
-type NotYoursOperation = HostCodeOperation | 'devices.enrol' | 'devices.check' | 'tasks.send';
+// A thread's own, and what only the host command and sign-in reach.
+type NotYoursOperation =
+  | HostCodeOperation
+  | 'devices.enrol'
+  | 'devices.check'
+  | 'tasks.send'
+  | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
 
