@@ -328,6 +328,21 @@ export type AnyTrigger = Trigger<any, any>;
 
 export type TriggerMap = Readonly<Record<string, AnyTrigger>>;
 
+// One feature's triggers by their full names, which a distribution adds to its operations to type a
+// capabilities table that has a row for each.
+export type TriggersOf<Feature extends string, Offers extends TriggerMap> = {
+  readonly [Name in keyof Offers & string as `${Feature}.${Name}`]: Offers[Name];
+};
+
+// A trigger as a caller that may wait for it sees it: when it fires, and the JSON Schema of what a
+// wait may ask of it. A match no JSON Schema can show takes any value here, and the wait still
+// checks it.
+export interface TriggerListing {
+  readonly on: string;
+  readonly description: string;
+  readonly match: Readonly<Record<string, unknown>>;
+}
+
 // Which trigger a wait is for, by its full name, and what it asks for. The waiter reads neither.
 export interface When {
   readonly on: string;

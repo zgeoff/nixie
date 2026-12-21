@@ -1,5 +1,14 @@
 import { declined, defineFeature } from '@heynixie/kernel';
-import type { Declined, Feature, Outbox, Scope, Service, Worker, WriteTx } from '@heynixie/kernel';
+import type {
+  Declined,
+  Feature,
+  Outbox,
+  Scope,
+  Service,
+  WiredRead,
+  Worker,
+  WriteTx,
+} from '@heynixie/kernel';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
@@ -20,6 +29,7 @@ import { writeSaid } from '../steps/write-said.ts';
 import { writeTaken } from '../steps/write-taken.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
+import { collectTriggerListings } from '../triggers/collect-trigger-listings.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
 import { findTimingRefusal } from '../triggers/find-timing-refusal.ts';
@@ -34,7 +44,7 @@ import { writeFiring } from '../triggers/write-firing.ts';
 import { writeWaitSet } from '../triggers/write-wait-set.ts';
 import { writeWaitStopped } from '../triggers/write-wait-stopped.ts';
 import { writeWaitsChecked } from '../triggers/write-waits-checked.ts';
-import type { AnyMessageType, ThreadsScope, ThreadsTables } from '../types.ts';
+import type { AnyMessageType, ThreadsScope, ThreadsTables, TriggerListing } from '../types.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 import type { ThreadsPorts } from './attach-key.ts';
 import { collectMessageTypes } from './collect-message-types.ts';
@@ -69,6 +79,10 @@ export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsO
 
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
+
+  // What the thread may wait for now: the triggers of its kind's column that its run and its
+  // starter were given, and that an installed feature offers. None for a thread nixie doesn't know.
+  readonly readTriggers: (wired: WiredRead, threadID: string) => Promise<readonly TriggerListing[]>;
 }
 
 // A hold or its release is an event on this subject, so a thread a release frees steps at once.
@@ -252,8 +266,21 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     key: THREADS_SERVICE,
     owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
+    readTriggers: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread === null
+        ? []
+        : collectTriggerListings(
+            pickAllowed(thread, options.operationsFor, isTrigger).triggers,
+            known.triggers.offers,
+          );
+    }),
     access: 'feature-code',
     check: (uses) => findUsesIssue(uses, options.isKindNamed),
+
+    // Each trigger takes a row in the capabilities table, which says which kinds may wait for it.
+    listRowNames: (uses) => [...collectTriggers(uses).offers.keys()],
     start: (uses, context) => {
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
