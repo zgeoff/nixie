@@ -369,6 +369,50 @@ test('it holds the slot of a disposable sandbox whose caller gave up during the 
   });
 });
 
+test('it frees the slot of a create that its caller gave up on once the 120 s limit for the create ends', async () => {
+  const ctx = await setupTest();
+
+  const proofs = ctx.getParts().press.proofs;
+
+  await proofs.open();
+
+  const asked = Promise.withResolvers<void>();
+
+  ctx.fake.at = (moment) => {
+    if (moment !== 'create') {
+      return Promise.resolve();
+    }
+
+    asked.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const caller = new AbortController();
+
+  const opening = Promise.allSettled([proofs.open({ signal: caller.signal })]);
+
+  await asked.promise;
+
+  caller.abort();
+
+  await opening;
+
+  ctx.fake.at = () => Promise.resolve();
+
+  const whileCreating = await proofs.open();
+
+  ctx.clock.advance(120_000);
+
+  await waitFor(async () => {
+    const afterLimit = await proofs.open();
+
+    expect(afterLimit).not.toBeNull();
+  });
+
+  expect(whileCreating).toBeNull();
+});
+
 test('it destroys a sandbox that the runtime makes after its caller gave up', async () => {
   const ctx = await setupTest();
 
