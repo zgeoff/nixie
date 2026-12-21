@@ -9,7 +9,7 @@ export type WaitRow = Selectable<ThreadsTables['threads_waits']>;
 export type Refused = Extract<SetWait, { readonly kind: 'refused' }>;
 
 // One wait's hearing of a firing: the waiter names the thread, and the message goes to it.
-export interface HearRequest {
+interface HearRequest {
   readonly waiter: Waiter;
   readonly fired: Fired;
 
