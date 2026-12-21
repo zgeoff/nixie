@@ -1,7 +1,6 @@
 import { ERASED_KIND } from '@heynixie/events';
 import invariant from 'tiny-invariant';
 import { freezeDeep } from '../act/freeze-deep.ts';
-import { readStoppedCause } from '../act/read-stopped-cause.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -44,8 +43,6 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     },
     readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
     readHolds: () => readOwnHolds(tx, scope),
-    readStoppedCause: (cause) =>
-      readStoppedCause(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }), cause),
     readCauseState: (cause) =>
       readCauseState(buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }), cause),
     wired: scope.wireRead(tx),
