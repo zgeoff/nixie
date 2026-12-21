@@ -38,6 +38,7 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
+    isResultKept: (name) => bound().isResultKept(name),
     findAction: readFoundAction,
     narrowUnchecked: (reach, cause, onlyUses) => bound().narrowUnchecked(reach, cause, onlyUses),
     follow: (afterSeq, signal) => bound().follow(afterSeq, signal),

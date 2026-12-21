@@ -73,8 +73,23 @@ async function setupTest() {
     },
   });
 
+  const unlock = gardenKit.operation({
+    description: 'Unlocks the gate, and returns its new code.',
+    input: z.object({}),
+    output: z.object({ code: z.string() }),
+    secret: { output: ['code'] },
+    impact: () => changes,
+    describe: () => ({ sentence: 'Unlock the gate.', fields: [] }),
+    apply: () => done({ code: 'oak-elm' }),
+  });
+
   const garden = gardenKit.feature({
-    operations: { 'garden.plant': plant, 'garden.stop': stop, 'garden.label': label },
+    operations: {
+      'garden.plant': plant,
+      'garden.stop': stop,
+      'garden.label': label,
+      'garden.unlock': unlock,
+    },
     projections: [
       gardenKit.projection({
         name: 'beds',
@@ -127,6 +142,7 @@ async function setupTest() {
       owner.actUnchecked('garden.label', input, { once }),
     readLabelListing: () => owner.list().find((listing) => listing.operation === 'garden.label'),
     hang: () => owner.actUnchecked('shed.hang', {}),
+    isResultKept: (name: string) => owner.isResultKept(name),
     stopBed: (bedID: string) => owner.actUnchecked('garden.stop', { bedID }),
 
     // Follows from the start of the log until the second bed is planted, or until follow ends.
@@ -183,6 +199,16 @@ test('#follow ends once a subject of its cause is stopped', async () => {
   );
 
   expect(kinds).toStrictEqual([]);
+});
+
+test.each([
+  { operation: 'garden.label', isKept: true },
+  { operation: 'garden.unlock', isKept: false },
+  { operation: 'garden.nowhere', isKept: true },
+])('#isResultKept answers $isKept for $operation', async (row) => {
+  const ctx = await setupTest();
+
+  expect(ctx.isResultKept(row.operation)).toBe(row.isKept);
 });
 
 test('#narrow refuses a reach wider than the capability it narrows', async () => {

@@ -3,6 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { Actor, Ruling, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
@@ -102,9 +103,16 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       actorID: assistant.id,
       userID: user.id,
       operationsFor: (kind) =>
-        kind === 'crew'
-          ? ['crew.spawn', 'crew.note']
-          : ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock'],
+        match(kind)
+          .with('crew', () => ['crew.spawn', 'crew.note'])
+          .with('desk', () => [
+            'yard.dig',
+            'yard.fetch',
+            'yard.plant',
+            'yard.unlock',
+            'yard.measure',
+          ])
+          .otherwise(() => ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock']),
     });
 
     return { desk, crew, yard, bench, service };
@@ -1269,6 +1277,30 @@ test('it answers a call whose result nixie keeps no copy of as unreachable, befo
     'heard: open the shed',
     '',
     'yard.unlock: {"kind":"unreachable"}',
+    'ok',
+  ]);
+});
+
+test('it acts for a step beside an operation whose result no JSON schema describes', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.model = buildScript({
+    'heard: dig the north bed': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.dig', input: { bed: 'north' } }],
+    },
+  });
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'dig the north bed');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('home');
+
+  expect(transcript).toStrictEqual([
+    'heard: dig the north bed',
+    '',
+    'yard.dig: {"kind":"done","value":"dug north"}',
     'ok',
   ]);
 });

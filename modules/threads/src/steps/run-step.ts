@@ -136,7 +136,7 @@ export async function runStep(
 
       // A step may run again, and a repeat could only say that the result is gone, so a thread
       // reaches no such operation, and its list leaves them out.
-      if (!isResultKept(capability, operation)) {
+      if (!capability.isResultKept(operation)) {
         return { kind: 'unreachable', operation };
       }
 
@@ -244,14 +244,6 @@ async function readSteppingThread(
   const holds = await tx.readHolds();
 
   return isThreadHeld(holds, threadID) ? { kind: 'over', end: 'ended' } : { kind: 'open', thread };
-}
-
-// Whether a repeat of the operation under the same key gives its result again. Unknown to the
-// capability, it is no result at all, and the kernel answers so.
-function isResultKept(capability: UntypedCapability, operation: string): boolean {
-  return (
-    capability.list().find((listing) => listing.operation === operation)?.keepsResult !== false
-  );
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.

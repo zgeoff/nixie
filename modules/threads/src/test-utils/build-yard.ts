@@ -17,7 +17,7 @@ const CODE = z.object({ code: z.string() });
 
 // Work for threads to ask for: dig reaches outside in its prepare, fetch through a send, plant stays
 // inside and keeps one event each time it runs, unlock returns a secret that nixie keeps no copy of,
-// and forget erases a fetched page.
+// measure returns a value that no JSON schema describes, and forget erases a fetched page.
 export function buildYard(outside: YardOutside) {
   const kit = defineFeature<object>()({
     name: 'yard',
@@ -87,6 +87,14 @@ export function buildYard(outside: YardOutside) {
         impact: () => impact,
         describe: (input) => ({ sentence: `Open the shed by ${input.bed}`, fields: [] }),
         apply: () => Promise.resolve(done({ code: 'oak-elm' })),
+      }),
+      'yard.measure': kit.operation({
+        description: 'Measures a bed, and returns the tape it used.',
+        input: BED,
+        output: z.custom<{ readonly lengthCm: number }>(),
+        impact: () => impact,
+        describe: (input) => ({ sentence: `Measure ${input.bed}`, fields: [] }),
+        apply: () => Promise.resolve(done({ lengthCm: 120 })),
       }),
       'yard.forget': kit.operation({
         description: 'Forgets a page.',

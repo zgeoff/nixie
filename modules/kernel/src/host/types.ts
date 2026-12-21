@@ -354,6 +354,10 @@ export interface UntypedCapability {
     | { readonly kind: 'invalid'; readonly issues: readonly Issue[] };
   readonly list: () => readonly Listing[];
 
+  // The listing's keepsResult for one operation, read without building any listing. An operation
+  // outside the capability counts as kept, so acting on it answers that it is unreachable.
+  readonly isResultKept: (name: string) => boolean;
+
   // What the action under the key became, or null when none began. It never acts, and compares no
   // input, so an operation whose input schema changed since still finds it.
   readonly findAction: (name: string, once: string) => Promise<ActionResult | null>;

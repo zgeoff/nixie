@@ -162,6 +162,11 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       };
     },
     list: () => listOffered().map((entry) => buildListing(entry)),
+    isResultKept: (name) => {
+      const entry = findOffered(name);
+
+      return entry === undefined || isEntryResultKept(entry);
+    },
     narrowUnchecked: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
@@ -207,8 +212,12 @@ export function buildListing(entry: InstalledOperation): Listing {
     refusal: operation.refusal === undefined ? null : z.toJSONSchema(operation.refusal),
     effects: entry.effects,
     content: operation.content ?? null,
-    keepsResult: entry.storesResult && (operation.secret?.output?.length ?? 0) === 0,
+    keepsResult: isEntryResultKept(entry),
   };
+}
+
+function isEntryResultKept(entry: InstalledOperation): boolean {
+  return entry.storesResult && (entry.operation.secret?.output?.length ?? 0) === 0;
 }
 
 const FOLLOW_EVERY_MS = 250;
