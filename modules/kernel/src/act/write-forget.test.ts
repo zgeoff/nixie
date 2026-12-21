@@ -140,6 +140,9 @@ async function setupTest() {
     ],
   });
 
+  // Once set, the rules deny a prune's later checks, such as the commit of its approval.
+  const pruning = { isDenied: false };
+
   const testHost = await startTestHost({
     features: [garden],
     policy: (_wired, input) => {
@@ -150,6 +153,10 @@ async function setupTest() {
           kind: 'ask',
           reason: { text: 'ask before planting', credits: [] },
         });
+      }
+
+      if (pruning.isDenied && input.operation === 'garden.prune') {
+        return Promise.resolve({ kind: 'deny', reason: { text: 'no pruning now', credits: [] } });
       }
 
       return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
@@ -245,6 +252,9 @@ async function setupTest() {
     },
     openGate: () => {
       tending.gate.resolve(undefined);
+    },
+    denyPruning: () => {
+      pruning.isDenied = true;
     },
     readPayloadKinds: (eventIDs: readonly string[]) =>
       testHost.read(garden, async (tx) => {
@@ -559,6 +569,40 @@ test('#forget keeps no result of an approved action whose cause holds the subjec
 
   const forgetting = ctx.forget(planted.subject.id);
 
+  ctx.openGate();
+
+  await forgetting;
+
+  const answered = await answering;
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'answered',
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+      },
+    },
+    sources: expect.any(Array),
+  });
+});
+
+test('#forget fails an approved action whose cause holds the subject, when the rules deny its commit after the forget', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.inBed(planted.subject.id).act('garden.prune', { until: 'gate' });
+
+  const answering = ctx.approvePrune();
+
+  await ctx.tendingStarted;
+
+  const forgetting = ctx.forget(planted.subject.id);
+
+  ctx.denyPruning();
   ctx.openGate();
 
   await forgetting;

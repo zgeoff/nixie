@@ -344,6 +344,16 @@ async function writeApproved(
     routine: false,
   });
 
+  // A forget that committed after the prepare outranks every later ruling.
+  if (approved.run.signal.aborted) {
+    return writeSettled(
+      ktx,
+      request.actionID,
+      { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+      approved.prepared.reads,
+    );
+  }
+
   const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
     installed: approved.installed,
     actor: view.actor,
