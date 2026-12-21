@@ -168,6 +168,15 @@ async function setupTest() {
       running.host = await restarting;
     },
     cut: (): Promise<void> => dead.promise,
+    giveAs: (actor: Actor, cause: readonly SubjectRef[], fileIDs: readonly string[]) =>
+      running.host.host.writePorts((wired) =>
+        current.parts.service.give(wired, {
+          fileIDs,
+          threadID: 'home',
+          message: { type: 'shed.sitting', id: 'message-home' },
+          from: { kind: 'action', action: { actor, cause } },
+        }),
+      ),
     give: (from: string, threadID: string, fileIDs: readonly string[]) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {
@@ -339,6 +348,29 @@ test('it gives none of a message when the sender may not open one of its files',
     refused: { kind: 'no-file', fileID: theirs },
     kind: 'invalid',
   });
+});
+
+test('it will not let another session claim an upload', async () => {
+  const ctx = await setupTest();
+
+  const phone = [{ type: 'desk.thread', id: 'phone' }];
+  const laptop = [{ type: 'desk.thread', id: 'laptop' }];
+
+  const made = await ctx.actAs(ctx.user, phone, 'files.upload', {
+    name: 'bean.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+
+  await ctx.service.web.writeUpload(file, PNG);
+
+  const refused = await ctx.giveAs(ctx.user, laptop, [file]);
+
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID: file });
 });
 
 test('it opens any file to the user', async () => {
