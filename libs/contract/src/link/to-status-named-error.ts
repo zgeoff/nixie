@@ -8,12 +8,27 @@ export function toStatusNamedError(error: unknown): unknown {
     return error;
   }
 
-  const status = error.response.status;
+  return toStatusError(error.response, error.message, error);
+}
+
+interface FailedResponse {
+  readonly status: number;
+  readonly headers: unknown;
+}
+
+// The oRPC error an HTTP status names, so a caller tells a refused session from a fault the same
+// way for every request.
+export function toStatusError(
+  response: FailedResponse,
+  message: string,
+  cause?: unknown,
+): ORPCError<string, { readonly status: number; readonly headers: unknown }> {
+  const status = response.status;
   const named = Object.entries(COMMON_ERROR_STATUSES).find(([, known]) => known === status);
 
   return new ORPCError(named?.[0] ?? 'MALFORMED_ORPC_ERROR_RESPONSE', {
-    message: error.message,
-    data: { status, headers: error.response.headers },
-    cause: error,
+    message,
+    data: { status, headers: response.headers },
+    cause,
   });
 }

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
+import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 import { openFile } from './open-file.ts';
 
 function setupTest(response: () => Response) {
-  const requests: { url: string; headers: RequestInit['headers'] }[] = [];
+  const requests: { url: string; headers: Record<string, string> }[] = [];
 
   return {
     requests,
@@ -12,7 +13,7 @@ function setupTest(response: () => Response) {
           baseURL,
           headers: { 'x-nixie-client': 'web' },
           fetch: (url, init) => {
-            requests.push({ url, headers: init.headers });
+            requests.push({ url, headers: Object.fromEntries(new Headers(init.headers)) });
 
             return Promise.resolve(response());
           },
@@ -44,7 +45,7 @@ test('it opens a file under the name and type the route serves it with', async (
   });
 });
 
-test('it asks the file route under the base path, with the query string and the plain headers', async () => {
+test('it asks the file route under the base path, with the query string and the headers of the link', async () => {
   const ctx = setupTest(() => new Response('x'));
 
   await ctx.open('fle 3k9a', 'https://nixie.test/home/?space=7');
@@ -72,4 +73,40 @@ test('it returns missing when the route holds no bytes for the file', async () =
   const opened = await ctx.open('fle_3k9a');
 
   expect(opened).toStrictEqual({ kind: 'missing' });
+});
+
+test.each([
+  [401, 'UNAUTHORIZED'],
+  [503, 'SERVICE_UNAVAILABLE'],
+])('it throws the oRPC error that HTTP %i names', (status, code) => {
+  const ctx = setupTest(() => new Response(null, { status }));
+  const opening = ctx.open('fle_3k9a');
+
+  expect(opening).rejects.toMatchObject({ code, data: { status } });
+});
+
+test('it sends the headers a callback works out, and those of a Headers object', async () => {
+  const requests: Headers[] = [];
+
+  const openWith = (headers: NixieLinkOptions['headers']) =>
+    openFile(
+      {
+        baseURL: 'https://nixie.test',
+        headers,
+        fetch: (_url, init) => {
+          requests.push(new Headers(init.headers));
+
+          return Promise.resolve(new Response('x'));
+        },
+      },
+      'fle_3k9a',
+    );
+
+  await openWith(() => Promise.resolve({ authorization: 'Bearer pea-pod' }));
+  await openWith(new Headers({ authorization: 'Bearer bean-pod' }));
+
+  expect(requests.map((headers) => headers.get('authorization'))).toStrictEqual([
+    'Bearer pea-pod',
+    'Bearer bean-pod',
+  ]);
 });
