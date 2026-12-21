@@ -1,8 +1,8 @@
 # Back up and restore a store
 
 Back up the store before you move nixie to another disk, and on a schedule you choose. Run each
-command with the same `NIXIE_DATA_PATH` as `nixie start`. Every command prints `refused <reason>:`
-and what to do when it can't go on.
+command with the same `NIXIE_DATA_PATH` as `nixie start`. When a command can't go on, it prints
+`refused <reason>:` and the cause, and most refusals then say what to do.
 
 ## Back up
 
@@ -21,8 +21,8 @@ A running nixie makes the copy itself, over its host socket, and pauses its writ
 ends. On a large store, the assistant pauses for that long. A stopped nixie's store is copied by the
 command.
 
-The folder holds `nixie.db` and `keys.db`, and only you can open it. Each backup writes
-`<data_path>.last-backup`, which records when it ran and into which folder.
+The folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it. Each
+backup writes `<data_path>.last-backup`, which records when it ran and into which folder.
 
 ## Restore
 
