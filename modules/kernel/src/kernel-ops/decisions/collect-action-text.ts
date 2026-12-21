@@ -13,6 +13,10 @@ export interface ActionTextFacts {
   // The described payload, or null when the action kept no words or this reader may not see them.
   readonly described: PayloadRead | null;
   readonly isSummaryPrivate: boolean;
+
+  // True when the operation may keep a result private. A read keeps no summary to mark its refusal
+  // or failure private, so this marks them.
+  readonly mayBePrivate: boolean;
   readonly isAsker: boolean;
 }
 
@@ -49,7 +53,9 @@ function collectResultText(facts: ActionTextFacts): string[] {
     return [];
   }
 
-  if (isPrivateResult(result, facts.isSummaryPrivate) && !facts.isAsker) {
+  const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
+
+  if (isPrivate && !facts.isAsker) {
     return [];
   }
 

@@ -50,8 +50,47 @@ async function setupTest() {
     },
   });
 
+  // A read keeps no summary, so nothing but the operation marks its failure as private.
+  const peek = kit.operation({
+    description: 'Reads the ledger of a locked shelf.',
+    input: z.object({ shelf: z.string() }),
+    output: z.null(),
+    isPrivate: () => true,
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Peek at a ledger.', fields: [] }),
+    apply: () => {
+      invariant(false, 'the ledger names Okafor');
+    },
+  });
+
+  // The post office's receipt comes back only in the send's outcome.
+  const post = kit.operation({
+    description: 'Posts a book to a reader.',
+    input: z.object({ to: z.string() }),
+    output: z.null(),
+    impact: (input) => ({
+      changesData: false,
+      undoable: false,
+      destinations: [{ kind: 'email', id: input.to }],
+      widensAccess: false,
+    }),
+    describe: () => ({ sentence: 'Post a book.', fields: [] }),
+    apply: (tx, input) => tx.send({ to: input.to }),
+    send: {
+      intent: z.object({ to: z.string() }),
+      retry: { kind: 'never' },
+      attempt: () => Promise.resolve({ receipt: 'stamped at the Leith office' }),
+      record: () => Promise.resolve(),
+    },
+  });
+
   const shelf = kit.feature({
-    operations: { 'shelf.lend': lend, 'shelf.weigh': weigh },
+    operations: {
+      'shelf.lend': lend,
+      'shelf.weigh': weigh,
+      'shelf.peek': peek,
+      'shelf.post': post,
+    },
     projections: [
       kit.projection({
         name: 'books',
@@ -78,9 +117,11 @@ async function setupTest() {
   const view = host.capability(undefined, { inspection: true });
 
   const as = (actorID: string, cause: readonly SubjectRef[] = []) =>
-    host.host.capability({ id: actorID, label: actorID }, ['shelf.lend', 'kernel.activity'], {
-      cause,
-    });
+    host.host.capability(
+      { id: actorID, label: actorID },
+      ['shelf.lend', 'shelf.peek', 'kernel.activity'],
+      { cause },
+    );
 
   return {
     host,
@@ -170,6 +211,22 @@ test.each([
   expect(page.records).toStrictEqual(['Weigh a shelf.']);
 });
 
+test("it finds a word in a send's outcome", async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.capability().act(
+    'shelf.post',
+    { to: 'sam@example.test' },
+    {
+      waitForOutcomeMs: 5000,
+    },
+  );
+
+  const page = await ctx.readSentences({ query: 'leith' });
+
+  expect(page.records).toStrictEqual(['Post a book.']);
+});
+
 test("it finds a word in the summary's sentence", async () => {
   const ctx = await setupTest();
 
@@ -247,6 +304,19 @@ test("it matches a private action's words only for the actor who asked for it", 
     owner: [['shelf.lend'], ['shelf.lend']],
     helper: [[], []],
   });
+});
+
+test('it matches the failure of an operation that may keep its result private only for the actor who asked', async () => {
+  const ctx = await setupTest();
+
+  await ctx.as('owner').act('shelf.peek', { shelf: 'locked' });
+
+  const found = {
+    owner: await ctx.readOperationsAs('owner', 'okafor'),
+    helper: await ctx.readOperationsAs('helper', 'okafor'),
+  };
+
+  expect(found).toStrictEqual({ owner: ['shelf.peek'], helper: [] });
 });
 
 test('it keeps fromMs, toMs and about beside a query', async () => {

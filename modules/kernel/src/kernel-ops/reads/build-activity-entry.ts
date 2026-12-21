@@ -8,11 +8,11 @@ const DESCRIPTION = [
   'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
   'To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what drew on it, pass it as about.',
   'To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first.',
-  'A query reads at most 5,000 actions in one call. When it stops there before it fills the page, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: pass back the cursor to read on.',
   'Records come in the order their results last changed, and a record shows again when its result changes.',
   'By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq.',
   'To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq.',
   'Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order.',
+  'A query reads at most 5,000 actions in one call. When it stops there before the page is full, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: read on with the cursor, as for the next page.',
   'A record holds no input and no result value, and its summary is null when only whoever asked may read it.',
 ].join(' ');
 
