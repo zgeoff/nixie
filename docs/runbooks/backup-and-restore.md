@@ -1,9 +1,10 @@
 # Back up and restore a store
 
 Back up the store before you move nixie to another disk, and on a schedule you choose. Run each
-command with the same `NIXIE_DATA_PATH` and `NIXIE_FILES_DIR` as `nixie start`. Without
-`NIXIE_FILES_DIR`, a backup of a stopped nixie leaves the files out. When a command can't go on, it
-prints `refused <reason>:` and the cause, and most refusals then say what to do.
+command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_FILES_DIR` as
+`nixie start`. Without `NIXIE_FILES_DIR`, a backup of a stopped nixie leaves the files out. When a
+command can't go on, it prints `refused <reason>:` and the cause, and most refusals then say what to
+do.
 
 ## Back up
 
@@ -23,10 +24,11 @@ the copy ends. On a large store, the assistant pauses for that long. When nixie 
 command copies the store.
 
 The folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it. With
-`NIXIE_FILES_DIR` set, it also holds `files`, a copy of each file nixie keeps in that folder. When
-the folder `NIXIE_FILES_DIR` names doesn't exist yet, because nixie has kept no files, make it empty
-before you back up. Each backup writes `<data_path>.last-backup`, which records when it ran and into
-which folder.
+`NIXIE_FILES_DIR` set, it also holds `files`, a copy of each file nixie keeps in that folder. The
+copy never takes the root key file, even when it sits in that folder. When the folder
+`NIXIE_FILES_DIR` names doesn't exist yet, because nixie has kept no files, make it empty before you
+back up. Each backup writes `<data_path>.last-backup`, which records when it ran and into which
+folder.
 
 ## Restore
 
