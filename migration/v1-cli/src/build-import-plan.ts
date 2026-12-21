@@ -57,7 +57,11 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     clock: deps.clock,
     ids: deps.ids,
     roles: NIXIE_ROLES,
-    close: () => state.built?.nixie.closeSearch() ?? Promise.resolve([]),
+    close: async () => {
+      await state.built?.nixie.built.search.close();
+
+      return [];
+    },
     build: (actors) => {
       const nixie = buildNixie(actors, {
         zone: state.zone,

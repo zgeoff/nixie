@@ -1,23 +1,12 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { buildNixieSearch } from '../build-nixie-search.ts';
-import { buildNotebookOwner } from './build-notebook-owner.ts';
+import { buildNixieSearch } from '../../start/build-nixie-search.ts';
 import { buildSearchNotebook } from './build-search-notebook.ts';
 
-async function setupTest() {
-  const search = buildNixieSearch({
-    owners: [buildNotebookOwner('notes')],
-    encoder: null,
-    report: () => {},
-  });
+function setupTest() {
+  const notebook = buildSearchNotebook('notes');
 
-  onTestFinished(() => search.close());
-
-  const testHost = await startTestHost({
-    features: [buildSearchNotebook('notes', search.for('notes'))],
-  });
-
-  return testHost;
+  return startTestHost({ features: [notebook.feature], services: [buildNixieSearch(null)] });
 }
 
 test('it writes a note and returns its id', async () => {

@@ -272,8 +272,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
-    rememberUnpinned: async (text: string) => {
-      const remembered = await readYou().act('memory.remember', { text, subject: 'owner' });
+    rememberUnpinned: async (text: string, triggers: readonly string[]) => {
+      const remembered = await readYou().act('memory.remember', {
+        text,
+        subject: 'owner',
+        triggers: [...triggers],
+      });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
@@ -967,7 +971,7 @@ test('it brings a pinned memory into a conversation turn', async () => {
 test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {
   const ctx = await setupTest([{ text: 'Hello.' }]);
 
-  await ctx.rememberUnpinned('Takes the early train to Leeds');
+  await ctx.rememberUnpinned('Takes the early train to Leeds', ['early train to Leeds']);
   await ctx.post('Any news from Leeds?');
 
   await waitFor(() => {
@@ -1004,10 +1008,10 @@ test('it brings an unpinned memory that matches your message into the conversati
     'Swims at the lido in summer',
     'Keeps bees at the allotment',
   ]) {
-    await ctx.rememberUnpinned(text);
+    await ctx.rememberUnpinned(text, [text]);
   }
 
-  await ctx.rememberUnpinned('Takes the early train to Leeds');
+  await ctx.rememberUnpinned('Takes the early train to Leeds', ['early train to Leeds']);
   await ctx.post('Is the early train to Leeds running?');
 
   await waitFor(() => {

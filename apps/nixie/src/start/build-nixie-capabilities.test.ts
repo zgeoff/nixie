@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
-import { buildNixieSearch } from '../search/build-nixie-search.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { systemIDs } from './system-ids.ts';
@@ -28,11 +26,7 @@ function setupTest() {
         clock: systemClock,
         fileStorage: null,
         vaultSend: null,
-        search: buildNixieSearch({
-          owners: [MEMORY_SEARCH_OWNER],
-          encoder: null,
-          report: () => {},
-        }),
+        encoder: null,
         addedRows,
       }).assistant.taskToolNames,
     startHost: (withCodeRunner: boolean) => {

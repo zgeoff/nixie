@@ -2,18 +2,18 @@ import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
 import type { FileStorage } from '@heynixie/files';
 import type { OperationsOf } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
+import type { Encoder } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
-import { buildNixieSearch } from '../search/build-nixie-search.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
+import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
@@ -31,6 +31,10 @@ type VaultSend = Parameters<typeof secrets.create>[0]['send'];
 export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model' | 'prices'> {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
+
+  // What search encodes meaning with. null runs search on keywords alone, as install and import
+  // need.
+  readonly encoder: Encoder | null;
 
   // Rows for the operations of a feature a test adds to the plan.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
@@ -65,11 +69,12 @@ export type NixieOperations = OperationsOf<
 
 // With no model, no turn runs, and every feature's tables and operations are still there. Search
 // runs on keywords alone, since nothing runs a turn to search.
-const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
+const NO_MODEL: NixieFeatureOptions = {
   zone: () => 'UTC',
   ids: systemIDs,
   ownerName: null,
   model: null,
+  encoder: null,
   wakeAfterMs: null,
   codeRunner: null,
   clock: systemClock,
@@ -81,11 +86,8 @@ const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
 // for each host. Start and the migration snapshot both read these lists, so revisions.txt names
 // every migration a start applies.
 export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) {
-  const options = given ?? {
-    ...NO_MODEL,
-    search: buildNixieSearch({ owners: [MEMORY_SEARCH_OWNER], encoder: null, report: () => {} }),
-  };
-
+  const options = given ?? NO_MODEL;
+  const searching = buildNixieSearch(options.encoder);
   const parts = buildNixieFeatureParts(actors, options);
   const added = options.addedRows === undefined ? {} : { addedRows: options.addedRows };
 
@@ -126,8 +128,10 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     ] as const,
     files: parts.files,
     vault: parts.vault,
+    search: searching,
     services: [
       ...buildNixieServices(options.zone(), options.codeRunner),
+      searching,
       parts.files,
       parts.vault,
       assistant.agent,

@@ -175,14 +175,6 @@
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [
               {
-                "movedBy": "4a",
-                "files": [
-                  "apps/nixie/src/encoder/check-nixie-encoder.ts",
-                  "apps/nixie/src/search/build-nixie-search.ts",
-                  "apps/nixie/src/search/pick-nixie-encoder.ts"
-                ]
-              },
-              {
                 "movedBy": "8c",
                 "files": [
                   "apps/nixie/src/model-guest/start-model-from-settings.ts",

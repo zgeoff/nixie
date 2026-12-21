@@ -11,11 +11,10 @@ import type {
   UntypedCapability,
   WiredRead,
 } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
+import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelRole, RoleProfile } from '@heynixie/models';
 import { reminders } from '@heynixie/reminders';
-import type { Search } from '@heynixie/search';
 import { skills } from '@heynixie/skills';
 import type { CarriedJob } from '@heynixie/tasks';
 import { time } from '@heynixie/time';
@@ -65,9 +64,6 @@ export interface NixieAssistantOptions {
   // The clock the code feature stamps its records with.
   readonly clock: Clock;
 
-  // The host's one search, whose memory share indexes and finds memory items.
-  readonly search: Search;
-
   // Gets each step of every thread's running turn as the loop takes it, such as the conversation's
   // previews for the served live stream. Left out, nobody watches.
   readonly onUpdate?: WriteUpdate;
@@ -84,7 +80,7 @@ interface HeldAssistant {
 // service read the table, so they come after it.
 export function buildNixieAssistantFeatures(
   actors: Actors,
-  options: Pick<NixieAssistantOptions, 'zone' | 'search' | 'codeRunner' | 'clock'> & {
+  options: Pick<NixieAssistantOptions, 'zone' | 'codeRunner' | 'clock'> & {
     readonly files: FilesService;
   },
 ) {
@@ -146,7 +142,6 @@ export function buildNixieAssistantFeatures(
   const telling = time({ zone: options.zone });
 
   const remembering = memory({
-    search: options.search.for(MEMORY_SEARCH_OWNER.owner),
     isOwner: (actor) => actor.id === actors.owner.id,
   });
 

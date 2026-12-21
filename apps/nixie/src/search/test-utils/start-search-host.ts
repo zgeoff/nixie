@@ -2,20 +2,18 @@ import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { Clock, SubjectRef } from '@heynixie/kernel';
 import { startInstalledHost } from '@heynixie/kernel/test-utils';
-import type { Encoder, SearchFailure, SearchResult } from '@heynixie/search';
+import type { Encoder, SearchResult } from '@heynixie/search';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildNixieSearch } from '../build-nixie-search.ts';
-import { closeNixieSearch } from '../close-nixie-search.ts';
-import { buildNotebookOwner } from './build-notebook-owner.ts';
+import { buildNixieSearch } from '../../start/build-nixie-search.ts';
 import { buildSearchNotebook } from './build-search-notebook.ts';
 
 export interface SearchHostPlan {
   readonly dataPath: string;
   readonly encoder: Encoder | null;
 
-  // how long a stop waits for the host, then for search; the kernel's default when left out
+  // how long a stop waits for the host, search included; the kernel's default when left out
   readonly stopTimeoutMs?: number;
 }
 
@@ -28,7 +26,6 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // file as a distribution starts it, with its workers running.
 export async function startSearchHost(plan: SearchHostPlan) {
   const isNew = !existsSync(plan.dataPath);
-  const reported: SearchFailure[] = [];
 
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: (error) => {
@@ -38,14 +35,7 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const search = buildNixieSearch({
-    owners: [buildNotebookOwner('notes')],
-    encoder: plan.encoder,
-    report: (failure) => {
-      reported.push(failure);
-    },
-  });
-
+  const notebook = buildSearchNotebook('notes');
   const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
   const clock = buildQuickClock(stopTimeoutMs);
 
@@ -58,7 +48,8 @@ export async function startSearchHost(plan: SearchHostPlan) {
       bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
     roles: { owner: 'Owner' },
-    features: [buildSearchNotebook('notes', search.for('notes'))],
+    features: [notebook.feature],
+    services: [buildNixieSearch(plan.encoder)],
     stopTimeoutMs,
   });
 
@@ -72,15 +63,9 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   return {
     host: started.host,
-    reported,
 
-    // As the distribution stops: the host first, then search, each within the stop timeout.
-    stop: async () => {
-      const report = await started.host.stop();
-      const pending = await closeNixieSearch(search, { clock, timeoutMs: stopTimeoutMs });
-
-      return { ...report, abandoned: [...report.abandoned, ...pending] };
-    },
+    // The host's stop stops search too, within the stop timeout.
+    stop: () => started.host.stop(),
     write: async (text: string): Promise<SubjectRef> => {
       const result = await owner.act('notes.write', { text });
 
@@ -93,11 +78,9 @@ export async function startSearchHost(plan: SearchHostPlan) {
     forget: (note: SubjectRef) =>
       owner.act('notes.forget', { note: { type: 'notes.note', id: note.id } }),
     readNoteHits: async (text: string): Promise<SearchResult> => {
-      const scope = search.for('notes');
+      const query = await notebook.notes.encodeQuery(text);
 
-      const query = await scope.encodeQuery(text);
-
-      return scope.readHits({ text, query, limit: 5, minSimilarity: 0.5 });
+      return notebook.notes.readHits({ text, query, limit: 5, minSimilarity: 0.5 });
     },
   };
 }

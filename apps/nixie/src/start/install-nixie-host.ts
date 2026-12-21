@@ -112,7 +112,8 @@ export async function createNixieInstallation(
       imports: listImports(readActors),
     });
   } finally {
-    await held.nixie?.closeSearch();
+    // Staging built search's keyword indexes, which a refused or failed install never stopped.
+    await held.nixie?.built.search.close();
   }
 }
 

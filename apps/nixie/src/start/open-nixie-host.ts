@@ -141,9 +141,7 @@ async function resolveNixiePlan(
   if (issue !== null) {
     network.stop();
 
-    const closing = await nixie.closeSearch();
-
-    return { kind: 'refused', reason: 'consent', detail: [issue, ...closing].join('; ') };
+    return { kind: 'refused', reason: 'consent', detail: issue };
   }
 
   return { kind: 'planned', installation, nixie, stopNetwork: network.stop };
@@ -160,17 +158,18 @@ async function startNixie(
   }).catch(async (error: unknown) => {
     deps.stopNetwork();
 
-    await nixie.closeSearch();
+    await nixie.built.search.close();
 
     throw error;
   });
 
+  // A refused start never ran the services' own stops, so search's keyword indexes close here.
   if (started.kind === 'refused') {
     deps.stopNetwork();
 
-    const closing = await nixie.closeSearch();
+    await nixie.built.search.close();
 
-    return { ...started, detail: [started.detail, ...closing].join('; ') };
+    return started;
   }
 
   const host = started.host;
@@ -209,7 +208,7 @@ async function startNixie(
         const stopped = await host.stop().catch(async (error: unknown) => {
           deps.stopNetwork();
 
-          await nixie.closeSearch();
+          await nixie.built.search.close();
 
           throw error;
         });
@@ -217,9 +216,7 @@ async function startNixie(
         // Ends a renewal still in flight, which the host's stop doesn't wait for.
         deps.stopNetwork();
 
-        const closing = await nixie.closeSearch();
-
-        return { ...stopped, abandoned: [...stopped.abandoned, ...closing] };
+        return stopped;
       },
     },
   };

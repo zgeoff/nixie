@@ -2,17 +2,14 @@ import type { WriteUpdate } from '@heynixie/agent';
 import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
-import { buildNixieSearch } from '../search/build-nixie-search.ts';
-import { closeNixieSearch } from '../search/close-nixie-search.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
-import { NIXIE_STOP_TIMEOUT_MS, RESULTS_KEPT_MS } from './constants.ts';
+import { RESULTS_KEPT_MS } from './constants.ts';
 import type { Actors, BuildAddedFeatures } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -85,11 +82,6 @@ export interface Nixie extends HostPlan<NixieFeatures['features'], NixieFeatures
   readonly built: NixieFeatures;
   readonly services: NixieFeatures['services'];
   readonly capabilities: NixieFeatures['capabilities'];
-
-  // Closes the plan's search. Run it after the host stops, or after it fails to start.
-  // Waits at most the host's stop timeout, and returns what is still closing in the stop report's
-  // words.
-  readonly closeSearch: () => Promise<readonly string[]>;
 }
 
 const POLICY_TIMEOUT_MS = 5000;
@@ -98,48 +90,30 @@ const POLICY_TIMEOUT_MS = 5000;
 // under the policy the rules build. Install, start and the one-time import each start a host from
 // it. Nothing here knows about installing.
 export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
-  const search = buildNixieSearch({
-    owners: [MEMORY_SEARCH_OWNER],
+  const built = buildNixieFeatures(actors, {
+    zone: () => parts.zone,
+    ownerName: parts.ownerName ?? null,
+    model: parts.model ?? null,
     encoder: parts.encoder ?? null,
-    report: (failure) => {
-      console.warn('search', failure);
-    },
+    wakeAfterMs: parts.wakeAfterMs ?? null,
+    ids: parts.ids,
+    ...(parts.readCarriedJob === undefined ? {} : { readCarriedJob: parts.readCarriedJob }),
+    codeRunner: parts.code ?? null,
+    clock: parts.clock,
+    ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
+    ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
+    ...(parts.buildAddedFeatures === undefined
+      ? {}
+      : { buildAddedFeatures: parts.buildAddedFeatures }),
+    fileStorage: parts.fileStorage ?? null,
+    vaultSend: parts.network?.fetch ?? null,
   });
-
-  // A throw before the host exists leaves no one to close the search, so close it here.
-  let built: NixieFeatures;
-
-  try {
-    built = buildNixieFeatures(actors, {
-      search,
-      zone: () => parts.zone,
-      ownerName: parts.ownerName ?? null,
-      model: parts.model ?? null,
-      wakeAfterMs: parts.wakeAfterMs ?? null,
-      ids: parts.ids,
-      ...(parts.readCarriedJob === undefined ? {} : { readCarriedJob: parts.readCarriedJob }),
-      codeRunner: parts.code ?? null,
-      clock: parts.clock,
-      ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
-      ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
-      ...(parts.buildAddedFeatures === undefined
-        ? {}
-        : { buildAddedFeatures: parts.buildAddedFeatures }),
-      fileStorage: parts.fileStorage ?? null,
-      vaultSend: parts.network?.fetch ?? null,
-    });
-  } catch (error) {
-    void search.close();
-    throw error;
-  }
 
   const features = built.features;
   const services = built.services;
 
   return {
     built,
-    closeSearch: () =>
-      closeNixieSearch(search, { clock: parts.clock, timeoutMs: NIXIE_STOP_TIMEOUT_MS }),
     features,
     services,
     capabilities: built.capabilities,

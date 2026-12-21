@@ -48,7 +48,7 @@ async function setupTest() {
       build: (actors) => {
         const built = buildNixie(actors, { zone: 'UTC', clock: systemClock, ids: systemIDs });
 
-        onTestFinished(() => built.closeSearch());
+        onTestFinished(() => built.built.search.close());
 
         return built;
       },

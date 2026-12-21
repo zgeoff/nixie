@@ -1,17 +1,18 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { OwnerSearch } from '@heynixie/search';
+import { search } from '@heynixie/search';
 import { z } from 'zod';
+import { buildNotebookDeclarations } from './build-notebook-declarations.ts';
 
 export type NotebookName = 'notes' | 'pins';
 
-// A feature that opts in to search with notes it writes, edits and forgets: it feeds its search and
-// runs its encode worker. A failing write appends its note, then throws, so its transaction rolls
-// back.
-export function buildSearchNotebook(name: NotebookName, search: OwnerSearch) {
+// A feature whose notes are searchable, with notes it writes, edits and forgets. A failing write
+// appends its note, then throws, so its transaction rolls back.
+export function buildSearchNotebook(name: NotebookName) {
   const kit = defineFeature()({
     name,
     subjects: { note: { shortIDPrefix: name === 'notes' ? 'nte' : 'pge' } },
     migrations: [],
+    uses: { notes: search.use({ declarations: buildNotebookDeclarations(name) }) },
   });
 
   const noteRef = z.object({ type: z.literal(`${name}.note`), id: z.string() });
@@ -66,9 +67,7 @@ export function buildSearchNotebook(name: NotebookName, search: OwnerSearch) {
         forget: () => Promise.resolve(),
       }),
     ],
-    inMemory: [search.feed],
-    workers: [search.encodeWorker],
   });
 
-  return feature;
+  return { feature, notes: kit.uses.notes };
 }

@@ -66,13 +66,53 @@ test('it stops within the stop budget while an encode is stalled, reports search
 
   expect({ report, encodedAtRelease, found, encoded: scripted.encodedDocuments }).toStrictEqual({
     report: {
-      abandoned: [
+      abandoned: [],
+      errors: [
         'search: the encoder is still finishing a text, and releases its model once that text ends',
       ],
-      errors: [],
     },
     encodedAtRelease: ['The boiler service is booked for the 14th'],
     found: { hits: [{ subject: note, similarity: expect.any(Number) }], mode: 'hybrid' },
     encoded: ['The boiler service is booked for the 14th'],
+  });
+});
+
+test('it reports nothing pending and releases the model when no encode is in flight', async () => {
+  const ctx = setupTest();
+  const scripted = buildScriptedEncoder();
+
+  const started = await ctx.start(scripted.encoder);
+
+  await waitFor(async () => {
+    const found = await started.readNoteHits('boiler');
+
+    expect(found).toMatchObject({ mode: 'hybrid' });
+  });
+
+  const report = await started.stop();
+
+  expect({ report, sessions: scripted.sessionEvents }).toStrictEqual({
+    report: { abandoned: [], errors: [] },
+    sessions: ['open', 'close'],
+  });
+});
+
+test('it reports an encoder that fails to close within the budget by the error name', async () => {
+  const ctx = setupTest();
+  const scripted = buildScriptedEncoder({ close: 'throw' });
+
+  const started = await ctx.start(scripted.encoder);
+
+  await waitFor(async () => {
+    const found = await started.readNoteHits('boiler');
+
+    expect(found).toMatchObject({ mode: 'hybrid' });
+  });
+
+  const report = await started.stop();
+
+  expect(report).toStrictEqual({
+    abandoned: [],
+    errors: ['search: the encoder failed to close: RangeError'],
   });
 });
