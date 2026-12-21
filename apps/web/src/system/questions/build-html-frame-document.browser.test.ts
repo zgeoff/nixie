@@ -59,29 +59,48 @@ test.each([
   );
 });
 
-// Each row names what Chrome logs when the card frame blocks the HTML's request. A blocked request
-// never reaches the network, so once Chrome logs the block, the server's list is final.
+// A blocked request never reaches the network, so once Chrome reports the block, the server's list
+// is final. Each row names the content policy directive that blocks its request, and the URL Chrome
+// reports for it.
 test.each([
-  ['an image', '<img src="ORIGIN/hit">', "Loading the image 'ORIGIN/hit' violates"],
+  ['an image', '<img src="ORIGIN/hit">', 'img-src', '/hit'],
+  ['a stylesheet', '<link rel="stylesheet" href="ORIGIN/hit">', 'style-src-elem', '/hit'],
+  ['a prefetch', '<link rel="prefetch" href="ORIGIN/hit">', 'default-src', '/hit'],
+  ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>', 'frame-src', ''],
+])(
+  'it loads nothing and stays on the page for %s in a card frame',
+  async (_name, html, directive, path) => {
+    const ctx = await setupTest();
+
+    ctx.setHTML(html);
+
+    const log = await createFrameLog(ctx.view);
+
+    await ctx.view.navigate(`${ctx.origin}/card`);
+
+    await waitFor(
+      () => {
+        expect(log.policyBlocks).toContainEqual({ directive, url: `${ctx.origin}${path}` });
+      },
+      { label: 'Chrome reports that the card frame blocked the request' },
+    );
+
+    const href: unknown = await ctx.view.evaluate('location.href');
+
+    expect({ requests: ctx.requests, href }).toStrictEqual({
+      requests: [],
+      href: `${ctx.origin}/card`,
+    });
+  },
+);
+
+// The sandbox stops these before they request anything. Each row names what Chrome
+// logs when it does.
+test.each([
   [
     'a script',
     `<script>fetch('ORIGIN/hit')</script>`,
     "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed",
-  ],
-  [
-    'a stylesheet',
-    '<link rel="stylesheet" href="ORIGIN/hit">',
-    "Loading the stylesheet 'ORIGIN/hit' violates",
-  ],
-  [
-    'a prefetch',
-    '<link rel="prefetch" href="ORIGIN/hit">',
-    "Fetching content from 'ORIGIN/hit' violates",
-  ],
-  [
-    'a meta refresh',
-    '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">',
-    "Refused to execute the redirect specified via '<meta http-equiv='refresh'",
   ],
   [
     'a form a script sends',
@@ -89,9 +108,9 @@ test.each([
     "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed",
   ],
   [
-    'a nested frame',
-    '<iframe src="ORIGIN/hit"></iframe>',
-    `Framing 'ORIGIN/' violates the following Content Security Policy directive: "frame-src about:"`,
+    'a meta refresh',
+    '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">',
+    "Refused to execute the redirect specified via '<meta http-equiv='refresh'",
   ],
 ])(
   'it loads nothing and stays on the page for %s in a card frame',
@@ -106,9 +125,7 @@ test.each([
 
     await waitFor(
       () => {
-        expect(log.texts).toContainEqual(
-          expect.stringContaining(blocked.replaceAll('ORIGIN', ctx.origin)),
-        );
+        expect(log.texts).toContainEqual(expect.stringContaining(blocked));
       },
       { label: 'Chrome logs that the card frame blocked the request' },
     );
@@ -123,46 +140,61 @@ test.each([
 );
 
 // A link covers the whole frame, so the click at (200, 150) lands on it.
-test.each([
-  [
-    'a link',
+test('it loads nothing and stays on the page for a link in a card frame', async () => {
+  const ctx = await setupTest();
+
+  ctx.setHTML(
     '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
-    `Framing 'ORIGIN/' violates the following Content Security Policy directive: "frame-src about:"`,
-  ],
-  [
-    'a link to the top page',
+  );
+
+  const log = await createFrameLog(ctx.view);
+
+  await ctx.view.navigate(`${ctx.origin}/card`);
+  await log.writeClick(200, 150);
+
+  await waitFor(
+    () => {
+      expect(log.policyBlocks).toContainEqual({ directive: 'frame-src', url: ctx.origin });
+    },
+    { label: 'Chrome reports that the card frame blocked the navigation' },
+  );
+
+  const href: unknown = await ctx.view.evaluate('location.href');
+
+  expect({ requests: ctx.requests, href }).toStrictEqual({
+    requests: [],
+    href: `${ctx.origin}/card`,
+  });
+});
+
+test('it loads nothing and stays on the page for a link to the top page in a card frame', async () => {
+  const ctx = await setupTest();
+
+  ctx.setHTML(
     '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
-    "Unsafe attempt to initiate navigation for frame with origin 'ORIGIN' from frame with URL 'about:srcdoc'",
-  ],
-])(
-  'it loads nothing and stays on the page for %s in a card frame',
-  async (_name, html, blocked) => {
-    const ctx = await setupTest();
+  );
 
-    ctx.setHTML(html);
+  const log = await createFrameLog(ctx.view);
 
-    const log = await createFrameLog(ctx.view);
+  await ctx.view.navigate(`${ctx.origin}/card`);
+  await log.writeClick(200, 150);
 
-    await ctx.view.navigate(`${ctx.origin}/card`);
-    await log.writeClick(200, 150);
+  await waitFor(
+    () => {
+      expect(log.texts).toContainEqual(
+        expect.stringContaining('Unsafe attempt to initiate navigation for frame with origin'),
+      );
+    },
+    { label: 'Chrome logs that the card frame blocked the navigation' },
+  );
 
-    await waitFor(
-      () => {
-        expect(log.texts).toContainEqual(
-          expect.stringContaining(blocked.replaceAll('ORIGIN', ctx.origin)),
-        );
-      },
-      { label: 'Chrome logs that the card frame blocked the navigation' },
-    );
+  const href: unknown = await ctx.view.evaluate('location.href');
 
-    const href: unknown = await ctx.view.evaluate('location.href');
-
-    expect({ requests: ctx.requests, href }).toStrictEqual({
-      requests: [],
-      href: `${ctx.origin}/card`,
-    });
-  },
-);
+  expect({ requests: ctx.requests, href }).toStrictEqual({
+    requests: [],
+    href: `${ctx.origin}/card`,
+  });
+});
 
 async function setupTest() {
   const state: { requests: string[]; pages: Record<string, string> } = {

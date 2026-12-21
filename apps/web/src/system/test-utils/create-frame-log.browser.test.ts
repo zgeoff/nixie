@@ -21,6 +21,28 @@ test('it collects what Chrome logs for a sandboxed frame that blocks a script', 
   );
 });
 
+test('it collects a request that a content policy blocks in a sandboxed frame', async () => {
+  const ctx = await setupTest();
+
+  ctx.setPage(
+    `<iframe sandbox="" srcdoc="<meta http-equiv='Content-Security-Policy' content='img-src data:'><img src='ORIGIN/picture'>"></iframe>`,
+  );
+
+  const log = await createFrameLog(ctx.view);
+
+  await ctx.view.navigate(`${ctx.origin}/`);
+
+  await waitFor(
+    () => {
+      expect(log.policyBlocks).toContainEqual({
+        directive: 'img-src',
+        url: `${ctx.origin}/picture`,
+      });
+    },
+    { label: 'the log holds the blocked image' },
+  );
+});
+
 test('it clicks a link inside a sandboxed frame', async () => {
   const ctx = await setupTest();
 
@@ -44,16 +66,21 @@ test('it clicks a link inside a sandboxed frame', async () => {
 });
 
 async function setupTest() {
-  const state = { page: '' };
+  // The page names the test server as ORIGIN.
+  const state = { page: '', origin: '' };
 
   const answerRequest = (): Response =>
-    new Response(state.page, { headers: { 'content-type': 'text/html' } });
+    new Response(state.page.replaceAll('ORIGIN', state.origin), {
+      headers: { 'content-type': 'text/html' },
+    });
 
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
 
   onTestFinished(async () => {
     await server.stop(true);
   });
+
+  state.origin = server.url.origin;
 
   const view = new Bun.WebView({ backend: 'chrome' });
 
