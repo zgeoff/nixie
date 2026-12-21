@@ -35,7 +35,8 @@ A restore replaces the store, and what nixie wrote since the backup is lost.
    nixie restore --from <backup_folder>
    ```
 
-   Expect: a `warning:` line, then `refused unconfirmed`. Nothing changes.
+   Expect: a `warning:` line that says what the restore loses or brings back, then
+   `refused unconfirmed:` and the command with `--yes`. Nothing changes.
 
 3. Run it again with `--yes`:
 
@@ -45,7 +46,9 @@ A restore replaces the store, and what nixie wrote since the backup is lost.
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-4. Start nixie. It starts held, and runs its work again once you resume it.
+4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
+   runs. To run them again, press **Resume nixie** in the banner the web client shows on every page.
+   [Decision 0079](../decisions/0079-a-restored-store-starts-held.md) says why.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot

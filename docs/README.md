@@ -11,8 +11,8 @@
 
 ## Runbooks
 
-- [Back up and restore a store](runbooks/backup-and-restore.md): copy the store with its keys, and
-  put a copy back with the newest keys.
+- [Back up and restore a store](runbooks/backup-and-restore.md): copy the store, and put a backup
+  back in its place.
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md): set up an impd and run the suites
   that create real imps.
 
