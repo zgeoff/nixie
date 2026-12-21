@@ -2600,3 +2600,116 @@ test.each([
     expect(rows.map((row) => row.type)).toStrictEqual(['threads.wakeLimitReached', 'threads.text']);
   },
 );
+
+test('it tells the home thread once when home takes a message and a later notice at the same count', async () => {
+  const ctx = await setupTest();
+
+  // b's second turn answers the count of 3, so its message to home carries 4.
+  const turnsOfB = { count: 0 };
+
+  ctx.script.turnEnded = async (tx, end) => {
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+
+    if (end.threadID === 'b') {
+      turnsOfB.count += 1;
+    }
+
+    if (turnsOfB.count === 2 && end.threadID === 'b') {
+      await ctx.parts().desk.messages.deliver(tx.wired, 'home', 'text', {
+        key: 'and me?',
+        value: { text: 'and me?' },
+        copies: [],
+        wake: true,
+        from: { thread: 'b' },
+      });
+    }
+  };
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    await ctx.inDesk((tx) =>
+      ctx.parts().desk.messages.deliver(tx.wired, 'a', 'text', {
+        key: 'enough',
+        value: { text: 'enough' },
+        copies: [],
+        wake: true,
+        from: { thread: step.thread.id },
+      }),
+    );
+  };
+
+  await ctx.openBench('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+  await ctx.runBench();
+
+  const rows = await ctx.readMessageRows('home');
+
+  expect(rows.map((row) => row.type)).toStrictEqual(['threads.text', 'threads.wakeLimitReached']);
+});
+
+test('it tells the home thread once when a step past the wake limit writes to one thread between two takes', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.turnEnded = async (tx, end) => {
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+  };
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    for (const [index, message] of unread.entries()) {
+      await step.commit((tx) => tx.take([message]));
+
+      await ctx.inDesk((tx) =>
+        ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
+          key: `answer ${String(index)}`,
+          value: { text: 'answer' },
+          copies: [],
+          wake: true,
+          from: { thread: step.thread.id },
+        }),
+      );
+    }
+  };
+
+  await ctx.openBench('home');
+  await ctx.openBench('job');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.openDesk('reply');
+  await ctx.holdThread('home');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+  await ctx.tell('job', 'first', { from: { thread: 'b' } });
+  await ctx.tell('job', 'second', { from: { thread: 'b' } });
+  await ctx.runBench();
+
+  const rows = await ctx.readMessageRows('home');
+
+  expect(rows.map((row) => row.type)).toStrictEqual([
+    'threads.wakeLimitReached',
+    'threads.wakeLimitReached',
+  ]);
+});

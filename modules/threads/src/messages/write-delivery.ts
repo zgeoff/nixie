@@ -131,7 +131,7 @@ export async function writeDelivery(
     delivery.from.thread === facts.wakeLimit.tells;
 
   if (delivery.wake !== false && isPastLimit && !isForUser && !isTold) {
-    await writeWakeLimitReached(tx, facts, request);
+    await writeWakeLimitReached(tx, facts, request, count.from);
   }
 
   return { kind: 'accepted', messageID: message.id, wakes };
@@ -164,13 +164,16 @@ interface Count {
 
   // The type of the message that woke the sending thread's step, or null when none did.
   readonly wokenBy: string | null;
+
+  // The message the sending thread's count came from, which names its stretch of wakes.
+  readonly from: string | null;
 }
 
 // One more than the count the sending thread's step fixed as it began, whatever the step has taken
 // since. Anyone else, such as the user, a timer or a feature, starts a new count.
 async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): Promise<Count> {
   if (request.wakesInRow !== undefined) {
-    return { wakesInRow: request.wakesInRow, wokenBy: null };
+    return { wakesInRow: request.wakesInRow, wokenBy: null, from: null };
   }
 
   const from = request.delivery.from;
@@ -179,10 +182,14 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
     from !== undefined && 'thread' in from ? await readThreadRow(tx, from.thread) : null;
 
   if (sender === null) {
-    return { wakesInRow: 0, wokenBy: null };
+    return { wakesInRow: 0, wokenBy: null, from: null };
   }
 
-  return { wakesInRow: sender.wakes_in_row + 1, wokenBy: sender.woken_by };
+  return {
+    wakesInRow: sender.wakes_in_row + 1,
+    wokenBy: sender.woken_by,
+    from: sender.wakes_in_row_from,
+  };
 }
 
 interface StoredFrom {
@@ -207,21 +214,16 @@ function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
 }
 
-// Told once for each step of the sender that passes the limit. The notice carries the count on, so
-// the thread it wakes can't start the same stretch again.
+// Told once for each stretch of wakes that passes the limit from one sender to one thread, keyed by
+// the message the sender's count came from, so the order of its takes can't tell twice. The notice
+// carries the count on, so the thread it wakes can't start the same stretch again.
 async function writeWakeLimitReached(
   tx: WriteTx<ThreadsScope>,
   facts: DeliveryFacts,
   request: DeliveryRequest,
+  stretch: string | null,
 ): Promise<void> {
   const from = toStoredFrom(request, facts.userID).id;
-
-  const acted = await tx.db
-    .selectFrom('threads_messages')
-    .select((eb) => eb.fn.max('seq').as('seq'))
-    .where('thread_id', '=', from)
-    .where('state', '=', 'taken')
-    .executeTakeFirst();
 
   await writeDelivery(tx, facts, {
     threadID: facts.wakeLimit.tells,
@@ -229,7 +231,7 @@ async function writeWakeLimitReached(
     type: WAKE_LIMIT_REACHED_TYPE,
     wakesInRow: facts.wakeLimit.times,
     delivery: {
-      key: `wake-limit:${from}:${request.threadID}:${String(acted?.seq ?? 0)}`,
+      key: `wake-limit:${from}:${request.threadID}:${stretch ?? 'none'}`,
       value: { from, to: request.threadID, times: facts.wakeLimit.times },
       copies: [],
       wake: true,
