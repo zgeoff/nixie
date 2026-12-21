@@ -8,16 +8,23 @@ function setupTest() {
   const given: WaysOut = {
     fetch: (_url, init) =>
       new Promise<never>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason);
+        const signal = init?.signal ?? new AbortController().signal;
+
+        signal.addEventListener('abort', () => {
+          const reason = signal.reason instanceof Error ? signal.reason : new Error('ended');
+
+          reject(reason);
         });
 
-        init?.signal?.throwIfAborted();
+        signal.throwIfAborted();
       }),
     connect: (_url, request) =>
       new Promise<never>((_resolve, reject) => {
         request.signal.addEventListener('abort', () => {
-          reject(request.signal.reason);
+          const reason =
+            request.signal.reason instanceof Error ? request.signal.reason : new Error('ended');
+
+          reject(reason);
         });
 
         request.signal.throwIfAborted();
@@ -27,16 +34,16 @@ function setupTest() {
   return buildStoppableWaysOut(given);
 }
 
-test('it ends a request still waiting for its answer when it stops', async () => {
+test('it ends a request still waiting for its answer when it stops', () => {
   const ctx = setupTest();
   const sent = ctx.waysOut.fetch('https://shed.test/shed');
 
   ctx.stop();
 
-  await expect(sent).rejects.toThrow('nixie stopped, so the request ended');
+  expect(sent).rejects.toThrow('nixie stopped, so the request ended');
 });
 
-test('it ends a socket still opening when it stops', async () => {
+test('it ends a socket still opening when it stops', () => {
   const ctx = setupTest();
 
   const opening = ctx.waysOut.connect('wss://shed.test/talk', {
@@ -46,20 +53,20 @@ test('it ends a socket still opening when it stops', async () => {
 
   ctx.stop();
 
-  await expect(opening).rejects.toThrow('nixie stopped, so the request ended');
+  expect(opening).rejects.toThrow('nixie stopped, so the request ended');
 });
 
-test('it refuses a request sent after it stopped', async () => {
+test('it refuses a request sent after it stopped', () => {
   const ctx = setupTest();
 
   ctx.stop();
 
-  await expect(ctx.waysOut.fetch('https://shed.test/shed')).rejects.toThrow(
+  expect(ctx.waysOut.fetch('https://shed.test/shed')).rejects.toThrow(
     'nixie stopped, so the request ended',
   );
 });
 
-test("it keeps the request's own signal, so the caller can still end it", async () => {
+test("it keeps the request's own signal, so the caller can still end it", () => {
   const ctx = setupTest();
 
   const caller = new AbortController();
@@ -68,5 +75,5 @@ test("it keeps the request's own signal, so the caller can still end it", async 
 
   caller.abort(new Error('the caller gave up'));
 
-  await expect(sent).rejects.toThrow('the caller gave up');
+  expect(sent).rejects.toThrow('the caller gave up');
 });
