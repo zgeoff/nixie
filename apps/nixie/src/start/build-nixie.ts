@@ -3,6 +3,7 @@ import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -53,6 +54,10 @@ export interface NixieHostDeps {
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
+
+  // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
+  // vault sends nothing, as install and a plan built only to be listed need.
+  readonly network?: WaysOut;
 }
 
 export interface NixiePlanOptions {
@@ -110,6 +115,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
       ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
       fileStorage: parts.fileStorage ?? null,
+      vaultSend: parts.network?.fetch ?? null,
     });
   } catch (error) {
     void search.close();
@@ -145,9 +151,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
-
-    // This distribution keeps no secret, so a result reads as it came.
-    scrubText: (text) => text,
+    scrubText: built.vault.scrubText,
     outbox: { get: () => built.assistant.outbox },
   };
 }

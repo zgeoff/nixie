@@ -27,6 +27,7 @@ function setupTest() {
         codeRunner: null,
         clock: systemClock,
         fileStorage: null,
+        vaultSend: null,
         search: buildNixieSearch({
           owners: [MEMORY_SEARCH_OWNER],
           encoder: null,

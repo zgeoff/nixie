@@ -2,6 +2,7 @@ import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
+import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
@@ -87,6 +88,7 @@ export async function openNixieHost(
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
+    network: deps.network ?? openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: [] }),
   });
 
   const issue = findConsentIssue(

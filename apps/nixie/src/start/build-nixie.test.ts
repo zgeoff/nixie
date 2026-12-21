@@ -30,6 +30,13 @@ test("it reads a card's file line through the files service, so the card names t
   expect(built.readFileFacts).toBe(built.built.files.readFileFacts);
 });
 
+test('it scrubs every result through the vault, so a known secret never stays in what nixie keeps', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.scrubText).toBe(built.built.vault.scrubText);
+});
+
 test('it keeps what each action returned for a year', () => {
   const ctx = setupTest();
   const built = ctx.build();
@@ -37,11 +44,16 @@ test('it keeps what each action returned for a year', () => {
   expect(built.resultsKeptMs).toBe(31_536_000_000);
 });
 
-test('it turns on the timers, the files and the agent service, so reminders, jobs, files and turns run with no loop code in the app', () => {
+test('it turns on the timers, the files, the secrets and the agent service, so reminders, jobs, files, secrets and turns run with no loop code in the app', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
-  expect(built.services.map((service) => service.key)).toStrictEqual(['timers', 'files', 'agent']);
+  expect(built.services.map((service) => service.key)).toStrictEqual([
+    'timers',
+    'files',
+    'secrets',
+    'agent',
+  ]);
 });
 
 test('it gives the conversation the activity, and never the value of a past result, and a task neither', () => {
