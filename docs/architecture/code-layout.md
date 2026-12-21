@@ -153,8 +153,10 @@ config for a whole file, or in a disable comment above a single line.
 
 - a package map in this doc that differs from what `bun run package-map` writes;
 - an API contract that differs from
-  [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json). Run
-  `bun run contract:snapshot`, and review the diff for a break.
+  [`libs/contract/contract-snapshot.json`](../../libs/contract/contract-snapshot.json), or a host
+  socket contract that differs from
+  [`apps/nixie/src/host/host-contract-snapshot.json`](../../apps/nixie/src/host/host-contract-snapshot.json).
+  Run `bun run contract:snapshot`, and review the diff for a break.
 
 [`turbo.heavy.test.ts`](../../turbo.heavy.test.ts) proves that each boundary and lint rule above
 refuses a real violation, in a scratch copy of the workspace.

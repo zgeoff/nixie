@@ -1,0 +1,105 @@
+{
+  "backup": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": ["folder"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "written"
+              },
+              "copyID": {
+                "type": "string"
+              },
+              "copyMs": {
+                "type": "number"
+              }
+            },
+            "required": ["kind", "copyID", "copyMs"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["folder-exists", "no-parent", "folder-reserved"]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "reason", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {}
+  },
+  "issueCode": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAtMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["code", "expiresAtMs"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {}
+  },
+  "ping": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    ],
+    "errors": {}
+  }
+}
