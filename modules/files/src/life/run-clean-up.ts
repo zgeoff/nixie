@@ -32,10 +32,6 @@ export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
   const waitingAtMs: number[] = [];
 
   for (const row of rows) {
-    if (row.state === 'staged' && deps.writing.has(row.file_id)) {
-      continue;
-    }
-
     const waitsUntilMs = row.staged_at_ms + STAGED_MS;
     const isWaiting = deps.heldFiles.has(row.file_id) && deps.nowMs < waitsUntilMs;
 
@@ -44,7 +40,8 @@ export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
       continue;
     }
 
-    // The drop commits before the bytes go, so a transaction that saves the file can't come between.
+    // The drop commits before the bytes go, so a transaction that saves the file can't come between,
+    // and a put that starts later finds no file to put to.
     if (row.state === 'staged' && !(await writeDropped(deps, row.file_id))) {
       continue;
     }
@@ -112,7 +109,8 @@ async function writeDropped(deps: CleanUpDeps, fileID: string): Promise<boolean>
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
-    if (row?.state !== 'staged') {
+    // A put joins the set as its own write transaction commits, so this one sees every put begun.
+    if (row?.state !== 'staged' || deps.writing.has(fileID)) {
       return false;
     }
 

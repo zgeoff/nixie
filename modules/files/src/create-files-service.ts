@@ -90,15 +90,21 @@ export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
 
-  // The staged files whose bytes are being put. The clean-up leaves them alone until the put ends,
-  // so it never removes bytes that a late put then writes back with no note left.
+  // The staged files whose bytes are being put. Each joins as a write transaction commits, and the
+  // clean-up drops a file only in a write transaction that finds it absent, so a put never outlives
+  // the note of its file.
   const writing = new Set<string>();
 
+  // Leaves the set in the same step that marks the bytes stored, so the clean-up never sees between.
   const writeSealed = async (fileID: string, key: Uint8Array, bytes: Uint8Array) => {
-    writing.add(fileID);
-
     try {
       await storage.write(fileID, sealBytes(key, bytes, ['file', fileID]));
+
+      const held = heldFiles.get(fileID);
+
+      if (held !== undefined && !held.isStored) {
+        heldFiles.set(fileID, { ...held, isStored: true });
+      }
     } finally {
       writing.delete(fileID);
     }
@@ -136,9 +142,29 @@ export function createFilesService(options: FilesOptions): FilesService {
 
     tx.afterCommit(() => {
       heldFiles.set(fileID, held);
+      writing.add(fileID);
     });
 
     return fileID;
+  });
+
+  // An upload's bytes go only to a file still staged, whose bytes nobody else is putting.
+  const writeUploadStart = kit.port(async (tx, fileID: string) => {
+    const row = await tx.db
+      .selectFrom('files_files')
+      .select('state')
+      .where('file_id', '=', fileID)
+      .executeTakeFirst();
+
+    if (row?.state !== 'staged' || writing.has(fileID)) {
+      return false;
+    }
+
+    tx.afterCommit(() => {
+      writing.add(fileID);
+    });
+
+    return true;
   });
 
   const readSaved = kit.readPort(readSavedFile);
@@ -284,9 +310,13 @@ export function createFilesService(options: FilesOptions): FilesService {
         return 'refused';
       }
 
-      await writeSealed(fileID, held.key, bytes);
+      const isStarted = await readContext().write((tx) => writeUploadStart(tx.wired, fileID));
 
-      heldFiles.set(fileID, { ...held, isStored: true });
+      if (!isStarted) {
+        return 'refused';
+      }
+
+      await writeSealed(fileID, held.key, bytes);
 
       return 'stored';
     },

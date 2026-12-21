@@ -152,6 +152,33 @@ async function setupTest() {
       return current.parts.service;
     },
     cleanUp: () => running.host.runWorker('files.clean-up'),
+
+    // Takes the store's one turn and keeps it until released, so the work queued behind waits.
+    holdStore: () => {
+      const entered = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      const held = running.host.store.withReadTransaction(async () => {
+        entered.resolve();
+
+        await gate.promise;
+      });
+
+      return {
+        entered: entered.promise,
+        release: () => {
+          gate.resolve();
+
+          return held;
+        },
+      };
+    },
+
+    // Runs every task already queued, so work that waits on nothing outside parks where it next waits.
+    settle: () =>
+      new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      }),
     restart: async () => {
       current.parts = createParts();
       moments.at = () => Promise.resolve();
@@ -580,6 +607,63 @@ test('it fails the action, and saves nothing, when the clean-up took a file stag
     kind: 'failed',
     held: 0,
   });
+});
+
+test('it refuses the bytes of an upload that the clean-up drops after deciding to, and keeps none', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
+    name: 'bean.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+  const put = Promise.withResolvers<void>();
+
+  ctx.outside.at = (moment) => (moment === 'put' ? put.promise : Promise.resolve());
+
+  ctx.host.clock.advance(2 * 60 * 60 * 1000);
+
+  // The clean-up reads twice, then drops: one hold before each step parks it at its drop.
+  const first = ctx.holdStore();
+
+  await first.entered;
+
+  const cleaning = ctx.cleanUp();
+
+  await ctx.settle();
+
+  void first.release();
+  const second = ctx.holdStore();
+
+  await second.entered;
+
+  await ctx.settle();
+
+  void second.release();
+  const third = ctx.holdStore();
+
+  await third.entered;
+
+  await ctx.settle();
+
+  const writing = ctx.service.web.writeUpload(file, PNG);
+
+  await ctx.settle();
+  await third.release();
+
+  await cleaning;
+
+  put.resolve();
+
+  const result = await writing;
+
+  await ctx.cleanUp();
+
+  expect({ result, bytes: ctx.outside.held.size }).toStrictEqual({ result: 'refused', bytes: 0 });
 });
 
 test('it removes the bytes of an upload whose time ran out while they were put, once they are put', async () => {
