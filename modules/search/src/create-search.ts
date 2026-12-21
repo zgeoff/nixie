@@ -65,11 +65,17 @@ export function createSearch(options: SearchOptions): Search {
 
       return keywords;
     } catch (error) {
-      for (const keywords of opened) {
-        keywords.close();
+      const closeErrors = closeKeywordIndexes(opened);
+
+      if (closeErrors.length === 0) {
+        throw error;
       }
 
-      throw error;
+      throw new AggregateError(
+        closeErrors,
+        `a keyword index failed to open (${toErrorMessage(error)}), and ${String(closeErrors.length)} of the ${String(opened.length)} opened before it failed to close`,
+        { cause: error },
+      );
     }
   };
 
@@ -119,14 +125,42 @@ export function createSearch(options: SearchOptions): Search {
 
       await Promise.allSettled(rounds);
 
-      for (const owner of owners.values()) {
-        owner.keywords.close();
-      }
+      const closeErrors = closeKeywordIndexes([...owners.values()].map((owner) => owner.keywords));
 
       // The encoder releases its model only after a run in flight ends, so this waits for it.
       await handle?.close();
+
+      if (closeErrors.length === 1) {
+        throw closeErrors[0];
+      }
+
+      if (closeErrors.length > 1) {
+        throw new AggregateError(
+          closeErrors,
+          `${String(closeErrors.length)} keyword indexes failed to close`,
+        );
+      }
     },
   };
+}
+
+// Closes each index, every one even when an earlier close throws, and returns the errors thrown.
+function closeKeywordIndexes(indexes: readonly KeywordIndex[]): unknown[] {
+  const errors: unknown[] = [];
+
+  for (const keywords of indexes) {
+    try {
+      keywords.close();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
+  return errors;
+}
+
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface OwnerParts {

@@ -1247,13 +1247,15 @@ test('it leaves a subject with an empty list of texts to encode out of the encod
   });
 });
 
-test('it closes the keyword indexes it opened when a later one fails to open', () => {
-  const opened = { opens: 0, closes: 0 };
+test('it closes every keyword index it opened when a later one fails to open', () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
 
   const openKeywordIndex = () => {
     opened.opens += 1;
 
-    if (opened.opens === 2) {
+    const place = opened.opens;
+
+    if (place === 3) {
       throw new Error('the keyword index would not open');
     }
 
@@ -1262,8 +1264,7 @@ test('it closes the keyword indexes it opened when a later one fails to open', (
     return {
       ...index,
       close: () => {
-        opened.closes += 1;
-
+        opened.closes.push(place);
         index.close();
       },
     };
@@ -1274,6 +1275,7 @@ test('it closes the keyword indexes it opened when a later one fails to open', (
       owners: [
         { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
         { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+        { owner: 'pond', declarations: [{ kind: 'pond.noted', keywords: () => 'frogs' }] },
       ],
       openKeywordIndex,
       encoder: null,
@@ -1281,5 +1283,97 @@ test('it closes the keyword indexes it opened when a later one fails to open', (
     }),
   ).toThrow('the keyword index would not open');
 
-  expect(opened).toStrictEqual({ opens: 2, closes: 1 });
+  expect(opened).toStrictEqual({ opens: 3, closes: [1, 2] });
+});
+
+test('it still closes the other keyword indexes when a close after a failed open throws, and keeps the open error as the cause', () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    const place = opened.opens;
+
+    if (place === 3) {
+      throw new Error('the keyword index would not open');
+    }
+
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes.push(place);
+        index.close();
+
+        if (place === 1) {
+          throw new Error('the keyword index would not close');
+        }
+      },
+    };
+  };
+
+  const attempt = Promise.try(() =>
+    createSearch({
+      owners: [
+        { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+        { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+        { owner: 'pond', declarations: [{ kind: 'pond.noted', keywords: () => 'frogs' }] },
+      ],
+      openKeywordIndex,
+      encoder: null,
+      report: () => {},
+    }),
+  );
+
+  expect(attempt).rejects.toMatchObject({
+    name: 'AggregateError',
+    message: expect.stringContaining('the keyword index would not open'),
+    errors: [expect.objectContaining({ message: 'the keyword index would not close' })],
+    cause: expect.objectContaining({ message: 'the keyword index would not open' }),
+  });
+
+  expect(opened).toStrictEqual({ opens: 3, closes: [1, 2] });
+});
+
+test('it closes every keyword index on close even when one close throws, and rejects with that error', async () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    const place = opened.opens;
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes.push(place);
+        index.close();
+
+        if (place === 1) {
+          throw new Error('the keyword index would not close');
+        }
+      },
+    };
+  };
+
+  const search = createSearch({
+    owners: [
+      { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+      { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+    ],
+    openKeywordIndex,
+    encoder: null,
+    report: () => {},
+  });
+
+  const [closed] = await Promise.allSettled([search.close()]);
+
+  expect(closed).toMatchObject({
+    status: 'rejected',
+    reason: expect.objectContaining({ message: 'the keyword index would not close' }),
+  });
+
+  expect(opened).toStrictEqual({ opens: 2, closes: [1, 2] });
 });
