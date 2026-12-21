@@ -1078,6 +1078,36 @@ test('it drops a subject whose latest event alone is erased, the same live as af
   });
 });
 
+test('it finds a subject by meaning after a forget takes the vectors of another that matched as well', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await ctx.write(async (tx) => {
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'railway'));
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'rail'));
+  });
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('train');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await host.runWork(3000);
+  await ctx.write((tx) => host.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const query = await host.garden.encodeQuery('train');
+
+  expect(host.garden.readHits(ctx.buildRequest('train', query))).toStrictEqual({
+    hits: [
+      { subject: { type: 'garden.bed', id: 'bed-2' }, similarity: expect.toBeWithin(0.98, 1.02) },
+    ],
+    mode: 'hybrid',
+  });
+});
+
 test('it keeps a subject whose older event alone is erased, the same live as after a replay', async () => {
   const ctx = await setupTest();
   const live = await ctx.openHost(null);
