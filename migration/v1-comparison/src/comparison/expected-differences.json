@@ -287,7 +287,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool kernel_activity",
-          "digest": "5c9422e6d202",
+          "digest": "b71c62f4f59a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1206,7 +1206,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "9a6c8cb14d9f",
+          "digest": "6a5ccede5520",
           "steps": [6]
         },
         {
@@ -1488,6 +1488,13 @@
           "thread": "task",
           "part": "the tool file_send",
           "digest": "4ea9b5469ec9",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool kernel_activity",
+          "digest": "b71c62f4f59a",
           "steps": [6]
         },
         {

@@ -151,6 +151,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_pin',
       'code_run',
       'file_send',
+      'kernel_activity',
       'tasks_message',
       'proposal_withdraw',
     ],
@@ -248,6 +249,7 @@ test("it offers the conversation's model and a task's model their tools in the t
       'memory_retire',
       'memory_restore',
       'memory_pin',
+      'kernel_activity',
       'tasks_message',
       'proposal_withdraw',
     ],
@@ -284,6 +286,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'memory_pin',
     'code_run',
     'file_send',
+    'kernel_activity',
   ]);
 });
 
@@ -370,6 +373,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'code.send-file',
       'tasks.send',
       'kernel.withdraw',
+      'kernel.activity',
     ],
   });
 });
