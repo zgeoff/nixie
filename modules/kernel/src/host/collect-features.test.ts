@@ -139,11 +139,6 @@ test.each([
     'the feature name events is reserved',
   ],
   [
-    'the search feature name',
-    (ctx) => [ctx.buildFeature('search', {}, { operations: {} })],
-    'the feature name search is reserved',
-  ],
-  [
     'the sqlite feature name',
     (ctx) => [ctx.buildFeature('sqlite', {}, { operations: {} })],
     'the feature name sqlite is reserved',

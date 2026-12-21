@@ -45,7 +45,6 @@ export function collectFeatures(features: readonly Feature[]): CollectedFeatures
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'events',
   'kernel',
-  'search',
   'sqlite',
   'storage',
   'system',

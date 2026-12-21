@@ -99,7 +99,7 @@ test('it gives the rules the effects of a brought operation from the commit that
 test.each([
   ['a feature', 'kiosk', 'kiosk is already the name of a part of nixie'],
   ['the kernel', 'kernel', 'kernel is already the name of a part of nixie'],
-  ['a reserved part', 'search', 'search is already the name of a part of nixie'],
+  ['a reserved part', 'storage', 'storage is already the name of a part of nixie'],
   ['another brought one', 'stall', 'another brought feature is named stall'],
   [
     'nothing, because it can not be a name',
