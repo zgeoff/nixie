@@ -216,6 +216,8 @@ async function setupTest() {
       }),
     inBed: (bedID: string) =>
       testHost.capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] }),
+    afterAction: (actionID: string) =>
+      testHost.capability(undefined, { cause: [{ type: 'kernel.action', id: actionID }] }),
     tendingStarted: tending.started.promise,
     readTendResults: async () => {
       const page = await testHost.capability().act('kernel.activity', {});
@@ -588,6 +590,30 @@ test('#forget aborts the prepare of an action whose cause holds a subject the fo
   await ctx.tendingStarted;
 
   await ctx.forget(north.subject.id);
+
+  const result = await tending;
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+  });
+});
+
+test('#forget keeps no result of an action whose cause holds an earlier action whose result it erased', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+  const looked = await ctx.capability().act('garden.look', { eventID: planted.eventID });
+
+  const tending = ctx
+    .afterAction(looked.actionID)
+    .act('garden.tend', { eventID: null, until: 'gate' });
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(planted.subject.id);
+
+  ctx.openGate();
 
   const result = await tending;
 

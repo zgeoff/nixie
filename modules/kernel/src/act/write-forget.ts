@@ -25,12 +25,17 @@ export async function writeForget(
 
   let erasedResults = 0;
 
+  // Each erased result's action is erased with the subject, so work whose cause holds it is cut off.
+  const cutOff = [...subjects];
+
   for (const actionID of actionIDs) {
     const subject = { type: 'kernel.action', id: actionID };
 
     const result = await deps.context.log.erase(ktx.tx, { subject }, by);
 
     erasedResults += result.erasedEventIDs.length > 0 ? 1 : 0;
+
+    cutOff.push(subject);
   }
 
   // After the records, so a question whose input they held is withdrawn too.
@@ -43,7 +48,7 @@ export async function writeForget(
   // the cause records no stop, and its next action runs.
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
-    deps.context.grants.abortRunning(subjects, request.actionID);
+    deps.context.grants.abortRunning(cutOff, request.actionID);
   });
 
   return { erasedEvents: erased.length, erasedResults, withdrawnQuestions, abandonedSends };
