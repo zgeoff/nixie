@@ -134,6 +134,14 @@ async function setupTest() {
         { subject: 'beans' },
         { once },
       ),
+    readInfo: (threadID: string, fileID: string) =>
+      current.parts.shed.files.readInfo(
+        {
+          action: { actor: assistant, cause: [{ type: 'desk.thread', id: threadID }] },
+          read: (work) => running.host.read(current.parts.shed.feature, work),
+        },
+        fileID,
+      ),
     findPainted: (once: string) =>
       capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).findAction('shed.paint', once),
     writeFile: async (mediaType: string, byteCount: number) => {
@@ -286,6 +294,34 @@ test('it opens a picture from its own store, with nothing outside', async () => 
 
   expect(looked).toMatchObject({ kind: 'done', value: { name: 'beans.png' } });
   expect(ctx.outside.held.size).toBe(0);
+});
+
+test('it gives the thread that made a file its facts, with its size, and reads none of its bytes', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint('home');
+
+  const storageSteps: string[] = [];
+
+  ctx.outside.at = (moment, id) => {
+    storageSteps.push(`${moment} ${id}`);
+
+    return Promise.resolve();
+  };
+
+  const info = await ctx.readInfo('home', fileID);
+
+  expect({ info, storageSteps }).toStrictEqual({
+    info: { id: fileID, name: 'beans.png', mediaType: 'image/png', bytes: 8, durationMs: null },
+    storageSteps: [],
+  });
+});
+
+test('it gives no facts of a file to a thread that only learned the ID', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint('home');
+  const info = await ctx.readInfo('task', fileID);
+
+  expect(info).toBeNull();
 });
 
 test('it refuses a thread that only learned the ID, before anyone is asked', async () => {

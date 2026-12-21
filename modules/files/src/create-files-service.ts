@@ -315,6 +315,11 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return saved;
     }),
+    readInfo: async (context, fileID) => {
+      const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
+
+      return saved?.info ?? null;
+    },
     readBytes: async (context, fileID) => {
       const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
 

@@ -22,6 +22,7 @@ import { destroyCodeSandbox } from './destroy-code-sandbox.ts';
 import { formatCodeRunSize } from './format-code-run-size.ts';
 import type { CodeRunSlots } from './make-code-run-slots.ts';
 import { readInputFiles } from './read-input-files.ts';
+import { readInputSize } from './read-input-size.ts';
 import { runCodeProgram } from './run-code-program.ts';
 import { waitWithinLimit } from './wait-within-limit.ts';
 
@@ -32,10 +33,10 @@ export interface CodeRunPlan {
   readonly image: string;
   readonly clock: Clock;
   readonly slots: CodeRunSlots;
-  readonly files: Pick<Files, 'readBytes' | 'stage'>;
+  readonly files: Pick<Files, 'readInfo' | 'readBytes' | 'stage'>;
 }
 
-// Reads the inputs the caller may open, then runs the program in a sandbox of its own, which it
+// Checks the inputs' total size from their facts, reads the inputs the caller may open, then runs the program in a sandbox of its own, which it
 // destroys on every way out, and stages each file the program wrote. It saves nothing: the run step
 // checks the inputs again, then saves the files.
 export async function prepareCodeRun(
@@ -51,15 +52,13 @@ export async function prepareCodeRun(
 
   const entries = input.files ?? [];
 
-  const resolved = await readInputFiles(plan.files, context, entries);
+  const measured = await readInputSize(plan.files, context, entries);
 
-  if (resolved.kind === 'refused') {
-    return resolved;
+  if (measured.kind === 'refused') {
+    return measured;
   }
 
-  const bytes =
-    Buffer.byteLength(input.program) +
-    resolved.files.reduce((sum, spec) => sum + spec.content.byteLength, 0);
+  const bytes = Buffer.byteLength(input.program) + measured.bytes;
 
   if (bytes > CODE_RUN_LIMITS.inputBytes) {
     const size = formatCodeRunSize(bytes);
@@ -69,6 +68,12 @@ export async function prepareCodeRun(
       kind: 'refused',
       message: `The inputs come to ${size}, past the limit of ${limit}.`,
     };
+  }
+
+  const resolved = await readInputFiles(plan.files, context, entries);
+
+  if (resolved.kind === 'refused') {
+    return resolved;
   }
 
   if (!plan.slots.take()) {
