@@ -19,7 +19,7 @@ export function toRecordEntry(row: MessageRow, shown: ShownText): RecordEntry {
   return {
     messageID: row.message_id,
     who,
-    ...(who === 'others' ? { from: pickSender(row) } : {}),
+    ...(who === 'others' ? { sentBy: pickSender(row) } : {}),
     atMs: row.at_ms,
     text: value === null ? null : value.text.slice(shown.start, shown.end),
     ...(spans.length === 0 ? {} : { pasted: spans }),
@@ -36,6 +36,6 @@ function pickSpeaker(kind: MessageRow['from_kind']): Speaker {
 }
 
 // Another actor's words come through a feature, which the entry names.
-function pickSender(row: MessageRow): NonNullable<RecordEntry['from']> {
+function pickSender(row: MessageRow): NonNullable<RecordEntry['sentBy']> {
   return row.from_kind === 'thread' ? { thread: row.from_id } : { feature: row.sender };
 }

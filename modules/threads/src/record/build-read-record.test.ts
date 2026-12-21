@@ -18,7 +18,7 @@ async function setupTest() {
   const entrySchema = z.object({
     messageID: z.string(),
     who: z.string(),
-    from: z.unknown().optional(),
+    sentBy: z.unknown().optional(),
     text: z.string().nullable(),
     pasted: z.unknown().optional(),
     isCut: z.boolean(),
@@ -393,14 +393,14 @@ test('it reads the whole record of a job that has ended, from another thread, wi
       {
         messageID: expect.any(String),
         who: 'others',
-        from: { feature: 'desk' },
+        sentBy: { feature: 'desk' },
         text: 'plant the beans',
         isCut: false,
       },
       {
         messageID: expect.any(String),
         who: 'others',
-        from: { thread: 'home' },
+        sentBy: { thread: 'home' },
         text: 'Planting them now',
         isCut: false,
       },
@@ -708,7 +708,7 @@ test('it reads a short message whole in one page, from another thread', async ()
       {
         messageID,
         who: 'others',
-        from: { feature: 'desk' },
+        sentBy: { feature: 'desk' },
         text: 'plant the beans',
         isCut: false,
       },

@@ -12,7 +12,7 @@ export interface RecordEntry {
   readonly who: Speaker;
 
   // Who sent an entry from others: the sending thread, or the feature that delivered it.
-  readonly from?: { readonly thread: string } | { readonly feature: string };
+  readonly sentBy?: { readonly thread: string } | { readonly feature: string };
   readonly atMs: number;
 
   // Null once the message was forgotten.

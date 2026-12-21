@@ -46,7 +46,7 @@ const input = z.strictObject({
     .min(1)
     .exactOptional()
     .describe(
-      "Whose messages to read: user for {{ owner.name }}'s, assistant for yours, and others for those from another thread or a feature, each with who sent it. Leave it out for user and assistant.",
+      "Whose messages to read: user for {{ owner.name }}'s, assistant for yours, and others for those from another thread or a feature, each with sentBy, who sent it. Leave it out for user and assistant.",
     ),
   order: z
     .enum(['oldest', 'newest'])
@@ -89,7 +89,7 @@ const fromFeature = z.strictObject({ feature: z.string() });
 const entry = z.strictObject({
   messageID: field.id(MESSAGE_SUBJECT_TYPE),
   who: speaker,
-  from: z.union([fromThread, fromFeature]).exactOptional(),
+  sentBy: z.union([fromThread, fromFeature]).exactOptional(),
   atMs: field.time(),
   text: field.outsideText().nullable(),
   pasted: z.array(pasted).exactOptional(),
