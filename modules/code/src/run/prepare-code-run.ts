@@ -66,7 +66,7 @@ export async function prepareCodeRun(
 
     return {
       kind: 'refused',
-      message: `The inputs come to ${size}, past the limit of ${limit}.`,
+      message: `The inputs come to ${size}, past the limit of ${limit}. Pass fewer or smaller files.`,
     };
   }
 

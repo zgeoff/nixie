@@ -546,7 +546,8 @@ test('it refuses inputs whose facts come to more than 64 MiB before it reads any
 
   expect(result).toStrictEqual({
     kind: 'refused',
-    message: 'The inputs come to 99.0 MiB, past the limit of 64.0 MiB.',
+    message:
+      'The inputs come to 99.0 MiB, past the limit of 64.0 MiB. Pass fewer or smaller files.',
   });
 
   expect(ctx.bytesRead).toStrictEqual([]);
