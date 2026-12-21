@@ -202,6 +202,10 @@ async function setupTest() {
           .selectAll()
           .execute(),
       ),
+    readWaiting: (threadID: string) =>
+      running.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.chores.work.readWaiting(tx.wired, threadID),
+      ),
     readPicked: () => running.host.readKindPayloads('chores.picked'),
     readCancelled: () => running.host.readKindPayloads('clock.cancelled'),
     readWorkerFailures: () => running.host.readKindPayloads('kernel.worker-failed'),
@@ -990,11 +994,13 @@ test('it drops the news a window held, and the heard keys, of a wait whose threa
   const chores = await ctx.readChores();
   const heard = await ctx.readHeard();
   const keys = await ctx.readHeardKeys();
+  const waiting = await ctx.readWaiting(`chores/${choreID}`);
 
-  expect({ runs: chores.map((chore) => chore.runs), heard, keys }).toStrictEqual({
+  expect({ runs: chores.map((chore) => chore.runs), heard, keys, waiting }).toStrictEqual({
     runs: [1],
     heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
     keys: [],
+    waiting: 0,
   });
 });
 
@@ -1022,11 +1028,13 @@ test('it drops the news a window held of a stopped wait once its thread ends, an
   const chores = await ctx.readChores();
   const heard = await ctx.readHeard();
   const keys = await ctx.readHeardKeys();
+  const waiting = await ctx.readWaiting(`chores/${choreID}`);
 
-  expect({ runs: chores.map((chore) => chore.runs), heard, keys }).toStrictEqual({
+  expect({ runs: chores.map((chore) => chore.runs), heard, keys, waiting }).toStrictEqual({
     runs: [1],
     heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
     keys: [],
+    waiting: 0,
   });
 });
 
