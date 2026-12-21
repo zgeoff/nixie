@@ -15,6 +15,8 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { createFolderStorage } from '@heynixie/files';
+import { PNG } from '@heynixie/files/test-utils';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
@@ -22,6 +24,8 @@ import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { openNodeFolder } from './files/open-node-folder.ts';
 import { requestHostBackup } from './host/request-host-backup.ts';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
@@ -235,6 +239,27 @@ function setupTest() {
             toolRoute: false,
           }),
       };
+    },
+
+    // starts the host in this process with its files in a folder, as nixie start does with
+    // NIXIE_FILES_DIR set
+    startFilesHost: async (filesDir: string) => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+          fileStorage: createFolderStorage(openNodeFolder(filesDir)),
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      return started.nixie;
     },
 
     // the installation's own ID, read by a host that then stops
@@ -1027,6 +1052,59 @@ test("it adds each of the backup's files that the files folder lacks, and leaves
       'b7e3c1a0-file': 'the live picture of the beans',
       'c4d2f9e1-file': 'a recording of rain',
       'e9f0a2b4-file': 'a picture taken since',
+    },
+  });
+});
+
+test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, though its bytes come back', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
+
+  const saving = await ctx.startFilesHost(filesDir);
+
+  const made = await saving.you.actUnchecked('files.upload', {
+    name: 'beans.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const fileID = z.object({ file: z.string() }).parse(made.value).file;
+
+  await saving.files.writeUpload(fileID, PNG);
+
+  const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
+
+  invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+
+  await saving.stop();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  const forgetting = await ctx.startFilesHost(filesDir);
+
+  await forgetting.you.act('conversation.forget', { messageID: posted.value.messageID });
+  await forgetting.stop();
+
+  await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  const restoredBytes = ctx.readFiles('kept-files');
+
+  const restored = await ctx.startFilesHost(filesDir);
+  const opened = await restored.you.actUnchecked('files.open', { file: fileID });
+
+  expect({ restoredBytes, opened }).toStrictEqual({
+    restoredBytes: [fileID],
+    opened: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'no-file' },
+      sentence: 'The file is gone.',
     },
   });
 });
