@@ -12,6 +12,7 @@ export const FILES_MIGRATIONS: readonly Migration[] = [
         event_id TEXT,
         feature TEXT,
         media_type TEXT,
+        rule_type TEXT,
         bytes INTEGER
       ) STRICT`.execute(db);
 

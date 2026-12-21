@@ -437,6 +437,34 @@ test('it keeps an upload that a send started to store when a later send of wrong
   expect({ results, given }).toStrictEqual({ results: ['stored', 'refused'], given: null });
 });
 
+test('it counts saved uploads against the rule that took them, past its most per message', async () => {
+  const ctx = await setupTest();
+
+  const writeSavedUpload = async (name: string) => {
+    const made = await ctx.actAs(ctx.user, [], 'files.upload', {
+      name,
+      mediaType: 'image/png',
+      bytes: PNG.length,
+    });
+
+    invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+    const file = z.object({ file: z.string() }).parse(made.value).file;
+
+    await ctx.service.web.writeUpload(file, PNG);
+    await ctx.giveAs(ctx.user, [], [file]);
+
+    return file;
+  };
+
+  const robin = await writeSavedUpload('robin.png');
+  const wren = await writeSavedUpload('wren.png');
+  const finch = await writeSavedUpload('finch.png');
+  const given = await ctx.giveAs(ctx.user, [], [robin, wren, finch]);
+
+  expect(given).toStrictEqual({ kind: 'too-many-files', fileID: finch });
+});
+
 test('it opens any file to the user', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('task');

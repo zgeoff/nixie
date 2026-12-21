@@ -37,6 +37,7 @@ export async function writeSaved(
     clear: {
       feature: saving.feature,
       mediaType: held.mediaType,
+      ruleType: held.ruleType,
       bytes: held.bytes,
       threadIDs: [...new Set(saving.threadIDs)],
     },

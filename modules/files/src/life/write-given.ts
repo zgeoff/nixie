@@ -30,13 +30,13 @@ export async function writeGiven(
 
     if (held !== undefined && from.kind === 'action' && isOwnUpload(held, from.action)) {
       uploads.add(fileID);
-      types.set(fileID, held.mediaType);
+      types.set(fileID, held.ruleType);
       continue;
     }
 
     const row = await tx.db
       .selectFrom('files_files')
-      .select(['state', 'media_type'])
+      .select(['state', 'rule_type'])
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
@@ -44,7 +44,7 @@ export async function writeGiven(
       return { kind: 'no-file', fileID };
     }
 
-    types.set(fileID, row.media_type ?? '');
+    types.set(fileID, row.rule_type ?? '');
   }
 
   const extra = from.kind === 'action' ? findExtra(giveRules.uploads, types) : null;

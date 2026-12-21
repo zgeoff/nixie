@@ -9,6 +9,7 @@ const staged = z.object({ atMs: z.int() });
 const saved = z.object({
   feature: z.string(),
   mediaType: z.string(),
+  ruleType: z.string(),
   bytes: z.int(),
   threadIDs: z.array(z.string()),
 });
@@ -37,6 +38,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
             event_id: null,
             feature: null,
             media_type: null,
+            rule_type: null,
             bytes: null,
           })
           .execute();
@@ -51,6 +53,7 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
             event_id: event.eventID,
             feature: clear.feature,
             media_type: clear.mediaType,
+            rule_type: clear.ruleType,
             bytes: clear.bytes,
           })
           .where('file_id', '=', fileID)

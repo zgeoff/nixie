@@ -127,7 +127,13 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 
   const expectUpload = (fileID: string, upload: ExpectedUpload) => {
-    heldFiles.set(fileID, { ...upload, key: createContentKey(), isUpload: true, isStored: false });
+    heldFiles.set(fileID, {
+      ...upload,
+      ruleType: upload.mediaType,
+      key: createContentKey(),
+      isUpload: true,
+      isStored: false,
+    });
   };
 
   // Held as the note commits, so the clean-up never finds one without the other.
@@ -225,11 +231,13 @@ export function createFilesService(options: FilesOptions): FilesService {
   const ports: FilesPorts = {
     stage: async (file, asker) => {
       const key = createContentKey();
+      const mediaType = pickMediaType(file.mediaType);
 
       const held: HeldFile = {
         key,
         name: file.name,
-        mediaType: pickMediaType(file.mediaType),
+        mediaType,
+        ruleType: mediaType,
         bytes: file.bytes.byteLength,
         action: asker === undefined ? null : asker.action,
         isUpload: false,

@@ -6,6 +6,10 @@ export interface HeldFile {
   readonly key: Uint8Array;
   readonly name: string;
   readonly mediaType: string;
+
+  // The type a message counts the file under: for an upload, the type it said, which its rule
+  // took.
+  readonly ruleType: string;
   readonly bytes: number;
   readonly action: ActionOrigin | null;
 

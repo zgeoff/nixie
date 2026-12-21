@@ -134,6 +134,9 @@ export interface FilesTables {
     event_id: string | null;
     feature: string | null;
     media_type: string | null;
+
+    // the type a message counts the file under, which for an upload is the type its rule took
+    rule_type: string | null;
     bytes: number | null;
   };
   files_opens: { file_id: string; thread_id: string };
