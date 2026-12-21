@@ -341,11 +341,7 @@ export interface UntypedCapability {
 
   // What its actions may use, beside what they may do. Narrowing only adds limits.
   readonly onlyUses: readonly UseLimit[];
-  readonly actUnchecked: (
-    name: string,
-    input: unknown,
-    options?: ActOptions,
-  ) => Promise<ActionResult>;
+  readonly actByName: (name: string, input: unknown, options?: ActOptions) => Promise<ActionResult>;
   readonly digest: (
     name: string,
     input: unknown,
@@ -364,7 +360,7 @@ export interface UntypedCapability {
 
   // Aborts once a subject of the capability's cause is stopped, so work done in its name can end.
   readonly stopped: AbortSignal;
-  readonly narrowUnchecked: (
+  readonly narrowByName: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
     onlyUses?: readonly UseLimit[],

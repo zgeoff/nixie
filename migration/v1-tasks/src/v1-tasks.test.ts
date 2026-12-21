@@ -123,7 +123,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   // The conversion window on the staged tasks feature, as the conversion build runs it.
   const hostSession: ConversionSession = {
     act: async (_role, operation, input) => {
-      const result = await ownerCapability.actUnchecked(operation, input);
+      const result = await ownerCapability.actByName(operation, input);
 
       return result.kind === 'done'
         ? { kind: 'done', value: result.value }

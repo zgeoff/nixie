@@ -138,7 +138,7 @@ async function setupTest() {
         .capability(nixie.actors[as], ['code.read-file'], {
           cause: [{ type: 'agent.thread', id: threadID }],
         })
-        .actUnchecked('code.read-file', { file: subject.id });
+        .actByName('code.read-file', { file: subject.id });
     },
     readConversation: () =>
       nixie.host
@@ -192,11 +192,11 @@ async function setupTest() {
     restoreAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.restore'])
-        .actUnchecked('memory.restore', { item, version: 1 }),
+        .actByName('memory.restore', { item, version: 1 }),
     retireAsAssistant: (item: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.retire'])
-        .actUnchecked('memory.retire', { item, version: 1 }),
+        .actByName('memory.retire', { item, version: 1 }),
     rememberAsAssistant: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {

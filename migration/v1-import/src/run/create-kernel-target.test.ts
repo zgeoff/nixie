@@ -225,7 +225,7 @@ test('it leaves a definition the policy asks about pending, with its question op
 
   const open = await opened.host
     .capability(owner, ['kernel.questions'])
-    .actUnchecked('kernel.questions', { state: 'open' });
+    .actByName('kernel.questions', { state: 'open' });
 
   invariant(outcome.kind === 'imported', 'the import finished');
   invariant(open.kind === 'done', 'the questions read');

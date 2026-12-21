@@ -35,7 +35,7 @@ test('it lists the kernel operations with their tool names and input schemas', a
 test('it answers unreachable to a capability that does not hold kernel.answer', async () => {
   const ctx = await setupTest();
 
-  const answered = await ctx.host.capability(['garden.plant']).actUnchecked('kernel.answer', {
+  const answered = await ctx.host.capability(['garden.plant']).actByName('kernel.answer', {
     questionID: 'q-1',
     choice: 'approve',
     seenDescriptionVersion: null,

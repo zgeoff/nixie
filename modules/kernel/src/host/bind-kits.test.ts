@@ -231,9 +231,9 @@ async function setupTest() {
   return {
     garden,
     orchard,
-    tend: () => owner.actUnchecked('shed.tend', {}),
-    survey: (eventID: string) => owner.actUnchecked('shed.survey', { eventID }),
-    tryPlant: (mode: 'throw' | 'decline') => owner.actUnchecked('shed.try', { mode }),
+    tend: () => owner.actByName('shed.tend', {}),
+    survey: (eventID: string) => owner.actByName('shed.survey', { eventID }),
+    tryPlant: (mode: 'throw' | 'decline') => owner.actByName('shed.try', { mode }),
     plantForEventID: () => testHost.host.writePorts((wired) => plantForEventID(wired)),
     plantForRefs: () => testHost.host.writePorts((wired) => plantForRefs(wired)),
     forgetInDeclinedPort: (refs: BedRefs) =>

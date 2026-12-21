@@ -278,9 +278,9 @@ test('#startTestHost draws each ID from the source it is given, on the host and 
   };
 
   const testHost = await startTestHost({ features: [buildTestGarden({ label: 'a bed' })], ids });
-  const first = await testHost.capability().actUnchecked('garden.plant', { name: 'north' });
+  const first = await testHost.capability().actByName('garden.plant', { name: 'north' });
   const restarted = await testHost.restart();
-  const second = await restarted.capability().actUnchecked('garden.plant', { name: 'south' });
+  const second = await restarted.capability().actByName('garden.plant', { name: 'south' });
 
   expect({ first, second }).toMatchObject({
     first: { kind: 'done', actionID: expect.stringMatching(sourceID) },

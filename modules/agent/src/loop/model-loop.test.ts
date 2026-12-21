@@ -128,7 +128,7 @@ async function setupTest(wiring: LoopWiring = {}) {
       host.capability().act('kernel.resume', { only: { type: AGENT_THREAD_TYPE, id: 'chat' } }),
     recordStatements: () => host.store.recordStatements(),
     runTasks: (slot = 1) => host.runWorker(`agent.pool-tasks-${String(slot)}`),
-    interrupt: () => host.capability().actUnchecked('agent.interrupt', { threadID: 'chat' }),
+    interrupt: () => host.capability().actByName('agent.interrupt', { threadID: 'chat' }),
     readTranscript: async () => {
       const read = await host.capability().act('agent.transcript', { threadID: 'chat' });
 

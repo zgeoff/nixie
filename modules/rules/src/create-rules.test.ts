@@ -966,7 +966,7 @@ test('it lets a rule allow an operation a feature brought after the rules were b
     body: { name: 'waving', ruling: 'allow', effects: ['stall.wave'] },
   });
 
-  const waved = await ctx.asAssistantInMarket().actUnchecked('stall.wave', {});
+  const waved = await ctx.asAssistantInMarket().actByName('stall.wave', {});
 
   expect(waved.kind).toBe('done');
 });
@@ -1692,7 +1692,7 @@ test('it offers a rule that names only the effect of an operation a feature brou
 
   await ctx.openStall('stall', ['wave']);
 
-  const asked = await ctx.asAssistantInMarket().actUnchecked('stall.wave', {});
+  const asked = await ctx.asAssistantInMarket().actByName('stall.wave', {});
 
   invariant(asked.kind === 'asked', 'no rule allows the wave');
 

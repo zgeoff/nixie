@@ -23,7 +23,7 @@ test.each([
     });
 
     const before = await ctx.readNotebookEvents();
-    const result = await ctx.owner().actUnchecked(name, { noteID: written.noteID, ...extra });
+    const result = await ctx.owner().actByName(name, { noteID: written.noteID, ...extra });
     const after = await ctx.readNotebookEvents();
 
     expect({ result, after }).toStrictEqual({

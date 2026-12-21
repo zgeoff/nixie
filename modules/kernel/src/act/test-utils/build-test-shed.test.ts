@@ -35,7 +35,7 @@ test('it takes the label under the field name the test gives', async () => {
     features: [buildTestShed(outside, 'title')],
   });
 
-  const result = await host.capability().actUnchecked('shed.label', { title: 'Tools' });
+  const result = await host.capability().actByName('shed.label', { title: 'Tools' });
 
   expect(result.kind).toBe('done');
 });

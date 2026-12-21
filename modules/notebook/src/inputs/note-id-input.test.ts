@@ -156,7 +156,7 @@ test.each([
   ['notebook.list', 'a cursor with no noteID', { after: { editedAtMs: 7 } }, /^set after/u],
 ])('it refuses to %s with %s, saying how to fix the input', async (name, _case, input, issue) => {
   const ctx = await setupTest();
-  const result = await ctx.owner().actUnchecked(name, input);
+  const result = await ctx.owner().actByName(name, input);
 
   expect(result).toMatchObject({
     kind: 'invalid',

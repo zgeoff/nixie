@@ -50,7 +50,7 @@ async function setupTest() {
     create: (value: string, label: string) =>
       testHost.write(locker, (tx) => secrets.create(tx, value, { label })),
     addAsOwner: (value: string, label: string) =>
-      testHost.capability().actUnchecked('locker.add', { value, label }),
+      testHost.capability().actByName('locker.add', { value, label }),
     replace: (ref: SecretRef, value: string, base: number) =>
       testHost.write(locker, (tx) => secrets.replace(tx, ref, value, { base })),
     list: () => testHost.read(locker, (tx) => secrets.list(tx)),

@@ -207,7 +207,7 @@ async function setupTest() {
     actInCause: (cause: readonly SubjectRef[], name: string, input: Record<string, unknown>) =>
       live.testHost.host
         .capability(owner, ['bench.note', 'tasks.questions', 'kernel.withdraw'], { cause })
-        .actUnchecked(name, input),
+        .actByName(name, input),
 
     // Runs a call, with how many reads the store ran for it.
     countReads: async <T>(run: () => Promise<T>) => {
@@ -332,7 +332,7 @@ async function setupTest() {
     readTimers: () => live.timing.readTimers(),
     readErased: () => live.testHost.read(live.bench.feature, (tx) => live.bench.readErased(tx)),
     act: (name: string, input: Record<string, unknown>) =>
-      live.ownerCapability.actUnchecked(name, input),
+      live.ownerCapability.actByName(name, input),
 
     runTimers: () => live.timing.run(),
 
@@ -1193,7 +1193,7 @@ test("it delivers a task's message to the main thread through the task's own cap
   const taskID = await ctx.start({ name: 'Seeds', brief: 'Sort the seed packets.' });
   const thread = await ctx.readThread(taskID);
 
-  const sent = await thread.capability.actUnchecked('tasks.send', {
+  const sent = await thread.capability.actByName('tasks.send', {
     to: 'conversation',
     text: 'Halfway.',
   });
@@ -1355,7 +1355,7 @@ test('it reads an inbox of 4 messages in as many reads as 1, naming each sender 
     const sender = await ctx.start({ name, brief: 'Look into it.' });
     const from = await ctx.readThread(sender);
 
-    await from.capability.actUnchecked('tasks.send', { to: receiver, text });
+    await from.capability.actByName('tasks.send', { to: receiver, text });
 
     return sender;
   };
@@ -1448,7 +1448,7 @@ test("it sends a late outcome of a running task's call to the task's own thread"
 
   const thread = await ctx.readThread(taskID);
 
-  const result = await thread.capability.actUnchecked('tasks.send', {
+  const result = await thread.capability.actByName('tasks.send', {
     to: 'conversation',
     text: 'Hi.',
   });
@@ -1476,7 +1476,7 @@ test("it sends a late outcome of an ended task's call to the thread that started
 
   const thread = await ctx.readThread(taskID);
 
-  const result = await thread.capability.actUnchecked('tasks.send', {
+  const result = await thread.capability.actByName('tasks.send', {
     to: 'conversation',
     text: 'Hi.',
   });
@@ -1554,7 +1554,7 @@ test('it lets only the job a rule allows make its call, though two jobs hold the
 
   const results = await Promise.all(
     threads.map(async (thread) => {
-      const result = await thread.capability.actUnchecked('bench.note', { text: 'Sunny.' });
+      const result = await thread.capability.actByName('bench.note', { text: 'Sunny.' });
 
       const job = jobs.find((listed) => `tasks/${listed.taskID}` === thread.threadID);
 
@@ -1618,7 +1618,7 @@ test('it keeps tasks.start out of the reach of a task', async () => {
   const taskID = await ctx.start({ name: 'Kettles', brief: 'Compare the kettles.' });
   const thread = await ctx.readThread(taskID);
 
-  const started = await thread.capability.actUnchecked('tasks.start', {
+  const started = await thread.capability.actByName('tasks.start', {
     name: 'Nested',
     brief: 'Start more.',
   });
@@ -1723,7 +1723,7 @@ test('it refuses a start and holds messages past the hop limit, and tells the ow
     const taskID = await ctx.start({ name: `Seeds ${count}`, brief: `Sort packet ${count}.` });
     const thread = await ctx.readThread(taskID);
 
-    await thread.capability.actUnchecked('tasks.send', { to: 'conversation', text: 'Sorted.' });
+    await thread.capability.actByName('tasks.send', { to: 'conversation', text: 'Sorted.' });
 
     taskIDs.push(taskID);
   }
@@ -2341,7 +2341,7 @@ test("it stops a running task's run, so an act its thread makes after the stop i
   await ctx.readInbox(thread);
 
   const stopped = await ctx.act('tasks.stop', { taskID });
-  const late = await thread.capability.actUnchecked('bench.note', { text: 'The kettle is steel.' });
+  const late = await thread.capability.actByName('bench.note', { text: 'The kettle is steel.' });
   const listed = await ctx.readTasks();
 
   expect({ stopped, late, states: listed.map((task) => task.state) }).toStrictEqual({
@@ -2357,7 +2357,7 @@ test('it leaves a send a task committed running after the task finishes, so the 
   const thread = await ctx.readThread(taskID);
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('bench.post', { text: 'The steel kettle boils first.' });
+  await thread.capability.actByName('bench.post', { text: 'The steel kettle boils first.' });
   await ctx.reply(thread, { key: 'reply-1', text: 'Posted.', final: true });
   await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
 
@@ -2422,7 +2422,7 @@ test('it keeps a task running, and reports nothing, when its turn ends while one
 
   await ctx.readInbox(thread);
 
-  const asked = await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  const asked = await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
 
   invariant(asked.kind === 'asked', 'the note waits for the owner');
 
@@ -2457,8 +2457,8 @@ test("it lists the questions of the caller's own thread and of the tasks it star
   ctx.askNotes(Date.parse('2026-03-05T08:00:00+11:00'));
 
   await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
-  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
-  await other.capability.actUnchecked('bench.note', { text: 'Buy the blue mug.' });
+  await started.capability.actByName('bench.note', { text: 'Buy the steel one.' });
+  await other.capability.actByName('bench.note', { text: 'Buy the blue mug.' });
 
   const listed = await ctx.actInCause(conversation, 'tasks.questions', {});
 
@@ -2505,7 +2505,7 @@ test.each([
   ctx.askNotes();
 
   await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
-  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await started.capability.actByName('bench.note', { text: 'Buy the steel one.' });
 
   const listed = await ctx.actInCause(conversation, 'tasks.questions', { by });
 
@@ -2542,7 +2542,7 @@ test("it keeps the conversation's question open when a task it started asks the 
   ctx.askNotes();
 
   await ctx.actInCause(conversation, 'bench.note', { text: 'Buy the steel one.' });
-  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await started.capability.actByName('bench.note', { text: 'Buy the steel one.' });
 
   const open = await ctx.readOpenQuestions();
 
@@ -2570,7 +2570,7 @@ test.each([
   ctx.askNotes();
 
   await ctx.actInCause(conversation, 'bench.note', { text: 'Fold the towels.' });
-  await started.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await started.capability.actByName('bench.note', { text: 'Buy the steel one.' });
 
   const open = await ctx.readOpenQuestions();
 
@@ -2582,7 +2582,7 @@ test.each([
 
   invariant(asked !== undefined, 'the question waits');
 
-  const withdrawn = await started.capability.actUnchecked('kernel.withdraw', {
+  const withdrawn = await started.capability.actByName('kernel.withdraw', {
     proposalID: asked.shortID,
   });
 
@@ -2635,7 +2635,7 @@ test.each(['approve', 'reject'] as const)(
     ctx.askNotes();
 
     await ctx.readInbox(thread);
-    await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+    await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
     await ctx.reply(thread, { key: 'reply-1', text: 'Asked to buy it.', final: true });
     await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
     await ctx.answerQuestion(choice);
@@ -2670,7 +2670,7 @@ test('it keeps a task waiting for the owner across a restart', async () => {
   ctx.askNotes();
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
   await ctx.reply(thread, { key: 'reply-1', text: 'Asked to buy it.', final: true });
   await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
   await ctx.restart();
@@ -2692,7 +2692,7 @@ test("it stops a task that waits for the owner, and withdraws its call's questio
   ctx.askNotes();
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
   await ctx.reply(thread, { key: 'reply-1', text: 'Asked to buy it.', final: true });
   await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
   await ctx.act('tasks.stop', { taskID });
@@ -2825,7 +2825,7 @@ test.each([
     ctx.askNotes();
 
     await ctx.readInbox(thread);
-    await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+    await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
     await ctx.endTurn(thread, { turnID: 'turn-1', outcome });
 
     const listed = await ctx.readTasks();
@@ -2867,7 +2867,7 @@ test("it ends a job's run that fails while its call waits, so the job's next run
   ctx.askNotes();
 
   await ctx.readInbox(run);
-  await run.capability.actUnchecked('bench.note', { text: 'Water it.' });
+  await run.capability.actByName('bench.note', { text: 'Water it.' });
   await ctx.endTurn(run, { turnID: 'turn-1', outcome: 'failed' });
 
   ctx.advance(86_400_000);
@@ -2883,7 +2883,7 @@ test("it ends a job's run that fails while its call waits, so the job's next run
   const nextRun = await ctx.readThread(job.taskID);
 
   await ctx.readInbox(nextRun);
-  await nextRun.capability.actUnchecked('bench.note', { text: 'Water it today.' });
+  await nextRun.capability.actByName('bench.note', { text: 'Water it today.' });
 
   const questions = await ctx.readOpenQuestions();
 
@@ -2898,7 +2898,7 @@ test('it lets a task go once its waiting call expires, so its next finished turn
   ctx.askNotes(Date.parse('2026-03-02T08:30:00+11:00'));
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
   await ctx.reply(thread, { key: 'reply-1', text: 'Asked to buy it.', final: true });
   await ctx.endTurn(thread, { turnID: 'turn-1', outcome: 'finished' });
 
@@ -3287,7 +3287,7 @@ test("it erases only a forgotten reminder's delivery into a task, and keeps the 
   });
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('tasks.send', { to: receiver, text: 'Two mugs chipped.' });
+  await thread.capability.actByName('tasks.send', { to: receiver, text: 'Two mugs chipped.' });
   await ctx.reply(thread, { key: 'reply-1', text: 'The steel one wins.', final: false });
   await ctx.forgetReminder('reminder-1');
 
@@ -3314,7 +3314,7 @@ test('it keeps a call waiting while its run is paused at its turn limit, and end
   ctx.askNotes();
 
   await ctx.readInbox(thread);
-  await thread.capability.actUnchecked('bench.note', { text: 'Buy the steel one.' });
+  await thread.capability.actByName('bench.note', { text: 'Buy the steel one.' });
 
   await ctx.endRequest(thread, {
     turnID: 'turn-1',

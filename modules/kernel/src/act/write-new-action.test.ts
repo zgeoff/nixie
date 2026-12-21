@@ -81,7 +81,7 @@ test('#act marks an inspection read routine in its started and settled records',
 
   const result = await ctx
     .capability(undefined, { inspection: true })
-    .actUnchecked('garden.count', { bed: 'herb' });
+    .actByName('garden.count', { bed: 'herb' });
 
   expect(result).toStrictEqual({
     kind: 'done',
@@ -102,7 +102,7 @@ test('#act marks an inspection read routine in its started and settled records',
 
 test('#act leaves a read outside inspection unmarked', async () => {
   const ctx = await setupTest();
-  const result = await ctx.capability().actUnchecked('garden.count', { bed: 'herb' });
+  const result = await ctx.capability().actByName('garden.count', { bed: 'herb' });
   const clear = await ctx.readActionClear(result);
 
   expect(clear).toStrictEqual<unknown[]>([
@@ -118,7 +118,7 @@ test('#act leaves an inspection that changes data unmarked', async () => {
 
   const result = await ctx
     .capability(undefined, { inspection: true })
-    .actUnchecked('garden.dig', { bed: 'herb' });
+    .actByName('garden.dig', { bed: 'herb' });
 
   const clear = await ctx.readActionClear(result);
 

@@ -215,7 +215,7 @@ test('it hands a service what its access picks of a feature transaction', async 
   );
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.reach', {});
+  const result = await testHost.capability().actByName('garden.reach', {});
 
   expect(result).toStrictEqual({
     kind: 'done',
@@ -240,7 +240,7 @@ test('it throws when a service reaches past its access in a feature transaction'
   });
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.reach', {});
+  const result = await testHost.capability().actByName('garden.reach', {});
 
   expect(result).toMatchObject({
     kind: 'failed',
@@ -261,7 +261,7 @@ test('it refuses wired to a service whose picker hands it out', async () => {
   );
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.reach', {});
+  const result = await testHost.capability().actByName('garden.reach', {});
 
   expect(result).toMatchObject({
     kind: 'failed',
@@ -351,7 +351,7 @@ test('it asks each service about an input before the operation checks it', async
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.plant', { name: 'weeds' });
+  const result = await testHost.capability().actByName('garden.plant', { name: 'weeds' });
 
   expect({ result, checks: ctx.counts.checks }).toStrictEqual({
     result: { kind: 'invalid', issues: [{ path: ['name'], message: 'nobody plants weeds' }] },
@@ -371,7 +371,7 @@ test('it asks each service about the input of an operation that has no check of 
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.reach', {});
+  const result = await testHost.capability().actByName('garden.reach', {});
 
   expect(result).toStrictEqual({
     kind: 'invalid',
@@ -390,7 +390,7 @@ test("it names the service whose input check throws in the action's failure", as
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.plant', { name: 'rose' });
+  const result = await testHost.capability().actByName('garden.plant', { name: 'rose' });
 
   expect({ result, checks: ctx.counts.checks }).toStrictEqual({
     result: {
@@ -408,7 +408,7 @@ test("it hands a service the action's word on access with the transaction", asyn
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
 
   const testHost = await startTestHost({ features: [garden], services: [notes.service] });
-  const result = await testHost.capability().actUnchecked('garden.share', {});
+  const result = await testHost.capability().actByName('garden.share', {});
 
   expect(result).toStrictEqual({
     kind: 'done',
@@ -587,7 +587,7 @@ test("it grants a service a capability from its worker's round", async () => {
         work: async () => {
           const capability = context.capability('owner', ['chime.ring'], []);
 
-          const rung = await capability.actUnchecked('chime.ring', {});
+          const rung = await capability.actByName('chime.ring', {});
 
           rang.push(rung);
         },

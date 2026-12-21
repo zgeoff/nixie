@@ -105,7 +105,7 @@ async function writeAction(
     ...(signal === undefined ? {} : { signal }),
   };
 
-  const result = await ports.you.actUnchecked(request.operation, request.input, options);
+  const result = await ports.you.actByName(request.operation, request.input, options);
 
   await writeEndedSessions(scope);
 

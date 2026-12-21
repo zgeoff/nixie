@@ -31,7 +31,7 @@ async function setupTest() {
         'devices.revoke',
         'devices.sign-out',
       ])
-      .actUnchecked(name, input);
+      .actByName(name, input);
 
     if (result.kind !== 'done') {
       throw new Error(`${name} ended ${JSON.stringify(result)}`);
@@ -180,7 +180,7 @@ test('it enrols and checks through a capability that reaches only those two oper
     enrolled.kind === 'done' && enrolled.value.kind === 'enrolled' ? enrolled.value.token : '';
 
   const checked = await signIn.act('devices.check', { token });
-  const listed = await signIn.actUnchecked('devices.list', {});
+  const listed = await signIn.actByName('devices.list', {});
 
   expect({ checked, listed }).toStrictEqual({
     checked: {

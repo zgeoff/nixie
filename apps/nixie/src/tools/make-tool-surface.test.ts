@@ -371,7 +371,7 @@ async function setupTest() {
     answerOpenQuestion: async (choice: 'approve' | 'reject') => {
       const questions = await testHost
         .capability(['kernel.questions'])
-        .actUnchecked('kernel.questions', { state: 'open' });
+        .actByName('kernel.questions', { state: 'open' });
 
       const openQuestion = z.object({
         id: z.string(),
@@ -381,7 +381,7 @@ async function setupTest() {
       const parsed = z.object({ value: z.tuple([openQuestion]) }).parse(questions);
       const [question] = parsed.value;
 
-      return testHost.capability(['kernel.answer']).actUnchecked('kernel.answer', {
+      return testHost.capability(['kernel.answer']).actByName('kernel.answer', {
         questionID: question.id,
         choice,
         seenDescriptionVersion: question.description.version,

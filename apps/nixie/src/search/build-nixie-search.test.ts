@@ -41,7 +41,7 @@ async function setupTest(encoder: Encoder | null) {
   const wrap = (host: typeof testHost, parts: typeof first) => ({
     reported,
     write: async (text: string) => {
-      const result = await host.capability().actUnchecked('notes.write', { text });
+      const result = await host.capability().actByName('notes.write', { text });
 
       invariant(result.kind === 'done', 'the note was written');
 
@@ -50,9 +50,9 @@ async function setupTest(encoder: Encoder | null) {
       return { type: 'notes.note', id: noteID };
     },
     writeFailing: (text: string) =>
-      host.capability().actUnchecked('notes.write', { text, fails: true }),
-    writePin: (text: string) => host.capability().actUnchecked('pins.write', { text }),
-    forget: (note: SubjectRef) => host.capability().actUnchecked('notes.forget', { note }),
+      host.capability().actByName('notes.write', { text, fails: true }),
+    writePin: (text: string) => host.capability().actByName('pins.write', { text }),
+    forget: (note: SubjectRef) => host.capability().actByName('notes.forget', { note }),
     runEncodeWork: () => host.runWorker('notes.encode-search'),
     readNoteHits: async (text: string, owner: NotebookName = 'notes') => {
       const scope = parts.search.for(owner);

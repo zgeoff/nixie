@@ -13,7 +13,7 @@ async function setupTest() {
   return {
     ...testHost,
     belfry,
-    ring: (tune: string) => testHost.capability().actUnchecked('bell.ring', { tune }),
+    ring: (tune: string) => testHost.capability().actByName('bell.ring', { tune }),
     readQuestionsAfterRestart: async () => {
       const restarted = await testHost.restart();
       const listed = await restarted.capability().act('kernel.questions', { state: 'open' });

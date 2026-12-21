@@ -29,7 +29,7 @@ async function setupTest() {
   placed.storage = createStoreStorage(testHost.store);
 
   return {
-    paint: () => testHost.capability().actUnchecked('shed.paint', { subject: 'beans' }),
+    paint: () => testHost.capability().actByName('shed.paint', { subject: 'beans' }),
     readStored: () => readStoredFiles(testHost.store),
   };
 }

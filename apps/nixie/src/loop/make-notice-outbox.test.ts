@@ -267,12 +267,11 @@ async function setupTest() {
   const thread = buildNixieConversation(inbox, capability, {});
 
   return {
-    act: (operation: string, text: string) =>
-      readBound().capability.actUnchecked(operation, { text }),
+    act: (operation: string, text: string) => readBound().capability.actByName(operation, { text }),
     actElsewhere: (text: string) =>
-      readBound().elsewhere.actUnchecked('garden.post-elsewhere', { text }),
+      readBound().elsewhere.actByName('garden.post-elsewhere', { text }),
     actInAllotment: (text: string) =>
-      readBound().allotment.actUnchecked('garden.post-plain', { text }),
+      readBound().allotment.actByName('garden.post-plain', { text }),
     stop: async () => {
       await host.stop();
       await opened.store.close();

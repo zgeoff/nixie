@@ -169,7 +169,7 @@ test("it refuses a feature another one's secret, and lists only its own", async 
 
   const paid = await ctx.host
     .capability()
-    .actUnchecked('purse.pay', { card: ref, tab: 't1', total: 4 }, {});
+    .actByName('purse.pay', { card: ref, tab: 't1', total: 4 }, {});
 
   const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
 
@@ -187,7 +187,7 @@ test('it keeps a card from an action whose record never holds it, then forgets t
 
   const you = ctx.host.capability();
 
-  const added = await you.actUnchecked(
+  const added = await you.actByName(
     'purse.add',
     { value: '4000001234567899', label: 'the card' },
     {},
@@ -195,8 +195,8 @@ test('it keeps a card from an action whose record never holds it, then forgets t
 
   invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
 
-  const forgot = await you.actUnchecked('purse.forget', added.value, {});
-  const again = await you.actUnchecked('purse.forget', added.value, {});
+  const forgot = await you.actByName('purse.forget', added.value, {});
+  const again = await you.actByName('purse.forget', added.value, {});
   const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
 
   expect({ forgot: forgot.kind, again: again.kind, listed }).toStrictEqual({
@@ -251,7 +251,7 @@ test('it scrubs a saved card code from a result with no page fill open', async (
 
   const noted = await restarted
     .capability()
-    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+    .actByName('post.note', { text: 'The code is 581, order 45812.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -283,7 +283,7 @@ test("it scrubs a saved card code that goes to its feature's sites from a result
 
   const noted = await restarted
     .capability()
-    .actUnchecked('post.note', { text: 'The code is 9306, order 193067.' }, {});
+    .actByName('post.note', { text: 'The code is 9306, order 193067.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -322,7 +322,7 @@ test('it scrubs a card code from a result as soon as it is put', async () => {
 
   const noted = await ctx.host
     .capability()
-    .actUnchecked('post.note', { text: 'The code is 581, order 45812.' }, {});
+    .actByName('post.note', { text: 'The code is 581, order 45812.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -363,7 +363,7 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
 
   const noted = await ctx.host
     .capability()
-    .actUnchecked('post.note', { text: 'The code is 274, order 52741.' }, {});
+    .actByName('post.note', { text: 'The code is 274, order 52741.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -405,7 +405,7 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
 
   const noted = await ctx.host
     .capability()
-    .actUnchecked('post.note', { text: 'The code is 693, order 46931.' }, {});
+    .actByName('post.note', { text: 'The code is 693, order 46931.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 

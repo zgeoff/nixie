@@ -53,7 +53,7 @@ async function setupTest() {
     market,
     shed,
     openStall: (name: string, words: readonly string[]) =>
-      testHost.capability().actUnchecked('market.open', { name, words }),
+      testHost.capability().actByName('market.open', { name, words }),
     readListed: () =>
       testHost
         .capability()

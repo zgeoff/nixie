@@ -136,14 +136,13 @@ async function setupTest() {
   return {
     ...testHost,
     applied,
-    plant: () => owner.actUnchecked('garden.plant', {}),
-    label: (input: unknown) => owner.actUnchecked('garden.label', input),
-    labelOnce: (input: unknown, once: string) =>
-      owner.actUnchecked('garden.label', input, { once }),
+    plant: () => owner.actByName('garden.plant', {}),
+    label: (input: unknown) => owner.actByName('garden.label', input),
+    labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
     readLabelListing: () => owner.list().find((listing) => listing.operation === 'garden.label'),
-    hang: () => owner.actUnchecked('shed.hang', {}),
+    hang: () => owner.actByName('shed.hang', {}),
     isResultKept: (name: string) => owner.isResultKept(name),
-    stopBed: (bedID: string) => owner.actUnchecked('garden.stop', { bedID }),
+    stopBed: (bedID: string) => owner.actByName('garden.stop', { bedID }),
 
     // Follows from the start of the log until the second bed is planted, or until follow ends.
     readFollowedKinds: async (capability: UntypedCapability) => {
@@ -216,7 +215,7 @@ test('#narrow refuses a reach wider than the capability it narrows', async () =>
 
   const capability = ctx.capability(['garden.plant']);
 
-  expect(() => capability.narrowUnchecked(['garden.plant', 'shed.hang'], [])).toThrow(
+  expect(() => capability.narrowByName(['garden.plant', 'shed.hang'], [])).toThrow(
     /cannot reach shed\.hang/u,
   );
 });

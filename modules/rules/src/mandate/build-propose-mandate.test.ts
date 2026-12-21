@@ -77,7 +77,7 @@ async function setupTest() {
     clock: testHost.clock,
     owner,
     propose: (input: Record<string, unknown>) =>
-      assistant.actUnchecked('rules.propose-mandate', input),
+      assistant.actByName('rules.propose-mandate', input),
     writeNote: () => assistant.act('notebook.write', { title: 'Seed list' }),
     runDue: () => testHost.runWorker('kernel.due'),
     answer: async (choice: 'approve' | 'reject') => {

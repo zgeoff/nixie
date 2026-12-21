@@ -49,7 +49,7 @@ async function answerUpload(
   }
 
   // Refused on its type and length before a byte of it is read.
-  const result = await you.actUnchecked('files.upload', {
+  const result = await you.actByName('files.upload', {
     name: url.searchParams.get('name') ?? '',
     mediaType: request.headers.get('content-type') ?? '',
     bytes: length,
@@ -76,7 +76,7 @@ async function answerDownload(
   you: OperationCapability,
   fileID: string,
 ): Promise<Response> {
-  const result = await you.actUnchecked('files.open', { file: fileID });
+  const result = await you.actByName('files.open', { file: fileID });
 
   if (result.kind !== 'done') {
     return Response.json(result, { status: 403 });

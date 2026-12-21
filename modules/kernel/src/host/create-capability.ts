@@ -101,7 +101,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         )
       : Promise.resolve(null);
 
-  const actUnchecked = (name: string, input: unknown, options: ActOptions = {}) => {
+  const actByName = (name: string, input: unknown, options: ActOptions = {}) => {
     if (findOffered(name) === undefined && !hasGone(name)) {
       return Promise.resolve({ kind: 'unreachable', operation: name } as const);
     }
@@ -139,7 +139,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
     cause: grant.cause,
     reach: grant.reach,
     onlyUses: grant.onlyUses,
-    actUnchecked,
+    actByName,
     digest: (name, input) => {
       const entry = findOffered(name);
 
@@ -167,7 +167,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
       return entry === undefined || isEntryResultKept(entry);
     },
-    narrowUnchecked: (narrower, cause, onlyUses = []) => {
+    narrowByName: (narrower, cause, onlyUses = []) => {
       const wider = narrower.filter((name) => !reach.has(name));
 
       if (wider.length > 0) {

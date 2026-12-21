@@ -92,7 +92,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     ) =>
       nixie.host
         .capability(nixie.actors.assistant, [operation], { cause })
-        .actUnchecked(operation, input),
+        .actByName(operation, input),
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'>) =>

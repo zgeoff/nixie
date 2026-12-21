@@ -182,7 +182,7 @@ async function runImports<Role extends string>(
     act: (role, operation, input) =>
       context.operations.get(operation) === undefined
         ? Promise.resolve({ kind: 'unreachable', operation })
-        : host.capability(actors[role], [operation]).actUnchecked(operation, input),
+        : host.capability(actors[role], [operation]).actByName(operation, input),
     write: (work) =>
       context.store.withWriteTransaction(async (tx) => {
         const state = await readInstallationState(tx);

@@ -201,7 +201,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     inDesk,
     tell,
     act: (operation: string, input: unknown) =>
-      running.host.capability().actUnchecked(operation, input),
+      running.host.capability().actByName(operation, input),
 
     // Posts as one actor, from one session, as a client does.
     postAs: (actorID: string, words: string, sessionID: string, threadID = 'home') => {

@@ -301,7 +301,7 @@ test('it refuses a repeating reminder and arms nothing', async () => {
 
   const input: unknown = { text: 'Stretch', dueAtMs: ctx.clock.now() + 60_000, repeat: 'daily' };
 
-  const result = await ctx.owner.actUnchecked('reminders.set', input);
+  const result = await ctx.owner.actByName('reminders.set', input);
   const timers = await ctx.readTimers();
 
   expect(result).toStrictEqual({

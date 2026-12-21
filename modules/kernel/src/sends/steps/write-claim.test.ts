@@ -22,7 +22,7 @@ async function setupTest() {
     belfry,
     readSend,
     ring: async (tune: string) => {
-      const sending = await testHost.capability().actUnchecked('bell.ring', { tune });
+      const sending = await testHost.capability().actByName('bell.ring', { tune });
 
       invariant(sending.kind === 'sending', `the ring ended ${sending.kind}`);
 

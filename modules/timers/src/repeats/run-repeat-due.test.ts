@@ -96,12 +96,12 @@ async function setupTest(startAt: string) {
 
       return rows.map((row) => new Date(row.dueAtMs).toISOString().slice(0, 16));
     },
-    pause: () => running.host.capability().actUnchecked('kernel.pause', {}),
-    resume: () => running.host.capability().actUnchecked('kernel.resume', {}),
+    pause: () => running.host.capability().actByName('kernel.pause', {}),
+    resume: () => running.host.capability().actByName('kernel.resume', {}),
     forgetBed: () =>
       running.host
         .capability()
-        .actUnchecked('kernel.forget', { subject: { type: 'garden.delivery', id: 'bed-1' } }),
+        .actByName('kernel.forget', { subject: { type: 'garden.delivery', id: 'bed-1' } }),
     restart: async () => {
       current.parts = createParts();
 

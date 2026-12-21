@@ -60,7 +60,7 @@ test('it records an action of a brought feature under its own name', async () =>
 
   await ctx.open({ name: 'stall', words: ['wave'] });
 
-  const waved = await ctx.owner.actUnchecked('stall.wave', {});
+  const waved = await ctx.owner.actByName('stall.wave', {});
   const activity = await ctx.owner.act('kernel.activity', {});
 
   invariant(activity.kind === 'done', 'the activity was not read');
@@ -80,7 +80,7 @@ test('it stops offering a brought feature from the commit that takes it away', a
   await ctx.open({ name: 'stall', words: ['wave'] });
   await ctx.close({ name: 'stall', words: ['wave'] });
 
-  const gone = await ctx.owner.actUnchecked('stall.wave', {});
+  const gone = await ctx.owner.actByName('stall.wave', {});
 
   expect({ names: ctx.listNames(), gone }).toStrictEqual({
     names: ['kiosk.greet'],
@@ -202,7 +202,7 @@ test('it offers a brought feature again after a restart', async () => {
     buildMarket(),
   ]);
 
-  const waved = await restarted.capability().actUnchecked('stall.wave', {});
+  const waved = await restarted.capability().actByName('stall.wave', {});
 
   expect(waved).toStrictEqual({
     kind: 'done',
@@ -214,7 +214,7 @@ test('it offers a brought feature again after a restart', async () => {
 
 test('it lets nothing act under the reach entry itself', async () => {
   const ctx = await setupTest();
-  const acted = await ctx.owner.actUnchecked('what market brings', {});
+  const acted = await ctx.owner.actByName('what market brings', {});
 
   expect(acted).toStrictEqual({ kind: 'unreachable', operation: 'what market brings' });
 });
@@ -225,13 +225,13 @@ test('it offers only the brought features a use limit lists', async () => {
   await ctx.open({ name: 'stall', words: ['wave'] });
   await ctx.open({ name: 'cart', words: ['honk', 'roll'] });
 
-  const limited = ctx.owner.narrowUnchecked(
+  const limited = ctx.owner.narrowByName(
     ['what market brings'],
     [],
     [{ type: 'market', in: ['stall', 'cart.honk'] }],
   );
 
-  const rolled = await limited.actUnchecked('cart.roll', {});
+  const rolled = await limited.actByName('cart.roll', {});
 
   expect({ names: limited.list().map((entry) => entry.operation), rolled }).toStrictEqual({
     names: ['stall.wave', 'cart.honk'],
@@ -246,7 +246,7 @@ test('it reaches no brought feature from a capability that names only fixed oper
 
   const fixed = ctx.testHost.capability(['kiosk.greet']);
 
-  const waved = await fixed.actUnchecked('stall.wave', {});
+  const waved = await fixed.actByName('stall.wave', {});
 
   expect(waved).toStrictEqual({ kind: 'unreachable', operation: 'stall.wave' });
 });

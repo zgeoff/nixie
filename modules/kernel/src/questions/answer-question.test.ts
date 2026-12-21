@@ -191,7 +191,7 @@ async function setupTest() {
     prepared,
     dug,
     answerAs: (reach: readonly ('kernel.answer' | 'garden.plant')[], answer: Answer) =>
-      testHost.host.capability(helper, reach).actUnchecked('kernel.answer', answer),
+      testHost.host.capability(helper, reach).actByName('kernel.answer', answer),
     readAnsweredSentences: async () => {
       const listed = await capability.act('kernel.questions', { state: 'answered' });
 

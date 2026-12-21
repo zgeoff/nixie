@@ -58,7 +58,7 @@ export async function runToolUse(
   const result: ActionResult =
     translated.kind === 'invalid'
       ? translated
-      : await capability.actUnchecked(listing.operation, translated.value, { signal: use.signal });
+      : await capability.actByName(listing.operation, translated.value, { signal: use.signal });
 
   return resolveToolOutcome(listing, result, options, {
     threadID: use.threadID,

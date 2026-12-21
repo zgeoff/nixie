@@ -47,7 +47,7 @@ test('it finds what an action under a key became, without acting, and null befor
 test('it finds an action by its key after the input schema renamed the field it took', async () => {
   const ctx = await setupTest();
 
-  const acted = await ctx.you.actUnchecked(
+  const acted = await ctx.you.actByName(
     'shed.label',
     { name: 'Tools' },
     { once: 'thread-1/call-1' },
@@ -108,7 +108,7 @@ test.each([
 test('it answers a repeat under a key with what the first became after its operation has gone', async () => {
   const ctx = await setupTest();
 
-  const first = await ctx.you.actUnchecked(
+  const first = await ctx.you.actByName(
     'bell.ring',
     { tune: 'evensong' },
     { once: 'thread-1/call-1', waitForOutcomeMs: 5000 },
@@ -116,7 +116,7 @@ test('it answers a repeat under a key with what the first became after its opera
 
   ctx.belfry.isBellUp = false;
 
-  const repeat = await ctx.you.actUnchecked(
+  const repeat = await ctx.you.actByName(
     'bell.ring',
     { tune: 'evensong' },
     { once: 'thread-1/call-1' },
