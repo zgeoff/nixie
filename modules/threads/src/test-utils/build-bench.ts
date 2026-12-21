@@ -28,6 +28,9 @@ export interface BenchOptions {
 
   // What the bench does for a thread about to step between runs.
   readonly onWoken?: (tx: WriteTx<BenchScope>, threadID: string) => Promise<void>;
+
+  // Steps the bench's threads through a pause of all of nixie, as a conversation does.
+  readonly runsWhileHeld?: true;
 }
 
 export type Bench = ReturnType<typeof buildBench>;
@@ -76,6 +79,7 @@ export function buildBench(options: BenchOptions) {
         slots: 1,
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
         onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
+        ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
       }),
     },
   });

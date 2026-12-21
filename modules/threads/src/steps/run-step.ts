@@ -17,7 +17,7 @@ import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
-import { isThreadHeld } from './is-thread-held.ts';
+import { isCauseHeld } from './is-cause-held.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Saying } from './write-said.ts';
 import { writeStepWoken } from './write-step-woken.ts';
@@ -107,7 +107,10 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      if ((await tx.readStoppedCause(cause)) !== null) {
+      // A hold keeps a thread from its next step, and never from keeping what this one did.
+      const state = await tx.readCauseState(cause);
+
+      if (state.stopped !== null) {
         isRevoked = true;
         throw new StepOverError(threadID);
       }
@@ -261,13 +264,13 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
-  if ((await tx.readStoppedCause(collectThreadSubjects(thread))) !== null) {
+  const state = await tx.readCauseState(collectThreadSubjects(thread));
+
+  if (state.stopped !== null) {
     return { kind: 'over', end: 'revoked' };
   }
 
-  const holds = await tx.readHolds();
-
-  if (isThreadHeld(holds, threadID)) {
+  if (isCauseHeld(state.held, deps.options.runsWhileHeld === true)) {
     return { kind: 'over', end: 'ended' };
   }
 

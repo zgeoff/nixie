@@ -1,8 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
-import { isThreadHeld } from './is-thread-held.ts';
+import { isCauseHeld } from './is-cause-held.ts';
 import { pickNextThreadID } from './pick-next-thread-id.ts';
 
 export interface NextThread {
@@ -12,27 +13,50 @@ export interface NextThread {
   readonly nextAtMs: number | null;
 }
 
+// The feature whose threads are listed, and whether its runner steps them through a pause of all
+// of nixie.
+interface ListedRunner {
+  readonly feature: string;
+  readonly runsWhileHeld: boolean;
+}
+
 // The open thread of the feature to step now: one that a crash cut mid-step, one whose turn the user
 // interrupted, one that is due, or one with an unread message that wakes it, the longest waiting first, and one whose last step failed
 // after all the others. A held thread waits for a round after its hold is released.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
-  feature: string,
+  runner: ListedRunner,
   running: ReadonlySet<string>,
   failed: ReadonlySet<string>,
 ): Promise<NextThread> {
   const open = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'is_stepping', 'is_interrupted', 'next_at_ms'])
-    .where('feature', '=', feature)
+    .select([
+      'thread_id',
+      'cause',
+      'run_type',
+      'run_id',
+      'is_stepping',
+      'is_interrupted',
+      'next_at_ms',
+    ])
+    .where('feature', '=', runner.feature)
     .where('state', '=', 'open')
     .execute();
 
-  const holds = await tx.readHolds();
+  const free: typeof open = [];
 
-  const free = open.filter(
-    (thread) => !running.has(thread.thread_id) && !isThreadHeld(holds, thread.thread_id),
-  );
+  for (const thread of open) {
+    if (running.has(thread.thread_id)) {
+      continue;
+    }
+
+    const state = await tx.readCauseState(collectThreadSubjects(thread));
+
+    if (!isCauseHeld(state.held, runner.runsWhileHeld)) {
+      free.push(thread);
+    }
+  }
 
   const waking =
     free.length === 0

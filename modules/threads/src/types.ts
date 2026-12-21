@@ -227,6 +227,11 @@ export interface RunnerOptions<S extends Scope> {
   // finished. A feature whose work is counted by run begins one here. The step that tidies up after
   // a stop runs without it, unless another message woke the thread too.
   readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
+
+  // Steps the feature's threads through a pause of all of nixie, such as a conversation that the
+  // user goes on talking to. A hold on any subject of a thread's cause still keeps it from its next
+  // step, and the kernel still holds the sends and the approved actions of its steps.
+  readonly runsWhileHeld?: true;
 }
 
 export interface NewThread {
