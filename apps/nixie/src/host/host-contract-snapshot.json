@@ -42,7 +42,7 @@
               },
               "reason": {
                 "type": "string",
-                "enum": ["folder-exists", "no-parent", "folder-reserved"]
+                "enum": ["not-absolute", "folder-exists", "no-parent", "folder-reserved"]
               },
               "detail": {
                 "type": "string"

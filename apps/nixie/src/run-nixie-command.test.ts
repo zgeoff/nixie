@@ -20,6 +20,7 @@ import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { requestHostBackup } from './host/request-host-backup.ts';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import type { CommandIO } from './run-nixie-command.ts';
@@ -496,6 +497,24 @@ test('it backs up a running nixie through its host, which says how long it held 
       expect.stringMatching(/^the backup holds no root key/u),
     ],
     files: ['keys.db', 'nixie.db'],
+  });
+});
+
+test("it refuses a host backup into a relative folder, so the host's working folder never decides where it goes", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const answer = await requestHostBackup(ctx.socketPath, fetch, 'saved', 60_000);
+
+  expect({ answer, isRecorded: existsSync(`${ctx.dataPath}.last-backup`) }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      reason: 'not-absolute',
+      detail: 'saved is not an absolute path; name the folder by its absolute path',
+    },
+    isRecorded: false,
   });
 });
 

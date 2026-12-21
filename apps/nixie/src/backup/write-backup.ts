@@ -1,5 +1,5 @@
 import { existsSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
@@ -21,6 +21,14 @@ export interface BackupRequest {
 // the keys of an upgrade copy beside the store. Once the copy is whole, it records the backup beside
 // the data file, for the health check to read.
 export async function writeBackup(store: Store, request: BackupRequest): Promise<BackupAnswer> {
+  if (!isAbsolute(request.folder)) {
+    return {
+      kind: 'refused',
+      reason: 'not-absolute',
+      detail: `${request.folder} is not an absolute path; name the folder by its absolute path`,
+    };
+  }
+
   if (existsSync(request.folder) || existsSync(`${request.folder}.partial`)) {
     return {
       kind: 'refused',
