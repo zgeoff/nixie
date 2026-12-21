@@ -89,20 +89,21 @@ function readActionRows(
 
   const about = filter.about;
 
-  // The actions done for the subject, and those that drew on it.
+  // The actions done for the subject, and those that read or drew on it.
   if (about !== undefined) {
     listed = listed.where((eb) =>
       eb.or(
-        (['kernel_action_causes', 'kernel_action_sources'] as const).map((table) =>
-          eb(
-            'action_id',
-            'in',
-            eb
-              .selectFrom(table)
-              .select('action_id')
-              .where('subject_type', '=', about.type)
-              .where('subject_id', '=', about.id),
-          ),
+        (['kernel_action_causes', 'kernel_action_reads', 'kernel_action_sources'] as const).map(
+          (table) =>
+            eb(
+              'action_id',
+              'in',
+              eb
+                .selectFrom(table)
+                .select('action_id')
+                .where('subject_type', '=', about.type)
+                .where('subject_id', '=', about.id),
+            ),
         ),
       ),
     );

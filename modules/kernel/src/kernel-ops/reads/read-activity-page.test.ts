@@ -84,12 +84,28 @@ async function setupTest() {
     },
   });
 
+  // It reads the book's record and names no source, so it only read the book.
+  const inspect = kit.operation({
+    description: 'Reads the record of a lent book.',
+    input: z.object({ bookEventID: z.string() }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Inspect a book.', fields: [] }),
+    sources: () => [],
+    apply: async (tx, input) => {
+      await tx.readPayload(input.bookEventID);
+
+      return done(null);
+    },
+  });
+
   const shelf = kit.feature({
     operations: {
       'shelf.lend': lend,
       'shelf.weigh': weigh,
       'shelf.peek': peek,
       'shelf.post': post,
+      'shelf.inspect': inspect,
     },
     projections: [
       kit.projection({
@@ -137,6 +153,20 @@ async function setupTest() {
       return lent;
     },
     weigh: (shelfName: string) => host.capability().act('shelf.weigh', { shelf: shelfName }),
+    shelveBook: () =>
+      host.write(shelf, (tx) =>
+        tx.append({ kind: 'shelf.book-lent', subject: tx.newSubject('shelf.book'), payload: {} }),
+      ),
+    inspect: (bookEventID: string) => host.capability().act('shelf.inspect', { bookEventID }),
+
+    // The operation of each record on one page the inspection view reads.
+    readOperations: async (request: ActivityRequest) => {
+      const page = await view.act('kernel.activity', request);
+
+      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+      return page.value.records.map((record) => record.operation);
+    },
     forget: (subject: SubjectRef) => host.capability().act('kernel.forget', { subject }),
 
     // The summaries of one page the inspection view reads, with its paging fields.
@@ -343,6 +373,17 @@ test('it keeps fromMs, toMs and about beside a query', async () => {
   });
 
   expect(page.records).toStrictEqual(['Lend Emma.']);
+});
+
+test('it lists an action that only read a record under about naming that record', async () => {
+  const ctx = await setupTest();
+  const book = await ctx.shelveBook();
+
+  await ctx.inspect(book.eventID);
+
+  const operations = await ctx.readOperations({ about: book.subject });
+
+  expect(operations).toStrictEqual(['shelf.inspect']);
 });
 
 test('it pages a query oldest first with no repeat and no gap', async () => {

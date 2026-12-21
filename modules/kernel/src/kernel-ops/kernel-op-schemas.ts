@@ -319,7 +319,7 @@ export const KERNEL_OP_SCHEMAS = {
       about: field
         .subject()
         .describe(
-          'Lists only the actions done for this one thing, such as a task, and those that drew on it.',
+          'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
         )
         .exactOptional(),
       query: z
