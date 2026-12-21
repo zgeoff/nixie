@@ -1,7 +1,44 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { openKeywordIndex } from './open-keyword-index.ts';
 
+// Watches the statements the index sends SQLite, so a test can read the plan of each one that
+// changes the entries, and see whether it finds its row by row number or reads every row.
 function setupTest() {
+  const spies = [
+    spyOn(Database.prototype, 'query'),
+    spyOn(Database.prototype, 'prepare'),
+    spyOn(Database.prototype, 'run'),
+  ];
+
+  onTestFinished(() => {
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  });
+
+  // Each distinct statement that changes the entries, with the database it ran on.
+  const collectChanges = () => {
+    const changes = new Map<string, Database>();
+
+    for (const spy of spies) {
+      for (const [place, args] of spy.mock.calls.entries()) {
+        const [sql] = args;
+        const db = spy.mock.contexts[place];
+
+        if (
+          typeof sql === 'string' &&
+          /^\s*(?:DELETE|UPDATE)\b/iu.test(sql) &&
+          db instanceof Database
+        ) {
+          changes.set(sql, db);
+        }
+      }
+    }
+
+    return [...changes].filter(([sql]) => sql.includes('keyword_index'));
+  };
+
   const index = openKeywordIndex();
 
   onTestFinished(() => {
@@ -17,7 +54,18 @@ function setupTest() {
   const readKeys = (words: string, query: Parameters<typeof index.readMatches>[1]) =>
     index.readMatches(words.split(' '), query).map((match) => match.key);
 
-  return { index, setEntries, readKeys };
+  return {
+    index,
+    setEntries,
+    readKeys,
+    readChangePlans: () =>
+      collectChanges().flatMap(([sql, db]) =>
+        db
+          .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+          .values()
+          .map((row) => String(row.at(-1))),
+      ),
+  };
 }
 
 test('it ranks the entries that hold any query word, best first, with higher scores for better matches', () => {
@@ -125,6 +173,16 @@ test('it forgets the old words of an entry that is set again after another entry
     ctx.readKeys('lemon', { limit: 10 }),
     ctx.readKeys('plum', { limit: 10 }).toSorted(),
   ]).toStrictEqual([['item-a'], ['item-b', 'item-c']]);
+});
+
+test('it replaces and removes an entry through its row number, never by reading every row', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'lemon cake', 'item-b': 'lemon tart' });
+  ctx.setEntries({ 'item-a': 'plum jam' });
+  ctx.index.remove('item-b');
+
+  expect(ctx.readChangePlans()).toStrictEqual(['SCAN keyword_index VIRTUAL TABLE INDEX 0:=']);
 });
 
 test('it finds nothing for a query with no words', () => {
