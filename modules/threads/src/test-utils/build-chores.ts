@@ -213,16 +213,9 @@ export function buildChores(options: ChoresOptions) {
             ...(input.untilMs === undefined ? {} : { untilMs: input.untilMs }),
           });
 
-          if (refused === null) {
-            return;
-          }
-
-          const path =
-            refused.path === 'on' || refused.path === 'match'
-              ? ['when', refused.path]
-              : [refused.path];
-
-          return invalid(path, refused.reason);
+          return refused === null
+            ? undefined
+            : invalid(toRefusedPath(refused.path), refused.reason);
         },
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Start a chore', fields: [] }),
@@ -427,6 +420,11 @@ function describe(message: Message): string {
   return text.is(message)
     ? (message.value?.text ?? 'forgotten')
     : `${message.type} ${JSON.stringify(message.value)}`;
+}
+
+// A refused when names its field inside when, and a refused window or end names its own field.
+function toRefusedPath(path: 'on' | 'match' | 'windowMs' | 'untilMs'): string[] {
+  return path === 'on' || path === 'match' ? ['when', path] : [path];
 }
 
 export interface ChoreListing {
