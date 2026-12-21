@@ -14,6 +14,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { runBackup } from '../../backup/run-backup.ts';
 import { runRestore } from '../../backup/run-restore.ts';
+import { writeMissingFiles } from '../../backup/write-missing-files.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 
 function setupTest(storage: string) {
@@ -125,6 +126,7 @@ function setupTest(storage: string) {
         writeCopy: writeStoreCopy,
         restoreCopy: restoreStoreCopy,
         copyFiles: COPY_FILES,
+        writeMissingFiles,
         moveStore: renameSync,
       }),
     runToEnd: async () => {

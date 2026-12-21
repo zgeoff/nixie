@@ -12,7 +12,7 @@ import type {
 } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
-import { writeMissingFiles } from './write-missing-files.ts';
+import type { writeMissingFiles } from './write-missing-files.ts';
 
 export interface RestoreCommand {
   // The backup's folder as the operator named it, which may be relative to where the command runs.
@@ -33,6 +33,9 @@ export interface RestoreCommand {
   readonly writeCopy: typeof writeStoreCopy;
   readonly restoreCopy: typeof restoreStoreCopy;
   readonly copyFiles: typeof COPY_FILES;
+
+  // Adds the backup's files that the files' folder lacks, before the swap.
+  readonly writeMissingFiles: typeof writeMissingFiles;
 
   // Renames the restored store over the one at the data path, in one step.
   readonly moveStore: (from: string, to: string) => void;
@@ -234,7 +237,7 @@ async function writeRestoredStore(
   // Before the swap, which puts the store on a new line: a kill after it would leave a store whose
   // files a rerun refuses to bring. Adding first only adds, so a rerun is safe.
   if (files.filesCopy !== null) {
-    await writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
+    await command.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
   }
 
   // SQLite would replay the old store's log into the restored file.

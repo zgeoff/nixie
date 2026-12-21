@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -25,6 +26,7 @@ import { runBackup } from './run-backup.ts';
 import { runRestore } from './run-restore.ts';
 import { startBarnHost } from './test-utils/start-barn-host.ts';
 import type { BarnPlan } from './test-utils/start-barn-host.ts';
+import { writeMissingFiles } from './write-missing-files.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
@@ -73,12 +75,12 @@ function setupTest() {
       }),
     });
 
-  const backup = (to: string, source = dataPath) =>
+  const backup = (to: string, source = dataPath, filesDir: string | null = null) =>
     runBackup({
       to: join(folder, to),
       dataPath: source,
-      filesDir: null,
-      rootKeyPath: null,
+      filesDir,
+      rootKeyPath: join(folder, 'root.key'),
       socketPath: join(folder, 'no-nixie.sock'),
       send: fetch,
       print,
@@ -104,11 +106,15 @@ function setupTest() {
     },
     forget: (barn: Barn, note: string) =>
       barn.capability.act('kernel.forget', { subject: { type: 'barn.note', id: note } }),
-    restore: (from: string, openLock: typeof openWriterLock = openWriterLock) =>
+    restore: (
+      from: string,
+      openLock: typeof openWriterLock = openWriterLock,
+      filesDir: string | null = null,
+    ) =>
       runRestore({
         from: join(folder, from),
         dataPath,
-        filesDir: null,
+        filesDir,
         isConfirmed: true,
         print,
         clock,
@@ -118,6 +124,7 @@ function setupTest() {
         writeCopy: writeStoreCopy,
         restoreCopy: restoreStoreCopy,
         copyFiles: COPY_FILES,
+        writeMissingFiles,
         moveStore: renameSync,
       }),
 
@@ -153,7 +160,7 @@ function setupTest() {
     },
 
     // Runs a restore in a child that kills itself at the point it names.
-    restoreThenDie: async (point: string, from: string) => {
+    restoreThenDie: async (point: string, from: string, filesDir: string | null = null) => {
       const child = Bun.spawn(
         [
           process.execPath,
@@ -161,6 +168,7 @@ function setupTest() {
           point,
           join(folder, from),
           dataPath,
+          ...(filesDir === null ? [] : [filesDir]),
         ],
         { cwd: folder, env: { HOME: folder }, stdout: 'pipe', stderr: 'inherit' },
       );
@@ -246,6 +254,28 @@ function setupTest() {
     moveFolder: (from: string, to: string) => {
       renameSync(join(folder, from), join(folder, to));
     },
+
+    // a folder of the test's folder holding these files, as the folder storage keeps files
+    writeFilesFolder: (name: string, files: Readonly<Record<string, string>>) => {
+      mkdirSync(join(folder, name), { recursive: true });
+
+      for (const [file, text] of Object.entries(files)) {
+        writeFileSync(join(folder, name, file), text);
+      }
+
+      return join(folder, name);
+    },
+    removeFile: (name: string) => {
+      rmSync(join(folder, name));
+    },
+
+    // each file in a folder of the test's folder, with its text
+    readTexts: (name: string) =>
+      Object.fromEntries(
+        readdirSync(join(folder, name))
+          .toSorted()
+          .map((file) => [file, readFileSync(join(folder, name, file), 'utf8')]),
+      ),
 
     // a symlink in the test's folder to another of its folders
     linkFolder: (name: string, target: string) => {
@@ -765,3 +795,71 @@ test.each([
     });
   },
 );
+
+test('it leaves the old store whole when killed after adding the files and before the swap, and a rerun restores the backup and replaces no file', async () => {
+  const ctx = setupTest();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'c4d2f9e1-file': 'a recording of rain',
+  });
+
+  const original = await ctx.start(1000);
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved', ctx.dataPath, filesDir);
+
+  const live = await ctx.start(2000);
+  const late = await ctx.writeNote(live, 'mend the fence');
+
+  await live.stop();
+
+  ctx.removeFile(join('kept-files', 'c4d2f9e1-file'));
+
+  ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'the live picture of the beans',
+    'e9f0a2b4-file': 'a picture taken since',
+  });
+
+  const killed = await ctx.restoreThenDie('added-files', 'saved', filesDir);
+
+  const filesAfterKill = ctx.readTexts('kept-files');
+
+  const after = await ctx.start(3000);
+  const holdsAfterKill = await after.readHolds();
+  const isLateErased = await ctx.readIsErased(after, late);
+
+  await after.stop();
+
+  const code = await ctx.restore('saved', openWriterLock, filesDir);
+  const rerun = await ctx.start(4000);
+
+  expect({
+    killed: killed.signal,
+    filesAfterKill,
+    holdsAfterKill,
+    isLateErased,
+    code,
+    holds: await rerun.readHolds(),
+    files: ctx.readTexts('kept-files'),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    killed: 'SIGKILL',
+    filesAfterKill: {
+      'b7e3c1a0-file': 'the live picture of the beans',
+      'c4d2f9e1-file': 'a recording of rain',
+      'e9f0a2b4-file': 'a picture taken since',
+    },
+    holdsAfterKill: [],
+    isLateErased: false,
+    code: 0,
+    holds: ['kernel.restored'],
+    files: {
+      'b7e3c1a0-file': 'the live picture of the beans',
+      'c4d2f9e1-file': 'a recording of rain',
+      'e9f0a2b4-file': 'a picture taken since',
+    },
+    leftovers: [],
+  });
+});

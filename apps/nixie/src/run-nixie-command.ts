@@ -14,6 +14,7 @@ import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
+import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { openNodeFolder } from './files/open-node-folder.ts';
@@ -206,6 +207,7 @@ function runCopyCommand(
     writeCopy: writeStoreCopy,
     restoreCopy: restoreStoreCopy,
     copyFiles: COPY_FILES,
+    writeMissingFiles,
     moveStore: renameSync,
   });
 }
