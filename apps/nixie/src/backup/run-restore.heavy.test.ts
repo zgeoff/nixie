@@ -6,6 +6,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -244,6 +245,11 @@ function setupTest() {
     },
     moveFolder: (from: string, to: string) => {
       renameSync(join(folder, from), join(folder, to));
+    },
+
+    // a symlink in the test's folder to another of its folders
+    linkFolder: (name: string, target: string) => {
+      symlinkSync(join(folder, target), join(folder, name));
     },
   };
 }
@@ -638,6 +644,25 @@ test('it refuses a backup that was cut before it was whole', async () => {
   expect({ code, lines: ctx.lines.slice(-1) }).toStrictEqual({
     code: 1,
     lines: [expect.stringMatching(/^refused no-backup: .*saved\.partial holds no whole backup/u)],
+  });
+});
+
+test('it refuses a backup that was cut before it was whole when named through a symlink', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  ctx.moveFolder('saved', 'saved.partial');
+  ctx.linkFolder('latest', 'saved.partial');
+
+  const code = await ctx.restore('latest');
+
+  expect({ code, lines: ctx.lines.slice(-1) }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused no-backup: .*latest holds no whole backup/u)],
   });
 });
 

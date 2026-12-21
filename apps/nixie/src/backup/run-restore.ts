@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
@@ -51,7 +51,12 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   const backupKeys = join(from, command.copyFiles.apart);
   const hasLive = existsSync(command.dataPath);
 
-  if (from.endsWith('.partial') || !existsSync(backupData)) {
+  // A symlink may name a .partial folder by another name.
+  if (
+    from.endsWith('.partial') ||
+    !existsSync(backupData) ||
+    realpathSync(from).endsWith('.partial')
+  ) {
     command.print(
       `refused no-backup: ${from} holds no whole backup; name the folder that nixie backup wrote`,
     );
