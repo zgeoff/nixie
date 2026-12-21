@@ -8,25 +8,21 @@ policy says to, then prepares, applies and sends.
 Put the facts of a domain in its feature: its input and output, its impact, the sentence that
 describes one action, and the guidance the model reads. In the distribution, choose which features
 run, wire each port a feature declares, and settle every consent question. Give each operation of a
-new feature a row in the distribution's capabilities table that names who may call it, as step 4 of
-[A feature from start to end](#a-feature-from-start-to-end) says. The web client then picks up each
-operation whose row names `you`, and the model each one whose row names `conversation` or `tasks`,
-with no change of their own.
+new feature a row in the distribution's capabilities table that names who may call it, as
+[step 4](#a-feature-from-start-to-end) says. The web client then picks up each operation whose row
+names `you`, and the model each one whose row names `conversation` or `tasks`, unchanged.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and something else implements: another
 feature, such as the receiver that reminders deliver to, or an adapter, such as a sandbox. The
-policy is the function that rules on each call, and the standard distribution builds it from the
-user's rules.
+policy rules on each call, and the standard distribution builds it from the user's rules.
 
-Find the folders, the tags and the checks that hold each boundary in
-[the code layout](code-layout.md), and how events, projections and erasure work in
-[the event log](event-log.md).
+Find the folders, tags and boundary checks in [the code layout](code-layout.md), and how events,
+projections and erasure work in [the event log](event-log.md).
 
 ## Layers
 
-A package depends only on the layers its tag allows. Find what each tag allows in
-[the code layout](code-layout.md#tags).
+A package depends only on the layers its tag allows, as [the code layout](code-layout.md#tags) says.
 
 | Layer        | Tag          | Holds                                                                                                                                          |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,8 +44,7 @@ So declare `impact` truthfully, and the ask follows from it.
 
 ## Operations
 
-An operation needs `description`, `input`, `output`, `impact`, `describe` and `apply`. Every other
-field is optional.
+An operation needs `description`, `input`, `output`, `impact`, `describe` and `apply`, and no more.
 
 - Write `description` for the model. It is the one place for when and how the model uses the
   operation, and the regular tool's description is this text, word for word.
@@ -104,8 +99,7 @@ Start refuses a host whose features break a naming rule, and says which:
   or `qst`, which the kernel holds. Its short IDs read like `drk_3k9a`.
 
 A tool name starts with a letter and holds lowercase letters, digits and underscores, at most 64
-long. The kernel refuses to make a capability that reaches two operations with the same tool name,
-so the model never calls the wrong one.
+long. The kernel refuses a capability that reaches two operations with the same tool name.
 
 Name each table `<feature>_*`, and add migrations only at the end of the feature's list, because the
 store records a checksum of each one and refuses an edited migration.
@@ -195,11 +189,9 @@ own SQLite store, with a policy that allows every call unless the test passes on
 ```ts
 test('it adds each logged glass to the total', async () => {
   const testHost = await startTestHost({ features: [water().feature] });
-
   const you = testHost.capability();
 
   await you.act('water.log', { glasses: 2 });
-
   const result = await you.act('water.log', { glasses: 1 });
 
   expect(result).toMatchObject({ kind: 'done', value: { total: 3 } });
@@ -225,9 +217,8 @@ To install the feature:
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
 
-The feature writes no tool. The distribution generates the assistant's regular tools from the
-operations in its reach. From `water.log` it makes a tool named `water_log`, with the operation's
-description word for word and an input schema whose `glasses` field reads "How many glasses."
+The feature writes no tool. From `water.log` the distribution makes a tool named `water_log`, with
+the operation's description word for word and a `glasses` field that reads "How many glasses."
 
 ## Wiring between features
 
@@ -242,21 +233,18 @@ To bring outside input into a feature that has no operation for it, give the fea
 and call it from the distribution through `host.writePorts`. It runs the ports in one transaction
 and records no action, so no capability and no model tool reaches it.
 
-To make a feature's records searchable, declare a `SearchOwner` from `@heynixie/search` that names
-the feature's event kinds and the text each kind gives for keywords and for meaning. Build one
-search per distribution with `buildNixieSearch` in `apps/nixie/src/search/`, and pass the feature
-`search.for(<owner>)`. Put its `feed` in the `inMemory` list of `kit.feature`, and run its
-`encodeWorker` as one of the feature's workers. The worker keeps vectors as the feature's
-[derived attachments](event-log.md#derived-attachments) and encodes outside any transaction. Keyword
-search works before the encoder loads. `modules/memory` shows the whole pattern.
+To make a feature's records searchable, list `search.use({ declarations })` from `@heynixie/search`
+in the feature's `uses`, naming its event kinds and the text each gives for keywords and meaning.
+The search service feeds the use's index and runs its encode worker as the feature, so the vectors
+are the feature's [derived attachments](event-log.md#derived-attachments) and a forget takes them.
+Keyword search works before the encoder loads. `modules/memory` searches by text and by phrase.
 
 ## Configuration
 
 Each value of configuration has one owner.
 
-- The distribution reads bootstrap config from the environment once, before the store opens: what
-  the host needs to open and serve, such as `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and
-  `NIXIE_PORT`.
+- The distribution reads what the host needs to open and serve from the environment once, before the
+  store opens, such as `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_PORT`.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.
