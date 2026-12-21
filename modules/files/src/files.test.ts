@@ -895,6 +895,32 @@ test('it saves one picture when an action is repeated under its key', async () =
   expect(ctx.outside.held.size).toBe(1);
 });
 
+test('it stages the bytes as they were when staging began, though the caller grows them during the write', async () => {
+  const ctx = await setupTest();
+
+  const buffer = new ArrayBuffer(4, { maxByteLength: 16 });
+
+  new Uint8Array(buffer).set([1, 2, 3, 4]);
+
+  const saving = ctx.writeStaged({
+    name: 'beds.bin',
+    mediaType: 'application/octet-stream',
+    bytes: new Uint8Array(buffer),
+  });
+
+  buffer.resize(7);
+
+  const saved = await saving;
+  const read = await ctx.service.web.readOpened(saved.id);
+
+  invariant(read.kind === 'read', `the staged file reads back: ${read.kind}`);
+
+  expect({ size: read.file.bytes, bytes: read.bytes }).toStrictEqual({
+    size: 4,
+    bytes: new Uint8Array([1, 2, 3, 4]),
+  });
+});
+
 test('it saves a staged file once', async () => {
   const ctx = await setupTest();
   const staged = await ctx.stagePicture();
