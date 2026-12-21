@@ -131,7 +131,7 @@ async function setupTest() {
   const running = { host: first };
 
   const act = (operation: string, input: unknown) =>
-    running.host.capability().actUnchecked(operation, input);
+    running.host.capability().actByName(operation, input);
 
   const inChores = <T>(work: (tx: WriteTx<ChoresScope>) => Promise<T>) =>
     running.host.write(current.parts.chores.feature, work);
@@ -148,7 +148,7 @@ async function setupTest() {
     actFor: (cause: readonly SubjectRef[], operation: string, input: unknown) =>
       running.host.host
         .capability(assistant, ['chores.create'], { cause })
-        .actUnchecked(operation, input),
+        .actByName(operation, input),
     create: async (input: object): Promise<string> => {
       const made = await act('chores.create', input);
 
