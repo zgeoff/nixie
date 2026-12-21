@@ -1148,6 +1148,26 @@ test.each([
   },
 );
 
+test("it stores a recording a feature stages as MP4's own type, with the type and length its bytes give", async () => {
+  const ctx = await setupTest();
+
+  const m4a = buildMP4Bytes({ timescale: 1000, duration: 9000 });
+
+  const saved = await ctx.writeStaged({
+    name: 'wren.m4a',
+    mediaType: 'application/mp4',
+    bytes: m4a,
+  });
+
+  expect(saved).toStrictEqual({
+    id: expect.any(String),
+    name: 'wren.m4a',
+    mediaType: 'audio/mp4',
+    bytes: m4a.length,
+    durationMs: 9000,
+  });
+});
+
 test('it stores a video a feature stages as a video, though its sound track reads as a recording', async () => {
   const ctx = await setupTest();
 

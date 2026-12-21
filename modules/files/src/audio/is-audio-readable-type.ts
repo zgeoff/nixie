@@ -1,7 +1,9 @@
-// Ogg's own type holds Opus and Vorbis recordings, and bytes of no stated type may be any recording.
-// A video type stays a video, though its sound track would read as a recording.
+// The containers' own types, which can hold a recording, and bytes of no stated type. WAV, FLAC, MP3
+// and AAC have only audio types. A video type stays a video, though its sound track would read as a
+// recording.
 const OTHER_AUDIO_TYPES: ReadonlySet<string> = new Set([
   'application/ogg',
+  'application/mp4',
   'application/octet-stream',
 ]);
 
