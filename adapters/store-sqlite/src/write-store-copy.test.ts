@@ -384,6 +384,24 @@ test('#readLineID reads the line a restore started, not the line of the store it
   expect(lineID).toBe('restored.db-line');
 });
 
+test('#readLineID reads the later of two restores that start at the same seq', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.openAt('restored.db');
+
+  await restored.copy('second-copy', 20_000);
+  await ctx.restore('second-copy', 'second-copy', 'restored-again.db');
+
+  const again = await ctx.openAt('restored-again.db');
+  const lineID = await again.readLineID();
+
+  expect(lineID).toBe('restored-again.db-line');
+});
+
 test.each([
   {
     name: 'a line with no ID',
