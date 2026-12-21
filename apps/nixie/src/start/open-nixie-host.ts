@@ -64,14 +64,52 @@ export interface NixieOpening {
   readonly endUpgrade?: () => Promise<void>;
 }
 
-// Starts the standard distribution's host on a store that is open and locked. A refusal closes the
-// store.
+type ResolvedPlan =
+  | {
+      readonly kind: 'planned';
+      readonly installation: OpenedInstallation<NixieRole>;
+      readonly nixie: Nixie;
+      readonly stopNetwork: () => void;
+    }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+// Starts the standard distribution's host on a store that is open and locked. A refusal or a throw
+// closes the store, which frees its writer lock.
 export async function openNixieHost(
   store: Store,
   opening: NixieOpening,
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): Promise<OpenedHost> {
+  let resolved: ResolvedPlan;
+
+  try {
+    resolved = await resolveNixiePlan(store, opening, options, deps);
+  } catch (error) {
+    await store.close().catch(() => {});
+
+    throw error;
+  }
+
+  if (resolved.kind === 'refused') {
+    await store.close();
+
+    return resolved;
+  }
+
+  return startNixie(resolved.installation, resolved.nixie, {
+    ...deps,
+    stopNetwork: resolved.stopNetwork,
+  });
+}
+
+// Opens the installation and builds the plan the host starts from, before anything owns the store.
+async function resolveNixiePlan(
+  store: Store,
+  opening: NixieOpening,
+  options: NixiePlanOptions,
+  deps: NixieHostDeps,
+): Promise<ResolvedPlan> {
   const installation = await openInstallation(store, {
     ...opening,
     clock: deps.clock,
@@ -80,8 +118,6 @@ export async function openNixieHost(
   });
 
   if (installation.kind === 'refused') {
-    await store.close();
-
     return installation;
   }
 
@@ -104,12 +140,10 @@ export async function openNixieHost(
   if (issue !== null) {
     const closing = await nixie.closeSearch();
 
-    await store.close();
-
     return { kind: 'refused', reason: 'consent', detail: [issue, ...closing].join('; ') };
   }
 
-  return startNixie(installation, nixie, { ...deps, stopNetwork: network.stop });
+  return { kind: 'planned', installation, nixie, stopNetwork: network.stop };
 }
 
 async function startNixie(
