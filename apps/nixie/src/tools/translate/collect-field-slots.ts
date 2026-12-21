@@ -60,6 +60,9 @@ function pickSubjectTypes(node: SchemaNode): readonly string[] {
   return typeof subjectType === 'string' ? [subjectType] : [];
 }
 
+// The marks of fields where the model writes text for a stored value: a short ID, or a time.
+const TEXT_MARKS: readonly string[] = ['id', 'time', 'subject'];
+
 function collectUnionSlots(
   node: SchemaNode,
   value: unknown,
@@ -67,7 +70,7 @@ function collectUnionSlots(
   walk: Walk,
 ): readonly FieldSlot[] {
   const matching = [...pickBranches(node, 'anyOf'), ...pickBranches(node, 'oneOf')].filter(
-    (branch) => isMatchingNode(branch, value, walk.root),
+    (branch) => isMatchingNode(branch, value, { root: walk.root, textMarks: TEXT_MARKS }),
   );
 
   const found = matching.map((branch) => collectSlots(branch, value, path, walk));

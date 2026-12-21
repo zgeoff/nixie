@@ -108,7 +108,18 @@ test.each([
   ['a list shorter than its least', { type: 'array', minItems: 2 }, [1], false],
   ['a list longer than its most', { type: 'array', maxItems: 1 }, [1, 2], false],
 ])('it answers %s', (_, node, value, isMatching) => {
-  expect(isMatchingNode(node, value, node)).toBe(isMatching);
+  expect(isMatchingNode(node, value, { root: node, textMarks: ['time', 'id', 'subject'] })).toBe(
+    isMatching,
+  );
+});
+
+test.each([
+  ['a field whose mark takes text', ['time'], true],
+  ['a field whose mark takes no text', [], false],
+])('it matches text in %s by that alone', (_, textMarks, isMatching) => {
+  const node = { type: 'integer', field: 'time' };
+
+  expect(isMatchingNode(node, '2027-01-01T09:00', { root: node, textMarks })).toBe(isMatching);
 });
 
 test.each([
@@ -117,7 +128,7 @@ test.each([
 ])('it follows a reference to %s', (_, value, isMatching) => {
   const root = { $defs: { name: { type: 'string' } } };
 
-  expect(isMatchingNode({ $ref: '#/$defs/name' }, value, root)).toBe(isMatching);
+  expect(isMatchingNode({ $ref: '#/$defs/name' }, value, { root, textMarks: [] })).toBe(isMatching);
 });
 
 test.each([
@@ -126,5 +137,5 @@ test.each([
 ])('it follows a reference to the root for %s', (_, value, isMatching) => {
   const root = { type: 'object', properties: { name: { type: 'string' }, parent: { $ref: '#' } } };
 
-  expect(isMatchingNode(root, value, root)).toBe(isMatching);
+  expect(isMatchingNode(root, value, { root, textMarks: [] })).toBe(isMatching);
 });

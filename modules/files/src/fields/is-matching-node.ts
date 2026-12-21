@@ -1,25 +1,32 @@
 import { isRecord } from '@zgeoff/std';
 
+export interface SchemaMatch {
+  // the whole schema, which each reference names a part of
+  readonly root: unknown;
+
+  // the field marks that also take text, such as a short ID the model writes for a stored value
+  readonly textMarks: readonly string[];
+}
+
 // true when the value could be what the schema node describes, following references into the root.
-// A marked field matches any text, as the model writes a short ID or a time there, as well as the
-// stored value. The schema false matches nothing.
-export function isMatchingNode(schema: unknown, value: unknown, root: unknown): boolean {
-  const node = pickTarget(schema, root);
+// The schema false matches nothing.
+export function isMatchingNode(schema: unknown, value: unknown, match: SchemaMatch): boolean {
+  const node = pickTarget(schema, match.root);
 
   if (!isRecord(node)) {
     return node !== false;
   }
 
-  if (typeof node['field'] === 'string' && typeof value === 'string') {
+  if (typeof value === 'string' && match.textMarks.some((mark) => node['field'] === mark)) {
     return true;
   }
 
   return (
     isMatchingType(node['type'], value) &&
     isMatchingConstant(node, value) &&
-    isMatchingFields(node, value, root) &&
-    isMatchingItems(node, value, root) &&
-    isMatchingBranches(node, value, root)
+    isMatchingFields(node, value, match) &&
+    isMatchingItems(node, value, match) &&
+    isMatchingBranches(node, value, match)
   );
 }
 
@@ -77,7 +84,7 @@ function isMatchingConstant(node: Readonly<Record<string, unknown>>, value: unkn
 function isMatchingFields(
   node: Readonly<Record<string, unknown>>,
   value: unknown,
-  root: unknown,
+  match: SchemaMatch,
 ): boolean {
   const properties = node['properties'];
 
@@ -92,7 +99,7 @@ function isMatchingFields(
     required.every((name) => typeof name === 'string' && name in value) &&
     (!isClosed || Object.keys(value).every((name) => name in properties)) &&
     Object.entries(properties).every(
-      ([name, field]) => !(name in value) || isMatchingNode(field, value[name], root),
+      ([name, field]) => !(name in value) || isMatchingNode(field, value[name], match),
     )
   );
 }
@@ -100,7 +107,7 @@ function isMatchingFields(
 function isMatchingItems(
   node: Readonly<Record<string, unknown>>,
   value: unknown,
-  root: unknown,
+  match: SchemaMatch,
 ): boolean {
   if (!Array.isArray(value)) {
     return true;
@@ -116,7 +123,7 @@ function isMatchingItems(
     value.every((item: unknown, index) => {
       const place = index < places.length ? places[index] : node['items'];
 
-      return isMatchingNode(place, item, root);
+      return isMatchingNode(place, item, match);
     })
   );
 }
@@ -124,7 +131,7 @@ function isMatchingItems(
 function isMatchingBranches(
   node: Readonly<Record<string, unknown>>,
   value: unknown,
-  root: unknown,
+  match: SchemaMatch,
 ): boolean {
   const choices = [node['anyOf'], node['oneOf']].flatMap((listed): readonly unknown[] =>
     Array.isArray(listed) ? listed : [],
@@ -133,7 +140,7 @@ function isMatchingBranches(
   const parts: readonly unknown[] = Array.isArray(node['allOf']) ? node['allOf'] : [];
 
   return (
-    (choices.length === 0 || choices.some((branch) => isMatchingNode(branch, value, root))) &&
-    parts.every((part) => isMatchingNode(part, value, root))
+    (choices.length === 0 || choices.some((branch) => isMatchingNode(branch, value, match))) &&
+    parts.every((part) => isMatchingNode(part, value, match))
   );
 }

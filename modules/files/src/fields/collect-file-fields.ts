@@ -87,7 +87,7 @@ function collectFields(
   }
 
   const chosen = [...pickBranches(node, 'anyOf'), ...pickBranches(node, 'oneOf')].find((branch) =>
-    isMatchingNode(branch, value, root),
+    isMatchingNode(branch, value, { root, textMarks: [] }),
   );
 
   return [

@@ -19,6 +19,8 @@ function setupTest() {
       'a pair': z.tuple([z.string(), file]),
       'a record': z.record(z.string(), file),
       'a choice': z.union([z.number(), file]),
+      'a choice of a time or a file': z.union([field.time(), file]),
+      'a choice of a subject or a file': z.union([field.subject(), file]),
       'a choice of kinds': z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('file'), value: file }),
         z.object({ kind: z.literal('text'), value: z.string() }),
@@ -37,6 +39,8 @@ test.each([
   { name: 'a pair', value: ['a', 'b'], paths: ['1'] },
   { name: 'a record', value: { one: 'a' }, paths: ['one'] },
   { name: 'a choice', value: 'a', paths: [''] },
+  { name: 'a choice of a time or a file', value: 'a', paths: [''] },
+  { name: 'a choice of a subject or a file', value: 'a', paths: [''] },
   { name: 'a choice of kinds', value: { kind: 'file', value: 'a' }, paths: ['value'] },
   { name: 'a choice of kinds', value: { kind: 'text', value: 'plain words' }, paths: [] },
   { name: 'two limits at once', value: { cover: 'a' }, paths: ['cover'] },
