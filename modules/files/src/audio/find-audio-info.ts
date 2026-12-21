@@ -17,6 +17,10 @@ type AudioMediaType =
 export interface AudioInfo {
   readonly mediaType: AudioMediaType;
   readonly durationMs: number;
+
+  // the length rounded up from the bytes' own, before any rounding to milliseconds, as a limit
+  // on a recording's length counts it
+  readonly roundedUpSeconds: number;
 }
 
 // The type and the length of an audio file, read from its bytes alone, or null for a file that
@@ -28,7 +32,11 @@ export function findAudioInfo(bytes: Uint8Array): AudioInfo | null {
     return null;
   }
 
-  return { mediaType: found.mediaType, durationMs: Math.round(found.seconds * 1000) };
+  return {
+    mediaType: found.mediaType,
+    durationMs: Math.round(found.seconds * 1000),
+    roundedUpSeconds: Math.ceil(found.seconds),
+  };
 }
 
 interface Found {

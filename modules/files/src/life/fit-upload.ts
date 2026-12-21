@@ -76,7 +76,7 @@ function fitRecording(
 
   const maxDurationMs = rule?.maxDurationMs;
 
-  if (maxDurationMs !== undefined && Math.ceil(info.durationMs / 1000) * 1000 > maxDurationMs) {
+  if (maxDurationMs !== undefined && info.roundedUpSeconds * 1000 > maxDurationMs) {
     return { kind: 'too-long', maxDurationMs };
   }
 

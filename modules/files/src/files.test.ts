@@ -981,6 +981,11 @@ test.each([
     type: 'audio/ogg',
   },
   {
+    title: '20 minutes and a quarter of a millisecond',
+    bytes: buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1200 + 12 }),
+    type: 'audio/ogg',
+  },
+  {
     title: '20 minutes and half a second',
     bytes: buildFLACBytes({ sampleRate: 44_100, samples: 1200.5 * 44_100 }),
     type: 'audio/flac',

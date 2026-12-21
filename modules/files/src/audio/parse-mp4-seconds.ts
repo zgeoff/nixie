@@ -1,4 +1,5 @@
-// The length of an MP4 or M4A file with a track, from the movie header box inside its movie box.
+// The length of an MP4 or M4A file with a sound track, from the movie header box inside its movie
+// box.
 export function parseMP4Seconds(bytes: Uint8Array): number | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -11,11 +12,8 @@ export function parseMP4Seconds(bytes: Uint8Array): number | null {
   const header =
     movie === null ? null : findBox(view, { type: 'mvhd', start: movie.start, end: movie.end });
 
-  const track =
-    movie === null ? null : findBox(view, { type: 'trak', start: movie.start, end: movie.end });
-
-  // a movie with no track holds no sound
-  if (header === null || track === null) {
+  // a movie with no sound track, such as a silent video, is no recording
+  if (movie === null || header === null || !hasSoundTrack(view, movie)) {
     return null;
   }
 
@@ -86,4 +84,32 @@ function findBox(view: DataView, wanted: Wanted): Box | null {
   }
 
   return null;
+}
+
+// Each track's media box holds a handler box, whose type comes after a version, flags and 4 bytes
+// of nothing.
+function hasSoundTrack(view: DataView, movie: Box): boolean {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+
+  let track = findBox(view, { type: 'trak', start: movie.start, end: movie.end });
+
+  while (track !== null) {
+    const media = findBox(view, { type: 'mdia', start: track.start, end: track.end });
+
+    const handler =
+      media === null ? null : findBox(view, { type: 'hdlr', start: media.start, end: media.end });
+
+    const isSound =
+      handler !== null &&
+      handler.end - handler.start >= 12 &&
+      toTag(bytes, handler.start + 8) === 'soun';
+
+    if (isSound) {
+      return true;
+    }
+
+    track = findBox(view, { type: 'trak', start: track.end, end: movie.end });
+  }
+
+  return false;
 }
