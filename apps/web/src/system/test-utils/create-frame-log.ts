@@ -1,8 +1,11 @@
-// The console messages of every frame in a view, such as Chrome's note that a content policy or a
-// sandbox blocked a request. A frame that Chrome runs in another process reports to its own target,
-// which the view's session reaches only by attaching to it.
+// What Chrome logs for every frame in a view, such as its note that a content policy or a sandbox
+// blocked a request, and a way to click inside the first frame. A frame that Chrome runs in another
+// process reports to its own target, which the view's session reaches only by attaching to it.
 export interface FrameLog {
   readonly texts: readonly string[];
+
+  // Clicks at (x, y) in the first frame's own coordinates.
+  writeClick: (x: number, y: number) => Promise<void>;
 }
 
 const EVENT_METHODS = [
@@ -39,11 +42,10 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
       });
     }
 
-    // A frame can close before its call lands, and Chrome then refuses the call.
-    void resolveSettled(
-      sendToView('Target.sendMessageToTarget', { sessionId: sessionPath[0], message }),
-    );
+    return sendToView('Target.sendMessageToTarget', { sessionId: sessionPath[0], message });
   };
+
+  const firstFrame = Promise.withResolvers<readonly string[]>();
 
   const handleEvent = (sessionPath: readonly string[], method: unknown, params: unknown) => {
     if (method === 'Log.entryAdded' && isLogEntryParams(params)) {
@@ -53,9 +55,12 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
     if (method === 'Target.attachedToTarget' && isSessionParams(params)) {
       const framePath = [...sessionPath, params.sessionId];
 
-      // Log.enable also sends the messages the frame logged before it.
-      sendToFrame(framePath, 'Log.enable', {});
-      sendToFrame(framePath, 'Target.setAutoAttach', AUTO_ATTACH);
+      firstFrame.resolve(framePath);
+
+      // Log.enable also sends the messages the frame logged before it. A frame can close before a
+      // call lands, and Chrome then refuses the call.
+      void resolveSettled(sendToFrame(framePath, 'Log.enable', {}));
+      void resolveSettled(sendToFrame(framePath, 'Target.setAutoAttach', AUTO_ATTACH));
     }
 
     if (method === 'Target.receivedMessageFromTarget' && isTargetMessageParams(params)) {
@@ -83,6 +88,23 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
   return {
     get texts() {
       return [...texts];
+    },
+
+    // A click through the view's own input can miss a frame in another process that Chrome hasn't
+    // wired for input yet: 1 in 30 after two animation frames, 17 in 30 with no wait. A click sent
+    // to the frame's own target reaches it once it has loaded.
+    writeClick: async (x, y) => {
+      const framePath = await firstFrame.promise;
+
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await sendToFrame(framePath, 'Input.dispatchMouseEvent', {
+          type,
+          x,
+          y,
+          button: 'left',
+          clickCount: 1,
+        });
+      }
     },
   };
 }

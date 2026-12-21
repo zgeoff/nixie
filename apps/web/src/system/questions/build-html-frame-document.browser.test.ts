@@ -144,13 +144,7 @@ test.each([
     const log = await createFrameLog(ctx.view);
 
     await ctx.view.navigate(`${ctx.origin}/card`);
-
-    // A frame takes clicks only once Chrome has drawn it.
-    await ctx.view.evaluate(
-      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(1))))',
-    );
-
-    await ctx.view.click(200, 150);
+    await log.writeClick(200, 150);
 
     await waitFor(
       () => {
