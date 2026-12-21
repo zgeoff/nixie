@@ -13,6 +13,16 @@ test('it ranks the key that holds more of the query words first', () => {
   ]);
 });
 
+test('it scores a word with its own score in place of 5, in any case', () => {
+  const index = buildWordIndex({ Kettle: 6.4 });
+
+  index.set('kettle', ['kettle', 'whistles']);
+
+  expect(index.readMatches(['KETTLE', 'whistles'], { limit: 5 })).toStrictEqual([
+    { key: 'kettle', score: 11.4 },
+  ]);
+});
+
 test('it leaves out excluded words, excluded keys and scores under the floor', () => {
   const index = buildWordIndex();
 

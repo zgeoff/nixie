@@ -207,6 +207,17 @@ test('it leaves a match below the floor out', async () => {
   expect(context.triggered).toStrictEqual([]);
 });
 
+test('it brings a phrase that scores 6.4 and leaves out one that scores just under', async () => {
+  const ctx = await setupTest({ wordScores: { ferry: 6.39, tram: 6.4 } });
+  const tram = await ctx.remember('Takes the tram to work', ['tram']);
+
+  await ctx.remember('Takes the ferry on Fridays', ['ferry']);
+
+  const context = await ctx.readContext('Is the tram or the ferry running?');
+
+  expect(context.triggered.map((item) => item.itemID)).toStrictEqual([tram.itemID]);
+});
+
 test('it ignores a name word that search leaves out', async () => {
   const ctx = await setupTest({ excludedWords: ['Robin', 'Ash'] });
 

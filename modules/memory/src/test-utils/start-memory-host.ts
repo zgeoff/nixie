@@ -16,6 +16,9 @@ export interface MemoryHostOptions {
 
   // the names a query leaves out, as the distribution passes search
   readonly excludedWords?: readonly string[];
+
+  // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
+  readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
 
   // the policy asks the owner before each change the assistant makes
@@ -102,7 +105,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
 function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure[]) {
   const searching = search.create({
-    openKeywordIndex: buildWordIndex,
+    openKeywordIndex: () => buildWordIndex(options.wordScores),
     encoder: options.encoder ?? null,
     ...(options.excludedWords === undefined ? {} : { excludedWords: options.excludedWords }),
     report: (failure) => {
