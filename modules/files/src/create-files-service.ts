@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
+import { isAudioReadableType } from './audio/is-audio-readable-type.ts';
 import {
   BYTES_SUBJECT_TYPE,
   FILES_SERVICE,
@@ -268,11 +269,8 @@ export function createFilesService(options: FilesOptions): FilesService {
       const mediaType = pickMediaType(file.mediaType);
 
       // A feature's file stays whole, and a recording's bytes give its type and length when they
-      // can. Bytes of no stated type may be a recording too; any other type is taken at its word.
-      const isMaybeAudio =
-        mediaType.startsWith('audio/') || mediaType === 'application/octet-stream';
-
-      const audio = isMaybeAudio ? findAudioInfo(file.bytes) : null;
+      // can. Any other type is taken at its word.
+      const audio = isAudioReadableType(mediaType) ? findAudioInfo(file.bytes) : null;
 
       const held: HeldFile = {
         key,

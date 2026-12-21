@@ -1109,23 +1109,41 @@ test('it stores a recording a feature stages whole, with the type and length its
   });
 });
 
-test('it stores a recording a feature stages with no type, with the type and length its bytes give', async () => {
+test.each([
+  { title: 'no type', mediaType: 'application/octet-stream' },
+  { title: "Ogg's own type", mediaType: 'application/ogg' },
+])(
+  'it stores a recording a feature stages with $title, with the type and length its bytes give',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const opus = buildOpusBytes({ preSkip: 312, lastGranule: 48_000 * 20 + 312 });
+
+    const saved = await ctx.writeStaged({ name: 'wren', mediaType: row.mediaType, bytes: opus });
+
+    expect(saved).toStrictEqual({
+      id: expect.any(String),
+      name: 'wren',
+      mediaType: 'audio/ogg',
+      bytes: opus.length,
+      durationMs: 20_000,
+    });
+  },
+);
+
+test('it stores a video a feature stages as a video, though its sound track reads as a recording', async () => {
   const ctx = await setupTest();
 
-  const opus = buildOpusBytes({ preSkip: 312, lastGranule: 48_000 * 20 + 312 });
+  const movie = buildMP4Bytes({ timescale: 1000, duration: 9000, tracks: ['vide', 'soun'] });
 
-  const saved = await ctx.writeStaged({
-    name: 'wren',
-    mediaType: 'application/octet-stream',
-    bytes: opus,
-  });
+  const saved = await ctx.writeStaged({ name: 'nest.mp4', mediaType: 'video/mp4', bytes: movie });
 
   expect(saved).toStrictEqual({
     id: expect.any(String),
-    name: 'wren',
-    mediaType: 'audio/ogg',
-    bytes: opus.length,
-    durationMs: 20_000,
+    name: 'nest.mp4',
+    mediaType: 'video/mp4',
+    bytes: movie.length,
+    durationMs: null,
   });
 });
 
