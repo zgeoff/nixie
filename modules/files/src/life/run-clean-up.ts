@@ -6,6 +6,9 @@ import type { HeldFiles } from './create-held-files.ts';
 export interface CleanUpDeps {
   readonly storage: FileStorage;
   readonly heldFiles: HeldFiles;
+
+  // The staged files whose bytes are being put, which wait until the put ends.
+  readonly writing: ReadonlySet<string>;
   readonly nowMs: number;
   readonly read: <T>(work: (tx: ReadTx<FilesScope>) => Promise<T>) => Promise<T>;
   readonly write: <T>(work: (tx: WriteTx<FilesScope>) => Promise<T>) => Promise<T>;
@@ -29,6 +32,10 @@ export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
   const waitingAtMs: number[] = [];
 
   for (const row of rows) {
+    if (row.state === 'staged' && deps.writing.has(row.file_id)) {
+      continue;
+    }
+
     const waitsUntilMs = row.staged_at_ms + STAGED_MS;
     const isWaiting = deps.heldFiles.has(row.file_id) && deps.nowMs < waitsUntilMs;
 

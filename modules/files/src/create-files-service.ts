@@ -90,6 +90,20 @@ export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
 
+  // The staged files whose bytes are being put. The clean-up leaves them alone until the put ends,
+  // so it never removes bytes that a late put then writes back with no note left.
+  const writing = new Set<string>();
+
+  const writeSealed = async (fileID: string, key: Uint8Array, bytes: Uint8Array) => {
+    writing.add(fileID);
+
+    try {
+      await storage.write(fileID, sealBytes(key, bytes, ['file', fileID]));
+    } finally {
+      writing.delete(fileID);
+    }
+  };
+
   const kit = defineFeature<FilesTables>()({
     name: FILES_SERVICE,
     subjects: { file: { shortIDPrefix: 'fle' }, bytes: { shortIDPrefix: 'fby' } },
@@ -191,7 +205,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       const fileID = await readContext().write((tx) => writeStaged(tx.wired, held));
 
       try {
-        await storage.write(fileID, sealBytes(key, file.bytes, ['file', fileID]));
+        await writeSealed(fileID, key, file.bytes);
       } catch (error) {
         heldFiles.delete(fileID);
         throw error;
@@ -270,7 +284,7 @@ export function createFilesService(options: FilesOptions): FilesService {
         return 'refused';
       }
 
-      await storage.write(fileID, sealBytes(held.key, bytes, ['file', fileID]));
+      await writeSealed(fileID, held.key, bytes);
 
       heldFiles.set(fileID, { ...held, isStored: true });
 
@@ -346,6 +360,7 @@ export function createFilesService(options: FilesOptions): FilesService {
           const nextAtMs = await runCleanUp({
             storage,
             heldFiles,
+            writing,
             nowMs: ctx.atMs,
             read: ctx.read,
             write: ctx.write,

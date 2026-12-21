@@ -525,6 +525,82 @@ test('it fails the action, and saves nothing, when the clean-up took a file stag
   });
 });
 
+test('it removes the bytes of an upload whose time ran out while they were put, once they are put', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
+    name: 'bean.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+  const resume = Promise.withResolvers<void>();
+  const reached = Promise.withResolvers<void>();
+
+  ctx.outside.at = (moment) => {
+    if (moment !== 'put') {
+      return Promise.resolve();
+    }
+
+    reached.resolve();
+
+    return resume.promise;
+  };
+
+  const writing = ctx.service.web.writeUpload(file, PNG);
+
+  await reached.promise;
+
+  ctx.host.clock.advance(2 * 60 * 60 * 1000);
+
+  await ctx.cleanUp();
+
+  resume.resolve();
+
+  await writing;
+
+  await ctx.cleanUp();
+
+  expect(ctx.outside.held.size).toBe(0);
+});
+
+test('it saves a file whose bytes were still being put when its time ran out', async () => {
+  const ctx = await setupTest();
+
+  const resume = Promise.withResolvers<void>();
+  const reached = Promise.withResolvers<void>();
+
+  ctx.outside.at = (moment) => {
+    if (moment !== 'put') {
+      return Promise.resolve();
+    }
+
+    reached.resolve();
+
+    return resume.promise;
+  };
+
+  const painting = ctx.inThread('home', 'shed.paint', { subject: 'beans' });
+
+  await reached.promise;
+
+  ctx.host.clock.advance(2 * 60 * 60 * 1000);
+
+  await ctx.cleanUp();
+
+  resume.resolve();
+
+  const painted = await painting;
+
+  expect({ kind: painted.kind, held: ctx.outside.held.size }).toStrictEqual({
+    kind: 'done',
+    held: 1,
+  });
+});
+
 test('it never touches bytes it has no note of', async () => {
   const ctx = await setupTest();
 
