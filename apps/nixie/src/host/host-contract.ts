@@ -19,7 +19,7 @@ export const hostContract = {
   issueCode: oc.input(z.object({})).output(z.object({ code: z.string(), expiresAtMs: z.int() })),
 
   // An empty answer, so a caller can tell a host that answers from a socket that never does before
-  // it asks for work with no deadline.
+  // it asks for work with a long deadline.
   ping: oc.input(z.object({})).output(z.object({})),
 
   // A copy of the store the host holds, into a new folder named by its absolute path. A backup is

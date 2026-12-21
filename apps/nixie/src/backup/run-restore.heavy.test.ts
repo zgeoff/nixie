@@ -79,6 +79,7 @@ function setupTest() {
       socketPath: join(folder, 'no-nixie.sock'),
       send: fetch,
       print,
+      hostDeadlineMs: 60_000,
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,

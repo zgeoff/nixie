@@ -14,6 +14,9 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   readonly send: typeof fetch;
   readonly print: (line: string) => void;
 
+  // How long a running nixie that answered its ping gets to finish the backup.
+  readonly hostDeadlineMs: number;
+
   // The adapter's open, which the command passes in, for a nixie that isn't running.
   readonly openStore: (path: string) => Promise<OpenStore>;
 }
@@ -23,10 +26,25 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
 export async function runBackup(command: BackupCommand): Promise<number> {
   const folder = resolve(command.to);
 
-  const requested = await requestHostBackup(command.socketPath, command.send, folder);
+  const requested = await requestHostBackup(
+    command.socketPath,
+    command.send,
+    folder,
+    command.hostDeadlineMs,
+  );
 
   if (requested.kind === 'failed') {
     command.print(`refused failed: nixie answered ${requested.detail}`);
+
+    return 1;
+  }
+
+  if (requested.kind === 'unfinished') {
+    const seconds = Math.ceil(command.hostDeadlineMs / 1000);
+
+    command.print(
+      `refused unfinished: the nixie running at ${command.socketPath} took the backup on, but did not finish it within ${String(seconds)} s; this command changed nothing, and ${folder} is a backup only once it exists`,
+    );
 
     return 1;
   }

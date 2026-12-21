@@ -15,6 +15,7 @@ import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
+import { HOST_BACKUP_TIMEOUT_MS } from './host/constants.ts';
 import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
 import { serveHostSocket } from './host/serve-host-socket.ts';
@@ -163,6 +164,7 @@ function runCopyCommand(
       socketPath: readSocketPath(dataPath),
       send: io.fetch,
       print: io.print,
+      hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
       clock,
       ids: systemIDs,
       writeCopy: writeStoreCopy,
