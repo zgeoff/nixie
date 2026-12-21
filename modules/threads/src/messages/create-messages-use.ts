@@ -37,7 +37,8 @@ export function createMessagesUse<const Types extends MessageTypes>(
         throw new Error(`${feature} declares no message type ${name}`);
       }
 
-      const parsed = type.value.parse(delivery.value);
+      const schema: z.ZodType = type.value;
+      const parsed = schema.parse(delivery.value);
       const placed = isText ? toPlacedText(parsed) : parsed;
 
       return attachment.getPorts().deliver(wired, {
