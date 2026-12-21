@@ -24,6 +24,7 @@ export async function readRecordPage(
   const past = isNewest ? '<' : '>';
 
   let select = buildRecordSelect(tx, filter)
+    .selectAll()
     .orderBy('seq', direction)
     .limit(page.limit + 1);
 

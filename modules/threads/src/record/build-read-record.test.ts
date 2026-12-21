@@ -98,6 +98,17 @@ async function setupTest() {
           ...(from === undefined ? {} : { from: { thread: from } }),
         }),
       ),
+    tellAll: (texts: readonly string[]) =>
+      inDesk(async (tx) => {
+        for (const text of texts) {
+          await desk.messages.deliver(tx.wired, 'home', 'text', {
+            key: text,
+            value: { text },
+            copies: [],
+            wake: false,
+          });
+        }
+      }),
     sendMemo: (words: string) =>
       host.write(jobs.feature, (tx) =>
         jobs.messages.deliver(tx.wired, 'home', 'memo', {
@@ -218,6 +229,32 @@ test('it pages through what a search found without a repeat', async () => {
   const read = await ctx.readTexts({ query: 'cake', limit: 2, after });
 
   expect(read).toStrictEqual([['user', 'plum cake']]);
+});
+
+test('it pages newest first through a word that hundreds of messages hold', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tellAll(Array.from({ length: 600 }, (_, index) => `plum ${String(index)}`));
+
+  const first = await ctx.readPage({ query: 'plum', include: ['others'], limit: 2 });
+
+  const after = 'next' in first ? first.next : null;
+
+  const read = [
+    await ctx.readTexts({ query: 'plum', include: ['others'], limit: 2 }),
+    await ctx.readTexts({ query: 'plum', include: ['others'], limit: 2, after }),
+  ];
+
+  expect(read).toStrictEqual([
+    [
+      ['others', 'plum 599'],
+      ['others', 'plum 598'],
+    ],
+    [
+      ['others', 'plum 597'],
+      ['others', 'plum 596'],
+    ],
+  ]);
 });
 
 test('it finds a message by its meaning when no word matches', async () => {

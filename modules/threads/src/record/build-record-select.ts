@@ -10,12 +10,12 @@ export interface RecordFilter {
   readonly toMs?: number;
 }
 
-// The words that reached the thread and that it said, with its dates and speakers. A typed message
+// The words that reached the thread and that it said, with its dates and speakers, and no columns
+// chosen yet. A typed message
 // holds facts in place of words, so the record leaves it out.
 export function buildRecordSelect(tx: ReadTx<ThreadsScope>, filter: RecordFilter) {
   let select = tx.db
     .selectFrom('threads_messages')
-    .selectAll()
     .where('thread_id', '=', filter.threadID)
     .where('type', '=', TEXT_TYPE)
     .where('state', 'in', ['unread', 'taken', 'shown'])
