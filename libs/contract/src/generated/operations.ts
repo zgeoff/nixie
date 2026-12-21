@@ -102,7 +102,10 @@ export interface Operations {
       // field: file
       readonly file: string;
     };
-    readonly refusal: never;
+    readonly refusal: {
+      readonly kind: 'refused';
+      readonly message: string;
+    };
   };
 
   // Forgets a message: erases its words and the records that copied them.

@@ -31,7 +31,9 @@ export function code(options: CodeOptions) {
   return kit.feature({
     operations: {
       'code.run': kit.operation(buildRunCode(plan)),
-      'code.send-file': kit.operation(buildSendFile(options.deliver)),
+      'code.send-file': kit.operation(
+        buildSendFile({ deliver: options.deliver, files: kit.uses.files }),
+      ),
       'code.forget': kit.operation(buildForgetRun()),
     },
     projections: [kit.projection(codeProjection)],

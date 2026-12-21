@@ -385,6 +385,48 @@ test('it refuses to send a file the thread may not open', async () => {
   });
 });
 
+test('it refuses to send a file whose stored bytes are damaged, and delivers nothing', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/turnip.txt', 'turnip');
+
+  ctx.damageFile(file);
+
+  const result = await ctx.conversation.act('code.send-file', { file });
+
+  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'refused',
+        message: `The stored copy of the file ${file} is damaged, so nixie cannot read it.`,
+      },
+    },
+    delivered: [],
+  });
+});
+
+test('it refuses to send a file whose stored bytes are gone, and delivers nothing', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/swede.txt', 'swede');
+
+  ctx.outside.held.delete(file);
+
+  const result = await ctx.conversation.act('code.send-file', { file });
+
+  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'refused',
+        message: `No file ${file} is open to this conversation or task. It may have been forgotten.`,
+      },
+    },
+    delivered: [],
+  });
+});
+
 test('it keeps nothing from a run whose input file was forgotten between its prepare and its commit', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/greens.txt', 'kale');
@@ -532,7 +574,7 @@ test('it forgets a run with its files and the messages that sent them, and count
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+      value: { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 2 },
     },
     opened: {
       kind: 'refused',
