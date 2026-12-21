@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { ShortIDs } from '@heynixie/kernel';
 import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { Translated } from '../types.ts';
@@ -7,7 +8,7 @@ import { collectFieldSlots } from './collect-field-slots.ts';
 
 // An ID field passes on a value that is no short ID for the operation to judge, while a subject
 // field can hold only a record, so it takes nothing but a short ID. A short ID of another subject
-// type is refused, so one kind of ID never passes for another.
+// type is refused, so one kind of ID never passes for another. A file field takes a file's short ID.
 export async function resolveToolInput(
   schema: unknown,
   input: unknown,
@@ -21,6 +22,16 @@ export async function resolveToolInput(
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject !== null && !slot.subjectTypes.includes(subject.type)) {
+      issues.push({ path: slot.path, message: 'is the ID of something else' });
+    } else if (subject !== null) {
+      replacements.push({ path: slot.path, value: subject.id });
+    }
+  }
+
+  for (const slot of collectFieldSlots(schema, input, 'file')) {
+    const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
+
+    if (subject !== null && subject.type !== FILE_SUBJECT_TYPE) {
       issues.push({ path: slot.path, message: 'is the ID of something else' });
     } else if (subject !== null) {
       replacements.push({ path: slot.path, value: subject.id });

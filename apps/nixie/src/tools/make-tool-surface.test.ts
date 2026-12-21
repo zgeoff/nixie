@@ -402,7 +402,7 @@ async function setupTest() {
 
       invariant(listing !== undefined);
 
-      return resolveToolOutcome(listing, notice.result, outcomeOptions);
+      return resolveToolOutcome(listing, notice.result, outcomeOptions, { threadID: null });
     },
     writePlant: async () => {
       const result = await testHost.capability(['garden.plant']).act('garden.plant', {

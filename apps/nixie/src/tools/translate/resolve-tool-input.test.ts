@@ -11,12 +11,40 @@ function setupTest(known: Readonly<Record<string, SubjectRef>>) {
   };
 
   const plants = z.array(field.id('garden.plant'));
-  const schema = z.toJSONSchema(z.strictObject({ plants, source: field.subject() }));
+
+  const schema = z.toJSONSchema(
+    z.strictObject({ plants, source: field.subject(), picture: field.file().optional() }),
+  );
 
   return {
     resolve: (input: unknown) => resolveToolInput(schema, input, shortIDs, 'Australia/Sydney'),
   };
 }
+
+test("it resolves a file's short ID in a file field to the file's ID", async () => {
+  const ctx = setupTest({
+    bed_4k2a: { type: 'garden.bed', id: 'bed-1' },
+    fle_7q3z: { type: 'files.file', id: 'file-1' },
+  });
+
+  const translated = await ctx.resolve({ plants: [], source: 'bed_4k2a', picture: 'fle_7q3z' });
+
+  expect(translated).toStrictEqual({
+    kind: 'translated',
+    value: { plants: [], source: { type: 'garden.bed', id: 'bed-1' }, picture: 'file-1' },
+  });
+});
+
+test("it refuses a file field that holds another record's short ID", async () => {
+  const ctx = setupTest({ bed_4k2a: { type: 'garden.bed', id: 'bed-1' } });
+
+  const translated = await ctx.resolve({ plants: [], source: 'bed_4k2a', picture: 'bed_4k2a' });
+
+  expect(translated).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: ['picture'], message: 'is the ID of something else' }],
+  });
+});
 
 test('it resolves an imported v1 short ID beside a short ID of the new shape', async () => {
   const ctx = setupTest({
