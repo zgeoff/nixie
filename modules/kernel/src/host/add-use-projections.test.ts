@@ -40,6 +40,7 @@ test("it adds a service's projection to the feature whose events it keeps", () =
       kind: 'collected',
       owners: [garden],
       uses: new Map([['notes', [{ feature: 'garden', use: notes.buildUse() }]]]),
+      rowNames: [],
     },
   );
 

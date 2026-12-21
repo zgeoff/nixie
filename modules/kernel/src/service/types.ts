@@ -115,6 +115,11 @@ export interface Service<Key extends string = string, Owner extends Feature = Fe
   // Why the service refuses these uses, or null. Runs before anything migrates.
   readonly check?: (uses: readonly InstalledUse[]) => string | null;
 
+  // The names beside operations that these uses install, each with a row in the capabilities
+  // table as an operation has. Start refuses a table that leaves one out, or names one nothing
+  // installs.
+  readonly listRowNames?: (uses: readonly InstalledUse[]) => readonly string[];
+
   // What is wrong with an input of any installed operation. Asked before the operation's own
   // check.
   readonly checkInput?: (input: InputToCheck) => Promise<readonly InvalidInput[]>;

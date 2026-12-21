@@ -74,5 +74,33 @@ test("it installs a service's owner before the features, with the uses it lists"
       ['stamps', [{ feature: 'post', use }]],
       ['post', []],
     ]),
+    rowNames: [],
+  });
+});
+
+test("it collects the names each service's uses install beside operations", () => {
+  const ctx = setupTest();
+
+  const stamps = buildTestService({
+    key: 'stamps',
+    listRowNames: (uses) => uses.map((installed) => `${installed.feature}.stamped`),
+  });
+
+  const use = stamps.buildUse<PostScope>();
+
+  const post = defineFeature<object>()({
+    name: 'post',
+    subjects: {},
+    migrations: [],
+    uses: { stamps: use },
+  }).feature({ operations: {} });
+
+  const garden = ctx.buildFeature('garden');
+
+  expect(collectServices([stamps.service], [post, garden])).toStrictEqual({
+    kind: 'collected',
+    owners: [post, garden],
+    uses: new Map([['stamps', [{ feature: 'post', use }]]]),
+    rowNames: ['post.stamped'],
   });
 });

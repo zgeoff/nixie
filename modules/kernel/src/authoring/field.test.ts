@@ -63,3 +63,35 @@ test('#field.subject takes a record of any type when it lists none', () => {
 
   expect(parsed).toStrictEqual({ success: true, data: { type: 'mail.message', id: 'm-1' } });
 });
+
+test('#field.trigger marks a field that names a trigger so a tool surface can fill it', () => {
+  const schema = z.toJSONSchema(z.object({ when: field.trigger() }));
+
+  expect(schema).toMatchObject({
+    properties: {
+      when: { type: 'object', field: 'trigger', required: ['on', 'match'] },
+    },
+  });
+});
+
+test('#field.trigger takes a trigger by name with any match a wait could hold', () => {
+  const parsed = field.trigger().safeParse({
+    on: 'mail.arrived',
+    match: { from: ['ana@example.com'], since: null, count: 2 },
+  });
+
+  expect(parsed).toStrictEqual({
+    success: true,
+    data: { on: 'mail.arrived', match: { from: ['ana@example.com'], since: null, count: 2 } },
+  });
+});
+
+test.each([
+  ['no name', { match: {} }],
+  ['no match', { on: 'mail.arrived' }],
+  ['a match that is no JSON value', { on: 'mail.arrived', match: { at: new Date(0) } }],
+])('#field.trigger refuses a trigger field with %s', (_case, value) => {
+  const parsed = field.trigger().safeParse(value);
+
+  expect(parsed.success).toBe(false);
+});

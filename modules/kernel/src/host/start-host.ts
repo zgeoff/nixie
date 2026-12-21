@@ -32,6 +32,7 @@ import { buildFeatureWriteTx } from './build-feature-write-tx.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
+import { collectSendFree } from './collect-send-free.ts';
 import { collectServices } from './collect-services.ts';
 import { buildListing } from './create-capability.ts';
 import { createHost } from './create-host.ts';
@@ -167,6 +168,7 @@ export async function startKernelHost<
       ids: plan.ids,
     },
     points,
+    collected.rowNames,
   );
 
   if (refusal.kind === 'refused') {
@@ -190,9 +192,10 @@ async function openStoreClosingOnThrow(
   plan: KernelPlan<readonly Feature[]>,
   request: InstallationRequest,
   points: OpenPoints,
+  rowNames: readonly string[],
 ): ReturnType<typeof openStore> {
   try {
-    return await openStore(plan, request, points);
+    return await openStore(plan, request, points, rowNames);
   } catch (error) {
     await plan.store.close().catch(() => {});
 
@@ -408,12 +411,6 @@ type CollectedOperations = Extract<
   { kind: 'collected' }
 >['operations'];
 
-// Leaves out every operation that declares a send, so neither a new act nor a resumed approval can
-// queue one.
-function collectSendFree(operations: CollectedOperations): CollectedOperations {
-  return new Map([...operations].filter(([, entry]) => entry.operation.send === undefined));
-}
-
 interface OpenedStore extends LoggedStore {
   readonly operations: CollectedOperations;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
@@ -423,6 +420,7 @@ async function openStore(
   plan: KernelPlan<readonly Feature[]>,
   request: InstallationRequest,
   points: OpenPoints,
+  rowNames: readonly string[],
 ): Promise<OpenedStore | Refusal> {
   if (typeof plan.policy !== 'function') {
     return { kind: 'refused', reason: 'installation', detail: 'start needs a policy' };
@@ -435,7 +433,7 @@ async function openStore(
   }
 
   // Before the store opens, so a refused start changes nothing.
-  const capabilitiesIssue = findCapabilitiesIssue(plan.capabilities, plan.features);
+  const capabilitiesIssue = findCapabilitiesIssue(plan.capabilities, plan.features, rowNames);
 
   if (capabilitiesIssue !== null) {
     return { kind: 'refused', reason: 'capabilities', detail: capabilitiesIssue };

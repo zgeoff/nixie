@@ -7,6 +7,10 @@ export type CollectedServices =
       // Each service's owner, then each feature, in the order the plan lists them.
       readonly owners: readonly Feature[];
       readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
+
+      // The names beside operations that the uses install, each of which takes a row in the
+      // capabilities table.
+      readonly rowNames: readonly string[];
     }
   | { readonly kind: 'refused'; readonly issue: string };
 
@@ -70,5 +74,9 @@ export function collectServices(
     }
   }
 
-  return { kind: 'collected', owners: [...owners, ...features], uses };
+  const rowNames = services.flatMap(
+    (service) => service.listRowNames?.(uses.get(service.key) ?? []) ?? [],
+  );
+
+  return { kind: 'collected', owners: [...owners, ...features], uses, rowNames };
 }

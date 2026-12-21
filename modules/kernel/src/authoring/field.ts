@@ -36,6 +36,10 @@ export const field = {
       )
       .meta({ field: 'subject', subjectTypes: [...subjectTypes] }),
   time: () => z.int().meta({ field: 'time' }),
+
+  // What to wait for: a trigger by its full name, and what to ask of it. A tool surface shows the
+  // model each trigger the caller may wait for now, with the shape of its match.
+  trigger: () => z.object({ on: z.string(), match: z.json() }).meta({ field: 'trigger' }),
   ownerText: () => z.string().meta({ field: 'owner-text' }),
 
   // Text nixie did not write, such as a program's output; a surface fences it before a model reads it.
