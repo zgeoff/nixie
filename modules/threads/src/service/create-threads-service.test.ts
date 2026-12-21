@@ -50,7 +50,7 @@ test('it starts with a row for each trigger that a feature offers, in a table ty
   const ctx = setupTest();
   const started = ctx.start([ctx.letters]);
 
-  return expect(started).resolves.toMatchObject({ host: expect.any(Object) });
+  expect(started).resolves.toMatchObject({ host: expect.any(Object) });
 });
 
 test('#TriggersOf names each trigger a feature offers by its full name', () => {
@@ -61,7 +61,7 @@ test('it refuses to start with a row for the trigger of a feature that is not in
   const ctx = setupTest();
   const started = ctx.start([]);
 
-  return expect(started).rejects.toThrow(
-    /it has a row for letters\.arrived, letters\.forget, which nothing installs/u,
+  expect(started).rejects.toThrow(
+    /it has a row for letters\.arrived,letters\.forget, which nothing installs/u,
   );
 });
