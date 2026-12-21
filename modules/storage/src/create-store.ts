@@ -5,6 +5,7 @@ import { transactionBrand } from './constants.ts';
 import { readCopyMark } from './copy/read-copy-mark.ts';
 import { removeCopyMark } from './copy/remove-copy-mark.ts';
 import { writeCopy } from './copy/write-copy.ts';
+import { readLineID } from './lines/read-line-id.ts';
 import { parseStatementText } from './migrations/parse-statement-text.ts';
 import { pickStatementRefusal } from './migrations/pick-statement-refusal.ts';
 import { readMigrations } from './migrations/read-migrations.ts';
@@ -238,6 +239,7 @@ export function createStore(engine: StoreEngine): Store {
     writeCopy: (request) => runInTurn((db) => writeCopy(db, request)),
     readCopyMark: () => runInTurn((db) => readCopyMark(db)),
     removeCopyMark: () => runInTurn((db) => removeCopyMark(db)),
+    readLineID: () => runInTurn((db) => readLineID(db)),
 
     close: () => {
       if (isInTransaction()) {

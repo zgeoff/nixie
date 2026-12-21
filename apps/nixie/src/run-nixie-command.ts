@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -186,6 +187,7 @@ function runCopyCommand(
     writeCopy: writeStoreCopy,
     restoreCopy: restoreStoreCopy,
     copyFiles: COPY_FILES,
+    moveStore: renameSync,
   });
 }
 

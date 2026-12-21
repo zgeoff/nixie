@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EVENTS_OWNER, KEY_TABLES } from '@heynixie/events';
+import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Migration, Store } from '@heynixie/storage';
 import {
   COPY_FILES,
@@ -78,6 +78,15 @@ async function setupTest() {
         writeCopy: writeStoreCopy,
         apartFile: COPY_FILES.apart,
       }),
+    writeBackup: (copied: Store, name: string) =>
+      writeStoreCopy(copied, {
+        folder: join(folder, name),
+        copyID: crypto.randomUUID(),
+        takenAtMs: clock.now(),
+        apart: KEY_TABLES,
+        seqFrom: LOG_SEQ,
+        lineID: crypto.randomUUID(),
+      }),
     endUpgrade: (name: string) => {
       removeUpgradeKeys(join(folder, name), COPY_FILES.apart);
     },
@@ -144,6 +153,18 @@ test('it keeps the copy of the last working version while starts on the new one 
     copies: [{ sheds: 1, files: ['keys.db', 'nixie.db'] }],
     sheds: 1,
   });
+});
+
+test('it reuses the copy of a store that a backup gave its line, while starts on the new version fail', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeBackup(ctx.store, 'saved');
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+  await ctx.runSheds(ctx.store, 2);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['keys.db', 'nixie.db'] }]);
 });
 
 test('it takes the keys out of the copy once the upgrade ends, and the next upgrade copies again', async () => {

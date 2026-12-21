@@ -186,6 +186,10 @@ export interface Store {
   readonly readCopyMark: () => Promise<CopyMark | null>;
   readonly removeCopyMark: () => Promise<void>;
 
+  // The newest line of history the store is on, which each restore starts afresh; null for a store
+  // that no copy or restore has given a line yet.
+  readonly readLineID: () => Promise<string | null>;
+
   // Waits for the transaction that holds the store. Refused inside a transaction.
   readonly close: () => Promise<void>;
 }

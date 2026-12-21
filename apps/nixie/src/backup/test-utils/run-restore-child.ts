@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -10,10 +11,11 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { runRestore } from '../run-restore.ts';
 
 // For the restore's kill tests: runs a confirmed restore that kills its own process at one point.
-// copied-keys: once the live store's keys are copied. joined: once the restored store is joined
-// beside the data path. swapped: once the restored store is in place, before the lock is released.
 const [point, from, dataPath] = process.argv.slice(2);
-const POINTS = ['copied-keys', 'joined', 'swapped'];
+
+// copied-keys: after the live keys' copy. joined: after the join beside the data path. moving and
+// moved: either side of the restored store's move into place. swapped: before the lock's release.
+const POINTS = ['copied-keys', 'joined', 'moving', 'moved', 'swapped'];
 
 if (
   point === undefined ||
@@ -21,7 +23,9 @@ if (
   dataPath === undefined ||
   !POINTS.includes(point)
 ) {
-  throw new Error('usage: run-restore-child.ts copied-keys|joined|swapped <from> <data path>');
+  throw new Error(
+    'usage: run-restore-child.ts copied-keys|joined|moving|moved|swapped <from> <data path>',
+  );
 }
 
 function killAt(at: string): void {
@@ -65,6 +69,11 @@ const code = await runRestore({
     return joined;
   },
   copyFiles: COPY_FILES,
+  moveStore: (restoring, storePath) => {
+    killAt('moving');
+    renameSync(restoring, storePath);
+    killAt('moved');
+  },
 });
 
 process.stdout.write(`no kill during the restore: ${String(code)}\n`);

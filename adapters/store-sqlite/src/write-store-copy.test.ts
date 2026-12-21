@@ -47,6 +47,7 @@ async function setupTest() {
           lineID: `${file}-line`,
         }),
       readMark: () => store.readCopyMark(),
+      readLineID: () => store.readLineID(),
     };
   };
 
@@ -58,6 +59,7 @@ async function setupTest() {
     openAt,
     write: original.write,
     copy: original.copy,
+    readLineID: original.readLineID,
 
     // Reads one of the test's files by its path under the test's folder.
     readRows: (path: readonly string[], query: string) => {
@@ -350,6 +352,36 @@ test('#restoreStoreCopy starts the restored store on a new line at the seq after
     { line_id: 'store.db-line', from_seq: 0 },
     { line_id: 'restored.db-line', from_seq: 5 },
   ]);
+});
+
+test('#readLineID reads no line from a store that was never copied', async () => {
+  const ctx = await setupTest();
+  const lineID = await ctx.readLineID();
+
+  expect(lineID).toBeNull();
+});
+
+test('#readLineID reads the line a copy gave the store', async () => {
+  const ctx = await setupTest();
+
+  await ctx.copy('copy', 10_000);
+
+  const lineID = await ctx.readLineID();
+
+  expect(lineID).toBe('store.db-line');
+});
+
+test('#readLineID reads the line a restore started, not the line of the store it came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 4 }));
+  await ctx.copy('copy', 10_000);
+  await ctx.restore('copy', 'copy');
+
+  const restored = await ctx.openAt('restored.db');
+  const lineID = await restored.readLineID();
+
+  expect(lineID).toBe('restored.db-line');
 });
 
 test.each([

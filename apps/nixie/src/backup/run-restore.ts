@@ -1,4 +1,4 @@
-import { existsSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
@@ -29,6 +29,9 @@ export interface RestoreCommand {
   readonly writeCopy: typeof writeStoreCopy;
   readonly restoreCopy: typeof restoreStoreCopy;
   readonly copyFiles: typeof COPY_FILES;
+
+  // Renames the restored store over the one at the data path, in one step.
+  readonly moveStore: (from: string, to: string) => void;
 }
 
 type Restored =
@@ -178,15 +181,16 @@ async function writeRestoredStore(
     rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
   }
 
-  // The mark names a copy of the old store, which the restored store's first upgrade must not reuse,
-  // so it goes before the swap. A kill between leaves the old store without it, and that store's
-  // next upgrade takes a fresh copy beside the marked one.
-  rmSync(`${command.dataPath}.upgrading`, { force: true });
-
   // SQLite would replay the old store's log into the restored file.
   rmSync(`${storePath}-wal`, { force: true });
   rmSync(`${storePath}-shm`, { force: true });
-  renameSync(restoring, storePath);
+
+  command.moveStore(restoring, storePath);
+
+  // The mark names a copy of the old store and that store's line of history, so it stays in force
+  // for the old store until the swap. The restored store is on a new line, and its first upgrade
+  // ignores a mark that a kill here leaves.
+  rmSync(`${command.dataPath}.upgrading`, { force: true });
 
   return { kind: 'restored' };
 }

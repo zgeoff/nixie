@@ -3,7 +3,6 @@ import {
   existsSync,
   fsyncSync,
   openSync,
-  readFileSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -13,6 +12,9 @@ import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
+import { readOptionalText } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 
 export interface UpgradeCopyRequest {
   readonly dataPath: string;
@@ -28,7 +30,9 @@ export interface UpgradeCopyRequest {
 // the 3 of the highest versions. Until an upgrade starts well, each start reuses the copy it took.
 export async function writeUpgradeCopy(store: Store, request: UpgradeCopyRequest): Promise<void> {
   const mark = `${request.dataPath}.upgrading`;
-  const kept = readMarkedCopy(mark);
+
+  const lineID = await store.readLineID();
+  const kept = await readMarkedCopy(mark, lineID);
 
   const folder = await (kept === null
     ? writeVersionCopy(store, request, mark)
@@ -37,15 +41,42 @@ export async function writeUpgradeCopy(store: Store, request: UpgradeCopyRequest
   removeOtherCopies(request, folder);
 }
 
-// The copy an upgrade that has not yet started well took, when it is still whole.
-function readMarkedCopy(mark: string): string | null {
-  if (!existsSync(mark)) {
+// The mark names the copy and the line of history of the store it copied. A restore starts a new
+// line, so a mark that a killed restore left names a copy of another store.
+const markSchema = z.strictObject({
+  version: z.literal(1),
+  folder: z.string(),
+  lineID: z.string(),
+});
+
+// The copy an upgrade of this store that has not yet started well took, when it is still whole.
+async function readMarkedCopy(mark: string, lineID: string | null): Promise<string | null> {
+  const text = await readOptionalText(mark);
+
+  if (text === undefined || lineID === null) {
     return null;
   }
 
-  const folder = join(dirname(mark), readFileSync(mark, 'utf8'));
+  const parsed = markSchema.safeParse(parseOptionalJSON(text));
+
+  if (!parsed.success || parsed.data.lineID !== lineID) {
+    return null;
+  }
+
+  const folder = join(dirname(mark), parsed.data.folder);
 
   return existsSync(folder) ? folder : null;
+}
+
+// A mark cut short, or in another shape, names no copy this start can trust.
+function parseOptionalJSON(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    return parsed;
+  } catch {
+    return undefined;
+  }
 }
 
 async function writeVersionCopy(
@@ -68,9 +99,14 @@ async function writeVersionCopy(
     lineID: request.ids.uuid(),
   });
 
+  // The copy gives a store with no line yet its first one, so the line is read after it.
+  const lineID = await store.readLineID();
+
+  invariant(lineID !== null, 'a copy gives the store a line of history');
+
   // Nothing has changed the store yet, so a kill before the mark is on disk only takes the same
   // copy again.
-  writeMark(mark, basename(folder));
+  writeMark(mark, JSON.stringify({ version: 1, folder: basename(folder), lineID }));
 
   return folder;
 }
@@ -88,8 +124,8 @@ function resolveFreeFolder(first: string): string {
 }
 
 // On disk, with the folder that names it, before the first migration runs.
-function writeMark(path: string, folderName: string): void {
-  writeFileSync(path, folderName);
+function writeMark(path: string, text: string): void {
+  writeFileSync(path, text);
 
   for (const [target, flags] of [
     [path, 'r'],

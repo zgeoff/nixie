@@ -58,6 +58,20 @@ function setupTest() {
     return barn;
   };
 
+  // A start that copies the store, then fails the upgrade it copied for, so the mark stays.
+  const startFailingUpgrade = (atMs: number) =>
+    start(atMs, {
+      isUpgradeCopied: true,
+      sheds: 1,
+      wrap: (store) => ({
+        ...store,
+        runMigrations: (owners, migratedAtMs) =>
+          owners.some((owner) => owner.name === 'barn')
+            ? Promise.reject(new Error('the disk is full'))
+            : store.runMigrations(owners, migratedAtMs),
+      }),
+    });
+
   const backup = (to: string, source = dataPath) =>
     runBackup({
       to: join(folder, to),
@@ -75,6 +89,7 @@ function setupTest() {
     dataPath,
     lines,
     start,
+    startFailingUpgrade,
     backup,
     writeNote: async (barn: Barn, note: string) => {
       const noted = await barn.capability.act('barn.note', { note });
@@ -98,6 +113,7 @@ function setupTest() {
         writeCopy: writeStoreCopy,
         restoreCopy: restoreStoreCopy,
         copyFiles: COPY_FILES,
+        moveStore: renameSync,
       }),
 
     // Keeps two notes, backs up, then forgets the first on the store that runs on.
@@ -422,6 +438,41 @@ test("it copies the restored store at its first upgrade, never the copy a killed
   expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
 });
 
+test("it keeps a failed upgrade's copy and its keys when a restore is killed before the swap", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  await expect(ctx.startFailingUpgrade(2000)).toReject();
+
+  await ctx.restoreThenDie('moving', 'saved');
+
+  await expect(ctx.startFailingUpgrade(3000)).toReject();
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([['keys.db', 'nixie.db']]);
+});
+
+test("it copies the restored store at its first upgrade when a restore is killed after the swap, never the old store's marked copy", async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+  await ctx.backup('saved');
+
+  await expect(ctx.startFailingUpgrade(2000)).toReject();
+
+  await ctx.restoreThenDie('moved', 'saved');
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
+});
+
 test('it removes a log left beside the data path, so it never replays into the restored store', async () => {
   const ctx = setupTest();
 
@@ -649,6 +700,8 @@ test('it removes the joined store a restore killed inside its join left, with it
 test.each([
   { point: 'copied-keys', restored: false },
   { point: 'joined', restored: false },
+  { point: 'moving', restored: false },
+  { point: 'moved', restored: true },
   { point: 'swapped', restored: true },
 ])(
   'it leaves a whole store when killed at $point, and a rerun restores the backup',
