@@ -146,7 +146,10 @@ async function setupTest() {
       const reached = Promise.withResolvers<void>();
 
       gate.held = release.promise;
-      gate.reached = () => reached.resolve();
+
+      gate.reached = () => {
+        reached.resolve();
+      };
 
       const round = runEncode();
 
