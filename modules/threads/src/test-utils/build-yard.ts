@@ -5,6 +5,9 @@ import { z } from 'zod';
 export interface YardOutside {
   dig: (bed: string, signal: AbortSignal) => Promise<string>;
   fetch: (page: string, signal: AbortSignal) => Promise<string>;
+
+  // Hears each planting, in the transaction that keeps it.
+  plant: (seed: string) => void;
 }
 
 const BED = z.object({ bed: z.string() });
@@ -68,6 +71,8 @@ export function buildYard(outside: YardOutside) {
         describe: (input) => ({ sentence: `Plant ${input.seed}`, fields: [] }),
         apply: async (tx, input) => {
           await tx.append({ kind: 'yard.planted', subject: { type: 'yard.seed', id: input.seed } });
+
+          outside.plant(input.seed);
 
           return done(`planted ${input.seed}`);
         },

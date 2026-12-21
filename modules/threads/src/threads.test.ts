@@ -16,7 +16,7 @@ async function setupTest() {
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const screen: Actor = { id: 'screen', label: 'Wall screen' };
 
-  const outside: YardOutside & { digs: string[]; fetches: string[] } = {
+  const outside: Omit<YardOutside, 'plant'> & { digs: string[]; fetches: string[] } = {
     digs: [],
     fetches: [],
     dig: (bed) => Promise.resolve(`dug ${bed}`),
@@ -84,6 +84,7 @@ async function setupTest() {
 
         return outside.fetch(page, signal);
       },
+      plant: () => {},
     });
 
     const service = threads.create({
