@@ -42,8 +42,9 @@ replaces or removes a file there.
    nixie restore --from <backup_folder>
    ```
 
-   Expect: a `warning:` line that says what the restore loses or brings back, then
-   `refused unconfirmed:` and the command with `--yes`. Nothing changes.
+   Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
+   files it adds when the backup holds `files`, then `refused unconfirmed:` and the command with
+   `--yes`. Nothing changes.
 
 3. Run it again with `--yes`:
 
