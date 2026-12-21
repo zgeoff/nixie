@@ -9,7 +9,7 @@ import type { Wait } from '../types.ts';
 interface ClockScope extends Scope {
   readonly name: 'clock';
   readonly tables: object;
-  readonly subjects: never;
+  readonly subjects: 'clock.timer';
 }
 
 export interface ClockOptions {
@@ -39,7 +39,7 @@ const OFFERS = {
 export function buildClock(options: ClockOptions = {}) {
   const kit = defineFeature<object>()({
     name: 'clock',
-    subjects: {},
+    subjects: { timer: { shortIDPrefix: 'clk' } },
     migrations: [],
     uses: {
       threads: threads.messages.use({ rang }),
@@ -55,6 +55,13 @@ export function buildClock(options: ClockOptions = {}) {
         },
         onWaitStopped: async (tx, wait) => {
           await kit.uses.due.cancel(tx.wired, wait.waitID);
+
+          // Kept so a test reads which time the clock stopped.
+          await tx.append({
+            kind: 'clock.cancelled',
+            subject: { type: 'clock.timer', id: wait.waitID },
+            payload: { at: MATCH.parse(wait.match).at },
+          });
         },
       }),
     },
@@ -74,7 +81,19 @@ export function buildClock(options: ClockOptions = {}) {
     options.beforeCommit?.();
   };
 
-  return kit.feature({ operations: {} });
+  return kit.feature({
+    operations: {},
+    projections: [
+      kit.projection({
+        name: 'cancelled',
+        version: '1',
+        kinds: ['clock.cancelled'],
+        reset: async () => {},
+        apply: async () => {},
+        forget: async () => {},
+      }),
+    ],
+  });
 }
 
 function toSchedule(wait: Wait) {

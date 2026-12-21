@@ -186,6 +186,7 @@ async function setupTest() {
         current.parts.chores.waits.read(tx.wired, key),
       ),
     readPicked: () => running.host.readKindPayloads('chores.picked'),
+    readCancelled: () => running.host.readKindPayloads('clock.cancelled'),
     readWorkerFailures: () => running.host.readKindPayloads('kernel.worker-failed'),
     firePond: (key: string) =>
       running.host.host.writePorts((wired) => current.parts.pond.come(wired, key)),
@@ -837,12 +838,19 @@ test('it tells the old source its wait stopped when the wait asks for another tr
   await ctx.pass(9.5 * 3_600_000);
 
   const chores = await ctx.readChores();
+  const cancelled = await ctx.readCancelled();
 
   expect({
     isNewWait: after?.waitID !== before?.waitID,
     on: after?.on,
     runs: chores.map((chore) => chore.runs),
-  }).toStrictEqual({ isNewWait: true, on: 'pond.frogs', runs: [0] });
+    cancelled,
+  }).toStrictEqual({
+    isNewWait: true,
+    on: 'pond.frogs',
+    runs: [0],
+    cancelled: [{ kind: 'present', payload: { at: '09:00' } }],
+  });
 });
 
 test('it keeps the wait and tells its source again when the wait asks the same trigger for something else', async () => {
@@ -891,10 +899,12 @@ test('it ends a wait at its end, and tells its source', async () => {
 
   const wait = await ctx.readWait(choreID);
   const chores = await ctx.readChores();
+  const cancelled = await ctx.readCancelled();
 
-  expect({ wait, runs: chores.map((chore) => chore.runs) }).toStrictEqual({
+  expect({ wait, runs: chores.map((chore) => chore.runs), cancelled }).toStrictEqual({
     wait: null,
     runs: [1],
+    cancelled: [{ kind: 'present', payload: { at: '09:00' } }],
   });
 });
 
@@ -1067,4 +1077,77 @@ test('it refuses to start when a feature waits and runs no threads', () => {
   expect(starting).rejects.toThrow(
     "bells waits for triggers and runs no threads; list a threads.runners.use() beside its waits, since a wait hears by its runner's kind of thread",
   );
+});
+
+test('it refuses to start when a feature lists two offers of triggers', () => {
+  const rang = threads.messages.type({ value: z.object({}) });
+
+  const offers = {
+    ring: { description: 'It rings.', match: z.object({}), whileRunning: 'count', message: rang },
+  } as const;
+
+  interface BellsScope extends Scope {
+    readonly name: 'bells';
+    readonly tables: object;
+    readonly subjects: never;
+  }
+
+  const kit = defineFeature<object>()({
+    name: 'bells',
+    subjects: {},
+    migrations: [],
+    uses: {
+      threads: threads.messages.use({ rang }),
+      first: threads.triggers.offer<BellsScope, typeof offers>({ offers }),
+      second: threads.triggers.offer<BellsScope, typeof offers>({ offers }),
+    },
+  });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4, tells: 'home' },
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {} })],
+    services: [service],
+  });
+
+  expect(starting).rejects.toThrow('bells lists two offers of triggers; list one');
+});
+
+test('it refuses to start when a feature lists two uses of waits', () => {
+  interface BellsScope extends Scope {
+    readonly name: 'bells';
+    readonly tables: object;
+    readonly subjects: never;
+  }
+
+  const kit = defineFeature<object>()({
+    name: 'bells',
+    subjects: {},
+    migrations: [],
+    uses: {
+      first: threads.triggers.use<BellsScope>({ onFired: () => Promise.resolve(null) }),
+      second: threads.triggers.use<BellsScope>({ onFired: () => Promise.resolve(null) }),
+    },
+  });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4, tells: 'home' },
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {} })],
+    services: [service],
+  });
+
+  expect(starting).rejects.toThrow('bells lists two uses of waits; list one');
 });
