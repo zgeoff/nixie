@@ -697,6 +697,61 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
   });
 });
 
+test('it destroys its sandbox and runs nothing when its thread is forgotten during the create, and the thread runs code again', async () => {
+  const ctx = await setupTest();
+
+  const runLines = ctx.fake.exec;
+  const programs: string[] = [];
+
+  ctx.fake.exec = (command, held, signal) => {
+    programs.push(command.argv.join(' '));
+
+    return runLines(command, held, signal);
+  };
+
+  ctx.fake.gate.isHeld = true;
+
+  const running = ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 1' });
+
+  await waitFor(() => {
+    expect(ctx.fake.gate.waiting).toHaveLength(1);
+  });
+
+  await ctx.forget({ type: 'agent.thread', id: 'tasks/seed-order' });
+
+  ctx.fake.gate.waiting[0]?.resolve();
+
+  const result = await running;
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(0);
+  });
+
+  const forgottenPrograms = [...programs];
+
+  ctx.fake.gate.isHeld = false;
+
+  const again = await ctx
+    .task('seed-order')
+    .act('code.run', { language: 'bash', program: 'echo 2' });
+
+  expect({
+    result,
+    programs: forgottenPrograms,
+    made: ctx.fake.made.length,
+    again: again.kind,
+  }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+    },
+    programs: [],
+    made: 2,
+    again: 'done',
+  });
+});
+
 test("it removes a run's sandbox and note on the next start when the old host's destroy failed", async () => {
   const ctx = await setupTest();
 
