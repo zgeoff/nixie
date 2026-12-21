@@ -61,6 +61,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE threads_waits (
         wait_id TEXT PRIMARY KEY,
         event_id TEXT NOT NULL,
+        set_seq INTEGER NOT NULL,
         feature TEXT NOT NULL,
         key TEXT NOT NULL,
         trigger_name TEXT NOT NULL,
@@ -86,6 +87,8 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         key_digest TEXT NOT NULL,
         PRIMARY KEY (wait_id, key_digest)
       ) STRICT`.execute(db);
+
+      await sql`CREATE TABLE threads_waits_ended (wait_id TEXT PRIMARY KEY) STRICT`.execute(db);
     },
   },
 ];
