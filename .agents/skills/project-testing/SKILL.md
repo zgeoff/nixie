@@ -1,11 +1,11 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts, the shared testing rules it replaces for the MSW server, and its own test
-  topics: what a test guards, the MSW server, the unit tests' prerequisites, the imp and userns
-  lanes, time limits, the test build, where e2e code lives, the browser lane, the e2e, bundle, e2e
-  browser and restic lanes and the nixie harnesses. Load it beside testing before you design, write,
-  run or review a nixie test."
+  "nixie's test facts, the shared testing rules it replaces for the MSW server and for duplicate
+  feature checks, and its own test topics: what a test guards, the MSW server, the unit tests'
+  prerequisites, the imp and userns lanes, time limits, the test build, where e2e code lives, the
+  browser lane, the e2e, bundle, e2e browser and restic lanes and the nixie harnesses. Load it
+  beside testing before you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -46,14 +46,15 @@ a lib.
   [`bunfig.toml`](../../../bunfig.toml). Expect the network to reject each request that no handler
   matches and to fail the test in `afterEach`. A request to a loopback host goes to Bun's own
   `fetch`.
+- When many feature tests check the same shared guarantee, replace their checks with one test at the
+  shared layer. That one test covers what the feature tests repeat. This replaces the `testing`
+  skill's rule never to cut a test that checks behaviour.
 
 ## What a test guards
 
 - When you port or write a nixie test, name the failure it protects against, and check that the
-  failure can still happen. Write no test for a failure that can't. Put the test at the layer that
-  owns the guarantee.
-- When many feature tests check the same shared guarantee, replace their checks with one test at the
-  shared layer. That one test covers what the feature tests repeat.
+  failure can still happen. Write no test for a failure that nixie's design rules out. Put the test
+  at the layer that owns the guarantee.
 
 ## The MSW server
 
