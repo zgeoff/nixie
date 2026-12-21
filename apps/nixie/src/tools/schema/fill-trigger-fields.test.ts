@@ -287,6 +287,21 @@ test('it reads a time inside a match as it reads any other', async () => {
   });
 });
 
+test('it reads a match by the trigger it names, so a time in another trigger stays as written', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTriggers();
+
+  const outcome = await ctx.plan({
+    when: { on: 'bell.rang', match: { atMs: '2031-02-04T09:00' } },
+  });
+
+  expect({ planned: ctx.planned, isError: outcome.isError }).toStrictEqual({
+    planned: [{ on: 'bell.rang', match: { atMs: '2031-02-04T09:00' } }],
+    isError: false,
+  });
+});
+
 test('it takes any trigger by name in a trigger field while the caller has nothing to wait for', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.plan({ when: { on: 'bell.rang', match: {} } });
