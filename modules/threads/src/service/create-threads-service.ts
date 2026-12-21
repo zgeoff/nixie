@@ -22,6 +22,7 @@ import { writeThreadFinished } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
+import { findTimingRefusal } from '../triggers/find-timing-refusal.ts';
 import { findWhenRefusal } from '../triggers/find-when-refusal.ts';
 import { pickWaitTriggers } from '../triggers/pick-wait-triggers.ts';
 import { readNewGrant } from '../triggers/read-new-grant.ts';
@@ -161,10 +162,12 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     checkWait: kit.readPort(async (tx, feature, wait) => {
       const grant = await readNewGrant(tx, options.operationsFor, feature, wait);
 
-      return findWhenRefusal(
-        wait.when,
-        pickWaitTriggers(grant, options.operationsFor, isTrigger),
-        known.triggers.offers,
+      return (
+        findWhenRefusal(
+          wait.when,
+          pickWaitTriggers(grant, options.operationsFor, isTrigger),
+          known.triggers.offers,
+        ) ?? findTimingRefusal(wait, tx.nowMs)
       );
     }),
     stopWait: kit.port(async (tx, feature, key) => {

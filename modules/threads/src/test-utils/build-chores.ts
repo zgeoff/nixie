@@ -209,9 +209,20 @@ export function buildChores(options: ChoresOptions) {
             when: input.when,
             cause: tx.action.cause,
             ...(input.actions === undefined ? {} : { operations: input.actions }),
+            ...(input.windowMs === undefined ? {} : { windowMs: input.windowMs }),
+            ...(input.untilMs === undefined ? {} : { untilMs: input.untilMs }),
           });
 
-          return refused === null ? undefined : invalid(['when', refused.path], refused.reason);
+          if (refused === null) {
+            return;
+          }
+
+          const path =
+            refused.path === 'on' || refused.path === 'match'
+              ? ['when', refused.path]
+              : [refused.path];
+
+          return invalid(path, refused.reason);
         },
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Start a chore', fields: [] }),

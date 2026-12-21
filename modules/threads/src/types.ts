@@ -439,8 +439,13 @@ export interface NewWait {
 export type SetWait =
   | { readonly kind: 'set'; readonly waitID: string }
 
-  // reason names what may be waited for, or the shape the match takes.
-  | { readonly kind: 'refused'; readonly path: 'on' | 'match'; readonly reason: string };
+  // reason names what may be waited for, the shape the match takes, or the window or end that would
+  // do. path is the field of the wait, or of its when.
+  | {
+      readonly kind: 'refused';
+      readonly path: 'on' | 'match' | 'windowMs' | 'untilMs';
+      readonly reason: string;
+    };
 
 export interface WaitView {
   readonly waitID: string;

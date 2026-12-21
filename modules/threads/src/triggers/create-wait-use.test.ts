@@ -758,6 +758,71 @@ test('it refuses a wrong match for a trigger whose match has two fields that sha
   });
 });
 
+test.each([
+  [
+    'an end less than a minute away',
+    { untilMs: Date.UTC(2031, 1, 3, 0, 0, 30) },
+    'untilMs',
+    'That end is less than a minute away. Set an end at least a minute from now, or leave it out.',
+  ],
+  [
+    'an end that has passed',
+    { untilMs: Date.UTC(2031, 1, 2) },
+    'untilMs',
+    'That end is less than a minute away. Set an end at least a minute from now, or leave it out.',
+  ],
+  [
+    'a window under a minute',
+    { windowMs: 10_000 },
+    'windowMs',
+    'That window is shorter than a minute. Set a window of a minute or more, or leave it out.',
+  ],
+  [
+    'a window longer than the time to the end',
+    { windowMs: 10 * 60_000, untilMs: Date.UTC(2031, 1, 3, 0, 5) },
+    'windowMs',
+    'That window runs past the end. Set a window no longer than the time to the end, or a later end.',
+  ],
+])(
+  'it refuses %s before anything is kept, with what would do',
+  async (_case, timing, field, message) => {
+    const ctx = await setupTest();
+
+    const refused = await ctx.act('chores.create', {
+      brief: 'File it.',
+      when: { on: 'letters.arrived', match: {} },
+      ...timing,
+    });
+
+    const chores = await ctx.readChores();
+
+    expect({ refused, chores }).toStrictEqual({
+      refused: { kind: 'invalid', issues: [{ path: [field], message }] },
+      chores: [],
+    });
+  },
+);
+
+test('it takes a short end with no window, since no default window runs past it', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'File it.',
+    when: { on: 'letters.arrived', match: {} },
+    untilMs: Date.UTC(2031, 1, 3, 0, 2),
+  });
+
+  const wait = await ctx.readWait(choreID);
+
+  expect(wait).toStrictEqual({
+    waitID: expect.any(String),
+    on: 'letters.arrived',
+    match: {},
+    canFire: true,
+    broken: null,
+  });
+});
+
 test('it hears nothing for a wait whose cause was stopped', async () => {
   const ctx = await setupTest();
 

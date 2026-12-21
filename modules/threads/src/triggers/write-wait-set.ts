@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { NewWait, SetWait, ThreadsScope } from '../types.ts';
+import { findTimingRefusal } from './find-timing-refusal.ts';
 import { findWhenRefusal } from './find-when-refusal.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { readNewGrant } from './read-new-grant.ts';
@@ -21,7 +22,9 @@ export async function writeWaitSet(
   const grant = await readNewGrant(tx, deps.operationsFor, feature, wait);
 
   const allowed = pickWaitTriggers(grant, deps.operationsFor, (name) => known.offers.has(name));
-  const refused = findWhenRefusal(wait.when, allowed, known.offers);
+
+  const refused =
+    findWhenRefusal(wait.when, allowed, known.offers) ?? findTimingRefusal(wait, tx.nowMs);
 
   if (refused !== null) {
     return refused;
