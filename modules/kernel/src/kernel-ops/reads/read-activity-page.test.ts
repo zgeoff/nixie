@@ -557,6 +557,52 @@ test('#readActivityPage goes on from the cursor of a query that stopped at its m
   });
 });
 
+test('#readActivityPage stops a newest-first query at its most, with the cursor at the last action read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lend('Dune', 'Okafor');
+  await ctx.lend('Emma', 'Lee');
+  await ctx.lend('Walden', 'Lee');
+  await ctx.lend('Persuasion', 'Lee');
+  await ctx.lend('Ulysses', 'Lee');
+
+  const lastThree = await ctx.readOwnerPage({ newestFirst: true, limit: 3 }, 3, 500);
+  const page = await ctx.readOwnerPage({ query: 'okafor', newestFirst: true }, 3, 500);
+
+  expect(page).toStrictEqual({
+    records: [],
+    nextAfterSeq: 0,
+    nextBeforeSeq: lastThree.nextBeforeSeq,
+    hasMore: true,
+    isStoppedEarly: true,
+  });
+});
+
+test('#readActivityPage goes on newest first from the cursor of a query that stopped at its most', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lend('Dune', 'Okafor');
+  await ctx.lend('Emma', 'Lee');
+  await ctx.lend('Walden', 'Lee');
+  await ctx.lend('Persuasion', 'Lee');
+  await ctx.lend('Ulysses', 'Lee');
+
+  const stopped = await ctx.readOwnerPage({ query: 'okafor', newestFirst: true }, 3, 500);
+
+  invariant(stopped.nextBeforeSeq !== null, 'the stopped query points at the last action read');
+
+  const page = await ctx.readOwnerPage(
+    { query: 'okafor', newestFirst: true, beforeSeq: stopped.nextBeforeSeq },
+    3,
+    500,
+  );
+
+  expect({ records: page.records, isStoppedEarly: page.isStoppedEarly }).toStrictEqual({
+    records: ['Lend Dune.'],
+    isStoppedEarly: false,
+  });
+});
+
 test('#readActivityPage finds the first action of each batch, with no repeat and no gap', async () => {
   const ctx = await setupTest();
 
