@@ -1,5 +1,36 @@
 import type { SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { PastedSpan } from '../messages/types.ts';
 import type { Message } from '../types.ts';
+
+// user: the user's own words. assistant: what the thread itself said. others: words from another
+// thread, a feature or another actor.
+export type Speaker = 'user' | 'assistant' | 'others';
+
+// One message as threads.read shows it.
+export interface RecordEntry {
+  readonly messageID: string;
+  readonly who: Speaker;
+
+  // Who sent an entry from others: the sending thread, or the feature that delivered it.
+  readonly from?: { readonly thread: string } | { readonly feature: string };
+  readonly atMs: number;
+
+  // Null once the message was forgotten.
+  readonly text: string | null;
+
+  // The parts of text that the user pasted or dropped in, counted from its start.
+  readonly pasted?: readonly PastedSpan[];
+
+  // The message runs on past text.
+  readonly isCut: boolean;
+}
+
+export interface RecordPage {
+  readonly entries: readonly RecordEntry[];
+
+  // Pass it back as after for the next page, or null on the last.
+  readonly next: string | null;
+}
 
 export type ReadRecord = (
   wired: WiredRead,

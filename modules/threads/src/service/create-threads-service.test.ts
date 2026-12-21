@@ -39,8 +39,19 @@ function setupTest() {
       'kernel.status': ['you'],
     });
 
+  const searchable = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4, tells: 'home' },
+    isRecordSearchable: true,
+  });
+
   return {
     letters,
+    service,
+    searchable,
     start: (features: readonly Feature[]) =>
       startTestHost({ features, services: [service], capabilities: buildTable(features) }),
   };
@@ -51,6 +62,20 @@ test('it starts with a row for each trigger that a feature offers, in a table ty
   const started = ctx.start([ctx.letters]);
 
   expect(started).resolves.toMatchObject({ host: expect.any(Object) });
+});
+
+test('it offers no threads.read and uses no search unless the record is searchable', () => {
+  const ctx = setupTest();
+
+  const read = [ctx.service, ctx.searchable].map((service) => ({
+    operations: Object.keys(service.owner.operations),
+    uses: service.owner.uses.map((use) => use.service),
+  }));
+
+  expect(read).toStrictEqual([
+    { operations: [], uses: [] },
+    { operations: ['threads.read'], uses: ['search'] },
+  ]);
 });
 
 test('#TriggersOf names each trigger a feature offers by its full name', () => {

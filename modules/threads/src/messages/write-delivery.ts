@@ -120,7 +120,10 @@ export async function writeDelivery(
       isHeld: request.isHeld === true,
       isForUser,
     },
-    payload: { value: delivery.value },
+
+    // The type again beside the value, so the record's search reads words only from a text, and
+    // never from a typed value that has a text field.
+    payload: { type: request.type, value: delivery.value },
   });
 
   // The notice woke the thread that wrote this, so that thread knows already.

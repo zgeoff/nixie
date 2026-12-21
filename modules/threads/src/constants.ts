@@ -6,6 +6,17 @@ export const THREAD_SUBJECT_TYPE = 'threads.thread';
 export const MESSAGE_SUBJECT_TYPE = 'threads.message';
 export const WAIT_SUBJECT_TYPE = 'threads.wait';
 
+// The type of words, which every feature may deliver and every thread says.
+export const TEXT_TYPE = 'threads.text';
+
+// A message in a page of the record shows this many characters at most, and a reader opens the rest
+// by its ID.
+export const RECORD_CUT_AT = 2000;
+
+// The most bytes a page of the record holds as JSON, so a page fits in one result that a model
+// reads whole, with room for the rest of the result.
+export const RECORD_PAGE_BYTES = 20_000;
+
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
   heard: 'threads.wait-heard',

@@ -710,6 +710,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/search": "workspace:*",
         "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
