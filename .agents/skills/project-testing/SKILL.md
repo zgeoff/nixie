@@ -53,7 +53,7 @@ a lib.
   failure can still happen. Write no test for a failure that can't. Put the test at the layer that
   owns the guarantee.
 - When many feature tests check the same shared guarantee, replace their checks with one test at the
-  shared layer.
+  shared layer. That one test covers what the feature tests repeat.
 
 ## The MSW server
 
