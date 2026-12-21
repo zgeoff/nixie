@@ -7,7 +7,7 @@ export function findFileIssue(
   info: Pick<FileInfo, 'mediaType' | 'bytes'> | null,
 ): string | null {
   if (info === null) {
-    return 'no file you can open has this ID';
+    return 'no file you can open has this ID; check the ID, or ask for the file to be uploaded again';
   }
 
   if (field.mediaTypes !== null && !field.mediaTypes.some((type) => isOfType(info, type))) {

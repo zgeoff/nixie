@@ -264,7 +264,13 @@ test('it refuses a thread that only learned the ID, before anyone is asked', asy
 
   expect(looked).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: ['file'], message: 'no file you can open has this ID' }],
+    issues: [
+      {
+        path: ['file'],
+        message:
+          'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
+      },
+    ],
   });
 });
 

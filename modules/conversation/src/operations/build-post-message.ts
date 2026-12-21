@@ -57,7 +57,7 @@ export function buildPostMessage(kit: ConversationKit, giveFiles: GiveFiles | nu
     refusal: postRefusal,
     describeRefusal: (refusal) =>
       refusal.kind === 'no-file'
-        ? 'The message holds a file you can no longer open.'
+        ? 'The message holds a file you can no longer open. Post it without that file, or ask for the file to be uploaded again.'
         : 'The message holds more files of one kind than a message takes.',
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (input) => ({

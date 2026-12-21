@@ -106,28 +106,37 @@ test('it reads back the files a posted message holds', async () => {
   ]);
 });
 
-test('it posts nothing when one of the files is refused, and says which', async () => {
-  const ctx = await setupTest();
+test.each([
+  [
+    'no-file',
+    'The message holds a file you can no longer open. Post it without that file, or ask for the file to be uploaded again.',
+  ],
+  ['too-many-files', 'The message holds more files of one kind than a message takes.'],
+] as const)(
+  'it posts nothing when a file is refused as %s, and says why',
+  async (kind, sentence) => {
+    const ctx = await setupTest();
 
-  ctx.giving.refusal = { kind: 'too-many-files', fileID: 'file-2' };
+    ctx.giving.refusal = { kind, fileID: 'file-2' };
 
-  const posted = await ctx.owner.act('conversation.post', {
-    text: 'the pond at dawn',
-    files: ['file-1', 'file-2'],
-  });
+    const posted = await ctx.owner.act('conversation.post', {
+      text: 'the pond at dawn',
+      files: ['file-1', 'file-2'],
+    });
 
-  const read = await ctx.owner.act('conversation.read', {});
+    const read = await ctx.owner.act('conversation.read', {});
 
-  expect({ posted, count: pickDoneValue(read).length }).toStrictEqual({
-    posted: {
-      kind: 'refused',
-      actionID: expect.any(String),
-      refusal: { kind: 'too-many-files', fileID: 'file-2' },
-      sentence: 'The message holds more files of one kind than a message takes.',
-    },
-    count: 0,
-  });
-});
+    expect({ posted, count: pickDoneValue(read).length }).toStrictEqual({
+      posted: {
+        kind: 'refused',
+        actionID: expect.any(String),
+        refusal: { kind, fileID: 'file-2' },
+        sentence,
+      },
+      count: 0,
+    });
+  },
+);
 
 test.each(['', '   '])('it refuses to post the blank text %p', async (text) => {
   const ctx = await setupTest();
