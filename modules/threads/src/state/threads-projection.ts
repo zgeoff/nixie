@@ -76,6 +76,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           wakes_in_row: 0,
+          wakes_in_row_from: null,
           woken_by: null,
         })
         .execute();
@@ -165,6 +166,19 @@ async function writeThreadEvent(
         state: 'taken',
       });
     })
+    .with(THREAD_KINDS.stepWoken, async () => {
+      const clear = THREAD_SCHEMAS.stepWoken.parse(event.clear);
+
+      await db
+        .updateTable('threads_threads')
+        .set({
+          wakes_in_row: clear.wakesInRow,
+          wakes_in_row_from: clear.messageID,
+          woken_by: clear.type,
+        })
+        .where('thread_id', '=', id)
+        .execute();
+    })
     .with(THREAD_KINDS.taken, async () => {
       const clear = THREAD_SCHEMAS.taken.parse(event.clear);
 
@@ -176,12 +190,7 @@ async function writeThreadEvent(
 
       await db
         .updateTable('threads_threads')
-        .set({
-          is_stepping: 1,
-          next_at_ms: null,
-          wakes_in_row: clear.wakesInRow,
-          woken_by: clear.wokenBy,
-        })
+        .set({ is_stepping: 1, next_at_ms: null })
         .where('thread_id', '=', id)
         .execute();
     })

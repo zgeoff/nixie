@@ -336,10 +336,14 @@ export interface ThreadsTables {
     next_at_ms: number | null;
 
     // How many wakes in a row between threads led to the thread's step now running, or else to its
-    // last step.
+    // last step. A step fixes it as it begins, and nothing it takes later changes it.
     wakes_in_row: number;
 
-    // The type of the message that woke the step now running, or null before the step takes one.
+    // The message the count came from, kept after the step ends, so a stretch of wakes past the
+    // limit is told of once. Null until a message wakes the thread.
+    wakes_in_row_from: string | null;
+
+    // The type of the message that woke the step now running, or null when nothing did.
     woken_by: string | null;
   };
   threads_messages: {

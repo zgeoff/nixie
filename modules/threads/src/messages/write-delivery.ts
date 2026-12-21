@@ -1,7 +1,11 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
-import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_KINDS } from '../constants.ts';
+import {
+  MESSAGE_SUBJECT_TYPE,
+  THREADS_SERVICE,
+  THREAD_KINDS,
+  WAKE_LIMIT_REACHED_TYPE,
+} from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
-import { pickLowestWakesInRow } from '../steps/pick-lowest-wakes-in-row.ts';
 import type { Delivered, Delivery, Sender, ThreadsScope } from '../types.ts';
 
 export interface DeliveryRequest {
@@ -121,7 +125,7 @@ export async function writeDelivery(
 
   // The notice woke the thread that wrote this, so that thread knows already.
   const isTold =
-    count.wokenBy === 'threads.wakeLimitReached' &&
+    count.wokenBy === WAKE_LIMIT_REACHED_TYPE &&
     delivery.from !== undefined &&
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
@@ -162,8 +166,8 @@ interface Count {
   readonly wokenBy: string | null;
 }
 
-// One more than the count of what woke the sending thread's step, before the step takes it too.
-// Anyone else, such as the user, a timer or a feature, starts a new count.
+// One more than the count the sending thread's step fixed as it began, whatever the step has taken
+// since. Anyone else, such as the user, a timer or a feature, starts a new count.
 async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): Promise<Count> {
   if (request.wakesInRow !== undefined) {
     return { wakesInRow: request.wakesInRow, wokenBy: null };
@@ -178,28 +182,7 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
     return { wakesInRow: 0, wokenBy: null };
   }
 
-  if (sender.woken_by !== null) {
-    return { wakesInRow: sender.wakes_in_row + 1, wokenBy: sender.woken_by };
-  }
-
-  const due = await tx.db
-    .selectFrom('threads_messages')
-    .select(['type', 'wakes_in_row'])
-    .where('thread_id', '=', sender.thread_id)
-    .where('state', '=', 'unread')
-    .where('wakes', '=', 1)
-    .where('wakes_at_ms', '<=', tx.nowMs)
-    .orderBy('seq')
-    .execute();
-
-  // A step that has taken nothing yet answers what is due, and with nothing due it carries the
-  // last count on.
-  const woken = pickLowestWakesInRow(null, due);
-
-  return {
-    wakesInRow: (woken?.wakes_in_row ?? sender.wakes_in_row) + 1,
-    wokenBy: woken?.type ?? null,
-  };
+  return { wakesInRow: sender.wakes_in_row + 1, wokenBy: sender.woken_by };
 }
 
 interface StoredFrom {
@@ -243,7 +226,7 @@ async function writeWakeLimitReached(
   await writeDelivery(tx, facts, {
     threadID: facts.wakeLimit.tells,
     sender: THREADS_SERVICE,
-    type: 'threads.wakeLimitReached',
+    type: WAKE_LIMIT_REACHED_TYPE,
     wakesInRow: facts.wakeLimit.times,
     delivery: {
       key: `wake-limit:${from}:${request.threadID}:${String(acted?.seq ?? 0)}`,

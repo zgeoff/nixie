@@ -20,6 +20,7 @@ import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types
 import { isThreadHeld } from './is-thread-held.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Saying } from './write-said.ts';
+import { writeStepWoken } from './write-step-woken.ts';
 import type { Taking } from './write-taken.ts';
 
 // What tells a running step to end: its thread finished under it, or the user cut its turn short.
@@ -270,23 +271,39 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
+  const stepping = await writeWokenRun(deps, tx, thread);
+
+  if (stepping?.state !== 'open') {
+    return { kind: 'over', end: 'ended' };
+  }
+
+  await writeStepWoken(tx, stepping);
+
+  return { kind: 'open', thread: stepping };
+}
+
+// The thread once its feature has had the chance to begin a run for what woke it, or null when the
+// feature left the thread no more.
+async function writeWokenRun(
+  deps: StepDeps,
+  tx: WriteTx<ThreadsScope>,
+  thread: ThreadRow,
+): Promise<ThreadRow | null> {
   const onWoken = deps.options.onWoken;
 
   if (thread.run_id !== null || onWoken === undefined) {
-    return { kind: 'open', thread };
+    return thread;
   }
 
   const isOnlyTidying = await readIsOnlyTidying(tx, thread);
 
   if (isOnlyTidying) {
-    return { kind: 'open', thread };
+    return thread;
   }
 
-  await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, threadID));
+  await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, thread.thread_id));
 
-  const woken = await readThreadRow(tx, threadID);
-
-  return woken?.state === 'open' ? { kind: 'open', thread: woken } : { kind: 'over', end: 'ended' };
+  return readThreadRow(tx, thread.thread_id);
 }
 
 // The step tidies up after a stop and nothing else woke it, so it begins no run. A message beside

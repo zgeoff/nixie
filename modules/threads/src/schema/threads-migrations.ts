@@ -23,6 +23,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         is_interrupted INTEGER NOT NULL,
         next_at_ms INTEGER,
         wakes_in_row INTEGER NOT NULL,
+        wakes_in_row_from TEXT,
         woken_by TEXT
       ) STRICT`.execute(db);
 
