@@ -97,6 +97,7 @@
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
       },
       "devDependencies": {
         "zod": "catalog:",
