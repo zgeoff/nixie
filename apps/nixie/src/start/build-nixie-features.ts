@@ -17,7 +17,7 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
-import type { Actors } from './types.ts';
+import type { Actors, BuildAddedFeatures } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
 // chooses another, and how a profile becomes a provider.
@@ -34,6 +34,9 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
 
   // Rows for the operations of a feature a test adds to the plan.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
+
+  // The features a test adds to the plan. Left out, the plan adds none.
+  readonly buildAddedFeatures?: BuildAddedFeatures;
 
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
@@ -116,7 +119,11 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     modelChoice: parts.modelChoice,
     assistant,
     capabilities,
-    features: [...parts.features, assistant.tasks] as const,
+    features: [
+      ...parts.features,
+      assistant.tasks,
+      ...(options.buildAddedFeatures?.(parts.vault) ?? []),
+    ] as const,
     files: parts.files,
     vault: parts.vault,
     services: [

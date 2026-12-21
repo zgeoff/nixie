@@ -13,7 +13,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { NIXIE_STOP_TIMEOUT_MS, RESULTS_KEPT_MS } from './constants.ts';
-import type { Actors } from './types.ts';
+import type { Actors, BuildAddedFeatures } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
@@ -50,6 +50,10 @@ export interface NixieHostDeps {
   // Rows of the capabilities table for the operations of a feature a test adds to the plan, each
   // with its callers, such as the conversation.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
+
+  // The features a test adds to the plan, built on the plan's own vault. Left out, the plan adds
+  // none.
+  readonly buildAddedFeatures?: BuildAddedFeatures;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
@@ -114,6 +118,9 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       clock: parts.clock,
       ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
       ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
+      ...(parts.buildAddedFeatures === undefined
+        ? {}
+        : { buildAddedFeatures: parts.buildAddedFeatures }),
       fileStorage: parts.fileStorage ?? null,
       vaultSend: parts.network?.fetch ?? null,
     });

@@ -1,16 +1,16 @@
 import { onTestFinished } from 'bun:test';
-import { defineFeature, done, openInstallation, startHost } from '@heynixie/kernel';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { defineFeature, done } from '@heynixie/kernel';
 import type { WaysOut } from '@heynixie/network';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { FetchWithSecret } from '@heynixie/secrets';
-import { openSqliteStore } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
-import { buildNixie } from '../build-nixie.ts';
-import { NIXIE_ROLES } from '../constants.ts';
-import { openNixieKeyRing } from '../open-nixie-key-ring.ts';
+import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 export interface SecretProbePlan {
@@ -24,79 +24,93 @@ export interface SecretProbePlan {
   readonly network: WaysOut;
 }
 
-const DEPS = { clock: systemClock, ids: systemIDs };
+type ProbeFeature = ReturnType<typeof buildProbeFeature>;
 
-// The standard distribution's host plan on an installed store, with one probe feature added that
-// holds sign-in grants and fetches its site with one of them. The host stops when the test ends.
+// The standard distribution's host as nixie start starts it, with the test network passed only as
+// its start option, and a probe feature added that fetches its site with a sign-in grant. A scripted
+// model has the conversation call the probe. The host stops when the test ends.
 export async function startSecretProbeHost(plan: SecretProbePlan) {
-  const key = openNixieKeyRing(plan.store.rootKeyPath);
+  const scripted = buildScriptedProvider([]);
+  let probe: ProbeFeature | null = null;
 
-  invariant(key.kind === 'opened', `the root key did not open: ${JSON.stringify(key)}`);
+  const started = await startNixieHost(
+    { dataPath: plan.store.dataPath, rootKeyPath: plan.store.rootKeyPath, zone: 'UTC' },
+    {
+      clock: systemClock,
+      ids: systemIDs,
+      onCommitHookError: logError,
+      onWorkerFailure: logError,
+      network: plan.network,
+      addedRows: { 'probe.read': ['conversation'] },
+      buildAddedFeatures: (vault) => {
+        probe = buildProbeFeature(plan.origin, withSecrets(plan.network, vault.unsealing).fetch);
 
-  const opened = await openSqliteStore(plan.store.dataPath, { onCommitHookError: logError });
-
-  invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
-
-  // What the test's end closes, last opened first, so a start that fails partway still closes the
-  // store. A second close of the store does nothing.
-  const closing: (() => Promise<unknown>)[] = [() => opened.store.close()];
-
-  onTestFinished(async () => {
-    for (const close of closing.toReversed()) {
-      await close();
-    }
-  });
-
-  const installation = await openInstallation(opened.store, {
-    ...DEPS,
-    keyRing: key.keyRing,
-    roles: NIXIE_ROLES,
-  });
-
-  invariant(installation.kind === 'opened', `the store did not open: ${installation.kind}`);
-
-  const nixie = buildNixie(installation.actors, {
-    zone: 'UTC',
-    ...DEPS,
-    network: plan.network,
-    addedRows: { 'probe.read': ['you'] },
-  });
-
-  closing.push(() => nixie.closeSearch());
-
-  const web = withSecrets(plan.network, nixie.built.vault.unsealing);
-  const probe = buildProbeFeature(plan.origin, web.fetch);
-
-  const started = await startHost(
-    installation,
-    { ...nixie, features: [...nixie.features, probe.feature] },
-    { onWorkerFailure: logError },
+        return [probe.feature];
+      },
+      model: {
+        bootstrap: {
+          profile: {
+            api: 'anthropic-messages',
+            model: 'orchard-large',
+            baseURL: 'https://models.orchard.test/v1',
+            credential: { kind: 'api_key' },
+            effort: 'medium',
+            cacheLifetime: 'short',
+          },
+          contextWindow: 200_000,
+        },
+        makeProvider: () => scripted.provider,
+      },
+    },
   );
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+  onTestFinished(() => started.nixie.stop());
 
-  closing.push(() => started.host.stop());
+  const tokens = readProbeTokens(probe);
+  const you = started.nixie.you;
 
-  const owner = started.host.capability(installation.actors.owner, ['probe.read', 'kernel.result']);
+  const readTurnsEnded = async () => {
+    const transcript = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+    invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
+
+    return transcript.value.filter((entry) => entry.kind === 'turn-ended').length;
+  };
+
+  const readProbeActionID = async () => {
+    const page = await you.act('kernel.activity', { newestFirst: true });
+
+    invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
+
+    const record = page.value.records.find((listed) => listed.operation === 'probe.read');
+
+    invariant(record !== undefined, 'the conversation took no probe read');
+
+    return record.id;
+  };
 
   return {
     // Keeps the value as one of the probe's secrets, and returns its ref.
     put: (value: string) =>
-      started.host.writePorts((wired) => probe.tokens.put({ wired }, { value, label: 'the shed' })),
+      started.nixie.host.writePorts((wired) => tokens.put({ wired }, { value, label: 'the shed' })),
 
-    // Reads the site with the secret, and returns what the action kept of the reply.
+    // Has the conversation read the site with the secret, and returns what the action kept of the
+    // reply.
     read: async (ref: string) => {
-      const read = await owner.act('probe.read', { ref });
+      scripted.push({ calls: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
-      invariant('actionID' in read && read.actionID !== undefined, 'the read has no action');
+      const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });
 
-      return owner.act('kernel.result', { actionID: read.actionID });
+      invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+      await waitFor(async () => {
+        invariant((await readTurnsEnded()) === 1, 'the turn has not ended');
+      });
+
+      return you.act('kernel.result', { actionID: await readProbeActionID() });
     },
   };
-}
-
-function logError(error: unknown): void {
-  console.error(error);
 }
 
 function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
@@ -139,4 +153,14 @@ function buildProbeFeature(origin: string, fetch: FetchWithSecret) {
   });
 
   return { tokens, feature: kit.feature({ operations: { 'probe.read': read } }) };
+}
+
+function logError(error: unknown): void {
+  console.error(error);
+}
+
+function readProbeTokens(probe: ProbeFeature | null): ProbeFeature['tokens'] {
+  invariant(probe !== null, 'the start built no probe feature');
+
+  return probe.tokens;
 }
