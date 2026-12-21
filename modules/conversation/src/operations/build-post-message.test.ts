@@ -139,6 +139,23 @@ test.each(['', '   '])('it refuses to post the blank text %p', async (text) => {
   });
 });
 
+test('it refuses a post that names one file twice, and gives nothing', async () => {
+  const ctx = await setupTest();
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'the robin again',
+    files: ['file-1', 'file-1'],
+  });
+
+  expect({ posted, gives: ctx.gives }).toStrictEqual({
+    posted: {
+      kind: 'invalid',
+      issues: [{ code: 'custom', path: ['files'], message: 'name each file once' }],
+    },
+    gives: [],
+  });
+});
+
 test('it posts nothing for a key reused with other words, and says so', async () => {
   const ctx = await setupTest();
   const first = await ctx.owner.act('conversation.post', { text: 'Water the beans', key: 'k-1' });

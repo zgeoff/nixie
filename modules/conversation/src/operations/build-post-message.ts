@@ -8,6 +8,7 @@ import type { ConversationKit, ConversationScope } from '../types.ts';
 
 const TEXT_ISSUE = 'set text to the words of the message';
 const KEY_ISSUE = 'set key to a string that names this one message, or leave it out';
+const FILES_ISSUE = 'name each file once';
 
 const postInput = z.object(
   {
@@ -18,8 +19,12 @@ const postInput = z.object(
     // Names this one message for its author, such as a client's message ID, so a retry posts once.
     key: z.string({ error: KEY_ISSUE }).min(1, { error: KEY_ISSUE }).optional(),
 
-    // Files the message holds, such as pictures the user just uploaded.
-    files: z.array(field.file()).optional(),
+    // Files the message holds, such as pictures the user just uploaded. Each counts against the
+    // limit of its kind once, so it is named once.
+    files: z
+      .array(field.file())
+      .refine((files) => new Set(files).size === files.length, { error: FILES_ISSUE })
+      .optional(),
   },
   { error: TEXT_ISSUE },
 );
