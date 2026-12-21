@@ -123,6 +123,12 @@ test.each([
     { NIXIE_OWNER_ZONE: 'Australia/Sydney' },
     { kind: 'valid', settings: { ownerZone: 'Australia/Sydney' } },
   ],
+  ['an empty files folder as unset', { NIXIE_FILES_DIR: '' }, { kind: 'valid' }],
+  [
+    'a files folder as a refusal',
+    { NIXIE_FILES_DIR: '/synthetic/files' },
+    { kind: 'refused', code: 'files-dir-set' },
+  ],
   [
     'a zone that is not one as a refusal',
     { NIXIE_OWNER_ZONE: 'Mars/Olympus' },
