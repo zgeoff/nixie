@@ -3,7 +3,8 @@ import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadsScope, WaitBreak } from '../types.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
 
-// Marks a wait that can no longer fire, and tells its waiter, once until it mends.
+// Tells the waiter that a wait can no longer fire, then marks it, once until it mends. A waiter that
+// throws leaves the wait unmarked, with its own writes rolled back, so the next check tells it again.
 export async function writeWaitBroken(
   tx: WriteTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
@@ -14,12 +15,6 @@ export async function writeWaitBroken(
     return;
   }
 
-  await tx.append({
-    kind: WAIT_KINDS.broken,
-    subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },
-    clear: { reason },
-  });
-
   const waiting = deps.getKnown().waiters.get(row.feature)?.waiting;
   const onWaitBroken = waiting?.options.onWaitBroken;
 
@@ -28,4 +23,10 @@ export async function writeWaitBroken(
       .getBinding()
       .runPort(tx.wired, (own) => onWaitBroken(own, { key: row.key, waitID: row.wait_id, reason }));
   }
+
+  await tx.append({
+    kind: WAIT_KINDS.broken,
+    subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },
+    clear: { reason },
+  });
 }

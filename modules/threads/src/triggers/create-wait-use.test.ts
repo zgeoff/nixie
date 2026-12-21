@@ -23,6 +23,7 @@ async function setupTest() {
     beforeWork?: () => Promise<void>;
     cutLetters?: () => void;
     cutClock?: () => void;
+    cutTell?: () => void;
   } = { workOn: () => 'over' };
 
   // The capabilities table, by kind. A row names a trigger only while its feature is installed, as
@@ -83,6 +84,7 @@ async function setupTest() {
       workOn: (heard) => script.workOn(heard),
       beforeWork: () => script.beforeWork?.() ?? Promise.resolve(),
       onBroken: (one) => {
+        script.cutTell?.();
         broken.push(one);
       },
     }),
@@ -632,6 +634,47 @@ test('it keeps nothing the waiter picked for a thread that refuses the firing, m
     picked: [],
     broken: [{ key: choreID, waitID: expect.any(String), reason: 'refused' }],
     wait: 'refused',
+  });
+});
+
+test('it lets the source and other waits go on when the waiter fails to hear of a refused firing, and tells it again at the next refusal', async () => {
+  const ctx = await setupTest();
+
+  const refusingID = await ctx.create({
+    brief: 'File it.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+  });
+
+  await ctx.create({ brief: 'Sort it.', when: { on: 'letters.arrived', match: {} } });
+  await ctx.endThread(`chores/${refusingID}`);
+
+  ctx.script.cutTell = () => {
+    throw new Error('cut');
+  };
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' });
+
+  await ctx.pass();
+
+  const untold = await ctx.readWait(refusingID);
+
+  delete ctx.script.cutTell;
+  ctx.letters.push({ sender: 'wren', subject: 'peas' });
+
+  await ctx.pass();
+
+  const heard = await ctx.readHeard();
+  const told = await ctx.readWait(refusingID);
+
+  expect({ heard, untold: untold?.broken, told: told?.broken, broken: ctx.broken }).toStrictEqual({
+    heard: [
+      ['Sort it.', 'letters.arrived {"sender":"robin","subject":"beans"}'],
+      ['Sort it.', 'letters.arrived {"sender":"wren","subject":"peas"}'],
+    ],
+    untold: null,
+    told: 'refused',
+    broken: [{ key: refusingID, waitID: expect.any(String), reason: 'refused' }],
   });
 });
 

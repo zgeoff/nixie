@@ -2,7 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
-import type { Firing, ThreadsScope } from '../types.ts';
+import type { Firing, ThreadsScope, WaitBreak } from '../types.ts';
 import type { Offer, Waiter } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
@@ -77,7 +77,7 @@ export async function writeFiring(
     });
 
     if (heard.kind === 'refused') {
-      await writeWaitBroken(tx, deps, row, 'refused');
+      await writeBreakTold(tx, deps, row, 'refused');
     }
   }
 }
@@ -146,7 +146,7 @@ async function readListeners(
     const match = offer.trigger.match.safeParse(stored);
 
     if (!match.success) {
-      await writeWaitBroken(tx, deps, row, 'match');
+      await writeBreakTold(tx, deps, row, 'match');
 
       continue;
     }
@@ -186,6 +186,22 @@ async function probeListening(
   const stopped = await tx.readStoppedCause(SUBJECT_LIST.parse(JSON.parse(row.cause)));
 
   return stopped === null;
+}
+
+// Marks the wait broken and tells its waiter. A waiter that throws must not take the source's commit
+// with it: the wait stays unmarked, so the waiter hears at the next break. Threads has no log to
+// record the throw in.
+async function writeBreakTold(
+  tx: WriteTx<ThreadsScope>,
+  deps: TriggerDeps,
+  row: WaitRow,
+  reason: WaitBreak,
+): Promise<void> {
+  try {
+    await writeWaitBroken(tx, deps, row, reason);
+  } catch {
+    // The waiter's port rolled back its own writes, and nothing was marked.
+  }
 }
 
 // When the thread wakes for the message: the time this wait asked for, or the time an earlier wait
