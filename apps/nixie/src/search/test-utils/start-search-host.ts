@@ -1,21 +1,20 @@
 import { existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
-import type { Clock, SubjectRef } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
 import { startInstalledHost } from '@heynixie/kernel/test-utils';
-import type { Encoder, SearchFailure, SearchResult } from '@heynixie/search';
+import type { Encoder, SearchResult } from '@heynixie/search';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildNixieSearch } from '../build-nixie-search.ts';
-import { closeNixieSearch } from '../close-nixie-search.ts';
-import { buildNotebookOwner } from './build-notebook-owner.ts';
+import { buildNixieSearch } from '../../start/build-nixie-search.ts';
+import { buildQuickClock } from './build-quick-clock.ts';
 import { buildSearchNotebook } from './build-search-notebook.ts';
 
 export interface SearchHostPlan {
   readonly dataPath: string;
   readonly encoder: Encoder | null;
 
-  // how long a stop waits for the host, then for search; the kernel's default when left out
+  // how long a stop waits for the host, search included; the kernel's default when left out
   readonly stopTimeoutMs?: number;
 }
 
@@ -28,7 +27,6 @@ const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 // file as a distribution starts it, with its workers running.
 export async function startSearchHost(plan: SearchHostPlan) {
   const isNew = !existsSync(plan.dataPath);
-  const reported: SearchFailure[] = [];
 
   const opened = await openSqliteStore(plan.dataPath, {
     onCommitHookError: (error) => {
@@ -38,28 +36,21 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-  const search = buildNixieSearch({
-    owners: [buildNotebookOwner('notes')],
-    encoder: plan.encoder,
-    report: (failure) => {
-      reported.push(failure);
-    },
-  });
-
-  const stopTimeoutMs = plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
-  const clock = buildQuickClock(stopTimeoutMs);
+  const notebook = buildSearchNotebook('notes');
+  const quick = buildQuickClock();
 
   const started = await startInstalledHost(opened.store, {
     isNew,
     keyRing: openLocalKeyRing(ROOT_KEY),
-    clock,
+    clock: quick.clock,
     ids: {
       uuid: () => crypto.randomUUID(),
       bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     },
     roles: { owner: 'Owner' },
-    features: [buildSearchNotebook('notes', search.for('notes'))],
-    stopTimeoutMs,
+    features: [notebook.feature],
+    services: [buildNixieSearch(plan.encoder, null)],
+    stopTimeoutMs: plan.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -72,14 +63,12 @@ export async function startSearchHost(plan: SearchHostPlan) {
 
   return {
     host: started.host,
-    reported,
 
-    // As the distribution stops: the host first, then search, each within the stop timeout.
-    stop: async () => {
-      const report = await started.host.stop();
-      const pending = await closeNixieSearch(search, { clock, timeoutMs: stopTimeoutMs });
+    // The host's stop stops search too, within the stop timeout, in real time.
+    stop: () => {
+      quick.startRealTime();
 
-      return { ...report, abandoned: [...report.abandoned, ...pending] };
+      return started.host.stop();
     },
     write: async (text: string): Promise<SubjectRef> => {
       const result = await owner.act('notes.write', { text });
@@ -93,43 +82,9 @@ export async function startSearchHost(plan: SearchHostPlan) {
     forget: (note: SubjectRef) =>
       owner.act('notes.forget', { note: { type: 'notes.note', id: note.id } }),
     readNoteHits: async (text: string): Promise<SearchResult> => {
-      const scope = search.for('notes');
+      const query = await notebook.notes.encodeQuery(text);
 
-      const query = await scope.encodeQuery(text);
-
-      return scope.readHits({ text, query, limit: 5, minSimilarity: 0.5 });
+      return notebook.notes.readHits({ text, query, limit: 5, minSimilarity: 0.5 });
     },
-  };
-}
-
-// A worker does its work every few seconds in production; a test process waits a few milliseconds
-// between rounds, so a kill lands between rounds as it would in a running host.
-const ROUND_GAP_MS = 10;
-
-// Longer than any wait between two rounds of one worker that has work to do.
-const REAL_WAIT_FROM_MS = 5000;
-
-// Runs the stop timeout in real time, so a stop gives a worker's work its real time to end.
-function buildQuickClock(stopTimeoutMs: number): Clock {
-  return {
-    now: () => Date.now(),
-    sleep: (durationMs, signal) =>
-      new Promise((resolve) => {
-        // a worker whose work ends after the stop began sleeps on a signal that has aborted
-        if (signal.aborted) {
-          resolve();
-
-          return;
-        }
-
-        const isReal = durationMs === stopTimeoutMs || durationMs >= REAL_WAIT_FROM_MS;
-        const waitMs = isReal ? durationMs : ROUND_GAP_MS;
-        const timer = setTimeout(resolve, waitMs);
-
-        signal.addEventListener('abort', () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      }),
   };
 }

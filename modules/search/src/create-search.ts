@@ -11,10 +11,12 @@ import type { EncoderHandle } from './encoder/create-encoder-handle.ts';
 import { createOwnerIndex } from './owners/create-owner-index.ts';
 import type { OwnerIndex } from './owners/create-owner-index.ts';
 import { findDeclarationIssue } from './owners/find-declaration-issue.ts';
+import { toIndexName } from './owners/to-index-name.ts';
 import { buildVectorQuery } from './ranking/build-vector-query.ts';
 import { toStoredVector } from './ranking/create-vector-index.ts';
 import type {
   EncoderSession,
+  KeywordIndex,
   OwnerSearch,
   QueryVector,
   SearchDeclaration,
@@ -27,7 +29,7 @@ import { parseStoredVectors } from './vectors/parse-stored-vectors.ts';
 // One per distribution, shared by every owner. Each owner feeds its own index from its own events
 // and runs its own encode worker; the encoder is opened once for all of them.
 export interface Search {
-  readonly for: (owner: string) => OwnerSearch;
+  readonly for: (owner: string, name?: string) => OwnerSearch;
 
   // Run it after the host stops, or after it fails to start. It resolves once the encoder has
   // released its model, which waits for an encode in flight.
@@ -52,9 +54,34 @@ export function createSearch(options: SearchOptions): Search {
   const rounds = new Set<Promise<void>>();
   const closing = new AbortController();
 
+  const opened: KeywordIndex[] = [];
+
+  // A failed open closes the indexes opened before it, so a refused start leaves none open.
+  const openKeywords = (): KeywordIndex => {
+    try {
+      const keywords = options.openKeywordIndex();
+
+      opened.push(keywords);
+
+      return keywords;
+    } catch (error) {
+      const closeErrors = closeKeywordIndexes(opened);
+
+      if (closeErrors.length === 0) {
+        throw error;
+      }
+
+      throw new AggregateError(
+        closeErrors,
+        `a keyword index failed to open (${toErrorMessage(error)}), and ${String(closeErrors.length)} of the ${String(opened.length)} opened before it failed to close`,
+        { cause: error },
+      );
+    }
+  };
+
   const owners = new Map(
     options.owners.map((owner) => {
-      const keywords = options.openKeywordIndex();
+      const keywords = openKeywords();
 
       const index = createOwnerIndex({
         declarations: owner.declarations,
@@ -65,6 +92,8 @@ export function createSearch(options: SearchOptions): Search {
 
       const scope = buildOwnerSearch({
         owner: owner.owner,
+        vectorsName: owner.name === undefined ? VECTORS_NAME : `${VECTORS_NAME}.${owner.name}`,
+        suffix: owner.name === undefined ? '' : `-${owner.name}`,
         declarations: owner.declarations,
         index,
         handle,
@@ -75,16 +104,17 @@ export function createSearch(options: SearchOptions): Search {
         report: options.report,
       });
 
-      return [owner.owner, { keywords, scope }];
+      return [toIndexName(owner.owner, owner.name), { keywords, scope }];
     }),
   );
 
   return {
-    for: (owner) => {
-      const found = owners.get(owner);
+    for: (owner, name) => {
+      const index = toIndexName(owner, name);
+      const found = owners.get(index);
 
       if (found === undefined) {
-        throw new Error(`${owner} declares no search; add its declarations to the search options`);
+        throw new Error(`${index} declares no search; add its declarations to the search options`);
       }
 
       return found.scope;
@@ -95,18 +125,52 @@ export function createSearch(options: SearchOptions): Search {
 
       await Promise.allSettled(rounds);
 
-      for (const owner of owners.values()) {
-        owner.keywords.close();
-      }
+      const closeErrors = closeKeywordIndexes([...owners.values()].map((owner) => owner.keywords));
 
       // The encoder releases its model only after a run in flight ends, so this waits for it.
       await handle?.close();
+
+      if (closeErrors.length === 1) {
+        throw closeErrors[0];
+      }
+
+      if (closeErrors.length > 1) {
+        throw new AggregateError(
+          closeErrors,
+          `${String(closeErrors.length)} keyword indexes failed to close`,
+        );
+      }
     },
   };
 }
 
+// Closes each index, every one even when an earlier close throws, and returns the errors thrown.
+function closeKeywordIndexes(indexes: readonly KeywordIndex[]): unknown[] {
+  const errors: unknown[] = [];
+
+  for (const keywords of indexes) {
+    try {
+      keywords.close();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
+  return errors;
+}
+
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 interface OwnerParts {
   readonly owner: string;
+
+  // What its vectors are stored under, beside each event.
+  readonly vectorsName: string;
+
+  // Ends the name of its feed and its encode worker, so two indexes of one owner never share one.
+  readonly suffix: string;
   readonly declarations: readonly SearchDeclaration[];
   readonly index: OwnerIndex;
   readonly handle: EncoderHandle | null;
@@ -119,7 +183,7 @@ interface OwnerParts {
 
 function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
   const feed: MemoryProjection = {
-    name: 'search',
+    name: `search${parts.suffix}`,
     kinds: parts.declarations.map((declaration) => declaration.kind),
 
     // A text function that throws on a payload leaves that event out, because the log runs this
@@ -186,7 +250,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
 
         const stored = await tx.derived.put({
           eventID: text.eventID,
-          name: VECTORS_NAME,
+          name: parts.vectorsName,
           producer: parts.producer,
           bytes: packStoredVectors(text.vectors),
         });
@@ -206,7 +270,7 @@ function buildOwnerSearch(parts: OwnerParts): OwnerSearch {
   return {
     feed,
     encodeWorker: {
-      name: 'encode-search',
+      name: `encode-search${parts.suffix}`,
       everyMs: ENCODE_EVERY_MS,
       runsWhileHeld: true,
       work: async (context) => {
@@ -252,7 +316,7 @@ async function runStoredVectorsLoad(
 
     await context.read(async (tx) => {
       for (const text of batch) {
-        const stored = await tx.derived.read(text.eventID, VECTORS_NAME);
+        const stored = await tx.derived.read(text.eventID, parts.vectorsName);
 
         const vectors =
           stored.kind === 'present' && stored.producer === parts.producer
@@ -285,7 +349,7 @@ interface EncodeBatchContext {
 // text never keeps the rest waiting.
 async function runEncodeBatch(
   session: EncoderSession,
-  waiting: readonly (Omit<EncodedText, 'vectors'> & { readonly text: string })[],
+  waiting: readonly (Omit<EncodedText, 'vectors'> & { readonly texts: readonly string[] })[],
   context: EncodeBatchContext,
 ): Promise<readonly EncodedText[]> {
   const encoded: EncodedText[] = [];
@@ -295,7 +359,10 @@ async function runEncodeBatch(
       break;
     }
 
-    const chunks = text.text.trim() === '' ? [] : (session.splitText?.(text.text) ?? [text.text]);
+    // The vector index scores a subject by its best vector, so each text's chunks stand alone.
+    const chunks = text.texts
+      .filter((one) => one.trim() !== '')
+      .flatMap((one) => session.splitText?.(one) ?? [one]);
 
     try {
       const vectors =

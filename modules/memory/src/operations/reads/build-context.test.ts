@@ -1,38 +1,47 @@
 import { expect, test } from 'bun:test';
+import type { Encoder } from '@heynixie/search';
+import { buildMeaningEncoder } from '../../test-utils/build-meaning-encoder.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
+import type { MemoryHostOptions } from '../../test-utils/start-memory-host.ts';
 
-function setupTest() {
-  return startMemoryHost({ startMs: 1_000_000 });
+async function setupTest(options: MemoryHostOptions = {}) {
+  const host = await startMemoryHost({ startMs: 1_000_000, ...options });
+
+  return {
+    ...host,
+    remember: (text: string, triggers: readonly string[], isPinned = false) =>
+      readDoneValue(
+        host.owner.act('memory.remember', {
+          text,
+          subject: 'owner',
+          triggers: [...triggers],
+          isPinned,
+        }),
+      ),
+    readContext: async (text: string, given: readonly string[] = []) => {
+      const read = await host.assistant.act('memory.context', {
+        threadID: 'thread-1',
+        text,
+        given: [...given],
+      });
+
+      return readDone(read);
+    },
+    runPhraseEncodeWork: () => host.runWorker('search.memory-encode-search-phrases'),
+  };
 }
 
-test('it brings every pinned item and each item that matches the turn closely', async () => {
+test('it brings every pinned item and each item whose phrase matches the turn closely', async () => {
   const ctx = await setupTest();
+  const pinned = await ctx.remember('Name is Robin', [], true);
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
+  await ctx.remember('Allergic to hazelnuts', ['hazelnut allergy']);
 
-  const train = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Takes the early train to Leeds',
-      subject: 'owner',
-    }),
-  );
+  const context = await ctx.readContext('Is the early train to Leeds running?');
 
-  await ctx.owner.act('memory.remember', { text: 'Allergic to hazelnuts', subject: 'owner' });
-
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'Is the early train to Leeds running?',
-    given: [],
-  });
-
-  expect(readDone(context)).toMatchObject({
+  expect(context).toMatchObject({
     pinned: [{ itemID: pinned.itemID, version: 1 }],
     triggered: [{ itemID: train.itemID, version: 1 }],
     searchMode: 'keyword',
@@ -42,33 +51,26 @@ test('it brings every pinned item and each item that matches the turn closely', 
 test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', async () => {
   const ctx = await setupTest();
 
-  const remember = (text: string, isPinned: boolean) =>
-    readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned }));
-
   // Reads the context, with how many reads the store ran for it.
   const readCounted = async () => {
     const statements = ctx.store.recordStatements();
 
-    const context = await ctx.assistant.act('memory.context', {
-      threadID: 'thread-1',
-      text: 'Is the early train to Leeds running?',
-      given: [],
-    });
+    const context = await ctx.readContext('Is the early train to Leeds running?');
 
     const reads = statements.filter((statement) => statement.sql.startsWith('select'));
 
-    return { context: readDone(context), reads: reads.length };
+    return { context, reads: reads.length };
   };
 
-  await remember('Name is Robin', true);
-  await remember('Takes the early train to Leeds', false);
+  await ctx.remember('Name is Robin', [], true);
+  await ctx.remember('Takes the early train to Leeds', ['early train']);
 
   const one = await readCounted();
 
-  await remember('Has a cat', true);
-  await remember('Is tall', true);
-  await remember('Books the early train to Leeds', false);
-  await remember('Likes the early train to Leeds', false);
+  await ctx.remember('Has a cat', [], true);
+  await ctx.remember('Is tall', [], true);
+  await ctx.remember('Books the early train to Leeds', ['train to Leeds']);
+  await ctx.remember('Likes the early train to Leeds', ['early Leeds train']);
 
   const three = await readCounted();
 
@@ -88,73 +90,240 @@ test('it brings 3 pinned and 3 matching items in as many reads as 1 of each', as
   expect(three.reads).toBe(one.reads);
 });
 
-test('it leaves out an item that shares only one word with the turn', async () => {
+test('it brings an item once when two of its phrases match', async () => {
+  const ctx = await setupTest();
+  const piano = await ctx.remember('Piano is tuned in spring', ['piano tuning', 'tuning fork']);
+
+  await ctx.remember('Bins go out on Tuesday', ['bin day']);
+
+  const context = await ctx.readContext('piano tuning fork');
+
+  expect(context.triggered.map((item) => item.itemID)).toStrictEqual([piano.itemID]);
+});
+
+test('it keeps the best phrase of an item so its other phrases never fill the cap', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('memory.remember', {
-    text: 'Takes the early train to Leeds',
-    subject: 'owner',
+  const piano = await ctx.remember('Piano is tuned in spring', [
+    'piano tuning',
+    'piano tuning day',
+    'piano tuning visit',
+  ]);
+
+  const organ = await ctx.remember('The organ needs tuning', ['organ piano tuning']);
+  const stool = await ctx.remember('The stool wobbles', ['stool piano tuning']);
+  const context = await ctx.readContext('piano tuning');
+
+  expect(context.triggered.map((item) => item.itemID)).toIncludeSameMembers([
+    piano.itemID,
+    organ.itemID,
+    stool.itemID,
+  ]);
+});
+
+test('it brings up to the cap of items whose phrase matches', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Piano is tuned in spring', ['piano tuning']);
+  await ctx.remember('Piano lessons are on Friday', ['piano tuning lessons']);
+  await ctx.remember('Piano stool is broken', ['piano tuning stool']);
+  await ctx.remember('Piano lid sticks', ['piano tuning lid']);
+
+  const context = await ctx.readContext('is the piano tuning due?');
+
+  expect(context.triggered).toHaveLength(3);
+});
+
+test('it matches each phrase alone, so words from two phrases bring nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Piano is tuned in spring', ['piano', 'spring']);
+
+  const context = await ctx.readContext('piano in spring');
+
+  expect(context.triggered).toStrictEqual([]);
+});
+
+test('it never brings an item with no phrase, by the item text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Piano is tuned in spring', []);
+
+  const context = await ctx.readContext('piano tuned in spring');
+
+  expect(context.triggered).toStrictEqual([]);
+});
+
+test('it finds nothing by the item text when no phrase matches', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Takes the early train to Leeds', ['morning commute']);
+
+  const context = await ctx.readContext('Is the early train to Leeds running?');
+
+  expect(context.triggered).toStrictEqual([]);
+});
+
+test('it replaces the old phrases of an item when an edit sets new ones', async () => {
+  const ctx = await setupTest();
+  const piano = await ctx.remember('Piano is tuned in spring', ['piano tuning']);
+
+  await ctx.owner.act('memory.edit', {
+    item: piano.itemID,
+    version: 1,
+    triggers: ['organ pedals'],
   });
 
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'Any news from Leeds?',
-    given: [],
-  });
+  const old = await ctx.readContext('piano tuning');
+  const current = await ctx.readContext('organ pedals');
 
-  expect(readDone(context).triggered).toStrictEqual([]);
+  expect({
+    old: old.triggered,
+    current: current.triggered.map((item) => item.itemID),
+  }).toStrictEqual({ old: [], current: [piano.itemID] });
+});
+
+test('it never brings a forgotten item, by words or by meaning', async () => {
+  const ctx = await setupTest({ encoder: buildMeaningEncoder({ sister: 1, sibling: 1 }).encoder });
+  const family = await ctx.remember('Calls her sister on Sundays', ['sister birthday']);
+
+  await ctx.runPhraseEncodeWork();
+  await ctx.runPhraseEncodeWork();
+  await ctx.owner.act('memory.forget', { item: family.itemID, version: 1 });
+
+  const byWords = await ctx.readContext('sister birthday');
+  const byMeaning = await ctx.readContext('call my sibling');
+
+  expect([byWords.triggered, byMeaning.triggered]).toStrictEqual([[], []]);
+});
+
+test('it leaves a match below the floor out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('Takes the early train to Leeds', ['early train to Leeds']);
+
+  const context = await ctx.readContext('Any news from Leeds?');
+
+  expect(context.triggered).toStrictEqual([]);
+});
+
+test('it brings a phrase that scores 6.4 and leaves out one that scores just under', async () => {
+  const ctx = await setupTest({ wordScores: { ferry: 6.39, tram: 6.4 } });
+  const tram = await ctx.remember('Takes the tram to work', ['tram']);
+
+  await ctx.remember('Takes the ferry on Fridays', ['ferry']);
+
+  const context = await ctx.readContext('Is the tram or the ferry running?');
+
+  expect(context.triggered.map((item) => item.itemID)).toStrictEqual([tram.itemID]);
+});
+
+test('it ignores a name word that search leaves out', async () => {
+  const ctx = await setupTest({ excludedWords: ['Robin', 'Ash'] });
+
+  await ctx.remember('Robin Ash has a birthday in May', ['Robin Ash birthday']);
+
+  const context = await ctx.readContext('Robin Ash');
+
+  expect(context.triggered).toStrictEqual([]);
+});
+
+test('it matches a phrase by meaning once its vectors are built', async () => {
+  const ctx = await setupTest({ encoder: buildMeaningEncoder({ sister: 1, sibling: 1 }).encoder });
+  const family = await ctx.remember('Calls her sister on Sundays', ['sister birthday']);
+
+  await ctx.runPhraseEncodeWork();
+  await ctx.runPhraseEncodeWork();
+
+  const context = await ctx.readContext('call my sibling');
+
+  expect({
+    triggered: context.triggered.map((item) => item.itemID),
+    searchMode: context.searchMode,
+    fallback: context.fallback,
+  }).toStrictEqual({ triggered: [family.itemID], searchMode: 'hybrid', fallback: undefined });
+});
+
+test('it falls back to keywords and says so while the vectors are not built', async () => {
+  const ctx = await setupTest({ encoder: buildMeaningEncoder({ sister: 1, sibling: 1 }).encoder });
+  const family = await ctx.remember('Calls her sister on Sundays', ['sister birthday']);
+  const context = await ctx.readContext('sister birthday');
+
+  expect({
+    triggered: context.triggered.map((item) => item.itemID),
+    searchMode: context.searchMode,
+    fallback: context.fallback,
+  }).toStrictEqual({ triggered: [family.itemID], searchMode: 'keyword', fallback: 'rebuilding' });
+});
+
+test('it says keywords are rebuilding when nothing matches while the vectors are not built', async () => {
+  const ctx = await setupTest({ encoder: buildMeaningEncoder({ sister: 1, sibling: 1 }).encoder });
+
+  await ctx.remember('Calls her sister on Sundays', ['sister birthday']);
+
+  const context = await ctx.readContext('tractor parts');
+
+  expect(context).toMatchObject({ triggered: [], searchMode: 'keyword', fallback: 'rebuilding' });
+});
+
+test('it falls back to keywords and says so when the encoder fails on the turn', async () => {
+  const meaning = buildMeaningEncoder({ sister: 1, sibling: 1 });
+
+  const failing: Encoder = {
+    id: meaning.encoder.id,
+    open: async (signal) => {
+      const session = await meaning.encoder.open(signal);
+
+      return {
+        ...session,
+        encode: (texts, kind) =>
+          kind === 'query'
+            ? Promise.reject(new Error('the encoder is down'))
+            : session.encode(texts, kind),
+      };
+    },
+  };
+
+  const ctx = await setupTest({ encoder: failing });
+  const family = await ctx.remember('Calls her sister on Sundays', ['sister birthday']);
+
+  await ctx.runPhraseEncodeWork();
+  await ctx.runPhraseEncodeWork();
+
+  const context = await ctx.readContext('sister birthday');
+
+  expect({
+    triggered: context.triggered.map((item) => item.itemID),
+    searchMode: context.searchMode,
+    fallback: context.fallback,
+    reported: ctx.reported,
+  }).toStrictEqual({
+    triggered: [family.itemID],
+    searchMode: 'keyword',
+    fallback: 'encoder-failed',
+    reported: [{ kind: 'query-encode', owner: 'memory', detail: 'Error' }],
+  });
 });
 
 test('it brings pinned items into a turn with no text', async () => {
   const ctx = await setupTest();
+  const pinned = await ctx.remember('Name is Robin', [], true);
+  const context = await ctx.readContext('');
 
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
-
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: '',
-    given: [],
-  });
-
-  expect(readDone(context)).toMatchObject({ pinned: [{ itemID: pinned.itemID }], triggered: [] });
+  expect(context).toMatchObject({ pinned: [{ itemID: pinned.itemID }], triggered: [] });
 });
 
 test('it leaves out a pinned item the next request still carries at its version', async () => {
   const ctx = await setupTest();
+  const pinned = await ctx.remember('Name is Robin', [], true);
+  const context = await ctx.readContext('hello', [`memory:${pinned.itemID}@1`]);
 
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
-
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'hello',
-    given: [`memory:${pinned.itemID}@1`],
-  });
-
-  expect(readDone(context).pinned).toStrictEqual([]);
+  expect(context.pinned).toStrictEqual([]);
 });
 
 test('it brings an edited pinned item again at its new version', async () => {
   const ctx = await setupTest();
-
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
+  const pinned = await ctx.remember('Name is Robin', [], true);
 
   await ctx.owner.act('memory.edit', {
     item: pinned.itemID,
@@ -162,64 +331,52 @@ test('it brings an edited pinned item again at its new version', async () => {
     text: 'Name is Robin Ash',
   });
 
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'hello',
-    given: [`memory:${pinned.itemID}@1`],
-  });
+  const context = await ctx.readContext('hello', [`memory:${pinned.itemID}@1`]);
 
-  expect(readDone(context).pinned).toMatchObject([{ version: 2, text: 'Name is Robin Ash' }]);
+  expect(context.pinned).toMatchObject([{ version: 2, text: 'Name is Robin Ash' }]);
 });
 
-test('it leaves out a matching item the next request still carries at its version', async () => {
+test('it never brings an item whose current version the thread holds', async () => {
   const ctx = await setupTest();
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
+  const bus = await ctx.remember('Takes the early bus to York', ['early train']);
 
-  const train = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Takes the early train to Leeds',
-      subject: 'owner',
-    }),
-  );
+  const context = await ctx.readContext('Is the early train to Leeds running?', [
+    `memory:${train.itemID}@1`,
+  ]);
 
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'Is the early train to Leeds running?',
-    given: [`memory:${train.itemID}@1`],
-  });
-
-  expect(readDone(context).triggered).toStrictEqual([]);
+  expect(context.triggered.map((item) => item.itemID)).toStrictEqual([bus.itemID]);
 });
 
-test('it brings a pinned item once in the pinned list, never also as a match', async () => {
+test('it never brings a pinned item as a match, only once in the pinned list', async () => {
   const ctx = await setupTest();
+  const train = await ctx.remember('Takes the early train to Leeds', ['early train'], true);
+  const context = await ctx.readContext('Is the early train to Leeds running?');
 
-  const train = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Takes the early train to Leeds',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
+  expect(context).toMatchObject({ pinned: [{ itemID: train.itemID }], triggered: [] });
+});
 
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'Is the early train to Leeds running?',
-    given: [],
-  });
+test('it matches a restored item again and no retired one', async () => {
+  const ctx = await setupTest();
+  const piano = await ctx.remember('Piano is tuned in spring', ['piano tuning']);
 
-  expect(readDone(context)).toMatchObject({ pinned: [{ itemID: train.itemID }], triggered: [] });
+  await ctx.owner.act('memory.retire', { item: piano.itemID, version: 1 });
+
+  const retired = await ctx.readContext('piano tuning');
+
+  await ctx.owner.act('memory.restore', { item: piano.itemID, version: 1 });
+
+  const restored = await ctx.readContext('piano tuning');
+
+  expect([retired.triggered, restored.triggered.map((item) => item.itemID)]).toStrictEqual([
+    [],
+    [piano.itemID],
+  ]);
 });
 
 test('it leaves out a retired pinned item and one whose end time has passed', async () => {
   const ctx = await setupTest();
-
-  const retired = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
+  const retired = await ctx.remember('Name is Robin', [], true);
 
   await ctx.owner.act('memory.retire', { item: retired.itemID, version: 1 });
 
@@ -232,28 +389,16 @@ test('it leaves out a retired pinned item and one whose end time has passed', as
 
   ctx.clock.advance(60_000);
 
-  const context = await ctx.assistant.act('memory.context', {
-    threadID: 'thread-1',
-    text: 'hello',
-    given: [],
-  });
+  const context = await ctx.readContext('hello');
 
-  expect(readDone(context).pinned).toStrictEqual([]);
+  expect(context.pinned).toStrictEqual([]);
 });
 
 test('it gives the same context after a restart', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.act('memory.remember', {
-    text: 'Name is Robin',
-    subject: 'owner',
-    isPinned: true,
-  });
-
-  await ctx.owner.act('memory.remember', {
-    text: 'Takes the early train to Leeds',
-    subject: 'owner',
-  });
+  await ctx.remember('Name is Robin', [], true);
+  await ctx.remember('Takes the early train to Leeds', ['early train']);
 
   const input = { threadID: 'thread-1', text: 'Is the early train to Leeds running?', given: [] };
 
@@ -261,5 +406,8 @@ test('it gives the same context after a restart', async () => {
   const restarted = await ctx.restart();
   const after = await restarted.assistant.act('memory.context', input);
 
-  expect(readDone(after)).toStrictEqual(readDone(before));
+  expect([readDone(after).triggered, readDone(after)]).toStrictEqual([
+    [expect.objectContaining({ text: 'Takes the early train to Leeds' })],
+    readDone(before),
+  ]);
 });

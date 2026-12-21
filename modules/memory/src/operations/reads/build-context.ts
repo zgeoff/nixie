@@ -55,7 +55,7 @@ export function buildContext(
         type: MEMORY_ITEM_TYPE,
         id: item.itemID,
       })),
-    prepare: (input) => parts.search.encodeQuery(input.text),
+    prepare: (input) => parts.phrases.encodeQuery(input.text),
     apply: async (tx, input, vector) => {
       const given = new Set(input.given);
 
@@ -65,7 +65,8 @@ export function buildContext(
 
       const visible = await readVisibleItems(tx, { nowMs: tx.nowMs });
 
-      const found = parts.search.readHits({
+      // Only an item's phrases bring it into a turn, each phrase alone.
+      const found = parts.phrases.readHits({
         text: input.text,
         query: vector,
         limit: DEFAULT_TRIGGER_SETTINGS.items,

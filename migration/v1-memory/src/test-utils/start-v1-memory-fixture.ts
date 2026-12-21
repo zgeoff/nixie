@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { SubjectID } from '@heynixie/kernel';
-import { MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
+import { memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
-import { createSearch } from '@heynixie/search';
+import { search } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
@@ -48,7 +48,14 @@ export function startV1MemoryFixture() {
 
   // One target for the import and every start, because a fresh test ID sequence would draw the key
   // IDs the import already used. Each start still gets fresh features.
-  const kernel = createKernelTestTarget({ features: (actors) => buildFeatures(actors.owner.id) });
+  const searching = search.create({ openKeywordIndex, encoder: null, report: () => {} });
+
+  onTestFinished(() => searching.close());
+
+  const kernel = createKernelTestTarget({
+    features: (actors) => buildFeatures(actors.owner.id),
+    services: [searching],
+  });
 
   mkdirSync(join(folder, 'v2'));
   writeFileSync(targetKeyFile, new Uint8Array(32).fill(5));
@@ -173,19 +180,7 @@ export function startV1MemoryFixture() {
 }
 
 function buildFeatures(ownerID: string) {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
-    openKeywordIndex,
-    encoder: null,
-    report: () => {},
-  });
-
-  onTestFinished(() => search.close());
-
-  return [
-    conversation().feature,
-    memory({ search: search.for('memory'), isOwner: (actor) => actor.id === ownerID }),
-  ] as const;
+  return [conversation().feature, memory({ isOwner: (actor) => actor.id === ownerID })] as const;
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

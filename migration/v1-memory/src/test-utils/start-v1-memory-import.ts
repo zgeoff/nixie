@@ -13,8 +13,8 @@ import {
   manualClock,
   stageImport,
 } from '@heynixie/kernel/test-utils';
-import { MEMORY_SEARCH_OWNER, memory } from '@heynixie/memory';
-import { createSearch } from '@heynixie/search';
+import { memory } from '@heynixie/memory';
+import { search } from '@heynixie/search';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -108,12 +108,18 @@ export async function startV1MemoryImport() {
     { role: 'assistant', label: 'Assistant' },
   ];
 
+  const searching = search.create({ openKeywordIndex, encoder: null, report: () => {} });
+
+  onTestFinished(() => searching.close());
+
   const buildPlan = () => {
     const features = buildFeatures().features;
+    const services = [searching] as const;
 
     return {
       features,
-      capabilities: buildTestCapabilities(features),
+      services,
+      capabilities: buildTestCapabilities(features, services),
       policy: allowAll,
       policyTimeoutMs: 5000,
       scrubText: (text: string) => text,
@@ -124,6 +130,7 @@ export async function startV1MemoryImport() {
   const staged = await stageImport(kept, {
     ...opening,
     features: buildPlan().features,
+    services: [searching],
     importedActors: [OWNER, ASSISTANT],
   });
 
@@ -292,23 +299,9 @@ export async function startV1MemoryImport() {
 }
 
 function buildFeatures() {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
-    openKeywordIndex,
-    encoder: null,
-    report: () => {},
-  });
+  const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id });
 
-  onTestFinished(() => search.close());
-
-  const memoryFeature = memory({
-    search: search.for('memory'),
-    isOwner: (actor) => actor.id === OWNER.id,
-  });
-
-  return {
-    features: [conversation().feature, memoryFeature] as const,
-  };
+  return { features: [conversation().feature, memoryFeature] as const };
 }
 
 function toItemIDs(ids: readonly string[]): SubjectID<'memory.item'>[] {

@@ -5,7 +5,6 @@ export type { MemoryContextBlock } from './context/collect-context-blocks.ts';
 export { buildMemoryImport } from './import/build-memory-import.ts';
 export type { MemoryImportItem, MemoryImportVersion } from './import/build-memory-import.ts';
 export { memory } from './memory.ts';
-export { MEMORY_SEARCH_OWNER } from './search/memory-search-owner.ts';
 
 export type {
   MemoryChange,

@@ -10,6 +10,7 @@ import type { Nixie, NixieParts } from './build-nixie.ts';
 import { buildNixie } from './build-nixie.ts';
 import { NIXIE_ROLES } from './constants.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { resolveStagedCreation } from './resolve-staged-creation.ts';
 import type { NixieStartConfig, NixieStartDeps } from './start-nixie-host.ts';
 import type { Actors, NixieRole } from './types.ts';
 
@@ -83,7 +84,7 @@ export async function installNixieHostAt(
 // Creates the standard distribution's installation on an empty store, running the imports the
 // caller lists for its actors, and closes the store and the search. Its parts run no turn and open
 // no encoder, so it never reaches the model.
-export async function createNixieInstallation(
+export function createNixieInstallation(
   store: Store,
   keyRing: KeyRing,
   parts: NixieParts,
@@ -97,8 +98,8 @@ export async function createNixieInstallation(
     return held.actors;
   };
 
-  try {
-    return await createInstallation(store, {
+  return resolveStagedCreation(
+    createInstallation(store, {
       keyRing,
       clock: parts.clock,
       ids: parts.ids,
@@ -110,10 +111,9 @@ export async function createNixieInstallation(
         return held.nixie;
       },
       imports: listImports(readActors),
-    });
-  } finally {
-    await held.nixie?.closeSearch();
-  }
+    }),
+    () => held.nixie?.built.search ?? null,
+  );
 }
 
 // False when a file is already at the path.

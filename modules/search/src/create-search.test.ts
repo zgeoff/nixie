@@ -58,6 +58,10 @@ async function setupTest() {
             {
               kind: 'garden.labelled',
               keywords: (payload) => (typeof payload['text'] === 'string' ? payload['text'] : null),
+              vectors: (payload) =>
+                Array.isArray(payload['phrases'])
+                  ? payload['phrases'].filter((phrase) => typeof phrase === 'string')
+                  : null,
             },
           ],
         },
@@ -1074,6 +1078,36 @@ test('it drops a subject whose latest event alone is erased, the same live as af
   });
 });
 
+test('it finds a subject by meaning after a forget takes the vectors of another that matched as well', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await ctx.write(async (tx) => {
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'railway'));
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'rail'));
+  });
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('train');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await host.runWork(3000);
+  await ctx.write((tx) => host.log.erase(tx, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }));
+
+  const query = await host.garden.encodeQuery('train');
+
+  expect(host.garden.readHits(ctx.buildRequest('train', query))).toStrictEqual({
+    hits: [
+      { subject: { type: 'garden.bed', id: 'bed-2' }, similarity: expect.toBeWithin(0.98, 1.02) },
+    ],
+    mode: 'hybrid',
+  });
+});
+
 test('it keeps a subject whose older event alone is erased, the same live as after a replay', async () => {
   const ctx = await setupTest();
   const live = await ctx.openHost(null);
@@ -1210,4 +1244,166 @@ test('it refuses a scope for an owner that declares no search', async () => {
   expect(() => host.search.for('pond')).toThrow(
     'pond declares no search; add its declarations to the search options',
   );
+});
+
+test('it leaves a subject with an empty list of texts to encode out of the encode work, so search never says rebuilding for it', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('beans');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await ctx.write((tx) =>
+    host.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'garden.labelled',
+      subject: { type: 'garden.bed', id: 'bed-1' },
+      payload: { text: 'beans', phrases: [] },
+    }),
+  );
+
+  const query = await host.garden.encodeQuery('beans');
+
+  expect(host.garden.readHits(ctx.buildRequest('beans', query))).toStrictEqual({
+    hits: [{ subject: { type: 'garden.bed', id: 'bed-1' }, score: 1 }],
+    mode: 'hybrid',
+  });
+});
+
+test('it closes every keyword index it opened when a later one fails to open', () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    const place = opened.opens;
+
+    if (place === 3) {
+      throw new Error('the keyword index would not open');
+    }
+
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes.push(place);
+        index.close();
+      },
+    };
+  };
+
+  expect(() =>
+    createSearch({
+      owners: [
+        { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+        { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+        { owner: 'pond', declarations: [{ kind: 'pond.noted', keywords: () => 'frogs' }] },
+      ],
+      openKeywordIndex,
+      encoder: null,
+      report: () => {},
+    }),
+  ).toThrow('the keyword index would not open');
+
+  expect(opened).toStrictEqual({ opens: 3, closes: [1, 2] });
+});
+
+test('it still closes the other keyword indexes when a close after a failed open throws, and keeps the open error as the cause', () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    const place = opened.opens;
+
+    if (place === 3) {
+      throw new Error('the keyword index would not open');
+    }
+
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes.push(place);
+        index.close();
+
+        if (place === 1) {
+          throw new Error('the keyword index would not close');
+        }
+      },
+    };
+  };
+
+  const attempt = Promise.try(() =>
+    createSearch({
+      owners: [
+        { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+        { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+        { owner: 'pond', declarations: [{ kind: 'pond.noted', keywords: () => 'frogs' }] },
+      ],
+      openKeywordIndex,
+      encoder: null,
+      report: () => {},
+    }),
+  );
+
+  expect(attempt).rejects.toMatchObject({
+    name: 'AggregateError',
+    message: expect.stringContaining('the keyword index would not open'),
+    errors: [expect.objectContaining({ message: 'the keyword index would not close' })],
+    cause: expect.objectContaining({ message: 'the keyword index would not open' }),
+  });
+
+  expect(opened).toStrictEqual({ opens: 3, closes: [1, 2] });
+});
+
+test('it closes every keyword index on close even when one close throws, and rejects with that error', async () => {
+  const opened: { opens: number; closes: number[] } = { opens: 0, closes: [] };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    const place = opened.opens;
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes.push(place);
+        index.close();
+
+        if (place === 1) {
+          throw new Error('the keyword index would not close');
+        }
+      },
+    };
+  };
+
+  const search = createSearch({
+    owners: [
+      { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+      { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+    ],
+    openKeywordIndex,
+    encoder: null,
+    report: () => {},
+  });
+
+  const [closed] = await Promise.allSettled([search.close()]);
+
+  expect(closed).toMatchObject({
+    status: 'rejected',
+    reason: expect.objectContaining({ message: 'the keyword index would not close' }),
+  });
+
+  expect(opened).toStrictEqual({ opens: 2, closes: [1, 2] });
 });

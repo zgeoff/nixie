@@ -1,17 +1,18 @@
 # 0073: Search is shared, and each feature owns its derived attachments
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-21
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-The distribution builds one search service (`modules/search`) beside the event log and passes each
-feature its own port. Search owns the keyword and vector indexes, ranking and the encoder, which
-runs on `adapters/encoder-onnx`. Each feature chooses which event kinds to index and feeds search
-through its own in-memory projection. The log replays the projection at startup and feeds it
-committed changes in order.
+Search (`modules/search`) is a service that the distribution lists among the host's services, and a
+feature uses it by declaring `search.use()` in its `uses`. Search owns the keyword and vector
+indexes, ranking and the encoder, which runs on `adapters/encoder-onnx`. Each use chooses which of
+its feature's event kinds to index, and a feature that indexes the same events twice names its
+second use. Search feeds each use's index through an in-memory projection of the feature's events.
+The log replays the projection at startup and feeds it committed changes in order.
 
 The log seals a derived attachment under the key of one source event, outside that event's original
 attachment list. Use one only for data you can compute again from that event, such as a vector.
@@ -23,17 +24,18 @@ Each feature reads and replaces derived attachments on its own events through `t
 attachments with their source. Treat them as a cache. A reader must accept a missing attachment, an
 import never copies one, and replacing one adds no event, activity entry or migration.
 
-Each feature runs the encode worker that search supplies. On its first pass the worker loads stored
-vectors. It encodes missing ones outside a transaction and adds them to the index only after the
-write commits. The distribution closes search after the host stops or fails to start.
+Search runs an encode worker for each use, in the transactions of the feature whose events it
+encodes. On its first pass the worker loads stored vectors. It encodes missing ones outside a
+transaction and adds them to the index only after the write commits. The host's stop closes search
+within the stop timeout, and the distribution closes it after staging or a refused start.
 
 Find the derived attachment calls in
 [the event log](../architecture/event-log.md#derived-attachments).
 
 ## Why
 
-- A feature owns its events and runs its own workers, so it indexes its events without giving any
-  worker access to another feature's data.
+- An encode worker works only in the transactions of the feature that owns the events, so no worker
+  reaches another feature's data, and a forget of the events takes their vectors.
 - Keyword search works after replay even when the encoder is slow or unavailable.
 - A rollback cannot undo an in-memory update, so only committed changes reach an index.
 

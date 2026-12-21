@@ -1,11 +1,9 @@
-import { onTestFinished } from 'bun:test';
 import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
 import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
-import { createSearch } from '@heynixie/search';
+import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { memory } from '../memory.ts';
-import { MEMORY_SEARCH_OWNER } from '../search/memory-search-owner.ts';
 import { buildLetters } from './build-letters.ts';
 import { buildWordIndex } from './build-word-index.ts';
 
@@ -15,6 +13,12 @@ const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 export interface MemoryHostOptions {
   readonly startMs?: number;
   readonly encoder?: Encoder | null;
+
+  // the names a query leaves out, as the distribution passes search
+  readonly excludedWords?: readonly string[];
+
+  // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
+  readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
 
   // the policy asks the owner before each change the assistant makes
@@ -33,6 +37,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
   const testHost = await startTestHost({
     features: first.features,
+    services: first.services,
     actors: [OWNER, ASSISTANT],
     startMs: options.startMs ?? 0,
     ...(options.asksBeforeAssistantChanges === true ? { policy: pickAssistantRuling } : {}),
@@ -91,7 +96,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     restart: async () => {
       const built = buildMemoryFeatures(options, reported);
 
-      const restarted = await testHost.restart(built.features);
+      const restarted = await testHost.restart(built.features, built.services);
 
       return wrap(restarted, built);
     },
@@ -99,19 +104,16 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 }
 
 function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure[]) {
-  const search = createSearch({
-    owners: [MEMORY_SEARCH_OWNER],
-    openKeywordIndex: buildWordIndex,
+  const searching = search.create({
+    openKeywordIndex: () => buildWordIndex(options.wordScores),
     encoder: options.encoder ?? null,
+    ...(options.excludedWords === undefined ? {} : { excludedWords: options.excludedWords }),
     report: (failure) => {
       reported.push(failure);
     },
   });
 
-  onTestFinished(() => search.close());
-
   const feature = memory({
-    search: search.for('memory'),
     isOwner: (actor) => actor.id === OWNER.id,
     ...(options.pinnedCoreTokens === undefined
       ? {}
@@ -120,7 +122,12 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
 
   const letters = buildLetters();
 
-  return { memory: feature, letters, features: [feature, letters] as const };
+  return {
+    memory: feature,
+    letters,
+    features: [feature, letters] as const,
+    services: [searching] as const,
+  };
 }
 
 function pickAssistantRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {

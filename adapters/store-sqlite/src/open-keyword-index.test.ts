@@ -1,7 +1,47 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { openKeywordIndex } from './open-keyword-index.ts';
 
+// Watches every statement the index sends SQLite from the moment it opens, so a test can read the
+// plan of each one, and see whether it finds its row by row number or reads every row.
 function setupTest() {
+  const spies = [
+    spyOn(Database.prototype, 'query'),
+    spyOn(Database.prototype, 'prepare'),
+    spyOn(Database.prototype, 'run'),
+    spyOn(Database.prototype, 'exec'),
+  ];
+
+  onTestFinished(() => {
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  });
+
+  // Each distinct statement that names the entries' table, with the database it ran on. The
+  // statement that creates the table reads no rows, so it is left out.
+  const collectStatements = () => {
+    const statements = new Map<string, Database>();
+
+    for (const spy of spies) {
+      for (const [place, args] of spy.mock.calls.entries()) {
+        const [sql] = args;
+        const db = spy.mock.contexts[place];
+
+        if (
+          typeof sql === 'string' &&
+          sql.includes('keyword_index') &&
+          !/^\s*CREATE\b/iu.test(sql) &&
+          db instanceof Database
+        ) {
+          statements.set(sql, db);
+        }
+      }
+    }
+
+    return [...statements];
+  };
+
   const index = openKeywordIndex();
 
   onTestFinished(() => {
@@ -17,7 +57,19 @@ function setupTest() {
   const readKeys = (words: string, query: Parameters<typeof index.readMatches>[1]) =>
     index.readMatches(words.split(' '), query).map((match) => match.key);
 
-  return { index, setEntries, readKeys };
+  return {
+    index,
+    setEntries,
+    readKeys,
+    readStatementPlans: () =>
+      collectStatements().map(([sql, db]) => ({
+        statement: sql.replaceAll(/\s+/gu, ' ').trim(),
+        plan: db
+          .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+          .values()
+          .map((row) => String(row.at(-1))),
+      })),
+  };
 }
 
 test('it ranks the entries that hold any query word, best first, with higher scores for better matches', () => {
@@ -112,6 +164,37 @@ test('it replaces the words of a key that is set again, and forgets a removed ke
 
   expect(ctx.readKeys('Elm', { limit: 10 })).toStrictEqual([]);
   expect(ctx.readKeys('Oak', { limit: 10 })).toStrictEqual(['item-a']);
+});
+
+test('it forgets the old words of an entry that is set again after another entry is removed', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'lemon cake', 'item-b': 'lemon tart', 'item-c': 'lemon curd' });
+  ctx.index.remove('item-b');
+  ctx.setEntries({ 'item-c': 'plum jam', 'item-b': 'plum tart' });
+
+  expect([
+    ctx.readKeys('lemon', { limit: 10 }),
+    ctx.readKeys('plum', { limit: 10 }).toSorted(),
+  ]).toStrictEqual([['item-a'], ['item-b', 'item-c']]);
+});
+
+// SQLite plans a read of every row of the table as `SCAN keyword_index VIRTUAL TABLE INDEX 0:`,
+// with nothing after the colon, and a lookup by row number as `INDEX 0:=`.
+test('it sets, replaces and removes entries with no statement that reads every row', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'lemon cake', 'item-b': 'lemon tart' });
+  ctx.setEntries({ 'item-a': 'plum jam' });
+  ctx.index.remove('item-b');
+
+  expect(ctx.readStatementPlans()).toStrictEqual([
+    { statement: 'INSERT INTO keyword_index (rowid, key, words) VALUES (?, ?, ?)', plan: [] },
+    {
+      statement: 'DELETE FROM keyword_index WHERE rowid = ?',
+      plan: ['SCAN keyword_index VIRTUAL TABLE INDEX 0:='],
+    },
+  ]);
 });
 
 test('it finds nothing for a query with no words', () => {

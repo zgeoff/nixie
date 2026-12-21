@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { listOperations } from '@heynixie/kernel';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -11,18 +11,13 @@ import { buildMockActors } from './test-utils/build-mock-actors.ts';
 
 function setupTest() {
   return {
-    build: (code?: NixieCodeRunner) => {
-      const built = buildNixie(buildMockActors(), {
+    build: (code?: NixieCodeRunner) =>
+      buildNixie(buildMockActors(), {
         zone: 'UTC',
         clock: systemClock,
         ids: systemIDs,
         ...(code === undefined ? {} : { code }),
-      });
-
-      onTestFinished(() => built.closeSearch());
-
-      return built;
-    },
+      }),
   };
 }
 
@@ -54,18 +49,20 @@ test('it turns on the sandboxes service beside the others when a code image is s
   expect(built.services.map((service) => service.key)).toStrictEqual([
     'timers',
     'sandboxes',
+    'search',
     'files',
     'secrets',
     'agent',
   ]);
 });
 
-test('it turns on the timers, the files, the secrets and the agent service, and no sandboxes service with no code image, so reminders, jobs, files, secrets and turns run with no loop code in the app', () => {
+test('it turns on the timers, search, the files, the secrets and the agent service, and no sandboxes service with no code image, so reminders, jobs, search, files, secrets and turns run with no loop code in the app', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
   expect(built.services.map((service) => service.key)).toStrictEqual([
     'timers',
+    'search',
     'files',
     'secrets',
     'agent',
