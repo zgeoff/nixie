@@ -57,6 +57,38 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX threads_messages_unread ON threads_messages (thread_id, state)`.execute(
         db,
       );
+
+      await sql`CREATE TABLE threads_waits (
+        wait_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        set_seq INTEGER NOT NULL,
+        feature TEXT NOT NULL,
+        key TEXT NOT NULL,
+        trigger_name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        operations TEXT,
+        ceiling_kind TEXT,
+        ceiling_withheld TEXT NOT NULL,
+        cause TEXT NOT NULL,
+        since_ms INTEGER NOT NULL,
+        until_ms INTEGER,
+        window_ms INTEGER NOT NULL,
+        last_wake_at_ms INTEGER,
+        gone_since_ms INTEGER,
+        broken TEXT CHECK (broken IN ('match', 'source-gone', 'refused')),
+        is_forgotten INTEGER NOT NULL,
+        UNIQUE (feature, key)
+      ) STRICT`.execute(db);
+
+      await sql`CREATE INDEX threads_waits_trigger ON threads_waits (trigger_name)`.execute(db);
+
+      await sql`CREATE TABLE threads_heard (
+        wait_id TEXT NOT NULL,
+        key_digest TEXT NOT NULL,
+        PRIMARY KEY (wait_id, key_digest)
+      ) STRICT`.execute(db);
+
+      await sql`CREATE TABLE threads_waits_ended (wait_id TEXT PRIMARY KEY) STRICT`.execute(db);
     },
   },
 ];

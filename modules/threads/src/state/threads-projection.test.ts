@@ -10,7 +10,12 @@ async function setupTest() {
     owner: buildOwner<ThreadsTables>('threads', THREADS_MIGRATIONS),
     projection: THREADS_PROJECTION,
     readRows: (db) =>
-      db.selectFrom('threads_threads').select(['thread_id', 'is_stepping']).execute(),
+      db
+        .selectFrom('threads_threads as thread')
+        .leftJoin('threads_messages as message', 'message.thread_id', 'thread.thread_id')
+        .select(['thread.thread_id', 'thread.is_stepping', 'message.message_id', 'message.state'])
+        .orderBy('message.seq')
+        .execute(),
   });
 
   return {
@@ -29,11 +34,16 @@ async function setupTest() {
 }
 
 test.each([
-  ['held for the step that acted', { isHeld: true }, []],
-  ['dropped by the step that heard it another way', { isHeld: false }, ['threads.dropped']],
+  ['held for the step that acted', { isHeld: true }, [], 'unread' as const],
+  [
+    'dropped by the step that heard it another way',
+    { isHeld: false },
+    ['threads.dropped'],
+    'dropped' as const,
+  ],
 ])(
   'it leaves the thread at rest when a late result %s is forgotten after its step ended',
-  async (_case, held, after) => {
+  async (_case, held, after, state) => {
     const ctx = await setupTest();
 
     await ctx.appendToThread('threads.opened', 'home', {
@@ -75,8 +85,47 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect(rows).toStrictEqual({
-      live: [{ thread_id: 'home', is_stepping: 0 }],
-      rebuilt: [{ thread_id: 'home', is_stepping: 0 }],
+      live: [{ thread_id: 'home', is_stepping: 0, message_id: 'late-1', state }],
+      rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'late-1', state }],
     });
   },
 );
+
+test('it drops the news a window holds on a thread that ends, live and rebuilt after a forget', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendToThread('threads.opened', 'home', {
+    feature: 'chores',
+    kind: 'chores',
+    cause: [],
+    startedBy: null,
+    withheld: [],
+    inheritedUses: [],
+  });
+
+  await ctx.appendToMessage('threads.delivered', 'letter-1', {
+    threadID: 'home',
+    type: 'letters.arrived',
+    sender: 'letters',
+    keyDigest: 'digest-1',
+    from: { kind: 'feature', id: 'letters', actionID: null },
+    wakes: true,
+    wakesAtMs: 3_600_000,
+    asks: false,
+    answers: null,
+    wakesInRow: 0,
+    actionID: null,
+    isHeld: false,
+    isForUser: false,
+  });
+
+  await ctx.appendToThread('threads.finished', 'home', { state: 'ended' });
+  await ctx.erase({ subject: { type: 'threads.message', id: 'letter-1' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({
+    live: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'dropped' }],
+    rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'dropped' }],
+  });
+});

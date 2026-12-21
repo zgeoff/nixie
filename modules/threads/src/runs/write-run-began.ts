@@ -38,7 +38,13 @@ export async function writeRunBegan(
     throw new Error(`${feature} began a run of ${run.run.type}; a run is a subject of its own`);
   }
 
-  const most = pickAllowed({ ...thread, operations: null, only_uses: '[]' }, operationsFor);
+  // The run narrows operations and triggers alike, so this keeps them together.
+  const most = pickAllowed(
+    { ...thread, operations: null, only_uses: '[]' },
+    operationsFor,
+    () => false,
+  );
+
   const wider = (run.operations ?? []).filter((name) => !most.operations.includes(name));
 
   if (wider.length > 0) {

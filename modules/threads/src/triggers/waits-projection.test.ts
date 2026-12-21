@@ -1,0 +1,148 @@
+import { expect, test } from 'bun:test';
+import { createProjectionStore } from '@heynixie/kernel/test-utils';
+import { buildOwner } from '@heynixie/storage';
+import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
+import type { ThreadsTables } from '../types.ts';
+import { WAITS_PROJECTION } from './waits-projection.ts';
+
+async function setupTest() {
+  const projection = await createProjectionStore({
+    owner: buildOwner<ThreadsTables>('threads', THREADS_MIGRATIONS),
+    projection: WAITS_PROJECTION,
+    readRows: (db) => db.selectFrom('threads_waits').selectAll().orderBy('wait_id').execute(),
+  });
+
+  return {
+    ...projection,
+    set: (waitID: string, untilMs: number) =>
+      projection.append(
+        {
+          kind: 'threads.wait-set',
+          subject: { type: 'threads.wait', id: waitID },
+          clear: {
+            feature: 'chores',
+            key: 'water',
+            on: 'clock.daily',
+            kind: 'chores',
+            operations: null,
+            ceiling: null,
+            cause: [],
+            sinceMs: 1_800_000_000_000,
+            untilMs,
+            windowMs: 0,
+          },
+          payload: { match: { at: '09:00' } },
+        },
+        1_800_000_000_000,
+      ),
+    end: (waitID: string) =>
+      projection.append(
+        { kind: 'threads.wait-ended', subject: { type: 'threads.wait', id: waitID } },
+        1_800_000_000_500,
+      ),
+  };
+}
+
+test('it keeps the replacing match forgotten live and after a rebuild, when only it is erased', async () => {
+  const ctx = await setupTest();
+
+  await ctx.set('wait-1', 1_800_000_001_000);
+
+  const second = await ctx.set('wait-1', 1_800_000_002_000);
+
+  await ctx.erase({ eventID: second.eventID });
+
+  const forgotten = {
+    wait_id: 'wait-1',
+    event_id: second.eventID,
+    set_seq: second.seq,
+    feature: 'chores',
+    key: 'water',
+    trigger_name: 'clock.daily',
+    kind: 'chores',
+    operations: null,
+    ceiling_kind: null,
+    ceiling_withheld: '[]',
+    cause: '[]',
+    since_ms: 1_800_000_000_000,
+    until_ms: 1_800_000_002_000,
+    window_ms: 0,
+    last_wake_at_ms: null,
+    gone_since_ms: null,
+    broken: null,
+    is_forgotten: 1 as const,
+  };
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [forgotten], rebuilt: [forgotten] });
+});
+
+test('it keeps the replacing match live and after a rebuild, when only the replaced one is erased', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.set('wait-1', 1_800_000_001_000);
+  const second = await ctx.set('wait-1', 1_800_000_002_000);
+
+  await ctx.erase({ eventID: first.eventID });
+
+  const kept = {
+    wait_id: 'wait-1',
+    event_id: second.eventID,
+    set_seq: second.seq,
+    feature: 'chores',
+    key: 'water',
+    trigger_name: 'clock.daily',
+    kind: 'chores',
+    operations: null,
+    ceiling_kind: null,
+    ceiling_withheld: '[]',
+    cause: '[]',
+    since_ms: 1_800_000_000_000,
+    until_ms: 1_800_000_002_000,
+    window_ms: 0,
+    last_wake_at_ms: null,
+    gone_since_ms: null,
+    broken: null,
+    is_forgotten: 0 as const,
+  };
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+});
+
+test('it keeps an ended wait gone live and after a rebuild, when its set is erased after a new wait took its key', async () => {
+  const ctx = await setupTest();
+  const old = await ctx.set('wait-1', 1_800_000_001_000);
+
+  await ctx.end('wait-1');
+
+  const next = await ctx.set('wait-2', 1_800_000_002_000);
+
+  await ctx.erase({ eventID: old.eventID });
+
+  const current = {
+    wait_id: 'wait-2',
+    event_id: next.eventID,
+    set_seq: next.seq,
+    feature: 'chores',
+    key: 'water',
+    trigger_name: 'clock.daily',
+    kind: 'chores',
+    operations: null,
+    ceiling_kind: null,
+    ceiling_withheld: '[]',
+    cause: '[]',
+    since_ms: 1_800_000_000_000,
+    until_ms: 1_800_000_002_000,
+    window_ms: 0,
+    last_wake_at_ms: null,
+    gone_since_ms: null,
+    broken: null,
+    is_forgotten: 0 as const,
+  };
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [current], rebuilt: [current] });
+});

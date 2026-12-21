@@ -2052,6 +2052,7 @@ test('it keeps what a job was not given from every job it starts', async () => {
 
   expect(allowed).toStrictEqual({
     operations: ['yard.dig', 'yard.plant'],
+    triggers: [],
     onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
   });
 });
@@ -2085,6 +2086,7 @@ test('it reads what a thread may do as its column narrowed by its run and its st
 
   expect(allowed).toStrictEqual({
     operations: ['yard.dig', 'yard.fetch'],
+    triggers: [],
     onlyUses: [{ type: 'yard.seed', in: ['beans'] }],
   });
 });

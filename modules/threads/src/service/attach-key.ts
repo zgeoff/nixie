@@ -2,7 +2,19 @@ import type { InstalledUse, SubjectRef, WiredRead, WiredTx } from '@heynixie/ker
 import type { DeliveryRequest } from '../messages/write-delivery.ts';
 import type { Beginning } from '../runs/write-run-began.ts';
 import type { Finishing } from '../thread/write-thread-finished.ts';
-import type { Allowed, Delivered, MessageTypes, NewThread, ThreadView } from '../types.ts';
+import type { FiringRequest } from '../triggers/write-firing.ts';
+import type {
+  Allowed,
+  Delivered,
+  MessageTypes,
+  NewThread,
+  NewWait,
+  SetWait,
+  ThreadView,
+  WaitView,
+} from '../types.ts';
+
+type Refused = Extract<SetWait, { readonly kind: 'refused' }>;
 
 // Joins a use to the running service. Only this package holds the symbol.
 export const attachKey: unique symbol = Symbol('nixie.threads.attach');
@@ -19,6 +31,13 @@ export interface ThreadsPorts {
   readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<void>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
+  readonly fire: (wired: WiredTx, firing: FiringRequest) => Promise<void>;
+
+  // Each takes the waiter's feature, which the service knows from the use.
+  readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
+  readonly checkWait: (wired: WiredRead, feature: string, wait: NewWait) => Promise<Refused | null>;
+  readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
+  readonly readWait: (wired: WiredRead, feature: string, key: string) => Promise<WaitView | null>;
 }
 
 export interface Attachable {
@@ -33,7 +52,7 @@ export function pickAttachable(installed: InstalledUse): Attachable {
 
   if (!isAttachable(use)) {
     throw new TypeError(
-      `${installed.feature} lists a threads use that threads.messages.use() or threads.runners.use() did not build`,
+      `${installed.feature} lists a threads use that no builder of threads made: use threads.messages.use(), threads.runners.use(), threads.triggers.offer() or threads.triggers.use()`,
     );
   }
 
