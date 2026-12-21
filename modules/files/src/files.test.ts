@@ -446,24 +446,19 @@ test('it will not let another session claim an upload', async () => {
 test('it keeps an upload that a send started to store when a later send of wrong bytes is refused', async () => {
   const ctx = await setupTest();
 
-  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
-    name: 'bean.png',
-    mediaType: 'image/png',
-    bytes: PNG.length,
-  });
+  const flac = buildFLACBytes({ sampleRate: 44_100, samples: 90 * 44_100 });
 
-  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+  const file = await ctx.startUpload('robin.flac', 'audio/flac', flac.length);
 
-  const file = z.object({ file: z.string() }).parse(made.value).file;
   const hold = ctx.holdStore();
 
   await hold.entered;
 
-  const whole = ctx.service.web.writeUpload(file, PNG);
+  const whole = ctx.service.web.writeUpload(file, flac);
 
   await ctx.settle();
 
-  const short = ctx.service.web.writeUpload(file, PNG.subarray(1));
+  const short = ctx.service.web.writeUpload(file, flac.subarray(1));
 
   await ctx.settle();
   await hold.release();
@@ -471,7 +466,10 @@ test('it keeps an upload that a send started to store when a later send of wrong
   const results = await Promise.all([whole, short]);
   const given = await ctx.giveAs(ctx.user, [], [file]);
 
-  expect({ results, given }).toStrictEqual({ results: ['stored', 'refused'], given: null });
+  expect({ results, given }).toStrictEqual({
+    results: [{ kind: 'stored' }, { kind: 'not-what-it-said' }],
+    given: null,
+  });
 });
 
 test('it counts saved uploads against the rule that took them, past its most per message', async () => {

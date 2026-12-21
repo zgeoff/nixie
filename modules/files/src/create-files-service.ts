@@ -188,10 +188,9 @@ export function createFilesService(options: FilesOptions): FilesService {
     return fileID;
   });
 
-  // An upload's bytes go only to a file still staged, still held as the send found it and so still
-  // waiting for them, and whose bytes nobody else is putting. A second send of the same bytes may
-  // have stored them while these were fitted. A send of bytes that don't fit drops the upload under
-  // the same check, in its own write transaction, so it never drops one another send started to put.
+  // An upload's bytes go only to a file still staged, still held as the send found it, and whose
+  // bytes nobody else is putting. A send of bytes that don't fit drops the upload under the same
+  // check, in its own write transaction, so it never drops one another send has started to put.
   const writeUploadStart = kit.port(
     async (tx, fileID: string, held: HeldFile, isFitted: boolean) => {
       const row = await tx.db
