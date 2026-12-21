@@ -152,6 +152,16 @@ async function writeRestoredStore(
       return keysPath;
     }
 
+    // The last close removes the log, so a log left now belongs to another connection, and may
+    // hold writes the store file lacks. The swap removes it, which would lose those writes.
+    if (files.hasLive && existsSync(`${storePath}-wal`)) {
+      return {
+        kind: 'refused',
+        reason: 'store-open',
+        detail: `another process has ${command.dataPath} open; close it, then run the restore again`,
+      };
+    }
+
     const joined = await command.restoreCopy({
       dataPath: files.backupData,
       apartPath: keysPath,

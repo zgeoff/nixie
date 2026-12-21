@@ -17,6 +17,7 @@ import {
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
 import { runBackup } from './run-backup.ts';
@@ -204,6 +205,15 @@ function setupTest() {
     writeLeftLog: () => {
       writeFileSync(`${dataPath}-wal`, 'a log the old store left');
       writeFileSync(`${dataPath}-shm`, 'its index');
+    },
+
+    // Another process that holds a read open on the store until the test ends.
+    openReader: () => {
+      const reader = openBusyReader(dataPath);
+
+      onTestFinished(() => {
+        reader.release();
+      });
     },
 
     // What a restore killed inside its join leaves: the joined store before its rename, and its log.
@@ -518,6 +528,44 @@ test('it refuses when a store appears at the data path while it waits for the lo
     isKept: true,
     leftovers: [],
   });
+});
+
+test('it refuses while another process has the store open, and keeps the log that holds its last writes', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.openReader();
+
+  const live = await ctx.start(3000);
+  const late = await ctx.writeNote(live, 'oil the hinge');
+
+  await live.stop();
+
+  const before = ctx.readLogs().toSorted();
+
+  const code = await ctx.restore('saved');
+
+  expect({
+    before,
+    code,
+    line: ctx.lines.at(-1),
+    logs: ctx.readLogs().toSorted(),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    before: ['nixie.db-shm', 'nixie.db-wal'],
+    code: 1,
+    line: expect.stringMatching(
+      /^refused store-open: another process has .* open; close it, then run the restore again$/u,
+    ),
+    logs: ['nixie.db-shm', 'nixie.db-wal'],
+    leftovers: [],
+  });
+
+  const after = await ctx.start(4000);
+  const isLateErased = await ctx.readIsErased(after, late);
+
+  expect(isLateErased).toBe(false);
 });
 
 test('it refuses a backup that was cut before it was whole', async () => {
