@@ -27,6 +27,7 @@ const owned = {
   sandboxes: ['modules/sandboxes/src'],
   search: ['modules/search/src'],
   secrets: ['modules/secrets/src'],
+  threads: ['modules/threads/src'],
   timers: ['modules/timers/src'],
 };
 

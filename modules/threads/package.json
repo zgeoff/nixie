@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/threads",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the threads service: threads that features deliver typed messages to, and the steps of whatever runs them",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}
