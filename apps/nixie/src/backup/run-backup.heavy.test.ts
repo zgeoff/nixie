@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openSqliteStore, writeStoreCopy } from '@heynixie/store-sqlite';
@@ -29,6 +29,8 @@ async function setupTest() {
   await opened.store.close();
 
   return {
+    folder,
+    dataPath,
     socketPath,
     lines,
     backup: (to: string, hostDeadlineMs: number) =>
@@ -49,6 +51,24 @@ async function setupTest() {
     readHasFile: (name: string) => existsSync(join(folder, name)),
   };
 }
+
+test('it refuses to back up a stopped store with a second hard link, and says to remove the other link', async () => {
+  const ctx = await setupTest();
+
+  linkSync(ctx.dataPath, join(ctx.folder, 'other-name.db'));
+
+  const code = await ctx.backup('saved', 50);
+
+  expect({ code, lines: ctx.lines, hasBackup: ctx.readHasFile('saved') }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused store-hard-linked: .* has a second hard link; remove the other link, so only the store's own path names the file, then try again$/u,
+      ),
+    ],
+    hasBackup: false,
+  });
+});
 
 test('it refuses a backup that a running nixie took on and did not finish within the deadline, and writes nothing', async () => {
   const ctx = await setupTest();

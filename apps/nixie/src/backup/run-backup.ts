@@ -34,7 +34,9 @@ export async function runBackup(command: BackupCommand): Promise<number> {
   );
 
   if (requested.kind === 'failed') {
-    command.print(`refused failed: nixie answered ${requested.detail}`);
+    command.print(
+      `refused failed: nixie answered ${requested.detail}; this command changed nothing. Read nixie's log for the cause, then run nixie backup again`,
+    );
 
     return 1;
   }
@@ -102,8 +104,16 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
       () =>
         `${command.dataPath} is held by a nixie that did not answer at ${command.socketPath}, or by a restore; try again once it ends`,
     )
-    .with({ kind: 'hard-linked' }, () => `${command.dataPath} has a second hard link`)
-    .with({ kind: 'unreadable' }, (unreadable) => `${command.dataPath}: ${unreadable.reason}`)
+    .with(
+      { kind: 'hard-linked' },
+      () =>
+        `${command.dataPath} has a second hard link; remove the other link, so only the store's own path names the file, then try again`,
+    )
+    .with(
+      { kind: 'unreadable' },
+      (unreadable) =>
+        `${command.dataPath}: ${unreadable.reason}; check that this user can read the store, then try again`,
+    )
     .exhaustive();
 
   return { kind: 'refused', reason: `store-${opened.kind}`, detail };
