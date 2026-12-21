@@ -132,6 +132,21 @@ test.each([
 });
 
 test.each([
+  ['a value the last part takes', 'Basil', true],
+  ['a value the last part refuses', 3, false],
+])('it follows a reference to a reference to %s', (_, value, isMatching) => {
+  const root = { $defs: { name: { $ref: '#/$defs/text' }, text: { type: 'string' } } };
+
+  expect(isMatchingNode({ $ref: '#/$defs/name' }, value, { root, textMarks: [] })).toBe(isMatching);
+});
+
+test('it matches nothing for references that name each other', () => {
+  const root = { $defs: { left: { $ref: '#/$defs/right' }, right: { $ref: '#/$defs/left' } } };
+
+  expect(isMatchingNode({ $ref: '#/$defs/left' }, 'Basil', { root, textMarks: [] })).toBe(false);
+});
+
+test.each([
   ['a value the root takes', { name: 'Basil', parent: { name: 'Mint' } }, true],
   ['a value the root refuses', { name: 'Basil', parent: { name: 3 } }, false],
 ])('it follows a reference to the root for %s', (_, value, isMatching) => {
