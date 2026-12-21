@@ -16,7 +16,6 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
-import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type {
   Actor,
   Capability,
@@ -43,6 +42,7 @@ import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
+import { testKernelContexts } from './test-kernel-contexts.ts';
 
 // An actor whose role is its ID, unless the test names another role.
 interface TestActor extends Actor {
@@ -129,12 +129,6 @@ export interface TestHost<Ops extends OperationMap> {
 
   // The payload of each event of one kind, in log order, as the log keeps it.
   readonly readKindPayloads: (kind: string) => Promise<readonly PayloadRead[]>;
-
-  // Runs kernel code in one of the kernel's own read transactions, for a test of a kernel read
-  // that no operation reaches with the arguments the test needs.
-  readonly readKernel: <T>(
-    work: (context: KernelContext, ktx: KernelReadTx) => Promise<T>,
-  ) => Promise<T>;
   readonly read: <S extends Scope, T>(
     feature: Feature<S>,
     work: (tx: ReadTx<S>) => Promise<T>,
@@ -302,7 +296,7 @@ async function startOnStore<
     },
   );
 
-  return {
+  const testHost: TestHost<OperationsOf<Features, Services>> = {
     host,
     clock: shared.clock,
     store,
@@ -359,7 +353,6 @@ async function startOnStore<
 
         return payloads;
       }),
-    readKernel: (work) => opened.context.read((ktx) => work(opened.context, ktx)),
     runWorker: async (name) => {
       const loop = loops.find((candidate) => candidate.name === name);
 
@@ -394,6 +387,10 @@ async function startOnStore<
     writeRestored: (copy) =>
       opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
   };
+
+  testKernelContexts.set(testHost, opened.context);
+
+  return testHost;
 }
 
 // A restart may start on other features, and a test reads its host by the first host's operations,

@@ -240,23 +240,6 @@ test('#readKindPayloads reads the payload of each event of one kind, in log orde
   ]);
 });
 
-test("#readKernel runs its work in the kernel's own read transaction, over what the host wrote", async () => {
-  const ctx = await setupTest();
-
-  await ctx.askToPlant();
-
-  const operations = await ctx.readKernel(async (context, ktx) => {
-    const rows = await ktx.db.selectFrom('kernel_actions').select('operation').execute();
-
-    return {
-      rows: rows.map((row) => row.operation),
-      installed: context.operations.get('garden.plant')?.name,
-    };
-  });
-
-  expect(operations).toStrictEqual({ rows: ['garden.plant'], installed: 'garden.plant' });
-});
-
 test('#restart starts a new host over the same store, keeping what the old one wrote', async () => {
   const ctx = await setupTest();
 

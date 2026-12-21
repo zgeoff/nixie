@@ -5,6 +5,7 @@ import { done } from '../../authoring/done.ts';
 import { refuse } from '../../authoring/refuse.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
+import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { ActivityRequest } from '../../types.ts';
 import { readActivityPage } from './read-activity-page.ts';
@@ -187,7 +188,7 @@ async function setupTest() {
       return page.value.records.map((record) => record.operation);
     },
     readOwnerPage: (request: ActivityRequest, scanMost: number, scanBatch: number) =>
-      host.readKernel(async (context, ktx) => {
+      readTestKernel(host, async (context, ktx) => {
         const page = await readActivityPage(context, ktx, {
           request,
           readerID: 'owner',
