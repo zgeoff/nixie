@@ -8,7 +8,7 @@ import { collectFieldSlots } from './collect-field-slots.ts';
 
 // An ID field passes on a value that is no short ID for the operation to judge, while a subject
 // field can hold only a record, so it takes nothing but a short ID. A short ID of another subject
-// type is refused, so one kind of ID never passes for another. A file field takes a file's short ID.
+// type is refused, so one kind of ID never passes for another. A file field takes only a file's.
 export async function resolveToolInput(
   schema: unknown,
   input: unknown,
@@ -31,10 +31,12 @@ export async function resolveToolInput(
   for (const slot of collectFieldSlots(schema, input, 'file')) {
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
-    if (subject !== null && subject.type !== FILE_SUBJECT_TYPE) {
-      issues.push({ path: slot.path, message: 'is the ID of something else' });
-    } else if (subject !== null) {
+    if (subject === null) {
+      issues.push({ path: slot.path, message: 'is no short ID nixie knows' });
+    } else if (subject.type === FILE_SUBJECT_TYPE) {
       replacements.push({ path: slot.path, value: subject.id });
+    } else {
+      issues.push({ path: slot.path, message: 'is the ID of something else' });
     }
   }
 
