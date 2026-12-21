@@ -243,9 +243,6 @@
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
-      "devDependencies": {
-        "@heynixie/agent": "workspace:*",
-      },
     },
     "migration/v1-comparison": {
       "name": "@heynixie/v1-comparison",

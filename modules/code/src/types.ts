@@ -99,7 +99,7 @@ export interface FileMessage {
   readonly giver: ActionOrigin;
 }
 
-export type FileDelivered =
+type FileDelivered =
   | { readonly kind: 'accepted'; readonly receipt: string }
   | { readonly kind: 'wait'; readonly reason: string };
 
