@@ -22,6 +22,12 @@ test.each([
     expected:
       'look at these\n<file id="fle_ab12" name="a &quot;b&quot; &lt;c> &amp; d" type="image/png" bytes="1"/>',
   },
+  {
+    title: 'a name with line breaks on one line',
+    files: [{ shortID: 'fle_ab12', name: 'two\nlines\r.png', mediaType: 'image/png', bytes: 1 }],
+    expected:
+      'look at these\n<file id="fle_ab12" name="two&#10;lines&#13;.png" type="image/png" bytes="1"/>',
+  },
 ])('#pickFileText writes $title', (row) => {
   expect(pickFileText('look at these', row.files)).toBe(row.expected);
 });

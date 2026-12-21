@@ -15,5 +15,10 @@ export function pickFileText(text: string, files: readonly (ThreadFile | null)[]
 }
 
 function escapeAttribute(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('\n', '&#10;')
+    .replaceAll('\r', '&#13;');
 }
