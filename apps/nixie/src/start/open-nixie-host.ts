@@ -205,11 +205,9 @@ async function startNixie(
       files: nixie.built.files.web,
       hostCodes: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
-        const stopped = await host.stop().catch(async (error: unknown) => {
+        // The host's stop closes search within its budget, so a stop that throws leaves search to it.
+        const stopped = await host.stop().catch((error: unknown) => {
           deps.stopNetwork();
-
-          await nixie.built.search.close();
-
           throw error;
         });
 
