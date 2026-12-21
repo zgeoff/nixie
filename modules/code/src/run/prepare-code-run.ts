@@ -182,9 +182,13 @@ async function runInSandbox(
   } finally {
     control.call.signal.removeEventListener('abort', onCallEnd);
 
-    // The run answers without waiting for the destroy, which can hang past the call limit and lose
-    // the program's output; the service holds the slot until the sandbox is gone.
-    void sandbox.close();
+    // A destroy that hangs past the call limit would lose the program's output. The service holds
+    // the slot until the sandbox is gone, and a stop waits, so no sandbox outlives the host.
+    const closing = sandbox.close();
+
+    await (control.hostSignal.aborted
+      ? closing
+      : waitWithinLimit(closing, plan.clock, plan.clock.now() + CODE_RUN_LIMITS.destroyWaitMs));
   }
 }
 

@@ -23,6 +23,10 @@ export const CODE_RUN_LIMITS = {
 
   // in one host process, counting a sandbox whose destroy failed until a retry destroys it
   runsAtOnce: 2,
+
+  // how long a finished run waits for its sandbox to go before it answers; the service goes on
+  // destroying it after
+  destroyWaitMs: 60_000,
 } as const;
 
 export const CODE_RUN_MESSAGES = {
