@@ -55,9 +55,8 @@ async function writeVersionCopy(
 ): Promise<string> {
   const ledger = await store.readMigrations([]);
 
-  const folder = `${request.dataPath}.schema-${String(ledger.ran)}`;
+  const folder = resolveFreeFolder(`${request.dataPath}.schema-${String(ledger.ran)}`);
 
-  rmSync(folder, { recursive: true, force: true });
   rmSync(`${folder}.partial`, { recursive: true, force: true });
 
   await request.writeCopy(store, {
@@ -72,6 +71,18 @@ async function writeVersionCopy(
   // Nothing has changed the store yet, so a kill before the mark is on disk only takes the same
   // copy again.
   writeMark(mark, basename(folder));
+
+  return folder;
+}
+
+// A restore of older data brings back a count of migrations that an earlier copy may already
+// name. That copy holds other data, so the new one takes the next free name beside it.
+function resolveFreeFolder(first: string): string {
+  let folder = first;
+
+  for (let taken = 2; existsSync(folder); taken += 1) {
+    folder = `${first}-${String(taken)}`;
+  }
 
   return folder;
 }
@@ -99,14 +110,13 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   const parent = dirname(request.dataPath);
   const prefix = `${basename(request.dataPath)}.schema-`;
 
-  const others = readdirSync(parent)
-    .filter((name) => name.startsWith(prefix) && join(parent, name) !== folder)
-    .map((name) => ({ name, version: Number(name.slice(prefix.length)) }))
-    .filter((copy) => Number.isInteger(copy.version))
-    .toSorted((left, right) => right.version - left.version);
+  const others = collectCopyNames(
+    readdirSync(parent).filter((name) => join(parent, name) !== folder),
+    prefix,
+  );
 
-  for (const [index, copy] of others.entries()) {
-    const path = join(parent, copy.name);
+  for (const [index, name] of others.entries()) {
+    const path = join(parent, name);
 
     if (index < KEPT_COPIES - 1) {
       rmSync(join(path, request.apartFile), { force: true });
@@ -120,4 +130,22 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
       rmSync(join(parent, name), { recursive: true, force: true });
     }
   }
+}
+
+const COPY_SUFFIX = /^(?<version>\d+)(?:-(?<taken>\d+))?$/u;
+
+// The whole copies among the names, newest first: by version, then the later of two copies at one
+// version, which a restore of older data makes.
+function collectCopyNames(names: readonly string[], prefix: string): string[] {
+  return names
+    .filter((name) => name.startsWith(prefix))
+    .flatMap((name) => {
+      const groups = COPY_SUFFIX.exec(name.slice(prefix.length))?.groups;
+
+      return groups?.version === undefined
+        ? []
+        : [{ name, version: Number(groups.version), taken: Number(groups.taken ?? '1') }];
+    })
+    .toSorted((left, right) => right.version - left.version || right.taken - left.taken)
+    .map((copy) => copy.name);
 }
