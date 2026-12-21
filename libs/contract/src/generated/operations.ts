@@ -1683,21 +1683,6 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn. Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan. When a task of yours also backs the same proposal, it stays open for that task. You cannot withdraw a proposal that only another task made.
-  // effects: kernel.withdraw
-  readonly 'kernel.withdraw': {
-    readonly input: {
-      readonly proposalID: string;
-    };
-    readonly output: {
-      readonly status: 'withdrawn' | 'closed';
-    };
-    readonly refusal: {
-      readonly code: 'not-yours' | 'not-withdrawable';
-      readonly message: string;
-    };
-  };
-
   // Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
   // effects: memory.context
   readonly 'memory.context': {

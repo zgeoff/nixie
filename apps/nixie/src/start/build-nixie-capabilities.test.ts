@@ -388,7 +388,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do', () => {
+test('it keeps from you only what a task, the host command and sign-in do, and taking back a question', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -396,6 +396,7 @@ test('it keeps from you only what a task, the host command and sign-in do', () =
 
   expect(capabilities.rows.filter((name) => !yours.has(name))).toStrictEqual([
     'tasks.send',
+    'kernel.withdraw',
     'devices.issue-operator-code',
     'devices.enrol',
     'devices.check',
