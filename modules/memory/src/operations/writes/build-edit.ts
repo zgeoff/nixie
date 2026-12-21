@@ -27,7 +27,7 @@ export function buildEdit(
 ): Operation<MemoryScope, EditInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. A from you give adds to the sources the item already cites.",
+      "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. The new version keeps the sources the item already cites.",
     toolName: 'memory_edit',
     input: editInput,
     output: writtenOutput,
