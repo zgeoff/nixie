@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
+import { buildFileInfoKey } from './build-file-info-key.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
@@ -37,7 +38,7 @@ export function SentFile(props: SentFileProps): ReactNode {
   const nixie = useNixieClient();
 
   const info = useQuery({
-    queryKey: ['file-info', props.file],
+    queryKey: buildFileInfoKey(props.file),
     queryFn: () => nixie.client.act('files.open', { file: props.file }),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
