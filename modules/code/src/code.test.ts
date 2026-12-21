@@ -96,6 +96,7 @@ async function setupTest() {
     delivered,
     user: capabilityOfUser(),
     conversation: inThread('conversation'),
+    outsideThreads: testHost.host.capability(assistant, [...reach]),
     task: (taskID: string) => inThread(`tasks/${taskID}`),
     conversationThenTask: (taskID: string) =>
       testHost.host.capability(assistant, [...reach], {
@@ -286,6 +287,34 @@ test('it keeps a file to the task when the cause names the conversation, then th
     { kind: 'invalid' },
     { kind: 'done', value: { kind: 'ran', stdout: 'garlic' } },
   ]);
+});
+
+test('it keeps the file of a run whose cause names no thread out of every thread, and opens it to you', async () => {
+  const ctx = await setupTest();
+
+  const ran = await ctx.outsideThreads.act('code.run', {
+    language: 'bash',
+    program: 'write out/chive.txt chive',
+  });
+
+  invariant(ran.kind === 'done', 'the run wrote a file');
+
+  const [file] = ctx.readRanFiles(ran.value);
+
+  invariant(file !== undefined, 'the run wrote one file');
+
+  const inConversation = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat chive.txt',
+    files: [{ path: 'chive.txt', file }],
+  });
+
+  const opened = await ctx.user.actUnchecked('files.open', { file });
+
+  expect({ inConversation, opened }).toMatchObject({
+    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] },
+    opened: { kind: 'done', value: { name: 'chive.txt', bytes: 5 } },
+  });
 });
 
 test("it opens a task's file to the conversation only once the task sends it", async () => {

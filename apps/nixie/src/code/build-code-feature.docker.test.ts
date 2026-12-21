@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -40,6 +40,7 @@ async function setupTest(image = TEST_IMAGE) {
 
   const testHost = await startTestHost({
     services: [
+      buildSubjectsService('agent', ['thread']),
       files.create({
         storage: createOutsideStorage().storage,
         userID: 'user',
@@ -48,12 +49,21 @@ async function setupTest(image = TEST_IMAGE) {
       }),
     ],
     features: [feature],
-    actors: [{ id: 'assistant', label: 'Assistant' }],
+    actors: [
+      { id: 'assistant', label: 'Assistant' },
+      { id: 'user', label: 'you' },
+    ],
   });
 
   return {
     clock,
-    run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run']),
+    run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run'], {
+      cause: [{ type: 'agent.thread', id: 'conversation' }],
+    }),
+    open: (file: string) =>
+      testHost.host
+        .capability({ id: 'user', label: 'you' }, ['files.open'])
+        .actUnchecked('files.open', { file }),
     stop: () => testHost.host.stop(),
     readRunProcesses: () => {
       const ids = Bun.spawnSync([
@@ -122,16 +132,22 @@ test('it returns each file a typescript program writes under out/', async () => 
     program: String.raw`await Bun.write('out/totals.csv', 'pears,2\n'); await Bun.write('out/notes/a.txt', 'ok');`,
   });
 
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: {
-      kind: 'ran',
-      files: [
-        { path: 'out/notes/a.txt', bytes: 2, mediaType: 'text/plain' },
-        { path: 'out/totals.csv', bytes: 8, mediaType: 'text/csv' },
-      ],
-    },
-  });
+  invariant(result.kind === 'done', `the run ended ${result.kind}`);
+
+  const opened = [];
+
+  for (const file of result.value.files) {
+    const one = await ctx.open(file);
+
+    const value = one.kind === 'done' ? one.value : one.kind;
+
+    opened.push(value);
+  }
+
+  expect(opened).toStrictEqual([
+    { name: 'notes/a.txt', mediaType: 'text/plain', bytes: 2 },
+    { name: 'totals.csv', mediaType: 'text/csv', bytes: 8 },
+  ]);
 });
 
 test('it keeps no file, and names the limit, when out/ holds more than 50 files', async () => {

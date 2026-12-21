@@ -126,7 +126,10 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     'the conversation shows no file',
   );
 
-  const opened = await you.act('files.open', { file: sent.files[0] ?? '' });
+  const fetched = await you.openFile(sent.files[0] ?? '');
+
+  const opened = fetched.kind === 'opened' ? fetched.file : null;
+
   const open = await you.act('kernel.questions', { state: 'open' });
 
   expect({
@@ -134,7 +137,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
     hasCodeRun: (model.requests[0] ?? '').includes('"name":"code_run"'),
     ran: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
     sent: { author: sent.author, text: sent.text, files: sent.files.length },
-    opened: opened.kind === 'done' ? opened.value : opened.kind,
+    opened: opened === null ? fetched.kind : { name: opened.name, text: await opened.text() },
     open: open.kind === 'done' ? open.value : open.kind,
   }).toStrictEqual({
     requests: 3,
@@ -145,7 +148,7 @@ test("it runs the model's code in a code sandbox and shows you the file it sends
       text: 'The sowing plan',
       files: 1,
     },
-    opened: { name: 'plan.csv', mediaType: 'text/csv', bytes: 18 },
+    opened: { name: 'plan.csv', text: 'row,seeds\n1,beans\n' },
     open: [],
   });
 });

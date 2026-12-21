@@ -140,6 +140,17 @@ async function setupTest() {
         })
         .actByName('files.open', { file: subject.id });
     },
+
+    // The text of a file by the ID v1 gave it, as the web route reads it once you opened it.
+    readFileText: async (v1FileID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(v1FileID);
+
+      invariant(subject !== null, `no imported file ${v1FileID}`);
+
+      const read = await nixie.files.readOpened(subject.id);
+
+      return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
+    },
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
@@ -316,10 +327,12 @@ test("it keeps a v1 task's file with its converted job's task, and out of the co
 
   const inTask = await ctx.openFile('meterraw01', 'tasks/meterrun01');
   const inConversation = await ctx.openFile('meterraw01', 'conversation');
+  const text = await ctx.readFileText('meterraw01');
 
-  expect({ inTask, inConversation }).toMatchObject({
+  expect({ inTask, inConversation, text }).toMatchObject({
     inTask: { kind: 'done', value: { name: 'raw.csv', bytes: 7 } },
     inConversation: { kind: 'refused', refusal: { kind: 'no-file' } },
+    text: '412,413',
   });
 });
 
