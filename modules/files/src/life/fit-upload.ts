@@ -49,7 +49,7 @@ export async function fitUpload(
   }
 
   if (held.mediaType.startsWith('audio/')) {
-    return fitRecording(held.mediaType, bytes, limits.uploads);
+    return fitRecording(held.ruleType, bytes, limits.uploads);
   }
 
   return { kind: 'fitted', mediaType: held.mediaType, bytes, durationMs: null };
@@ -58,7 +58,7 @@ export async function fitUpload(
 // The type read from the bytes stays within the rule that took the upload, so a recording can't
 // leave the count its rule keeps.
 function fitRecording(
-  mediaType: string,
+  ruleType: string,
   bytes: Uint8Array,
   uploads: readonly UploadRule[],
 ): FittedUpload {
@@ -68,7 +68,7 @@ function fitRecording(
     return { kind: 'unreadable' };
   }
 
-  const rule = uploads.find((entry) => entry.types.includes(mediaType));
+  const rule = uploads.find((entry) => entry.types.includes(ruleType));
 
   if (rule !== undefined && !rule.types.includes(info.mediaType)) {
     return { kind: 'not-what-it-said' };

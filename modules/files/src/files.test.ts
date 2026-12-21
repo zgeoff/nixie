@@ -981,6 +981,23 @@ test('it counts an uploaded picture against the rule that took it, though it is 
   expect(given).toStrictEqual({ kind: 'too-many-files', fileID: second });
 });
 
+test('it counts a saved upload against the rule that took it, though it is stored as another type', async () => {
+  const ctx = await setupTest();
+  const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
+  const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
+  const first = await ctx.startUpload('robin.webp', 'image/webp', robin.length);
+  const second = await ctx.startUpload('wren.webp', 'image/webp', wren.length);
+
+  await ctx.service.web.writeUpload(first, robin);
+  await ctx.service.web.writeUpload(second, wren);
+  await ctx.giveAs(ctx.user, [], [first]);
+  await ctx.giveAs(ctx.user, [], [second]);
+
+  const given = await ctx.giveAs(ctx.user, [], [first, second]);
+
+  expect(given).toStrictEqual({ kind: 'too-many-files', fileID: second });
+});
+
 test.each([
   {
     title: 'a header that claims more than 25 million pixels',
