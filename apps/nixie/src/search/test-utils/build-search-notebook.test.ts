@@ -22,7 +22,7 @@ async function setupTest() {
 
 test('it writes a note and returns its id', async () => {
   const ctx = await setupTest();
-  const written = await ctx.capability().actUnchecked('notes.write', { text: 'boiler' });
+  const written = await ctx.capability().actByName('notes.write', { text: 'boiler' });
 
   expect(written).toStrictEqual({
     kind: 'done',
@@ -34,10 +34,7 @@ test('it writes a note and returns its id', async () => {
 
 test('it fails a write told to fail', async () => {
   const ctx = await setupTest();
-
-  const written = await ctx
-    .capability()
-    .actUnchecked('notes.write', { text: 'boiler', fails: true });
+  const written = await ctx.capability().actByName('notes.write', { text: 'boiler', fails: true });
 
   expect(written).toMatchObject({ kind: 'failed' });
 });

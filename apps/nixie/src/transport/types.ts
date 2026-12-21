@@ -58,7 +58,7 @@ interface Diverged {
 // What the transport needs of a capability. The kernel's capability fits it as it is.
 export interface OperationCapability {
   readonly list: () => readonly Listing[];
-  readonly actUnchecked: (
+  readonly actByName: (
     name: string,
     input: unknown,
     options?: ActOptions,

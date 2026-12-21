@@ -54,7 +54,7 @@ async function setupTest() {
       return testHost.write(orchard, (tx) => settings.change(tx, patch, options));
     },
     changeAsOwner: (patch: unknown) =>
-      testHost.capability().actUnchecked('orchard.change-settings', { patch }),
+      testHost.capability().actByName('orchard.change-settings', { patch }),
     read: () => testHost.read(orchard, (tx) => settings.read(tx)),
     audit: () => testHost.read(orchard, (tx) => settings.audit(tx)),
     readAfterRestart: async () => {

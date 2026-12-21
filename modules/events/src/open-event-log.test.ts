@@ -386,6 +386,35 @@ test('it shows a short ID on every event of its subject and resolves it until th
   });
 });
 
+test('it counts a short ID as taken while its subject is erased, and an unknown one as free', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      shortID: 'nte_1abc',
+      payload: { text: 'first' },
+    });
+
+    await ctx.log.erase(
+      tx,
+      { subject: { type: 'notes.note', id: 'n-1' } },
+      { actorID: 'actor-a', atMs: 2 },
+    );
+  });
+
+  const taken = await ctx.read(async (tx) => ({
+    erased: await ctx.log.probeShortIDTaken(tx, 'nte_1abc'),
+    unknown: await ctx.log.probeShortIDTaken(tx, 'nte_9zzz'),
+  }));
+
+  expect(taken).toStrictEqual({ erased: true, unknown: false });
+});
+
 test('it resolves an imported v1 short ID by its whole text, beside a short ID of the new shape', async () => {
   const ctx = await setupTest();
 

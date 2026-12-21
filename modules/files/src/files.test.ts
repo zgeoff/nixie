@@ -93,7 +93,7 @@ async function setupTest() {
     );
 
   const actAs = (actor: Actor, cause: readonly SubjectRef[], operation: string, input: unknown) =>
-    capabilityOf(actor, cause).actUnchecked(operation, input);
+    capabilityOf(actor, cause).actByName(operation, input);
 
   const inThread = (threadID: string, operation: string, input: unknown) =>
     actAs(assistant, [{ type: 'desk.thread', id: threadID }], operation, input);
@@ -123,13 +123,13 @@ async function setupTest() {
       return z.object({ picture: z.string() }).parse(painted.value).picture;
     },
     order: (threadID: string) =>
-      capabilityOf(assistant, [{ type: 'desk.thread', id: threadID }]).actUnchecked(
+      capabilityOf(assistant, [{ type: 'desk.thread', id: threadID }]).actByName(
         'shed.order',
         { subject: 'peas' },
         { waitForOutcomeMs: 10_000 },
       ),
     paintOnce: (once: string) =>
-      capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).actUnchecked(
+      capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).actByName(
         'shed.paint',
         { subject: 'beans' },
         { once },

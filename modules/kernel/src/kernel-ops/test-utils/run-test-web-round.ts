@@ -14,9 +14,9 @@ export async function runTestWebRound(
   capability: UntypedCapability,
   cursor: number,
 ): Promise<WebRound> {
-  await capability.actUnchecked('kernel.activity', {});
+  await capability.actByName('kernel.activity', {});
 
-  const read = await capability.actUnchecked('kernel.questions', { state: 'open' });
+  const read = await capability.actByName('kernel.questions', { state: 'open' });
 
   invariant('actionID' in read, `the client's read is recorded, got ${read.kind}`);
 

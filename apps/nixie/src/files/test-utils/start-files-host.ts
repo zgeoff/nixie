@@ -95,7 +95,7 @@ export async function startFilesHost(plan: FilesHostPlan) {
   return {
     host,
     store,
-    paint: () => home.actUnchecked('shed.paint', { subject: 'beans' }),
+    paint: () => home.actByName('shed.paint', { subject: 'beans' }),
     forgetPainted: async () => {
       const sitting = await readFirstSitting(store);
 

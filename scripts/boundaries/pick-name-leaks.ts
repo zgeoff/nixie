@@ -54,11 +54,6 @@ const exceptions = [
     reason: 'a time is one kind of answer a question can ask for',
   },
   {
-    where: 'modules/kernel/src',
-    names: ['search'],
-    reason: 'the kernel holds the search declarations until 4a makes search a service',
-  },
-  {
     where: 'modules/agent/src',
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",

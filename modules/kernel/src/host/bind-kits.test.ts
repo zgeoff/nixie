@@ -6,7 +6,7 @@ import type { EventEnvelope } from '../core-tier/types.ts';
 import { declined } from '../feature-kit/declined.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 
 interface GardenTables {
   readonly garden_beds: { bed_id: string };
@@ -231,9 +231,9 @@ async function setupTest() {
   return {
     garden,
     orchard,
-    tend: () => owner.actUnchecked('shed.tend', {}),
-    survey: (eventID: string) => owner.actUnchecked('shed.survey', { eventID }),
-    tryPlant: (mode: 'throw' | 'decline') => owner.actUnchecked('shed.try', { mode }),
+    tend: () => owner.actByName('shed.tend', {}),
+    survey: (eventID: string) => owner.actByName('shed.survey', { eventID }),
+    tryPlant: (mode: 'throw' | 'decline') => owner.actByName('shed.try', { mode }),
     plantForEventID: () => testHost.host.writePorts((wired) => plantForEventID(wired)),
     plantForRefs: () => testHost.host.writePorts((wired) => plantForRefs(wired)),
     forgetInDeclinedPort: (refs: BedRefs) =>
@@ -271,7 +271,7 @@ async function setupTest() {
 
       return found;
     },
-    start: (features: readonly AnyFeature[]) => startTestHost({ features }),
+    start: (features: readonly Feature[]) => startTestHost({ features }),
     plantFromHost: (mode: 'plant' | 'throw' | 'decline') =>
       testHost.host.writePorts((wired) => plantBed(wired, mode)),
     plant: (mode: 'plant' | 'throw' | 'decline') =>

@@ -1,6 +1,6 @@
 import type { EventEnvelope, EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { SHORT_ID_BYTES, buildShortID } from '@heynixie/kernel';
+import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from '@heynixie/skills';
 import { buildSkillVersion } from '@heynixie/skills/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -99,18 +99,25 @@ async function runDefinitionsImport(
     );
   }
 
-  const shortIDs = new Set<string>();
+  // v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
+  const result = await target.write(async (tx, log) => {
+    const newShortID = await mintImportShortIDs(tx, log, {
+      prefix: SKILL_SHORT_ID_PREFIX,
+      count: plan.skills.length,
+      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
+    });
 
-  const records = plan.skills.flatMap((skill) =>
-    buildSkillRecords(skill, {
-      assistantID: target.actors.assistantID,
-      eventIDOf: (sequence) => target.eventIDOf(sequence),
-      newID: () => crypto.randomUUID(),
-      newShortID: () => pickFreeShortID(shortIDs),
-    }),
-  );
+    const records = plan.skills.flatMap((skill) =>
+      buildSkillRecords(skill, {
+        assistantID: target.actors.assistantID,
+        eventIDOf: (sequence) => target.eventIDOf(sequence),
+        newID: () => crypto.randomUUID(),
+        newShortID,
+      }),
+    );
 
-  const result = await target.write((tx, log) => importEvents(tx, log, records));
+    return importEvents(tx, log, records);
+  });
 
   if (result.kind === 'refused') {
     throw new Error(
@@ -126,22 +133,6 @@ async function runDefinitionsImport(
     accounted: plan.accounted,
     excluded: plan.excluded,
   };
-}
-
-// v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
-function pickFreeShortID(taken: Set<string>): string {
-  for (;;) {
-    const id = buildShortID(
-      SKILL_SHORT_ID_PREFIX,
-      crypto.getRandomValues(new Uint8Array(SHORT_ID_BYTES)),
-    );
-
-    if (!taken.has(id)) {
-      taken.add(id);
-
-      return id;
-    }
-  }
 }
 
 async function runConversion(

@@ -3,8 +3,8 @@ import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { Store, SubjectRef } from '../core-tier/types.ts';
 import type {
   Actor,
-  AnyFeature,
   Clock,
+  Feature,
   Host,
   KernelPlan,
   OperationMap,
@@ -36,7 +36,7 @@ export interface NamedService {
 }
 
 export interface HostParts {
-  readonly plan: KernelPlan<readonly AnyFeature[]>;
+  readonly plan: KernelPlan<readonly Feature[]>;
   readonly opened: OpenedKernel;
   readonly releases: readonly (() => void)[];
 

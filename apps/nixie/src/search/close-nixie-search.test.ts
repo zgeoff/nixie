@@ -30,7 +30,7 @@ async function setupTest() {
   return {
     scripted,
     search,
-    write: (text: string) => host.capability().actUnchecked('notes.write', { text }),
+    write: (text: string) => host.capability().actByName('notes.write', { text }),
     runEncodeWork: () => host.runWorker('notes.encode-search'),
   };
 }

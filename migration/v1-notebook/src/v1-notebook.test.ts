@@ -188,12 +188,12 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
         // A done result's kind and value, leaving its action ID, sources and privacy to the
         // notebook's own tests; any other result whole.
         asOwner: async (name: string, input: unknown) => {
-          const result = await asOwner.actUnchecked(name, input);
+          const result = await asOwner.actByName(name, input);
 
           return result.kind === 'done' ? { kind: result.kind, value: result.value } : result;
         },
         asAssistant: async (name: string, input: unknown) => {
-          const result = await asAssistant.actUnchecked(name, input);
+          const result = await asAssistant.actByName(name, input);
 
           return result.kind === 'done' ? { kind: result.kind, value: result.value } : result;
         },

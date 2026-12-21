@@ -56,7 +56,7 @@ test('it reads the zone again on each call', async () => {
 
 test('it refuses an input with a field, since time.now takes none', async () => {
   const ctx = await setupTest(() => 'UTC');
-  const result = await ctx.owner.actUnchecked('time.now', { zone: 'UTC' });
+  const result = await ctx.owner.actByName('time.now', { zone: 'UTC' });
 
   expect(result).toMatchObject({
     kind: 'invalid',

@@ -94,7 +94,7 @@ async function setupTest() {
         rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
       }),
     proposeWith: (input: Record<string, unknown>) =>
-      assistant.actUnchecked('rules.propose-mandate', input),
+      assistant.actByName('rules.propose-mandate', input),
     writeRule: (body: RuleBody) => owner.act('rules.change', { kind: 'write', body }),
     retireRule: async (name: string) => {
       const listed = await owner.act('rules.list', {});

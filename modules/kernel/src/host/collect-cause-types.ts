@@ -1,4 +1,4 @@
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 
 const KERNEL_SUBJECT_TYPES = [
   'kernel.action',
@@ -13,7 +13,7 @@ const KERNEL_SUBJECT_TYPES = [
 
 // Every subject type a cause may name: the kernel's, and each that a feature or a service's owner
 // declares.
-export function collectCauseTypes(features: readonly AnyFeature[]): ReadonlySet<string> {
+export function collectCauseTypes(features: readonly Feature[]): ReadonlySet<string> {
   return new Set([
     ...KERNEL_SUBJECT_TYPES,
     ...features.flatMap((feature) =>

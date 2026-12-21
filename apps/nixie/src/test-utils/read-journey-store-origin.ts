@@ -1,5 +1,5 @@
-import { readInstallation } from '@heynixie/kernel';
-import type { ImportSummary } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel/test-utils';
+import type { ImportSummary } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 

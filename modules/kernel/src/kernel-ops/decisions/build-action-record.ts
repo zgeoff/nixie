@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { ActionState } from '../../act/types.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
-import type { ActionState } from '../../schema/kernel-tables.ts';
 import type { SendState } from '../../sends/types.ts';
 import type { ActionID, ActionRecord, Check, Ruling, RulingReason, SendID } from '../../types.ts';
 

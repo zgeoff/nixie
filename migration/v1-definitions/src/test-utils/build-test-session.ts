@@ -3,10 +3,10 @@ import type { ConversionResult, ConversionSession } from '@heynixie/v1-import/ex
 
 export interface TestSessionCapabilities {
   readonly owner: {
-    readonly actUnchecked: (operation: string, input: unknown) => Promise<ActionResult>;
+    readonly actByName: (operation: string, input: unknown) => Promise<ActionResult>;
   };
   readonly assistant: {
-    readonly actUnchecked: (operation: string, input: unknown) => Promise<ActionResult>;
+    readonly actByName: (operation: string, input: unknown) => Promise<ActionResult>;
   };
 }
 
@@ -15,7 +15,7 @@ export interface TestSessionCapabilities {
 export function buildTestSession(capabilities: TestSessionCapabilities): ConversionSession {
   return {
     act: async (role, operation, input) => {
-      const result = await capabilities[role].actUnchecked(operation, input);
+      const result = await capabilities[role].actByName(operation, input);
 
       return toConversionResult(result);
     },

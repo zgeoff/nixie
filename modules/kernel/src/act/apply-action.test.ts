@@ -296,12 +296,11 @@ async function setupTest() {
 
   return {
     ...testHost,
-    act: (operation: string, text: string) =>
-      testHost.capability().actUnchecked(operation, { text }),
+    act: (operation: string, text: string) => testHost.capability().actByName(operation, { text }),
     lookInCause: (labelID: string) =>
       testHost
         .capability(undefined, { cause: [{ type: 'garden.label', id: labelID }] })
-        .actUnchecked('garden.look', { text: labelID }),
+        .actByName('garden.look', { text: labelID }),
     approveOpen: async () => {
       const capability = testHost.capability();
 

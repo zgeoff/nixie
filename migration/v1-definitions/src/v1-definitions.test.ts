@@ -152,7 +152,7 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
 
       invariant(actor !== undefined, `the import made the ${role}`);
 
-      return started.host.capability(actor, ['skills.list']).actUnchecked('skills.list', {});
+      return started.host.capability(actor, ['skills.list']).actByName('skills.list', {});
     };
 
     return { owner: await listAs('owner'), assistant: await listAs('assistant') };

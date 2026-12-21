@@ -6,9 +6,9 @@ import { kitKey } from '../feature-kit/kit-key.ts';
 import { useKey } from '../feature-kit/use-key.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import type {
-  AnyFeature,
   AnyScope,
   Clock,
+  Feature,
   IDSource,
   KitBinding,
   Service,
@@ -32,7 +32,7 @@ export interface KitBindingDeps {
 // Binds each feature's ports to this host. A port runs in a savepoint of its caller's transaction,
 // so a port that declines rolls back only its own writes. A kit that refuses to bind, as one
 // installed in another running host does, releases the kits bound before it.
-export function bindKits(features: readonly AnyFeature[], deps: KitBindingDeps): (() => void)[] {
+export function bindKits(features: readonly Feature[], deps: KitBindingDeps): (() => void)[] {
   const releases: (() => void)[] = [];
 
   try {
@@ -50,7 +50,7 @@ export function bindKits(features: readonly AnyFeature[], deps: KitBindingDeps):
   return releases;
 }
 
-function bindKit(feature: AnyFeature, deps: KitBindingDeps): () => void {
+function bindKit(feature: Feature, deps: KitBindingDeps): () => void {
   return feature[kitKey].bind(buildKitBinding(feature.name, deps));
 }
 
@@ -68,7 +68,7 @@ function buildKitBinding(feature: string, deps: KitBindingDeps): KitBinding<AnyS
 // goes, so a service runs the feature's code as the feature, in a savepoint of the caller's
 // transaction. A use that refuses to bind releases the uses bound before it.
 export function bindUses(
-  features: readonly AnyFeature[],
+  features: readonly Feature[],
   services: readonly Service[],
   deps: KitBindingDeps,
 ): (() => void)[] {

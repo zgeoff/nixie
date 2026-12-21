@@ -10,7 +10,7 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { Actor, AnyFeature } from '../types.ts';
+import type { Actor, Feature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
 import type { Import } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
@@ -61,7 +61,7 @@ async function setupTest() {
     built,
     create: (imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, creation(imports)),
-    createBeside: (shed: AnyFeature, imports: readonly Import<'owner' | 'assistant'>[]) =>
+    createBeside: (shed: Feature, imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, {
         ...creation(imports),
         build: () => buildTestPlan({ features: [orchard, shed] }),

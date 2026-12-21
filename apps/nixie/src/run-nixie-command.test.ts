@@ -1066,7 +1066,7 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const saving = await ctx.startFilesHost(filesDir);
 
-  const made = await saving.you.actUnchecked('files.upload', {
+  const made = await saving.you.actByName('files.upload', {
     name: 'beans.png',
     mediaType: 'image/png',
     bytes: picture.length,
@@ -1097,7 +1097,7 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const restoredBytes = ctx.readFiles('kept-files');
 
   const restored = await ctx.startFilesHost(filesDir);
-  const opened = await restored.you.actUnchecked('files.open', { file: fileID });
+  const opened = await restored.you.actByName('files.open', { file: fileID });
 
   expect({ restoredBytes, opened }).toStrictEqual({
     restoredBytes: [fileID],

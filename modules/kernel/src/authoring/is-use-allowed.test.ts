@@ -117,13 +117,13 @@ test.each([
 test('it denies an action that uses a thing the work was not given, and asks no rule', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowUnchecked(
+  const given = ctx.capability.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['rake'] }],
   );
 
-  const taken = await given.actUnchecked('shed.take', { tool: 'spade' });
+  const taken = await given.actByName('shed.take', { tool: 'spade' });
 
   expect({ taken, asked: ctx.asked.length, used: ctx.used }).toStrictEqual({
     taken: {
@@ -139,13 +139,13 @@ test('it denies an action that uses a thing the work was not given, and asks no 
 test('it gives the policy the things an allowed action uses', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowUnchecked(
+  const given = ctx.capability.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['rake'] }],
   );
 
-  await given.actUnchecked('shed.take', { tool: 'rake' });
+  await given.actByName('shed.take', { tool: 'rake' });
 
   expect(ctx.asked.at(-1)?.impact.uses).toStrictEqual([{ type: 'shed.tool', id: 'rake' }]);
 });
@@ -153,19 +153,19 @@ test('it gives the policy the things an allowed action uses', async () => {
 test('it never widens what an outer limit allows', async () => {
   const ctx = await setupTest();
 
-  const outer = ctx.capability.narrowUnchecked(
+  const outer = ctx.capability.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['rake'] }],
   );
 
-  const inner = outer.narrowUnchecked(
+  const inner = outer.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['rake', 'spade'] }],
   );
 
-  const taken = await inner.actUnchecked('shed.take', { tool: 'spade' });
+  const taken = await inner.actByName('shed.take', { tool: 'spade' });
 
   expect(taken).toStrictEqual({
     kind: 'denied',
@@ -177,13 +177,13 @@ test('it never widens what an outer limit allows', async () => {
 test('it runs an approved action that the limit allows', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowUnchecked(
+  const given = ctx.capability.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['spade'] }],
   );
 
-  const asked = await given.actUnchecked('shed.take', { tool: 'spade' });
+  const asked = await given.actByName('shed.take', { tool: 'spade' });
 
   invariant(asked.kind === 'asked', 'the action was not asked about');
 
@@ -199,13 +199,13 @@ test('it runs an approved action that the limit allows', async () => {
 test('it holds an approval that edits the action to the same limits', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowUnchecked(
+  const given = ctx.capability.narrowByName(
     ['shed.take'],
     [],
     [{ type: 'shed.tool', in: ['spade'] }],
   );
 
-  const asked = await given.actUnchecked('shed.take', { tool: 'spade' });
+  const asked = await given.actByName('shed.take', { tool: 'spade' });
 
   invariant(asked.kind === 'asked', 'the action was not asked about');
 

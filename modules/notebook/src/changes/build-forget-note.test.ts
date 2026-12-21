@@ -36,7 +36,7 @@ test.each([
   ],
 ] as const)('it refuses the forget input %p', async (input, issue) => {
   const ctx = await setupTest();
-  const result = await ctx.owner().actUnchecked('notebook.forget', input);
+  const result = await ctx.owner().actByName('notebook.forget', input);
 
   expect(result).toStrictEqual({ kind: 'invalid', issues: [issue] });
 });

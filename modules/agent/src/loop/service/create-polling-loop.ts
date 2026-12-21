@@ -77,7 +77,7 @@ export function createPollingLoop(options: PollingLoopOptions): PollingLoop {
             thread.capability.cause,
           );
 
-          return (operation, input) => capability.actUnchecked(operation, input);
+          return (operation, input) => capability.actByName(operation, input);
         },
         onUpdate: options.onUpdate ?? (() => {}),
         settings: DEFAULT_LOOP_SETTINGS,

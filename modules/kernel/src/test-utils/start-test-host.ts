@@ -17,7 +17,6 @@ import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
 import type {
   Actor,
-  AnyFeature,
   Capability,
   CapabilityOptions,
   Feature,
@@ -48,7 +47,7 @@ interface TestActor extends Actor {
 }
 
 export interface TestHostOptions<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly Service[],
 > {
   readonly features: Features;
@@ -108,7 +107,7 @@ export interface TestHost<Ops extends OperationMap> {
   // feature instances to start from nothing held in memory, and fresh services beside them, since
   // each use binds to one running service.
   readonly restart: (
-    features?: readonly AnyFeature[],
+    features?: readonly Feature[],
     services?: readonly Service[],
   ) => Promise<TestHost<Ops>>;
 
@@ -130,7 +129,7 @@ export interface TestHost<Ops extends OperationMap> {
 // unless the test asks for them, so a test does each worker's work with runWorker. The test's end
 // stops the host and closes the store.
 export async function startTestHost<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   options: TestHostOptions<Features, Services>,
@@ -176,7 +175,7 @@ const TEST_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 // Each test actor's ID doubles as its role unless it names one, and the installation keeps it as an
 // imported actor, so a test's actors stay the same on every run and every restart.
 async function startOnStore<
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[],
 >(
   options: TestHostOptions<Features, Services>,
@@ -372,7 +371,7 @@ async function startOnStore<
 
       return typeRestarted<
         OperationsOf<Features, Services>,
-        OperationsOf<readonly AnyFeature[], readonly Service[]>
+        OperationsOf<readonly Feature[], readonly Service[]>
       >(restarted);
     },
   };

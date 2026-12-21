@@ -5,7 +5,7 @@ import { startKernelHost } from '../host/start-host.ts';
 import type {
   ActionResult,
   Actor,
-  AnyFeature,
+  Feature,
   HostPlan,
   ImportedActor,
   KernelPlan,
@@ -37,7 +37,7 @@ export type Import<Role extends string = string> = (into: ImportInto<Role>) => P
 
 export interface Creation<
   Role extends string,
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[],
 > extends Opening<Role> {
   // The distribution's plan for the installation's actors, built before any import runs.
@@ -75,7 +75,7 @@ export type CreatedInstallation<Role extends string> =
 // closes it before it returns.
 export function createInstallation<
   const Role extends string,
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(store: Store, creation: Creation<Role, Features, Services>): Promise<CreatedInstallation<Role>> {
   return createInstallationAt(store, creation, {});
@@ -83,7 +83,7 @@ export function createInstallation<
 
 export async function createInstallationAt<
   const Role extends string,
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   store: Store,
@@ -99,7 +99,7 @@ export async function createInstallationAt<
 
 async function runCreation<
   const Role extends string,
-  const Features extends readonly AnyFeature[],
+  const Features extends readonly Feature[],
   const Services extends readonly Service[],
 >(
   held: HeldInstallation,
@@ -156,7 +156,7 @@ async function runCreation<
 // Runs each import on a host over the staged store, with no worker and no send, and stops it after
 // the last, or after a throw, which comes out unchanged.
 async function runImports<Role extends string>(
-  plan: KernelPlan<readonly AnyFeature[]>,
+  plan: KernelPlan<readonly Feature[]>,
   imports: readonly Import<Role>[],
   actors: Readonly<Record<Role, Actor>>,
 ): Promise<InstallationRefused | null> {
@@ -182,7 +182,7 @@ async function runImports<Role extends string>(
     act: (role, operation, input) =>
       context.operations.get(operation) === undefined
         ? Promise.resolve({ kind: 'unreachable', operation })
-        : host.capability(actors[role], [operation]).actUnchecked(operation, input),
+        : host.capability(actors[role], [operation]).actByName(operation, input),
     write: (work) =>
       context.store.withWriteTransaction(async (tx) => {
         const state = await readInstallationState(tx);

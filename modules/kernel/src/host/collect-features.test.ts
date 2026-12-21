@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { defineFeature } from '../feature-kit/define-feature.ts';
-import type { AnyFeature, FeatureParts, OperationMap, Scope, SubjectDecls } from '../types.ts';
+import type { Feature, FeatureParts, OperationMap, Scope, SubjectDecls } from '../types.ts';
 import { collectFeatures } from './collect-features.ts';
 
 function setupTest() {
@@ -49,7 +49,7 @@ function setupTest() {
       name: string,
       subjects: SubjectDecls,
       parts: FeatureParts<Scope, OperationMap>,
-    ): AnyFeature => defineFeature<object>()({ name, subjects, migrations: [] }).feature(parts),
+    ): Feature => defineFeature<object>()({ name, subjects, migrations: [] }).feature(parts),
   };
 }
 
@@ -137,11 +137,6 @@ test.each([
     'the events feature name',
     (ctx) => [ctx.buildFeature('events', {}, { operations: {} })],
     'the feature name events is reserved',
-  ],
-  [
-    'the search feature name',
-    (ctx) => [ctx.buildFeature('search', {}, { operations: {} })],
-    'the feature name search is reserved',
   ],
   [
     'the sqlite feature name',
@@ -309,7 +304,7 @@ test.each([
     ],
     'set backOffMs of the worker garden/weeder to a whole number of milliseconds above zero',
   ],
-] satisfies [string, (ctx: ReturnType<typeof setupTest>) => AnyFeature[], string][])(
+] satisfies [string, (ctx: ReturnType<typeof setupTest>) => Feature[], string][])(
   'it refuses %s',
   (_name, buildFeatures, issue) => {
     const ctx = setupTest();

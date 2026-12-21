@@ -289,7 +289,7 @@ test('it finds a note by an ID sent with spaces around it', async () => {
   const ctx = await setupTest();
   const written = await ctx.asAssistant('notebook.write', { title: 'Shed', body: 'Rake.' });
 
-  const read = await ctx.assistant().actUnchecked('notebook.read', {
+  const read = await ctx.assistant().actByName('notebook.read', {
     noteID: ` ${written.noteID} `,
   });
 

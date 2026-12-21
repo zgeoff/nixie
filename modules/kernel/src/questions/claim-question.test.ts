@@ -36,7 +36,7 @@ async function setupTest() {
     you,
     readOpenQuestion,
     askToRing: async (tune: string) => {
-      const asked = await you.actUnchecked('bell.ring', { tune });
+      const asked = await you.actByName('bell.ring', { tune });
 
       invariant(asked.kind === 'asked', `the ring ended ${asked.kind}`);
 

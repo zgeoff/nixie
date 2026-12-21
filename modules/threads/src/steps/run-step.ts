@@ -154,7 +154,7 @@ export async function runStep(
         return { kind: 'unreachable', operation };
       }
 
-      const result = await capability.actUnchecked(operation, input, {
+      const result = await capability.actByName(operation, input, {
         once: `${threadID}/${key}`,
       });
 

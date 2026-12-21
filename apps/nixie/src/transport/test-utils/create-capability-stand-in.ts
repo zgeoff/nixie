@@ -54,7 +54,7 @@ export function createCapabilityStandIn(
         refusal: item.listing.refusal,
         effects: [operation],
       })),
-    actUnchecked: (name, input, options) => {
+    actByName: (name, input, options) => {
       acts.push({ operation: name, input, presence: options?.presence ?? null });
 
       const operation = operations[name];

@@ -33,14 +33,14 @@ export function makeBoundCapability(read: () => UntypedCapability | null): Untyp
     get stopped() {
       return bound().stopped;
     },
-    actUnchecked: (name, input, options) =>
-      read()?.actUnchecked(name, input, options) ??
+    actByName: (name, input, options) =>
+      read()?.actByName(name, input, options) ??
       Promise.resolve({ kind: 'stopped', hasBegun: false }),
     digest: (name, input) => bound().digest(name, input),
     list: () => read()?.list() ?? [],
     isResultKept: (name) => bound().isResultKept(name),
     findAction: readFoundAction,
-    narrowUnchecked: (reach, cause, onlyUses) => bound().narrowUnchecked(reach, cause, onlyUses),
+    narrowByName: (reach, cause, onlyUses) => bound().narrowByName(reach, cause, onlyUses),
     follow: (afterSeq, signal) => bound().follow(afterSeq, signal),
   };
 }

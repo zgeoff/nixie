@@ -374,6 +374,16 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return isErased ? null : subject;
     },
 
+    probeShortIDTaken: async (tx, shortID) => {
+      const row = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_short_ids')
+        .select('short_id')
+        .where('short_id', '=', shortID)
+        .executeTakeFirst();
+
+      return row !== undefined;
+    },
+
     readShortID: async (tx, subject) => {
       const row = await EVENTS_OWNER.toTables(tx)
         .selectFrom('events_short_ids')

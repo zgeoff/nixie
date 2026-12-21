@@ -3,10 +3,10 @@ import { addUseProjections } from '../host/add-use-projections.ts';
 import { collectFeatures } from '../host/collect-features.ts';
 import { collectServices } from '../host/collect-services.ts';
 import { openLoggedStore } from '../host/start-host.ts';
-import type { Actor, AnyFeature, KernelPlan, StartResult } from '../types.ts';
+import type { Actor, Feature, KernelPlan, StartResult } from '../types.ts';
 
 export type StagePlan = Pick<
-  KernelPlan<readonly AnyFeature[]>,
+  KernelPlan<readonly Feature[]>,
   'store' | 'keyRing' | 'clock' | 'ids' | 'features' | 'actors' | 'services'
 >;
 

@@ -5,11 +5,11 @@ import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts
 import type {
   ActionID,
   Actor,
-  AnyFeature,
   AnyOperation,
   Clock,
   Description,
   Effect,
+  Feature,
   ForgetResult,
   Hold,
   IDSource,
@@ -341,11 +341,7 @@ export interface UntypedCapability {
 
   // What its actions may use, beside what they may do. Narrowing only adds limits.
   readonly onlyUses: readonly UseLimit[];
-  readonly actUnchecked: (
-    name: string,
-    input: unknown,
-    options?: ActOptions,
-  ) => Promise<ActionResult>;
+  readonly actByName: (name: string, input: unknown, options?: ActOptions) => Promise<ActionResult>;
   readonly digest: (
     name: string,
     input: unknown,
@@ -364,7 +360,7 @@ export interface UntypedCapability {
 
   // Aborts once a subject of the capability's cause is stopped, so work done in its name can end.
   readonly stopped: AbortSignal;
-  readonly narrowUnchecked: (
+  readonly narrowByName: (
     reach: readonly string[],
     cause: readonly SubjectRef[],
     onlyUses?: readonly UseLimit[],
@@ -394,7 +390,7 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   : never;
 
 export type OperationsOf<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly [],
 > = UnionToIntersection<Features[number]['operations']> &
   UnionToIntersection<OwnOperationsOf<Services[number]>> &
@@ -408,13 +404,13 @@ export interface Deferred<T> {
 export interface TableFacts {
   readonly rows: readonly string[];
   readonly callers: readonly string[];
-  readonly bringers: readonly Pick<AnyFeature, 'name' | 'usableBy'>[];
+  readonly bringers: readonly Pick<Feature, 'name' | 'usableBy'>[];
 }
 
 // What a distribution starts on an opened installation, which already holds the store, the clock,
 // the ID source, the key ring and the actors.
 export interface HostPlan<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly Service[],
 > {
   readonly features: Features;
@@ -443,7 +439,7 @@ export interface HostPlan<
 
 // The plan with what the installation holds, as the kernel starts it.
 export interface KernelPlan<
-  Features extends readonly AnyFeature[],
+  Features extends readonly Feature[],
   Services extends readonly Service[] = readonly Service[],
 > extends HostPlan<Features, Services> {
   readonly store: Store;

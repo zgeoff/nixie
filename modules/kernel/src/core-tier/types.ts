@@ -5,9 +5,7 @@ export type { Migration, Owner, ReadTransaction, Store, WriteTransaction } from 
 
 export type {
   DerivedAttachments,
-  DerivedDraft,
   DerivedRead,
-  DerivedWrite,
   EventEnvelope,
   EventLog,
   JsonObject,
@@ -47,9 +45,3 @@ export type AttachmentOpened =
   | { readonly kind: 'damaged'; readonly detail: string };
 
 export type ReadDb<Tables> = Pick<Kysely<Tables>, 'selectFrom' | 'selectNoFrom' | 'fn'>;
-
-export interface SearchDeclaration {
-  readonly kind: EventKind;
-  readonly textField: string;
-  readonly index: 'keywords' | 'vectors' | 'both';
-}

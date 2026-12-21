@@ -86,7 +86,7 @@ async function setupTest(policy: Policy = allowAll) {
     ...testHost,
     prepared,
     preparedFor,
-    plant: (name: unknown) => testHost.capability().actUnchecked('garden.plant', { name }),
+    plant: (name: unknown) => testHost.capability().actByName('garden.plant', { name }),
     readBedNames: () =>
       testHost.read(garden, async (tx) => {
         const rows = await tx.db.selectFrom('garden_beds').select('name').orderBy('name').execute();
@@ -162,7 +162,7 @@ test('#act returns invalid for input the schema refuses, and writes nothing', as
 
 test('#act returns unreachable for an operation outside the capability, past the type check', async () => {
   const ctx = await setupTest();
-  const result = await ctx.capability([]).actUnchecked('garden.plant', { name: 'north' });
+  const result = await ctx.capability([]).actByName('garden.plant', { name: 'north' });
 
   expect(result).toStrictEqual({ kind: 'unreachable', operation: 'garden.plant' });
 });
@@ -286,7 +286,7 @@ test('#capability acts for a cause whose type a core package declares, such as a
     cause: [{ type: 'agent.thread', id: 'thread-1' }],
   });
 
-  const result = await capability.actUnchecked('garden.plant', { name: 'north' });
+  const result = await capability.actByName('garden.plant', { name: 'north' });
 
   expect(result).toMatchObject({ kind: 'done' });
 });
@@ -327,7 +327,7 @@ test.each([
 
     const capability = ctx.capability(undefined, row.options);
 
-    const result = await capability.actUnchecked(
+    const result = await capability.actByName(
       'garden.plant',
       { name: 'north' },
       { presence: { transport: row.from, evidence: { tapped: true } } },

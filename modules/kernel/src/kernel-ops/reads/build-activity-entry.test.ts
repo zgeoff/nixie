@@ -515,7 +515,7 @@ test.each([
   ['afterSeq with newestFirst', { newestFirst: true, afterSeq: 4 }],
 ])('it refuses %s as invalid', async (_name, request) => {
   const ctx = await setupTest();
-  const page = await ctx.view.actUnchecked('kernel.activity', request);
+  const page = await ctx.view.actByName('kernel.activity', request);
 
   expect(page.kind).toBe('invalid');
 });

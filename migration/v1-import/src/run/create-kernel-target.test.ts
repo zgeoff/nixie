@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { readInstallation } from '@heynixie/kernel';
+import { readInstallation } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ConversionSession } from '../extension/types.ts';
@@ -225,7 +225,7 @@ test('it leaves a definition the policy asks about pending, with its question op
 
   const open = await opened.host
     .capability(owner, ['kernel.questions'])
-    .actUnchecked('kernel.questions', { state: 'open' });
+    .actByName('kernel.questions', { state: 'open' });
 
   invariant(outcome.kind === 'imported', 'the import finished');
   invariant(open.kind === 'done', 'the questions read');

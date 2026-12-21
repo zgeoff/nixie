@@ -9,7 +9,7 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { AnyFeature } from '../types.ts';
+import type { Feature } from '../types.ts';
 import { listOwnerSchemas } from './list-owner-schemas.ts';
 import type { WorkerFailure } from './start-worker-loops.ts';
 
@@ -80,7 +80,7 @@ function setupTest() {
       workers: [weeder],
     });
 
-    const features: readonly AnyFeature[] = [garden];
+    const features: readonly Feature[] = [garden];
 
     const store = await createTestStore(listOwnerSchemas(features));
 

@@ -149,7 +149,7 @@ function setupTest() {
 
       const forgot = await started.host
         .capability(owner, ['conversation.forget'])
-        .actUnchecked('conversation.forget', { messageID });
+        .actByName('conversation.forget', { messageID });
 
       await started.host.stop();
 

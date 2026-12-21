@@ -8,7 +8,7 @@ import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
-import type { AnyFeature, Service } from '../types.ts';
+import type { Feature, Service } from '../types.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';
 
 async function setupTest() {
@@ -62,7 +62,7 @@ async function setupTest() {
           ],
         }),
       }).service,
-    start: async (features: readonly AnyFeature[], services: readonly Service[]) => {
+    start: async (features: readonly Feature[], services: readonly Service[]) => {
       const started = await startInstalledHost(store, { ...opening, features, services });
 
       if (started.kind === 'started') {

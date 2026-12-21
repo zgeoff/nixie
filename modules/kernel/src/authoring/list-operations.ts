@@ -1,11 +1,11 @@
 import { KERNEL_OPERATION_FACTS } from '../kernel-ops/constants.ts';
-import type { AnyFeature, Effect, Listing, Service } from '../types.ts';
+import type { Effect, Feature, Listing, Service } from '../types.ts';
 
 // Every operation a host started with these features and services offers, before it starts: each
 // service's, each feature's, each one a feature brings now, and the kernel's. Ask it each time,
 // because a brought feature comes and goes.
 export function listOperations(
-  features: readonly AnyFeature[],
+  features: readonly Feature[],
   services: readonly Service[] = [],
 ): readonly Pick<Listing, 'operation' | 'effects' | 'content'>[] {
   const brought = features.flatMap((feature) => feature.features?.() ?? []);

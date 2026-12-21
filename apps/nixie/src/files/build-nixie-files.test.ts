@@ -44,7 +44,7 @@ async function setupTest() {
   const nixie = started.nixie;
 
   const writeUpload = async (name: string, mediaType: string, bytes: Uint8Array) => {
-    const made = await nixie.you.actUnchecked('files.upload', {
+    const made = await nixie.you.actByName('files.upload', {
       name,
       mediaType,
       bytes: bytes.length,
@@ -101,9 +101,9 @@ async function setupTest() {
       return files;
     },
     post: (files: readonly string[]) =>
-      nixie.you.actUnchecked('conversation.post', { text: 'from the allotment', files }),
+      nixie.you.actByName('conversation.post', { text: 'from the allotment', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
-    open: (file: string) => nixie.you.actUnchecked('files.open', { file }),
+    open: (file: string) => nixie.you.actByName('files.open', { file }),
   };
 }
 

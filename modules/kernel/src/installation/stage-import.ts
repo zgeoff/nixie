@@ -1,7 +1,7 @@
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { EventLog, Store } from '../core-tier/types.ts';
-import type { Actor, AnyFeature, ImportedActor, Service } from '../types.ts';
+import type { Actor, Feature, ImportedActor, Service } from '../types.ts';
 import { buildHeldInstallation } from './build-held-installation.ts';
 import type { InstallationRefused, Opening } from './open-installation.ts';
 import { readInstallationState } from './read-installation.ts';
@@ -9,7 +9,7 @@ import { resolveKernelInstallation } from './resolve-kernel-installation.ts';
 import { stageFeatures } from './stage-features.ts';
 
 export interface Staging extends Opening {
-  readonly features: readonly AnyFeature[];
+  readonly features: readonly Feature[];
   readonly services?: readonly Service[];
 
   // Actors to keep with these IDs; every other role gets a new one.

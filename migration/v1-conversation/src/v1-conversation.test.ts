@@ -185,7 +185,7 @@ async function setupTest() {
 
       const read = await started.host
         .capability(importedOwner, ['conversation.read'])
-        .actUnchecked('conversation.read', { limit: 50 });
+        .actByName('conversation.read', { limit: 50 });
 
       return { outcome, read, ownerID: importedOwner.id, assistantID: importedAssistant.id };
     },

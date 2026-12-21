@@ -33,7 +33,7 @@ async function setupTest() {
   return {
     outside,
     paint: async () => {
-      const painted = await home.actUnchecked('shed.paint', { subject: 'beans' });
+      const painted = await home.actByName('shed.paint', { subject: 'beans' });
 
       invariant(painted.kind === 'done', `painting ended ${JSON.stringify(painted)}`);
     },

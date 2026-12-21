@@ -1,4 +1,4 @@
-import type { AnyFeature, Service } from '../types.ts';
+import type { Feature, Service } from '../types.ts';
 import type { CollectedServices } from './collect-services.ts';
 
 // Gives each feature the projections its services keep over its own events, so the log opens,
@@ -6,7 +6,7 @@ import type { CollectedServices } from './collect-services.ts';
 export function addUseProjections(
   services: readonly Service[],
   collected: Extract<CollectedServices, { kind: 'collected' }>,
-): readonly AnyFeature[] {
+): readonly Feature[] {
   const added = services.flatMap(
     (service) => service.inMemory?.(collected.uses.get(service.key) ?? []) ?? [],
   );

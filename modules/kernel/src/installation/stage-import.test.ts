@@ -116,7 +116,7 @@ async function setupTest() {
       throw new Error('the host has no owner');
     }
 
-    return capabilityAllExcept(host, { features: [orchard] }, owner, []).actUnchecked(
+    return capabilityAllExcept(host, { features: [orchard] }, owner, []).actByName(
       operation,
       input,
     );

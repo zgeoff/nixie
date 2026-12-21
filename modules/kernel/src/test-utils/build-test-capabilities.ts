@@ -1,11 +1,11 @@
-import type { AnyFeature, Service, TableFacts } from '../types.ts';
+import type { Feature, Service, TableFacts } from '../types.ts';
 import { listFixedOperations } from './list-fixed-operations.ts';
 
 // A table that fits the features and services exactly, so a test's host starts through the same
 // check as a distribution's: a row for each operation there from the start, the callers that each
 // bringer names, and each bringer.
 export function buildTestCapabilities(
-  features: readonly AnyFeature[],
+  features: readonly Feature[],
   services: readonly Service[] = [],
 ): TableFacts {
   return {

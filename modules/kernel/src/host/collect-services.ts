@@ -1,11 +1,11 @@
-import type { AnyFeature, InstalledUse, Service } from '../types.ts';
+import type { Feature, InstalledUse, Service } from '../types.ts';
 
 export type CollectedServices =
   | {
       readonly kind: 'collected';
 
       // Each service's owner, then each feature, in the order the plan lists them.
-      readonly owners: readonly AnyFeature[];
+      readonly owners: readonly Feature[];
       readonly uses: ReadonlyMap<string, readonly InstalledUse[]>;
     }
   | { readonly kind: 'refused'; readonly issue: string };
@@ -13,7 +13,7 @@ export type CollectedServices =
 // Checks the plan's services against the features that use them, before anything migrates.
 export function collectServices(
   services: readonly Service[],
-  features: readonly AnyFeature[],
+  features: readonly Feature[],
 ): CollectedServices {
   const keys = new Set<string>();
   const featureNames = new Set(features.map((feature) => feature.name));

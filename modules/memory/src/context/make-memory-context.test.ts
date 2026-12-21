@@ -16,7 +16,7 @@ async function setupTest() {
   const act = (operation: string, input: unknown) => {
     acted.push(operation);
 
-    return ctx.assistant.actUnchecked(operation, input);
+    return ctx.assistant.actByName(operation, input);
   };
 
   return { ...ctx, acted, act, readContext };

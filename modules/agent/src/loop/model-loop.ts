@@ -23,8 +23,7 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     tools: options.tools,
     system: options.system,
     context: options.context ?? [],
-    readContextAct: (thread) => (operation, input) =>
-      thread.capability.actUnchecked(operation, input),
+    readContextAct: (thread) => (operation, input) => thread.capability.actByName(operation, input),
     onUpdate: options.onUpdate ?? ignoreUpdate,
     settings,
     timeZone: options.timeZone,

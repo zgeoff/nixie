@@ -10,7 +10,7 @@ import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts'
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { AnyFeature, ImportedActor, TableFacts } from '../types.ts';
+import type { Feature, ImportedActor, TableFacts } from '../types.ts';
 import { createInstallation } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation } from './open-installation.ts';
@@ -113,7 +113,7 @@ async function setupTest() {
       }),
     startWithTable: async (
       installation: OpenedInstallation,
-      features: readonly AnyFeature[],
+      features: readonly Feature[],
       capabilities: TableFacts,
     ) => {
       const started = await startHost(installation, buildTestPlan({ features, capabilities }));

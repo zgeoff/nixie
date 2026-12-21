@@ -135,7 +135,7 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
     act: (operation, input, once) => {
       const options = once === undefined ? {} : { once };
 
-      return owner.actUnchecked(operation, input, options);
+      return owner.actByName(operation, input, options);
     },
   };
 }

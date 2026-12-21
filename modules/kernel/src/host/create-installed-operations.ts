@@ -2,7 +2,7 @@ import { buildOwner } from '@heynixie/storage';
 import { toBroughtReach } from '../authoring/to-brought-reach.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { FeatureTxScope, InstalledOperation, InstalledOperations } from '../kernel-parts.ts';
-import type { AnyFeature, AnyScope, LeftOut } from '../types.ts';
+import type { AnyScope, Feature, LeftOut } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
@@ -13,7 +13,7 @@ export interface InstalledOperationsPlan {
   readonly fixed: ReadonlyMap<string, InstalledOperation>;
 
   // The features there from the start that bring others.
-  readonly bringers: readonly AnyFeature[];
+  readonly bringers: readonly Feature[];
 
   // The names no brought feature may take: every feature's, the kernel's and each reserved one.
   readonly taken: ReadonlySet<string>;
@@ -120,7 +120,7 @@ const FEATURE_NAME = /^[a-z][a-z0-9]{0,31}$/u;
 // A brought feature has operations only, because whatever else a feature has is set up as nixie
 // starts.
 function findFeatureIssue(
-  feature: AnyFeature,
+  feature: Feature,
   taken: ReadonlySet<string>,
   names: ReadonlySet<string>,
 ): string | null {
@@ -146,7 +146,6 @@ function findFeatureIssue(
     ...feature.workers,
     ...feature.projections,
     ...feature.inMemory,
-    ...feature.search,
   ];
 
   return extra.length === 0

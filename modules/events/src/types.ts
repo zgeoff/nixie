@@ -278,6 +278,9 @@ export interface EventLog {
   // The subject a short ID names, or null when none does or the subject is erased.
   resolveShortID: (tx: ReadTransaction, shortID: string) => Promise<SubjectRef | null>;
 
+  // Whether any subject holds the short ID, an erased one too, so a new subject never takes it.
+  probeShortIDTaken: (tx: ReadTransaction, shortID: string) => Promise<boolean>;
+
   // The short ID that names the subject, or null when it has none.
   readShortID: (tx: ReadTransaction, subject: SubjectRef) => Promise<string | null>;
 

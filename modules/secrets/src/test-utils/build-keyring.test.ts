@@ -117,7 +117,7 @@ async function setupTest() {
       return running.host;
     },
     act: (operation: string, input: object) =>
-      running.host.capability().actUnchecked(operation, input, {}),
+      running.host.capability().actByName(operation, input, {}),
     addServer: (name: string) =>
       running.host.host.writePorts((wired) =>
         current.parts.keyring.servers.put(
