@@ -1,12 +1,12 @@
 import type { Received } from '@heynixie/agent';
-import type { GiveFiles } from '@heynixie/files';
+import type { FileGiver, GiveFiles } from '@heynixie/files';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE, RECEIVED_KIND } from '../constants.ts';
 import type { ConversationScope, ReceivedItem } from '../types.ts';
 
-// Runs in the caller's transaction. A repeat of a key the sender already delivered appends
-// nothing and returns the first receipt, even after that message was forgotten. A file the sender
-// may not hand on is the sender's mistake, so it throws, and nothing of the message is delivered.
+// Runs in the caller's transaction. A repeated key appends nothing and returns the first receipt,
+// even after that message was forgotten. A file the sender or its named giver may not hand on is
+// the sender's mistake, so it throws, and nothing of the message is delivered.
 export async function receiveMessage(
   tx: WriteTx<ConversationScope>,
   sender: string,
@@ -14,7 +14,7 @@ export async function receiveMessage(
   giveFiles: GiveFiles | null,
 ): Promise<Received> {
   const files = item.files ?? [];
-  const isBlank = item.text.trim() === '' && item.file === undefined && files.length === 0;
+  const isBlank = item.text.trim() === '' && files.length === 0;
 
   if (item.key === '' || isBlank) {
     throw new Error(
@@ -44,16 +44,17 @@ export async function receiveMessage(
   await tx.append({
     kind: RECEIVED_KIND,
     subject,
-    payload: {
-      text: item.text,
-      ...(item.file === undefined ? {} : { file: { ...item.file } }),
-      ...(files.length === 0 ? {} : { files: [...files] }),
-    },
+    payload: files.length === 0 ? { text: item.text } : { text: item.text, files: [...files] },
     clear: { sender, keyDigest },
     references: item.source === undefined ? [] : [{ role: 'copies', target: item.source }],
   });
 
-  await writeGivenFiles(tx, giveFiles, { sender, files, message: subject });
+  const from: FileGiver =
+    item.giver === undefined
+      ? { kind: 'feature', name: sender }
+      : { kind: 'action', action: { actor: item.giver.actor, cause: item.giver.cause } };
+
+  await writeGivenFiles(tx, giveFiles, { sender, files, message: subject, from });
 
   return { kind: 'accepted', receipt: subject.id };
 }
@@ -62,6 +63,7 @@ interface Giving {
   readonly sender: string;
   readonly files: readonly string[];
   readonly message: SubjectRef;
+  readonly from: FileGiver;
 }
 
 async function writeGivenFiles(
@@ -82,7 +84,7 @@ async function writeGivenFiles(
           fileIDs: giving.files,
           threadID: CONVERSATION_THREAD_ID,
           message: giving.message,
-          from: { kind: 'feature', name: giving.sender },
+          from: giving.from,
         });
 
   if (refused !== null) {

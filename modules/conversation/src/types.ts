@@ -8,6 +8,7 @@ import type {
 } from '@heynixie/agent';
 import type { GiveFiles } from '@heynixie/files';
 import type {
+  ActionOrigin,
   Feature,
   FeatureKit,
   UntypedCapability,
@@ -117,13 +118,6 @@ export interface ConversationOptions {
   readonly giveFiles?: GiveFiles;
 }
 
-export interface MessageFile {
-  readonly file: string;
-  readonly name: string;
-  readonly bytes: number;
-  readonly mediaType: string;
-}
-
 export interface ReceivedItem {
   // Stable per item and sender. A repeat of the same key from the same sender posts nothing.
   readonly key: string;
@@ -132,21 +126,21 @@ export interface ReceivedItem {
   // The record the text is copied from verbatim. Erasing that record erases this message too.
   readonly source?: { readonly type: string; readonly id: string };
 
-  // A file the message refers to, sealed with the text. The text may be blank when a file is set.
-  readonly file?: MessageFile;
-
-  // Files the message holds, each named once, which the sending feature gives to the conversation's
-  // thread. A feature may hand on only the files it saved. The text may be blank when one is set.
+  // Files the message holds, each named once, which are given to the conversation's thread. The
+  // text may be blank when one is set.
   readonly files?: readonly string[];
+
+  // The action that hands the files on, which must be able to open each one. Without it, the
+  // sending feature hands on only the files it saved.
+  readonly giver?: ActionOrigin;
 }
 
 export type OpenedText =
   | {
       readonly kind: 'present';
       readonly text: string;
-      readonly file?: MessageFile;
 
-      // The IDs of the files a posted message holds.
+      // The IDs of the files a message holds.
       readonly files?: readonly string[];
     }
   | { readonly kind: 'erased' }

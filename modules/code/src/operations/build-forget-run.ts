@@ -9,15 +9,13 @@ import { notFound } from './code-refused.ts';
 const forgetRunOutput = z.object({
   kind: z.literal('forgotten'),
 
-  // what the forget erased: the run's files, the sends of them, and every event and action
-  // result that held them
+  // what the forget erased: the run's files, and every event and action result that held them
   files: z.int(),
-  sends: z.int(),
   erasedEvents: z.int(),
   erasedResults: z.int(),
 });
 
-// Erases a run's output, its files and every send of them, with the conversation's references.
+// Erases a run's output, its files and every message that sent one.
 export function buildForgetRun(): Operation<
   CodeScope,
   z.infer<typeof forgetRunInput>,
@@ -26,7 +24,7 @@ export function buildForgetRun(): Operation<
 > {
   return {
     description:
-      'Forgets a code run: erases what it printed, every file it wrote and each send of them. Nothing can bring it back.',
+      'Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.',
     input: forgetRunInput,
     output: forgetRunOutput,
     refusal: notFound,
@@ -47,28 +45,16 @@ export function buildForgetRun(): Operation<
       }
 
       const files = await tx.db
-        .selectFrom('code_files')
+        .selectFrom('code_outputs')
         .select('file_id')
         .where('run_id', '=', input.run)
         .execute();
-
-      const fileIDs = files.map((row) => row.file_id);
-
-      const sends =
-        fileIDs.length === 0
-          ? []
-          : await tx.db
-              .selectFrom('code_sends')
-              .select('event_id')
-              .where('file_id', 'in', fileIDs)
-              .execute();
 
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({
         kind: 'forgotten',
-        files: fileIDs.length,
-        sends: sends.length,
+        files: files.length,
         erasedEvents: erased.erasedEvents,
         erasedResults: erased.erasedResults,
       } as const);

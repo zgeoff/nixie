@@ -1,5 +1,7 @@
 import type { ImportRecord } from '@heynixie/events/import';
-import { CODE_KINDS, FILE_SUBJECT_TYPE, RUN_SUBJECT_TYPE } from '../constants.ts';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
+import { buildFileImport, buildOpenedImport } from '@heynixie/files/import';
+import { CODE_KINDS, RUN_SUBJECT_TYPE } from '../constants.ts';
 
 export interface CodeImportFile {
   readonly fileID: string;
@@ -17,7 +19,7 @@ export interface CodeImportRun {
   readonly runID: string;
   readonly shortID: string;
 
-  // the thread that keeps the run's files, such as conversation or tasks/<taskID>
+  // the thread that opens the run's files, such as conversation or tasks/<taskID>
   readonly scope: string;
   readonly atMs: number;
   readonly actorID: string;
@@ -25,16 +27,15 @@ export interface CodeImportRun {
   readonly files: readonly CodeImportFile[];
 }
 
-// A file the earlier system already showed in a thread: only its mark, so nothing is sent again.
+// A file the earlier system already showed in a thread: only that the thread may open it, so
+// nothing is sent again.
 export interface CodeImportSend {
   readonly fileID: string;
-  readonly runID: string;
   readonly scope: string;
   readonly atMs: number;
   readonly actorID: string;
-  readonly name: string;
 
-  // the history event of the earlier system's send, which forgetting the run erases too
+  // the history event of the earlier system's send, which forgetting the file erases too
   readonly sourceEventID: string;
 }
 
@@ -43,70 +44,78 @@ export interface CodeImportPlan {
   readonly sends: readonly CodeImportSend[];
 }
 
-// The events that hold the imported runs, files and sends, each with a fresh event ID, for the
-// event log's import to write in order.
-export function buildCodeImportEvents(
-  plan: CodeImportPlan,
-  newID: () => string,
-): readonly ImportRecord[] {
-  const runs = plan.runs.flatMap((run) => buildRunEvents(run, newID));
-
-  const sends = plan.sends.map((send): ImportRecord => ({
-    eventID: newID(),
-    atMs: send.atMs,
-    actorID: send.actorID,
-    kind: CODE_KINDS.sendImported,
-    subject: { type: FILE_SUBJECT_TYPE, id: send.fileID },
-    references: [
-      { role: 'copies', target: { type: RUN_SUBJECT_TYPE, id: send.runID } },
-      { role: 'copied-from', target: { type: 'event', id: send.sourceEventID } },
-    ],
-    clear: { scope: send.scope },
-    content: { kind: 'present', payload: { name: send.name, caption: '' } },
-  }));
-
-  return [...runs, ...sends];
+// The sealed bytes of one imported file, for the import to put where the files service keeps them.
+export interface CodeImportContent {
+  readonly fileID: string;
+  readonly sealed: Uint8Array;
 }
 
-function buildRunEvents(run: CodeImportRun, newID: () => string): ImportRecord[] {
-  const runRef = { type: RUN_SUBJECT_TYPE, id: run.runID };
+export interface CodeImportEvents {
+  readonly records: readonly ImportRecord[];
+  readonly contents: readonly CodeImportContent[];
+}
 
-  const files = run.files.map((file): ImportRecord => ({
-    eventID: newID(),
-    atMs: run.atMs,
-    actorID: run.actorID,
-    kind: CODE_KINDS.fileImported,
-    subject: { type: FILE_SUBJECT_TYPE, id: file.fileID },
-    shortID: file.shortID,
-    references: [
-      { role: 'copies', target: runRef },
-      { role: 'copied-from', target: { type: 'event', id: run.sourceEventID } },
-    ],
-    clear: {
-      scope: run.scope,
-      runID: run.runID,
-      bytes: file.content.byteLength,
-      mediaType: file.mediaType,
-    },
-    content: {
-      kind: 'present',
-      payload: { path: file.path },
-      attachments: [{ attachmentID: file.fileID, bytes: file.content }],
-    },
-  }));
+// The events that hold the imported runs, the files they wrote and the threads each was sent to,
+// each with a fresh event ID, for the event log's import to write in order.
+export function buildCodeImportEvents(plan: CodeImportPlan, newID: () => string): CodeImportEvents {
+  const contents: CodeImportContent[] = [];
 
-  return [
-    {
+  const runs = plan.runs.flatMap((run) => {
+    const runRef = { type: RUN_SUBJECT_TYPE, id: run.runID };
+    const copiedFrom = { role: 'copied-from', target: { type: 'event', id: run.sourceEventID } };
+
+    const ran: ImportRecord = {
       eventID: newID(),
       atMs: run.atMs,
       actorID: run.actorID,
       kind: CODE_KINDS.runImported,
       subject: runRef,
       shortID: run.shortID,
-      references: [{ role: 'copied-from', target: { type: 'event', id: run.sourceEventID } }],
-      clear: { scope: run.scope },
+      references: [copiedFrom],
+      clear: { files: run.files.map((file) => file.fileID) },
       content: { kind: 'present', payload: {} },
-    },
-    ...files,
-  ];
+    };
+
+    const files = run.files.flatMap((file) => {
+      const imported = buildFileImport(
+        {
+          fileID: file.fileID,
+          shortID: file.shortID,
+          name: file.path.replace(/^out\//u, ''),
+          mediaType: file.mediaType,
+          content: file.content,
+          feature: 'code',
+          threadIDs: [run.scope],
+          atMs: run.atMs,
+          actorID: run.actorID,
+          references: [{ role: 'copies', target: runRef }, copiedFrom],
+        },
+        newID,
+      );
+
+      contents.push({ fileID: file.fileID, sealed: imported.sealed });
+
+      return imported.records;
+    });
+
+    return [ran, ...files];
+  });
+
+  const sends = plan.sends.map((send) =>
+    buildOpenedImport(
+      {
+        fileID: send.fileID,
+        threadID: send.scope,
+        atMs: send.atMs,
+        actorID: send.actorID,
+        references: [
+          { role: 'copies', target: { type: FILE_SUBJECT_TYPE, id: send.fileID } },
+          { role: 'copied-from', target: { type: 'event', id: send.sourceEventID } },
+        ],
+      },
+      newID,
+    ),
+  );
+
+  return { records: [...runs, ...sends], contents };
 }

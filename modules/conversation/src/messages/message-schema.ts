@@ -1,13 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-const messageFileSchema = z.object({
-  file: z.string(),
-  name: z.string(),
-  bytes: z.number(),
-  mediaType: z.string(),
-});
-
 const fileIDsSchema = z.array(field.file()).optional();
 const actorAuthorSchema = z.object({ kind: z.literal('actor'), actorID: z.string() });
 const senderAuthorSchema = z.object({ kind: z.literal('sender'), sender: z.string() });
@@ -23,7 +16,6 @@ export const messageSchema = z.union([
     author: actorAuthorSchema,
     state: z.literal('present'),
     text: field.ownerText(),
-    file: messageFileSchema.optional(),
     files: fileIDsSchema,
   }),
   z.object({
@@ -31,7 +23,6 @@ export const messageSchema = z.union([
     author: senderAuthorSchema,
     state: z.literal('present'),
     text: z.string(),
-    file: messageFileSchema.optional(),
     files: fileIDsSchema,
   }),
   z.object({ ...head, author: authorSchema, state: z.literal('forgotten') }),

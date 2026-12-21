@@ -1,3 +1,4 @@
+import type { Files } from '@heynixie/files';
 import type { Clock, PrepareContext } from '@heynixie/kernel';
 import type { z } from 'zod';
 import {
@@ -7,14 +8,13 @@ import {
   CODE_RUN_SANDBOX_LIMITS,
 } from '../constants.ts';
 import type { codeRunInput } from '../inputs/code-run-input.ts';
-import { pickScope } from '../state/pick-scope.ts';
 import type {
   CodeFile,
   CodeSandbox,
   CodeSandboxes,
   CodeScope,
+  FinishedRun,
   PreparedRun,
-  UsedInput,
 } from '../types.ts';
 import { buildPreparedRun } from './build-prepared-run.ts';
 import type { CodeRunCleanup } from './destroy-code-sandbox.ts';
@@ -32,11 +32,12 @@ export interface CodeRunPlan {
   readonly image: string;
   readonly clock: Clock;
   readonly slots: CodeRunSlots;
-  readonly homeThreadID: string;
+  readonly files: Pick<Files, 'readBytes' | 'stage'>;
 }
 
-// Reads the inputs in the caller's scope, then runs the program in a sandbox of its own, which it
-// destroys on every way out. It stores nothing: the run step checks the inputs again and writes.
+// Reads the inputs the caller may open, then runs the program in a sandbox of its own, which it
+// destroys on every way out, and stages each file the program wrote. It saves nothing: the run step
+// checks the inputs again, then saves the files.
 export async function prepareCodeRun(
   plan: CodeRunPlan,
   input: CodeRunInput,
@@ -48,9 +49,9 @@ export async function prepareCodeRun(
     return { kind: 'refused', message: CODE_RUN_MESSAGES.noImage };
   }
 
-  const scopeKey = pickScope(context.action.cause, plan.homeThreadID);
+  const entries = input.files ?? [];
 
-  const resolved = await context.read((tx) => readInputFiles(tx, scopeKey, input.files ?? []));
+  const resolved = await readInputFiles(plan.files, context, entries);
 
   if (resolved.kind === 'refused') {
     return resolved;
@@ -74,11 +75,13 @@ export async function prepareCodeRun(
     return { kind: 'refused', message: CODE_RUN_MESSAGES.runsAtOnce };
   }
 
-  return runWithinCallLimit(
+  const finished = await runWithinCallLimit(
     { ...plan, sandboxes },
-    { input, files: resolved.files, inputs: resolved.inputs, scope: scopeKey },
+    { input, files: resolved.files, inputs: entries.map((entry) => entry.file) },
     context.signal,
   );
+
+  return stageWritten(plan.files, finished, context);
 }
 
 interface SandboxedPlan extends CodeRunPlan {
@@ -88,8 +91,7 @@ interface SandboxedPlan extends CodeRunPlan {
 interface SandboxedRun {
   readonly input: CodeRunInput;
   readonly files: readonly CodeFile[];
-  readonly inputs: readonly UsedInput[];
-  readonly scope: string;
+  readonly inputs: readonly string[];
 }
 
 interface CallState {
@@ -102,7 +104,7 @@ async function runWithinCallLimit(
   plan: SandboxedPlan,
   run: SandboxedRun,
   signal: AbortSignal,
-): Promise<PreparedRun> {
+): Promise<FinishedRun> {
   const deadlineMs = plan.clock.now() + CODE_RUN_LIMITS.callMs;
 
   const cleanup: CodeRunCleanup = {
@@ -184,7 +186,7 @@ async function runInSandbox(
   plan: SandboxedPlan,
   run: SandboxedRun,
   control: CallControl,
-): Promise<PreparedRun> {
+): Promise<FinishedRun> {
   if (control.stop.signal.aborted) {
     control.cleanup.release();
 
@@ -229,7 +231,7 @@ async function runInSandbox(
       stop: control.stop,
     });
 
-    return buildPreparedRun(run.scope, run.inputs, program);
+    return buildPreparedRun(run.inputs, program);
   } catch {
     // a stop destroys the sandbox under the program, which fails the step that was running
     const message = control.hostSignal.aborted
@@ -254,4 +256,31 @@ async function destroyLateSandbox(
   } catch {
     // a create that failed made no sandbox
   }
+}
+
+// Each file the program wrote, named by its path under out/, waits staged for the run step to save.
+async function stageWritten(
+  files: Pick<Files, 'stage'>,
+  finished: FinishedRun,
+  context: PrepareContext<CodeScope>,
+): Promise<PreparedRun> {
+  if (finished.kind === 'refused') {
+    return finished;
+  }
+
+  const { written, ...ending } = finished;
+  const staged = [];
+
+  for (const file of written) {
+    const name = file.path.replace(/^out\//u, '');
+
+    const one = await files.stage(
+      { name, mediaType: file.mediaType, bytes: file.content },
+      context,
+    );
+
+    staged.push(one);
+  }
+
+  return { ...ending, staged };
 }

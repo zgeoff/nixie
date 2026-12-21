@@ -24,7 +24,6 @@ export type {
   ConversationOperations,
   ConversationScope,
   ConversationTables,
-  MessageFile,
   ReceivedItem,
   ThreadFile,
   ThreadOptions,

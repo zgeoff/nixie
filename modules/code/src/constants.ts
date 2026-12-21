@@ -49,23 +49,18 @@ export const CODE_USER_ID = 1000;
 
 export const CODE_KINDS = {
   ran: 'code.ran',
-  fileWritten: 'code.file-written',
-  fileSent: 'code.file-sent',
 
-  // a run, file and send copied once from an earlier system's history, never delivered again
+  // a run copied once from an earlier system's history, never run again
   runImported: 'code.run-imported',
-  fileImported: 'code.file-imported',
-  sendImported: 'code.send-imported',
 } as const;
 
 export const RUN_SUBJECT_TYPE = 'code.run';
-export const FILE_SUBJECT_TYPE = 'code.file';
 
 // the owner label of every code run's sandbox, so a start removes what a crash left
 export const CODE_RUN_OWNER = 'code-run';
 export const CODE_RUN_SANDBOX_LIMITS = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 } as const;
 
-// A run and each file it wrote stay inside nixie, and the owner can forget them.
+// A run and each file it wrote stay inside nixie, and the user can forget them.
 export const KEEPS_RUN: Impact = {
   changesData: true,
   undoable: true,
@@ -73,5 +68,4 @@ export const KEEPS_RUN: Impact = {
   widensAccess: false,
 };
 
-export const READS_FILE: Impact = { ...KEEPS_RUN, changesData: false };
 export const ERASES_RUN: Impact = { ...KEEPS_RUN, undoable: false };

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { GiveRefusal, GiveRequest } from '@heynixie/files';
+import type { ActionOrigin } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { conversation } from '../conversation.ts';
 import { buildDoorbell } from '../test-utils/build-doorbell.ts';
@@ -39,6 +40,12 @@ async function setupTest() {
     deliverFiles: (key: string, text: string, files: readonly string[]) =>
       testHost.host.writePorts((wired) =>
         inbox.deliverFrom('garden-bot')(wired, { key, text, files }),
+      ),
+
+    // As a feature would deliver files an action handed it.
+    deliverFilesFrom: (giver: ActionOrigin, key: string, text: string, files: readonly string[]) =>
+      testHost.host.writePorts((wired) =>
+        inbox.deliverFrom('garden-bot')(wired, { key, text, files, giver }),
       ),
     readEvents: () => readLogEvents(testHost.store),
     restart: async (projectionVersion: string | null) => {
@@ -308,15 +315,32 @@ test('it stores a delivery key digest that nobody can compute from the key alone
   ]);
 });
 
-test('it delivers a file reference with its caption, and returns both from read', async () => {
+test("it gives a delivered message's files from the action the sender names as the giver", async () => {
+  const ctx = await setupTest();
+
+  const giver = { actor: { id: 'assistant', label: 'the assistant' }, cause: [] };
+
+  const received = await ctx.deliverFilesFrom(giver, 'chart/1', 'The rain chart', ['file-1']);
+
+  expect(ctx.gives).toStrictEqual([
+    {
+      fileIDs: ['file-1'],
+      threadID: 'conversation',
+      message: { type: 'conversation.message', id: pickReceipt(received) },
+      from: { kind: 'action', action: giver },
+    },
+  ]);
+});
+
+test('it delivers a file with a caption and a source, and returns both from read', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('garden.send', {
-    key: 'chart/1',
+    key: 'chart/2',
     text: 'The rain chart for March',
-    noteID: 'n-7',
+    noteID: 'n-8',
     failAfter: false,
-    file: { file: 'file-1', name: 'rain.png', bytes: 2048, mediaType: 'image/png' },
+    files: ['file-2'],
   });
 
   const read = await ctx.owner.act('conversation.read', {});
@@ -328,37 +352,12 @@ test('it delivers a file reference with its caption, and returns both from read'
       author: { kind: 'sender', sender: 'garden-bot' },
       state: 'present',
       text: 'The rain chart for March',
-      file: { file: 'file-1', name: 'rain.png', bytes: 2048, mediaType: 'image/png' },
+      files: ['file-2'],
     },
   ]);
 });
 
-test('it delivers a file reference with a blank caption', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('garden.send', {
-    key: 'chart/2',
-    text: '',
-    noteID: 'n-8',
-    failAfter: false,
-    file: { file: 'file-2', name: 'beds.csv', bytes: 12, mediaType: 'text/csv' },
-  });
-
-  const read = await ctx.owner.act('conversation.read', {});
-
-  expect(pickDoneValue(read)).toStrictEqual([
-    {
-      messageID: expect.any(String),
-      atMs: 1_800_000_000_000,
-      author: { kind: 'sender', sender: 'garden-bot' },
-      state: 'present',
-      text: '',
-      file: { file: 'file-2', name: 'beds.csv', bytes: 12, mediaType: 'text/csv' },
-    },
-  ]);
-});
-
-test('it keeps message text and the name of a delivered file out of the database', async () => {
+test('it keeps message text out of the database', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('conversation.post', { text: 'sentinel-quartz-lantern-7710' });
@@ -368,16 +367,13 @@ test('it keeps message text and the name of a delivered file out of the database
     text: 'sentinel-maple-kettle-3048',
     noteID: 'n-9',
     failAfter: false,
-    file: { file: 'file-4', name: 'tally-zq81vx.csv', bytes: 5, mediaType: 'text/csv' },
   });
 
   const read = await ctx.owner.act('conversation.read', {});
 
   const stored = Buffer.from(ctx.store.readBytes()).toString('latin1');
   const holdsSender = stored.includes('garden-bot');
-
-  const holdsSealedText =
-    /sentinel-quartz-lantern-7710|sentinel-maple-kettle-3048|tally-zq81vx/u.test(stored);
+  const holdsSealedText = /sentinel-quartz-lantern-7710|sentinel-maple-kettle-3048/u.test(stored);
 
   expect({ messages: pickDoneValue(read), holdsSender, holdsSealedText }).toStrictEqual({
     messages: [
@@ -394,7 +390,6 @@ test('it keeps message text and the name of a delivered file out of the database
         author: { kind: 'sender', sender: 'garden-bot' },
         state: 'present',
         text: 'sentinel-maple-kettle-3048',
-        file: { file: 'file-4', name: 'tally-zq81vx.csv', bytes: 5, mediaType: 'text/csv' },
       },
     ],
     holdsSender: true,
@@ -555,7 +550,7 @@ test('it keeps forgotten placeholders and first receipts after a projection rebu
   });
 });
 
-test('it forgets a delivered file reference when its source is erased', async () => {
+test('it forgets a message that holds a file when its source is erased', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('garden.send', {
@@ -563,7 +558,7 @@ test('it forgets a delivered file reference when its source is erased', async ()
     text: 'The frost chart',
     noteID: 'n-3',
     failAfter: false,
-    file: { file: 'file-3', name: 'frost.png', bytes: 99, mediaType: 'image/png' },
+    files: ['file-3'],
   });
 
   await ctx.owner.act('garden.forget', { noteID: 'n-3' });

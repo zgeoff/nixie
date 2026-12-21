@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecResult, SandboxSpec } from '@heynixie/sandbox';
 import type { StubSandboxSteps } from '@heynixie/sandbox/test-utils';
@@ -22,7 +24,9 @@ async function setupTest() {
     image: 'test',
     clock,
     slots,
-    homeThreadID: 'conversation',
+
+    // No call reads or writes a file, so a use that no host installed, which throws when called.
+    files: files.use(),
   };
 
   const feature = code({
@@ -30,7 +34,17 @@ async function setupTest() {
     deliver: () => Promise.reject(new Error('the test sends no file')),
   });
 
-  const store = await startTestHost({ features: [feature] });
+  const store = await startTestHost({
+    features: [feature],
+    services: [
+      files.create({
+        storage: createOutsideStorage().storage,
+        userID: 'user',
+        threadType: 'agent.thread',
+        uploads: [],
+      }),
+    ],
+  });
 
   return {
     clock,
@@ -130,14 +144,13 @@ test('it runs a new call once the cleanup of a create that never answered ends',
 
   expect(result).toStrictEqual({
     kind: 'ran',
-    scope: 'conversation',
     inputs: [],
     exitCode: 0,
     signal: null,
     stdout: '',
     stderr: '',
     limit: null,
-    written: [],
+    staged: [],
   });
 });
 

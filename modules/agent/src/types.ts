@@ -224,24 +224,13 @@ export type InstructionGate = (query: GateQuery, signal: AbortSignal) => Promise
 // Delivery into a thread's inbox, in the sender's transaction. A receiver that waits returns
 // declined({ kind: 'wait', reason }) from its port, so only the receiver's writes roll back.
 
-// A file the sending feature stores and serves, such as a code run's output.
-export interface DeliveredFile {
-  readonly file: string;
-  readonly name: string;
-  readonly bytes: number;
-  readonly mediaType: string;
-}
-
 export interface DeliveryItem {
   // Stable per item and sender: a repeat of the key delivers nothing new.
   readonly key: string;
-
-  // May be blank when a file is set.
   readonly text: string;
 
   // The subject the text is copied from, so erasing it erases the copy too.
   readonly source: SubjectRef;
-  readonly file?: DeliveredFile;
 
   // The marks of what the text shows, which the receiver hands on with the message it posts.
   readonly marks?: readonly string[];

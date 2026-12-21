@@ -1,5 +1,5 @@
-import type { Deliver } from '@heynixie/agent';
-import type { Clock } from '@heynixie/kernel';
+import type { StagedFile } from '@heynixie/files';
+import type { ActionOrigin, Clock, SubjectRef, WiredPort } from '@heynixie/kernel';
 
 // The sandbox port. Code declares only what it calls; the distribution passes a sandbox adapter,
 // which fits it structurally.
@@ -79,55 +79,59 @@ export interface CodeOptions {
   readonly image: string;
   readonly clock: Clock;
 
-  // the receiver of a sent file: the thread that homeThreadID names
-  readonly deliver: Deliver;
-
-  // the thread a sent file reaches, and the files of a caller whose cause names no thread
-  readonly homeThreadID: string;
+  // the receiver of a sent file, such as the conversation
+  readonly deliver: DeliverFile;
 }
 
-// State. The tables hold IDs, sizes and scopes only: the program's output, each file's path and its
-// bytes stay in sealed events.
+// A message that holds one file, handed to the receiver in the sender's transaction.
+export interface FileMessage {
+  // Stable per message: a repeat of the key delivers nothing new.
+  readonly key: string;
+
+  // May be blank.
+  readonly text: string;
+
+  // The record the message copies, so forgetting it erases the message too.
+  readonly source: SubjectRef;
+  readonly files: readonly string[];
+
+  // The action that hands the files on, which must be able to open each one.
+  readonly giver: ActionOrigin;
+}
+
+export type FileDelivered =
+  | { readonly kind: 'accepted'; readonly receipt: string }
+  | { readonly kind: 'wait'; readonly reason: string };
+
+export type DeliverFile = WiredPort<[message: FileMessage], FileDelivered>;
+
+// State. The tables hold IDs only: the program's output stays in a sealed event, and each file it
+// wrote in the files service.
 
 interface CodeRunsTable {
   run_id: string;
   event_id: string;
-  scope: string;
 }
 
-interface CodeFilesTable {
+// Each file a run wrote, so forgetting the run counts them, and a send names the run it came from.
+interface CodeOutputsTable {
   file_id: string;
   run_id: string;
   event_id: string;
-  scope: string;
-  bytes: number;
-  media_type: string;
-}
-
-interface CodeSendsTable {
-  event_id: string;
-  file_id: string;
-  scope: string;
 }
 
 export interface CodeTables {
   code_runs: CodeRunsTable;
-  code_files: CodeFilesTable;
-  code_sends: CodeSendsTable;
+  code_outputs: CodeOutputsTable;
 }
 
 export interface CodeScope {
   readonly name: 'code';
   readonly tables: CodeTables;
-  readonly subjects: 'code.run' | 'code.file';
+  readonly subjects: 'code.run';
 }
 
 export type CodeLanguage = 'python' | 'javascript' | 'typescript' | 'bash';
-
-export interface UsedInput {
-  readonly file: string;
-  readonly eventID: string;
-}
 
 export interface WrittenFile {
   readonly path: string;
@@ -135,16 +139,21 @@ export interface WrittenFile {
   readonly content: Uint8Array<ArrayBuffer>;
 }
 
+interface RunEnding {
+  // the files the program read, each checked again before anything is kept
+  readonly inputs: readonly string[];
+  readonly exitCode: number | null;
+  readonly signal: string | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly limit: string | null;
+}
+
+// What a finished program left, before its files are staged.
+export type FinishedRun =
+  | { readonly kind: 'refused'; readonly message: string }
+  | (RunEnding & { readonly kind: 'ran'; readonly written: readonly WrittenFile[] });
+
 export type PreparedRun =
   | { readonly kind: 'refused'; readonly message: string }
-  | {
-      readonly kind: 'ran';
-      readonly scope: string;
-      readonly inputs: readonly UsedInput[];
-      readonly exitCode: number | null;
-      readonly signal: string | null;
-      readonly stdout: string;
-      readonly stderr: string;
-      readonly limit: string | null;
-      readonly written: readonly WrittenFile[];
-    };
+  | (RunEnding & { readonly kind: 'ran'; readonly staged: readonly StagedFile[] });
