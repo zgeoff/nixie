@@ -44,6 +44,7 @@ async function setupTest() {
       },
       userID: user.id,
       threadType: 'desk.thread',
+      pictureLongEdge: 1200,
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
         {
@@ -874,7 +875,7 @@ test('it saves a staged file once', async () => {
   await expect(ctx.writeSavedTwice(staged)).toReject();
 });
 
-test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its long edge, with no location', async () => {
+test('it stores an uploaded photo of over 12 MB shrunk to the long edge the service keeps, with no location', async () => {
   const ctx = await setupTest();
   const jpeg = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
 
@@ -904,7 +905,7 @@ test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its lon
       bytes: read.bytes.byteLength,
       durationMs: null,
     },
-    size: { width: 1568, height: 1176, format: 'jpeg' },
+    size: { width: 1200, height: 900, format: 'jpeg' },
     hasLocation: false,
   });
 });

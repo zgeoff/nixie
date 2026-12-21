@@ -43,7 +43,8 @@ function toTag(bytes: Uint8Array, offset: number): string {
   return String.fromCodePoint(...bytes.subarray(offset, offset + 4));
 }
 
-interface Search {
+// a box of one type, looked for from start to end
+interface Wanted {
   readonly type: string;
   readonly start: number;
   readonly end: number;
@@ -55,30 +56,30 @@ interface Box {
   readonly end: number;
 }
 
-function findBox(view: DataView, search: Search): Box | null {
+function findBox(view: DataView, wanted: Wanted): Box | null {
   const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
 
-  let offset = search.start;
+  let offset = wanted.start;
 
-  while (offset + 8 <= search.end) {
+  while (offset + 8 <= wanted.end) {
     const declared = view.getUint32(offset, false);
     const type = toTag(bytes, offset + 4);
     const isLarge = declared === 1;
 
-    if (isLarge && offset + 16 > search.end) {
+    if (isLarge && offset + 16 > wanted.end) {
       return null;
     }
 
     const size = isLarge ? Number(view.getBigUint64(offset + 8, false)) : declared;
     const headerSize = isLarge ? 16 : 8;
-    const end = size === 0 ? search.end : offset + size;
+    const end = size === 0 ? wanted.end : offset + size;
 
     if (size !== 0 && size < headerSize) {
       return null;
     }
 
-    if (type === search.type) {
-      return { start: offset + headerSize, end: Math.min(end, search.end) };
+    if (type === wanted.type) {
+      return { start: offset + headerSize, end: Math.min(end, wanted.end) };
     }
 
     offset = end;

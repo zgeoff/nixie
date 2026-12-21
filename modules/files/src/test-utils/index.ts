@@ -1,3 +1,5 @@
+export { addCameraData } from './add-camera-data.ts';
+export { addEXIFSegment } from './add-exif-segment.ts';
 export { buildMP3Bytes } from './build-mp3-bytes.ts';
 export { buildOpusBytes } from './build-opus-bytes.ts';
 export { buildPNGHeader } from './build-png-header.ts';

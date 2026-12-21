@@ -102,7 +102,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   const heldFiles = createHeldFiles();
 
   const uploadLimits = {
-    rules: options.uploads,
+    uploads: options.uploads,
     picture: {
       longEdge: options.pictureLongEdge ?? PICTURE_LONG_EDGE,
       maxBytes: STORED_PICTURE_MAX_BYTES,

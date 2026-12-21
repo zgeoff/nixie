@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  addCameraData,
+  addEXIFSegment,
   buildMP3Bytes,
   buildOpusBytes,
   buildPNGHeader,
@@ -146,14 +148,17 @@ test.each([
   });
 });
 
-test('it serves a picture uploaded on the web shrunk, as an attachment, once a message names it', async () => {
+test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no location, once a message names it', async () => {
   const ctx = await setupTest();
-  const picture = await encodeTestPicture({ width: 2000, height: 1000 }, 'png');
+  const jpeg = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
 
-  const uploaded = await ctx.answerWeb('?name=bean.png', {
+  const located = addEXIFSegment(jpeg, { orientation: 1, note: 'lat 51.5 long -0.12' });
+  const photo = addCameraData(located, 12_000_000);
+
+  const uploaded = await ctx.answerWeb('?name=bean.jpg', {
     method: 'POST',
-    headers: { 'content-type': 'image/png', 'content-length': String(picture.length) },
-    body: picture,
+    headers: { 'content-type': 'image/jpeg', 'content-length': String(photo.length) },
+    body: photo,
   });
 
   const body: unknown = await uploaded.json();
@@ -171,14 +176,16 @@ test('it serves a picture uploaded on the web shrunk, as an attachment, once a m
     before: before.status,
     status: opened.status,
     size: await new Bun.Image(bytes).metadata(),
+    hasLocation: Buffer.from(bytes).includes('lat 51.5'),
     type: opened.headers.get('content-type'),
     name: opened.headers.get('content-disposition'),
   }).toStrictEqual({
     before: 403,
     status: 200,
-    size: { width: 1568, height: 784, format: 'png' },
-    type: 'image/png',
-    name: "attachment; filename*=UTF-8''bean.png",
+    size: { width: 1568, height: 1176, format: 'jpeg' },
+    hasLocation: false,
+    type: 'image/jpeg',
+    name: "attachment; filename*=UTF-8''bean.jpg",
   });
 });
 

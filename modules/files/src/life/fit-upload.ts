@@ -7,7 +7,7 @@ import type { HeldFile } from './create-held-files.ts';
 import { isPictureType } from './is-picture-type.ts';
 
 export interface UploadLimits {
-  readonly rules: readonly UploadRule[];
+  readonly uploads: readonly UploadRule[];
   readonly picture: PictureLimits;
 }
 
@@ -49,7 +49,7 @@ export async function fitUpload(
   }
 
   if (held.mediaType.startsWith('audio/')) {
-    return fitRecording(held.mediaType, bytes, limits.rules);
+    return fitRecording(held.mediaType, bytes, limits.uploads);
   }
 
   return { kind: 'fitted', mediaType: held.mediaType, bytes, durationMs: null };
@@ -60,7 +60,7 @@ export async function fitUpload(
 function fitRecording(
   mediaType: string,
   bytes: Uint8Array,
-  rules: readonly UploadRule[],
+  uploads: readonly UploadRule[],
 ): FittedUpload {
   const info = findAudioInfo(bytes);
 
@@ -68,7 +68,7 @@ function fitRecording(
     return { kind: 'unreadable' };
   }
 
-  const rule = rules.find((entry) => entry.types.includes(mediaType));
+  const rule = uploads.find((entry) => entry.types.includes(mediaType));
 
   if (rule !== undefined && !rule.types.includes(info.mediaType)) {
     return { kind: 'not-what-it-said' };
