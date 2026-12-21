@@ -58,6 +58,10 @@ async function setupTest() {
             {
               kind: 'garden.labelled',
               keywords: (payload) => (typeof payload['text'] === 'string' ? payload['text'] : null),
+              vectors: (payload) =>
+                Array.isArray(payload['phrases'])
+                  ? payload['phrases'].filter((phrase) => typeof phrase === 'string')
+                  : null,
             },
           ],
         },
@@ -1210,4 +1214,72 @@ test('it refuses a scope for an owner that declares no search', async () => {
   expect(() => host.search.for('pond')).toThrow(
     'pond declares no search; add its declarations to the search options',
   );
+});
+
+test('it leaves a subject with an empty list of texts to encode out of the encode work, so search never says rebuilding for it', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('beans');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await ctx.write((tx) =>
+    host.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'garden.labelled',
+      subject: { type: 'garden.bed', id: 'bed-1' },
+      payload: { text: 'beans', phrases: [] },
+    }),
+  );
+
+  const query = await host.garden.encodeQuery('beans');
+
+  expect(host.garden.readHits(ctx.buildRequest('beans', query))).toStrictEqual({
+    hits: [{ subject: { type: 'garden.bed', id: 'bed-1' }, score: 1 }],
+    mode: 'hybrid',
+  });
+});
+
+test('it closes the keyword indexes it opened when a later one fails to open', () => {
+  const opened = { opens: 0, closes: 0 };
+
+  const openKeywordIndex = () => {
+    opened.opens += 1;
+
+    if (opened.opens === 2) {
+      throw new Error('the keyword index would not open');
+    }
+
+    const index = buildFakeKeywordIndex();
+
+    return {
+      ...index,
+      close: () => {
+        opened.closes += 1;
+
+        index.close();
+      },
+    };
+  };
+
+  expect(() =>
+    createSearch({
+      owners: [
+        { owner: 'garden', declarations: [{ kind: 'garden.noted', keywords: () => 'beans' }] },
+        { owner: 'shed', declarations: [{ kind: 'shed.noted', keywords: () => 'jars' }] },
+      ],
+      openKeywordIndex,
+      encoder: null,
+      report: () => {},
+    }),
+  ).toThrow('the keyword index would not open');
+
+  expect(opened).toStrictEqual({ opens: 2, closes: 1 });
 });

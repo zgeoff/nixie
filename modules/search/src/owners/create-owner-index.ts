@@ -118,7 +118,10 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
         seq: event.seq,
         eventID: event.eventID,
         keywordKeys,
-        vectors: vectorTexts === null ? { kind: 'none' } : { kind: 'waiting', texts: vectorTexts },
+        vectors:
+          vectorTexts === null || vectorTexts.length === 0
+            ? { kind: 'none' }
+            : { kind: 'waiting', texts: vectorTexts },
       });
     },
 

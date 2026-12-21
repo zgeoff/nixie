@@ -16,6 +16,7 @@ import { buildVectorQuery } from './ranking/build-vector-query.ts';
 import { toStoredVector } from './ranking/create-vector-index.ts';
 import type {
   EncoderSession,
+  KeywordIndex,
   OwnerSearch,
   QueryVector,
   SearchDeclaration,
@@ -53,9 +54,28 @@ export function createSearch(options: SearchOptions): Search {
   const rounds = new Set<Promise<void>>();
   const closing = new AbortController();
 
+  const opened: KeywordIndex[] = [];
+
+  // A failed open closes the indexes opened before it, so a refused start leaves none open.
+  const openKeywords = (): KeywordIndex => {
+    try {
+      const keywords = options.openKeywordIndex();
+
+      opened.push(keywords);
+
+      return keywords;
+    } catch (error) {
+      for (const keywords of opened) {
+        keywords.close();
+      }
+
+      throw error;
+    }
+  };
+
   const owners = new Map(
     options.owners.map((owner) => {
-      const keywords = options.openKeywordIndex();
+      const keywords = openKeywords();
 
       const index = createOwnerIndex({
         declarations: owner.declarations,
