@@ -174,7 +174,8 @@ test('it refuses a start whose deny list holds something that is no address, nam
   expect(picked).toStrictEqual({
     kind: 'refused',
     reason: 'network',
-    detail: 'NIXIE_EGRESS_DENY holds shed.example, which is not an address or a network',
+    detail:
+      'NIXIE_EGRESS_DENY holds shed.example, which is not an address or a network. Set it to addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   });
 });
 

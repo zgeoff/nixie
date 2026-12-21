@@ -83,11 +83,13 @@ test('it denies no range when neither setting is set', () => {
 test.each([
   {
     settings: { NIXIE_HOST_ADDRESSES: 'host.example' },
-    issue: 'NIXIE_HOST_ADDRESSES holds host.example, which is not an address or a network',
+    issue:
+      'NIXIE_HOST_ADDRESSES holds host.example, which is not an address or a network. Set it to addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   },
   {
     settings: { NIXIE_HOST_ADDRESSES: '203.0.113.7', NIXIE_EGRESS_DENY: '198.51.100.0/33' },
-    issue: 'NIXIE_EGRESS_DENY holds 198.51.100.0/33, which is not an address or a network',
+    issue:
+      'NIXIE_EGRESS_DENY holds 198.51.100.0/33, which is not an address or a network. Set it to addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   },
 ])('it refuses a value that is neither an address nor a network: $issue', (row) => {
   expect(pickDeniedRanges(row.settings)).toStrictEqual({ kind: 'invalid', issue: row.issue });

@@ -21,7 +21,7 @@ export function pickDeniedRanges(
     if (bad !== undefined) {
       return {
         kind: 'invalid',
-        issue: `${name} holds ${bad}, which is not an address or a network`,
+        issue: `${name} holds ${bad}, which is not an address or a network. Set it to addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces`,
       };
     }
 
