@@ -96,8 +96,11 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
     isVectoring,
     apply: (event) => {
       const declaration = declarations.get(event.kind);
-      const keywordTexts = toTexts(declaration?.keywords?.(event.data) ?? null);
-      const vectorTexts = isVectoring ? toTexts(declaration?.vectors?.(event.data) ?? null) : null;
+      const keywordTexts = toTexts(declaration?.keywords?.(event.data, event.clear) ?? null);
+
+      const vectorTexts = isVectoring
+        ? toTexts(declaration?.vectors?.(event.data, event.clear) ?? null)
+        : null;
 
       if (keywordTexts === null && vectorTexts === null) {
         return;

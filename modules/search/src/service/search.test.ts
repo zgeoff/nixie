@@ -109,6 +109,44 @@ test('it finds a subject by the meaning of one label once the encode work has ru
   });
 });
 
+test("it hands a declaration the event's clear fields beside its payload", async () => {
+  const ctx = await setupTest();
+
+  const garden = buildSearchGarden({
+    labels: [
+      {
+        kind: 'garden.planted',
+        keywords: (payload, clear) =>
+          clear['kind'] === 'herb' && typeof payload['note'] === 'string' ? payload['note'] : null,
+      },
+    ],
+  });
+
+  const host = await ctx.startGarden([ctx.buildService()], garden);
+
+  const plant = (kind: string, note: string) =>
+    host.write(garden.feature, async (tx) => {
+      const bed = tx.newSubject('garden.bed');
+
+      await tx.append({ kind: 'garden.planted', subject: bed, clear: { kind }, payload: { note } });
+
+      return bed;
+    });
+
+  const herb = await plant('herb', 'basil by the door');
+
+  await plant('shrub', 'basil coloured box hedge');
+
+  const found = garden.uses.labels.readHits({
+    text: 'basil',
+    query: { kind: 'none', reason: 'no-text' },
+    limit: 5,
+    minSimilarity: 0.9,
+  });
+
+  expect(found.hits).toStrictEqual([{ subject: herb, score: expect.any(Number) }]);
+});
+
 test('it keeps the indexes of one feature apart', async () => {
   const ctx = await setupTest();
   const bed = await ctx.plant('Tomatoes by the fence', ['sunny corner']);

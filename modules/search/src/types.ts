@@ -5,12 +5,13 @@ import type {
   SubjectRef,
 } from '@heynixie/events';
 
-// One searchable event kind. Each function picks the texts of an event for its subject's index. The
-// latest event of a declared kind that gives any text is the subject's current source.
+// One searchable event kind. Each function picks the texts of an event for its subject's index,
+// from its payload and its clear fields. The latest event of a declared kind that gives any text is
+// the subject's current source.
 export interface SearchDeclaration {
   readonly kind: string;
-  readonly keywords?: (payload: JsonObject) => SearchText;
-  readonly vectors?: (payload: JsonObject) => SearchText;
+  readonly keywords?: (payload: JsonObject, clear: JsonObject) => SearchText;
+  readonly vectors?: (payload: JsonObject, clear: JsonObject) => SearchText;
 }
 
 // Null leaves the index out. A list holds several texts, such as the phrases that each bring a

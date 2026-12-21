@@ -15,12 +15,11 @@ export const RECORD_SEARCH: SearchUseOptions = {
   ],
 };
 
-// An older message keeps its type in the clear fields alone, so its payload names none. The record
-// reads only text rows, so a typed value read as words there is never shown.
-function pickSentWords(payload: JsonObject): string | null {
-  const type = payload['type'];
+// A newer delivery names its type in its payload too, and an older one only in its clear fields.
+function pickSentWords(payload: JsonObject, clear: JsonObject): string | null {
+  const type = payload['type'] ?? clear['type'];
 
-  return type === undefined || type === TEXT_TYPE ? pickWords(payload) : null;
+  return type === TEXT_TYPE ? pickWords(payload) : null;
 }
 
 function pickWords(payload: JsonObject): string | null {

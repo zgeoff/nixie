@@ -6,7 +6,7 @@ test('it declares the note text for keywords and vectors', () => {
 
   expect([
     declaration?.kind,
-    declaration?.keywords?.({ text: 'boiler' }),
-    declaration?.vectors?.({ other: 1 }),
+    declaration?.keywords?.({ text: 'boiler' }, {}),
+    declaration?.vectors?.({ other: 1 }, {}),
   ]).toStrictEqual(['pins.note-written', 'boiler', null]);
 });
