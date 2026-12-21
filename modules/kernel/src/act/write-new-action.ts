@@ -5,7 +5,8 @@ import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_STARTED, CUT_OFF_REASON } from './constants.ts';
+import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
+import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import type { Checked } from './run-check.ts';
@@ -31,6 +32,7 @@ export interface NewAction {
   readonly inputDigest: string;
   readonly askedAtMs: number;
   readonly signal: AbortSignal;
+  readonly run: CauseRun;
   readonly routine: boolean;
 
   // The ID an action under a key took before its own code ran, or null to draw one with its start.
@@ -246,6 +248,16 @@ async function writeAtCommit(
   const action = commit.action;
   const prepared = commit.prepared;
 
+  // A forget that committed after the prepare outranks the commit's ruling.
+  if (action.run.signal.aborted) {
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: FORGOTTEN_REASON },
+      prepared.reads,
+    );
+  }
+
   const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
     installed: action.installed,
     actor: action.request.actor,
@@ -307,6 +319,7 @@ async function writeAtCommit(
     prepared: prepared.value,
     reads: prepared.reads,
     marks: commit.started.marks,
+    run: action.run,
   });
 }
 

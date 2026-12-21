@@ -11,9 +11,11 @@ import type { ActionID, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_EDITED } from './constants.ts';
+import { ACTION_EDITED, FORGOTTEN_REASON } from './constants.ts';
+import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import type { ActInput } from './parse-act-input.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { runPrepare } from './run-prepare.ts';
@@ -54,85 +56,13 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     );
   }
 
-  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+  const run = deps.context.grants.startRun(view.cause);
 
-  const judged = await deps.context.read((ktx) =>
-    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
-      installed,
-      actor: view.actor,
-      cause: view.cause,
-      onlyUses: view.onlyUses,
-      presence: request.answerer.presence,
-      value: input.value,
-      inputDigest,
-      check: request.check,
-      signal: deps.context.signal,
-      marks: null,
-    }),
-  );
-
-  if (judged.kind === 'stopped') {
-    return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
+  try {
+    return await runApproval(deps, request, { view, installed, input, run });
+  } finally {
+    deps.context.grants.endRun(run);
   }
-
-  if (judged.kind === 'failed') {
-    return {
-      kind: 'not-run',
-      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
-    };
-  }
-
-  if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, judged.ruling);
-  }
-
-  const uses = judged.impact.uses ?? [];
-  const isClaimed = installed.operation.prepare !== undefined;
-
-  if (isClaimed) {
-    const unclaimed = await writeEarlyClaim(deps, request, uses);
-
-    if (unclaimed !== null) {
-      return unclaimed;
-    }
-  }
-
-  const prepared = await runPrepare(deps, {
-    installed,
-    actor: view.actor,
-    cause: view.cause,
-    value: input.value,
-    signal: deps.context.signal,
-    isClaimed,
-  });
-
-  if (prepared.kind === 'stopped') {
-    return { kind: 'not-run', result: prepared };
-  }
-
-  if (prepared.kind === 'failed') {
-    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
-        prepared.reads,
-      ),
-    );
-  }
-
-  return writeResume(deps, request, { isClaimed, uses }, (ktx, marks) =>
-    writeApproved(deps, ktx, marks, {
-      request,
-      installed,
-      view,
-      value: input.value,
-      plain: input.plain,
-      inputDigest,
-      prepared,
-      before: judged.ruling,
-    }),
-  );
 }
 
 interface ClaimPlan {
@@ -222,6 +152,116 @@ async function readUnclaimed(
   return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
 }
 
+interface Approval {
+  readonly view: NonNullable<Awaited<ReturnType<typeof readActionView>>>;
+  readonly installed: InstalledOperation;
+  readonly input: Extract<ActInput, { kind: 'parsed' }>;
+
+  // A forget of a subject its cause holds cuts off the approved work once.
+  readonly run: CauseRun;
+}
+
+async function runApproval(
+  deps: ActDeps,
+  request: ResumeRequest,
+  approval: Approval,
+): Promise<ResumeResult> {
+  const view = approval.view;
+  const installed = approval.installed;
+  const input = approval.input;
+  const inputDigest = buildInputDigest(installed.name, input.plain, deps.env.fingerprint);
+
+  const judged = await deps.context.read((ktx) =>
+    judgeAction(deps, ktx.tx, deps.env.wired.wireRead(ktx.tx), {
+      installed,
+      actor: view.actor,
+      cause: view.cause,
+      onlyUses: view.onlyUses,
+      presence: request.answerer.presence,
+      value: input.value,
+      inputDigest,
+      check: request.check,
+      signal: deps.context.signal,
+      marks: null,
+    }),
+  );
+
+  if (judged.kind === 'stopped') {
+    return { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } };
+  }
+
+  if (judged.kind === 'failed') {
+    return {
+      kind: 'not-run',
+      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
+    };
+  }
+
+  if (judged.ruling.kind === 'deny') {
+    return writeRefusedAnswer(deps, request, judged.ruling);
+  }
+
+  const uses = judged.impact.uses ?? [];
+  const isClaimed = installed.operation.prepare !== undefined;
+
+  if (isClaimed) {
+    const unclaimed = await writeEarlyClaim(deps, request, uses);
+
+    if (unclaimed !== null) {
+      return unclaimed;
+    }
+  }
+
+  const prepared = await runPrepare(deps, {
+    installed,
+    actor: view.actor,
+    cause: view.cause,
+    value: input.value,
+    signal: AbortSignal.any([deps.context.signal, approval.run.signal]),
+    isClaimed,
+  });
+
+  if (prepared.kind === 'stopped' && !deps.context.signal.aborted) {
+    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+        [],
+      ),
+    );
+  }
+
+  if (prepared.kind === 'stopped') {
+    return { kind: 'not-run', result: prepared };
+  }
+
+  if (prepared.kind === 'failed') {
+    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: prepared.reason },
+        prepared.reads,
+      ),
+    );
+  }
+
+  return writeResume(deps, request, { isClaimed, uses }, (ktx, marks) =>
+    writeApproved(deps, ktx, marks, {
+      request,
+      installed,
+      view,
+      value: input.value,
+      plain: input.plain,
+      inputDigest,
+      prepared,
+      before: judged.ruling,
+      run: approval.run,
+    }),
+  );
+}
+
 // An answer the policy refuses before prepare runs nothing and leaves the question open; the
 // ruling is kept, so the refusal shows. A question about an answer would need its own answer, so
 // an ask refuses too.
@@ -283,6 +323,7 @@ interface Approved {
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
   readonly before: Ruling;
+  readonly run: CauseRun;
 }
 
 async function writeApproved(
@@ -302,6 +343,16 @@ async function writeApproved(
     ruling: approved.before,
     routine: false,
   });
+
+  // A forget that committed after the prepare outranks every later ruling.
+  if (approved.run.signal.aborted) {
+    return writeSettled(
+      ktx,
+      request.actionID,
+      { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+      approved.prepared.reads,
+    );
+  }
 
   const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
     installed: approved.installed,
@@ -362,6 +413,7 @@ async function writeApproved(
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
     marks,
+    run: approved.run,
   });
 }
 

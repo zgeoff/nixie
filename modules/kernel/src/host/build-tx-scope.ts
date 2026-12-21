@@ -1,7 +1,7 @@
 import type { ActionsEnv } from '../act/types.ts';
 import type { EventLog, SubjectRef } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
-import type { IDSource } from '../types.ts';
+import type { ActionID, IDSource } from '../types.ts';
 
 export interface TxScopeRequest {
   readonly feature: string;
@@ -12,6 +12,9 @@ export interface TxScopeRequest {
 
   // The cause of the action the transaction runs for, whose subjects the feature may ask about.
   readonly cause?: readonly SubjectRef[];
+
+  // The action the transaction applies, which a forget in it leaves to finish.
+  readonly actionID?: ActionID;
 }
 
 export interface TxScopeDeps {
@@ -50,7 +53,12 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     wireRead: (tx) => deps.env.wired.wireRead(tx, facts),
     fingerprint: deps.env.fingerprint,
     forget: (tx, subject) =>
-      deps.env.forget(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
+      deps.env.forget(tx, {
+        subject,
+        actorID: request.actorID,
+        atMs: request.nowMs,
+        actionID: request.actionID ?? null,
+      }),
     cause: request.cause ?? [],
     readOpenQuestions: deps.env.readOpenQuestions,
     readActions: deps.env.readActions,

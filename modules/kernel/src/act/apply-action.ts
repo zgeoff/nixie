@@ -7,6 +7,8 @@ import type { ActionID, Actor, AnyScope, Applied, ApplyTx, Impact, SendID } from
 import { buildTextDigest } from './build-text-digest.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
+import { FORGOTTEN_REASON } from './constants.ts';
+import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
@@ -32,6 +34,7 @@ export interface ApplyRequest {
   // What prepare read, which counts among the action's reads.
   readonly reads: readonly SubjectRef[];
   readonly marks: WaitMarks;
+  readonly run: CauseRun;
 }
 
 interface Done {
@@ -49,21 +52,26 @@ interface Waiting {
   readonly privacy: { readonly isPrivate?: true };
 }
 
-// Carries a refusal out of the savepoint, so the savepoint rolls back what apply wrote.
-class RefusedApplyError extends Error {
-  readonly refusal: unknown;
+// A refusal, or a result read from a subject a forget erased while the action ran.
+type Unkept =
+  | { readonly kind: 'refused'; readonly refusal: unknown }
+  | { readonly kind: 'forgotten' };
 
-  constructor(refusal: unknown) {
-    super('apply refused');
+// Carries an unkept result out of the savepoint, so the savepoint rolls back what apply wrote.
+class UnkeptApplyError extends Error {
+  readonly unkept: Unkept;
 
-    this.name = 'RefusedApplyError';
-    this.refusal = refusal;
+  constructor(unkept: Unkept) {
+    super(`apply ended ${unkept.kind}`);
+
+    this.name = 'UnkeptApplyError';
+    this.unkept = unkept;
   }
 }
 
 // Runs apply in a savepoint, so a throw, a refusal, or an output its schema refuses rolls back every
 // write it made and every send it collected. A send it made commits with the action and runs after
-// commit.
+// commit. A forget while the action ran of what its cause holds or it read keeps nothing.
 export async function applyAction(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -74,6 +82,18 @@ export async function applyAction(
   if (stopped !== null) {
     return writeSettled(ktx, request.actionID, { kind: 'revoked', cause: stopped }, request.reads);
   }
+
+  if (request.run.signal.aborted) {
+    return writeSettled(
+      ktx,
+      request.actionID,
+      { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+      request.reads,
+    );
+  }
+
+  // A forget this apply runs leaves the action to finish.
+  request.run.actionID = request.actionID;
 
   const sends = deps.parts().sends;
 
@@ -135,8 +155,13 @@ export async function applyAction(
           },
         );
 
+        // Before a refusal, whose text may come from what the forget erased.
+        if (hasForgottenRead(reads, request.run.erased)) {
+          throw new UnkeptApplyError({ kind: 'forgotten' });
+        }
+
         if (outcome.kind === 'refused') {
-          throw new RefusedApplyError(outcome.refusal);
+          throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
         }
 
         if (headSeq !== null && (await deps.context.log.readHeadSeq(inner)) !== headSeq) {
@@ -164,24 +189,28 @@ export async function applyAction(
 
     await keepWords(mayBePrivate);
 
-    if (error instanceof RefusedApplyError) {
+    const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
+
+    if (unkept?.kind === 'refused') {
       return await writeSettled(
         ktx,
         request.actionID,
         {
           kind: 'refused',
           actionID: request.actionID,
-          refusal: error.refusal,
-          ...pickRefusalSentence(request.installed, error.refusal),
+          refusal: unkept.refusal,
+          ...pickRefusalSentence(request.installed, unkept.refusal),
         },
         reads,
       );
     }
 
+    const reason = unkept === null ? describeError(error) : FORGOTTEN_REASON;
+
     return await writeSettled(
       ktx,
       request.actionID,
-      { kind: 'failed', actionID: request.actionID, reason: describeError(error) },
+      { kind: 'failed', actionID: request.actionID, reason },
       reads,
     );
   } finally {
@@ -303,6 +332,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
         reads,
         writes: scope.writes,
         cause: request.cause,
+        actionID: request.actionID,
       },
     ),
   );
@@ -339,6 +369,12 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       return { kind: 'sending', sendID };
     },
   };
+}
+
+function hasForgottenRead(reads: readonly SubjectRef[], erased: readonly SubjectRef[]): boolean {
+  return reads.some((read) =>
+    erased.some((subject) => subject.type === read.type && subject.id === read.id),
+  );
 }
 
 function buildAppliedResult(

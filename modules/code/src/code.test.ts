@@ -537,12 +537,9 @@ test('it keeps nothing from a run whose input file was forgotten between its pre
   const result = await running;
 
   expect(result).toStrictEqual({
-    kind: 'refused',
+    kind: 'failed',
     actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      message: `The file ${file} was forgotten during the run, so nixie kept nothing from it.`,
-    },
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 
@@ -694,6 +691,61 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
     result: { kind: 'revoked', cause: { type: 'agent.thread', id: 'tasks/seed-order' } },
     programs: [],
     made: 1,
+  });
+});
+
+test('it destroys its sandbox and runs nothing when its thread is forgotten during the create, and the thread runs code again', async () => {
+  const ctx = await setupTest();
+
+  const runLines = ctx.fake.exec;
+  const programs: string[] = [];
+
+  ctx.fake.exec = (command, held, signal) => {
+    programs.push(command.argv.join(' '));
+
+    return runLines(command, held, signal);
+  };
+
+  ctx.fake.gate.isHeld = true;
+
+  const running = ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 1' });
+
+  await waitFor(() => {
+    expect(ctx.fake.gate.waiting).toHaveLength(1);
+  });
+
+  await ctx.forget({ type: 'agent.thread', id: 'tasks/seed-order' });
+
+  ctx.fake.gate.waiting[0]?.resolve();
+
+  const result = await running;
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(0);
+  });
+
+  const forgottenPrograms = [...programs];
+
+  ctx.fake.gate.isHeld = false;
+
+  const again = await ctx
+    .task('seed-order')
+    .act('code.run', { language: 'bash', program: 'echo 2' });
+
+  expect({
+    result,
+    programs: forgottenPrograms,
+    made: ctx.fake.made.length,
+    again: again.kind,
+  }).toStrictEqual({
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'A forget came during this action, so nixie kept nothing from it.',
+    },
+    programs: [],
+    made: 2,
+    again: 'done',
   });
 });
 
@@ -932,12 +984,9 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
   const result = await running;
 
   expect(result).toStrictEqual({
-    kind: 'refused',
+    kind: 'failed',
     actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      message: `The file ${written.file} was forgotten during the run, so nixie kept nothing from it.`,
-    },
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 

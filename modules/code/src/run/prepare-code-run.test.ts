@@ -176,7 +176,6 @@ test('it runs a new call once a call whose create never answered passes its limi
 
   expect(result).toStrictEqual({
     kind: 'ran',
-    inputs: [],
     exitCode: 0,
     signal: null,
     stdout: '',

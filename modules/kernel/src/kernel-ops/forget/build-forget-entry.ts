@@ -31,6 +31,7 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
         subject: request.subject,
         actorID: tx.action.actor.id,
         atMs: tx.nowMs,
+        actionID: tx.action.id,
       });
 
       return { kind: 'done', value: forgotten };

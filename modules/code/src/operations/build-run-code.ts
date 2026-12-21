@@ -1,7 +1,7 @@
 import type { Files } from '@heynixie/files';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_KINDS, KEEPS_RUN, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { codeRunInput } from '../inputs/code-run-input.ts';
@@ -25,9 +25,7 @@ const codeRunOutput = z.object({
   files: z.array(field.file()),
 });
 
-// The run keeps the program's output in a sealed event and each file it wrote in the files service,
-// but only when every input it read is still there, so a forget during the run leaves no copy of a
-// forgotten file.
+// The run keeps the program's output in a sealed event and each file it wrote in the files service.
 export function buildRunCode(
   plan: CodeRunPlan & { readonly files: Pick<Files, 'save'> },
 ): Operation<
@@ -79,12 +77,6 @@ export function buildRunCode(
         return refuse(prepared);
       }
 
-      const lost = await readLostInput(tx, prepared.inputs);
-
-      if (lost !== null) {
-        return refuse({ kind: 'refused', message: lost } as const);
-      }
-
       const run = tx.newSubject(RUN_SUBJECT_TYPE);
 
       await tx.append({
@@ -114,20 +106,4 @@ export function buildRunCode(
       } as const);
     },
   };
-}
-
-// Says why an input the program read is gone, or null when none is.
-async function readLostInput(
-  tx: ReadTx<CodeScope>,
-  inputs: readonly string[],
-): Promise<string | null> {
-  for (const fileID of inputs) {
-    const isErased = await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: fileID });
-
-    if (isErased) {
-      return `The file ${fileID} was forgotten during the run, so nixie kept nothing from it.`;
-    }
-  }
-
-  return null;
 }
