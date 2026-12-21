@@ -178,13 +178,15 @@ async function writeRestoredStore(
     rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
   }
 
+  // The mark names a copy of the old store, which the restored store's first upgrade must not reuse,
+  // so it goes before the swap. A kill between leaves the old store without it, and that store's
+  // next upgrade takes a fresh copy beside the marked one.
+  rmSync(`${command.dataPath}.upgrading`, { force: true });
+
   // SQLite would replay the old store's log into the restored file.
   rmSync(`${storePath}-wal`, { force: true });
   rmSync(`${storePath}-shm`, { force: true });
   renameSync(restoring, storePath);
-
-  // The mark names a copy of the old store, which the restored store's first upgrade must not reuse.
-  rmSync(`${command.dataPath}.upgrading`, { force: true });
 
   return { kind: 'restored' };
 }
