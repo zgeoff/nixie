@@ -2,15 +2,17 @@ import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import type { Actor, Scope, SubjectRef, WiredTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { buildOwner } from '@heynixie/storage';
 import { timers } from '@heynixie/timers';
 import { z } from 'zod';
+import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { buildChores } from '../test-utils/build-chores.ts';
 import type { ChoresScope } from '../test-utils/build-chores.ts';
 import { buildClock } from '../test-utils/build-clock.ts';
 import { buildLetters } from '../test-utils/build-letters.ts';
 import type { Letter } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
-import type { BrokenWait } from '../types.ts';
+import type { BrokenWait, ThreadsTables } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -191,6 +193,14 @@ async function setupTest() {
     readWait: (key: string) =>
       running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.waits.read(tx.wired, key),
+      ),
+    readHeardKeys: () =>
+      running.host.store.withReadTransaction((tx) =>
+        buildOwner<ThreadsTables>('threads', THREADS_MIGRATIONS)
+          .toTables(tx)
+          .selectFrom('threads_heard')
+          .selectAll()
+          .execute(),
       ),
     readPicked: () => running.host.readKindPayloads('chores.picked'),
     readCancelled: () => running.host.readKindPayloads('clock.cancelled'),
@@ -955,6 +965,70 @@ test.each([
     expect(chores.map((chore) => chore.runs)).toStrictEqual([2]);
   },
 );
+
+test('it drops the news a window held, and the heard keys, of a wait whose thread ended and whose waiter stopped it', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+    windowMs: 3_600_000,
+  });
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' });
+
+  await ctx.pass();
+
+  ctx.letters.push({ sender: 'wren', subject: 'peas' });
+
+  await ctx.pass(10 * 60_000);
+  await ctx.endThread(`chores/${choreID}`);
+  await ctx.act('chores.stop', { choreID });
+  await ctx.pass(60 * 60_000);
+
+  const chores = await ctx.readChores();
+  const heard = await ctx.readHeard();
+  const keys = await ctx.readHeardKeys();
+
+  expect({ runs: chores.map((chore) => chore.runs), heard, keys }).toStrictEqual({
+    runs: [1],
+    heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
+    keys: [],
+  });
+});
+
+test('it drops the news a window held of a stopped wait once its thread ends, and its heard keys', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+    windowMs: 3_600_000,
+  });
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' });
+
+  await ctx.pass();
+
+  ctx.letters.push({ sender: 'wren', subject: 'peas' });
+
+  await ctx.pass(10 * 60_000);
+  await ctx.act('chores.stop', { choreID });
+  await ctx.endThread(`chores/${choreID}`);
+  await ctx.pass(60 * 60_000);
+
+  const chores = await ctx.readChores();
+  const heard = await ctx.readHeard();
+  const keys = await ctx.readHeardKeys();
+
+  expect({ runs: chores.map((chore) => chore.runs), heard, keys }).toStrictEqual({
+    runs: [1],
+    heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
+    keys: [],
+  });
+});
 
 test('it wakes nothing for news held by the window whose words were forgotten', async () => {
   const ctx = await setupTest();
