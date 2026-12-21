@@ -84,7 +84,7 @@ function setupTest() {
     },
     forget: (barn: Barn, note: string) =>
       barn.capability.act('kernel.forget', { subject: { type: 'barn.note', id: note } }),
-    restore: (from: string) =>
+    restore: (from: string, openLock: typeof openWriterLock = openWriterLock) =>
       runRestore({
         from: join(folder, from),
         dataPath,
@@ -92,7 +92,7 @@ function setupTest() {
         print,
         clock,
         ids: systemIDs,
-        openLock: openWriterLock,
+        openLock,
         openStore: openSqliteStore,
         writeCopy: writeStoreCopy,
         restoreCopy: restoreStoreCopy,
@@ -487,6 +487,36 @@ test('it refuses a backup of another installation, and says how to restore it wi
     line: expect.stringMatching(
       /^refused apart-other-line: the backup comes from another line of history .* move the store aside first, and anything you forgot after the backup comes back$/u,
     ),
+  });
+});
+
+test('it refuses when a store appears at the data path while it waits for the lock, and leaves that store as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const before = ctx.readDataFile();
+
+  ctx.moveFolder('nixie.db', 'elsewhere.db');
+
+  const code = await ctx.restore('saved', (path) => {
+    ctx.moveFolder('elsewhere.db', 'nixie.db');
+
+    return openWriterLock(path);
+  });
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(
+      /^refused store-changed: a store appeared at .* since the restore warned you; run the restore again/u,
+    ),
+    isKept: true,
+    leftovers: [],
   });
 });
 

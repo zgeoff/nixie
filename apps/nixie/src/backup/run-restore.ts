@@ -123,6 +123,20 @@ async function writeRestoredStore(
   const keysFolder = `${storePath}${RESTORE_KEYS_SUFFIX}`;
   const restoring = `${storePath}${RESTORING_SUFFIX}`;
 
+  // Another restore may put a store in place or move it while this one waits for the lock, and
+  // then the warning the user confirmed names the wrong keys.
+  if (existsSync(command.dataPath) !== files.hasLive) {
+    const change = files.hasLive
+      ? `the store at ${command.dataPath} is gone`
+      : `a store appeared at ${command.dataPath}`;
+
+    return {
+      kind: 'refused',
+      reason: 'store-changed',
+      detail: `${change} since the restore warned you; run the restore again to see what it does now`,
+    };
+  }
+
   for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
     rmSync(path, { recursive: true, force: true });
   }
