@@ -1,9 +1,17 @@
-import type { Deliver, IdleWake, ResolveNoticeThread, Thread, ThreadInbox } from '@heynixie/agent';
+import type {
+  Deliver,
+  IdleWake,
+  Received,
+  ResolveNoticeThread,
+  Thread,
+  ThreadInbox,
+} from '@heynixie/agent';
 import type { GiveFiles } from '@heynixie/files';
 import type {
   Feature,
   FeatureKit,
   UntypedCapability,
+  WiredPort,
   WiredRead,
   WiredReadPort,
 } from '@heynixie/kernel';
@@ -85,7 +93,7 @@ export interface Conversation {
 
   // A sender's port into the conversation, in the sender's transaction, so the message commits or
   // rolls back with the sender's own writes.
-  readonly deliverFrom: (sender: string) => Deliver;
+  readonly deliverFrom: (sender: string) => Deliver & WiredPort<[item: ReceivedItem], Received>;
 
   // The conversation's thread as one inbox, for late notices.
   readonly threadInbox: (sender: string) => ThreadInbox;
@@ -126,6 +134,10 @@ export interface ReceivedItem {
 
   // A file the message refers to, sealed with the text. The text may be blank when a file is set.
   readonly file?: MessageFile;
+
+  // Files the message holds, each named once, which the sending feature gives to the conversation's
+  // thread. A feature may hand on only the files it saved. The text may be blank when one is set.
+  readonly files?: readonly string[];
 }
 
 export type OpenedText =

@@ -1,19 +1,29 @@
 import type { Received } from '@heynixie/agent';
-import type { WriteTx } from '@heynixie/kernel';
-import { MESSAGE_SUBJECT_TYPE, RECEIVED_KIND } from '../constants.ts';
+import type { GiveFiles } from '@heynixie/files';
+import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE, RECEIVED_KIND } from '../constants.ts';
 import type { ConversationScope, ReceivedItem } from '../types.ts';
 
 // Runs in the caller's transaction. A repeat of a key the sender already delivered appends
-// nothing and returns the first receipt, even after that message was forgotten.
+// nothing and returns the first receipt, even after that message was forgotten. A file the sender
+// may not hand on is the sender's mistake, so it throws, and nothing of the message is delivered.
 export async function receiveMessage(
   tx: WriteTx<ConversationScope>,
   sender: string,
   item: ReceivedItem,
+  giveFiles: GiveFiles | null,
 ): Promise<Received> {
-  if (item.key === '' || (item.text.trim() === '' && item.file === undefined)) {
+  const files = item.files ?? [];
+  const isBlank = item.text.trim() === '' && item.file === undefined && files.length === 0;
+
+  if (item.key === '' || isBlank) {
     throw new Error(
       `${sender} delivered an item with an empty key, or with neither text nor a file`,
     );
+  }
+
+  if (new Set(files).size !== files.length) {
+    throw new Error(`${sender} delivered an item that names one file twice`);
   }
 
   const keyDigest = tx.fingerprint(item.key);
@@ -34,11 +44,50 @@ export async function receiveMessage(
   await tx.append({
     kind: RECEIVED_KIND,
     subject,
-    payload:
-      item.file === undefined ? { text: item.text } : { text: item.text, file: { ...item.file } },
+    payload: {
+      text: item.text,
+      ...(item.file === undefined ? {} : { file: { ...item.file } }),
+      ...(files.length === 0 ? {} : { files: [...files] }),
+    },
     clear: { sender, keyDigest },
     references: item.source === undefined ? [] : [{ role: 'copies', target: item.source }],
   });
 
+  await writeGivenFiles(tx, giveFiles, { sender, files, message: subject });
+
   return { kind: 'accepted', receipt: subject.id };
+}
+
+interface Giving {
+  readonly sender: string;
+  readonly files: readonly string[];
+  readonly message: SubjectRef;
+}
+
+async function writeGivenFiles(
+  tx: WriteTx<ConversationScope>,
+  giveFiles: GiveFiles | null,
+  giving: Giving,
+): Promise<void> {
+  const [first] = giving.files;
+
+  if (first === undefined) {
+    return;
+  }
+
+  const refused =
+    giveFiles === null
+      ? { kind: 'no-file', fileID: first }
+      : await giveFiles(tx.wired, {
+          fileIDs: giving.files,
+          threadID: CONVERSATION_THREAD_ID,
+          message: giving.message,
+          from: { kind: 'feature', name: giving.sender },
+        });
+
+  if (refused !== null) {
+    throw new Error(
+      `${giving.sender} delivered a message holding ${refused.fileID}, which it may not hand on (${refused.kind})`,
+    );
+  }
 }

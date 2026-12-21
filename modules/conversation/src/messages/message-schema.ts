@@ -32,6 +32,7 @@ export const messageSchema = z.union([
     state: z.literal('present'),
     text: z.string(),
     file: messageFileSchema.optional(),
+    files: fileIDsSchema,
   }),
   z.object({ ...head, author: authorSchema, state: z.literal('forgotten') }),
   z.object({ ...head, author: authorSchema, state: z.literal('damaged'), detail: z.string() }),
