@@ -79,3 +79,45 @@ test('it renews the grant through the network it was given, and scrubs a secret 
     ],
   });
 });
+
+test('it returns each read its own result when one host reads twice', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.put('shed-token-larkspur');
+
+  ctx.reply.text = 'the shed holds a rake';
+
+  const first = await ctx.read(sent);
+
+  ctx.reply.text = 'the shed holds a spade';
+
+  const second = await ctx.read(sent);
+
+  expect({ first, second }).toStrictEqual({
+    first: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        result: {
+          kind: 'done',
+          actionID: expect.any(String),
+          sources: [],
+          value: { text: 'the shed holds a rake' },
+        },
+      },
+    },
+    second: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: {
+        result: {
+          kind: 'done',
+          actionID: expect.any(String),
+          sources: [],
+          value: { text: 'the shed holds a spade' },
+        },
+      },
+    },
+  });
+});

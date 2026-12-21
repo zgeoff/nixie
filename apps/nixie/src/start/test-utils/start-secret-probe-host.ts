@@ -100,12 +100,13 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
     read: async (ref: string) => {
       scripted.push({ calls: [{ name: 'probe_read', input: { ref } }] }, { text: 'I read it.' });
 
+      const endedBefore = await readTurnsEnded();
       const posted = await you.act('conversation.post', { text: 'Read the shed for me.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
       await waitFor(async () => {
-        invariant((await readTurnsEnded()) === 1, 'the turn has not ended');
+        invariant((await readTurnsEnded()) === endedBefore + 1, 'the turn has not ended');
       });
 
       return you.act('kernel.result', { actionID: await readProbeActionID() });
