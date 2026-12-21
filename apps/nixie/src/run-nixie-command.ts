@@ -184,6 +184,7 @@ function runCopyCommand(
   return runRestore({
     from: parsed.from,
     dataPath,
+    filesDir,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
     clock,

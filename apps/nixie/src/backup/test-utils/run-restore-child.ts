@@ -37,6 +37,7 @@ function killAt(at: string): void {
 const code = await runRestore({
   from,
   dataPath,
+  filesDir: null,
   isConfirmed: true,
   print: () => {},
   clock: systemClock,

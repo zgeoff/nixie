@@ -106,6 +106,7 @@ function setupTest() {
       runRestore({
         from: join(folder, from),
         dataPath,
+        filesDir: null,
         isConfirmed: true,
         print,
         clock,

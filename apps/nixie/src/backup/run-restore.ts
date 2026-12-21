@@ -11,12 +11,16 @@ import type {
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
-import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
+import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
+import { writeMissingFiles } from './write-missing-files.ts';
 
 export interface RestoreCommand {
   // The backup's folder as the operator named it, which may be relative to where the command runs.
   readonly from: string;
   readonly dataPath: string;
+
+  // The folder the files' bytes live in, or null when they live in the store.
+  readonly filesDir: string | null;
   readonly isConfirmed: boolean;
   readonly print: (line: string) => void;
   readonly clock: Clock;
@@ -63,11 +67,31 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
     return 1;
   }
 
+  const backupFiles = join(from, BACKUP_FILES_FOLDER);
+  const hasFiles = existsSync(backupFiles);
+
+  if (hasFiles && command.filesDir === null) {
+    command.print(
+      `refused no-files-dir: ${from} holds files, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
+    );
+
+    return 1;
+  }
+
+  const filesCopy =
+    hasFiles && command.filesDir !== null ? { from: backupFiles, to: command.filesDir } : null;
+
   const warning = hasLive
     ? `warning: the restore replaces the store at ${command.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; what you forgot since the backup stays forgotten, because the restore keeps the store's newer keys`
     : `warning: there is no store at ${command.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`;
 
   command.print(warning);
+
+  if (filesCopy !== null) {
+    command.print(
+      `the restore adds each file in ${filesCopy.from} that ${filesCopy.to} lacks, and replaces or removes none there`,
+    );
+  }
 
   if (!command.isConfirmed) {
     command.print(`refused unconfirmed: to restore, run nixie restore --from ${from} --yes`);
@@ -91,7 +115,12 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
   let restored: Restored;
 
   try {
-    restored = await writeRestoredStore(command, lock, { backupData, backupKeys, hasLive });
+    restored = await writeRestoredStore(command, lock, {
+      backupData,
+      backupKeys,
+      hasLive,
+      filesCopy,
+    });
   } finally {
     lock.release();
   }
@@ -113,6 +142,9 @@ interface BackupFiles {
   readonly backupData: string;
   readonly backupKeys: string;
   readonly hasLive: boolean;
+
+  // The backup's files and the folder they go into, or null when the backup holds none.
+  readonly filesCopy: { readonly from: string; readonly to: string } | null;
 }
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
@@ -179,6 +211,12 @@ async function writeRestoredStore(
   } finally {
     rmSync(keysFolder, { recursive: true, force: true });
     rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
+  }
+
+  // Before the swap, which puts the store on a new line: a kill after it would leave a store whose
+  // files a rerun refuses to bring. Adding first only adds, so a rerun is safe.
+  if (files.filesCopy !== null) {
+    await writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
   }
 
   // SQLite would replay the old store's log into the restored file.

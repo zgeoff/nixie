@@ -1,15 +1,20 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import {
   COPY_FILES,
   openSqliteStore,
+  openWriterLock,
   restoreStoreCopy,
   writeStoreCopy,
 } from '@heynixie/store-sqlite';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { runBackup } from '../../backup/run-backup.ts';
+import { runRestore } from '../../backup/run-restore.ts';
+import { systemIDs } from '../../start/system-ids.ts';
 
 function setupTest(storage: string) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -77,6 +82,50 @@ function setupTest(storage: string) {
         lineID: crypto.randomUUID(),
       });
     },
+
+    // How many files the folder storage's folder holds.
+    countBytes: () => readdirSync(join(folder, 'bytes')).length,
+
+    // Runs nixie in a child through the mode, to its end.
+    runThrough: async (mode: string) => {
+      const exited = await spawn(mode, '').exited;
+
+      invariant(exited === 0, `the ${mode} child exited ${String(exited)}`);
+    },
+
+    // Backs up the stopped nixie with the folder its bytes live in, as nixie backup does.
+    backup: () =>
+      runBackup({
+        to: join(folder, 'saved'),
+        dataPath: join(folder, 'nixie.db'),
+        filesDir: join(folder, 'bytes'),
+        socketPath: join(folder, 'no-nixie.sock'),
+        send: fetch,
+        print: () => {},
+        hostDeadlineMs: 60_000,
+        clock: systemClock,
+        ids: systemIDs,
+        writeCopy: writeStoreCopy,
+        openStore: (path) => openSqliteStore(path, { onCommitHookError: () => {} }),
+      }),
+
+    // Restores that backup over the stopped nixie, as nixie restore --yes does.
+    restore: () =>
+      runRestore({
+        from: join(folder, 'saved'),
+        dataPath: join(folder, 'nixie.db'),
+        filesDir: join(folder, 'bytes'),
+        isConfirmed: true,
+        print: () => {},
+        clock: systemClock,
+        ids: systemIDs,
+        openLock: openWriterLock,
+        openStore: openSqliteStore,
+        writeCopy: writeStoreCopy,
+        restoreCopy: restoreStoreCopy,
+        copyFiles: COPY_FILES,
+        moveStore: renameSync,
+      }),
     runToEnd: async () => {
       const printed = await new Response(spawn('end', '').stdout).text();
 
@@ -142,5 +191,33 @@ test.each([
   expect({ restored: restored.kind, left }).toStrictEqual({
     restored: 'joined',
     left: { left: row.bytesLeft, opened: [] },
+  });
+});
+
+test('it brings back the bytes of a file forgotten after the backup, and keeps the file forgotten', async () => {
+  const ctx = setupTest('folder');
+
+  await ctx.runThrough('paint');
+  await ctx.runThrough('paint');
+
+  const backedUp = await ctx.backup();
+
+  // Paints a third picture, which the backup lacks, then forgets the first.
+  await ctx.runThrough('forget');
+
+  const forgotten = ctx.countBytes();
+
+  const restored = await ctx.restore();
+
+  const brought = ctx.countBytes();
+
+  const end = await ctx.runToEnd();
+
+  expect({ backedUp, forgotten, restored, brought, end }).toStrictEqual({
+    backedUp: 0,
+    forgotten: 2,
+    restored: 0,
+    brought: 3,
+    end: { left: 2, opened: ['read'] },
   });
 });
