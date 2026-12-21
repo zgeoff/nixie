@@ -45,7 +45,7 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
     return sendToView('Target.sendMessageToTarget', { sessionId: sessionPath[0], message });
   };
 
-  const firstFrame = Promise.withResolvers<readonly string[]>();
+  const framePaths: (readonly string[])[] = [];
 
   const handleEvent = (sessionPath: readonly string[], method: unknown, params: unknown) => {
     if (method === 'Log.entryAdded' && isLogEntryParams(params)) {
@@ -55,7 +55,7 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
     if (method === 'Target.attachedToTarget' && isSessionParams(params)) {
       const framePath = [...sessionPath, params.sessionId];
 
-      firstFrame.resolve(framePath);
+      framePaths.push(framePath);
 
       // Log.enable also sends the messages the frame logged before it. A frame can close before a
       // call lands, and Chrome then refuses the call.
@@ -94,7 +94,11 @@ export async function createFrameLog(view: Bun.WebView): Promise<FrameLog> {
     // wired for input yet: 1 in 30 after two animation frames, 17 in 30 with no wait. A click sent
     // to the frame's own target reaches it once it has loaded.
     writeClick: async (x, y) => {
-      const framePath = await firstFrame.promise;
+      const [framePath] = framePaths;
+
+      if (framePath === undefined) {
+        throw new Error('the view has no frame in another process to click in');
+      }
 
       for (const type of ['mousePressed', 'mouseReleased']) {
         await sendToFrame(framePath, 'Input.dispatchMouseEvent', {
