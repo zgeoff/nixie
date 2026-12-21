@@ -28,6 +28,9 @@ async function setupTest() {
     shed: createShed({ at: () => moments.at() }),
     service: files.create({
       storage: {
+        get isInStore() {
+          return place.storage.isInStore;
+        },
         write: (id, sealed) => place.storage.write(id, sealed),
         read: (id) => place.storage.read(id),
         remove: (id) => place.storage.remove(id),

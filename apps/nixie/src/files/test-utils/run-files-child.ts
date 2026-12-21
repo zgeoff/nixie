@@ -1,6 +1,6 @@
-// nixie's process in the heavy test. `paint` paints a picture, `forget` also forgets it, and `end`
-// lets the clean-up's first round run, then prints the bytes left and how each file opens. Each
-// holds at the named moment for the kill.
+// nixie's process in the heavy test. `paint` paints a picture, `forget` also forgets it and waits for
+// the clean-up, and `end` lets the clean-up's first round run, then prints the bytes left and how
+// each file opens. Each holds at the named moment for the kill.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readStoredFiles } from '@heynixie/files/test-utils';
@@ -43,11 +43,8 @@ if (mode === 'paint' || mode === 'forget') {
   await at('kept');
 }
 
-if (mode === 'forget') {
-  await started.forgetPainted();
-}
-
-if (mode === 'end') {
+// Returns once the clean-up has removed every file nixie no longer keeps.
+async function readSettledFiles() {
   const startedAtMs = systemClock.now();
 
   let stored = await readStoredFiles(started.store);
@@ -61,6 +58,19 @@ if (mode === 'end') {
 
     stored = await readStoredFiles(started.store);
   }
+
+  return stored;
+}
+
+// The forget wakes the clean-up, which may be held at a moment of its removal for the kill.
+if (mode === 'forget') {
+  await started.forgetPainted();
+
+  await readSettledFiles();
+}
+
+if (mode === 'end') {
+  const stored = await readSettledFiles();
 
   const opened: string[] = [];
 

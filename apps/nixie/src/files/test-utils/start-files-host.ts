@@ -44,6 +44,7 @@ export async function startFilesHost(plan: FilesHostPlan) {
   const inner = openStorage(plan, store);
 
   const storage: FileStorage = {
+    isInStore: inner.isInStore,
     read: (id) => inner.read(id),
     write: async (id, sealed) => {
       await plan.at('before-put');

@@ -9,6 +9,7 @@ export function createStoreStorage(store: Store): FileStorage {
   const owner = buildOwner<FileContentsTables>(FILES_SERVICE, FILES_MIGRATIONS);
 
   return {
+    isInStore: true,
     write: (id, sealed) =>
       store.withWriteTransaction(async (tx) => {
         await owner

@@ -6,6 +6,7 @@ import { NIXIE_UPLOADS } from './constants.ts';
 
 // A plan built only to be listed keeps no bytes, so its storage refuses every call.
 const NO_STORAGE: FileStorage = {
+  isInStore: false,
   write: () => Promise.reject(new Error('this nixie keeps no files')),
   read: () => Promise.reject(new Error('this nixie keeps no files')),
   remove: () => Promise.reject(new Error('this nixie keeps no files')),

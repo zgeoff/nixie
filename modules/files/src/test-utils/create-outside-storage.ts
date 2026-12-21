@@ -20,6 +20,7 @@ export function createOutsideStorage(): OutsideStorage {
     held,
     at: () => Promise.resolve(),
     storage: {
+      isInStore: false,
       write: async (id, sealed) => {
         await outside.at('put', id);
 

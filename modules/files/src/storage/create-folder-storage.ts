@@ -16,6 +16,7 @@ export interface Folder {
 // and a crash leaves the whole file or none under its name.
 export function createFolderStorage(folder: Folder): FileStorage {
   return {
+    isInStore: false,
     write: async (id, sealed) => {
       const partial = `${id}.partial`;
 

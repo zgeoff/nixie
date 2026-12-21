@@ -70,9 +70,9 @@ export async function runCleanUp(deps: CleanUpDeps): Promise<number | null> {
   return waitingAtMs.length === 0 ? null : Math.min(...waitingAtMs);
 }
 
-// A store that came from a copy may note a staged file that the original saved after the copy was
-// taken. The bytes are the original's, so only the note goes. nixie is held from such a start until
-// the user lets it go on, which is how this knows.
+// A store restored from a copy, which holds nixie until the user lets it go on, may note a staged
+// file that the original saved after the copy was taken. Bytes outside the store are the original's,
+// so only the note goes; bytes in the store are this copy's own, so they go first.
 async function writeLeftToOriginal(deps: CleanUpDeps): Promise<void> {
   const notes = await deps.read(async (tx) => {
     const holds = await tx.readHolds();
@@ -86,6 +86,12 @@ async function writeLeftToOriginal(deps: CleanUpDeps): Promise<void> {
 
   if (left.length === 0) {
     return;
+  }
+
+  if (deps.storage.isInStore) {
+    for (const row of left) {
+      await deps.storage.remove(row.file_id);
+    }
   }
 
   await deps.write(async (tx) => {

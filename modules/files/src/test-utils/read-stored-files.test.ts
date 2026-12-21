@@ -11,6 +11,7 @@ async function setupTest() {
 
   const service = files.create({
     storage: {
+      isInStore: true,
       write: (id, sealed) => placed.storage?.write(id, sealed) ?? Promise.resolve(),
       read: (id) => placed.storage?.read(id) ?? Promise.resolve(null),
       remove: (id) => placed.storage?.remove(id) ?? Promise.resolve(),

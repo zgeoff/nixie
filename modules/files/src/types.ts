@@ -3,6 +3,8 @@ import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredRead, WiredTx } from
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
 // removing what isn't there is fine, because each runs again after a crash. Nothing asks it for a list.
 export interface FileStorage {
+  // true when the bytes live in nixie's store, so each copy of the store holds its own copy of them.
+  readonly isInStore: boolean;
   readonly write: (id: string, sealed: Uint8Array) => Promise<void>;
   readonly read: (id: string) => Promise<Uint8Array | null>;
   readonly remove: (id: string) => Promise<void>;

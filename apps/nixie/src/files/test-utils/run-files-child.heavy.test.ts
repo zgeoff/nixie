@@ -32,7 +32,6 @@ function setupTest(storage: string) {
   };
 
   return {
-    runToExit: (mode: string) => spawn(mode, '').exited,
     killAt: async (mode: string, moment: string) => {
       const child = spawn(mode, moment);
 
@@ -119,9 +118,7 @@ test.each([
   async (storage, moment) => {
     const ctx = setupTest(storage);
 
-    await ctx.runToExit('forget');
-
-    const reached = await ctx.killAt('end', moment);
+    const reached = await ctx.killAt('forget', moment);
     const left = await ctx.runToEnd();
 
     expect({ reached, left }).toStrictEqual({
@@ -131,8 +128,11 @@ test.each([
   },
 );
 
-test('it leaves the bytes of a file staged in a restored copy to the nixie it was copied from', async () => {
-  const ctx = setupTest('folder');
+test.each([
+  { storage: 'folder', does: 'leaves to the nixie it was copied from', bytesLeft: 1 },
+  { storage: 'store', does: 'removes from the restored store', bytesLeft: 0 },
+])('it $does the bytes in the $storage of a file staged in a restored copy', async (row) => {
+  const ctx = setupTest(row.storage);
 
   await ctx.killAt('paint', 'staged');
 
@@ -141,6 +141,6 @@ test('it leaves the bytes of a file staged in a restored copy to the nixie it wa
 
   expect({ restored: restored.kind, left }).toStrictEqual({
     restored: 'joined',
-    left: { left: 1, opened: [] },
+    left: { left: row.bytesLeft, opened: [] },
   });
 });
