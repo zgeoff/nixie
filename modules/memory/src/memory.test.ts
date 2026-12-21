@@ -44,7 +44,7 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
   const opensBeforeWorker = meaning.readOpens();
 
   await waitFor(async () => {
-    await ctx.runWorker('memory.encode-search');
+    await ctx.runWorker('search.memory-encode-search');
 
     expect(meaning.encoded).toContainEqual({ text: 'Takes the train to work', kind: 'document' });
   });
@@ -52,7 +52,7 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
   const restarted = await ctx.restart();
 
   const recalled = await waitFor(async () => {
-    await restarted.runWorker('memory.encode-search');
+    await restarted.runWorker('search.memory-encode-search');
 
     const read = await readDoneValue(
       restarted.assistant.act('memory.recall', { query: 'railway' }),
@@ -91,12 +91,12 @@ test('it finds nothing by meaning for an item forgotten before its encode worker
   await ctx.owner.act('memory.forget', { item: written.itemID, version: 1 });
 
   await waitFor(async () => {
-    await ctx.runWorker('memory.encode-search');
+    await ctx.runWorker('search.memory-encode-search');
 
     expect(meaning.readOpens()).toBe(1);
   });
 
-  await ctx.runWorker('memory.encode-search');
+  await ctx.runWorker('search.memory-encode-search');
 
   const recalled = await readDoneValue(ctx.assistant.act('memory.recall', { query: 'railway' }));
 
