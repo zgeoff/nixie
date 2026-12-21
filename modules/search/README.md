@@ -26,9 +26,9 @@ const found = kit.uses.notes.readHits({
 });
 ```
 
-A declaration's `keywords` and `vectors` each give a text, a list of texts or null, and a subject
-scores by its best text. Give a feature's second use a `name`, and it gets its own index and keeps
-its vectors under `search.vectors.<name>`. The host's stop closes search within its stop timeout.
-Call `searching.close()` where no host stops, such as after staging or a refused start. To wire
-search into a feature, read
+A declaration's `keywords` and `vectors` functions each return a text, a list of texts or null. A
+subject scores by its best text. Give a feature's second use a `name`. A named use gets its own
+index and keeps its vectors under `search.vectors.<name>`. When the host stops, it closes search
+within its stop timeout. Call `searching.close()` where no host stops, such as after staging or a
+refused start. To wire search into a feature, read
 [wiring between features](../../docs/architecture/features.md#wiring-between-features).

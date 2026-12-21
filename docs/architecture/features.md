@@ -10,7 +10,7 @@ describes one action, and the guidance the model reads. In the distribution, cho
 run, wire each port a feature declares, and settle every consent question. Give each operation of a
 new feature a row in the distribution's capabilities table that names who may call it, as
 [step 4](#a-feature-from-start-to-end) says. The web client then picks up each operation whose row
-names `you`, and the model each one whose row names `conversation` or `tasks`, unchanged.
+names `you`, and the model each one whose row names `conversation` or `tasks`, and neither changes.
 
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and something else implements: another
@@ -235,16 +235,16 @@ and records no action, so no capability and no model tool reaches it.
 
 To make a feature's records searchable, list `search.use({ declarations })` from `@heynixie/search`
 in the feature's `uses`, naming its event kinds and the text each gives for keywords and meaning.
-The search service feeds the use's index and runs its encode worker as the feature, so the vectors
-are the feature's [derived attachments](event-log.md#derived-attachments) and a forget takes them.
-Keyword search works before the encoder loads. `modules/memory` searches by text and by phrase.
+Search feeds the use's index and runs its encode worker in the feature's transactions, so the
+vectors are the feature's [derived attachments](event-log.md#derived-attachments) and a forget takes
+them. Keyword search works before the encoder loads. `modules/memory` searches by text and phrase.
 
 ## Configuration
 
 Each value of configuration has one owner.
 
-- The distribution reads what the host needs to open and serve from the environment once, before the
-  store opens, such as `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and `NIXIE_PORT`.
+- The distribution reads what the host needs to open and serve, such as `NIXIE_DATA_PATH`,
+  `NIXIE_ROOT_KEY_PATH` and `NIXIE_PORT`, from the environment once, before the store opens.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.

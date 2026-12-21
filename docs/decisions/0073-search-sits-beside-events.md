@@ -34,8 +34,8 @@ Find the derived attachment calls in
 
 ## Why
 
-- An encode worker reads and writes only the transactions of the feature that owns the events, so no
-  worker reaches another feature's data, and a forget of the events takes their vectors.
+- An encode worker works only in the transactions of the feature that owns the events, so no worker
+  reaches another feature's data, and a forget of the events takes their vectors.
 - Keyword search works after replay even when the encoder is slow or unavailable.
 - A rollback cannot undo an in-memory update, so only committed changes reach an index.
 
