@@ -85,6 +85,27 @@ async function setupTest() {
     apply: () => Promise.resolve(done({ tended: true as const })),
   });
 
+  // Asks first, then waits until its call is cut off, or until the gate opens.
+  const prune = kit.operation({
+    description: 'Prunes a bed.',
+    input: z.object({ until: z.enum(['abort', 'gate']) }),
+    output: z.null(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Prune a bed.', fields: [] }),
+    prepare: async (input, context) => {
+      tending.started.resolve(undefined);
+
+      if (input.until === 'abort') {
+        return waitForAbort(context.signal);
+      }
+
+      await tending.gate.promise;
+
+      return null;
+    },
+    apply: () => Promise.resolve(done(null)),
+  });
+
   const uproot = kit.operation({
     description: 'Uproots a bed and forgets it.',
     input: z.object({ bedID: z.string() }),
@@ -105,6 +126,7 @@ async function setupTest() {
       'garden.label': label,
       'garden.tend': tend,
       'garden.uproot': uproot,
+      'garden.prune': prune,
     },
     projections: [
       kit.projection({
@@ -121,7 +143,7 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [garden],
     policy: (_wired, input) => {
-      const held = ['garden.plant', 'garden.label'].includes(input.operation);
+      const held = ['garden.plant', 'garden.label', 'garden.prune'].includes(input.operation);
 
       if (held && input.check.kind === 'new') {
         return Promise.resolve({
@@ -203,6 +225,21 @@ async function setupTest() {
       return page.value.records
         .filter((record) => record.operation === 'garden.tend')
         .map((record) => record.result);
+    },
+    approvePrune: async () => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const question = listed.value.find((open) => open.operation === 'garden.prune');
+
+      invariant(question?.description.kind === 'drawn', 'the prune waits, with a description');
+
+      return testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
     },
     openGate: () => {
       tending.gate.resolve(undefined);
@@ -476,6 +513,68 @@ test('#forget aborts the prepare of an action whose cause holds the forgotten su
       reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
     },
     activity: ['failed'],
+  });
+});
+
+test('#forget aborts the prepare of an approved action whose cause holds the forgotten subject, and the action ends failed', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.inBed(planted.subject.id).act('garden.prune', { until: 'abort' });
+
+  const answering = ctx.approvePrune();
+
+  await ctx.tendingStarted;
+
+  await ctx.forget(planted.subject.id);
+
+  const answered = await answering;
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'answered',
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+      },
+    },
+    sources: expect.any(Array),
+  });
+});
+
+test('#forget keeps no result of an approved action whose cause holds the subject, when the forget commits between its prepare and its commit', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('north');
+
+  await ctx.inBed(planted.subject.id).act('garden.prune', { until: 'gate' });
+
+  const answering = ctx.approvePrune();
+
+  await ctx.tendingStarted;
+
+  const forgetting = ctx.forget(planted.subject.id);
+
+  ctx.openGate();
+
+  await forgetting;
+
+  const answered = await answering;
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: {
+      kind: 'answered',
+      result: {
+        kind: 'failed',
+        actionID: expect.any(String),
+        reason: 'Something this used was forgotten while it ran, so nixie kept nothing from it.',
+      },
+    },
+    sources: expect.any(Array),
   });
 });
 

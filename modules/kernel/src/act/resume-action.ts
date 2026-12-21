@@ -11,7 +11,7 @@ import type { ActionID, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_EDITED } from './constants.ts';
+import { ACTION_EDITED, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -157,7 +157,7 @@ interface Approval {
   readonly installed: InstalledOperation;
   readonly input: Extract<ActInput, { kind: 'parsed' }>;
 
-  // Its prepare runs on through a forget, which its commit then finds.
+  // A forget of a subject its cause holds cuts off the approved work once.
   readonly run: CauseRun;
 }
 
@@ -217,9 +217,20 @@ async function runApproval(
     actor: view.actor,
     cause: view.cause,
     value: input.value,
-    signal: deps.context.signal,
+    signal: AbortSignal.any([deps.context.signal, approval.run.signal]),
     isClaimed,
   });
+
+  if (prepared.kind === 'stopped' && !deps.context.signal.aborted) {
+    return writeResume(deps, request, { isClaimed: true, uses }, (ktx) =>
+      writeSettled(
+        ktx,
+        request.actionID,
+        { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
+        [],
+      ),
+    );
+  }
 
   if (prepared.kind === 'stopped') {
     return { kind: 'not-run', result: prepared };
