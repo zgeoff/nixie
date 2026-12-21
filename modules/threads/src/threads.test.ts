@@ -335,6 +335,15 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           .orderBy('seq')
           .execute(),
       ),
+    readWakes: (threadID: string) =>
+      running.host.read(current.parts.service.owner, (tx) =>
+        tx.db
+          .selectFrom('threads_messages')
+          .select(['wakes', 'wakes_in_row'])
+          .where('thread_id', '=', threadID)
+          .orderBy('seq')
+          .execute(),
+      ),
     releaseThread: (threadID: string) =>
       running.host.write(current.parts.service.owner, (tx) =>
         tx.release({ type: 'threads.thread', id: threadID }, 'the user is reading it'),
@@ -2216,3 +2225,167 @@ test.each([0, -1, 1.5])('it refuses a wake limit of %p', (times) => {
 
   expect(creating).toThrow(`wakeLimit.times is ${String(times)}`);
 });
+
+test('it counts a reply that a step sends before it takes what woke it from that message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await ctx.inDesk((tx) =>
+      ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
+        key: 'answer',
+        value: { text: 'answer' },
+        copies: [],
+        wake: true,
+        from: { thread: step.thread.id },
+      }),
+    );
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openDesk('asker');
+  await ctx.openDesk('reply');
+  await ctx.openBench('job');
+  await ctx.tell('job', 'question', { from: { thread: 'asker' } });
+  await ctx.runBench();
+
+  const wakes = await ctx.readWakes('reply');
+
+  expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 2 }]);
+});
+
+test('it counts no timer that is not yet due among what woke a step', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    await ctx.inDesk((tx) =>
+      ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
+        key: 'answer',
+        value: { text: 'answer' },
+        copies: [],
+        wake: true,
+        from: { thread: step.thread.id },
+      }),
+    );
+  };
+
+  await ctx.openDesk('asker');
+  await ctx.openDesk('reply');
+  await ctx.openBench('job');
+  await ctx.tell('job', 'question', { from: { thread: 'asker' } });
+  await ctx.tell('job', 'tomorrow', { wake: { atMs: ctx.clock.now() + 60_000 } });
+  await ctx.runBench();
+
+  const wakes = await ctx.readWakes('reply');
+
+  expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 2 }]);
+});
+
+test('it tells the home thread once when home writes on after the wake limit', async () => {
+  const ctx = await setupTest();
+
+  const replies = { count: 0 };
+
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.threadID === 'home' && replies.count >= 3) {
+      return;
+    }
+
+    if (end.threadID === 'home') {
+      replies.count += 1;
+    }
+
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  const home = await ctx.readTranscript('home');
+
+  expect(home).toStrictEqual(['the wake limit', 'ok']);
+});
+
+test('it waits for the next message after an interrupt, though the step asked to look again', async () => {
+  const ctx = await setupTest();
+
+  const heard: boolean[] = [];
+
+  ctx.script.bench = async (step) => {
+    heard.push(step.interrupted.aborted);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    return { nextAtMs: ctx.clock.now() + 100 };
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'check back soon');
+  await ctx.runBench();
+  await ctx.inBench((tx) => ctx.parts().bench.work.interrupt(tx.wired, 'job'));
+  await ctx.runBench();
+
+  ctx.clock.advance(100);
+
+  await ctx.runBench();
+
+  expect(heard).toStrictEqual([false, true]);
+});
+
+test.each([
+  ['alone', [], { run: null, types: ['threads.runStopped'] }],
+  [
+    'beside another message',
+    ['go on'],
+    { run: { type: 'bench.job', id: 'run-2' }, types: ['threads.runStopped', 'threads.text'] },
+  ],
+])(
+  'it begins a run for the step after a stop only for a message that came %s',
+  async (_case, words, expected) => {
+    const ctx = await setupTest();
+
+    const steps: { run: SubjectRef | null; types: string[] }[] = [];
+
+    ctx.script.benchWoken = (tx, threadID) =>
+      ctx.parts().bench.work.begin(tx.wired, threadID, { run: { type: 'bench.job', id: 'run-2' } });
+
+    ctx.script.bench = async (step) => {
+      const unread = await step.unread();
+
+      steps.push({ run: step.thread.run, types: unread.map((message) => message.type) });
+
+      await step.commit((tx) => tx.take(unread));
+    };
+
+    await ctx.openBench('job');
+    await ctx.beginBench('job', { run: { type: 'bench.job', id: 'run-1' } });
+    await ctx.inBench((tx) => ctx.parts().bench.work.stop(tx.wired, 'job', { leave: 'open' }));
+
+    for (const text of words) {
+      await ctx.tell('job', text);
+    }
+
+    await ctx.runBench();
+
+    expect(steps).toStrictEqual([expected]);
+  },
+);

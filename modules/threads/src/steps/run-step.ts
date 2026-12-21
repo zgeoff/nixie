@@ -218,10 +218,13 @@ export async function runStep(
   try {
     next = await deps.options.runStep(step);
 
+    const heardInterrupt = running.interrupt.signal.aborted;
+
+    // An interrupted thread waits for its next message, whatever time the step asked to look again.
     await commit((tx) =>
       writeStepEnded(tx, threadID, {
-        nextAtMs: next?.nextAtMs ?? null,
-        heardInterrupt: running.interrupt.signal.aborted,
+        nextAtMs: heardInterrupt ? null : (next?.nextAtMs ?? null),
+        heardInterrupt,
       }),
     );
   } catch (error) {
@@ -284,11 +287,32 @@ async function writeSteppingThread(
     return { kind: 'open', thread };
   }
 
+  const isOnlyTidying = await readIsOnlyTidying(tx, threadID);
+
+  if (isOnlyTidying) {
+    return { kind: 'open', thread };
+  }
+
   await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, threadID));
 
   const woken = await readThreadRow(tx, threadID);
 
   return woken?.state === 'open' ? { kind: 'open', thread: woken } : { kind: 'over', end: 'ended' };
+}
+
+// The step tidies up after a stop and nothing else woke it, so it begins no run. A message beside
+// the stop lets the feature decide.
+async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, threadID: string): Promise<boolean> {
+  const due = await tx.db
+    .selectFrom('threads_messages')
+    .select('type')
+    .where('thread_id', '=', threadID)
+    .where('state', '=', 'unread')
+    .where('wakes', '=', 1)
+    .where('wakes_at_ms', '<=', tx.nowMs)
+    .execute();
+
+  return due.length > 0 && due.every((message) => message.type === 'threads.runStopped');
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.

@@ -29,7 +29,7 @@ export async function writeTaken(
 
   const rows = await tx.db
     .selectFrom('threads_messages')
-    .select(['message_id', 'state', 'wakes', 'wakes_in_row'])
+    .select(['message_id', 'state', 'wakes', 'wakes_at_ms', 'wakes_in_row'])
     .where('message_id', 'in', messageIDs)
     .where('thread_id', '=', threadID)
     .execute();
@@ -44,7 +44,9 @@ export async function writeTaken(
     );
   }
 
-  const next = pickLowestWakesInRow(taking.wakesInRow, unread);
+  // A timer taken before its time did not wake the step.
+  const due = unread.filter((row) => row.wakes_at_ms <= tx.nowMs);
+  const next = pickLowestWakesInRow(taking.wakesInRow, due);
 
   await tx.append({
     kind: THREAD_KINDS.taken,

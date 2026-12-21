@@ -1,6 +1,7 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
 import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_KINDS } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
+import { pickLowestWakesInRow } from '../steps/pick-lowest-wakes-in-row.ts';
 import type { Delivered, Delivery, Sender, ThreadsScope } from '../types.ts';
 
 export interface DeliveryRequest {
@@ -117,7 +118,13 @@ export async function writeDelivery(
     payload: { value: delivery.value },
   });
 
-  if (delivery.wake !== false && isPastLimit && !isForUser) {
+  // The thread told of the limit wrote this itself, so it knows already.
+  const isTold =
+    delivery.from !== undefined &&
+    'thread' in delivery.from &&
+    delivery.from.thread === facts.wakeLimit.tells;
+
+  if (delivery.wake !== false && isPastLimit && !isForUser && !isTold) {
     await writeWakeLimitReached(tx, facts, request);
   }
 
@@ -146,8 +153,8 @@ async function refuseStrayAnswer(
   }
 }
 
-// One more than the count of what woke the sending thread's last step. Anyone else, such as the
-// user, a timer or a feature, starts a new count.
+// One more than the count of what woke the sending thread's step, before the step takes it too.
+// Anyone else, such as the user, a timer or a feature, starts a new count.
 async function readWakesInRow(
   tx: WriteTx<ThreadsScope>,
   request: DeliveryRequest,
@@ -161,7 +168,24 @@ async function readWakesInRow(
   const sender =
     from !== undefined && 'thread' in from ? await readThreadRow(tx, from.thread) : null;
 
-  return sender === null ? 0 : sender.wakes_in_row + 1;
+  if (sender === null) {
+    return 0;
+  }
+
+  const due = await tx.db
+    .selectFrom('threads_messages')
+    .select(['wakes', 'wakes_in_row'])
+    .where('thread_id', '=', sender.thread_id)
+    .where('state', '=', 'unread')
+    .where('wakes', '=', 1)
+    .where('wakes_at_ms', '<=', tx.nowMs)
+    .execute();
+
+  // A step that took something answers the count its take kept. One that took nothing yet answers
+  // what is due, and with nothing due it carries the last count on.
+  const answered = sender.is_stepping === 1 ? null : pickLowestWakesInRow(null, due);
+
+  return (answered ?? sender.wakes_in_row) + 1;
 }
 
 interface StoredFrom {
