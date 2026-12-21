@@ -91,6 +91,51 @@ test.each([
   },
 );
 
+test.each([
+  ['ended, with the message already due', 'ended' as const, 1000],
+  ['resting, with the message due later', 'resting' as const, 3_600_000],
+  ['open, with the message due later', 'open' as const, 3_600_000],
+])(
+  'it keeps a message unread when its thread finishes %s, live and rebuilt',
+  async (_case, state, wakesAtMs) => {
+    const ctx = await setupTest();
+
+    await ctx.appendToThread('threads.opened', 'home', {
+      feature: 'chores',
+      kind: 'chores',
+      cause: [],
+      startedBy: null,
+      withheld: [],
+      inheritedUses: [],
+    });
+
+    await ctx.appendToMessage('threads.delivered', 'letter-1', {
+      threadID: 'home',
+      type: 'letters.arrived',
+      sender: 'letters',
+      keyDigest: 'digest-1',
+      from: { kind: 'feature', id: 'letters', actionID: null },
+      wakes: true,
+      wakesAtMs,
+      asks: false,
+      answers: null,
+      wakesInRow: 0,
+      actionID: null,
+      isHeld: false,
+      isForUser: false,
+    });
+
+    await ctx.appendToThread('threads.finished', 'home', { state });
+
+    const rows = await ctx.readLiveAndRebuilt();
+
+    expect(rows).toStrictEqual({
+      live: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'unread' }],
+      rebuilt: [{ thread_id: 'home', is_stepping: 0, message_id: 'letter-1', state: 'unread' }],
+    });
+  },
+);
+
 test('it drops the news a window holds on a thread that ends, live and rebuilt after a forget', async () => {
   const ctx = await setupTest();
 

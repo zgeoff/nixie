@@ -83,7 +83,23 @@ async function setupTest() {
     };
   };
 
-  const buildAll = () => ({
+  const buildThreads = () =>
+    threads.create({
+      actorID: assistant.id,
+      userID: user.id,
+      operationsFor: (kind) =>
+        (columns.get(kind) ?? []).filter(
+          (name) => installed.hasLetters || !name.startsWith('letters.'),
+        ),
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'home' },
+      sourceGoneMs: 86_400_000,
+    });
+
+  const buildAll = () => withThreads(buildThreads());
+
+  const withThreads = (threadsService: ReturnType<typeof buildThreads>) => ({
+    threads: threadsService,
     chores: buildChores({
       workOn: (heard) => script.workOn(heard),
       beforeWork: () => script.beforeWork?.() ?? Promise.resolve(),
@@ -98,20 +114,7 @@ async function setupTest() {
     }),
     clock: buildClock({ beforeCommit: () => script.cutClock?.() }),
     pond: buildPond(),
-    services: [
-      threads.create({
-        actorID: assistant.id,
-        userID: user.id,
-        operationsFor: (kind) =>
-          (columns.get(kind) ?? []).filter(
-            (name) => installed.hasLetters || !name.startsWith('letters.'),
-          ),
-        isKindNamed: () => true,
-        wakeLimit: { times: 4, tells: 'home' },
-        sourceGoneMs: 86_400_000,
-      }),
-      timers.create(),
-    ],
+    services: [threadsService, timers.create()],
   });
 
   const current = { parts: buildAll() };
@@ -205,6 +208,10 @@ async function setupTest() {
     readWaiting: (threadID: string) =>
       running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.work.readWaiting(tx.wired, threadID),
+      ),
+    readTriggers: (threadID: string) =>
+      running.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.threads.readTriggers(tx.wired, threadID),
       ),
     readPicked: () => running.host.readKindPayloads('chores.picked'),
     readCancelled: () => running.host.readKindPayloads('clock.cancelled'),
@@ -550,6 +557,27 @@ test('it refuses a wait that a narrowing leaves out, and names only what the cal
   });
 });
 
+test('it refuses a wait from a run narrowed to no trigger, and says what would let it wait', async () => {
+  const ctx = await setupTest();
+
+  const narrowed = await ctx.act('chores.create', {
+    brief: 'File it.',
+    when: { on: 'letters.arrived', match: {} },
+    actions: ['chores.create'],
+  });
+
+  expect(narrowed).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['when', 'on'],
+        message:
+          "No trigger is open to this run, because its kind of thread may wait for none, or its narrowing or the thread that started it leaves none. The capabilities table must let the run's kind wait for a trigger, the run must start without narrowing that trigger away, and the thread that started the run must be allowed it too.",
+      },
+    ],
+  });
+});
+
 test('it holds a wait to the run of the thread that sets it, and names only what that run may wait for', async () => {
   const ctx = await setupTest();
 
@@ -570,6 +598,44 @@ test('it holds a wait to the run of the thread that sets it, and names only what
       },
     ],
   });
+});
+
+test('#readTriggers lists what a narrowed run may wait for, and leaves out the rest of its kind', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openNarrowed('chores/desk', ['chores.create', 'letters.arrived']);
+
+  const listed = await ctx.readTriggers('chores/desk');
+
+  expect(listed).toStrictEqual([
+    {
+      on: 'letters.arrived',
+      description: 'A letter arrives.',
+      match: {
+        type: 'object',
+        properties: {
+          sender: { type: 'string', description: 'Who it is from. Leave it out for anyone.' },
+        },
+      },
+    },
+  ]);
+});
+
+test('#readTriggers shows a match that no JSON Schema can show as any value', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openNarrowed('chores/pond', ['pond.frogs']);
+
+  const listed = await ctx.readTriggers('chores/pond');
+
+  expect(listed).toStrictEqual([{ on: 'pond.frogs', description: 'Frogs come.', match: {} }]);
+});
+
+test('#readTriggers lists nothing for a thread that nixie does not know', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.readTriggers('chores/nowhere');
+
+  expect(listed).toStrictEqual([]);
 });
 
 test('it stops hearing a trigger once the table takes its row away, between the set and the firing', async () => {

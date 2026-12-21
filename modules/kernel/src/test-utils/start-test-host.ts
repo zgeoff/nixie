@@ -34,6 +34,7 @@ import type {
   ReadTx,
   Scope,
   Service,
+  TableFacts,
   WriteTx,
 } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
@@ -55,6 +56,10 @@ export interface TestHostOptions<
 
   // The services the plan turns on; none by default.
   readonly services?: Services;
+
+  // The capabilities table; by default one that fits the features and services exactly, on each
+  // restart too.
+  readonly capabilities?: TableFacts;
   readonly policy?: Policy;
 
   // How long each result is kept; until a forget by default.
@@ -205,7 +210,7 @@ async function startOnStore<
   const plan: HostPlan<Features, Services> = {
     features: options.features,
     ...(options.services === undefined ? {} : { services: options.services }),
-    capabilities: buildTestCapabilities(options.features, options.services),
+    capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),

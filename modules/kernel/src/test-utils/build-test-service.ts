@@ -21,6 +21,7 @@ export interface TestServiceSpec<Key extends string, Owner extends Feature> {
   readonly access?: ServiceAccess;
   readonly check?: Service['check'];
   readonly checkInput?: Service['checkInput'];
+  readonly listRowNames?: Service['listRowNames'];
 
   // What the service does as it starts; nothing by default.
   readonly start?: (uses: readonly InstalledUse[], context: ServiceContext) => RunningService;
@@ -59,6 +60,7 @@ export function buildTestService<const Key extends string, Owner extends Feature
       ...(spec.access === undefined ? {} : { access: spec.access }),
       ...(spec.check === undefined ? {} : { check: spec.check }),
       ...(spec.checkInput === undefined ? {} : { checkInput: spec.checkInput }),
+      ...(spec.listRowNames === undefined ? {} : { listRowNames: spec.listRowNames }),
       start: spec.start ?? (() => ({})),
     },
     buildUse: <S extends Scope>(runsOn?: ServiceUse<string, S>) =>

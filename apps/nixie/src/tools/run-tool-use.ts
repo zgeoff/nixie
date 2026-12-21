@@ -1,8 +1,9 @@
 import type { GateDecision, ToolOutcome, ToolUse } from '@heynixie/agent';
-import type { ActionResult, UntypedCapability } from '@heynixie/kernel';
+import type { ActionResult, Listing, UntypedCapability } from '@heynixie/kernel';
 import { resolveToolOutcome } from './resolve-tool-outcome.ts';
+import { fillTriggerFields } from './schema/fill-trigger-fields.ts';
 import { resolveToolInput } from './translate/resolve-tool-input.ts';
-import type { ToolSurfaceOptions } from './types.ts';
+import type { ToolSurfaceOptions, TriggerListing } from './types.ts';
 
 // Runs one tool use through the thread's capability: the instruction gate first, then the model's
 // short IDs and times to exact values, the action, and back to short IDs and times in the zone.
@@ -11,9 +12,9 @@ export async function runToolUse(
   capability: UntypedCapability,
   use: ToolUse,
 ): Promise<ToolOutcome> {
-  const listing = capability.list().find((candidate) => candidate.toolName === use.name);
+  const found = capability.list().find((candidate) => candidate.toolName === use.name);
 
-  if (listing === undefined) {
+  if (found === undefined) {
     return {
       kind: 'invalid',
       text: `You have no tool named ${use.name}.`,
@@ -22,6 +23,8 @@ export async function runToolUse(
       isPrivate: false,
     };
   }
+
+  const listing = fillListing(found, options.triggers?.(use.threadID) ?? []);
 
   const decision: GateDecision =
     options.gate === null
@@ -64,4 +67,15 @@ export async function runToolUse(
     threadID: use.threadID,
     sentInput: use.input,
   });
+}
+
+// The listing with each trigger field filled with what the thread may wait for now, so a time or an
+// ID inside a match is translated both ways as any other is.
+function fillListing(listing: Listing, triggers: readonly TriggerListing[]): Listing {
+  return {
+    ...listing,
+    input: fillTriggerFields(listing.input, triggers),
+    output: fillTriggerFields(listing.output, triggers),
+    refusal: listing.refusal === null ? null : fillTriggerFields(listing.refusal, triggers),
+  };
 }

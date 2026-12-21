@@ -50,6 +50,8 @@ const OFFERS = {
   },
 } as const;
 
+export type LettersOffers = typeof OFFERS;
+
 // A source like mail: it polls, keeps each letter, and fires as it keeps it, in one commit with the
 // place it read up to.
 export function buildLetters(options: LettersOptions) {
