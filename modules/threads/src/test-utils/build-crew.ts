@@ -25,7 +25,7 @@ export interface CrewScope extends Scope {
 export type Crew = ReturnType<typeof buildCrew>;
 
 // What the outside agent said back.
-export const crewSaid = threads.messages.type({
+const crewSaid = threads.messages.type({
   value: z.object({ words: z.string(), isOver: z.boolean() }),
 });
 

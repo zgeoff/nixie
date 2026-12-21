@@ -27,7 +27,7 @@ export interface RunningStep {
   readonly over: AbortController;
 }
 
-export type MakeCapability = (
+type MakeCapability = (
   reach: readonly string[],
   cause: readonly SubjectRef[],
   onlyUses: readonly UseLimit[],

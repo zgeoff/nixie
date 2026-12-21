@@ -6,7 +6,7 @@ import { lateResult, text, unanswered } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
 import type { Message, Step } from '../types.ts';
 
-export interface DeskCall {
+interface DeskCall {
   readonly id: string;
   readonly operation: string;
   readonly input: unknown;
@@ -20,7 +20,7 @@ export interface DeskAnswer {
 // The scripted model: gets the transcript so far, and answers with words and calls.
 export type DeskModel = (transcript: readonly string[], signal: AbortSignal) => Promise<DeskAnswer>;
 
-export interface DeskTurnEnd {
+interface DeskTurnEnd {
   readonly threadID: string;
   readonly text: string;
 }
@@ -78,7 +78,7 @@ export const note = threads.messages.type({
 });
 
 // A note only the user sees, such as a file the assistant sent them.
-export const shown = threads.messages.type({
+const shown = threads.messages.type({
   value: z.object({ words: z.string() }),
   isForUser: true,
 });
