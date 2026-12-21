@@ -15,10 +15,9 @@ names `you`, and the model each one whose row names `conversation` or `tasks`, a
 A capability is an actor's handle on a set of operations, which the distribution makes and narrows.
 A port is a function that a feature or the core tier declares and something else implements: another
 feature, such as the receiver that reminders deliver to, or an adapter, such as a sandbox. The
-policy rules on each call, and the standard distribution builds it from the user's rules.
-
-Find the folders, tags and boundary checks in [the code layout](code-layout.md), and how events,
-projections and erasure work in [the event log](event-log.md).
+policy rules on each call, and the standard distribution builds it from the user's rules. Find the
+folders, tags and boundary checks in [the code layout](code-layout.md), and how events, projections
+and erasure work in [the event log](event-log.md).
 
 ## Layers
 
@@ -36,11 +35,10 @@ A package depends only on the layers its tag allows, as [the code layout](code-l
 
 The kernel holds mechanism and never a consent choice, so a cautious default, such as when to ask
 the user, goes in the distribution's configuration and never in the kernel or a feature. Read
-[0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason.
-
-The standard distribution's starter rules let reads and undoable changes inside nixie run, allow
-tasks, skills and the notebook by name, and ask before any other action, because no rule allows it.
-So declare `impact` truthfully, and the ask follows from it.
+[0062](../decisions/0062-the-kernel-holds-mechanism.md) for the reason. The standard distribution's
+starter rules let reads and undoable changes inside nixie run, allow tasks, skills and the notebook
+by name, and ask before any other action, because no rule allows it. So declare `impact` truthfully,
+and the ask follows from it.
 
 ## Operations
 
@@ -74,10 +72,9 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   on. A forget of the subject also erases the results drawn from it.
 - Expect a forget to leave in place a result drawn only from the feature's own tables.
 - Expect a forget to cut off an action still running when the forget commits. When the action's
-  cause holds a subject the forget erased, the kernel aborts the prepare's signal once. When the
-  action read such a subject, the kernel keeps no result at commit. Either way the action ends
-  failed, the cause records no stop, and its next action runs. A forget never cuts off the action
-  whose apply runs it.
+  cause holds an erased subject, the kernel aborts the prepare's signal once. When the action read
+  one, the kernel keeps no result at commit. Either way the action ends failed, the cause records no
+  stop, and its next action runs. A forget never cuts off the action whose apply runs it.
 - Test whether a call can go ahead in the operation's one `check`, which reads the input and the
   store before the rules: return `invalid(field, message)`, or a refusal, which asks nobody.
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
@@ -99,10 +96,9 @@ Start refuses a host whose features break a naming rule, and says which:
   or `qst`, which the kernel holds. Its short IDs read like `drk_3k9a`.
 
 A tool name starts with a letter and holds lowercase letters, digits and underscores, at most 64
-long. The kernel refuses a capability that reaches two operations with the same tool name.
-
-Name each table `<feature>_*`, and add migrations only at the end of the feature's list, because the
-store records a checksum of each one and refuses an edited migration.
+long. The kernel refuses a capability that reaches two operations with the same tool name. Name each
+table `<feature>_*`, and add migrations only at the end of the feature's list, because the store
+records a checksum of each one and refuses an edited migration.
 
 ## A feature from start to end
 
@@ -217,8 +213,7 @@ To install the feature:
    gets the tool with `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a
    message, and check that the scripted model's first request lists the tool.
 
-The feature writes no tool. From `water.log` the distribution makes a tool named `water_log`, with
-the operation's description word for word and a `glasses` field that reads "How many glasses."
+The feature writes no tool, because the distribution makes `water_log` from `water.log`.
 
 ## Wiring between features
 
