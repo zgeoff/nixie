@@ -11,6 +11,7 @@ import type { PageRequest } from '../decisions/build-activity-page.ts';
 import { collectActionText } from '../decisions/collect-action-text.ts';
 import { hasEveryWord } from '../decisions/has-every-word.ts';
 import { parseQueryWords } from '../decisions/parse-query-words.ts';
+import { parseSummary } from '../decisions/parse-summary.ts';
 import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
 
 export interface ActivityRead {
@@ -355,14 +356,6 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
         : parseSettledSources(parts.settled.get(row.settled_event_id)),
     sends: sends.map((send) => ({ sendID: toTagged<SendID>(send.send_id), state: send.state })),
   };
-}
-
-const SUMMARY_FIELD = z.object({ label: z.string(), value: z.string() });
-const SUMMARY = z.object({ sentence: z.string(), fields: z.array(SUMMARY_FIELD) });
-
-// A summary kept from this reader, erased by a forget, or damaged reads as none.
-function parseSummary(read: PayloadRead | undefined): ActionRecordFacts['summary'] {
-  return read?.kind === 'present' ? (SUMMARY.safeParse(read.payload).data ?? null) : null;
 }
 
 const CREDIT = z.object({

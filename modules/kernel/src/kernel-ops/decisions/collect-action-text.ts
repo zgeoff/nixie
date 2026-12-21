@@ -1,10 +1,10 @@
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { isPrivateResult } from './is-private-result.ts';
+import { parseSummary } from './parse-summary.ts';
 
 export interface ActionTextFacts {
   // The settled payload, or null when the log no longer holds the result.
@@ -26,17 +26,14 @@ export function collectActionText(facts: ActionTextFacts): string[] {
   return [...collectSummaryText(facts), ...collectResultText(facts)];
 }
 
-const SUMMARY_FIELD = z.object({ label: z.string(), value: z.string() });
-const SUMMARY = z.object({ sentence: z.string(), fields: z.array(SUMMARY_FIELD) });
-
 function collectSummaryText(facts: ActionTextFacts): string[] {
-  if (facts.described?.kind !== 'present' || (facts.isSummaryPrivate && !facts.isAsker)) {
+  if (facts.isSummaryPrivate && !facts.isAsker) {
     return [];
   }
 
-  const summary = SUMMARY.safeParse(facts.described.payload).data;
+  const summary = parseSummary(facts.described);
 
-  return summary === undefined
+  return summary === null
     ? []
     : [summary.sentence, ...summary.fields.map((summaryField) => summaryField.value)];
 }
