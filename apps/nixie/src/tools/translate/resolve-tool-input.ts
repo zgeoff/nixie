@@ -28,7 +28,7 @@ export async function resolveToolInput(
     }
   }
 
-  for (const slot of collectFieldSlots(schema, input, 'file')) {
+  for (const slot of collectFieldSlots(schema, input, 'file', 'first-branch')) {
     const subject = typeof slot.value === 'string' ? await shortIDs.resolve(slot.value) : null;
 
     if (subject === null) {

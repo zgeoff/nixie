@@ -28,7 +28,7 @@ export async function resolveShownFiles(
   const replacements: Replacement[] = [];
   const nameSlots: FieldSlot[] = [];
 
-  for (const slot of collectFieldSlots(schema, value, 'file')) {
+  for (const slot of collectFieldSlots(schema, value, 'file', 'first-branch')) {
     const fileID = slot.value;
 
     if (typeof fileID !== 'string') {

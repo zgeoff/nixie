@@ -2,11 +2,11 @@ import { isRecord } from '@zgeoff/std';
 import type { SchemaNode } from '../types.ts';
 
 // true when the value could be what the schema node describes: its type, const and enum, and each
-// field it gives. A time, ID or subject field matches the text the model writes as well as the stored
-// value.
+// field and item it gives. A time, ID or subject field matches the text the model writes as well as
+// the stored value. The schema false matches nothing.
 export function isMatchingNode(node: unknown, value: unknown): boolean {
   if (!isRecord(node)) {
-    return true;
+    return node !== false;
   }
 
   if (node['field'] === 'time' || node['field'] === 'id') {
@@ -21,6 +21,7 @@ export function isMatchingNode(node: unknown, value: unknown): boolean {
     isMatchingType(node['type'], value) &&
     isMatchingConstant(node, value) &&
     isMatchingFields(node, value) &&
+    isMatchingItems(node, value) &&
     isMatchingUnion(node, value)
   );
 }
@@ -80,6 +81,26 @@ function isMatchingFields(node: SchemaNode, value: unknown): boolean {
     Object.entries(properties).every(
       ([name, field]) => !(name in value) || isMatchingNode(field, value[name]),
     )
+  );
+}
+
+function isMatchingItems(node: SchemaNode, value: unknown): boolean {
+  if (!Array.isArray(value)) {
+    return true;
+  }
+
+  const places: readonly unknown[] = Array.isArray(node['prefixItems']) ? node['prefixItems'] : [];
+  const minItems = node['minItems'];
+  const maxItems = node['maxItems'];
+
+  return (
+    (typeof minItems !== 'number' || value.length >= minItems) &&
+    (typeof maxItems !== 'number' || value.length <= maxItems) &&
+    value.every((item: unknown, index) => {
+      const place = index < places.length ? places[index] : node['items'];
+
+      return isMatchingNode(place, item);
+    })
   );
 }
 

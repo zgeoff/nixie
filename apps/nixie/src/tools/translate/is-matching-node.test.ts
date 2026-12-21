@@ -58,6 +58,33 @@ test.each([
     false,
   ],
   ['a schema of true', true, 'anything', true],
+  ['a schema of false', false, 'anything', false],
+  [
+    'a pair whose items match',
+    { type: 'array', prefixItems: [{ const: 'words' }, { type: 'string' }], items: false },
+    ['words', 'plain text'],
+    true,
+  ],
+  [
+    'a pair whose first item does not match',
+    { type: 'array', prefixItems: [{ const: 'photo' }, { type: 'string' }], items: false },
+    ['words', 'plain text'],
+    false,
+  ],
+  [
+    'a pair with an item past its end',
+    { type: 'array', prefixItems: [{ const: 'photo' }, { type: 'string' }], items: false },
+    ['photo', 'a', 'b'],
+    false,
+  ],
+  [
+    'a list with an item of another type',
+    { type: 'array', items: { type: 'number' } },
+    [1, 'a'],
+    false,
+  ],
+  ['a list shorter than its least', { type: 'array', minItems: 2 }, [1], false],
+  ['a list longer than its most', { type: 'array', maxItems: 1 }, [1, 2], false],
 ])('it answers %s', (_, node, value, isMatching) => {
   expect(isMatchingNode(node, value)).toBe(isMatching);
 });
