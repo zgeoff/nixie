@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { FILES_PATH, answerFile } from '../transport/files/answer-file.ts';
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -58,7 +59,17 @@ async function setupTest() {
   const writeRecording = (name: string) =>
     writeUpload(name, 'audio/mpeg', Uint8Array.from([0xff, 0xfb, 1, 2]));
 
+  // The web route, for a signed-in phone.
+  const answerWeb = (path: string, init: RequestInit = {}) =>
+    answerFile(
+      nixie.files,
+      nixie.you,
+      { kind: 'signed-in', caller: { sessionID: 'phone', tokenSource: 'bearer', token: 'tkn' } },
+      new Request(`http://nixie.test${FILES_PATH}${path}`, init),
+    );
+
   return {
+    answerWeb,
     writeRecording,
 
     // Uploads the pictures, then the recordings, one at a time.
@@ -125,4 +136,65 @@ test.each([
     },
     read: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
   });
+});
+
+test('it serves a picture uploaded on the web as an attachment, once a message names it', async () => {
+  const ctx = await setupTest();
+
+  const uploaded = await ctx.answerWeb('?name=bean.png', {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'content-length': String(PNG.length) },
+    body: PNG,
+  });
+
+  const body: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(body).file;
+
+  const before = await ctx.answerWeb(file);
+
+  await ctx.post([file]);
+
+  const opened = await ctx.answerWeb(file);
+  const bytes = await opened.bytes();
+
+  expect({
+    before: before.status,
+    status: opened.status,
+    bytes,
+    type: opened.headers.get('content-type'),
+    name: opened.headers.get('content-disposition'),
+  }).toStrictEqual({
+    before: 403,
+    status: 200,
+    bytes: PNG,
+    type: 'image/png',
+    name: "attachment; filename*=UTF-8''bean.png",
+  });
+});
+
+test.each([
+  { title: 'a type nixie takes no files of', type: 'text/html', body: PNG, status: 403 },
+  {
+    title: 'a page that says it is a picture',
+    type: 'image/png',
+    body: new TextEncoder().encode('<script>'),
+    status: 422,
+  },
+  {
+    title: 'a picture that is too big',
+    type: 'image/png',
+    body: new Uint8Array(5 * 1024 * 1024 + 1),
+    status: 403,
+  },
+])('it refuses an upload of $title', async (row) => {
+  const ctx = await setupTest();
+
+  const response = await ctx.answerWeb('?name=bean', {
+    method: 'POST',
+    headers: { 'content-type': row.type, 'content-length': String(row.body.length) },
+    body: row.body,
+  });
+
+  expect(response.status).toBe(row.status);
 });

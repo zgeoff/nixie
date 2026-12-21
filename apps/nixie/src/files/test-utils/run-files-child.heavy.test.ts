@@ -2,6 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
 
 function setupTest(storage: string) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
@@ -35,6 +43,40 @@ function setupTest(storage: string) {
       await child.exited;
 
       return read.value?.trim() ?? 'nothing';
+    },
+
+    // Takes a copy of nixie.db as the kill left it, and restores the copy in its place.
+    restoreCopy: async () => {
+      const opened = await openSqliteStore(join(folder, 'nixie.db'), {
+        onCommitHookError: (error) => {
+          throw error;
+        },
+      });
+
+      invariant(opened.kind === 'opened', `the killed store did not open: ${opened.kind}`);
+
+      await writeStoreCopy(opened.store, {
+        folder: join(folder, 'copy'),
+        copyID: 'copy',
+        takenAtMs: 1000,
+        apart: KEY_TABLES,
+        seqFrom: LOG_SEQ,
+        lineID: crypto.randomUUID(),
+      });
+
+      await opened.store.close();
+
+      for (const name of ['nixie.db', 'nixie.db-wal', 'nixie.db-shm']) {
+        rmSync(join(folder, name), { force: true });
+      }
+
+      return restoreStoreCopy({
+        dataPath: join(folder, 'copy', COPY_FILES.data),
+        apartPath: join(folder, 'copy', COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath: join(folder, 'nixie.db'),
+        lineID: crypto.randomUUID(),
+      });
     },
     runToEnd: async () => {
       const printed = await new Response(spawn('end', '').stdout).text();
@@ -88,3 +130,17 @@ test.each([
     });
   },
 );
+
+test('it leaves the bytes of a file staged in a restored copy to the nixie it was copied from', async () => {
+  const ctx = setupTest('folder');
+
+  await ctx.killAt('paint', 'staged');
+
+  const restored = await ctx.restoreCopy();
+  const left = await ctx.runToEnd();
+
+  expect({ restored: restored.kind, left }).toStrictEqual({
+    restored: 'joined',
+    left: { left: 1, opened: [] },
+  });
+});
