@@ -109,7 +109,7 @@ test('it reads back the files a posted message holds', async () => {
 test.each([
   [
     'no-file',
-    'The message holds a file you can no longer open. Post it without that file, or ask for the file to be uploaded again.',
+    'The message holds a file you can no longer open. Post it without that file, or upload the file again.',
   ],
   ['too-many-files', 'The message holds more files of one kind than a message takes.'],
 ] as const)(
