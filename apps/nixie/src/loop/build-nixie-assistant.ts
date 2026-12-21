@@ -1,7 +1,7 @@
 import { formatClockText, pollingLoop, toThreadRef } from '@heynixie/agent';
 import type { Thread } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE } from '@heynixie/conversation';
-import type { conversation } from '@heynixie/conversation';
+import type { ThreadOptions, conversation } from '@heynixie/conversation';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import type { UntypedCapability } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
@@ -91,8 +91,11 @@ export function buildNixieAssistant(
     ...(options.readCarriedJob === undefined ? {} : { readCarriedJob: options.readCarriedJob }),
   });
 
-  const thread = buildAssistantThread(inbox, capability, options, () =>
-    built.instructing.renderSession({ owner: { name: ownerName }, places }),
+  const thread = buildAssistantThread(
+    inbox,
+    capability,
+    { ...options, readFile: built.readMessageFile },
+    () => built.instructing.renderSession({ owner: { name: ownerName }, places }),
   );
 
   const source = options.model;
@@ -188,13 +191,14 @@ const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else h
 function buildAssistantThread(
   inbox: ReturnType<typeof conversation>,
   capability: UntypedCapability,
-  options: NixieAssistantOptions,
+  options: NixieAssistantOptions & Required<Pick<ThreadOptions, 'readFile'>>,
   renderSystem: () => string,
 ): Thread {
   const wakeAfterMs = options.wakeAfterMs;
 
   const built = buildNixieConversation(inbox, capability, {
     canEndSilently: wakeAfterMs !== null,
+    readFile: options.readFile,
     ...(wakeAfterMs === null
       ? {}
       : {

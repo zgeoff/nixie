@@ -1,4 +1,5 @@
 import { renameSync } from 'node:fs';
+import { createFolderStorage } from '@heynixie/files';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -13,8 +14,10 @@ import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
+import { writeMissingFiles } from './backup/write-missing-files.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
+import { openNodeFolder } from './files/open-node-folder.ts';
 import { HOST_BACKUP_TIMEOUT_MS } from './host/constants.ts';
 import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
@@ -82,7 +85,11 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       return 2;
     }
 
-    return runCopyCommand(io, parsed, dataPath);
+    return runCopyCommand(io, parsed, {
+      dataPath,
+      filesDir: settings.NIXIE_FILES_DIR ?? null,
+      rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
+    });
   }
 
   if (command === 'check-encoder') {
@@ -148,20 +155,30 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   return exitCode;
 }
 
+interface CopyPaths {
+  readonly dataPath: string;
+
+  // Each null when its setting is unset.
+  readonly filesDir: string | null;
+  readonly rootKeyPath: string | null;
+}
+
 // Chooses the store's adapter, the clock and the ID source for a backup or a restore, which hold
 // no host of their own.
 function runCopyCommand(
   io: CommandIO,
   parsed: Exclude<CopyArgs, { kind: 'usage' }>,
-  dataPath: string,
+  paths: CopyPaths,
 ): Promise<number> {
   const clock = io.clock ?? systemClock;
 
   if (parsed.kind === 'backup') {
     return runBackup({
       to: parsed.to,
-      dataPath,
-      socketPath: readSocketPath(dataPath),
+      dataPath: paths.dataPath,
+      filesDir: paths.filesDir,
+      rootKeyPath: paths.rootKeyPath,
+      socketPath: readSocketPath(paths.dataPath),
       send: io.fetch,
       print: io.print,
       hostDeadlineMs: HOST_BACKUP_TIMEOUT_MS,
@@ -179,7 +196,8 @@ function runCopyCommand(
 
   return runRestore({
     from: parsed.from,
-    dataPath,
+    dataPath: paths.dataPath,
+    filesDir: paths.filesDir,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
     clock,
@@ -189,6 +207,7 @@ function runCopyCommand(
     writeCopy: writeStoreCopy,
     restoreCopy: restoreStoreCopy,
     copyFiles: COPY_FILES,
+    writeMissingFiles,
     moveStore: renameSync,
   });
 }
@@ -297,6 +316,9 @@ async function runStart(
     },
     ...pickModelHostDeps(model),
     ...(encoder === null ? {} : { encoder }),
+    ...(settings.filesDir === null
+      ? {}
+      : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
   }).catch(async (error: unknown) => {
     await served?.server.stop();
     await model?.stop();
@@ -334,6 +356,8 @@ async function runStart(
     const written = await writeBackup(opened.store, {
       folder,
       dataPath: settings.dataPath,
+      filesDir: settings.filesDir,
+      rootKeyPath: settings.rootKeyPath,
       clock: deps.clock,
       ids: deps.ids,
       writeCopy: writeStoreCopy,

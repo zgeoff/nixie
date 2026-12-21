@@ -27,6 +27,7 @@ export function collectMessages(
       state: 'present' as const,
       text: opened.text,
       ...(opened.file === undefined ? {} : { file: opened.file }),
+      ...(opened.files === undefined ? {} : { files: [...opened.files] }),
     };
 
     return author.kind === 'actor' ? { ...body, author } : { ...body, author };

@@ -117,6 +117,7 @@
         "@heynixie/devices": "workspace:*",
         "@heynixie/encoder-onnx": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/memory": "workspace:*",
@@ -453,6 +454,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "kysely": "catalog:",
         "zod": "catalog:",
@@ -484,6 +486,22 @@
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+      },
+    },
+    "modules/files": {
+      "name": "@heynixie/files",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/instructions": {
@@ -941,6 +959,8 @@
     "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:adapters/encoder-onnx"],
 
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
+
+    "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
 
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 

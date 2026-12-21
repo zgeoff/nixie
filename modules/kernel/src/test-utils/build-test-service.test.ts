@@ -359,6 +359,26 @@ test('it asks each service about an input before the operation checks it', async
   });
 });
 
+test('it asks each service about the input of an operation that has no check of its own', async () => {
+  const ctx = setupTest();
+
+  const notes = buildTestService({
+    key: 'notes',
+    checkInput: () =>
+      Promise.resolve([{ kind: 'invalid', path: [], message: 'the gate is shut' } as const]),
+  });
+
+  const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
+
+  const testHost = await startTestHost({ features: [garden], services: [notes.service] });
+  const result = await testHost.capability().actUnchecked('garden.reach', {});
+
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: [], message: 'the gate is shut' }],
+  });
+});
+
 test("it names the service whose input check throws in the action's failure", async () => {
   const ctx = setupTest();
 

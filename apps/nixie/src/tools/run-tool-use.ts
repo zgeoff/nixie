@@ -60,5 +60,8 @@ export async function runToolUse(
       ? translated
       : await capability.actUnchecked(listing.operation, translated.value, { signal: use.signal });
 
-  return resolveToolOutcome(listing, result, options, use.input);
+  return resolveToolOutcome(listing, result, options, {
+    threadID: use.threadID,
+    sentInput: use.input,
+  });
 }

@@ -1,10 +1,12 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -13,6 +15,8 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
+import { createFolderStorage } from '@heynixie/files';
+import { PNG } from '@heynixie/files/test-utils';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
@@ -20,6 +24,8 @@ import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { openNodeFolder } from './files/open-node-folder.ts';
 import { requestHostBackup } from './host/request-host-backup.ts';
 import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
@@ -101,8 +107,8 @@ function setupTest() {
     writeInstalledStore: () => writeInstalledStore(folder),
 
     // starts nixie with its host socket alone, and waits until it runs
-    startRunning: async () => {
-      const started = startUntilStopped({});
+    startRunning: async (extraEnv: Readonly<Record<string, string>> = {}) => {
+      const started = startUntilStopped(extraEnv);
 
       await waitFor(() => {
         invariant(
@@ -141,6 +147,25 @@ function setupTest() {
       ),
     readBackupRecord: (): unknown => JSON.parse(readFileSync(`${dataPath}.last-backup`, 'utf8')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
+
+    // each file in a folder of the test's folder, with its text
+    readTexts: (name: string) =>
+      Object.fromEntries(
+        readdirSync(join(folder, name))
+          .toSorted()
+          .map((file) => [file, readFileSync(join(folder, name, file), 'utf8')]),
+      ),
+
+    // a folder of the test's folder holding these files, as the folder storage keeps files
+    writeFilesFolder: (name: string, files: Readonly<Record<string, string>>) => {
+      mkdirSync(join(folder, name), { recursive: true });
+
+      for (const [file, text] of Object.entries(files)) {
+        writeFileSync(join(folder, name, file), text);
+      }
+
+      return join(folder, name);
+    },
 
     // serves the API on a free port until the test stops it or ends
     startServed: async () => {
@@ -214,6 +239,27 @@ function setupTest() {
             toolRoute: false,
           }),
       };
+    },
+
+    // starts the host in this process with its files in a folder, as nixie start does with
+    // NIXIE_FILES_DIR set
+    startFilesHost: async (filesDir: string) => {
+      const started = await startNixieHost(
+        { dataPath, rootKeyPath, zone: 'UTC' },
+        {
+          clock: systemClock,
+          ids: systemIDs,
+          onCommitHookError: (error) => {
+            throw error;
+          },
+          fileStorage: createFolderStorage(openNodeFolder(filesDir)),
+        },
+      );
+
+      invariant(started.kind === 'started', 'the host did not start');
+      onTestFinished(() => started.nixie.stop());
+
+      return started.nixie;
     },
 
     // the installation's own ID, read by a host that then stops
@@ -550,6 +596,249 @@ test('it backs up a stopped nixie by opening the store, and records the backup b
   });
 });
 
+test("it copies a stopped nixie's files folder into the backup beside the store, and skips each .partial file", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'c4d2f9e1-file': 'a recording of rain',
+    'd5a8b6c3-file.partial': 'half a picture',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({
+    code,
+    files: ctx.readFiles('saved'),
+    copied: ctx.readTexts(join('saved', 'files')),
+  }).toStrictEqual({
+    code: 0,
+    files: ['files', 'keys.db', 'nixie.db'],
+    copied: { 'b7e3c1a0-file': 'a picture of the beans', 'c4d2f9e1-file': 'a recording of rain' },
+  });
+});
+
+test("it copies a running nixie's files folder into the backup its host writes, and skips each .partial file", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'd5a8b6c3-file.partial': 'half a picture',
+  });
+
+  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({
+    code,
+    line: ctx.lines.at(1),
+    copied: ctx.readTexts(join('saved', 'files')),
+  }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(/^backed up into .*saved, holding writes for \d+ ms$/u),
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it leaves the root key out of the backup a running nixie writes when the root key file sits in the files folder', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  renameSync(ctx.rootKeyPath, join(filesDir, 'root.key'));
+
+  await ctx.startRunning({
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: join(filesDir, 'root.key'),
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+    code: 0,
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it leaves a hard link to the root key out of the backup of a stopped nixie', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  linkSync(ctx.rootKeyPath, join(filesDir, 'spare.key'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+    code: 0,
+    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+  });
+});
+
+test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROOT_KEY_PATH is unset, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: '',
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-root-key-path: NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in .*kept-files; set it to the root key file nixie start reads, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
+test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names no file, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: join(ctx.folder, 'moved.key'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-root-key: NIXIE_ROOT_KEY_PATH names .*moved\.key, where no file is, so the backup can't tell the root key from the files in .*kept-files; set it to the root key file nixie start reads, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
+test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names a folder, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: filesDir,
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-root-key: NIXIE_ROOT_KEY_PATH names .*kept-files, where no file is, so the backup can't tell the root key from the files in .*kept-files; set it to the root key file nixie start reads, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
+test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exist, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
+      (name) => existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-files-folder: NIXIE_FILES_DIR names .*kept-files, which does not exist; /u,
+      ),
+    ],
+    made: [],
+  });
+});
+
+test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(join(ctx.folder, 'kept-files'), 'a note where the folder should be');
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
+      (name) => existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-files-folder: NIXIE_FILES_DIR names .*kept-files, which is not a folder; point NIXIE_FILES_DIR at the folder nixie start keeps its files in, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
 test('it refuses a backup into a folder that exists, and leaves the folder as it was', async () => {
   const ctx = setupTest();
 
@@ -565,6 +854,49 @@ test('it refuses a backup into a folder that exists, and leaves the folder as it
       expect.stringMatching(/^refused folder-exists: .*saved or its \.partial folder exists/u),
     ],
     files: [],
+  });
+});
+
+test('it backs up past a stray saved.partial.partial folder when the files live in the store', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  mkdirSync(join(ctx.folder, 'saved.partial.partial'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, files: ctx.readFiles('saved') }).toStrictEqual({
+    code: 0,
+    files: ['keys.db', 'nixie.db'],
+  });
+});
+
+test('it refuses a backup with a files folder when saved.partial.partial exists, and leaves it as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  mkdirSync(join(ctx.folder, 'saved.partial.partial'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    files: ctx.readFiles('saved.partial.partial'),
+    isMade: existsSync(join(ctx.folder, 'saved')),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(/^refused folder-exists: .*saved or its \.partial folder exists/u),
+    ],
+    files: [],
+    isMade: false,
   });
 });
 
@@ -689,6 +1021,144 @@ test('it warns that a restore with no store brings back what you forgot, before 
     lines: [
       `warning: there is no store at ${ctx.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`,
       expect.stringMatching(/^refused unconfirmed: /u),
+    ],
+    folder: before,
+  });
+});
+
+test("it adds each of the backup's files that the files folder lacks, and leaves a file already there as it was", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+    'c4d2f9e1-file': 'a recording of rain',
+  });
+
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  rmSync(join(filesDir, 'c4d2f9e1-file'));
+  writeFileSync(join(filesDir, 'b7e3c1a0-file'), 'the live picture of the beans');
+  writeFileSync(join(filesDir, 'e9f0a2b4-file'), 'a picture taken since');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, files: ctx.readTexts('kept-files') }).toStrictEqual({
+    code: 0,
+    files: {
+      'b7e3c1a0-file': 'the live picture of the beans',
+      'c4d2f9e1-file': 'a recording of rain',
+      'e9f0a2b4-file': 'a picture taken since',
+    },
+  });
+});
+
+test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, though its bytes come back', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
+
+  const saving = await ctx.startFilesHost(filesDir);
+
+  const made = await saving.you.actUnchecked('files.upload', {
+    name: 'beans.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const fileID = z.object({ file: z.string() }).parse(made.value).file;
+
+  await saving.files.writeUpload(fileID, PNG);
+
+  const posted = await saving.you.act('conversation.post', { text: 'the beans', files: [fileID] });
+
+  invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+
+  await saving.stop();
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  const forgetting = await ctx.startFilesHost(filesDir);
+
+  await forgetting.you.act('conversation.forget', { messageID: posted.value.messageID });
+  await forgetting.stop();
+
+  await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  const restoredBytes = ctx.readFiles('kept-files');
+
+  const restored = await ctx.startFilesHost(filesDir);
+  const opened = await restored.you.actUnchecked('files.open', { file: fileID });
+
+  expect({ restoredBytes, opened }).toStrictEqual({
+    restoredBytes: [fileID],
+    opened: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'no-file' },
+      sentence: 'The file is gone.',
+    },
+  });
+});
+
+test('it refuses a restore of a backup that holds files while NIXIE_FILES_DIR is unset, and changes nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  rmSync(filesDir, { recursive: true });
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes']);
+
+  expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-files-dir: .*saved holds files, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR /u,
+      ),
+    ],
+    folder: before,
+  });
+});
+
+test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR names a file, before its warning, and changes nothing', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+
+  rmSync(filesDir, { recursive: true });
+  writeFileSync(filesDir, 'a note where the folder was');
+
+  const before = ctx.readFolder();
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused files-dir-not-folder: NIXIE_FILES_DIR names .*kept-files, which is not a folder; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again$/u,
+      ),
     ],
     folder: before,
   });

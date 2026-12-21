@@ -1,8 +1,9 @@
-import type { Received, Thread } from '@heynixie/agent';
-import type { UntypedCapability, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type { Received, Thread, ThreadMessage } from '@heynixie/agent';
+import type { UntypedCapability, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import { ASSISTANT_SENDER, CONVERSATION_THREAD_ID, MESSAGE_SUBJECT_TYPE } from '../constants.ts';
 import type { PageEntry, PageQuery } from '../messages/read-message-page.ts';
-import type { ReceivedItem, ThreadOptions } from '../types.ts';
+import type { ReceivedItem, ThreadFile, ThreadOptions } from '../types.ts';
+import { pickFileText } from './pick-file-text.ts';
 import { toThreadMessage } from './to-thread-message.ts';
 
 interface ThreadPorts {
@@ -38,10 +39,41 @@ export function buildConversationThread(
 
       const page = await ports.readPage(wired, query, ownerOnlySenders);
 
-      return {
-        kind: 'messages',
-        messages: page.map((entry) => toThreadMessage(entry, capability.actor.id, messageTypes)),
-      };
+      const messages: ThreadMessage[] = [];
+
+      for (const entry of page) {
+        const message = toThreadMessage(entry, capability.actor.id, messageTypes);
+
+        const read = await readWithFiles(wired, entry, message, options.readFile);
+
+        messages.push(read);
+      }
+
+      return { kind: 'messages', messages };
     },
   };
+}
+
+// The model reads none of a message's files when the distribution reads no file.
+async function readWithFiles(
+  wired: WiredRead,
+  entry: PageEntry,
+  message: ThreadMessage,
+  readFile: ThreadOptions['readFile'],
+): Promise<ThreadMessage> {
+  const held = entry.message;
+
+  if (readFile === undefined || held.state !== 'present' || !('files' in held)) {
+    return message;
+  }
+
+  const files: (ThreadFile | null)[] = [];
+
+  for (const fileID of held.files ?? []) {
+    const file = await readFile(wired, fileID);
+
+    files.push(file);
+  }
+
+  return { ...message, text: pickFileText(held.text, files) };
 }

@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OpenStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
@@ -86,6 +87,26 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
 
   if (issue !== null) {
     return { kind: 'refused', ...issue };
+  }
+
+  if (command.filesDir !== null && command.rootKeyPath === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key-path',
+      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${command.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
+  }
+
+  if (
+    command.filesDir !== null &&
+    command.rootKeyPath !== null &&
+    statSync(command.rootKeyPath, { throwIfNoEntry: false })?.isFile() !== true
+  ) {
+    return {
+      kind: 'refused',
+      reason: 'no-root-key',
+      detail: `NIXIE_ROOT_KEY_PATH names ${command.rootKeyPath}, where no file is, so the backup can't tell the root key from the files in ${command.filesDir}; set it to the root key file nixie start reads, then back up again`,
+    };
   }
 
   const opened = await command.openStore(command.dataPath);

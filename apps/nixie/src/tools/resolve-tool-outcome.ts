@@ -7,31 +7,53 @@ import { buildToolSchema } from './schema/build-tool-schema.ts';
 import { collectSchemaNames } from './schema/collect-schema-names.ts';
 import { isOutsideText } from './schema/is-outside-text.ts';
 import { collectFieldSlots } from './translate/collect-field-slots.ts';
+import { resolveShownFiles } from './translate/resolve-shown-files.ts';
 import { resolveToolOutput } from './translate/resolve-tool-output.ts';
 import type { ToolSurfaceOptions } from './types.ts';
 
-// An action result as the model reads it, with short IDs and times in the zone. A late notice of
-// the same action reads the same way through this, with no input the model sent.
+// What the result is read for: the thread that reads it, which decides the files it shows, and the
+// input the model sent, which a late notice has none of.
+export interface OutcomeReader {
+  readonly threadID: string | null;
+  readonly sentInput?: unknown;
+}
+
+// An action result as the model reads it, with short IDs, times in the zone, and each file the
+// thread may open by its name, type and size. A late notice of the same action reads the same way
+// through this.
 export async function resolveToolOutcome(
   listing: Listing,
   result: ActionResult,
   options: ToolSurfaceOptions,
-  sentInput?: unknown,
+  reader: OutcomeReader,
 ): Promise<ToolOutcome> {
   const zone = options.zone();
 
-  const shown = await resolveShownResult(listing, result, options.shortIDs, zone);
+  const resolved = await resolveShownResult(listing, result, options.shortIDs, zone);
 
+  // A refusal shows no file.
+  const filesSchema = resolved.kind === 'done' ? listing.output : null;
+
+  const files = await resolveShownFiles(filesSchema, pickShownValue(resolved), {
+    threadID: reader.threadID,
+    readFile: options.readFile ?? null,
+    shortIDs: options.shortIDs,
+  });
+
+  const shown = resolved.kind === 'done' ? { ...resolved, value: files.value } : resolved;
   const shownSchema = shown.kind === 'refused' ? listing.refusal : listing.output;
   const isOutside = isOutsideText(shownSchema);
 
   const outsideSlots = isOutside
     ? []
-    : collectFieldSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MARK, 'any-branch');
+    : [
+        ...collectFieldSlots(shownSchema, pickShownValue(shown), OUTSIDE_TEXT_MARK, 'any-branch'),
+        ...files.nameSlots,
+      ];
 
   const rendered = renderToolResult(shown, {
     names: collectSchemaNames(listing.input),
-    sentInput,
+    sentInput: reader.sentInput,
     inputSchema: buildToolSchema(listing.input, zone),
     fence: crypto.randomUUID().replaceAll('-', '').slice(0, 12),
     isOutside,

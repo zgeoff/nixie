@@ -16,7 +16,7 @@ export function conversation(config: ConversationOptions = {}): Conversation {
   const kit = defineConversationKit();
 
   const receive = kit.port((tx, sender: string, item: ReceivedItem) =>
-    receiveMessage(tx, sender, item),
+    receiveMessage(tx, sender, item, config.giveFiles ?? null),
   );
 
   const readPage = kit.readPort((tx, query: PageQuery, leftOutSenders: readonly string[]) =>
@@ -25,7 +25,7 @@ export function conversation(config: ConversationOptions = {}): Conversation {
 
   const feature = kit.feature({
     operations: {
-      'conversation.post': buildPostMessage(kit),
+      'conversation.post': buildPostMessage(kit, config.giveFiles ?? null),
       'conversation.read': buildReadMessages(kit, config.threadOnlySenders ?? []),
       'conversation.forget': buildForgetMessage(kit),
     },

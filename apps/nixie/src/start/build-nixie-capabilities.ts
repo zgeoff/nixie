@@ -67,7 +67,8 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     // It shares its tool name with tasks.message, so only a task holds it.
     'tasks.send': ['tasks'],
 
-    'kernel.withdraw': ['you', ...threads],
+    // Only the asker takes a question back, and your own action never asks; you reject instead.
+    'kernel.withdraw': threads,
 
     // What nixie did and why. A result's value stays yours.
     'kernel.activity': ['you', 'conversation'],
@@ -120,6 +121,8 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     'kernel.pause': ['you'],
     'kernel.resume': ['you'],
     'kernel.status': ['you'],
+    'files.upload': ['you'],
+    'files.open': ['you'],
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],

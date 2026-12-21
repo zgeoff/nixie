@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { GiveRefusal, GiveRequest } from '@heynixie/files';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { conversation } from '../conversation.ts';
 import { buildDoorbell } from '../test-utils/build-doorbell.ts';
@@ -8,7 +9,16 @@ import { pickReceipt } from '../test-utils/pick-receipt.ts';
 import { readLogEvents } from '../test-utils/read-log-events.ts';
 
 async function setupTest() {
-  const inbox = conversation();
+  const gives: GiveRequest[] = [];
+  const giving: { refusal: GiveRefusal | null } = { refusal: null };
+
+  const inbox = conversation({
+    giveFiles: (_wired, request) => {
+      gives.push(request);
+
+      return Promise.resolve(giving.refusal);
+    },
+  });
 
   const testHost = await startTestHost({
     features: [
@@ -20,8 +30,16 @@ async function setupTest() {
   });
 
   return {
+    gives,
+    giving,
     store: testHost.store,
     owner: testHost.capability(),
+
+    // As a feature that saved the files would deliver them.
+    deliverFiles: (key: string, text: string, files: readonly string[]) =>
+      testHost.host.writePorts((wired) =>
+        inbox.deliverFrom('garden-bot')(wired, { key, text, files }),
+      ),
     readEvents: () => readLogEvents(testHost.store),
     restart: async (projectionVersion: string | null) => {
       const next = conversation();
@@ -173,6 +191,57 @@ test.each([
     sent: { kind: 'failed', actionID: expect.any(String), reason: expect.any(String) },
     read: { kind: 'done', actionID: expect.any(String), sources: [], value: [] },
   });
+});
+
+test("it gives a delivered message's files to the conversation's thread from the sending feature, and reads them back", async () => {
+  const ctx = await setupTest();
+  const received = await ctx.deliverFiles('plot/2', '', ['file-1', 'file-2']);
+  const read = await ctx.owner.act('conversation.read', {});
+
+  expect({ gives: ctx.gives, read: pickDoneValue(read) }).toStrictEqual({
+    gives: [
+      {
+        fileIDs: ['file-1', 'file-2'],
+        threadID: 'conversation',
+        message: { type: 'conversation.message', id: pickReceipt(received) },
+        from: { kind: 'feature', name: 'garden-bot' },
+      },
+    ],
+    read: [
+      {
+        messageID: pickReceipt(received),
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'garden-bot' },
+        state: 'present',
+        text: '',
+        files: ['file-1', 'file-2'],
+      },
+    ],
+  });
+});
+
+test('it delivers nothing of a message whose files the sending feature may not hand on', async () => {
+  const ctx = await setupTest();
+
+  ctx.giving.refusal = { kind: 'no-file', fileID: 'file-2' };
+
+  const delivering = ctx.deliverFiles('plot/3', 'Two beds', ['file-1', 'file-2']);
+
+  await expect(delivering).toReject();
+
+  const read = await ctx.owner.act('conversation.read', {});
+
+  expect(pickDoneValue(read)).toStrictEqual([]);
+});
+
+test('it delivers nothing of a message that names one file twice', async () => {
+  const ctx = await setupTest();
+
+  const delivering = ctx.deliverFiles('plot/4', 'Beds', ['file-1', 'file-1']);
+
+  await expect(delivering).toReject();
+
+  expect(ctx.gives).toStrictEqual([]);
 });
 
 test('it posts both items when one sender uses two keys that differ only in a lone surrogate', async () => {

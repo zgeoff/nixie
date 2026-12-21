@@ -59,7 +59,7 @@ export function makeNoticeOutbox(options: NoticeOutboxOptions): Outbox {
     }
 
     const text =
-      picked.kind === 'text' ? picked.text : await resolveLateResult(options, tx, notice);
+      picked.kind === 'text' ? picked.text : await resolveLateResult(options, tx, notice, threadID);
 
     // Put off, back again and put off once more are each news of the same question.
     const later = notice.later;
@@ -100,20 +100,30 @@ async function resolveLateResult(
   options: NoticeOutboxOptions,
   tx: WiredTx,
   notice: LateNotice,
+  threadID: string,
 ): Promise<string> {
   const listing =
     options.capability.list().find((candidate) => candidate.operation === notice.operation) ??
     buildGoneListing(notice.operation);
 
   const shortIDs = options.surface.shortIDs;
+  const readFile = options.surface.readFile;
 
-  const outcome = await resolveToolOutcome(listing, notice.result, {
-    ...options.surface,
-    shortIDs: {
-      readShortID: (subject) => shortIDs.readShortID(subject, tx),
-      resolve: (shortID) => shortIDs.resolve(shortID, tx),
+  const outcome = await resolveToolOutcome(
+    listing,
+    notice.result,
+    {
+      ...options.surface,
+      shortIDs: {
+        readShortID: (subject) => shortIDs.readShortID(subject, tx),
+        resolve: (shortID) => shortIDs.resolve(shortID, tx),
+      },
+      ...(readFile === undefined
+        ? {}
+        : { readFile: (fileThreadID, fileID) => readFile(fileThreadID, fileID, tx) }),
     },
-  });
+    { threadID },
+  );
 
   const call = `Your call to ${notice.operation} settled`;
 

@@ -1,3 +1,5 @@
+import { createStoreStorage } from '@heynixie/files';
+import type { FilesWeb } from '@heynixie/files';
 import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
@@ -15,8 +17,13 @@ export type { NixieOperations } from './build-nixie-features.ts';
 // The host command's: the codes that sign a device in while nobody can.
 type HostCodeOperation = 'devices.issue-operator-code';
 
-// The task's own, and what only the host command and sign-in reach.
-type NotYoursOperation = HostCodeOperation | 'devices.enrol' | 'devices.check' | 'tasks.send';
+// A thread's own, and what only the host command and sign-in reach.
+type NotYoursOperation =
+  | HostCodeOperation
+  | 'devices.enrol'
+  | 'devices.check'
+  | 'tasks.send'
+  | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
 
@@ -29,6 +36,9 @@ export interface NixieHost {
   // Yours, as a signed-in client reaches it. Your own reads through it are routine.
   readonly you: Capability<Omit<NixieOperations, NotYoursOperation>>;
   readonly sessions: SessionPort;
+
+  // The bytes of the files a client uploads and opens.
+  readonly files: FilesWeb;
 
   // The host command's, which issues a sign-in code while nobody is signed in.
   readonly hostCodes: Capability<Pick<NixieOperations, HostCodeOperation>>;
@@ -73,7 +83,11 @@ export async function openNixieHost(
     return installation;
   }
 
-  const nixie = buildNixie(installation.actors, { ...options, ...deps });
+  const nixie = buildNixie(installation.actors, {
+    ...options,
+    ...deps,
+    fileStorage: deps.fileStorage ?? createStoreStorage(store),
+  });
 
   const issue = findConsentIssue(
     LONG_QUESTION_OPERATIONS,
@@ -141,6 +155,7 @@ async function startNixie(
         recordUse: (sessionID) =>
           host.writePorts((wired) => nixie.built.signIn.recordUse(wired, sessionID)),
       }),
+      files: nixie.built.files.web,
       hostCodes: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         const stopped = await host.stop().catch(async (error: unknown) => {

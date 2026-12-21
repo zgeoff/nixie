@@ -59,6 +59,7 @@ export function openStartingServer(serve: NixieServeSettings, io: ServerIO): Ope
         verifyPresence: null,
         clock: io.clock,
         sessionRecheckMs: SESSION_RECHECK_MS,
+        files: nixie.files,
         printFailure: (line) => {
           io.print(`warning: ${line}`);
         },

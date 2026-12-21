@@ -10,6 +10,14 @@ export function parseMessagePayload(payload: JsonObject, eventID: string): Opene
     return { kind: 'damaged', detail: `event ${eventID} has no text` };
   }
 
+  if ('files' in payload) {
+    const files = payload['files'];
+
+    return Array.isArray(files) && files.every((file) => typeof file === 'string')
+      ? { kind: 'present', text, files }
+      : { kind: 'damaged', detail: `event ${eventID} has a bad file list` };
+  }
+
   if (!('file' in payload)) {
     return { kind: 'present', text };
   }

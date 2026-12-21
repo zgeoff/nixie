@@ -1,5 +1,5 @@
 import type { InstructionGate } from '@heynixie/agent';
-import type { ShortIDs } from '@heynixie/kernel';
+import type { ShortIDs, WiredRead } from '@heynixie/kernel';
 
 export interface ToolSurfaceOptions {
   readonly gate: InstructionGate | null;
@@ -11,6 +11,23 @@ export interface ToolSurfaceOptions {
   // The marks of the items a result delivers, such as a skill a read returned, from the result's
   // value with full IDs. null for a distribution with nothing to mark.
   readonly collectResultMarks: ((operation: string, value: unknown) => readonly string[]) | null;
+
+  // What a thread reads of a file a result shows. Without it, a file shows only its short ID.
+  readonly readFile?: ReadShownFile;
+}
+
+// The file as the thread may read it, or null when the thread may not open it. It reads inside the
+// caller's transaction when the caller passes its handle.
+export type ReadShownFile = (
+  threadID: string,
+  fileID: string,
+  wired?: WiredRead,
+) => Promise<ShownFile | null>;
+
+export interface ShownFile {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: number;
 }
 
 export type ValuePath = readonly (string | number)[];

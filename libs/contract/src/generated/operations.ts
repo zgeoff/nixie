@@ -184,12 +184,16 @@ export interface Operations {
     readonly input: {
       readonly text: string;
       readonly key?: string;
+      readonly files?: readonly string[];
     };
     readonly output: {
       readonly messageID: string;
       readonly repeat?: 'same-text' | 'other-text';
     };
-    readonly refusal: never;
+    readonly refusal: {
+      readonly kind: 'no-file' | 'too-many-files';
+      readonly fileID: string;
+    };
   };
 
   // Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.
@@ -223,6 +227,7 @@ export interface Operations {
             readonly bytes: number;
             readonly mediaType: string;
           };
+          readonly files?: readonly string[];
         }
       | {
           readonly messageID: string;
@@ -241,6 +246,7 @@ export interface Operations {
             readonly bytes: number;
             readonly mediaType: string;
           };
+          readonly files?: readonly string[];
         }
       | {
           readonly messageID: string;
@@ -356,6 +362,46 @@ export interface Operations {
           readonly kind: 'not-found';
         };
     readonly refusal: never;
+  };
+
+  // Opens a file for whoever asks.
+  // effects: files.open
+  readonly 'files.open': {
+    readonly input: {
+      // field: id of files.file
+      readonly file: string;
+    };
+    readonly output: {
+      readonly name: string;
+      readonly mediaType: string;
+      readonly bytes: number;
+    };
+    readonly refusal: {
+      readonly kind: 'no-file';
+    };
+  };
+
+  // Makes room for a file you are about to send.
+  // effects: files.upload
+  readonly 'files.upload': {
+    readonly input: {
+      readonly name: string;
+      readonly mediaType: string;
+      readonly bytes: number;
+    };
+    readonly output: {
+      // field: file
+      readonly file: string;
+    };
+    readonly refusal:
+      | {
+          readonly kind: 'wrong-type';
+          readonly types: readonly string[];
+        }
+      | {
+          readonly kind: 'too-big';
+          readonly maxBytes: number;
+        };
   };
 
   // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
@@ -1635,21 +1681,6 @@ export interface Operations {
       }[];
     };
     readonly refusal: never;
-  };
-
-  // Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn. Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan. When a task of yours also backs the same proposal, it stays open for that task. You cannot withdraw a proposal that only another task made.
-  // effects: kernel.withdraw
-  readonly 'kernel.withdraw': {
-    readonly input: {
-      readonly proposalID: string;
-    };
-    readonly output: {
-      readonly status: 'withdrawn' | 'closed';
-    };
-    readonly refusal: {
-      readonly code: 'not-yours' | 'not-withdrawable';
-      readonly message: string;
-    };
   };
 
   // Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.

@@ -9,13 +9,15 @@ import {
 import { systemClock } from '@zgeoff/std';
 import { systemIDs } from '../../start/system-ids.ts';
 import { runRestore } from '../run-restore.ts';
+import { writeMissingFiles } from '../write-missing-files.ts';
 
 // For the restore's kill tests: runs a confirmed restore that kills its own process at one point.
-const [point, from, dataPath] = process.argv.slice(2);
+const [point, from, dataPath, filesDir] = process.argv.slice(2);
 
-// copied-keys: after the live keys' copy. joined: after the join beside the data path. moving and
-// moved: either side of the restored store's move into place. swapped: before the lock's release.
-const POINTS = ['copied-keys', 'joined', 'moving', 'moved', 'swapped'];
+// copied-keys: after the live keys' copy. joined: after the join beside the data path. added-files:
+// after the backup's files go into the files folder. moving and moved: either side of the restored
+// store's move into place. swapped: before the lock's release.
+const POINTS = ['copied-keys', 'joined', 'added-files', 'moving', 'moved', 'swapped'];
 
 if (
   point === undefined ||
@@ -24,7 +26,7 @@ if (
   !POINTS.includes(point)
 ) {
   throw new Error(
-    'usage: run-restore-child.ts copied-keys|joined|moving|moved|swapped <from> <data path>',
+    'usage: run-restore-child.ts copied-keys|joined|added-files|moving|moved|swapped <from> <data path> [files folder]',
   );
 }
 
@@ -37,6 +39,7 @@ function killAt(at: string): void {
 const code = await runRestore({
   from,
   dataPath,
+  filesDir: filesDir ?? null,
   isConfirmed: true,
   print: () => {},
   clock: systemClock,
@@ -69,6 +72,11 @@ const code = await runRestore({
     return joined;
   },
   copyFiles: COPY_FILES,
+  writeMissingFiles: async (backupFiles, folder) => {
+    await writeMissingFiles(backupFiles, folder);
+
+    killAt('added-files');
+  },
   moveStore: (restoring, storePath) => {
     killAt('moving');
     renameSync(restoring, storePath);

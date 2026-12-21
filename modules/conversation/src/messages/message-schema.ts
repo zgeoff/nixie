@@ -8,6 +8,7 @@ const messageFileSchema = z.object({
   mediaType: z.string(),
 });
 
+const fileIDsSchema = z.array(field.file()).optional();
 const actorAuthorSchema = z.object({ kind: z.literal('actor'), actorID: z.string() });
 const senderAuthorSchema = z.object({ kind: z.literal('sender'), sender: z.string() });
 const authorSchema = z.discriminatedUnion('kind', [actorAuthorSchema, senderAuthorSchema]);
@@ -23,6 +24,7 @@ export const messageSchema = z.union([
     state: z.literal('present'),
     text: field.ownerText(),
     file: messageFileSchema.optional(),
+    files: fileIDsSchema,
   }),
   z.object({
     ...head,
@@ -30,6 +32,7 @@ export const messageSchema = z.union([
     state: z.literal('present'),
     text: z.string(),
     file: messageFileSchema.optional(),
+    files: fileIDsSchema,
   }),
   z.object({ ...head, author: authorSchema, state: z.literal('forgotten') }),
   z.object({ ...head, author: authorSchema, state: z.literal('damaged'), detail: z.string() }),

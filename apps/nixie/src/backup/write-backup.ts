@@ -1,10 +1,13 @@
-import { existsSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import type { StoreCopyRequest } from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
 import type { BackupAnswer } from '../host/host-contract.ts';
+import { BACKUP_FILES_FOLDER } from './constants.ts';
+import { writeFilesCopy } from './write-files-copy.ts';
 
 export interface BackupRequest {
   // A new folder, by its absolute path.
@@ -12,6 +15,13 @@ export interface BackupRequest {
   readonly dataPath: string;
   readonly clock: Clock;
   readonly ids: IDSource;
+
+  // The folder the files' bytes live in, or null when they live in the store.
+  readonly filesDir: string | null;
+
+  // The root key file that start reads, which the files' copy leaves out. A stopped backup's command
+  // may have none, and then refuses before it copies files.
+  readonly rootKeyPath: string | null;
 
   // The adapter's copy, which the command or start passes in.
   readonly writeCopy: (store: Store, request: StoreCopyRequest) => Promise<void>;
@@ -29,7 +39,14 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  if (existsSync(request.folder) || existsSync(`${request.folder}.partial`)) {
+  // The store's copy stages in the .partial beside the folder it writes, and with files in a folder
+  // it writes the backup's .partial, so each mode checks only the names it uses.
+  const used =
+    request.filesDir === null
+      ? [request.folder, `${request.folder}.partial`]
+      : [request.folder, `${request.folder}.partial`, `${request.folder}.partial.partial`];
+
+  if (used.some((path) => existsSync(path))) {
     return {
       kind: 'refused',
       reason: 'folder-exists',
@@ -55,11 +72,30 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
+  if (request.filesDir !== null && !existsSync(request.filesDir)) {
+    return {
+      kind: 'refused',
+      reason: 'no-files-folder',
+      detail: `NIXIE_FILES_DIR names ${request.filesDir}, which does not exist; mount the files' folder there or fix NIXIE_FILES_DIR, or make the folder empty when nixie has kept no files yet, then back up again`,
+    };
+  }
+
+  if (request.filesDir !== null && !statSync(request.filesDir).isDirectory()) {
+    return {
+      kind: 'refused',
+      reason: 'no-files-folder',
+      detail: `NIXIE_FILES_DIR names ${request.filesDir}, which is not a folder; point NIXIE_FILES_DIR at the folder nixie start keeps its files in, then back up again`,
+    };
+  }
+
+  // With the files in a folder, the backup is whole only once they are in it too, so the store's
+  // copy goes into the .partial folder that the rename names last.
+  const copyFolder = request.filesDir === null ? request.folder : `${request.folder}.partial`;
   const copyID = request.ids.uuid();
   const takenAtMs = request.clock.now();
 
   await request.writeCopy(store, {
-    folder: request.folder,
+    folder: copyFolder,
     copyID,
     takenAtMs,
     apart: KEY_TABLES,
@@ -68,6 +104,24 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   });
 
   const copyMs = request.clock.now() - takenAtMs;
+
+  // After the store, so each file the copied store names was in the folder before the copy began.
+  if (request.filesDir !== null) {
+    invariant(request.rootKeyPath !== null, 'a backup with files refuses with no root key path');
+
+    try {
+      await writeFilesCopy(
+        request.filesDir,
+        join(copyFolder, BACKUP_FILES_FOLDER),
+        request.rootKeyPath,
+      );
+    } catch (error) {
+      rmSync(copyFolder, { recursive: true, force: true });
+      throw error;
+    }
+
+    renameSync(copyFolder, request.folder);
+  }
 
   writeBackupRecord(`${request.dataPath}.last-backup`, {
     version: 1,

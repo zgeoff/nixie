@@ -1,5 +1,8 @@
 import type { ModelProvider, WriteUpdate } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, conversation } from '@heynixie/conversation';
+import type { ThreadFile } from '@heynixie/conversation';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
+import type { FilesService } from '@heynixie/files';
 import { instructions } from '@heynixie/instructions';
 import type {
   Clock,
@@ -81,7 +84,9 @@ interface HeldAssistant {
 // service read the table, so they come after it.
 export function buildNixieAssistantFeatures(
   actors: Actors,
-  options: Pick<NixieAssistantOptions, 'zone' | 'search' | 'codeRunner' | 'clock'>,
+  options: Pick<NixieAssistantOptions, 'zone' | 'search' | 'codeRunner' | 'clock'> & {
+    readonly files: FilesService;
+  },
 ) {
   const held: HeldAssistant = { context: null, capability: null };
 
@@ -91,7 +96,13 @@ export function buildNixieAssistantFeatures(
     return held.context;
   };
 
-  const inbox = conversation({ threadOnlySenders: [NOTICE_SENDER] });
+  const threadFiles = options.files.readThreadFile;
+
+  const inbox = conversation({
+    threadOnlySenders: [NOTICE_SENDER],
+    giveFiles: options.files.give,
+  });
+
   const instructing = instructions();
 
   const reminding = reminders({
@@ -114,6 +125,21 @@ export function buildNixieAssistantFeatures(
     },
     zone: options.zone,
     collectResultMarks: skilling.collectResultMarks,
+    readFile: (threadID, fileID, wired) => threadFiles.readInfo(threadID, fileID, wired),
+  };
+
+  // What the model reads of a file a message in the conversation holds.
+  const readMessageFile = async (wired: WiredRead, fileID: string): Promise<ThreadFile | null> => {
+    const info = await threadFiles.readInfo(CONVERSATION_THREAD_ID, fileID, wired);
+
+    const shortID =
+      info === null
+        ? null
+        : await readContext().shortIDs.readShortID({ type: FILE_SUBJECT_TYPE, id: fileID }, wired);
+
+    return info === null || shortID === null
+      ? null
+      : { shortID, name: info.name, mediaType: info.mediaType, bytes: info.bytes };
   };
 
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
@@ -142,6 +168,7 @@ export function buildNixieAssistantFeatures(
     remembering,
     coding,
     surfaceOptions,
+    readMessageFile,
     features: [
       inbox.feature,
       skilling.feature,

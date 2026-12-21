@@ -18,7 +18,16 @@ test('it opens a payload with a file as present text with the file', () => {
   });
 });
 
+test('it opens a payload with a file list as present text with the file IDs', () => {
+  expect(parseMessagePayload({ text: 'Ripe?', files: ['f-1', 'f-2'] }, 'e-1')).toStrictEqual({
+    kind: 'present',
+    text: 'Ripe?',
+    files: ['f-1', 'f-2'],
+  });
+});
+
 test.each([
+  [{ text: 'x', files: [3] }, 'event e-1 has a bad file list'],
   [{ file: { file: 'f-1' } }, 'event e-1 has no text'],
   [
     { text: 'x', file: { file: 'f-1', name: 'a', bytes: '12', mediaType: 'text/csv' } },

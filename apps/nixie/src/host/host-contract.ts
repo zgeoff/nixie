@@ -5,7 +5,13 @@ const backupAnswer = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('written'), copyID: z.string(), copyMs: z.number() }),
   z.object({
     kind: z.literal('refused'),
-    reason: z.enum(['not-absolute', 'folder-exists', 'no-parent', 'folder-reserved']),
+    reason: z.enum([
+      'not-absolute',
+      'folder-exists',
+      'no-parent',
+      'folder-reserved',
+      'no-files-folder',
+    ]),
     detail: z.string(),
   }),
 ]);

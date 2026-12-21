@@ -98,6 +98,7 @@ function setupTest() {
     },
     clock,
     sessionRecheckMs: 60_000,
+    files: null,
     printFailure: (line) => {
       printed.push(line);
     },
