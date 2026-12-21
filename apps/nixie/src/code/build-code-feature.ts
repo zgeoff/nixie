@@ -13,9 +13,6 @@ export interface CodeWiring {
 
   // the host's clock, which times each run and stamps its records
   readonly clock: CodeOptions['clock'];
-
-  // the conversation's thread, which keeps a file unless a task's thread caused its run
-  readonly homeThreadID: string;
 }
 
 // The code feature as the distribution wires it. Without a runner every run refuses and says that
@@ -26,6 +23,5 @@ export function buildCodeFeature(wiring: CodeWiring) {
     image: wiring.runner?.image ?? '',
     clock: wiring.clock,
     deliver: wiring.deliver,
-    homeThreadID: wiring.homeThreadID,
   });
 }

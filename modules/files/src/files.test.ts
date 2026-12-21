@@ -134,6 +134,14 @@ async function setupTest() {
         { subject: 'beans' },
         { once },
       ),
+    readInfo: (threadID: string, fileID: string) =>
+      current.parts.shed.files.readInfo(
+        {
+          action: { actor: assistant, cause: [{ type: 'desk.thread', id: threadID }] },
+          read: (work) => running.host.read(current.parts.shed.feature, work),
+        },
+        fileID,
+      ),
     findPainted: (once: string) =>
       capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).findAction('shed.paint', once),
     writeFile: async (mediaType: string, byteCount: number) => {
@@ -286,6 +294,34 @@ test('it opens a picture from its own store, with nothing outside', async () => 
 
   expect(looked).toMatchObject({ kind: 'done', value: { name: 'beans.png' } });
   expect(ctx.outside.held.size).toBe(0);
+});
+
+test('it gives the thread that made a file its facts, with its size, and reads none of its bytes', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint('home');
+
+  const storageSteps: string[] = [];
+
+  ctx.outside.at = (moment, id) => {
+    storageSteps.push(`${moment} ${id}`);
+
+    return Promise.resolve();
+  };
+
+  const info = await ctx.readInfo('home', fileID);
+
+  expect({ info, storageSteps }).toStrictEqual({
+    info: { id: fileID, name: 'beans.png', mediaType: 'image/png', bytes: 8, durationMs: null },
+    storageSteps: [],
+  });
+});
+
+test('it gives no facts of a file to a thread that only learned the ID', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint('home');
+  const info = await ctx.readInfo('task', fileID);
+
+  expect(info).toBeNull();
 });
 
 test('it refuses a thread that only learned the ID, before anyone is asked', async () => {
@@ -857,6 +893,32 @@ test('it saves one picture when an action is repeated under its key', async () =
   expect(first.kind).toBe('done');
   expect([repeat, found]).toStrictEqual([first, first]);
   expect(ctx.outside.held.size).toBe(1);
+});
+
+test('it stages the bytes as they were when staging began, though the caller grows them during the write', async () => {
+  const ctx = await setupTest();
+
+  const buffer = new ArrayBuffer(4, { maxByteLength: 16 });
+
+  new Uint8Array(buffer).set([1, 2, 3, 4]);
+
+  const saving = ctx.writeStaged({
+    name: 'beds.bin',
+    mediaType: 'application/octet-stream',
+    bytes: new Uint8Array(buffer),
+  });
+
+  buffer.resize(7);
+
+  const saved = await saving;
+  const read = await ctx.service.web.readOpened(saved.id);
+
+  invariant(read.kind === 'read', `the staged file reads back: ${read.kind}`);
+
+  expect({ size: read.file.bytes, bytes: read.bytes }).toStrictEqual({
+    size: 4,
+    bytes: new Uint8Array([1, 2, 3, 4]),
+  });
 });
 
 test('it saves a staged file once', async () => {

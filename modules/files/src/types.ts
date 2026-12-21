@@ -62,6 +62,13 @@ export interface Files {
   // Makes it a file, with everything else the transaction writes.
   readonly save: (wired: WiredTx, staged: StagedFile, options: SaveOptions) => Promise<FileInfo>;
 
+  // A file's facts, such as its size, without its bytes, or null when the asker may not open it.
+  // Outside a transaction, with the context of a prepare or an attempt.
+  readonly readInfo: <S extends Scope>(
+    context: FileReader<S>,
+    fileID: string,
+  ) => Promise<FileInfo | null>;
+
   // Outside a transaction, with the context of a prepare or an attempt.
   readonly readBytes: <S extends Scope>(
     context: FileReader<S>,

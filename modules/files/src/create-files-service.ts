@@ -262,19 +262,23 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const ports: FilesPorts = {
     stage: async (file, asker) => {
+      // The caller may still change its buffer, even grow it, while the write below waits, so the
+      // size recorded and the bytes sealed both come from this one copy.
+      const bytes = new Uint8Array(file.bytes);
+
       const key = createContentKey();
       const mediaType = pickMediaType(file.mediaType);
 
       // A feature's file stays whole, and a recording's bytes give its type and length when they
       // can. Any other type is taken at its word.
-      const audio = isAudioReadableType(mediaType) ? findAudioInfo(file.bytes) : null;
+      const audio = isAudioReadableType(mediaType) ? findAudioInfo(bytes) : null;
 
       const held: HeldFile = {
         key,
         name: file.name,
         mediaType: audio?.mediaType ?? mediaType,
         ruleType: audio?.mediaType ?? mediaType,
-        bytes: file.bytes.byteLength,
+        bytes: bytes.byteLength,
         durationMs: audio?.durationMs ?? null,
         action: asker === undefined ? null : asker.action,
         isUpload: false,
@@ -284,7 +288,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       const fileID = await readContext().write((tx) => writeStaged(tx.wired, held));
 
       try {
-        await writeSealed(fileID, key, { ...held, bytes: file.bytes });
+        await writeSealed(fileID, key, { ...held, bytes });
       } catch (error) {
         heldFiles.delete(fileID);
         throw error;
@@ -315,6 +319,11 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return saved;
     }),
+    readInfo: async (context, fileID) => {
+      const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
+
+      return saved?.info ?? null;
+    },
     readBytes: async (context, fileID) => {
       const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
 

@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildCodeFeature } from './build-code-feature.ts';
@@ -8,10 +10,17 @@ async function setupTest() {
     runner: undefined,
     deliver: () => Promise.reject(new Error('the test sends no file')),
     clock: createFakeClock(),
-    homeThreadID: 'conversation',
   });
 
   const testHost = await startTestHost({
+    services: [
+      files.create({
+        storage: createOutsideStorage().storage,
+        userID: 'user',
+        threadType: 'agent.thread',
+        uploads: [],
+      }),
+    ],
     features: [feature],
     actors: [{ id: 'assistant', label: 'Assistant' }],
   });

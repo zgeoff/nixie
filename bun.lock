@@ -236,14 +236,12 @@
       "dependencies": {
         "@heynixie/code": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/agent": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
       },
     },
     "migration/v1-comparison": {
@@ -436,12 +434,11 @@
       "name": "@heynixie/code",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

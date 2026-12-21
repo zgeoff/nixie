@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -9,15 +10,13 @@ import { notFound } from './code-refused.ts';
 const forgetRunOutput = z.object({
   kind: z.literal('forgotten'),
 
-  // what the forget erased: the run's files, the sends of them, and every event and action
-  // result that held them
+  // what the forget erased: the run's files, and every event and action result that held them
   files: z.int(),
-  sends: z.int(),
   erasedEvents: z.int(),
   erasedResults: z.int(),
 });
 
-// Erases a run's output, its files and every send of them, with the conversation's references.
+// Erases a run's output, its files and every message that sent one.
 export function buildForgetRun(): Operation<
   CodeScope,
   z.infer<typeof forgetRunInput>,
@@ -26,7 +25,7 @@ export function buildForgetRun(): Operation<
 > {
   return {
     description:
-      'Forgets a code run: erases what it printed, every file it wrote and each send of them. Nothing can bring it back.',
+      'Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.',
     input: forgetRunInput,
     output: forgetRunOutput,
     refusal: notFound,
@@ -46,29 +45,26 @@ export function buildForgetRun(): Operation<
         return refuse({ kind: 'not-found' } as const);
       }
 
-      const files = await tx.db
-        .selectFrom('code_files')
+      const outputs = await tx.db
+        .selectFrom('code_outputs')
         .select('file_id')
         .where('run_id', '=', input.run)
         .execute();
 
-      const fileIDs = files.map((row) => row.file_id);
+      // A file can be forgotten on its own, which leaves the run's row of it in place.
+      const kept = [];
 
-      const sends =
-        fileIDs.length === 0
-          ? []
-          : await tx.db
-              .selectFrom('code_sends')
-              .select('event_id')
-              .where('file_id', 'in', fileIDs)
-              .execute();
+      for (const output of outputs) {
+        if (!(await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: output.file_id }))) {
+          kept.push(output.file_id);
+        }
+      }
 
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({
         kind: 'forgotten',
-        files: fileIDs.length,
-        sends: sends.length,
+        files: kept.length,
         erasedEvents: erased.erasedEvents,
         erasedResults: erased.erasedResults,
       } as const);

@@ -2,19 +2,19 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import type { AttachedFile } from '../../system/modules/types.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
+import { buildFileInfoKey } from './build-file-info-key.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
 import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
 
 export interface SentFileProps {
-  readonly file: AttachedFile;
+  readonly file: string;
 }
 
-// The types nixie serves as themselves. nixie serves every other file as a download.
+// The types nixie serves as themselves. nixie serves every other file as bytes to download.
 const inlineTypes: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
@@ -30,15 +30,40 @@ const wrapper = css({
   marginTop: '1',
 });
 
-// A file nixie sent on a message: an image shows inline, and any other file is a chip that
-// downloads. The bytes stay a blob in the page, and the page never navigates to them.
+const muted = css({ color: 'textMuted', fontSize: 'sm' });
+
+// A file a message holds: an image shows inline, and any other file is a chip that downloads on a
+// click. The bytes stay a blob in the page, and the page never navigates to them.
 export function SentFile(props: SentFileProps): ReactNode {
-  const file = props.file;
-  const label = `${file.name} · ${formatFileSize(file.bytes)}`;
+  const nixie = useNixieClient();
+
+  const info = useQuery({
+    queryKey: buildFileInfoKey(props.file),
+    queryFn: () => nixie.client.act('files.open', { file: props.file }),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+
+  if (info.isError) {
+    return <span className={muted}>{`File · ${describeFileFailure(info.error)}`}</span>;
+  }
+
+  if (info.data === undefined) {
+    return <span className={muted}>File · Loading…</span>;
+  }
+
+  if (info.data.kind !== 'done') {
+    const failure = describeFileFailure({ kind: 'refused', result: info.data });
+
+    return <span className={muted}>{`File · ${failure}`}</span>;
+  }
+
+  const file = { id: props.file, name: info.data.value.name };
+  const label = `${file.name} · ${formatFileSize(info.data.value.bytes)}`;
 
   return (
     <div aria-label={`File ${file.name}`} className={wrapper} role="group">
-      {inlineTypes.has(file.mediaType) ? (
+      {inlineTypes.has(info.data.value.mediaType) ? (
         <InlineImage file={file} label={label} />
       ) : (
         <DownloadChip file={file} label={label} />
@@ -48,7 +73,7 @@ export function SentFile(props: SentFileProps): ReactNode {
 }
 
 interface FileViewProps {
-  readonly file: AttachedFile;
+  readonly file: { readonly id: string; readonly name: string };
   readonly label: string;
 }
 
@@ -61,23 +86,24 @@ const inlineImage = css({
   objectFit: 'contain',
 });
 
-const muted = css({ color: 'textMuted', fontSize: 'sm' });
-
 function InlineImage(props: FileViewProps): ReactNode {
   const nixie = useNixieClient();
   const [isOpen, setOpen] = useState(false);
 
   const read = useQuery({
-    queryKey: ['file', props.file.file],
-    queryFn: () => nixie.client.download('code.read-file', { file: props.file.file }),
+    queryKey: ['file', props.file.id],
+    queryFn: () => nixie.client.openFile(props.file.id),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
 
-  const url = useBlobURL(read.data);
+  const opened = read.data?.kind === 'opened' ? read.data.file : undefined;
+  const url = useBlobURL(opened);
 
-  if (read.isError) {
-    return <span className={muted}>{`${props.label} · ${describeFileFailure(read.error)}`}</span>;
+  if (read.isError || (read.data !== undefined && read.data.kind !== 'opened')) {
+    const failure = describeFileFailure(read.error ?? read.data ?? { kind: 'missing' });
+
+    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
   }
 
   if (url === null) {
@@ -114,16 +140,23 @@ function DownloadChip(props: FileViewProps): ReactNode {
 
   const download = useMutation({
     mutationFn: async () => {
-      const blob = await nixie.client.download('code.read-file', { file: props.file.file });
+      const opened = await nixie.client.openFile(props.file.id);
 
-      writeBlobDownload(blob, props.file.name);
+      if (opened.kind === 'opened') {
+        writeBlobDownload(opened.file, props.file.name);
+      }
+
+      return opened;
     },
   });
 
-  if (download.isError) {
-    return (
-      <span className={muted}>{`${props.label} · ${describeFileFailure(download.error)}`}</span>
-    );
+  const failed =
+    download.data !== undefined && download.data.kind !== 'opened' ? download.data : null;
+
+  if (download.isError || failed !== null) {
+    const failure = describeFileFailure(download.error ?? failed ?? { kind: 'missing' });
+
+    return <span className={muted}>{`${props.label} · ${failure}`}</span>;
   }
 
   return (

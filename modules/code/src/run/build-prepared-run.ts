@@ -1,17 +1,13 @@
 import { CODE_RUN_LIMITS } from '../constants.ts';
-import type { CollectedOutput, PreparedRun, UsedInput, WrittenFile } from '../types.ts';
+import type { CollectedOutput, FinishedRun, WrittenFile } from '../types.ts';
 import { isFilesLimitPassed, sumBytes } from './collect-out-listing.ts';
 import { pickCodeRunLimit } from './pick-code-run-limit.ts';
 import { pickMediaType } from './pick-media-type.ts';
 import type { ProgramRun } from './run-code-program.ts';
 
-// What the run step stores of a finished program: its streams cut to what the result shows, the
-// first limit it reached, and each file it wrote, unless out/ passed a files limit.
-export function buildPreparedRun(
-  scope: string,
-  inputs: readonly UsedInput[],
-  program: ProgramRun,
-): PreparedRun {
+// What the run keeps of a finished program: its streams cut to what the result shows, the first
+// limit it reached, and each file it wrote, unless out/ passed a files limit.
+export function buildPreparedRun(inputs: readonly string[], program: ProgramRun): FinishedRun {
   const isOverFiles = isFilesLimitPassed(program.listed, program.isListingCut);
 
   const limit = pickCodeRunLimit({
@@ -30,7 +26,6 @@ export function buildPreparedRun(
 
   return {
     kind: 'ran',
-    scope,
     inputs,
     exitCode: program.exit.code,
     signal: program.exit.signal,

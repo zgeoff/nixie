@@ -47,12 +47,15 @@ export function MessageItem(props: MessageItemProps): ReactNode {
               ) : (
                 <ReplyText text={present.text} />
               )}
-              {present.file !== undefined && FileView !== undefined ? (
-                <FileView file={present.file} />
-              ) : null}
-              {present.file !== undefined && FileView === undefined ? (
-                <span className={muted}>{`${present.file.name} · This nixie opens no files`}</span>
-              ) : null}
+              {(present.files ?? []).map((file) =>
+                FileView === undefined ? (
+                  <span className={muted} key={file}>
+                    A file · This nixie opens no files
+                  </span>
+                ) : (
+                  <FileView file={file} key={file} />
+                ),
+              )}
               <ForgetControl
                 messageID={present.messageID}
                 onForgotten={(messageID, forgotten) => {

@@ -1,8 +1,7 @@
 import type { Migration } from '@heynixie/kernel';
 import { sql } from 'kysely';
 
-// Rebuilt from the code events. The tables hold IDs, sizes and scopes only: the program's output,
-// each file's path and its bytes stay in sealed events.
+// Rebuilt from the code events. The tables hold IDs only.
 export const CODE_MIGRATIONS: readonly Migration[] = [
   {
     name: 'create-runs-and-files',
@@ -28,6 +27,27 @@ export const CODE_MIGRATIONS: readonly Migration[] = [
         scope TEXT NOT NULL) STRICT`.execute(db);
 
       await sql`CREATE INDEX code_sends_file ON code_sends (file_id)`.execute(db);
+    },
+  },
+
+  // The files service keeps each file a run writes, and opens it to the thread that ran it.
+  {
+    name: 'keep-files-in-the-files-service',
+    up: async (db) => {
+      await sql`DROP TABLE code_sends`.execute(db);
+      await sql`DROP TABLE code_files`.execute(db);
+      await sql`DROP TABLE code_runs`.execute(db);
+
+      await sql`CREATE TABLE code_runs (
+        run_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL UNIQUE) STRICT`.execute(db);
+
+      await sql`CREATE TABLE code_outputs (
+        file_id TEXT PRIMARY KEY,
+        run_id TEXT NOT NULL,
+        event_id TEXT NOT NULL) STRICT`.execute(db);
+
+      await sql`CREATE INDEX code_outputs_run ON code_outputs (run_id)`.execute(db);
     },
   },
 ];

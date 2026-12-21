@@ -344,6 +344,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value;
     },
+    openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
@@ -487,7 +488,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   }).toStrictEqual({
     granted: [
       'code_run',
-      'code_send_file',
+      'file_send',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -515,7 +516,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     task: [
       'code_run',
-      'code_send_file',
+      'file_send',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -545,7 +546,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     conversation: [
       'code_run',
-      'code_send_file',
+      'file_send',
       'kernel_activity',
       'memory_edit',
       'memory_pin',
@@ -899,7 +900,7 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
   const before = await ctx.readConversationMessages();
 
   sendCalls.push({
-    name: 'code_send_file',
+    name: 'file_send',
     input: { file: fileID, caption: 'The quietest kettle' },
   });
 
@@ -926,7 +927,7 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
         author: { kind: 'sender', sender: 'code' },
         state: 'present',
         text: 'The quietest kettle',
-        file: { file: expect.any(String), name: 'kettles.txt', bytes: 5, mediaType: 'text/plain' },
+        files: [expect.any(String)],
       },
     ],
   });
@@ -962,7 +963,7 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
 
   invariant(fileID !== undefined, `the run named its file: ${ranText}`);
 
-  sendCalls.push({ name: 'code_send_file', input: { file: fileID, caption: 'The bed count' } });
+  sendCalls.push({ name: 'file_send', input: { file: fileID, caption: 'The bed count' } });
   sendGate.resolve();
 
   await waitFor(() => {
@@ -989,22 +990,32 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
     return read;
   });
 
+  const [, sent] = texts;
+
+  invariant(sent?.state === 'present', 'the sent message is present');
+
+  const [sentFile] = sent.files ?? [];
+
+  const opened = await ctx.openFile(sentFile ?? '');
+
   expect({
     requests: ctx.readConversationRequests().length,
     lastHeard: ctx.readConversationRequests()[3]?.messages.at(-1),
     shown: texts.map((message) =>
-      message.state === 'present' ? [message.text, message.file?.name ?? null] : null,
+      message.state === 'present' ? [message.text, message.files?.length ?? 0] : null,
     ),
-  }).toStrictEqual({
+    opened,
+  }).toMatchObject({
     requests: 4,
     lastHeard: { role: 'user', text: expect.stringMatching(/^<owner-message [^>]+>\nThanks\.\n/u) },
     shown: [
-      ['Count the beds.', null],
-      ['The bed count', 'beds.txt'],
-      ['Sent the beds.', null],
-      ['Thanks.', null],
-      ['Glad it helps.', null],
+      ['Count the beds.', 0],
+      ['The bed count', 1],
+      ['Sent the beds.', 0],
+      ['Thanks.', 0],
+      ['Glad it helps.', 0],
     ],
+    opened: { kind: 'done', value: { name: 'beds.txt' } },
   });
 });
 

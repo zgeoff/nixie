@@ -2,6 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { toThreadRef } from '@heynixie/agent';
+import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
   addEXIFSegment,
@@ -35,6 +38,7 @@ async function setupTest() {
       onCommitHookError: (error: unknown) => {
         throw error;
       },
+      code: { sandboxes: buildFakeCodeSandboxes(runFakeLines).sandboxes, image: 'code-test' },
     },
   );
 
@@ -104,8 +108,44 @@ async function setupTest() {
       nixie.you.actByName('conversation.post', { text: 'from the allotment', files }),
     readMessages: () => nixie.you.act('conversation.read', {}),
     open: (file: string) => nixie.you.actByName('files.open', { file }),
+
+    // As the conversation's model runs code, which saves each file the program wrote.
+    writeCodeFile: async (path: string, text: string) => {
+      const ran = await nixie.host
+        .capability(nixie.actors.assistant, ['code.run'], {
+          cause: [toThreadRef(CONVERSATION_THREAD_ID)],
+        })
+        .act('code.run', { language: 'bash', program: `write ${path} ${text}` });
+
+      invariant(ran.kind === 'done' && ran.value.kind === 'ran', `the run ended ${ran.kind}`);
+
+      const [file] = ran.value.files;
+
+      invariant(file !== undefined, 'the run wrote one file');
+
+      return file;
+    },
   };
 }
+
+test('it serves a file that code wrote in the conversation to the web, named by its path under out/', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeCodeFile('out/beds/harvest.csv', 'parsnip,4');
+  const opened = await ctx.answerWeb(file);
+  const text = await opened.text();
+
+  expect({
+    status: opened.status,
+    text,
+    type: opened.headers.get('content-type'),
+    name: opened.headers.get('content-disposition'),
+  }).toStrictEqual({
+    status: 200,
+    text: 'parsnip,4',
+    type: 'application/octet-stream',
+    name: "attachment; filename*=UTF-8''beds%2Fharvest.csv",
+  });
+});
 
 test('it posts a message with 4 pictures and 1 recording, and opens its recording to you', async () => {
   const ctx = await setupTest();

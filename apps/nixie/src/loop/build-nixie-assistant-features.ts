@@ -154,7 +154,6 @@ export function buildNixieAssistantFeatures(
     runner: options.codeRunner ?? undefined,
     deliver: inbox.deliverFrom('code'),
     clock: options.clock,
-    homeThreadID: CONVERSATION_THREAD_ID,
   });
 
   return {

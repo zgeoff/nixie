@@ -2,7 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -34,17 +36,34 @@ async function setupTest(image = TEST_IMAGE) {
     },
     deliver: () => Promise.reject(new Error('the test sends no file')),
     clock,
-    homeThreadID: 'conversation',
   });
 
   const testHost = await startTestHost({
+    services: [
+      buildSubjectsService('agent', ['thread']),
+      files.create({
+        storage: createOutsideStorage().storage,
+        userID: 'user',
+        threadType: 'agent.thread',
+        uploads: [],
+      }),
+    ],
     features: [feature],
-    actors: [{ id: 'assistant', label: 'Assistant' }],
+    actors: [
+      { id: 'assistant', label: 'Assistant' },
+      { id: 'user', label: 'you' },
+    ],
   });
 
   return {
     clock,
-    run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run']),
+    run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run'], {
+      cause: [{ type: 'agent.thread', id: 'conversation' }],
+    }),
+    open: (file: string) =>
+      testHost.host
+        .capability({ id: 'user', label: 'you' }, ['files.open'])
+        .actByName('files.open', { file }),
     stop: () => testHost.host.stop(),
     readRunProcesses: () => {
       const ids = Bun.spawnSync([
@@ -99,7 +118,7 @@ test('it copies a file of an earlier run into a javascript program that reads it
   const second = await ctx.run.act('code.run', {
     language: 'javascript',
     program: "console.log(require('node:fs').readFileSync('data/orders.csv', 'utf8'));",
-    files: [{ path: 'data/orders.csv', file: written.file }],
+    files: [{ path: 'data/orders.csv', file: written }],
   });
 
   expect(second).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'apples,3\n' } });
@@ -113,16 +132,22 @@ test('it returns each file a typescript program writes under out/', async () => 
     program: String.raw`await Bun.write('out/totals.csv', 'pears,2\n'); await Bun.write('out/notes/a.txt', 'ok');`,
   });
 
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: {
-      kind: 'ran',
-      files: [
-        { path: 'out/notes/a.txt', bytes: 2, mediaType: 'text/plain' },
-        { path: 'out/totals.csv', bytes: 8, mediaType: 'text/csv' },
-      ],
-    },
-  });
+  invariant(result.kind === 'done', `the run ended ${result.kind}`);
+
+  const opened = [];
+
+  for (const file of result.value.files) {
+    const one = await ctx.open(file);
+
+    const value = one.kind === 'done' ? one.value : one.kind;
+
+    opened.push(value);
+  }
+
+  expect(opened).toStrictEqual([
+    { name: 'notes/a.txt', mediaType: 'text/plain', bytes: 2 },
+    { name: 'totals.csv', mediaType: 'text/csv', bytes: 8 },
+  ]);
 });
 
 test('it keeps no file, and names the limit, when out/ holds more than 50 files', async () => {
@@ -197,7 +222,7 @@ test.skipIf(process.env['NIXIE_CODE_IMAGE'] === undefined)(
         kind: 'ran',
         exitCode: 0,
         stdout: "8 1000 ['lo']\n",
-        files: [{ path: 'out/rows.csv', mediaType: 'text/csv' }],
+        files: [expect.any(String)],
       },
     });
   },

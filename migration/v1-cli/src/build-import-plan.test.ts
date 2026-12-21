@@ -128,17 +128,28 @@ async function setupTest() {
     enrol: (code: string) =>
       nixie.sessions.enrol({ clientActionID: 'enrol-laptop', code, deviceName: 'Laptop' }),
 
-    // Reads a file by the ID v1 gave it, as an actor in a thread.
-    readFile: async (v1FileID: string, as: 'owner' | 'assistant', threadID: string) => {
+    // Opens a file by the ID v1 gave it, as the assistant in a thread.
+    openFile: async (v1FileID: string, threadID: string) => {
       const subject = await nixie.host.shortIDs.resolve(v1FileID);
 
       invariant(subject !== null, `no imported file ${v1FileID}`);
 
       return nixie.host
-        .capability(nixie.actors[as], ['code.read-file'], {
+        .capability(nixie.actors.assistant, ['files.open'], {
           cause: [{ type: 'agent.thread', id: threadID }],
         })
-        .actByName('code.read-file', { file: subject.id });
+        .actByName('files.open', { file: subject.id });
+    },
+
+    // The text of a file by the ID v1 gave it, as the web route reads it once you opened it.
+    readFileText: async (v1FileID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(v1FileID);
+
+      invariant(subject !== null, `no imported file ${v1FileID}`);
+
+      const read = await nixie.files.readOpened(subject.id);
+
+      return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
     },
     readConversation: () =>
       nixie.host
@@ -314,12 +325,14 @@ test("it keeps a v1 task's file with its converted job's task, and out of the co
     sentTo: null,
   });
 
-  const inTask = await ctx.readFile('meterraw01', 'assistant', 'tasks/meterrun01');
-  const inConversation = await ctx.readFile('meterraw01', 'owner', 'conversation');
+  const inTask = await ctx.openFile('meterraw01', 'tasks/meterrun01');
+  const inConversation = await ctx.openFile('meterraw01', 'conversation');
+  const text = await ctx.readFileText('meterraw01');
 
-  expect({ inTask, inConversation }).toMatchObject({
-    inTask: { kind: 'done', value: { kind: 'file', name: 'raw.csv', content: btoa('412,413') } },
-    inConversation: { kind: 'refused', refusal: { kind: 'not-found' } },
+  expect({ inTask, inConversation, text }).toMatchObject({
+    inTask: { kind: 'done', value: { name: 'raw.csv', bytes: 7 } },
+    inConversation: { kind: 'refused', refusal: { kind: 'no-file' } },
+    text: '412,413',
   });
 });
 
@@ -341,7 +354,7 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
     origin: 'conversation',
   });
 
-  const sent = await ctx.readFile('meterlog01', 'owner', 'conversation');
+  const sent = await ctx.openFile('meterlog01', 'conversation');
 
   const read = await waitFor(async () => {
     const result = await ctx.readConversation();
@@ -361,12 +374,7 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
   }).toStrictEqual({
     sent: expect.objectContaining({
       kind: 'done',
-      value: {
-        kind: 'file',
-        name: 'log.txt',
-        mediaType: 'text/plain',
-        content: btoa('reading 412'),
-      },
+      value: { name: 'log.txt', mediaType: 'text/plain', bytes: 11 },
     }),
     messages: [
       { state: 'present', text: 'SYNTH-alpha' },
@@ -1296,7 +1304,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'agent.interrupt',
     'agent.transcript',
     'code.forget',
-    'code.read-file',
     'conversation.forget',
     'conversation.post',
     'conversation.read',

@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { ExecResult, SandboxSpec } from '@heynixie/sandbox';
 import type { StubSandboxSteps } from '@heynixie/sandbox/test-utils';
@@ -7,7 +9,9 @@ import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { code } from '../code.ts';
 import { makeCodeRunSlots } from './make-code-run-slots.ts';
+import type { CodeRunPlan } from './prepare-code-run.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
+import type { CodeRunFileInput } from './read-input-files.ts';
 
 async function setupTest() {
   const clock = createFakeClock();
@@ -17,12 +21,47 @@ async function setupTest() {
 
   const host = new AbortController();
 
+  // The size each input's facts report, by file ID, and each file whose bytes were read. A test
+  // fills the sizes, so a file can report more bytes than the test ever holds.
+  const sizes = new Map<string, number>();
+
+  const bytesRead: string[] = [];
+
+  const filesStandIn: CodeRunPlan['files'] = {
+    readInfo: (_context, fileID) => {
+      const bytes = sizes.get(fileID);
+
+      const info =
+        bytes === undefined
+          ? null
+          : { id: fileID, name: `${fileID}.csv`, mediaType: 'text/csv', bytes, durationMs: null };
+
+      return Promise.resolve(info);
+    },
+    readBytes: (_context, fileID) => {
+      bytesRead.push(fileID);
+
+      return Promise.resolve({
+        kind: 'read',
+        file: {
+          id: fileID,
+          name: `${fileID}.csv`,
+          mediaType: 'text/csv',
+          bytes: 1,
+          durationMs: null,
+        },
+        bytes: new Uint8Array(1),
+      });
+    },
+    stage: () => Promise.reject(new Error('the test stages no file')),
+  };
+
   const plan = {
     sandboxes: stub.adapter,
     image: 'test',
     clock,
     slots,
-    homeThreadID: 'conversation',
+    files: filesStandIn,
   };
 
   const feature = code({
@@ -30,19 +69,31 @@ async function setupTest() {
     deliver: () => Promise.reject(new Error('the test sends no file')),
   });
 
-  const store = await startTestHost({ features: [feature] });
+  const store = await startTestHost({
+    features: [feature],
+    services: [
+      files.create({
+        storage: createOutsideStorage().storage,
+        userID: 'user',
+        threadType: 'agent.thread',
+        uploads: [],
+      }),
+    ],
+  });
 
   return {
     clock,
     steps,
+    sizes,
+    bytesRead,
     calls: stub.calls,
     stopHost: () => {
       host.abort();
     },
-    run: () =>
+    run: (inputs: readonly CodeRunFileInput[] = []) =>
       prepareCodeRun(
         plan,
-        { language: 'bash', program: 'true' },
+        { language: 'bash', program: 'true', files: [...inputs] },
         {
           action: { actor: { id: 'assistant', label: 'Assistant' }, cause: [] },
           signal: host.signal,
@@ -130,14 +181,13 @@ test('it runs a new call once the cleanup of a create that never answered ends',
 
   expect(result).toStrictEqual({
     kind: 'ran',
-    scope: 'conversation',
     inputs: [],
     exitCode: 0,
     signal: null,
     stdout: '',
     stderr: '',
     limit: null,
-    written: [],
+    staged: [],
   });
 });
 
@@ -479,4 +529,44 @@ test('it answers with the run error, not stopped, when a step fails after the wa
     kind: 'refused',
     message: 'nixie could not finish the code run in its sandbox. A second call starts a new one.',
   });
+});
+
+test('it refuses inputs whose facts come to more than 64 MiB before it reads any of their bytes', async () => {
+  const ctx = await setupTest();
+
+  ctx.sizes.set('fle_oats', 33 * 1024 * 1024);
+  ctx.sizes.set('fle_rye', 33 * 1024 * 1024);
+  ctx.sizes.set('fle_spelt', 33 * 1024 * 1024);
+
+  const result = await ctx.run([
+    { path: 'oats.csv', file: 'fle_oats' },
+    { path: 'rye.csv', file: 'fle_rye' },
+    { path: 'spelt.csv', file: 'fle_spelt' },
+  ]);
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    message:
+      'The inputs come to 99.0 MiB, past the limit of 64.0 MiB. Pass fewer or smaller files.',
+  });
+
+  expect(ctx.bytesRead).toStrictEqual([]);
+});
+
+test('it refuses an input the caller may not open before it reads the bytes of any input', async () => {
+  const ctx = await setupTest();
+
+  ctx.sizes.set('fle_oats', 40);
+
+  const result = await ctx.run([
+    { path: 'oats.csv', file: 'fle_oats' },
+    { path: 'rye.csv', file: 'fle_rye' },
+  ]);
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    message: 'No file fle_rye is open to this conversation or task. It may have been forgotten.',
+  });
+
+  expect(ctx.bytesRead).toStrictEqual([]);
 });

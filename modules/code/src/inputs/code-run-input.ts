@@ -1,6 +1,6 @@
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_RUN_LIMITS } from '../constants.ts';
-import { buildFileIDField } from './build-file-id-field.ts';
 
 const PATH_PATTERN = /^[A-Za-z0-9._/-]+$/u;
 
@@ -13,7 +13,11 @@ const codeRunFileInput = z.strictObject(
       .describe(
         'Where the file lands, relative to the work folder and outside out/, such as data/orders.csv.',
       ),
-    file: buildFileIDField('The ID of a file an earlier code_run wrote here, such as fil_3k9a.'),
+    file: field
+      .file()
+      .describe(
+        'A file in this conversation, such as one an earlier code run wrote, by its file ID, such as fle_3k9a.',
+      ),
   },
   { error: 'give each file a path and the ID of a file, and nothing else' },
 );
@@ -36,7 +40,7 @@ export const codeRunInput = z.strictObject(
         error: 'set program to the code, up to 100,000 characters',
       })
       .describe(
-        'The program, which runs as one file in the work folder and writes the files it returns under out/.',
+        'The program, up to 100,000 characters, which runs as one file in the work folder and writes the files it returns under out/.',
       ),
     files: z
       .array(codeRunFileInput, { error: 'set files to a list of up to 50 { path, file } entries' })
@@ -52,7 +56,7 @@ export const codeRunInput = z.strictObject(
       })
       .optional()
       .describe(
-        'Input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "fil_3k9a"}]. Leave it out for none.',
+        'Up to 50 input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "fle_3k9a"}]. Leave it out for none.',
       ),
   },
   { error: (issue) => pickUnknownKeyIssue(issue) },

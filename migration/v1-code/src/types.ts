@@ -61,7 +61,7 @@ interface CodeImportCounts {
   readonly files: number;
   readonly sends: number;
 
-  // the bytes copied out of history into the code feature, each held twice from then on
+  // the bytes copied out of history into the files service, each held twice from then on
   readonly bytesCopied: number;
 
   // files whose tool result named no path, which keep their v1 ID as their name

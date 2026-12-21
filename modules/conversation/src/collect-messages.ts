@@ -26,7 +26,6 @@ export function collectMessages(
       atMs: row.at_ms,
       state: 'present' as const,
       text: opened.text,
-      ...(opened.file === undefined ? {} : { file: opened.file }),
       ...(opened.files === undefined ? {} : { files: [...opened.files] }),
     };
 

@@ -35,7 +35,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Forgets a code run: erases what it printed, every file it wrote and each send of them. Nothing can bring it back.
+  // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
   // effects: code.forget
   readonly 'code.forget': {
     readonly input: {
@@ -45,7 +45,6 @@ export interface Operations {
     readonly output: {
       readonly kind: 'forgotten';
       readonly files: number;
-      readonly sends: number;
       readonly erasedEvents: number;
       readonly erasedResults: number;
     };
@@ -54,32 +53,7 @@ export interface Operations {
     };
   };
 
-  // Returns the bytes of a file that a code run wrote, or that a task sent to this conversation.
-  // effects: code.read-file
-  readonly 'code.read-file': {
-    readonly input: {
-      // field: id of code.file
-      readonly file: string;
-    };
-    readonly output: {
-      readonly kind: 'file';
-
-      // field: outside-text
-      readonly name: string;
-      readonly mediaType: string;
-      readonly content: string;
-    };
-    readonly refusal:
-      | {
-          readonly kind: 'not-found';
-        }
-      | {
-          readonly kind: 'damaged';
-          readonly message: string;
-        };
-  };
-
-  // Runs a short program in a sandbox of its own, with no network, and returns what it printed and each file it wrote under out/. Use it to compute, convert or chart data. The program runs for at most 60 s with 512 MiB of memory, and up to 50 files of 20 MiB in total come back, each with an ID that a later code_run or code_send_file can use.
+  // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with file_send. Each call runs in a new code sandbox from the code image that nixie destroys when the call returns, so only files carry over, by file ID. The program has network none, credentials none and no route to nixie's tools, so it gets outside data only through files. The sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. pandas reads a CSV of up to about 90 MB in the 512 MiB of memory, so read a larger one with duckdb. The program runs 60 s at most. The inputs total 64 MiB at most, and out/ holds 50 files and 20 MiB at most, or the call returns no files. The result shows the first 32 KiB of each stream, with the rest as a file. A limit the program reaches comes back in limit, with the output so far.
   // effects: code.run
   readonly 'code.run': {
     readonly input: {
@@ -88,7 +62,7 @@ export interface Operations {
       readonly files?: readonly {
         readonly path: string;
 
-        // field: id of code.file
+        // field: file
         readonly file: string;
       }[];
     };
@@ -106,15 +80,7 @@ export interface Operations {
       // field: outside-text
       readonly stderr: string;
       readonly limit: string | null;
-      readonly files: readonly {
-        // field: id of code.file
-        readonly file: string;
-
-        // field: outside-text
-        readonly path: string;
-        readonly bytes: number;
-        readonly mediaType: string;
-      }[];
+      readonly files: readonly string[];
     };
     readonly refusal: {
       readonly kind: 'refused';
@@ -122,36 +88,24 @@ export interface Operations {
     };
   };
 
-  // Shows the owner a file that a code_run wrote here, under your reply: an image inline, and any other file as a download. Send one file per call. It sends nothing outside nixie.
+  // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file that a tool saved in this conversation. Send one file per call. It sends nothing outside nixie, and it refuses a forgotten file.
   // effects: code.send-file
   readonly 'code.send-file': {
     readonly input: {
-      // field: id of code.file
+      // field: file
       readonly file: string;
       readonly caption?: string;
     };
     readonly output: {
       readonly kind: 'sent';
 
-      // field: id of code.run
-      readonly run: string;
-
-      // field: id of code.file
+      // field: file
       readonly file: string;
-
-      // field: outside-text
-      readonly name: string;
-      readonly bytes: number;
-      readonly mediaType: string;
     };
-    readonly refusal:
-      | {
-          readonly kind: 'not-found';
-        }
-      | {
-          readonly kind: 'damaged';
-          readonly message: string;
-        };
+    readonly refusal: {
+      readonly kind: 'refused';
+      readonly message: string;
+    };
   };
 
   // Forgets a message: erases its words and the records that copied them.
@@ -221,12 +175,6 @@ export interface Operations {
 
           // field: owner-text
           readonly text: string;
-          readonly file?: {
-            readonly file: string;
-            readonly name: string;
-            readonly bytes: number;
-            readonly mediaType: string;
-          };
           readonly files?: readonly string[];
         }
       | {
@@ -240,12 +188,6 @@ export interface Operations {
           };
           readonly state: 'present';
           readonly text: string;
-          readonly file?: {
-            readonly file: string;
-            readonly name: string;
-            readonly bytes: number;
-            readonly mediaType: string;
-          };
           readonly files?: readonly string[];
         }
       | {

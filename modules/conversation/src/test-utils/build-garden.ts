@@ -6,12 +6,7 @@ interface GardenTables {
   garden_notes: { note_id: string };
 }
 
-const fileSchema = z.object({
-  file: z.string(),
-  name: z.string(),
-  bytes: z.number(),
-  mediaType: z.string(),
-});
+const fileIDsSchema = z.array(z.string()).optional();
 
 const receivedSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('accepted'), receipt: z.string() }),
@@ -63,7 +58,7 @@ export function buildGarden(deliver: Deliver) {
       text: z.string(),
       noteID: z.string(),
       failAfter: z.boolean(),
-      file: fileSchema.optional(),
+      files: fileIDsSchema,
     }),
     output: receivedSchema,
     impact: () => inside,
@@ -80,7 +75,7 @@ export function buildGarden(deliver: Deliver) {
         key: input.key,
         text: input.text,
         source: subject,
-        ...(input.file === undefined ? {} : { file: input.file }),
+        ...(input.files === undefined ? {} : { files: input.files }),
       });
 
       if (input.failAfter) {

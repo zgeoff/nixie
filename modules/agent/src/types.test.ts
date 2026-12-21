@@ -64,10 +64,6 @@ test('it accepts a port that delivers into a named thread as a thread inbox', ()
   expectTypeOf(deliver).toExtend<ThreadInbox['deliver']>();
 });
 
-test('it lets a delivered item carry a file', () => {
-  expectTypeOf<DeliveryItem>().toHaveProperty('file');
-});
-
 test('it types a thread receipt as a subject type, so a reply reference needs no cast', () => {
   expectTypeOf<Thread['receiptType']>().toExtend<SubjectRef['type']>();
 });

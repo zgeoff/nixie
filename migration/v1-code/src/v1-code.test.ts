@@ -1,12 +1,14 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import type { DeliveryItem } from '@heynixie/agent';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { code } from '@heynixie/code';
+import type { FileMessage } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
 import type { CodeImportPlan } from '@heynixie/code/import';
 import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
+import { createStoreStorage, files } from '@heynixie/files';
+import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import {
   activateImport,
@@ -95,18 +97,17 @@ async function setupTest(contents: V1Contents) {
   });
 
   const sandboxes = buildFakeCodeSandboxes(runFakeLines);
-  const delivered: DeliveryItem[] = [];
+  const delivered: FileMessage[] = [];
 
   const feature = code({
     sandboxes: sandboxes.sandboxes,
     image: 'code-test',
     clock: manualClock(0),
-    deliver: (_wired, item) => {
-      delivered.push(item);
+    deliver: (_wired, message) => {
+      delivered.push(message);
 
-      return Promise.resolve({ kind: 'accepted', receipt: item.key });
+      return Promise.resolve({ kind: 'accepted', receipt: message.key });
     },
-    homeThreadID: 'conversation',
   });
 
   const store = await createTestStore(listOwnerSchemas([feature]));
@@ -119,7 +120,16 @@ async function setupTest(contents: V1Contents) {
   const kept = { ...store, close: () => Promise.resolve() };
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
-  const services = [buildSubjectsService('agent', ['thread'])];
+
+  const services = [
+    buildSubjectsService('agent', ['thread']),
+    files.create({
+      storage: createStoreStorage(store),
+      userID: owner.id,
+      threadType: 'agent.thread',
+      uploads: [],
+    }),
+  ];
 
   const hostPlan = {
     features: [feature],
@@ -209,6 +219,14 @@ async function setupTest(contents: V1Contents) {
 
   await store.withWriteTransaction((tx) => importEvents(tx, log, history));
 
+  // The import probes the log once for each short ID it draws, so the probes count the draws. The
+  // spy keeps the log itself, because the event import finds its internals by that object.
+  const probes = spyOn(log, 'probeShortIDTaken');
+
+  onTestFinished(() => {
+    probes.mockRestore();
+  });
+
   const target: StagedStore = {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
@@ -247,7 +265,7 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        ['code.run', 'code.read-file', 'code.send-file', 'code.forget'],
+        ['code.run', 'code.send-file', 'code.forget', 'files.open'],
         { cause: [{ type: 'agent.thread', id: threadID }] },
       );
 
@@ -256,10 +274,18 @@ async function setupTest(contents: V1Contents) {
       resolveFile: async (shortID: string) => {
         const subject = await host.shortIDs.resolve(shortID);
 
-        return subject === null ? null : field.id('code.file').parse(subject.id);
+        return subject === null ? null : field.id('files.file').parse(subject.id);
       },
       owner: inThread(actors.ownerID, 'conversation'),
       assistant: (threadID: string) => inThread(actors.assistantID, threadID),
+
+      // As code in the thread prints the file.
+      catFile: (threadID: string, fileID: string) =>
+        inThread(actors.assistantID, threadID).actByName('code.run', {
+          language: 'bash',
+          program: 'cat input.txt',
+          files: [{ path: 'input.txt', file: fileID }],
+        }),
       stop: () => host.stop(),
     };
   };
@@ -271,20 +297,27 @@ async function setupTest(contents: V1Contents) {
     runImport: () => importer.run(v1.source, target),
     verify: () => importer.verify(v1.source, target),
     eventIDOf,
+    readProbedShortIDs: () => probes.mock.calls.map(([, shortID]) => shortID),
     writeCodeImport: (plan: CodeImportPlan) =>
-      store.withWriteTransaction((tx) =>
-        importEvents(
-          tx,
-          log,
-          buildCodeImportEvents(plan, () => crypto.randomUUID()),
-        ),
-      ),
+      store.withWriteTransaction(async (tx) => {
+        const events = buildCodeImportEvents(plan, () => crypto.randomUUID());
+
+        await importEvents(tx, log, events.records);
+
+        for (const content of events.contents) {
+          await writeImportedBytes(tx, content.fileID, content.sealed);
+        }
+      }),
     startNixie,
+
+    // The run a file copies, which wrote it.
     readRunID: (fileSubjectID: string) =>
       store.withReadTransaction(async (tx) => {
-        const events = await log.read(tx, { subject: { type: 'code.file', id: fileSubjectID } });
+        const events = await log.read(tx, { subject: { type: 'files.file', id: fileSubjectID } });
 
-        const runID = events.find((event) => event.kind === 'code.file-imported')?.clear?.['runID'];
+        const runID = events
+          .flatMap((event) => event.references)
+          .find((reference) => reference.target.type === 'code.run')?.target.id;
 
         return field.id('code.run').parse(runID);
       }),
@@ -376,11 +409,12 @@ test("it reads back an imported file's bytes under the ID v1 gave it, in the con
 
   invariant(fileID !== null, 'the v1 file ID names the imported file');
 
-  const read = await nixie.owner.act('code.read-file', { file: fileID });
+  const opened = await nixie.owner.act('files.open', { file: fileID });
+  const read = await nixie.catFile('conversation', fileID);
 
-  expect(read).toMatchObject({
-    kind: 'done',
-    value: { kind: 'file', name: 'beds.csv', mediaType: 'text/csv', content: btoa('pea,3') },
+  expect({ opened, read }).toMatchObject({
+    opened: { kind: 'done', value: { name: 'beds.csv', mediaType: 'text/csv', bytes: 5 } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } },
   });
 });
 
@@ -417,14 +451,11 @@ test("it keeps a task's imported file to that task's thread", async () => {
 
   expect({ inTask, inConversation }).toMatchObject({
     inTask: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
-    inConversation: {
-      kind: 'refused',
-      refusal: { message: `No file ${fileID} belongs to this conversation or task.` },
-    },
+    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] },
   });
 });
 
-test("it marks a task's file v1 sent, so the conversation reads it, and delivers nothing again", async () => {
+test("it opens a task's file v1 sent to the conversation, and delivers nothing again", async () => {
   const ctx = await setupTest({
     tasks: ['gardenrun1'],
     results: [
@@ -446,10 +477,10 @@ test("it marks a task's file v1 sent, so the conversation reads it, and delivers
 
   invariant(fileID !== null, 'the v1 file ID names the imported file');
 
-  const read = await nixie.owner.act('code.read-file', { file: fileID });
+  const read = await nixie.catFile('conversation', fileID);
 
   expect({ read, delivered: ctx.delivered }).toMatchObject({
-    read: { kind: 'done', value: { kind: 'file', name: 'kale.txt', content: btoa('kale') } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
     delivered: [],
   });
 });
@@ -588,25 +619,17 @@ test('it erases the v1 records a forgotten run and its send came from, and keeps
     keptAttachment: await ctx.readHistoryAttachment(12, 0),
     keptSend: await ctx.readHistoryPayload(14),
     forgottenFile: await nixie.resolveFile('k3x9m2p7qa'),
-    keptRead: await nixie.owner.act('code.read-file', { file: keptFile }),
+    keptRead: await nixie.catFile('conversation', keptFile),
   };
 
-  expect(after).toStrictEqual({
+  expect(after).toMatchObject({
     forgottenRun: { kind: 'erased', erasedAtMs: expect.any(Number) },
     forgottenSend: { kind: 'erased', erasedAtMs: expect.any(Number) },
     keptRun: { kind: 'present', payload: expect.any(Object) },
     keptAttachment: { kind: 'present', bytes: new TextEncoder().encode('kale') },
     keptSend: { kind: 'present', payload: expect.any(Object) },
     forgottenFile: null,
-    keptRead: {
-      kind: 'done',
-      actionID: expect.any(String),
-      sources: [
-        { type: 'code.file', id: keptFile },
-        { type: 'code.run', id: expect.any(String) },
-      ],
-      value: { kind: 'file', name: 'kale.txt', mediaType: 'text/plain', content: btoa('kale') },
-    },
+    keptRead: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
   });
 });
 
@@ -705,6 +728,34 @@ test('it leaves out a file on a thread that is neither the conversation nor a v1
       },
     ],
   });
+});
+
+test('it draws a run short ID only for a run whose files it keeps', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 12,
+        thread: 'conversation',
+        files: [
+          { fileID: 'r5t7y9u1io', path: 'out/kale.txt', text: 'kale', mediaType: 'text/plain' },
+        ],
+        fate: 'forgotten',
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  expect(ctx.readProbedShortIDs()).toStrictEqual([expect.any(String)]);
 });
 
 test('it names a file by its v1 ID, and counts it, when the tool result named no path', async () => {
@@ -823,7 +874,7 @@ test('it lists a v1 file the store does not hold when it verifies', async () => 
   ]);
 });
 
-test('#verify lists a copy that sits in another scope than the thread v1 kept it in', async () => {
+test('#verify lists a copy open to another thread than the one v1 kept it in', async () => {
   const ctx = await setupTest({
     tasks: ['gardenrun1'],
     results: [
@@ -842,7 +893,7 @@ test('#verify lists a copy that sits in another scope than the thread v1 kept it
     runs: [
       {
         runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        shortID: 'c7q2m',
+        shortID: 'exe_c7q2',
         scope: 'tasks/gardenrun1',
         atMs: 10_000,
         actorID: 'assistant-1',
@@ -866,7 +917,7 @@ test('#verify lists a copy that sits in another scope than the thread v1 kept it
   expect(mismatches).toStrictEqual([
     {
       what: 'code file k3x9m2p7qa',
-      detail: 'it sits in tasks/gardenrun1, and v1 kept it in conversation',
+      detail: 'v1 kept or sent it in conversation, and the copy opens to tasks/gardenrun1',
     },
   ]);
 });
@@ -890,7 +941,7 @@ test('#verify lists a send mark that no v1 send made', async () => {
     runs: [
       {
         runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        shortID: 'c7q2m',
+        shortID: 'exe_c7q2',
         scope: 'conversation',
         atMs: 10_000,
         actorID: 'assistant-1',
@@ -909,11 +960,9 @@ test('#verify lists a send mark that no v1 send made', async () => {
     sends: [
       {
         fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
-        runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        scope: 'conversation',
+        scope: 'tasks/gardenrun1',
         atMs: 11_000,
         actorID: 'assistant-1',
-        name: 'beds.csv',
         sourceEventID: ctx.eventIDOf(10),
       },
     ],
@@ -924,18 +973,19 @@ test('#verify lists a send mark that no v1 send made', async () => {
   expect(mismatches).toStrictEqual([
     {
       what: 'code file k3x9m2p7qa',
-      detail: 'v1 sent it to no thread, and the imported send marks name conversation',
+      detail:
+        'v1 kept or sent it in conversation, and the copy opens to conversation, tasks/gardenrun1',
     },
   ]);
 });
 
 test('#verify lists a v1 send that has no send mark', async () => {
   const ctx = await setupTest({
-    tasks: [],
+    tasks: ['gardenrun1'],
     results: [
       {
         sequence: 10,
-        thread: 'conversation',
+        thread: 'gardenrun1',
         files: [
           { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
         ],
@@ -948,8 +998,8 @@ test('#verify lists a v1 send that has no send mark', async () => {
     runs: [
       {
         runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        shortID: 'c7q2m',
-        scope: 'conversation',
+        shortID: 'exe_c7q2',
+        scope: 'tasks/gardenrun1',
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
@@ -972,7 +1022,8 @@ test('#verify lists a v1 send that has no send mark', async () => {
   expect(mismatches).toStrictEqual([
     {
       what: 'code file k3x9m2p7qa',
-      detail: 'v1 sent it to conversation, and the imported send marks name no thread',
+      detail:
+        'v1 kept or sent it in conversation, tasks/gardenrun1, and the copy opens to tasks/gardenrun1',
     },
   ]);
 });
@@ -1021,7 +1072,7 @@ test.each([
       runs: [
         {
           runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-          shortID: 'c7q2m',
+          shortID: 'exe_c7q2',
           scope: 'conversation',
           atMs: 10_000,
           actorID: 'assistant-1',
@@ -1093,7 +1144,7 @@ test('it imports no mark for a send whose own record v1 had forgotten, and keeps
 });
 
 test.each(['discarded', 'lost'] as const)(
-  'it marks a send whose own record v1 %s the key of, since v1 showed the file from the send alone',
+  'it opens a file to the thread of a send whose own record v1 %s the key of, since v1 showed the file from the send alone',
   async (fate) => {
     const ctx = await setupTest({
       tasks: ['gardenrun1'],
@@ -1116,12 +1167,9 @@ test.each(['discarded', 'lost'] as const)(
 
     invariant(fileID !== null, 'the v1 file ID names the imported file');
 
-    const read = await nixie.owner.act('code.read-file', { file: fileID });
+    const read = await nixie.catFile('conversation', fileID);
 
-    expect(read).toMatchObject({
-      kind: 'done',
-      value: { kind: 'file', name: 'beds.csv', content: btoa('pea,3') },
-    });
+    expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } });
   },
 );
 
@@ -1221,7 +1269,7 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
     runs: [
       {
         runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        shortID: 'c7q2m',
+        shortID: 'exe_c7q2',
         scope: 'tasks/gardenrun1',
         atMs: 10_000,
         actorID: 'assistant-1',
@@ -1240,11 +1288,9 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
     sends: [
       {
         fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
-        runID: '6f1d2c84-8a7e-4f0b-9d35-0c2b7e91a4d6',
-        scope: 'tasks/gardenrun1',
+        scope: 'tasks/seedorder2',
         atMs: 11_000,
         actorID: 'assistant-1',
-        name: 'beds.csv',
         sourceEventID: ctx.eventIDOf(11),
       },
     ],
@@ -1255,7 +1301,8 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
   expect(mismatches).toStrictEqual([
     {
       what: 'code file k3x9m2p7qa',
-      detail: 'v1 sent it to conversation, and the imported send marks name tasks/gardenrun1',
+      detail:
+        'v1 kept or sent it in conversation, tasks/gardenrun1, and the copy opens to tasks/gardenrun1, tasks/seedorder2',
     },
   ]);
 });

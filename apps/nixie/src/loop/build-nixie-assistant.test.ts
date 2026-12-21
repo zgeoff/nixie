@@ -47,7 +47,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     invariant(written !== undefined, 'the run wrote one file');
 
-    return written.file;
+    return written;
   };
 
   const setReminder = async (text: string, dueAtMs: number) => {
@@ -151,8 +151,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     forget: (messageID: string) => readYou().act('conversation.forget', { messageID }),
     writeCodeFile,
-    readCodeFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
-      readYou().act('code.read-file', { file: fileID }),
+    openFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
+      readYou().actByName('files.open', { file: fileID }),
+    catCodeFile: (threadID: string, fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
+      coder(threadID).act('code.run', {
+        language: 'bash',
+        program: 'cat in.txt',
+        files: [{ path: 'in.txt', file: fileID }],
+      }),
     sendCodeFile: (
       threadID: string,
       fileID: Awaited<ReturnType<typeof writeCodeFile>>,
@@ -383,10 +389,10 @@ test("it offers the model the skills, time and code tools, and keeps skills_list
   const names = ctx.requests[0]?.tools.map((tool) => tool.name) ?? [];
 
   expect(
-    names.filter((name) => /^(?:skills|time|instructions|code)_/u.test(name)).toSorted(),
+    names.filter((name) => /^(?:skills|time|instructions|code|file)_/u.test(name)).toSorted(),
   ).toStrictEqual([
     'code_run',
-    'code_send_file',
+    'file_send',
     'skills_edit',
     'skills_read',
     'skills_retire',
@@ -887,7 +893,7 @@ test("it refuses the conversation's code a file that a task's code wrote", async
   const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
   const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
 
-  expect(sent).toMatchObject({ kind: 'refused' });
+  expect(sent).toMatchObject({ kind: 'invalid', issues: [{ path: ['file'] }] });
 });
 
 test('it posts a file that a task sends to the conversation, under its caption', async () => {
@@ -901,28 +907,25 @@ test('it posts a file that a task sends to the conversation, under its caption',
   expect(texts).toStrictEqual(['The beet count']);
 });
 
-test('it lets you read a file that a task sent to the conversation', async () => {
+test("it lets the conversation's code read a file that a task sent to the conversation", async () => {
   const ctx = await setupTest([]);
   const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
 
   await ctx.sendCodeFile('tasks/gardenrun1', fileID, 'The beet count');
 
-  const read = await ctx.readCodeFile(fileID);
+  const read = await ctx.catCodeFile('conversation', fileID);
 
-  expect(read).toMatchObject({
-    kind: 'done',
-    value: { kind: 'file', name: 'beet.txt', mediaType: 'text/plain', content: btoa('beet') },
-  });
+  expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'beet' } });
 });
 
-test("it lets you read a file that the conversation's code wrote", async () => {
+test("it lets you open a file that the conversation's code wrote", async () => {
   const ctx = await setupTest([]);
   const fileID = await ctx.writeCodeFile('conversation', 'out/beet.txt', 'beet');
-  const read = await ctx.readCodeFile(fileID);
+  const opened = await ctx.openFile(fileID);
 
-  expect(read).toMatchObject({
+  expect(opened).toMatchObject({
     kind: 'done',
-    value: { kind: 'file', name: 'beet.txt', mediaType: 'text/plain', content: btoa('beet') },
+    value: { name: 'beet.txt', mediaType: 'text/plain', bytes: 4 },
   });
 });
 
@@ -940,9 +943,9 @@ test('it names the operation each task tool runs, under its tool name', () => {
 test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
   const names = buildNixieFeatures(buildMockActors()).assistant.taskToolNames;
 
-  expect(names.filter((name) => name.startsWith('code_')).toSorted()).toStrictEqual([
+  expect(names.filter((name) => /^(?:code|file)_/u.test(name)).toSorted()).toStrictEqual([
     'code_run',
-    'code_send_file',
+    'file_send',
   ]);
 });
 
