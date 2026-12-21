@@ -698,6 +698,37 @@ test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROO
   });
 });
 
+test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names no file, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', {
+    'b7e3c1a0-file': 'a picture of the beans',
+  });
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+    NIXIE_ROOT_KEY_PATH: join(ctx.folder, 'moved.key'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'nixie.db.last-backup'].filter((name) =>
+      existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-root-key: NIXIE_ROOT_KEY_PATH names .*moved\.key, where no file is, so the backup can't tell the root key from the files in .*kept-files; set it to the root key file nixie start reads, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
 test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exist, and writes no backup or record', async () => {
   const ctx = setupTest();
 

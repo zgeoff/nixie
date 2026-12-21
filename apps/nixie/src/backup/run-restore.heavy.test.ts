@@ -37,6 +37,9 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  // A barn host reads no root key, so a stand-in file gives a backup with files a key to leave out.
+  writeFileSync(join(folder, 'root.key'), 'a root key');
+
   const dataPath = join(folder, 'nixie.db');
   const lines: string[] = [];
   const clock = { now: () => 5000, sleep: () => Promise.resolve() };

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
@@ -23,6 +23,9 @@ function setupTest(storage: string) {
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
+
+  // The child reads no root key, so a stand-in file gives the backup a key to leave out.
+  writeFileSync(join(folder, 'root.key'), 'a root key');
 
   const spawn = (mode: string, holdAt: string) => {
     const child = Bun.spawn(
