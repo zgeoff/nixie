@@ -450,3 +450,82 @@ test.each(['const', 'enum', 'default', 'examples'])(
     });
   },
 );
+
+test.each(['const', 'enum', 'default', 'examples'])(
+  '#fillTriggerFields fills a trigger field whose property is named %s',
+  (name) => {
+    const schema = { type: 'object', properties: { [name]: { field: 'trigger' } } };
+
+    const filled = fillTriggerFields(schema, [
+      { on: 'bell.rang', description: 'The doorbell rings.', match: {} },
+    ]);
+
+    expect(filled).toStrictEqual({
+      type: 'object',
+      properties: {
+        [name]: {
+          anyOf: [
+            {
+              type: 'object',
+              description: 'The doorbell rings.',
+              properties: { on: { const: 'bell.rang' }, match: {} },
+              required: ['on', 'match'],
+              additionalProperties: false,
+            },
+          ],
+        },
+      },
+    });
+  },
+);
+
+test("#fillTriggerFields keeps the tool's own named part when a match's part would take its name", () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      label: { $ref: '#/$defs/trigger:tide.turned:at' },
+      when: { field: 'trigger' },
+    },
+    $defs: { 'trigger:tide.turned:at': { type: 'number' } },
+  };
+
+  const filled = fillTriggerFields(schema, [
+    {
+      on: 'tide.turned',
+      description: 'The tide turns.',
+      match: {
+        type: 'object',
+        properties: { at: { $ref: '#/$defs/at' } },
+        $defs: { at: { type: 'string', field: 'time' } },
+      },
+    },
+  ]);
+
+  expect(filled).toStrictEqual({
+    type: 'object',
+    properties: {
+      label: { $ref: '#/$defs/trigger:tide.turned:at' },
+      when: {
+        anyOf: [
+          {
+            type: 'object',
+            description: 'The tide turns.',
+            properties: {
+              on: { const: 'tide.turned' },
+              match: {
+                type: 'object',
+                properties: { at: { $ref: '#/$defs/trigger-2:tide.turned:at' } },
+              },
+            },
+            required: ['on', 'match'],
+            additionalProperties: false,
+          },
+        ],
+      },
+    },
+    $defs: {
+      'trigger:tide.turned:at': { type: 'number' },
+      'trigger-2:tide.turned:at': { type: 'string', field: 'time' },
+    },
+  });
+});
