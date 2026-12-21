@@ -26,7 +26,7 @@ test.each([
 
   await waitFor(
     () => {
-      expect(ctx.hits).toContain('/hit');
+      expect(ctx.requests).toStrictEqual(['/hit']);
     },
     { label: 'the bare page reaches the test server' },
   );
@@ -52,12 +52,14 @@ test.each([
 
   await waitFor(
     () => {
-      expect(ctx.hits).toContain('/hit');
+      expect(ctx.requests).toStrictEqual(['/hit']);
     },
     { label: 'the bare page reaches the test server' },
   );
 });
 
+// The card's load waits for the frames' own loads, so the sentinel the page sends after it reaches
+// the server after any request the HTML makes while it loads.
 test.each([
   ['an image', '<img src="ORIGIN/hit">'],
   ['a script', `<script>fetch('ORIGIN/hit')</script>`],
@@ -69,6 +71,23 @@ test.each([
     '<form action="ORIGIN/hit"><input name="q" value="x"></form><script>document.forms[0].submit()</script>',
   ],
   ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>'],
+])('it loads nothing and stays on the page for %s in a card frame', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.setHTML(html);
+
+  await ctx.view.navigate(`${ctx.origin}/card`);
+
+  const href: unknown = await ctx.view.evaluate(`fetch('/sentinel').then(() => location.href)`);
+
+  expect({ requests: ctx.requests, href }).toStrictEqual({
+    requests: ['/sentinel'],
+    href: `${ctx.origin}/card`,
+  });
+});
+
+// A link covers the whole frame, so the click at (200, 150) lands on it.
+test.each([
   [
     'a link',
     '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
@@ -91,28 +110,17 @@ test.each([
 
   await ctx.view.click(200, 150);
 
-  // Chrome sends a framed link's navigation after the click resolves, and a blocked one leaves no
-  // event the top page or the protocol session sees, so the page waits a second before the sentinel.
-  await ctx.view.evaluate(
-    `new Promise((resolve) => setTimeout(resolve, 1000)).then(() => fetch('/sentinel')).then(() => 'sent')`,
-  );
+  const href: unknown = await ctx.view.evaluate(`fetch('/sentinel').then(() => location.href)`);
 
-  await waitFor(
-    () => {
-      expect(ctx.sentinels).toBe(1);
-    },
-    { label: 'the page reaches the test server after the click' },
-  );
-
-  const href: unknown = await ctx.view.evaluate('location.href');
-
-  expect({ hits: ctx.hits, href }).toStrictEqual({ hits: [], href: `${ctx.origin}/card` });
+  expect({ requests: ctx.requests, href }).toStrictEqual({
+    requests: ['/sentinel'],
+    href: `${ctx.origin}/card`,
+  });
 });
 
 async function setupTest() {
-  const state: { hits: string[]; sentinels: number; pages: Record<string, string> } = {
-    hits: [],
-    sentinels: 0,
+  const state: { requests: string[]; pages: Record<string, string> } = {
+    requests: [],
     pages: {},
   };
 
@@ -125,10 +133,8 @@ async function setupTest() {
       return new Response(page, { headers: { 'content-type': 'text/html' } });
     }
 
-    if (path === '/sentinel') {
-      state.sentinels += 1;
-    } else if (path !== '/favicon.ico') {
-      state.hits.push(path);
+    if (path !== '/favicon.ico') {
+      state.requests.push(path);
     }
 
     return new Response('', { headers: { 'content-type': 'text/plain' } });
@@ -142,7 +148,7 @@ async function setupTest() {
 
   const origin = server.url.origin;
 
-  const view = new Bun.WebView({ backend: 'chrome', width: 800, height: 600 });
+  const view = new Bun.WebView({ backend: 'chrome' });
 
   onTestFinished(() => {
     view.close();
@@ -168,11 +174,10 @@ async function setupTest() {
         '/card': `<iframe sandbox="" referrerpolicy="no-referrer" title="As it will look" style="position:absolute;left:0;top:0;width:600px;height:400px;border:0" srcdoc="${framed}"></iframe>`,
       };
     },
-    get hits() {
-      return [...state.hits];
-    },
-    get sentinels() {
-      return state.sentinels;
+
+    // Each path the pages request from the test server, in the order the server sees them.
+    get requests() {
+      return [...state.requests];
     },
   };
 }
