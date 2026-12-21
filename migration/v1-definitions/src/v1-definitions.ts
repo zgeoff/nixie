@@ -1,6 +1,6 @@
 import type { EventEnvelope, EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { makeImportShortIDs } from '@heynixie/kernel/import';
+import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { SKILL_SHORT_ID_PREFIX, SKILL_SUBJECT_TYPE } from '@heynixie/skills';
 import { buildSkillVersion } from '@heynixie/skills/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -100,20 +100,24 @@ async function runDefinitionsImport(
   }
 
   // v1 gave a written skill no short ID, so each gets a random one in the kernel's form.
-  const newShortID = makeImportShortIDs(SKILL_SHORT_ID_PREFIX, {
-    bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
+  const result = await target.write(async (tx, log) => {
+    const newShortID = await mintImportShortIDs(tx, log, {
+      prefix: SKILL_SHORT_ID_PREFIX,
+      count: plan.skills.length,
+      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
+    });
+
+    const records = plan.skills.flatMap((skill) =>
+      buildSkillRecords(skill, {
+        assistantID: target.actors.assistantID,
+        eventIDOf: (sequence) => target.eventIDOf(sequence),
+        newID: () => crypto.randomUUID(),
+        newShortID,
+      }),
+    );
+
+    return importEvents(tx, log, records);
   });
-
-  const records = plan.skills.flatMap((skill) =>
-    buildSkillRecords(skill, {
-      assistantID: target.actors.assistantID,
-      eventIDOf: (sequence) => target.eventIDOf(sequence),
-      newID: () => crypto.randomUUID(),
-      newShortID,
-    }),
-  );
-
-  const result = await target.write((tx, log) => importEvents(tx, log, records));
 
   if (result.kind === 'refused') {
     throw new Error(

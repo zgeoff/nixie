@@ -3,17 +3,18 @@ import {
   CONTEXT_ROLE,
   COPIED_FROM_ROLE,
   EVENT_TARGET_TYPE,
+  MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
 } from '@heynixie/conversation';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
 import { buildConversationEvents } from './build-conversation-events.ts';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
 import type { StagedConversation, StagedMessage } from './collect-conversation-mismatches.ts';
 import { OPENED_V1_KINDS, collectConversationPlan } from './collect-conversation-plan.ts';
-import { createMessageShortIDs } from './create-message-short-ids.ts';
 import type { HistoryEvent, KeyGone, PlannedMessage } from './types.ts';
 
 // Imports the turns of the v1 conversation as conversation messages, so the owner can read and
@@ -42,13 +43,22 @@ async function runConversationImport(target: StagedStore) {
     };
   }
 
-  const records = buildConversationEvents(plan, {
-    systemID: target.actors.systemID,
-    newID: () => crypto.randomUUID(),
-    newShortID: createMessageShortIDs(),
-  });
+  // v1 gave its messages no short ID, so each gets a random one in the kernel's form.
+  const result = await target.write(async (tx, log) => {
+    const newShortID = await mintImportShortIDs(tx, log, {
+      prefix: MESSAGE_SHORT_ID_PREFIX,
+      count: plan.messages.length,
+      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
+    });
 
-  const result = await target.write((tx, log) => importEvents(tx, log, records));
+    const records = buildConversationEvents(plan, {
+      systemID: target.actors.systemID,
+      newID: () => crypto.randomUUID(),
+      newShortID,
+    });
+
+    return importEvents(tx, log, records);
+  });
 
   if (result.kind === 'refused') {
     throw new Error(
