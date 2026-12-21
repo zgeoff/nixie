@@ -10,6 +10,7 @@ import invariant from 'tiny-invariant';
 import type { StartedRelay } from '../relay/start-relay.ts';
 import { startRelay } from '../relay/start-relay.ts';
 import { buildCreateArgv } from './build-create-argv.ts';
+import type { RootProfile } from './build-create-argv.ts';
 import { buildDockerSandbox } from './build-docker-sandbox.ts';
 import { removeContainer } from './remove-container.ts';
 import { requireImage } from './require-image.ts';
@@ -21,6 +22,10 @@ export interface DockerRuntimeOptions {
 
   // the bundled relay, which a sandbox with an answer runs with the Bun in its image
   readonly relayScript: string;
+
+  // Runs each sandbox as root with these folders writable, as the code image's VM does. Left out,
+  // each runs as an unprivileged user.
+  readonly root?: RootProfile;
 }
 
 // The sandboxes service's containers carry a name and a label of their own, so neither this
@@ -82,7 +87,11 @@ export function startDockerRuntime(options: DockerRuntimeOptions): SandboxRuntim
       await requireDocker(
         options.dockerPath,
         'create',
-        buildCreateArgv({ name: toName(id), label: `${ID_LABEL}=${id}` }, full, null),
+        buildCreateArgv(
+          { name: toName(id), label: `${ID_LABEL}=${id}` },
+          full,
+          options.root ?? null,
+        ),
       );
 
       await requireDocker(options.dockerPath, 'start', ['start', toName(id)]);

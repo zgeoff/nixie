@@ -33,7 +33,7 @@ async function setupTest() {
       writeJourneyModel(folder, turns, { hasCode: true }),
     readTexts: readModelRequestTexts,
 
-    // Of the code sandboxes the model's nixie created, which the Docker adapter names after their
+    // Of the code sandboxes the model's nixie created, which the Docker runtime names after their
     // IDs, the ones Docker still holds, stopped ones too, or only the running ones.
     readCodeSandboxes: (model: JourneyModel, filter: 'all' | 'running') =>
       Bun.spawnSync([
@@ -49,7 +49,7 @@ async function setupTest() {
         .filter((line) => {
           const name = line.split(' ')[1] ?? '';
 
-          return model.codeSandboxIDs.some((id) => name === `nixie-sandbox-${id}`);
+          return model.codeSandboxIDs.some((id) => name === `nixie-sandboxes-${id}`);
         })
         .map((line) => line.split(' ')[0]),
     start: async (port: number, model: JourneyModel) => {

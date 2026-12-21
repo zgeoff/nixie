@@ -1,5 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import type { SandboxRuntime } from '@heynixie/sandbox';
+import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerRuntime } from '../docker/start-docker-runtime.ts';
 import { readRelayScript } from './read-relay-script.ts';
 
@@ -10,9 +11,14 @@ export interface TestRuntime {
   readonly made: ReadonlySet<string>;
 }
 
-// The Docker sandbox runtime, whose every container the end of the test removes.
-export async function setupTestRuntime(): Promise<TestRuntime> {
-  const docker = startDockerRuntime({ dockerPath: 'docker', relayScript: await readRelayScript() });
+// The Docker sandbox runtime, whose every container the end of the test removes. A root profile
+// runs each sandbox as root, as the code image's VM does.
+export async function setupTestRuntime(root?: RootProfile): Promise<TestRuntime> {
+  const docker = startDockerRuntime({
+    dockerPath: 'docker',
+    relayScript: await readRelayScript(),
+    ...(root === undefined ? {} : { root }),
+  });
 
   const made = new Set<string>();
 

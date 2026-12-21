@@ -34,7 +34,7 @@ export async function startCitingHost(options: CitingHostOptions) {
     buildNixieNotebook({ assistantActorID: 'assistant' }),
   ];
 
-  const services = buildNixieServices('UTC');
+  const services = buildNixieServices('UTC', null);
 
   // Each test actor's ID is its role, so the installation keeps these.
   const actors: Actors = {

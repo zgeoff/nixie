@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -14,10 +14,10 @@ import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 
 async function setupTest(replies: readonly ScriptedReply[]) {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost(replies, {
-    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+    codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 
   let nixie = testHost.nixie;

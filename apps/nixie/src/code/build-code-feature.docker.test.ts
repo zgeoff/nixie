@@ -5,14 +5,16 @@ import { join } from 'node:path';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
-import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
+import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildCodeFeature } from './build-code-feature.ts';
 
-// The code feature on the test host, with Docker sandboxes that run execs as root, as the code
-// image's VM does. The run's own clock is fake, so a test can pass the wall time at once.
+// The code feature on the test host, with the sandboxes service on the Docker runtime, which runs
+// execs as root, as the code image's VM does. The run's own clock is fake, so a test can pass the
+// wall time at once.
 async function setupTest(image = TEST_IMAGE) {
   const folder = mkdtempSync(join(tmpdir(), 'code-docker-'));
 
@@ -20,23 +22,33 @@ async function setupTest(image = TEST_IMAGE) {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const docker = await setupTestSandboxes(() => ({ path: join(folder, 'tools.sock') }), {
-    writablePaths: ['/work', '/opt/nixie'],
-  });
+  const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
 
-  // an owner of the test's own, as each host labels its sandboxes with its installation, so another
-  // run on the same Docker daemon never counts here
-  const owner = `code-run-${crypto.randomUUID()}`;
   const clock = createFakeClock();
 
   const feature = buildCodeFeature({
-    runner: {
-      sandboxes: { create: (spec) => docker.create({ ...spec, owner }) },
-      image,
-    },
+    runner: { runtime: docker.runtime, image },
     deliver: () => Promise.reject(new Error('the test sends no file')),
     clock,
   });
+
+  // Each container of a sandbox this test's runtime made, so another run on the same Docker daemon
+  // never counts here, with the running ones alone or the stopped ones too.
+  const listContainers = (filter: 'all' | 'running') =>
+    [...docker.made].flatMap((id) =>
+      Bun.spawnSync([
+        'docker',
+        'ps',
+        ...(filter === 'all' ? ['-a'] : []),
+        '-q',
+        '--filter',
+        `label=nixie.sandboxes.id=${id}`,
+      ])
+        .stdout.toString()
+        .trim()
+        .split('\n')
+        .filter((container) => container !== ''),
+    );
 
   const testHost = await startTestHost({
     services: [
@@ -47,6 +59,7 @@ async function setupTest(image = TEST_IMAGE) {
         threadType: 'agent.thread',
         uploads: [],
       }),
+      sandboxes.create({ runtime: docker.runtime, onFailure: () => {} }),
     ],
     features: [feature],
     actors: [
@@ -65,25 +78,11 @@ async function setupTest(image = TEST_IMAGE) {
         .capability({ id: 'user', label: 'you' }, ['files.open'])
         .actByName('files.open', { file }),
     stop: () => testHost.host.stop(),
-    readRunProcesses: () => {
-      const ids = Bun.spawnSync([
-        'docker',
-        'ps',
-        '-q',
-        '--filter',
-        `label=nixie.sandbox.owner=${owner}`,
-      ])
-        .stdout.toString()
-        .trim()
-        .split('\n')
-        .filter((id) => id !== '');
-
-      return ids.map((id) => Bun.spawnSync(['docker', 'top', id]).stdout.toString()).join('');
-    },
-    readLeftSandboxes: () =>
-      Bun.spawnSync(['docker', 'ps', '-aq', '--filter', `label=nixie.sandbox.owner=${owner}`])
-        .stdout.toString()
-        .trim(),
+    readRunProcesses: () =>
+      listContainers('running')
+        .map((container) => Bun.spawnSync(['docker', 'top', container]).stdout.toString())
+        .join(''),
+    readLeftSandboxes: () => listContainers('all').join('\n'),
   };
 }
 

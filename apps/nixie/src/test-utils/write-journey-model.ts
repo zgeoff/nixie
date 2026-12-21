@@ -1,10 +1,8 @@
-import { onTestFinished } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
-import type { Sandbox, SandboxSpec } from '@heynixie/sandbox';
-import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox-docker/test-utils';
-import type { TestSandboxes } from '@heynixie/sandbox-docker/test-utils';
+import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
+import type { TestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { ModelHostPorts } from '../model-guest/start-model-from-settings.ts';
@@ -36,7 +34,7 @@ export interface JourneyModel {
   // real fetch for everything else.
   readonly fetch: typeof fetch;
 
-  // Process sandboxes for the guests and Docker sandboxes for the model's code, in place of impd, and
+  // Process sandboxes for the guests and the Docker runtime for the model's code, in place of impd, and
   // the guest the release build writes.
   readonly ports: ModelHostPorts;
 
@@ -57,6 +55,11 @@ const MODEL_KEY = 'journey-model-key';
 
 // the name nixie start pins the code image under
 const CODE_IMAGE_NAME = 'nixie-code';
+
+// The Docker runtime the model's code runs on, opened by the first code run.
+interface CodeRuntimeHolder {
+  runtime: Promise<TestRuntime> | null;
+}
 
 // The requests and the turns left of the conversation, whose name is null, or of one task.
 interface JourneyRoute {
@@ -82,7 +85,7 @@ export async function writeJourneyModel(
 
   // Opened by the first code run and kept across restarts, so a test that runs no code needs no
   // Docker, and a restarted nixie finds the sandboxes its last run left.
-  const code: { sandboxes: Promise<TestSandboxes> | null } = { sandboxes: null };
+  const code: CodeRuntimeHolder = { runtime: null };
 
   const tasks = Object.entries(options.tasks ?? {}).map(([name, taskTurns]): JourneyRoute => ({
     name,
@@ -140,22 +143,6 @@ export async function writeJourneyModel(
       openSandboxes: (toolTarget) => {
         const guests = setupProcessSandboxes(toolTarget);
 
-        const createCode = async (spec: SandboxSpec) => {
-          // code runs as root with a writable work folder, as the code image's VM gives it
-          code.sandboxes ??= setupTestSandboxes(toolTarget, {
-            writablePaths: ['/work', '/opt/nixie'],
-          });
-
-          const opened = await code.sandboxes;
-          const sandbox = await opened.adapter.create(spec);
-
-          codeSandboxIDs.push(sandbox.id);
-
-          onTestFinished(() => destroyLeftSandbox(sandbox));
-
-          return sandbox;
-        };
-
         const images = new Map<string, string>();
 
         return Promise.resolve({
@@ -165,23 +152,42 @@ export async function writeJourneyModel(
 
             return Promise.resolve();
           },
-          create: (spec) => {
-            const pinned = { ...spec, image: images.get(spec.image) ?? spec.image };
-
-            return spec.image === CODE_IMAGE_NAME ? createCode(pinned) : guests.create(pinned);
-          },
-          removeOwned: async (owner) => {
-            const opened = await code.sandboxes;
-
-            const [removedGuests, removedCode] = await Promise.all([
-              guests.removeOwned(owner),
-              opened === null ? 0 : opened.adapter.removeOwned(owner),
-            ]);
-
-            return removedGuests + removedCode;
-          },
+          create: (spec) => guests.create({ ...spec, image: images.get(spec.image) ?? spec.image }),
+          removeOwned: guests.removeOwned,
         });
       },
+      openRuntime: () =>
+        Promise.resolve({
+          networks: ['none'],
+          create: async (id, spec, guestAnswer) => {
+            const opened = await openCodeRuntime(code);
+
+            codeSandboxIDs.push(id);
+
+            // nixie start names the code image as impd holds it, and Docker holds the test image
+            const pinned = {
+              ...spec,
+              image: spec.image === CODE_IMAGE_NAME ? TEST_IMAGE : spec.image,
+            };
+
+            return opened.runtime.create(id, pinned, guestAnswer);
+          },
+          open: async (id, spec, guestAnswer) => {
+            const opened = await openCodeRuntime(code);
+
+            return opened.runtime.open(id, spec, guestAnswer);
+          },
+          sleep: async (id) => {
+            const opened = await openCodeRuntime(code);
+
+            await opened.runtime.sleep(id);
+          },
+          destroy: async (id) => {
+            const opened = await openCodeRuntime(code);
+
+            await opened.runtime.destroy(id);
+          },
+        }),
       readGuestScript: readModelGuest,
     },
     requests: conversation.requests,
@@ -198,14 +204,10 @@ function readSystemText(body: string): string {
   return isRecord(parsed) ? JSON.stringify(parsed['system'] ?? '') : '';
 }
 
-// A restart removes the code sandbox a stop left while the end of the test destroys it too, and
-// Docker refuses the second removal while the first is still in progress.
-async function destroyLeftSandbox(sandbox: Sandbox): Promise<void> {
-  try {
-    await sandbox.destroy();
-  } catch (error) {
-    if (!String(error).includes('is already in progress')) {
-      throw error;
-    }
-  }
+// Code runs as root with a writable work folder, as the code image's VM gives it. The end of the
+// test removes every container the runtime made.
+function openCodeRuntime(code: CodeRuntimeHolder): Promise<TestRuntime> {
+  code.runtime ??= setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
+
+  return code.runtime;
 }

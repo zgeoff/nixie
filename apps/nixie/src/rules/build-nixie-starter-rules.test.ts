@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { toThreadRef } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
@@ -20,10 +20,10 @@ interface RulingRow {
 }
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost(replies, {
-    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+    codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 
   const nixie = testHost.nixie;
@@ -122,10 +122,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     readDataFileHolders: (
       texts: Readonly<Record<string, string>>,
     ): Readonly<Record<string, readonly string[]>> => {
-      const files = readdirSync(testHost.folder).map((name) => ({
-        name,
-        text: readFileSync(join(testHost.folder, name)).toString('latin1'),
-      }));
+      // A start that adds a migration, as the sandboxes service's first start does, first copies the
+      // store into a folder, which holds nothing from after the start.
+      const files = readdirSync(testHost.folder, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => ({
+          name: entry.name,
+          text: readFileSync(join(testHost.folder, entry.name)).toString('latin1'),
+        }));
 
       return {
         names: files.map((entry) => entry.name),

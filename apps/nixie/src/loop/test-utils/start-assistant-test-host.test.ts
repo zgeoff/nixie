@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -88,14 +88,14 @@ test('it shows the model the same short IDs on each run with the same ID source'
 });
 
 test('it offers the conversation and a task the code tools when it is given a code runner', async () => {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost(
     [
       { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
       { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
     ],
-    { codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' } },
+    { codeRunner: { runtime: fake.runtime, image: 'code-test' } },
   );
 
   await testHost.nixie.you.act('tasks.start', {
