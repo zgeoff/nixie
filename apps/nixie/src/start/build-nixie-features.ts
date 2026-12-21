@@ -5,6 +5,7 @@ import type { OperationsOf } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
+import { secrets } from '@heynixie/secrets';
 import { systemClock } from '@zgeoff/std';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
@@ -16,7 +17,7 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { MAX_MANDATE_HOURS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
-import type { Actors } from './types.ts';
+import type { Actors, BuildAddedFeatures } from './types.ts';
 
 // The deployment's model: the profile of its one credential binding, which runs until the owner
 // chooses another, and how a profile becomes a provider.
@@ -25,6 +26,8 @@ export interface NixieModelDeps {
   readonly makeProvider: (profile: ProviderProfile) => ModelProvider;
 }
 
+type VaultSend = Parameters<typeof secrets.create>[0]['send'];
+
 export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model' | 'prices'> {
   // null runs no turn, as install and import need.
   readonly model: NixieModelDeps | null;
@@ -32,8 +35,15 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
   // Rows for the operations of a feature a test adds to the plan.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
 
+  // The features a test adds to the plan. Left out, the plan adds none.
+  readonly buildAddedFeatures?: BuildAddedFeatures;
+
   // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
   readonly fileStorage: FileStorage | null;
+
+  // What the vault's renewals and revokes leave through: the network's fetch. null for install and
+  // a plan that is only listed, which fetch nothing, so each send there throws.
+  readonly vaultSend: VaultSend | null;
 }
 
 type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -48,6 +58,7 @@ export type NixieOperations = OperationsOf<
   readonly [
     ...ReturnType<typeof buildNixieServices>,
     NixieFeatureParts['files'],
+    NixieFeatureParts['vault'],
     NixieAssistant['agent'],
   ]
 >;
@@ -63,6 +74,7 @@ const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
   codeRunner: null,
   clock: systemClock,
   fileStorage: null,
+  vaultSend: null,
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -107,9 +119,19 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     modelChoice: parts.modelChoice,
     assistant,
     capabilities,
-    features: [...parts.features, assistant.tasks] as const,
+    features: [
+      ...parts.features,
+      assistant.tasks,
+      ...(options.buildAddedFeatures?.(parts.vault) ?? []),
+    ] as const,
     files: parts.files,
-    services: [...buildNixieServices(options.zone()), parts.files, assistant.agent] as const,
+    vault: parts.vault,
+    services: [
+      ...buildNixieServices(options.zone()),
+      parts.files,
+      parts.vault,
+      assistant.agent,
+    ] as const,
   };
 }
 
@@ -119,6 +141,7 @@ function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
   const files = buildNixieFiles(actors, options.fileStorage);
+  const vault = secrets.create({ send: options.vaultSend ?? sendNothing });
   const assistant = buildNixieAssistantFeatures(actors, { ...options, files });
 
   return {
@@ -126,7 +149,13 @@ function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
     signIn,
     modelChoice,
     files,
+    vault,
     assistant,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };
+}
+
+// The vault's way out on install and on a plan only listed, where nothing renews or revokes.
+function sendNothing(url: string): Promise<Response> {
+  return Promise.reject(new Error(`this plan has no network, so nothing was sent to ${url}`));
 }

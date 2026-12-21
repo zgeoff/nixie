@@ -3,6 +3,7 @@ import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
+import type { WaysOut } from '@heynixie/network';
 import type { Encoder } from '@heynixie/search';
 import type { CarriedJob } from '@heynixie/tasks';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -12,7 +13,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { NixieModelDeps } from './build-nixie-features.ts';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { NIXIE_STOP_TIMEOUT_MS, RESULTS_KEPT_MS } from './constants.ts';
-import type { Actors } from './types.ts';
+import type { Actors, BuildAddedFeatures } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
@@ -50,9 +51,17 @@ export interface NixieHostDeps {
   // with its callers, such as the conversation.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
 
+  // The features a test adds to the plan, built on the plan's own vault. Left out, the plan adds
+  // none.
+  readonly buildAddedFeatures?: BuildAddedFeatures;
+
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
+
+  // The one way out of nixie, which the vault's renewals and revokes leave through. Left out, the
+  // vault sends nothing, as install and a plan built only to be listed need.
+  readonly network?: WaysOut;
 }
 
 export interface NixiePlanOptions {
@@ -109,7 +118,11 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       clock: parts.clock,
       ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
       ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
+      ...(parts.buildAddedFeatures === undefined
+        ? {}
+        : { buildAddedFeatures: parts.buildAddedFeatures }),
       fileStorage: parts.fileStorage ?? null,
+      vaultSend: parts.network?.fetch ?? null,
     });
   } catch (error) {
     void search.close();
@@ -145,9 +158,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
-
-    // This distribution keeps no secret, so a result reads as it came.
-    scrubText: (text) => text,
+    scrubText: built.vault.scrubText,
     outbox: { get: () => built.assistant.outbox },
   };
 }

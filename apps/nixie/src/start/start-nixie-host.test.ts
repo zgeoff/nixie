@@ -10,6 +10,7 @@ import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
+import type { BuildAddedFeatures } from './types.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-host-'));
@@ -69,6 +70,8 @@ function setupTest() {
     writeKey,
     install: () => installNixieHost(config, deps),
     start,
+    startAdding: (buildAddedFeatures: BuildAddedFeatures) =>
+      startNixieHost(config, { ...deps, buildAddedFeatures }),
     startInstalled,
   };
 }
@@ -123,6 +126,22 @@ test('it refuses a second host on a store another host holds', async () => {
   const result = await ctx.start();
 
   expect(result).toMatchObject({ kind: 'refused', reason: 'store-locked' });
+});
+
+test('it frees the store for the next start when building an added feature throws', async () => {
+  const ctx = setupTest();
+
+  await ctx.install();
+
+  await Promise.allSettled([
+    ctx.startAdding(() => {
+      throw new Error('the shed feature did not build');
+    }),
+  ]);
+
+  const result = await ctx.start();
+
+  expect(result).toMatchObject({ kind: 'started' });
 });
 
 test('it opens the search encoder in a start and closes it once the host stops', async () => {

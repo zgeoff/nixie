@@ -2,12 +2,14 @@ import { createStoreStorage } from '@heynixie/files';
 import type { FilesWeb } from '@heynixie/files';
 import type { Capability, Host, KeyRing, OpenedInstallation } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
+import { openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Store } from '@heynixie/storage';
 import { buildSessionPort } from '../transport/sessions/build-session-port.ts';
 import type { SessionPort } from '../transport/types.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
+import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import type { Actors, NixieRole } from './types.ts';
@@ -62,14 +64,52 @@ export interface NixieOpening {
   readonly endUpgrade?: () => Promise<void>;
 }
 
-// Starts the standard distribution's host on a store that is open and locked. A refusal closes the
-// store.
+type ResolvedPlan =
+  | {
+      readonly kind: 'planned';
+      readonly installation: OpenedInstallation<NixieRole>;
+      readonly nixie: Nixie;
+      readonly stopNetwork: () => void;
+    }
+  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+// Starts the standard distribution's host on a store that is open and locked. A refusal or a throw
+// closes the store, which frees its writer lock.
 export async function openNixieHost(
   store: Store,
   opening: NixieOpening,
   options: NixiePlanOptions,
   deps: NixieHostDeps,
 ): Promise<OpenedHost> {
+  let resolved: ResolvedPlan;
+
+  try {
+    resolved = await resolveNixiePlan(store, opening, options, deps);
+  } catch (error) {
+    await store.close().catch(() => {});
+
+    throw error;
+  }
+
+  if (resolved.kind === 'refused') {
+    await store.close();
+
+    return resolved;
+  }
+
+  return startNixie(resolved.installation, resolved.nixie, {
+    ...deps,
+    stopNetwork: resolved.stopNetwork,
+  });
+}
+
+// Opens the installation and builds the plan the host starts from, before anything owns the store.
+async function resolveNixiePlan(
+  store: Store,
+  opening: NixieOpening,
+  options: NixiePlanOptions,
+  deps: NixieHostDeps,
+): Promise<ResolvedPlan> {
   const installation = await openInstallation(store, {
     ...opening,
     clock: deps.clock,
@@ -78,15 +118,18 @@ export async function openNixieHost(
   });
 
   if (installation.kind === 'refused') {
-    await store.close();
-
     return installation;
   }
+
+  const network = buildStoppableWaysOut(
+    deps.network ?? openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: [] }),
+  );
 
   const nixie = buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
+    network: network.waysOut,
   });
 
   const issue = findConsentIssue(
@@ -97,18 +140,16 @@ export async function openNixieHost(
   if (issue !== null) {
     const closing = await nixie.closeSearch();
 
-    await store.close();
-
     return { kind: 'refused', reason: 'consent', detail: [issue, ...closing].join('; ') };
   }
 
-  return startNixie(installation, nixie, deps);
+  return { kind: 'planned', installation, nixie, stopNetwork: network.stop };
 }
 
 async function startNixie(
   installation: OpenedInstallation<NixieRole>,
   nixie: Nixie,
-  deps: NixieHostDeps,
+  deps: NixieHostDeps & { readonly stopNetwork: () => void },
 ): Promise<OpenedHost> {
   const started = await startHost(installation, nixie, {
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
@@ -159,10 +200,15 @@ async function startNixie(
       hostCodes: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         const stopped = await host.stop().catch(async (error: unknown) => {
+          deps.stopNetwork();
+
           await nixie.closeSearch();
 
           throw error;
         });
+
+        // Ends a renewal still in flight, which the host's stop doesn't wait for.
+        deps.stopNetwork();
 
         const closing = await nixie.closeSearch();
 
