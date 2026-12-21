@@ -1068,13 +1068,13 @@ test('it remembers a fact from your message and a note it wrote, citing both by 
   ]);
 });
 
-test('it edits a memory to come from a note alone, citing the note by short ID', async () => {
+test('it adds a note to the sources a memory keeps, citing the note by short ID in an edit', async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'notebook_write', input: { title: 'Garlic', body: 'Plant in March.' } }] },
     { text: 'Saved a note.' },
   ]);
 
-  await ctx.post('Plant the garlic in March.');
+  const messageID = await ctx.post('Plant the garlic in March.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -1125,7 +1125,10 @@ test('it edits a memory to come from a note alone, citing the note by short ID',
     {
       text: 'Plants garlic in March',
       version: 2,
-      sources: [{ source: { type: 'notebook.note', id: noteID }, isForgotten: false }],
+      sources: [
+        { source: { type: 'conversation.message', id: messageID }, isForgotten: false },
+        { source: { type: 'notebook.note', id: noteID }, isForgotten: false },
+      ],
     },
   ]);
 });

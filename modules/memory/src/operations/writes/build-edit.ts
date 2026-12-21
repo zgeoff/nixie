@@ -19,14 +19,15 @@ import {
   toProvenance,
 } from './pick-write-outcome.ts';
 
-// Writes a new version that keeps each field the input leaves out. The version is the owner's only
-// when the owner wrote it. An edit that changes nothing makes no version.
+// Writes a new version that keeps each field the input leaves out, and adds the sources it cites to
+// the ones the item keeps. The version is the owner's only when the owner wrote it. An edit that
+// changes nothing makes no version.
 export function buildEdit(
   parts: MemoryParts,
 ): Operation<MemoryScope, EditInput, z.infer<typeof writtenOutput>, z.infer<typeof memoryRefusal>> {
   return {
     description:
-      "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. A from you give replaces the item's sources.",
+      "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first. It also refuses a from that names something it cannot read, or that was forgotten. A from you give adds to the sources the item already cites.",
     toolName: 'memory_edit',
     input: editInput,
     output: writtenOutput,
@@ -89,6 +90,6 @@ function buildEditedBody(current: StoredBody, input: EditInput): StoredBody {
     triggers: input.triggers ?? current.triggers,
     subject: input.subject ?? current.subject,
     untilMs: input.until === undefined ? current.untilMs : input.until,
-    sources: input.from === undefined ? current.sources : collectUniqueSources(input.from),
+    sources: collectUniqueSources([...current.sources, ...(input.from ?? [])]),
   };
 }
