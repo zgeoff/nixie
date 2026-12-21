@@ -21,6 +21,23 @@ test('#abortRunning aborts each run whose cause holds an erased subject, once, a
   ]);
 });
 
+test('#abortRunning leaves a run that an abort listener begins in the same cause', () => {
+  const grants = createCauseGrants();
+  const north = { type: 'garden.bed', id: 'north' };
+  const first = grants.startRun([north]);
+  const begun: ReturnType<typeof grants.startRun>[] = [];
+
+  first.signal.addEventListener('abort', () => {
+    begun.push(grants.startRun([north]));
+  });
+
+  grants.abortRunning([north], null);
+
+  expect(
+    begun.map((next) => ({ aborted: next.signal.aborted, erased: next.erased })),
+  ).toStrictEqual([{ aborted: false, erased: [] }]);
+});
+
 test('#abortRunning tells each run what was erased, whatever its cause', () => {
   const grants = createCauseGrants();
   const north = { type: 'garden.bed', id: 'north' };

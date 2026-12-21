@@ -88,7 +88,10 @@ export function createCauseGrants(): CauseGrants {
       runs.delete(run);
     },
     abortRunning: (subjects, except) => {
-      for (const entry of runs.values()) {
+      // A listener may begin the next run in the cause, which this forget leaves alone.
+      const running = [...runs.values()];
+
+      for (const entry of running) {
         if (except !== null && entry.run.actionID === except) {
           continue;
         }
