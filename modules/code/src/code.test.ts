@@ -17,6 +17,9 @@ async function setupTest() {
   const fake = buildFakeCodeSandboxes(runFakeLines);
   const outside = createOutsideStorage();
   const delivered: FileMessage[] = [];
+
+  // the reason the receiver gives while it waits; none while it takes each message
+  const waiting: string[] = [];
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
 
@@ -41,6 +44,12 @@ async function setupTest() {
         }),
     },
     deliver: async (wired, message) => {
+      const [reason] = waiting;
+
+      if (reason !== undefined) {
+        return { kind: 'wait', reason };
+      }
+
       const refused = await service.give(wired, {
         fileIDs: message.files,
         threadID: 'conversation',
@@ -94,6 +103,9 @@ async function setupTest() {
     fake,
     outside,
     delivered,
+    holdDeliveries: (reason: string) => {
+      waiting.push(reason);
+    },
     user: capabilityOfUser(),
     conversation: inThread('conversation'),
     outsideThreads: testHost.host.capability(assistant, [...reach]),
@@ -421,6 +433,28 @@ test('it refuses to send a file whose stored bytes are gone, and delivers nothin
       refusal: {
         kind: 'refused',
         message: `No file ${file} is open to this conversation or task. It may have been forgotten.`,
+      },
+    },
+    delivered: [],
+  });
+});
+
+test('it refuses to send a file the conversation does not take yet, and delivers nothing', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.writeFile('out/parsnip.txt', 'parsnip');
+
+  ctx.holdDeliveries('the conversation is busy');
+
+  const result = await ctx.conversation.act('code.send-file', { file });
+
+  expect({ result, delivered: ctx.delivered }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'refused',
+        message:
+          'The conversation did not take the file, so nixie sent nothing: the conversation is busy. Call again later to send it.',
       },
     },
     delivered: [],

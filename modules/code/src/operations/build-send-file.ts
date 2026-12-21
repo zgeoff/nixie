@@ -84,7 +84,10 @@ export function buildSendFile(
       });
 
       if (received.kind === 'wait') {
-        throw new Error(`the conversation did not take the file: ${received.reason}`);
+        return refuse({
+          kind: 'refused',
+          message: `The conversation did not take the file, so nixie sent nothing: ${received.reason}. Call again later to send it.`,
+        } as const);
       }
 
       return done({ kind: 'sent', file: input.file } as const);
