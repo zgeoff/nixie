@@ -621,7 +621,11 @@ test('it gives no bytes of a file that was forgotten while they came', async () 
 
   const looked = await ctx.inThread('home', 'shed.look', { file: fileID });
 
-  expect(looked).toMatchObject({ kind: 'refused', refusal: { kind: 'gone' } });
+  expect(looked).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
+  });
 });
 
 test.each(['put', 'stored', 'before-save'] as const)(
