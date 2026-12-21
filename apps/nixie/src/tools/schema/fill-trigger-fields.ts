@@ -11,13 +11,19 @@ export function fillTriggerFields(
   return triggers.length === 0 ? schema : fillNode(schema, triggers);
 }
 
+// Keywords whose value is data a value may hold, never a schema, so nothing under them is a field.
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['const', 'enum', 'default', 'examples']);
+
 function fillNode(node: SchemaNode, triggers: readonly TriggerListing[]): SchemaNode {
   if (node['field'] === 'trigger') {
     return buildTriggerBranches(node, triggers);
   }
 
   return Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [key, fillValue(value, triggers)]),
+    Object.entries(node).map(([key, value]) => [
+      key,
+      DATA_KEYWORDS.has(key) ? value : fillValue(value, triggers),
+    ]),
   );
 }
 

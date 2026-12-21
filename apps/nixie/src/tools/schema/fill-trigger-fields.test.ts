@@ -9,6 +9,7 @@ import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { makeToolSurface } from '../make-tool-surface.ts';
 import type { TriggerListing } from '../types.ts';
+import { fillTriggerFields } from './fill-trigger-fields.ts';
 
 interface HomeScope extends Scope {
   readonly name: 'home';
@@ -311,3 +312,22 @@ test('it takes any trigger by name in a trigger field while the caller has nothi
     isError: false,
   });
 });
+
+test.each(['const', 'enum', 'default', 'examples'])(
+  '#fillTriggerFields leaves a value under %s as it is, though it looks like a trigger field',
+  (keyword) => {
+    const schema = {
+      type: 'object',
+      properties: { mode: { [keyword]: [{ field: 'trigger' }] } },
+    };
+
+    const filled = fillTriggerFields(schema, [
+      { on: 'bell.rang', description: 'The doorbell rings.', match: {} },
+    ]);
+
+    expect(filled).toStrictEqual({
+      type: 'object',
+      properties: { mode: { [keyword]: [{ field: 'trigger' }] } },
+    });
+  },
+);
