@@ -30,6 +30,10 @@ async function setupTest() {
           payload: {},
         }),
       ),
+    eraseEvent: (eventID: string) =>
+      store.withWriteTransaction((tx) =>
+        log.erase(tx, { eventID }, { actorID: 'importer', atMs: 2000 }),
+      ),
     mint: (count: number, draws: number[][]) =>
       store.withReadTransaction(async (tx) => {
         const newShortID = await mintImportShortIDs(tx, log, {
@@ -47,6 +51,20 @@ test('it draws a new short ID when the first one it draws is already in use in t
   const ctx = await setupTest();
 
   await ctx.writeEventWithShortID('msg_0123');
+
+  const minted = await ctx.mint(1, [
+    [0, 1, 2, 3],
+    [4, 5, 6, 7],
+  ]);
+
+  expect(minted).toStrictEqual(['msg_4567']);
+});
+
+test('it draws a new short ID when the first one it draws still names an erased subject', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeEventWithShortID('msg_0123');
+
+  await ctx.eraseEvent(written.eventID);
 
   const minted = await ctx.mint(1, [
     [0, 1, 2, 3],

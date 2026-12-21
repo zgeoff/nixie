@@ -9,11 +9,12 @@ export interface ImportShortIDRequest {
   readonly ids: Pick<IDSource, 'bytes'>;
 }
 
-// An import writes its short IDs itself, so it redraws as the writer does: it keeps only an ID that
-// the log doesn't hold and that no earlier draw kept. The returned function hands them out in order.
+// An import writes its short IDs itself, so it redraws: it keeps only an ID that no subject in the
+// log holds, an erased one included, and that no earlier draw kept. The returned function hands
+// them out in order.
 export async function mintImportShortIDs(
   tx: ReadTransaction,
-  log: Pick<EventLog, 'resolveShortID'>,
+  log: Pick<EventLog, 'probeShortIDTaken'>,
   request: ImportShortIDRequest,
 ): Promise<() => string> {
   const minted = new Set<string>();
@@ -21,7 +22,7 @@ export async function mintImportShortIDs(
   while (minted.size < request.count) {
     const candidate = buildShortID(request.prefix, request.ids.bytes(SHORT_ID_BYTES));
 
-    if (!minted.has(candidate) && (await log.resolveShortID(tx, candidate)) === null) {
+    if (!minted.has(candidate) && !(await log.probeShortIDTaken(tx, candidate))) {
       minted.add(candidate);
     }
   }
