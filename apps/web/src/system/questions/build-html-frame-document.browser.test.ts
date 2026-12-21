@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import { createFrameLog } from '../test-utils/create-frame-log.ts';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 
 // Each row's HTML names the test server as ORIGIN.
@@ -58,65 +59,116 @@ test.each([
   );
 });
 
-// The card's load waits for the frames' own loads, so the sentinel the page sends after it reaches
-// the server after any request the HTML makes while it loads.
+// Each row names what Chrome logs when the card frame blocks the HTML's request. A blocked request
+// never reaches the network, so once Chrome logs the block, the server's list is final.
 test.each([
-  ['an image', '<img src="ORIGIN/hit">'],
-  ['a script', `<script>fetch('ORIGIN/hit')</script>`],
-  ['a stylesheet', '<link rel="stylesheet" href="ORIGIN/hit">'],
-  ['a prefetch', '<link rel="prefetch" href="ORIGIN/hit">'],
-  ['a meta refresh', '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">'],
+  ['an image', '<img src="ORIGIN/hit">', "Loading the image 'ORIGIN/hit' violates"],
+  [
+    'a script',
+    `<script>fetch('ORIGIN/hit')</script>`,
+    "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed",
+  ],
+  [
+    'a stylesheet',
+    '<link rel="stylesheet" href="ORIGIN/hit">',
+    "Loading the stylesheet 'ORIGIN/hit' violates",
+  ],
+  [
+    'a prefetch',
+    '<link rel="prefetch" href="ORIGIN/hit">',
+    "Fetching content from 'ORIGIN/hit' violates",
+  ],
+  [
+    'a meta refresh',
+    '<meta http-equiv="refresh" content="0;url=ORIGIN/hit">',
+    "Refused to execute the redirect specified via '<meta http-equiv='refresh'",
+  ],
   [
     'a form a script sends',
     '<form action="ORIGIN/hit"><input name="q" value="x"></form><script>document.forms[0].submit()</script>',
+    "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed",
   ],
-  ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>'],
-])('it loads nothing and stays on the page for %s in a card frame', async (_name, html) => {
-  const ctx = await setupTest();
+  [
+    'a nested frame',
+    '<iframe src="ORIGIN/hit"></iframe>',
+    `Framing 'ORIGIN/' violates the following Content Security Policy directive: "frame-src about:"`,
+  ],
+])(
+  'it loads nothing and stays on the page for %s in a card frame',
+  async (_name, html, blocked) => {
+    const ctx = await setupTest();
 
-  ctx.setHTML(html);
+    ctx.setHTML(html);
 
-  await ctx.view.navigate(`${ctx.origin}/card`);
+    const log = await createFrameLog(ctx.view);
 
-  const href: unknown = await ctx.view.evaluate(`fetch('/sentinel').then(() => location.href)`);
+    await ctx.view.navigate(`${ctx.origin}/card`);
 
-  expect({ requests: ctx.requests, href }).toStrictEqual({
-    requests: ['/sentinel'],
-    href: `${ctx.origin}/card`,
-  });
-});
+    await waitFor(
+      () => {
+        expect(log.texts).toContainEqual(
+          expect.stringContaining(blocked.replaceAll('ORIGIN', ctx.origin)),
+        );
+      },
+      { label: 'Chrome logs that the card frame blocked the request' },
+    );
+
+    const href: unknown = await ctx.view.evaluate('location.href');
+
+    expect({ requests: ctx.requests, href }).toStrictEqual({
+      requests: [],
+      href: `${ctx.origin}/card`,
+    });
+  },
+);
 
 // A link covers the whole frame, so the click at (200, 150) lands on it.
 test.each([
   [
     'a link',
     '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+    `Framing 'ORIGIN/' violates the following Content Security Policy directive: "frame-src about:"`,
   ],
   [
     'a link to the top page',
     '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
+    "Unsafe attempt to initiate navigation for frame with origin 'ORIGIN' from frame with URL 'about:srcdoc'",
   ],
-])('it loads nothing and stays on the page for %s in a card frame', async (_name, html) => {
-  const ctx = await setupTest();
+])(
+  'it loads nothing and stays on the page for %s in a card frame',
+  async (_name, html, blocked) => {
+    const ctx = await setupTest();
 
-  ctx.setHTML(html);
+    ctx.setHTML(html);
 
-  await ctx.view.navigate(`${ctx.origin}/card`);
+    const log = await createFrameLog(ctx.view);
 
-  // A frame takes clicks only once Chrome has drawn it.
-  await ctx.view.evaluate(
-    'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(1))))',
-  );
+    await ctx.view.navigate(`${ctx.origin}/card`);
 
-  await ctx.view.click(200, 150);
+    // A frame takes clicks only once Chrome has drawn it.
+    await ctx.view.evaluate(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(1))))',
+    );
 
-  const href: unknown = await ctx.view.evaluate(`fetch('/sentinel').then(() => location.href)`);
+    await ctx.view.click(200, 150);
 
-  expect({ requests: ctx.requests, href }).toStrictEqual({
-    requests: ['/sentinel'],
-    href: `${ctx.origin}/card`,
-  });
-});
+    await waitFor(
+      () => {
+        expect(log.texts).toContainEqual(
+          expect.stringContaining(blocked.replaceAll('ORIGIN', ctx.origin)),
+        );
+      },
+      { label: 'Chrome logs that the card frame blocked the navigation' },
+    );
+
+    const href: unknown = await ctx.view.evaluate('location.href');
+
+    expect({ requests: ctx.requests, href }).toStrictEqual({
+      requests: [],
+      href: `${ctx.origin}/card`,
+    });
+  },
+);
 
 async function setupTest() {
   const state: { requests: string[]; pages: Record<string, string> } = {
