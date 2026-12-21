@@ -551,3 +551,21 @@ test('it refuses inputs whose facts come to more than 64 MiB before it reads any
 
   expect(ctx.bytesRead).toStrictEqual([]);
 });
+
+test('it refuses an input the caller may not open before it reads the bytes of any input', async () => {
+  const ctx = await setupTest();
+
+  ctx.sizes.set('fle_oats', 40);
+
+  const result = await ctx.run([
+    { path: 'oats.csv', file: 'fle_oats' },
+    { path: 'rye.csv', file: 'fle_rye' },
+  ]);
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    message: 'No file fle_rye is open to this conversation or task. It may have been forgotten.',
+  });
+
+  expect(ctx.bytesRead).toStrictEqual([]);
+});
