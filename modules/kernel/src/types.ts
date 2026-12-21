@@ -278,10 +278,22 @@ export interface ReadTx<S extends Scope> {
   // The holds on all of nixie and those on this feature's own subjects, oldest first, no others.
   readonly readHolds: () => Promise<readonly StoreHold[]>;
 
-  // The first subject of the cause that was stopped, or null while every one still runs. Any
-  // owner's subject may be asked about: a stop keeps no words, only that work for it must end, and
-  // work runs in causes that other owners' subjects name.
-  readonly readStoppedCause: (cause: readonly SubjectRef[]) => Promise<SubjectRef | null>;
+  // Whether work of the cause may go on, for any owner's subjects: a stop and a hold keep no words
+  // in the answer, and work runs in causes that other owners' subjects name.
+  readonly readCauseState: (cause: readonly SubjectRef[]) => Promise<CauseState>;
+}
+
+export interface CauseState {
+  // The first subject of the cause that was stopped, or null while every one still runs.
+  readonly stopped: SubjectRef | null;
+
+  // The hold that keeps the work: all for one on all of nixie, such as a pause or a restore, cause
+  // for one on a subject of the cause, which reads first. Null while nothing holds the work, or a
+  // pause of all of nixie alone would, once a subject of the cause was let through it.
+  readonly held: {
+    readonly subject: SubjectRef;
+    readonly scope: 'all' | 'cause';
+  } | null;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {

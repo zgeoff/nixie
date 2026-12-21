@@ -251,6 +251,31 @@ test('#restart starts a new host over the same store, keeping what the old one w
   expect(beds).toStrictEqual([{ watered_at_ms: null }]);
 });
 
+test('#writeRestored holds all of nixie as a store restored from a copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 500 });
+
+  const status = await ctx.capability().act('kernel.status', {});
+
+  expect(status).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: {
+      holds: [
+        {
+          subject: { type: 'kernel.everything', id: 'everything' },
+          reason: 'kernel.restored',
+          sinceMs: 1000,
+        },
+      ],
+      failing: [],
+      leftOut: [],
+    },
+  });
+});
+
 test('#startTestHost hands a late notice to the outbox it is given, which reads a short ID and writes through a port', async () => {
   const ctx = await setupTest();
 

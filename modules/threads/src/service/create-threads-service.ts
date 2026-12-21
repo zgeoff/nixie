@@ -194,6 +194,10 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
             name: `${installed.feature}-${String(slot + 1)}`,
             everyMs: STEP_EVERY_MS,
             backOffMs: STEP_BACK_OFF_MS,
+
+            // Each step reads the holds on its thread's whole cause itself, a pause of all of nixie
+            // among them, so a runner that runs while held can go on through that pause.
+            runsWhileHeld: true,
             wakesOn: {
               kinds: Object.values(THREAD_KINDS),
               subjectTypes: [THREAD_SUBJECT_TYPE, HOLD_SUBJECT_TYPE],
@@ -206,7 +210,10 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
                 const next = await ctx.read((tx) =>
                   readNextThread(
                     tx,
-                    installed.feature,
+                    {
+                      feature: installed.feature,
+                      runsWhileHeld: deps.options.runsWhileHeld === true,
+                    },
                     new Set([...steps.keys(), ...revoked]),
                     failed,
                   ),

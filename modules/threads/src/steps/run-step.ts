@@ -17,7 +17,7 @@ import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
-import { isThreadHeld } from './is-thread-held.ts';
+import { isCauseHeld } from './is-cause-held.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Saying } from './write-said.ts';
 import { writeStepWoken } from './write-step-woken.ts';
@@ -107,7 +107,10 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      if ((await tx.readStoppedCause(cause)) !== null) {
+      // A hold keeps a thread from its next step, and never from keeping what this one did.
+      const state = await tx.readCauseState(cause);
+
+      if (state.stopped !== null) {
         isRevoked = true;
         throw new StepOverError(threadID);
       }
@@ -261,14 +264,10 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
-  if ((await tx.readStoppedCause(collectThreadSubjects(thread))) !== null) {
-    return { kind: 'over', end: 'revoked' };
-  }
+  const before = await readCauseEnd(deps, tx, thread);
 
-  const holds = await tx.readHolds();
-
-  if (isThreadHeld(holds, threadID)) {
-    return { kind: 'over', end: 'ended' };
+  if (before !== null) {
+    return { kind: 'over', end: before };
   }
 
   const stepping = await writeWokenRun(deps, tx, thread);
@@ -277,9 +276,38 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
+  // The feature may have begun a run and held or stopped it in the same transaction. The run it
+  // began stays, and the thread steps once that run is free.
+  if (stepping.run_id !== thread.run_id) {
+    const after = await readCauseEnd(deps, tx, stepping);
+
+    if (after !== null) {
+      return { kind: 'over', end: after };
+    }
+  }
+
   await writeStepWoken(tx, stepping);
 
   return { kind: 'open', thread: stepping };
+}
+
+// How the step ends at once because of the thread's cause, or null when nothing stops or holds it.
+async function readCauseEnd(
+  deps: StepDeps,
+  tx: WriteTx<ThreadsScope>,
+  thread: ThreadRow,
+): Promise<StepEnd | null> {
+  const state = await tx.readCauseState(collectThreadSubjects(thread));
+
+  if (state.stopped !== null) {
+    return 'revoked';
+  }
+
+  if (isCauseHeld(state.held, deps.options.runsWhileHeld === true)) {
+    return 'ended';
+  }
+
+  return null;
 }
 
 // The thread once its feature has had the chance to begin a run for what woke it, or null when the

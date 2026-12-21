@@ -83,6 +83,7 @@ async function setupTest() {
       return running.host.capability().act('kernel.resume', request);
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
+    writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
     answer: async (choice: 'approve' | 'reject') => {
       const card = await readCard();
 
@@ -386,6 +387,56 @@ test('it lets one piece of work go on while the rest is paused', async () => {
   expect(status).toMatchObject({
     kind: 'done',
     value: { holds: [{ reason: 'kernel.paused' }], leftOut: [] },
+  });
+});
+
+test("it keeps a send of work let through a pause waiting on a restored store's hold", async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRestored();
+  await ctx.pause();
+  await ctx.resume(ctx.job);
+  await ctx.act('pump.water', 'peas');
+
+  await waitForQuiet();
+
+  const before = [...ctx.outside.watered];
+
+  await ctx.resume();
+
+  await waitFor(() => {
+    expect(ctx.outside.watered).toStrictEqual(['peas']);
+  });
+
+  expect(before).toStrictEqual([]);
+});
+
+test("it lets no work through a later pause when it was resumed under only a restored store's hold", async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.writeRestored();
+  await ctx.resume(ctx.job);
+  await ctx.pause();
+
+  const answer = await ctx.answer('approve');
+
+  expect(answer).toStrictEqual({
+    kind: 'held',
+    by: [
+      {
+        subject: { type: 'kernel.everything', id: 'everything' },
+        reason: 'kernel.paused',
+        sinceMs: 0,
+      },
+      {
+        subject: { type: 'kernel.everything', id: 'everything' },
+        reason: 'kernel.restored',
+        sinceMs: 0,
+      },
+    ],
   });
 });
 
