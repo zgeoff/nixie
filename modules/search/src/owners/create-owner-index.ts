@@ -228,7 +228,10 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
           return entry === undefined ? [] : [toSearchHit(entry.subject, ranked)];
         });
 
-      const hasWaiting = [...entries.values()].some((entry) => entry.vectors.kind === 'waiting');
+      // A subject the owner hides can't be found, so its missing vector leaves no result short.
+      const hasWaiting = [...entries].some(
+        ([key, entry]) => entry.vectors.kind === 'waiting' && isShown(key),
+      );
 
       return { hits, ...pickSearchMode({ isVectoring, query: request.query, hasWaiting }) };
     },

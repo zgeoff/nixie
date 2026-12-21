@@ -137,7 +137,8 @@ export interface SearchRequest {
   readonly query: QueryVector;
   readonly limit: number;
 
-  // The owner's own visibility, such as retired or expired. Applied before the limit.
+  // The owner's own visibility, such as retired or expired. Applied before the limit. A hidden
+  // subject that waits for its vector makes no rebuilding fallback.
   readonly isVisible?: (subject: SubjectRef) => boolean;
   readonly minScore?: number;
   readonly minSimilarity: number;

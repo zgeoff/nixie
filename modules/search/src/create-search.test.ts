@@ -360,6 +360,46 @@ test('it finds a subject by meaning once its encode work stores it, and says reb
   });
 });
 
+test('it says rebuilding only for a subject the request can see that still waits for its vector', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'a railway sleeper edge')),
+  );
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('train');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await host.runWork(3000);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'a boiler by the shed')),
+  );
+
+  const query = await host.garden.encodeQuery('train');
+
+  const read = (hidden: string) =>
+    host.garden.readHits(
+      ctx.buildRequest('train', query, { isVisible: (subject) => subject.id !== hidden }),
+    );
+
+  expect({ waitingHidden: read('bed-2'), waitingShown: read('bed-1') }).toStrictEqual({
+    waitingHidden: {
+      hits: [
+        { subject: { type: 'garden.bed', id: 'bed-1' }, similarity: expect.toBeWithin(0.98, 1.02) },
+      ],
+      mode: 'hybrid',
+    },
+    waitingShown: { hits: [], mode: 'hybrid', fallback: 'rebuilding' },
+  });
+});
+
 test('it answers keywords while the encoder loads, and its first round never waits for the load', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost({ id: 'fake-encoder-1', open: () => new Promise(() => {}) });

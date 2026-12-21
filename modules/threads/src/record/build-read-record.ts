@@ -1,10 +1,11 @@
 import { done, field, invalid, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
+import { buildRecordSelect } from './build-record-select.ts';
 import type { RecordFilter } from './build-record-select.ts';
 import { pickRecordCursor } from './pick-record-cursor.ts';
 import type { RecordCursor } from './pick-record-cursor.ts';
@@ -193,16 +194,21 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
         return done(page);
       }
 
+      // A search by meaning sees only the messages the read covers, so a message of another thread
+      // that waits for its vector never holds this one up.
+      const covered = request.about === undefined ? null : await readCoveredIDs(tx, filter);
+
       const found = search.readHits({
         text: request.query ?? '',
         query: vector,
         isEveryWord: true,
         limit: Number.MAX_SAFE_INTEGER,
         minSimilarity: MIN_SIMILARITY,
+        ...(covered === null ? {} : { isVisible: (subject) => covered.has(subject.id) }),
       });
 
-      // Until every stored message has its vector, a search by meaning misses some, which reads as
-      // nothing more to find.
+      // Until every message the read covers has its vector, a search by meaning misses some, which
+      // reads as nothing more to find.
       const isMeaningReady = found.mode === 'hybrid' && found.fallback === undefined;
 
       if (request.about !== undefined && !isMeaningReady) {
@@ -255,4 +261,13 @@ function pickCursorKind(request: ReadRecordInput, isSearch: boolean): RecordCurs
   }
 
   return isSearch ? 'found' : 'page';
+}
+
+async function readCoveredIDs(
+  tx: ReadTx<ThreadsScope>,
+  filter: RecordFilter,
+): Promise<ReadonlySet<string>> {
+  const rows = await buildRecordSelect(tx, filter).select('message_id').execute();
+
+  return new Set(rows.map((row) => row.message_id));
 }

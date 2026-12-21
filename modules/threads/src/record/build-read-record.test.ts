@@ -454,6 +454,18 @@ test('it says meaning search is still being built while a stored message waits f
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'meaning-not-ready' } });
 });
 
+test('it finds a message by its meaning while a message of another thread waits for its vector', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('we looked at the apartment');
+  await ctx.encode();
+  await ctx.startJob('beans', 'plant the beans');
+
+  const read = await ctx.readTexts({ about: 'moving flat' });
+
+  expect(read).toStrictEqual([['user', 'we looked at the apartment']]);
+});
+
 test.each([
   ['a call with both about and query', { query: 'cake', about: 'baking' }],
   ['an order with a search', { query: 'cake', order: 'newest' }],
