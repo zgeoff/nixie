@@ -62,13 +62,13 @@ const exceptions = [
     where: 'modules/threads/src/record',
     names: ['search'],
     reason:
-      "threads.read finds a thread's words through threads' own search use, by every word or by meaning",
+      "threads.read finds a thread's words through threads' own search use, declared in its uses as memory's is: one service using another, which the user agreed in https://github.com/zgeoff/nixie/pull/2263",
   },
   {
     where: 'modules/threads/src/service/create-threads-service.ts',
     names: ['search'],
     reason:
-      'threads uses search for the record only when the distribution makes the record searchable',
+      'threads declares its search use in its uses, as memory does, only when the distribution makes the record searchable: one service using another, which the user agreed in https://github.com/zgeoff/nixie/pull/2263',
   },
 ];
 
