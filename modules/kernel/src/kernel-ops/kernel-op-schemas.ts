@@ -261,6 +261,13 @@ const limit = z.int().min(1).max(200).exactOptional();
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
+// v1's most records one word search read in a call. Opening each sealed result costs the host's
+// main thread, and 5,000 keep a call near 100 ms.
+export const ACTIVITY_SCAN_MOST = 5000;
+
+// v1's longest word search.
+const QUERY_MOST = 200;
+
 // v1's longest note beside an answer.
 const ANSWER_NOTE_MOST = 500;
 
@@ -312,7 +319,15 @@ export const KERNEL_OP_SCHEMAS = {
       about: field
         .subject()
         .describe(
-          'Lists only the actions done for this one thing, such as a task, and those that drew on it.',
+          'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
+        )
+        .exactOptional(),
+      query: z
+        .string()
+        .max(QUERY_MOST)
+        .regex(/\S/u, 'a query needs at least one word')
+        .describe(
+          'Lists only the actions whose result or summary holds every one of these words, such as "dentist invoice". A word matches in any case, and inside a longer word.',
         )
         .exactOptional(),
     })
@@ -330,6 +345,11 @@ export const KERNEL_OP_SCHEMAS = {
     nextAfterSeq: z.int().min(0),
     nextBeforeSeq: z.int().min(0).nullable(),
     hasMore: z.boolean(),
+    isStoppedEarly: z
+      .boolean()
+      .describe(
+        'True when a query read its most actions before it filled the page. The cursor then points at the last action read, so the next call reads on from there.',
+      ),
   }) satisfies z.ZodType<ActivityPage>,
   withdrawRequest: z.strictObject({
     proposalID: z

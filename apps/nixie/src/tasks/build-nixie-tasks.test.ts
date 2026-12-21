@@ -489,6 +489,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     granted: [
       'code_run',
       'file_send',
+      'kernel_activity',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -517,6 +518,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     task: [
       'code_run',
       'file_send',
+      'kernel_activity',
       'memory_edit',
       'memory_pin',
       'memory_recall',
@@ -620,6 +622,38 @@ test("it passes a task's message for the conversation on without asking, under t
     isError: false,
     text: expect.stringMatching(
       /^\{"kind":"sent","messageID":"[0-9a-f-]+","hop":2,"woke":true,"hold":null\}$/u,
+    ),
+  });
+});
+
+test('it lets a task find an earlier action by a word of its result alone, through kernel_activity', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [{ name: 'kernel_activity', input: { query: 'STARTED', newestFirst: true } }],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    {
+      text: 'Found the start.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const result = ctx.readTaskRequests()[1]?.messages.find((message) => message.role === 'result');
+
+  expect(result).toStrictEqual({
+    role: 'result',
+    callID: 'call-1',
+    name: 'kernel_activity',
+    isError: false,
+    text: expect.stringMatching(
+      /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"tasks\.start",[^\n]*"isStoppedEarly":false\}\n/u,
     ),
   });
 });
@@ -744,6 +778,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
       .map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
+    'kernel_activity',
     'memory_edit',
     'memory_remember',
     'notebook_find',

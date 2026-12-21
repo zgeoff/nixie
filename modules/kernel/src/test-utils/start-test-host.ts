@@ -42,6 +42,7 @@ import { createTestIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
+import { testKernelContexts } from './test-kernel-contexts.ts';
 
 // An actor whose role is its ID, unless the test names another role.
 interface TestActor extends Actor {
@@ -295,7 +296,7 @@ async function startOnStore<
     },
   );
 
-  return {
+  const testHost: TestHost<OperationsOf<Features, Services>> = {
     host,
     clock: shared.clock,
     store,
@@ -386,6 +387,10 @@ async function startOnStore<
     writeRestored: (copy) =>
       opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
   };
+
+  testKernelContexts.set(testHost, opened.context);
+
+  return testHost;
 }
 
 // A restart may start on other features, and a test reads its host by the first host's operations,

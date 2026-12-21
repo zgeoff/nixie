@@ -72,7 +72,7 @@ test('it turns on the timers, the files, the secrets and the agent service, and 
   ]);
 });
 
-test('it gives the conversation the activity, and never the value of a past result, and a task neither', () => {
+test('it gives the conversation and a task the activity, and never the value of a past result', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
@@ -84,7 +84,7 @@ test('it gives the conversation the activity, and never the value of a past resu
       conversation.has(operation),
     ),
     tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
-  }).toStrictEqual({ conversation: [true, false], tasks: [false, false] });
+  }).toStrictEqual({ conversation: [true, false], tasks: [true, false] });
 });
 
 test('it installs every operation the consent config waits 14 days on', () => {

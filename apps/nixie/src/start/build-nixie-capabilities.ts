@@ -70,8 +70,8 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     // Only the asker takes a question back, and your own action never asks; you reject instead.
     'kernel.withdraw': threads,
 
-    // What nixie did and why. A result's value stays yours.
-    'kernel.activity': ['you', 'conversation'],
+    // What nixie did and why, found by its words too. A result's value stays yours.
+    'kernel.activity': ['you', 'conversation', 'tasks'],
 
     // Only the conversation proposes a mandate.
     'rules.list-standing': ['you', 'conversation'],
