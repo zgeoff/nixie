@@ -12,8 +12,8 @@ export interface NextThread {
   readonly nextAtMs: number | null;
 }
 
-// The open thread of the feature to step now: one that a crash cut mid-step, one that is due, or one
-// with an unread message that wakes it, the longest waiting first, and one whose last step failed
+// The open thread of the feature to step now: one that a crash cut mid-step, one whose turn the user
+// interrupted, one that is due, or one with an unread message that wakes it, the longest waiting first, and one whose last step failed
 // after all the others. A held thread waits for a round after its hold is released.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
@@ -23,7 +23,7 @@ export async function readNextThread(
 ): Promise<NextThread> {
   const open = await tx.db
     .selectFrom('threads_threads')
-    .select(['thread_id', 'is_stepping', 'next_at_ms'])
+    .select(['thread_id', 'is_stepping', 'is_interrupted', 'next_at_ms'])
     .where('feature', '=', feature)
     .where('state', '=', 'open')
     .execute();
@@ -57,7 +57,9 @@ export async function readNextThread(
 
   const cut = free.filter(
     (thread) =>
-      thread.is_stepping === 1 || (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
+      thread.is_stepping === 1 ||
+      thread.is_interrupted === 1 ||
+      (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
   );
 
   const ready = waking.filter((message) => message.wakes_at_ms <= tx.nowMs);

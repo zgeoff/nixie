@@ -5,6 +5,7 @@ import type {
   Scope,
   SubjectRef,
   UntypedCapability,
+  UseLimit,
   WiredRead,
   WiredTx,
   WriteTx,
@@ -166,7 +167,8 @@ export interface Threads<Types extends MessageTypes> {
 // Running a thread.
 
 export interface Step<S extends Scope = AnyScope> {
-  readonly thread: { readonly id: string };
+  // run: the run the step works for, or null for a thread between runs or one that never has them.
+  readonly thread: { readonly id: string; readonly run: SubjectRef | null };
 
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
   // crash repeats nothing. It leaves out each operation whose result nixie keeps no copy of, since a
@@ -188,8 +190,8 @@ export interface Step<S extends Scope = AnyScope> {
   readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
 
   // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
-  // step has returned, the thread has finished since the step began, its cause was stopped, or the
-  // host is stopping.
+  // step has returned, the thread has finished or a new run has begun since the step began, its
+  // cause was stopped, or the host is stopping.
   readonly commit: <T>(work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
 
   // The commit's own transaction again, from inside a port that the commit's work called. A runner
@@ -199,6 +201,10 @@ export interface Step<S extends Scope = AnyScope> {
   // The step returned, the thread finished, or the host stopped, so nothing this step does will be
   // kept.
   readonly stopped: AbortSignal;
+
+  // The user wants this turn over, and the run goes on: end the turn, and the thread waits for its
+  // next message. It also aborts once the step returns, so a runner that kept the step hears it.
+  readonly interrupted: AbortSignal;
 }
 
 export type StepTx<S extends Scope> = WriteTx<S> & {
@@ -216,6 +222,11 @@ export interface RunnerOptions<S extends Scope> {
 
   // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.
   readonly runStep: (step: Step<S>) => Promise<{ readonly nextAtMs: number } | void>;
+
+  // An open thread with no run is about to step, such as for a message that came after its last run
+  // finished. A feature whose work is counted by run begins one here. The step that tidies up after
+  // a stop runs without it.
+  readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
 }
 
 export interface NewThread {
@@ -225,8 +236,27 @@ export interface NewThread {
   // What the thread is for, such as a task. It is in the cause of each action.
   readonly cause: readonly SubjectRef[];
 
-  // The thread that started it, which hears the late answers once this one has ended.
+  // The thread that started it, which hears the late answers once this one has ended. What the
+  // starter may not do, this thread may not do either.
   readonly startedBy?: string;
+}
+
+export interface NewRun {
+  // The runner feature's own subject, which is in the cause of each action while the run lasts.
+  readonly run: SubjectRef;
+
+  // Narrows the run inside its kind's column. Left out, the run may do all the thread may.
+  readonly operations?: readonly string[];
+
+  // The only things of a type that the run may use, such as two of the user's skills.
+  readonly onlyUses?: readonly UseLimit[];
+}
+
+// What a thread may do now: its kind's column, less what its run or its starter was not given, and
+// held to its run's and its starter's onlyUses.
+export interface Allowed {
+  readonly operations: readonly string[];
+  readonly onlyUses: readonly UseLimit[];
 }
 
 export interface Leave {
@@ -237,11 +267,29 @@ export interface Leave {
 export interface OwnThreads {
   readonly open: (wired: WiredTx, thread: NewThread) => Promise<void>;
 
-  // The work is over. Its questions and requests stand, and their answers still arrive.
+  // Starts a stretch of work on an open or resting thread, which opens it. It never gives more than
+  // the kind's column or the starter's, and a thread has one run at a time.
+  readonly begin: (wired: WiredTx, threadID: string, run: NewRun) => Promise<void>;
+
+  // The work is over, and the run ends. Its questions and requests stand, and their answers still
+  // arrive.
   readonly finish: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+
+  // Calls the run off: its questions close and its unstarted sends drop. Only leave: 'open' gives
+  // one more step, with runStopped. The feature that owns the runner chooses: one that starts outside
+  // work stops with 'open', and finishes the thread once that step has tidied up.
+  readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<void>;
+
+  // Ends the turn now running, and keeps the run. A thread that neither steps nor waits keeps
+  // nothing of it.
+  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<void>;
 
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
+
+  // What any thread may do now, such as the one that asks to start another, or null for a thread
+  // nixie doesn't know.
+  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -256,16 +304,39 @@ export interface ThreadsTables {
     // JSON: the thread's own cause.
     cause: string;
     started_by: string | null;
+
+    // JSON: the operations of the starter's column that the starter was not given, which this
+    // thread never gets.
+    withheld: string;
+
+    // JSON: the starter's onlyUses, which hold this thread too.
+    inherited_uses: string;
     state: ThreadState;
 
-    // Changes whenever the thread finishes, so a step can tell that its thread still stands as it
-    // began.
+    // The run, while one lasts.
+    run_type: string | null;
+    run_id: string | null;
+
+    // JSON: the operations the run was narrowed to, or null for the whole column.
+    operations: string | null;
+
+    // JSON: the run's own onlyUses.
+    only_uses: string;
+
+    // Changes whenever the thread finishes or a run begins, so a step can tell that its thread still
+    // stands as it began.
     epoch: number;
 
     // 1 from the first message a step takes, or a late result a step holds, until the step ends,
     // so a crash in between runs it again.
     is_stepping: 0 | 1;
+
+    // 1 from an interrupt until a step hears it, so a restart still ends the turn.
+    is_interrupted: 0 | 1;
     next_at_ms: number | null;
+
+    // How many wakes in a row between threads led to the thread's last step.
+    wakes_in_row: number;
   };
   threads_messages: {
     message_id: string;
@@ -293,6 +364,10 @@ export interface ThreadsTables {
 
     // 1 once another thread answered it, or ended without answering.
     is_answered: 0 | 1;
+
+    // How many wakes in a row between threads led to it: one more than its sending thread's, and 0
+    // from anyone else.
+    wakes_in_row: number;
 
     // held: a late result whose step never kept that it waits. The step runs again and learns the
     // result by repeating the call, so the thread isn't told a second time.

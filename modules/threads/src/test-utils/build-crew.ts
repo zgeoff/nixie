@@ -2,14 +2,15 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { Scope } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { lateResult, text } from '../messages/own-types.ts';
+import { lateResult, runStopped, text } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
-import type { Step } from '../types.ts';
+import type { Message, Step } from '../types.ts';
 
 // The outside agent the crew passes work to. Each call gets a key that is the same on a repeat.
 export interface CrewSession {
   readonly spawn: (brief: string, key: string) => Promise<string>;
   readonly note: (session: string, words: string, key: string) => Promise<void>;
+  readonly end: (session: string) => Promise<void>;
 }
 
 export interface CrewTables {
@@ -19,7 +20,7 @@ export interface CrewTables {
 export interface CrewScope extends Scope {
   readonly name: 'crew';
   readonly tables: CrewTables;
-  readonly subjects: 'crew.job';
+  readonly subjects: 'crew.job' | 'crew.run';
 }
 
 export type Crew = ReturnType<typeof buildCrew>;
@@ -32,6 +33,7 @@ const crewSaid = threads.messages.type({
 const boundSchema = z.object({ threadID: z.string(), session: z.string() });
 const BRIEF = z.object({ brief: z.string() });
 const NOTE = z.object({ session: z.string(), words: z.string() });
+const SESSION = z.object({ session: z.string() });
 
 const OUTSIDE = {
   changesData: true,
@@ -47,7 +49,7 @@ export function buildCrew(
 ) {
   const kit = defineFeature<CrewTables>()({
     name: 'crew',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job' }, run: { shortIDPrefix: 'crn' } },
     migrations: [
       {
         name: 'create-sessions',
@@ -83,8 +85,14 @@ export function buildCrew(
         .executeTakeFirst(),
     );
 
+    // A stopped run starts nothing new, and still has to know what it had begun.
+    const isStopped = unread.some((message) => runStopped.is(message));
     let current = bound?.session ?? null;
     let isOver = false;
+
+    // A session the stopped run had asked for that is still starting, so the thread waits for it.
+    let isStarting = false;
+    let endKey: string | null = null;
     const said: string[] = [];
 
     for (const message of unread) {
@@ -92,23 +100,28 @@ export function buildCrew(
         const words = message.value.text;
 
         if (current === null) {
-          const spawned = await step.act(message.id, 'crew.spawn', { brief: words });
+          const spawned = isStopped
+            ? await step.findAction(message.id, 'crew.spawn')
+            : await step.act(message.id, 'crew.spawn', { brief: words });
 
-          current = spawned.kind === 'done' ? z.string().parse(spawned.value) : null;
-        } else {
+          current = spawned?.kind === 'done' ? z.string().parse(spawned.value) : null;
+          isStarting = isStopped && (spawned?.kind === 'sending' || spawned?.kind === 'asked');
+        } else if (!isStopped) {
           await step.act(message.id, 'crew.note', { session: current, words });
         }
 
         await at('after-act');
       }
 
-      // The session started after the step that asked for it had moved on.
-      if (
-        lateResult.is(message) &&
-        message.value?.operation === 'crew.spawn' &&
-        message.value.result.kind === 'done'
-      ) {
+      // The session started after the step that asked for it had moved on. With no run, the work
+      // it was for is over.
+      if (isSpawned(message)) {
         current = z.string().parse(message.value.result.value);
+        isStarting = false;
+
+        if (step.thread.run === null) {
+          endKey = message.id;
+        }
       }
 
       if (crewSaid.is(message) && message.value !== null) {
@@ -116,7 +129,17 @@ export function buildCrew(
 
         isOver ||= message.value.isOver;
       }
+
+      if (runStopped.is(message)) {
+        endKey = message.id;
+      }
     }
+
+    if (endKey !== null && current !== null) {
+      await step.act(endKey, 'crew.end', { session: current });
+    }
+
+    isOver ||= endKey !== null && !isStarting;
 
     const kept = current;
 
@@ -194,6 +217,29 @@ export function buildCrew(
           },
         },
       }),
+      'crew.end': kit.operation({
+        description: 'Ends the outside agent.',
+        input: SESSION,
+        output: z.null(),
+        impact: () => OUTSIDE,
+        describe: () => ({ sentence: 'End the agent', fields: [] }),
+        apply: (tx, input) => tx.send(input),
+        send: {
+          intent: SESSION,
+          retry: { kind: 'repeatable' },
+          waitMs: 60_000,
+          attempt: async (intent) => {
+            await session.end(intent.session);
+
+            return null;
+          },
+          record: (_tx, _intent, outcome) => {
+            const ended = outcome.kind === 'done' ? done(null) : undefined;
+
+            return Promise.resolve(ended);
+          },
+        },
+      }),
     },
     projections: [
       kit.projection({
@@ -217,4 +263,18 @@ export function buildCrew(
   });
 
   return { feature, messages, work };
+}
+
+interface SpawnResult {
+  readonly operation: string;
+  readonly result: { readonly kind: 'done'; readonly value: unknown };
+}
+
+// A late result that says the outside session started.
+function isSpawned(message: Message): message is Message<SpawnResult> & { value: SpawnResult } {
+  return (
+    lateResult.is(message) &&
+    message.value?.operation === 'crew.spawn' &&
+    message.value.result.kind === 'done'
+  );
 }

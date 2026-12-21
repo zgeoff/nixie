@@ -11,10 +11,18 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         kind TEXT NOT NULL,
         cause TEXT NOT NULL,
         started_by TEXT,
+        withheld TEXT NOT NULL,
+        inherited_uses TEXT NOT NULL,
         state TEXT NOT NULL CHECK (state IN ('open', 'resting', 'ended')),
+        run_type TEXT,
+        run_id TEXT,
+        operations TEXT,
+        only_uses TEXT NOT NULL,
         epoch INTEGER NOT NULL,
         is_stepping INTEGER NOT NULL,
-        next_at_ms INTEGER
+        is_interrupted INTEGER NOT NULL,
+        next_at_ms INTEGER,
+        wakes_in_row INTEGER NOT NULL
       ) STRICT`.execute(db);
 
       await sql`CREATE TABLE threads_messages (
@@ -33,6 +41,7 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         asks INTEGER NOT NULL,
         answers TEXT,
         is_answered INTEGER NOT NULL,
+        wakes_in_row INTEGER NOT NULL,
         state TEXT NOT NULL CHECK (state IN ('held', 'unread', 'taken', 'dropped', 'shown')),
         action_id TEXT,
         at_ms INTEGER NOT NULL,

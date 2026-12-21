@@ -41,6 +41,8 @@ test.each([
       kind: 'desk',
       cause: [],
       startedBy: null,
+      withheld: [],
+      inheritedUses: [],
     });
 
     await ctx.appendToMessage('threads.delivered', 'late-1', {
@@ -53,6 +55,7 @@ test.each([
       wakesAtMs: 0,
       asks: false,
       answers: null,
+      wakesInRow: 0,
       actionID: 'action-1',
       isForUser: false,
       ...held,
@@ -62,7 +65,11 @@ test.each([
       await ctx.appendToMessage(kind, 'late-1', {});
     }
 
-    await ctx.appendToThread('threads.step-ended', 'home', { nextAtMs: null });
+    await ctx.appendToThread('threads.step-ended', 'home', {
+      nextAtMs: null,
+      heardInterrupt: false,
+    });
+
     await ctx.erase({ subject: { type: 'threads.message', id: 'late-1' } });
 
     const rows = await ctx.readLiveAndRebuilt();

@@ -1,5 +1,5 @@
 import type { JsonValue, WriteTx } from '@heynixie/kernel';
-import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS } from '../constants.ts';
+import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_KINDS } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { Delivered, Delivery, Sender, ThreadsScope } from '../types.ts';
 
@@ -13,11 +13,19 @@ export interface DeliveryRequest {
   readonly type: string;
   readonly delivery: Delivery<JsonValue>;
 
+  // Set for the service's own notice of the wake limit, which carries the count on.
+  readonly wakesInRow?: number;
+
   // The action whose late result the message quotes, so the message expires with it.
   readonly actionID?: string;
 
   // Keeps the message from the thread until the step that acted says it waits, or the step ends.
   readonly isHeld?: boolean;
+}
+
+export interface WakeLimit {
+  readonly times: number;
+  readonly tells: string;
 }
 
 // What the distribution and the installed types decide about messages.
@@ -27,6 +35,9 @@ export interface DeliveryFacts {
 
   // Whether only the user's own view shows messages of a type.
   readonly isForUser: (type: string) => boolean;
+
+  // How many wakes in a row threads may give each other, and the thread told when they pass it.
+  readonly wakeLimit: WakeLimit;
 }
 
 // Writes one message on a thread, in the sender's transaction. A repeat of a key delivers nothing
@@ -72,8 +83,11 @@ export async function writeDelivery(
     await refuseStrayAnswer(tx, request.threadID, delivery.answers);
   }
 
+  const wakesInRow = await readWakesInRow(tx, request);
+
+  const isPastLimit = wakesInRow > facts.wakeLimit.times;
   const isForUser = facts.isForUser(request.type);
-  const wakes = delivery.wake !== false && !isForUser;
+  const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
 
   await tx.append({
@@ -95,12 +109,17 @@ export async function writeDelivery(
       wakesAtMs: typeof delivery.wake === 'object' ? delivery.wake.atMs : 0,
       asks: delivery.asks === true,
       answers: delivery.answers ?? null,
+      wakesInRow,
       actionID: request.actionID ?? null,
       isHeld: request.isHeld === true,
       isForUser,
     },
     payload: { value: delivery.value },
   });
+
+  if (delivery.wake !== false && isPastLimit && !isForUser) {
+    await writeWakeLimitReached(tx, facts, request);
+  }
 
   return { kind: 'accepted', messageID: message.id, wakes };
 }
@@ -127,6 +146,24 @@ async function refuseStrayAnswer(
   }
 }
 
+// One more than the count of what woke the sending thread's last step. Anyone else, such as the
+// user, a timer or a feature, starts a new count.
+async function readWakesInRow(
+  tx: WriteTx<ThreadsScope>,
+  request: DeliveryRequest,
+): Promise<number> {
+  if (request.wakesInRow !== undefined) {
+    return request.wakesInRow;
+  }
+
+  const from = request.delivery.from;
+
+  const sender =
+    from !== undefined && 'thread' in from ? await readThreadRow(tx, from.thread) : null;
+
+  return sender === null ? 0 : sender.wakes_in_row + 1;
+}
+
 interface StoredFrom {
   readonly kind: Sender['kind'];
   readonly id: string;
@@ -147,4 +184,34 @@ function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
   const actorID = from.action.actor.id;
 
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
+}
+
+// Told once for each step of the sender that passes the limit. The notice carries the count on, so
+// the thread it wakes can't start the same stretch again.
+async function writeWakeLimitReached(
+  tx: WriteTx<ThreadsScope>,
+  facts: DeliveryFacts,
+  request: DeliveryRequest,
+): Promise<void> {
+  const from = toStoredFrom(request, facts.userID).id;
+
+  const acted = await tx.db
+    .selectFrom('threads_messages')
+    .select((eb) => eb.fn.max('seq').as('seq'))
+    .where('thread_id', '=', from)
+    .where('state', '=', 'taken')
+    .executeTakeFirst();
+
+  await writeDelivery(tx, facts, {
+    threadID: facts.wakeLimit.tells,
+    sender: THREADS_SERVICE,
+    type: 'threads.wakeLimitReached',
+    wakesInRow: facts.wakeLimit.times,
+    delivery: {
+      key: `wake-limit:${from}:${request.threadID}:${String(acted?.seq ?? 0)}`,
+      value: { from, to: request.threadID, times: facts.wakeLimit.times },
+      copies: [],
+      wake: true,
+    },
+  });
 }

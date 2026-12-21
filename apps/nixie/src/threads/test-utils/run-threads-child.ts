@@ -67,6 +67,7 @@ const crew = buildCrew(
   {
     spawn: (_brief, key) => reach(`spawn ${key}`, 'session-1', 'in-attempt'),
     note: () => Promise.resolve(),
+    end: () => Promise.resolve(),
   },
   at,
 );
@@ -120,6 +121,7 @@ const service = threads.create({
   operationsFor: (kind) =>
     kind === 'crew' ? ['crew.spawn', 'crew.note'] : ['yard.dig', 'yard.fetch', 'yard.plant'],
   isKindNamed: () => true,
+  wakeLimit: { times: 20, tells: 'home' },
 });
 
 const allow: Ruling = { kind: 'allow', reason: { text: 'fine', credits: [] } };
@@ -180,6 +182,7 @@ if (isNew) {
   await host.writePorts(async (wired) => {
     await desk.work.open(wired, { id: 'home', name: 'Home', cause: [] });
     await crew.work.open(wired, { id: 'job', name: 'Job', cause: [], startedBy: 'home' });
+    await crew.work.begin(wired, 'job', { run: { type: 'crew.run', id: 'job' } });
     await bench.work.open(wired, { id: 'bench', name: 'Bench', cause: [] });
 
     await desk.messages.deliver(wired, threadID, 'text', {

@@ -1,9 +1,9 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts } from '../messages/write-delivery.ts';
-import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadState, ThreadsScope } from '../types.ts';
+import { readOwnThread } from './read-own-thread.ts';
 
 export interface Finishing {
   // The feature that asks, which changes only the threads it opened.
@@ -12,25 +12,22 @@ export interface Finishing {
   readonly leave: ThreadState;
 }
 
-// Ends the thread's work, and leaves the thread open, resting or ended. A step still running keeps
-// nothing more. Ending the thread tells each thread that still waits for its answer.
+// Ends the thread's work and its run, and leaves the thread open, resting or ended. A step still
+// running keeps nothing more. Ending the thread tells each thread that still waits for its answer.
+// It returns the run that ended, or null.
 export async function writeThreadFinished(
   tx: WriteTx<ThreadsScope>,
   facts: DeliveryFacts,
   finishing: Finishing,
-): Promise<void> {
+): Promise<SubjectRef | null> {
   const threadID = finishing.threadID;
 
-  const thread = await readThreadRow(tx, threadID);
-
-  if (thread === null || thread.feature !== finishing.feature) {
-    throw new Error(`${finishing.feature} has no thread ${threadID}`);
-  }
+  const thread = await readOwnThread(tx, finishing.feature, threadID);
 
   // Its late results and its questions have already gone to other threads.
   if (thread.state === 'ended') {
     if (finishing.leave === 'ended') {
-      return;
+      return null;
     }
 
     throw new Error(`the thread ${threadID} has ended, and stays ended`);
@@ -42,8 +39,13 @@ export async function writeThreadFinished(
     clear: { state: finishing.leave },
   });
 
+  const run =
+    thread.run_type === null || thread.run_id === null
+      ? null
+      : { type: thread.run_type, id: thread.run_id };
+
   if (finishing.leave !== 'ended') {
-    return;
+    return run;
   }
 
   const questions = await tx.db
@@ -69,4 +71,6 @@ export async function writeThreadFinished(
       },
     });
   }
+
+  return run;
 }

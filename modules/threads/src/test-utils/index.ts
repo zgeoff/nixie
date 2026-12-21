@@ -11,3 +11,4 @@ export {
 
 export { buildScript } from './build-script.ts';
 export { buildYard, type YardOutside } from './build-yard.ts';
+export { waitForAbort } from './wait-for-abort.ts';

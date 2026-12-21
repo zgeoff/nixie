@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, Ruling, WriteTx } from '@heynixie/kernel';
+import type { Actor, Ruling, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
 import { buildScript } from './test-utils/build-script.ts';
-import { buildBench, buildCrew, buildDesk, buildYard } from './test-utils/index.ts';
+import { buildBench, buildCrew, buildDesk, buildYard, waitForAbort } from './test-utils/index.ts';
 import type {
   BenchOptions,
   BenchScope,
@@ -18,7 +18,16 @@ import type {
   YardOutside,
 } from './test-utils/index.ts';
 import { threads } from './threads.ts';
-import type { Message, MessageTypes, Shown, Step, StepTx, ThreadsTables } from './types.ts';
+import type {
+  Message,
+  MessageTypes,
+  NewRun,
+  Shown,
+  Step,
+  StepTx,
+  ThreadState,
+  ThreadsTables,
+} from './types.ts';
 
 async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const user: Actor = { id: 'user', label: 'User' };
@@ -42,8 +51,10 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     heard: (readonly string[])[];
     taken: Message[];
     turnEnded?: DeskOptions['turnEnded'];
+    onWoken?: DeskOptions['onWoken'];
     at?: DeskOptions['at'];
     bench: NonNullable<BenchOptions['runStep']>;
+    benchWoken?: BenchOptions['onWoken'];
   } = { model: buildScript({}), heard: [], taken: [], bench: () => Promise.resolve() };
 
   const allow: Ruling = { kind: 'allow', reason: { text: 'fine', credits: [] } };
@@ -61,6 +72,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         return script.model(transcript, signal);
       },
       turnEnded: (tx, end) => script.turnEnded?.(tx, end) ?? Promise.resolve(),
+      onWoken: (tx, threadID) => script.onWoken?.(tx, threadID) ?? Promise.resolve(),
       at: (moment) => script.at?.(moment) ?? Promise.resolve(),
       onTaken: (message) => {
         script.taken.push(message);
@@ -76,6 +88,11 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         },
         note: (_session, words) => {
           session.calls.push(`note ${words}`);
+
+          return Promise.resolve();
+        },
+        end: (ended) => {
+          session.calls.push(`end ${ended}`);
 
           return Promise.resolve();
         },
@@ -97,14 +114,17 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       plant: () => {},
     });
 
-    const bench = buildBench({ runStep: (step) => script.bench(step) });
+    const bench = buildBench({
+      runStep: (step) => script.bench(step),
+      onWoken: (tx, threadID) => script.benchWoken?.(tx, threadID) ?? Promise.resolve(),
+    });
 
     const service = threads.create({
       actorID: assistant.id,
       userID: user.id,
       operationsFor: (kind) =>
         match(kind)
-          .with('crew', () => ['crew.spawn', 'crew.note'])
+          .with('crew', () => ['crew.spawn', 'crew.note', 'crew.end'])
           .with('desk', () => [
             'yard.dig',
             'yard.fetch',
@@ -114,6 +134,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           ])
           .otherwise(() => ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock']),
       isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'home' },
     });
 
     return { desk, crew, yard, bench, service };
@@ -183,12 +204,12 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       running.host.capability().actUnchecked(operation, input),
 
     // Posts as one actor, from one session, as a client does.
-    postAs: (actorID: string, words: string, sessionID: string) => {
+    postAs: (actorID: string, words: string, sessionID: string, threadID = 'home') => {
       const actor = actorID === user.id ? user : screen;
 
       return running.host.host
         .capability(actor, ['desk.post'], { cause: [{ type: 'desk.session', id: sessionID }] })
-        .act('desk.post', { threadID: 'home', words });
+        .act('desk.post', { threadID, words });
     },
     readActivity: async () => {
       const page = await running.host.capability().act('kernel.activity', {});
@@ -208,11 +229,46 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           ...(startedBy === undefined ? {} : { startedBy }),
         }),
       ),
-    finishDesk: (id: string, leave: 'open' | 'ended') =>
+    finishDesk: (id: string, leave: ThreadState) =>
       inDesk((tx) => current.parts.desk.work.finish(tx.wired, id, { leave })),
+    beginDesk: (id: string, run: Omit<NewRun, 'run'> & { readonly runID: string }) =>
+      inDesk((tx) =>
+        current.parts.desk.work.begin(tx.wired, id, {
+          ...run,
+          run: { type: 'desk.run', id: run.runID },
+        }),
+      ),
+    stopDesk: (id: string, leave: ThreadState) =>
+      inDesk((tx) => current.parts.desk.work.stop(tx.wired, id, { leave })),
+    interruptDesk: (id: string) => inDesk((tx) => current.parts.desk.work.interrupt(tx.wired, id)),
+    readThread: (id: string) =>
+      running.host.read(current.parts.desk.feature, (tx) =>
+        current.parts.desk.messages.readThread(tx.wired, id),
+      ),
+    readAllowed: (id: string) =>
+      running.host.read(current.parts.desk.feature, (tx) =>
+        current.parts.desk.work.readAllowed(tx.wired, id),
+      ),
+
+    // A crew thread runs one job, which is its run.
     openCrew: (id: string) =>
+      running.host.write(current.parts.crew.feature, async (tx) => {
+        await current.parts.crew.work.open(tx.wired, {
+          id,
+          name: id,
+          cause: [],
+          startedBy: 'home',
+        });
+
+        await current.parts.crew.work.begin(tx.wired, id, { run: { type: 'crew.run', id } });
+      }),
+    stopCrew: (id: string) =>
       running.host.write(current.parts.crew.feature, (tx) =>
-        current.parts.crew.work.open(tx.wired, { id, name: id, cause: [], startedBy: 'home' }),
+        current.parts.crew.work.stop(tx.wired, id, { leave: 'open' }),
+      ),
+    readCrewThread: (id: string) =>
+      running.host.read(current.parts.crew.feature, (tx) =>
+        current.parts.crew.messages.readThread(tx.wired, id),
       ),
 
     // The actions that sent the messages of a thread, oldest first.
@@ -256,6 +312,12 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       ),
     finishBench: (tx: StepTx<BenchScope>, id: string) =>
       current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
+    inBench: <T>(work: (tx: WriteTx<BenchScope>) => Promise<T>): Promise<T> =>
+      running.host.write(current.parts.bench.feature, work),
+    beginBench: (id: string, run: NewRun) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        current.parts.bench.work.begin(tx.wired, id, run),
+      ),
     stopJob: (id: string) =>
       running.host.write(current.parts.bench.feature, (tx) =>
         tx.stopCause({ type: 'bench.job', id }),
@@ -965,6 +1027,7 @@ test('it refuses to start when no row names a kind of thread that a feature runs
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => false,
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
@@ -988,6 +1051,7 @@ test('it refuses to start beside a feature that takes the short ID prefix of a m
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const starting = startTestHost({ features: [mail], services: [service] });
@@ -1012,6 +1076,7 @@ test('it throws when a feature delivers a type it never declared', async () => {
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const host = await startTestHost({ features: [mail], services: [service] });
@@ -1404,6 +1469,7 @@ test('it refuses to start when no row names a kind whose reach is what features 
     userID: 'user',
     operationsFor: () => ['what yard brings'],
     isKindNamed: () => false,
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
@@ -1421,6 +1487,7 @@ test('it starts when a row names a kind whose only reach is what features bring'
     userID: 'user',
     operationsFor: () => ['what yard brings'],
     isKindNamed: (kind) => kind === 'desk',
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const starting = startTestHost({ features: [desk.feature], services: [service] });
@@ -1475,9 +1542,683 @@ test('it refuses to start when a feature declares one message type twice', () =>
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
+    wakeLimit: { times: 20, tells: 'home' },
   });
 
   const starting = startTestHost({ features: [mail], services: [service] });
 
   expect(starting).rejects.toThrow('mail declares the message type letter twice');
+});
+
+test('it ends what the stop caught half way: the session that was starting is ended too', async () => {
+  const ctx = await setupTest();
+
+  const spawned = Promise.withResolvers<string>();
+
+  ctx.session.spawn = () => spawned.promise;
+
+  await ctx.openDesk('home');
+  await ctx.openCrew('job');
+  await ctx.tell('job', 'build a shed');
+
+  const stepping = ctx.runCrew();
+
+  await waitFor(() => {
+    expect(ctx.session.calls).toHaveLength(1);
+  });
+
+  await ctx.stopCrew('job');
+
+  spawned.resolve('session-1');
+
+  await stepping;
+
+  await ctx.runDue();
+  await ctx.runCrew();
+
+  const job = await ctx.readCrewThread('job');
+
+  expect({ calls: ctx.session.calls, job }).toStrictEqual({
+    calls: ['spawn build a shed', 'end session-1'],
+    job: { kind: 'crew', state: 'ended' },
+  });
+});
+
+test('it ends a session that finishes starting after the step that the stop gave', async () => {
+  const ctx = await setupTest();
+
+  const spawned = Promise.withResolvers<string>();
+
+  ctx.session.spawn = () => spawned.promise;
+
+  await ctx.openDesk('home');
+  await ctx.openCrew('job');
+  await ctx.tell('job', 'build a shed');
+
+  const stepping = ctx.runCrew();
+
+  await waitFor(() => {
+    expect(ctx.session.calls).toHaveLength(1);
+  });
+
+  await ctx.stopCrew('job');
+
+  await stepping;
+
+  await ctx.runCrew();
+
+  const tidied = await ctx.readCrewThread('job');
+
+  spawned.resolve('session-1');
+
+  await waitFor(async () => {
+    ctx.clock.advance(10_000);
+
+    await ctx.runDue();
+
+    const late = await ctx.countLate('job');
+
+    expect(late).toBe(1);
+  });
+
+  await ctx.runCrew();
+
+  const job = await ctx.readCrewThread('job');
+
+  expect({ calls: ctx.session.calls, tidied, job }).toStrictEqual({
+    calls: ['spawn build a shed', 'end session-1'],
+    tidied: { kind: 'crew', state: 'open' },
+    job: { kind: 'crew', state: 'ended' },
+  });
+});
+
+test('it runs one step after a stop, which may act, and only for what had begun', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.openCrew('job');
+  await ctx.tell('job', 'build a shed');
+  await ctx.runCrew();
+  await ctx.stopCrew('job');
+  await ctx.runCrew();
+
+  const job = await ctx.readCrewThread('job');
+
+  expect({ calls: ctx.session.calls, job }).toStrictEqual({
+    calls: ['spawn build a shed', 'end session-1'],
+    job: { kind: 'crew', state: 'ended' },
+  });
+});
+
+test('it starts nothing for a message that the stop overtook', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.openCrew('job');
+  await ctx.tell('job', 'build a shed');
+  await ctx.stopCrew('job');
+  await ctx.runCrew();
+
+  expect(ctx.session.calls).toStrictEqual([]);
+});
+
+test('it gives no step after a stop that leaves the thread ended, and the starter hears the late result', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant peas': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.plant', input: { seed: 'peas' } }],
+    },
+  });
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('task', 'home');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'plant peas');
+  await ctx.runDesk();
+
+  const before = await ctx.readTranscript('task');
+
+  await ctx.stopDesk('task', 'ended');
+  await ctx.runDue();
+  await ctx.runDesk();
+
+  const task = await ctx.readTranscript('task');
+  const home = await ctx.readTranscript('home');
+
+  expect({ task, home }).toStrictEqual({
+    task: before,
+    home: ['late of another thread: {"kind":"withdrawn"}', 'ok'],
+  });
+});
+
+test('it begins no run for the step that tidies up after a stop', async () => {
+  const ctx = await setupTest();
+
+  const woken: string[] = [];
+
+  ctx.script.onWoken = (_tx, threadID) => {
+    woken.push(threadID);
+
+    return Promise.resolve();
+  };
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.stopDesk('task', 'open');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect({ woken, transcript }).toStrictEqual({ woken: [], transcript: ['run stopped', 'ok'] });
+});
+
+test('it ends a running action and a running step at once when the run stops', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.dig = (_bed, signal) => waitForAbort(signal);
+
+  ctx.script.model = buildScript({
+    'heard: dig please': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.dig', input: { bed: 'north' } }],
+    },
+  });
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'dig please');
+
+  const stepping = ctx.runDesk();
+
+  await waitFor(() => {
+    expect(ctx.outside.digs).toStrictEqual(['north']);
+  });
+
+  await ctx.stopDesk('task', 'ended');
+
+  await stepping;
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: dig please', '']);
+});
+
+test('it keeps nothing from a step whose run finished under it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.model = async () => {
+    await ctx.finishDesk('task', 'open');
+
+    return { text: 'too late' };
+  };
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'hello');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello']);
+});
+
+test('it throws StepOverError from a commit once a new run begins under the step', async () => {
+  const ctx = await setupTest();
+
+  const outcomes: string[] = [];
+
+  // The first step begins a run under itself, and the next steps under that run.
+  ctx.script.bench = async (step) => {
+    if (step.thread.run === null) {
+      await ctx.beginBench(step.thread.id, { run: { type: 'bench.job', id: 'run-1' } });
+    }
+
+    const unread = await step.unread();
+
+    const outcome = await step
+      .commit((tx) => tx.take(unread))
+      .then(() => 'kept')
+      .catch((error: unknown) => (error instanceof StepOverError ? 'over' : 'failed'));
+
+    outcomes.push(outcome);
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(outcomes).toStrictEqual(['over', 'kept']);
+});
+
+test('it brings an approved result to the thread after its run finished, once', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant peas': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.plant', input: { seed: 'peas' } }],
+    },
+  });
+
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.text === 'ok') {
+      await ctx.parts().desk.work.finish(tx.wired, end.threadID, { leave: 'open' });
+    }
+  };
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'plant peas');
+  await ctx.runDesk();
+
+  delete ctx.script.turnEnded;
+
+  await ctx.approve();
+  await ctx.runDue();
+  await ctx.runDue();
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript.slice(-2)).toStrictEqual([
+    'late call-1: {"kind":"done","value":"planted peas"}',
+    'ok',
+  ]);
+});
+
+test('it ends the turn on an interrupt, keeps the run, and goes on with the next message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.model = (_transcript, signal) => waitForAbort(signal);
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'hello');
+
+  const stepping = ctx.runDesk();
+
+  await waitFor(() => {
+    expect(ctx.script.heard).toHaveLength(1);
+  });
+
+  await ctx.interruptDesk('task');
+
+  await stepping;
+
+  ctx.script.model = buildScript({});
+
+  await ctx.tell('task', 'go on');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'interrupted', 'heard: go on', 'ok']);
+});
+
+test('it ends the turn after a restart, when nixie died before the step heard the interrupt', async () => {
+  const ctx = await setupTest();
+
+  // A step that never answers stands for the one that died.
+  ctx.script.model = () => new Promise(() => {});
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.tell('task', 'hello');
+
+  void ctx.runDesk();
+
+  await waitFor(() => {
+    expect(ctx.script.heard).toHaveLength(1);
+  });
+
+  await ctx.interruptDesk('task');
+
+  ctx.script.model = buildScript({});
+
+  await ctx.restart();
+  await ctx.runDesk();
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'interrupted']);
+});
+
+test('it steps at once to end the turn of a thread that waits to look again, on an interrupt', async () => {
+  const ctx = await setupTest();
+
+  const heard: boolean[] = [];
+
+  ctx.script.bench = async (step) => {
+    heard.push(step.interrupted.aborted);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    return { nextAtMs: ctx.clock.now() + 3_600_000 };
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'check back in an hour');
+  await ctx.runBench();
+  await ctx.inBench((tx) => ctx.parts().bench.work.interrupt(tx.wired, 'job'));
+  await ctx.runBench();
+
+  expect(heard).toStrictEqual([false, true]);
+});
+
+test('it keeps no interrupt for a thread with no turn to end', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('task');
+  await ctx.beginDesk('task', { runID: 'run-1' });
+  await ctx.interruptDesk('task');
+  await ctx.tell('task', 'hello');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('task');
+
+  expect(transcript).toStrictEqual(['heard: hello', 'ok']);
+});
+
+test('it begins a run for a message that reaches an open thread between runs', async () => {
+  const ctx = await setupTest();
+
+  const runs: (SubjectRef | null)[] = [];
+
+  ctx.script.benchWoken = (tx, threadID) =>
+    ctx.parts().bench.work.begin(tx.wired, threadID, { run: { type: 'bench.job', id: 'run-2' } });
+
+  ctx.script.bench = async (step) => {
+    runs.push(step.thread.run);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.beginBench('job', { run: { type: 'bench.job', id: 'run-1' } });
+  await ctx.inBench((tx) => ctx.parts().bench.work.finish(tx.wired, 'job', { leave: 'open' }));
+  await ctx.tell('job', 'one more thing');
+  await ctx.runBench();
+
+  expect(runs).toStrictEqual([{ type: 'bench.job', id: 'run-2' }]);
+});
+
+test('it leaves a message for a resting thread until its next run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('job');
+  await ctx.beginDesk('job', { runID: 'run-1' });
+  await ctx.finishDesk('job', 'resting');
+  await ctx.tell('job', 'for tomorrow');
+  await ctx.runDesk();
+
+  const before = ctx.script.heard.length;
+
+  await ctx.beginDesk('job', { runID: 'run-2' });
+  await ctx.runDesk();
+
+  expect({ before, heard: ctx.script.heard }).toStrictEqual({
+    before: 0,
+    heard: [['heard: for tomorrow']],
+  });
+});
+
+test.each([
+  [
+    'an ended thread',
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.finishDesk('task', 'ended'),
+    {},
+    'the thread task has ended, so no run begins on it',
+  ],
+  [
+    'a second run',
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.beginDesk('task', { runID: 'run-1' }),
+    {},
+    'the thread task has a run; finish or stop it before the next',
+  ],
+  [
+    'a run that is not its own subject',
+    () => Promise.resolve(),
+    { run: { type: 'yard.seed', id: 'peas' } },
+    'desk began a run of yard.seed; a run is a subject of its own',
+  ],
+  [
+    'operations wider than the kind column',
+    () => Promise.resolve(),
+    { operations: ['yard.dig', 'crew.spawn'] },
+    'the thread task may not do crew.spawn',
+  ],
+])('#begin refuses %s', async (_case, seed, run, refusal) => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('task');
+
+  await seed(ctx);
+
+  const beginning = ctx.inDesk((tx) =>
+    ctx.parts().desk.work.begin(tx.wired, 'task', {
+      run: { type: 'desk.run', id: 'run-2' },
+      ...run,
+    }),
+  );
+
+  expect(beginning).rejects.toThrow(refusal);
+});
+
+test('it refuses a job wider than its starter', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.beginDesk('home', { runID: 'run-1', operations: ['yard.dig', 'yard.plant'] });
+  await ctx.openDesk('task', 'home');
+
+  const beginning = ctx.beginDesk('task', {
+    runID: 'run-2',
+    operations: ['yard.dig', 'yard.fetch'],
+  });
+
+  expect(beginning).rejects.toThrow('the thread task may not do yard.fetch');
+});
+
+test('it keeps what a job was not given from every job it starts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+
+  await ctx.beginDesk('home', {
+    runID: 'run-1',
+    operations: ['yard.dig', 'yard.plant'],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+  });
+
+  await ctx.openDesk('task', 'home');
+  await ctx.beginDesk('task', { runID: 'run-2' });
+  await ctx.openDesk('sub', 'task');
+
+  const allowed = await ctx.readAllowed('sub');
+
+  expect(allowed).toStrictEqual({
+    operations: ['yard.dig', 'yard.plant'],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+  });
+});
+
+test('it reads what a thread may do as null for a thread nixie does not know', async () => {
+  const ctx = await setupTest();
+  const allowed = await ctx.readAllowed('nowhere');
+
+  expect(allowed).toBeNull();
+});
+
+test('it reads what a thread may do as its column narrowed by its run and its starter', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+
+  await ctx.beginDesk('home', {
+    runID: 'run-1',
+    operations: ['yard.dig', 'yard.fetch', 'yard.plant'],
+  });
+
+  await ctx.openDesk('task', 'home');
+
+  await ctx.beginDesk('task', {
+    runID: 'run-2',
+    operations: ['yard.dig', 'yard.fetch'],
+    onlyUses: [{ type: 'yard.seed', in: ['beans'] }],
+  });
+
+  const allowed = await ctx.readAllowed('task');
+
+  expect(allowed).toStrictEqual({
+    operations: ['yard.dig', 'yard.fetch'],
+    onlyUses: [{ type: 'yard.seed', in: ['beans'] }],
+  });
+});
+
+test('it gives a step the onlyUses of its run and of its starter', async () => {
+  const ctx = await setupTest();
+
+  const limits: unknown[] = [];
+
+  ctx.script.bench = async (step) => {
+    limits.push(step.capability.onlyUses);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('starter');
+
+  await ctx.beginBench('starter', {
+    run: { type: 'bench.job', id: 'run-1' },
+    onlyUses: [{ type: 'yard.seed', in: ['peas', 'beans'] }],
+  });
+
+  await ctx.inBench((tx) =>
+    ctx
+      .parts()
+      .bench.work.open(tx.wired, { id: 'job', name: 'job', cause: [], startedBy: 'starter' }),
+  );
+
+  await ctx.beginBench('job', {
+    run: { type: 'bench.job', id: 'run-2' },
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+  });
+
+  await ctx.tell('job', 'plant');
+  await ctx.runBench();
+
+  expect(limits).toStrictEqual([
+    [
+      { type: 'yard.seed', in: ['peas', 'beans'] },
+      { type: 'yard.seed', in: ['peas'] },
+    ],
+  ]);
+});
+
+test('it stops two threads that keep waking each other, and tells the home thread once', async () => {
+  const ctx = await setupTest();
+
+  // Each thread answers whatever it hears by writing to the other.
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.threadID === 'home') {
+      return;
+    }
+
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  const home = await ctx.readTranscript('home');
+  const first = await ctx.readTranscript('a');
+  const second = await ctx.readTranscript('b');
+
+  expect({
+    home,
+    turns: [...first, ...second].filter((line) => line === 'ok').length,
+  }).toStrictEqual({ home: ['the wake limit', 'ok'], turns: 5 });
+});
+
+test.each([
+  [
+    'the user writes',
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.postAs('user', 'again', 'phone', 'a'),
+  ],
+  ['a feature writes', (ctx: Awaited<ReturnType<typeof setupTest>>) => ctx.tell('a', 'again')],
+  [
+    'a timer comes due',
+    async (ctx: Awaited<ReturnType<typeof setupTest>>) => {
+      await ctx.tell('a', 'again', { wake: { atMs: ctx.clock.now() + 60_000 } });
+
+      ctx.clock.advance(60_000);
+    },
+  ],
+])('it starts a new count when %s', async (_case, send) => {
+  const ctx = await setupTest();
+
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.threadID !== 'home') {
+      const other = end.threadID === 'a' ? 'b' : 'a';
+
+      await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+        key: tx.newID(),
+        value: { text: 'and you?' },
+        copies: [],
+        wake: true,
+        from: { thread: end.threadID },
+      });
+    }
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  const before = ctx.script.heard.length;
+
+  await send(ctx);
+
+  await ctx.runDesk();
+
+  expect(ctx.script.heard.length - before).toBe(6);
+});
+
+test.each([0, -1, 1.5])('it refuses a wake limit of %p', (times) => {
+  const creating = () =>
+    threads.create({
+      actorID: 'assistant',
+      userID: 'user',
+      operationsFor: () => [],
+      isKindNamed: () => true,
+      wakeLimit: { times, tells: 'home' },
+    });
+
+  expect(creating).toThrow(`wakeLimit.times is ${String(times)}`);
 });

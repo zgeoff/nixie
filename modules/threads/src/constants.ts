@@ -7,6 +7,7 @@ export const MESSAGE_SUBJECT_TYPE = 'threads.message';
 
 export const THREAD_KINDS = {
   opened: 'threads.opened',
+  runBegan: 'threads.run-began',
   finished: 'threads.finished',
   delivered: 'threads.delivered',
   said: 'threads.said',
@@ -14,4 +15,5 @@ export const THREAD_KINDS = {
   taken: 'threads.taken',
   dropped: 'threads.dropped',
   stepEnded: 'threads.step-ended',
+  interrupted: 'threads.interrupted',
 } as const;

@@ -1,7 +1,6 @@
 import type {
   ActionResult,
   AnyScope,
-  ReadTx,
   SubjectRef,
   UntypedCapability,
   UseBinding,
@@ -13,6 +12,7 @@ import type {
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import { pickAllowed } from '../runs/pick-allowed.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
@@ -22,9 +22,10 @@ import { StepOverError } from './step-over-error.ts';
 import type { Saying } from './write-said.ts';
 import type { Taking } from './write-taken.ts';
 
-// What tells a running step to end: its thread finished under it.
+// What tells a running step to end: its thread finished under it, or the user cut its turn short.
 export interface RunningStep {
   readonly over: AbortController;
+  readonly interrupt: AbortController;
 }
 
 type MakeCapability = (
@@ -42,8 +43,9 @@ export interface StepDeps {
   // The operations in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
 
-  // Marks messages as read, in the runner's own transaction.
-  readonly take: WiredPort<[taking: Taking], void>;
+  // Marks messages as read, in the runner's own transaction, and returns the count of wakes in a
+  // row the step answers.
+  readonly take: WiredPort<[taking: Taking], number | null>;
   readonly say: WiredPort<[saying: Saying], string>;
 }
 
@@ -52,15 +54,15 @@ export interface StepDeps {
 export type StepEnd = 'ended' | 'revoked';
 
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the thread
-// has not finished and its cause was not stopped since the step began, so a step that is over keeps
-// nothing, whatever it goes on to do.
+// has not finished, no new run has begun and its cause was not stopped since the step began, so a
+// step that is over keeps nothing, whatever it goes on to do.
 export async function runStep(
   deps: StepDeps,
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
   running: RunningStep,
 ): Promise<StepEnd> {
-  const stepping = await ctx.read((tx) => readSteppingThread(tx, threadID));
+  const stepping = await ctx.write((tx) => writeSteppingThread(deps, tx, threadID));
 
   // The thread finished, a hold came, or its cause was stopped, since it was listed.
   if (stepping.kind === 'over') {
@@ -68,8 +70,20 @@ export async function runStep(
   }
 
   const thread = stepping.thread;
+
+  // The interrupt came while no step could hear it, such as before a restart.
+  if (thread.is_interrupted === 1) {
+    running.interrupt.abort();
+  }
+
+  const run =
+    thread.run_type === null || thread.run_id === null
+      ? null
+      : { type: thread.run_type, id: thread.run_id };
+
   const cause = collectThreadSubjects(thread);
-  const capability = deps.makeCapability(deps.operationsFor(thread.kind), cause, []);
+  const allowed = pickAllowed(thread, deps.operationsFor);
+  const capability = deps.makeCapability(allowed.operations, cause, allowed.onlyUses);
 
   // Set once the step finds its cause stopped, though the capability's signal may never hear of a
   // stop that came before it was made.
@@ -104,18 +118,28 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
+  // The step answers the lowest count of wakes in a row among what woke it.
+  let wakesInRow: number | null = null;
+
   const enterStep: Step['within'] = (wired, work) =>
     deps.binding.runPort(wired, (ftx) =>
       work({
         ...ftx,
-        take: (messages) => deps.take(ftx.wired, { threadID, messages }),
+        take: async (messages) => {
+          wakesInRow = await deps.take(ftx.wired, {
+            threadID,
+            messages,
+            wakesInRow,
+            before: thread.wakes_in_row,
+          });
+        },
         say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
       }),
     );
 
   const step: Step = {
     within: enterStep,
-    thread: { id: threadID },
+    thread: { id: threadID, run },
     capability: {
       actor: capability.actor,
       cause: capability.cause,
@@ -184,6 +208,7 @@ export async function runStep(
       return kept;
     },
     stopped,
+    interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
   };
 
   const unreadBefore = await readWakingIDs(ctx, threadID);
@@ -193,7 +218,12 @@ export async function runStep(
   try {
     next = await deps.options.runStep(step);
 
-    await commit((tx) => writeStepEnded(tx, threadID, next?.nextAtMs ?? null));
+    await commit((tx) =>
+      writeStepEnded(tx, threadID, {
+        nextAtMs: next?.nextAtMs ?? null,
+        heardInterrupt: running.interrupt.signal.aborted,
+      }),
+    );
   } catch (error) {
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.
@@ -226,9 +256,10 @@ type SteppingThread =
 
 // The thread as the step begins, or how the step ends at once: the thread is no longer open, a hold
 // came since it was listed, or its cause was stopped. The holds and stops are read again here, so
-// one that committed since wins.
-async function readSteppingThread(
-  tx: ReadTx<ThreadsScope>,
+// one that committed since wins. A thread with no run lets its feature begin one first.
+async function writeSteppingThread(
+  deps: StepDeps,
+  tx: WriteTx<ThreadsScope>,
   threadID: string,
 ): Promise<SteppingThread> {
   const thread = await readThreadRow(tx, threadID);
@@ -243,7 +274,40 @@ async function readSteppingThread(
 
   const holds = await tx.readHolds();
 
-  return isThreadHeld(holds, threadID) ? { kind: 'over', end: 'ended' } : { kind: 'open', thread };
+  if (isThreadHeld(holds, threadID)) {
+    return { kind: 'over', end: 'ended' };
+  }
+
+  const onWoken = deps.options.onWoken;
+
+  if (thread.run_id !== null || onWoken === undefined) {
+    return { kind: 'open', thread };
+  }
+
+  const isTidying = await readIsTidying(tx, threadID);
+
+  if (isTidying) {
+    return { kind: 'open', thread };
+  }
+
+  await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, threadID));
+
+  const woken = await readThreadRow(tx, threadID);
+
+  return woken?.state === 'open' ? { kind: 'open', thread: woken } : { kind: 'over', end: 'ended' };
+}
+
+// The step after a stop tidies up the stopped run, so it begins no other.
+async function readIsTidying(tx: WriteTx<ThreadsScope>, threadID: string): Promise<boolean> {
+  const stopped = await tx.db
+    .selectFrom('threads_messages')
+    .select('message_id')
+    .where('thread_id', '=', threadID)
+    .where('type', '=', 'threads.runStopped')
+    .where('state', '=', 'unread')
+    .executeTakeFirst();
+
+  return stopped !== undefined;
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.
@@ -291,23 +355,34 @@ async function readWakingIDs(
   return rows.map((row) => row.message_id);
 }
 
+interface StepEnded {
+  readonly nextAtMs: number | null;
+
+  // false leaves an interrupt that committed as the step ended for the thread's next step.
+  readonly heardInterrupt: boolean;
+}
+
 // The step is over: it asks to look again then, or waits for the next message. What was held for a
 // call the step never repeated reaches the thread now.
 async function writeStepEnded(
   tx: WriteTx<ThreadsScope>,
   threadID: string,
-  nextAtMs: number | null,
+  ended: StepEnded,
 ): Promise<void> {
   const thread = await readThreadRow(tx, threadID);
 
   // A step that took nothing and asks for nothing leaves nothing to clear.
-  if (thread?.is_stepping === 0 && thread.next_at_ms === nextAtMs) {
+  if (
+    thread?.is_stepping === 0 &&
+    thread.is_interrupted === 0 &&
+    thread.next_at_ms === ended.nextAtMs
+  ) {
     return;
   }
 
   await tx.append({
     kind: THREAD_KINDS.stepEnded,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    clear: { nextAtMs },
+    clear: { nextAtMs: ended.nextAtMs, heardInterrupt: ended.heardInterrupt },
   });
 }
