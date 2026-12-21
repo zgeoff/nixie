@@ -12,6 +12,7 @@ import type { Nixie, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
 import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
+import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieRole } from './types.ts';
 
 export type { NixieOperations } from './build-nixie-features.ts';
@@ -152,23 +153,15 @@ async function startNixie(
   nixie: Nixie,
   deps: NixieHostDeps & { readonly stopNetwork: () => void },
 ): Promise<OpenedHost> {
-  const started = await startHost(installation, nixie, {
-    stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
-    ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
-  }).catch(async (error: unknown) => {
-    deps.stopNetwork();
+  const started = await resolveHostStart(
+    startHost(installation, nixie, {
+      stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
+      ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
+    }),
+    { search: nixie.built.search, stopNetwork: deps.stopNetwork },
+  );
 
-    await nixie.built.search.close();
-
-    throw error;
-  });
-
-  // A refused start never ran the services' own stops, so search's keyword indexes close here.
   if (started.kind === 'refused') {
-    deps.stopNetwork();
-
-    await nixie.built.search.close();
-
     return started;
   }
 
