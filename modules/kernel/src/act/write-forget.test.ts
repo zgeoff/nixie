@@ -129,8 +129,12 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
-  // The beds a watering reports it uses, which a test can change while the prepare waits.
-  const watering: { bedIDs: string[] } = { bedIDs: [] };
+  // The beds a watering reports it uses, which a test can change while the prepare waits, and
+  // whether the prepare's call was already cut off when the prepare returned.
+  const watering: { bedIDs: string[]; wasAbortedAtReturn: boolean | null } = {
+    bedIDs: [],
+    wasAbortedAtReturn: null,
+  };
 
   // Reports the beds it uses, then waits until the gate opens.
   const water = kit.operation({
@@ -145,10 +149,12 @@ async function setupTest() {
       uses: watering.bedIDs.map((id) => ({ type: 'garden.bed', id })),
     }),
     describe: () => ({ sentence: 'Water the beds.', fields: [] }),
-    prepare: async () => {
+    prepare: async (_input, context) => {
       tending.started.resolve(undefined);
 
       await tending.gate.promise;
+
+      watering.wasAbortedAtReturn = context.signal.aborted;
 
       return null;
     },
@@ -322,6 +328,7 @@ async function setupTest() {
     reportWateringOf: (bedID: string) => {
       watering.bedIDs.push(bedID);
     },
+    readWasWateringAbortedAtReturn: () => watering.wasAbortedAtReturn,
     readPayloadKinds: (eventIDs: readonly string[]) =>
       testHost.read(garden, async (tx) => {
         const kinds: string[] = [];
@@ -711,6 +718,8 @@ test('#forget fails an action whose cause holds the subject, when its commit rep
     actionID: expect.any(String),
     reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
+
+  expect(ctx.readWasWateringAbortedAtReturn()).toBe(false);
 });
 
 test('#forget aborts the prepare of an action whose cause holds a subject the forget wholly erased with a copy', async () => {
