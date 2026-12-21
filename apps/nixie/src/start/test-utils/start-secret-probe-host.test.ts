@@ -6,8 +6,9 @@ import { createTestCertificate, openTestNetwork } from '@heynixie/network/test-u
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { startSecretProbeHost } from './start-secret-probe-host.ts';
 
-// A TLS site on loopback for shed.test that answers with what the test sets, and the standard
-// distribution's host started on an installed store with a network that trusts the site.
+// A TLS site on loopback for shed.test that renews a grant at /token and answers a read with what
+// the test sets, and the standard distribution's host started on an installed store with a network
+// that trusts the site.
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-secret-probe-'));
 
@@ -18,12 +19,16 @@ async function setupTest() {
   const certificate = await createTestCertificate(['shed.test']);
 
   const reply = { text: '' };
-  const authorizations: (string | null)[] = [];
+  const requests: { path: string; authorization: string | null }[] = [];
 
   const answerSite = (request: Request): Response => {
-    authorizations.push(request.headers.get('authorization'));
+    const path = new URL(request.url).pathname;
 
-    return new Response(reply.text);
+    requests.push({ path, authorization: request.headers.get('authorization') });
+
+    return path === '/token'
+      ? Response.json({ access_token: 'shed-access-thistle', expires_in: 3600 })
+      : new Response(reply.text);
   };
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, tls: certificate, fetch: answerSite });
@@ -41,10 +46,10 @@ async function setupTest() {
     network,
   });
 
-  return { ...started, reply, authorizations };
+  return { ...started, reply, requests };
 }
 
-test('it scrubs a secret that a reply repeats from the result an action keeps', async () => {
+test('it renews the grant through the network it was given, and scrubs a secret that a reply repeats from the result an action keeps', async () => {
   const ctx = await setupTest();
   const sent = await ctx.put('shed-token-larkspur');
 
@@ -54,7 +59,7 @@ test('it scrubs a secret that a reply repeats from the result an action keeps', 
 
   const kept = await ctx.read(sent);
 
-  expect({ kept, authorizations: ctx.authorizations }).toStrictEqual({
+  expect({ kept, requests: ctx.requests }).toStrictEqual({
     kept: {
       kind: 'done',
       actionID: expect.any(String),
@@ -68,6 +73,9 @@ test('it scrubs a secret that a reply repeats from the result an action keeps', 
         },
       },
     },
-    authorizations: ['Bearer shed-token-larkspur'],
+    requests: [
+      { path: '/token', authorization: null },
+      { path: '/shed', authorization: 'Bearer shed-access-thistle' },
+    ],
   });
 });

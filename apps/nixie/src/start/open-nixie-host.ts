@@ -9,6 +9,7 @@ import type { SessionPort } from '../transport/types.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import type { Nixie, NixieHostDeps, NixiePlanOptions } from './build-nixie.ts';
+import { buildStoppableWaysOut } from './build-stoppable-ways-out.ts';
 import { LONG_QUESTION_OPERATIONS, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import type { Actors, NixieRole } from './types.ts';
@@ -84,11 +85,15 @@ export async function openNixieHost(
     return installation;
   }
 
+  const network = buildStoppableWaysOut(
+    deps.network ?? openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: [] }),
+  );
+
   const nixie = buildNixie(installation.actors, {
     ...options,
     ...deps,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
-    network: deps.network ?? openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: [] }),
+    network: network.waysOut,
   });
 
   const issue = findConsentIssue(
@@ -104,24 +109,28 @@ export async function openNixieHost(
     return { kind: 'refused', reason: 'consent', detail: [issue, ...closing].join('; ') };
   }
 
-  return startNixie(installation, nixie, deps);
+  return startNixie(installation, nixie, { ...deps, stopNetwork: network.stop });
 }
 
 async function startNixie(
   installation: OpenedInstallation<NixieRole>,
   nixie: Nixie,
-  deps: NixieHostDeps,
+  deps: NixieHostDeps & { readonly stopNetwork: () => void },
 ): Promise<OpenedHost> {
   const started = await startHost(installation, nixie, {
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
     ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
   }).catch(async (error: unknown) => {
+    deps.stopNetwork();
+
     await nixie.closeSearch();
 
     throw error;
   });
 
   if (started.kind === 'refused') {
+    deps.stopNetwork();
+
     const closing = await nixie.closeSearch();
 
     return { ...started, detail: [started.detail, ...closing].join('; ') };
@@ -161,10 +170,15 @@ async function startNixie(
       hostCodes: host.capability(actors.host, capabilities.for('host')),
       stop: async () => {
         const stopped = await host.stop().catch(async (error: unknown) => {
+          deps.stopNetwork();
+
           await nixie.closeSearch();
 
           throw error;
         });
+
+        // Ends a renewal or revoke still in flight, which the host's stop doesn't wait for.
+        deps.stopNetwork();
 
         const closing = await nixie.closeSearch();
 
