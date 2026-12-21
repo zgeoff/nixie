@@ -2480,6 +2480,34 @@ test('it begins no run when it runs again a step after a stop that was cut once 
   expect(runs).toStrictEqual([null, null]);
 });
 
+test('it starts no step of a thread whose feature holds the run it begins as the thread wakes', async () => {
+  const ctx = await setupTest();
+
+  const runs: (SubjectRef | null)[] = [];
+
+  ctx.script.benchWoken = async (tx, threadID) => {
+    await ctx.parts().bench.work.begin(tx.wired, threadID, {
+      run: { type: 'bench.job', id: 'seedlings-run' },
+    });
+
+    await tx.hold({ type: 'bench.job', id: 'seedlings-run' }, 'limit');
+  };
+
+  ctx.script.bench = async (step) => {
+    runs.push(step.thread.run);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'sow the seedlings');
+  await ctx.runBench();
+
+  expect(runs).toStrictEqual([]);
+});
+
 test('it counts a reply from the lowest count due as the step began, though the step took only a higher one first', async () => {
   const ctx = await setupTest();
 
