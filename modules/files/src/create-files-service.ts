@@ -148,24 +148,32 @@ export function createFilesService(options: FilesOptions): FilesService {
     return fileID;
   });
 
-  // An upload's bytes go only to a file still staged, whose bytes nobody else is putting.
-  const writeUploadStart = kit.port(async (tx, fileID: string) => {
-    const row = await tx.db
-      .selectFrom('files_files')
-      .select('state')
-      .where('file_id', '=', fileID)
-      .executeTakeFirst();
+  // An upload's bytes go only to a file still staged, still held as the send found it, and whose
+  // bytes nobody else is putting. A send of wrong bytes drops the upload under the same check, in its
+  // own write transaction, so it never drops one that another send has started to put.
+  const writeUploadStart = kit.port(
+    async (tx, fileID: string, held: HeldFile, isWhole: boolean) => {
+      const row = await tx.db
+        .selectFrom('files_files')
+        .select('state')
+        .where('file_id', '=', fileID)
+        .executeTakeFirst();
 
-    if (row?.state !== 'staged' || writing.has(fileID)) {
-      return false;
-    }
+      if (row?.state !== 'staged' || writing.has(fileID) || heldFiles.get(fileID) !== held) {
+        return false;
+      }
 
-    tx.afterCommit(() => {
-      writing.add(fileID);
-    });
+      tx.afterCommit(() => {
+        if (isWhole) {
+          writing.add(fileID);
+        } else {
+          heldFiles.delete(fileID);
+        }
+      });
 
-    return true;
-  });
+      return isWhole;
+    },
+  );
 
   const readSaved = kit.readPort(readSavedFile);
 
@@ -304,13 +312,11 @@ export function createFilesService(options: FilesOptions): FilesService {
         return 'refused';
       }
 
-      if (!isUploadWhole(held, bytes)) {
-        heldFiles.delete(fileID);
+      const isWhole = isUploadWhole(held, bytes);
 
-        return 'refused';
-      }
-
-      const isStarted = await readContext().write((tx) => writeUploadStart(tx.wired, fileID));
+      const isStarted = await readContext().write((tx) =>
+        writeUploadStart(tx.wired, fileID, held, isWhole),
+      );
 
       if (!isStarted) {
         return 'refused';

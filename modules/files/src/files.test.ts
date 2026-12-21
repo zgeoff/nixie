@@ -400,6 +400,37 @@ test('it will not let another session claim an upload', async () => {
   expect(refused).toStrictEqual({ kind: 'no-file', fileID: file });
 });
 
+test('it keeps an upload that a send started to store when a later send of wrong bytes is refused', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.actAs(ctx.user, [], 'files.upload', {
+    name: 'bean.png',
+    mediaType: 'image/png',
+    bytes: PNG.length,
+  });
+
+  invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+  const file = z.object({ file: z.string() }).parse(made.value).file;
+  const hold = ctx.holdStore();
+
+  await hold.entered;
+
+  const whole = ctx.service.web.writeUpload(file, PNG);
+
+  await ctx.settle();
+
+  const short = ctx.service.web.writeUpload(file, PNG.subarray(1));
+
+  await ctx.settle();
+  await hold.release();
+
+  const results = await Promise.all([whole, short]);
+  const given = await ctx.giveAs(ctx.user, [], [file]);
+
+  expect({ results, given }).toStrictEqual({ results: ['stored', 'refused'], given: null });
+});
+
 test('it opens any file to the user', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('task');
