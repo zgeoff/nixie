@@ -224,7 +224,8 @@ export interface RunnerOptions<S extends Scope> {
   readonly runStep: (step: Step<S>) => Promise<{ readonly nextAtMs: number } | void>;
 
   // An open thread with no run is about to step, such as for a message that came after its last run
-  // finished. A feature whose work is counted by run begins one here.
+  // finished. A feature whose work is counted by run begins one here. The step that tidies up after
+  // a stop runs without it, unless another message woke the thread too.
   readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
 }
 
@@ -334,8 +335,12 @@ export interface ThreadsTables {
     is_interrupted: 0 | 1;
     next_at_ms: number | null;
 
-    // How many wakes in a row between threads led to the thread's last step.
+    // How many wakes in a row between threads led to the thread's step now running, or else to its
+    // last step.
     wakes_in_row: number;
+
+    // The type of the message that woke the step now running, or null before the step takes one.
+    woken_by: string | null;
   };
   threads_messages: {
     message_id: string;

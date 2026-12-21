@@ -22,7 +22,8 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
         is_stepping INTEGER NOT NULL,
         is_interrupted INTEGER NOT NULL,
         next_at_ms INTEGER,
-        wakes_in_row INTEGER NOT NULL
+        wakes_in_row INTEGER NOT NULL,
+        woken_by TEXT
       ) STRICT`.execute(db);
 
       await sql`CREATE TABLE threads_messages (

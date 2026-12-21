@@ -43,9 +43,8 @@ export interface StepDeps {
   // The operations in a kind's column of the capabilities table.
   readonly operationsFor: (kind: string) => readonly string[];
 
-  // Marks messages as read, in the runner's own transaction, and returns the count of wakes in a
-  // row the step answers.
-  readonly take: WiredPort<[taking: Taking], number | null>;
+  // Marks messages as read, in the runner's own transaction.
+  readonly take: WiredPort<[taking: Taking], void>;
   readonly say: WiredPort<[saying: Saying], string>;
 }
 
@@ -118,21 +117,11 @@ export async function runStep(
   // Calls whose answer is still to come, until a commit keeps that the step knows so.
   const waiting = new Set<string>();
 
-  // The step answers the lowest count of wakes in a row among what woke it.
-  let wakesInRow: number | null = null;
-
   const enterStep: Step['within'] = (wired, work) =>
     deps.binding.runPort(wired, (ftx) =>
       work({
         ...ftx,
-        take: async (messages) => {
-          wakesInRow = await deps.take(ftx.wired, {
-            threadID,
-            messages,
-            wakesInRow,
-            before: thread.wakes_in_row,
-          });
-        },
+        take: (messages) => deps.take(ftx.wired, { threadID, messages }),
         say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
       }),
     );

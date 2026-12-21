@@ -84,8 +84,9 @@ export async function writeDelivery(
     await refuseStrayAnswer(tx, request.threadID, delivery.answers);
   }
 
-  const wakesInRow = await readWakesInRow(tx, request);
+  const count = await readCount(tx, request);
 
+  const wakesInRow = count.wakesInRow;
   const isPastLimit = wakesInRow > facts.wakeLimit.times;
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
@@ -118,8 +119,9 @@ export async function writeDelivery(
     payload: { value: delivery.value },
   });
 
-  // The thread told of the limit wrote this itself, so it knows already.
+  // The notice woke the thread that wrote this, so that thread knows already.
   const isTold =
+    count.wokenBy === 'threads.wakeLimitReached' &&
     delivery.from !== undefined &&
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
@@ -153,14 +155,18 @@ async function refuseStrayAnswer(
   }
 }
 
+interface Count {
+  readonly wakesInRow: number;
+
+  // The type of the message that woke the sending thread's step, or null when none did.
+  readonly wokenBy: string | null;
+}
+
 // One more than the count of what woke the sending thread's step, before the step takes it too.
 // Anyone else, such as the user, a timer or a feature, starts a new count.
-async function readWakesInRow(
-  tx: WriteTx<ThreadsScope>,
-  request: DeliveryRequest,
-): Promise<number> {
+async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): Promise<Count> {
   if (request.wakesInRow !== undefined) {
-    return request.wakesInRow;
+    return { wakesInRow: request.wakesInRow, wokenBy: null };
   }
 
   const from = request.delivery.from;
@@ -169,23 +175,31 @@ async function readWakesInRow(
     from !== undefined && 'thread' in from ? await readThreadRow(tx, from.thread) : null;
 
   if (sender === null) {
-    return 0;
+    return { wakesInRow: 0, wokenBy: null };
+  }
+
+  if (sender.woken_by !== null) {
+    return { wakesInRow: sender.wakes_in_row + 1, wokenBy: sender.woken_by };
   }
 
   const due = await tx.db
     .selectFrom('threads_messages')
-    .select(['wakes', 'wakes_in_row'])
+    .select(['type', 'wakes_in_row'])
     .where('thread_id', '=', sender.thread_id)
     .where('state', '=', 'unread')
     .where('wakes', '=', 1)
     .where('wakes_at_ms', '<=', tx.nowMs)
+    .orderBy('seq')
     .execute();
 
-  // A step that took something answers the count its take kept. One that took nothing yet answers
-  // what is due, and with nothing due it carries the last count on.
-  const answered = sender.is_stepping === 1 ? null : pickLowestWakesInRow(null, due);
+  // A step that has taken nothing yet answers what is due, and with nothing due it carries the
+  // last count on.
+  const woken = pickLowestWakesInRow(null, due);
 
-  return (answered ?? sender.wakes_in_row) + 1;
+  return {
+    wakesInRow: (woken?.wakes_in_row ?? sender.wakes_in_row) + 1,
+    wokenBy: woken?.type ?? null,
+  };
 }
 
 interface StoredFrom {

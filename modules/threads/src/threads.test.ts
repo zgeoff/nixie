@@ -2389,3 +2389,64 @@ test.each([
     expect(steps).toStrictEqual([expected]);
   },
 );
+
+test('it tells the home thread once when its own message is the one past the wake limit', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.turnEnded = async (tx, end) => {
+    const other = end.threadID === 'home' ? 'a' : 'home';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.tell('home', 'say hello to a');
+  await ctx.runDesk();
+
+  const home = await ctx.readTranscript('home');
+
+  expect(home.filter((line) => line === 'the wake limit')).toStrictEqual(['the wake limit']);
+});
+
+test('it counts a reply from what woke the step, after the step took only a message that wakes nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    const quiet = unread.slice(0, 1);
+    const rest = unread.slice(1);
+
+    await step.commit((tx) => tx.take(quiet));
+
+    await ctx.inDesk((tx) =>
+      ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
+        key: 'answer',
+        value: { text: 'answer' },
+        copies: [],
+        wake: true,
+        from: { thread: step.thread.id },
+      }),
+    );
+
+    await step.commit((tx) => tx.take(rest));
+  };
+
+  await ctx.openDesk('asker');
+  await ctx.openDesk('reply');
+  await ctx.openBench('job');
+  await ctx.tell('job', 'for later', { wake: false });
+  await ctx.tell('job', 'question', { from: { thread: 'asker' } });
+  await ctx.runBench();
+
+  const wakes = await ctx.readWakes('reply');
+
+  expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 2 }]);
+});

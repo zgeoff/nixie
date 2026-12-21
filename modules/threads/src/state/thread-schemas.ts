@@ -42,7 +42,11 @@ export const THREAD_SCHEMAS = {
     isForUser: z.boolean(),
   }),
   awaited: z.object({ actionIDs: z.array(z.string()) }),
-  taken: z.object({ messageIDs: z.array(z.string()), wakesInRow: z.int().nonnegative() }),
+  taken: z.object({
+    messageIDs: z.array(z.string()),
+    wakesInRow: z.int().nonnegative(),
+    wokenBy: z.string().nullable(),
+  }),
 
   // heardInterrupt: false leaves an interrupt that committed as the step ended for the next step.
   stepEnded: z.object({ nextAtMs: z.int().nullable(), heardInterrupt: z.boolean() }),

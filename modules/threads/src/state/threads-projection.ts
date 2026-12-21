@@ -76,6 +76,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           wakes_in_row: 0,
+          woken_by: null,
         })
         .execute();
     })
@@ -94,6 +95,7 @@ async function writeThreadEvent(
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
+          woken_by: null,
         }))
         .where('thread_id', '=', id)
         .execute();
@@ -115,6 +117,7 @@ async function writeThreadEvent(
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
+          woken_by: null,
         }))
         .where('thread_id', '=', id)
         .execute();
@@ -173,7 +176,12 @@ async function writeThreadEvent(
 
       await db
         .updateTable('threads_threads')
-        .set({ is_stepping: 1, next_at_ms: null, wakes_in_row: clear.wakesInRow })
+        .set({
+          is_stepping: 1,
+          next_at_ms: null,
+          wakes_in_row: clear.wakesInRow,
+          woken_by: clear.wokenBy,
+        })
         .where('thread_id', '=', id)
         .execute();
     })
@@ -202,6 +210,7 @@ async function writeThreadEvent(
         .set({
           is_stepping: 0,
           next_at_ms: clear.nextAtMs,
+          woken_by: null,
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })
         .where('thread_id', '=', id)
