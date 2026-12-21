@@ -1,0 +1,58 @@
+import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
+import type { FileInfo, FilesScope } from '../types.ts';
+import type { HeldFile, HeldFiles } from './create-held-files.ts';
+
+export interface Saving {
+  readonly fileID: string;
+  readonly held: HeldFile;
+  readonly feature: string;
+  readonly copies: readonly SubjectRef[];
+  readonly threadIDs: readonly string[];
+}
+
+// Returns null when the staged file has gone meanwhile. Both writers of its row run one at a time, so
+// a file is saved or removed, never both.
+export async function writeSaved(
+  tx: WriteTx<FilesScope>,
+  heldFiles: HeldFiles,
+  saving: Saving,
+): Promise<FileInfo | null> {
+  const held = saving.held;
+
+  const row = await tx.db
+    .selectFrom('files_files')
+    .select('state')
+    .where('file_id', '=', saving.fileID)
+    .executeTakeFirst();
+
+  if (row?.state !== 'staged') {
+    return null;
+  }
+
+  await tx.append({
+    kind: FILE_KINDS.saved,
+    subject: { type: FILE_SUBJECT_TYPE, id: saving.fileID },
+    references: saving.copies.map((target) => ({ role: 'copies', target })),
+    clear: {
+      feature: saving.feature,
+      mediaType: held.mediaType,
+      bytes: held.bytes,
+      threadIDs: [...new Set(saving.threadIDs)],
+    },
+    payload: { name: held.name, key: held.key.toBase64(), durationMs: null },
+  });
+
+  // Only now: a transaction that rolls back leaves the file staged, for the next try to save.
+  tx.afterCommit(() => {
+    heldFiles.delete(saving.fileID);
+  });
+
+  return {
+    id: saving.fileID,
+    name: held.name,
+    mediaType: held.mediaType,
+    bytes: held.bytes,
+    durationMs: null,
+  };
+}

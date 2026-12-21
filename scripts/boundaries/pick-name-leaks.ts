@@ -24,6 +24,7 @@ const serviceNames = ['timers', 'search', 'files', 'secrets', 'threads', 'agent'
 // The core package that each service lives in, whose code holds its own name.
 const owned = {
   agent: ['modules/agent/src'],
+  files: ['modules/files/src'],
   sandboxes: ['modules/sandboxes/src'],
   search: ['modules/search/src'],
   secrets: ['modules/secrets/src'],

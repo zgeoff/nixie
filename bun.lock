@@ -486,6 +486,23 @@
         "ts-pattern": "catalog:",
       },
     },
+    "modules/files": {
+      "name": "@heynixie/files",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/instructions": {
       "name": "@heynixie/instructions",
       "version": "0.0.0",
@@ -941,6 +958,8 @@
     "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:adapters/encoder-onnx"],
 
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
+
+    "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
 
     "@heynixie/instructions": ["@heynixie/instructions@workspace:modules/instructions"],
 

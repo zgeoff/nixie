@@ -53,7 +53,15 @@ test('it checks the src folder of each core package for each feature name and se
     plainWords: ['code', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
-    owned: { agent: [], sandboxes: [], search: [], secrets: [], threads: [], timers: [] },
+    owned: {
+      agent: [],
+      files: [],
+      sandboxes: [],
+      search: [],
+      secrets: [],
+      threads: [],
+      timers: [],
+    },
   });
 });
 
@@ -71,6 +79,7 @@ test('it lets a core package that holds a service name that service', () => {
     ]).owned,
   ).toStrictEqual({
     agent: [],
+    files: [],
     sandboxes: [],
     search: ['modules/search/src'],
     secrets: [],

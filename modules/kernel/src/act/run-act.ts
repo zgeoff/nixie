@@ -147,9 +147,10 @@ async function runNew(
     claimed: null,
   };
 
-  // Most operations declare no check, so skip the read that would only learn that.
+  // Most operations declare no check, so skip the read that would only learn that, unless a
+  // service checks every input.
   const checked =
-    installed.operation.check === undefined
+    installed.operation.check === undefined && deps.context.inputChecks.length === 0
       ? null
       : await deps.context.read((ktx) =>
           runCheck(deps, ktx.tx, {
