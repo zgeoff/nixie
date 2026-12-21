@@ -12,6 +12,14 @@ export interface DisposableLife {
   readonly open: (options: OpenOptions) => Promise<OpenSandbox | null>;
 }
 
+interface LateState {
+  isTakenOver: boolean;
+
+  // True when the caller's signal or the create's time limit ended the wait, not the create.
+  isGivenUp: boolean;
+  removing: Promise<void> | null;
+}
+
 // Each open makes a sandbox of its own, which goes when it closes, however its use ended.
 export function makeDisposableSandboxes(
   life: SandboxLife,
@@ -30,7 +38,7 @@ export function makeDisposableSandboxes(
         return null;
       }
 
-      const late = { isTakenOver: false };
+      const late: LateState = { isTakenOver: false, isGivenUp: false, removing: null };
 
       const created = await createSandbox(
         life,
@@ -40,13 +48,20 @@ export function makeDisposableSandboxes(
           signal,
           giveUp: (id, creating, limitEndsAtMs) => {
             late.isTakenOver = true;
-            void removeLate(life, id, release, { creating, limitEndsAtMs });
+            late.isGivenUp = signal?.aborted === true || life.clock.now() >= limitEndsAtMs;
+            late.removing = removeLate(life, id, release, { creating, limitEndsAtMs });
           },
         },
-      ).catch((error: unknown) => {
+      ).catch(async (error: unknown) => {
         // Nothing was noted, so nothing holds the slot.
         if (!late.isTakenOver) {
           release();
+        }
+
+        // A create that failed on its own is destroyed first, so its slot is free when the caller
+        // hears of the failure, unless the destroy failed too.
+        if (!late.isGivenUp) {
+          await Promise.allSettled([late.removing]);
         }
 
         throw error;
@@ -95,9 +110,9 @@ interface LateCreate {
   readonly limitEndsAtMs: number;
 }
 
-// A create that was given up may still make a sandbox, which holds the slot until it goes. A create
-// that failed frees the slot at once, and one that never answers frees it when the runtime's time
-// limit for it ends. Either may still have left a sandbox behind, which goes all the same.
+// A create that failed or was given up may have made a sandbox, so it holds the slot until the
+// sandbox is gone, through a failed destroy's retries. Only a create that never answers frees it
+// early, when the runtime's time limit for it ends, and its sandbox goes all the same.
 async function removeLate(
   life: SandboxLife,
   id: string,
@@ -108,12 +123,7 @@ async function removeLate(
 
   void releaseAtLimit(life, settled, release, late.limitEndsAtMs);
 
-  const [create] = await settled;
-
-  if (create.status === 'rejected') {
-    release();
-  }
-
+  await settled;
   await removeHeld(life, id, release);
 }
 
