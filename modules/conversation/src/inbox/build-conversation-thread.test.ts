@@ -10,7 +10,7 @@ import { readLogEvents } from '../test-utils/read-log-events.ts';
 import type { ThreadOptions } from '../types.ts';
 
 async function setupTest() {
-  const inbox = conversation();
+  const inbox = conversation({ giveFiles: () => Promise.resolve(null) });
   const assistant = { id: 'assistant', label: 'Assistant' };
   const judged: PolicyInput[] = [];
 
@@ -74,6 +74,27 @@ test("it reads the owner's messages and the assistant's replies, oldest first, w
         text: 'Booked for eight',
         source: { type: 'conversation.message', id: expect.any(String) },
       },
+    ],
+  });
+});
+
+test('it reads a line after the text for each file a message holds that has not gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', { text: 'Which lily?', files: ['lily', 'gone'] });
+
+  const lily = { shortID: 'fle_ab12', name: 'lily.png', mediaType: 'image/png', bytes: 8 };
+
+  const files = new Map([['lily', lily]]);
+
+  const read = await ctx.readThread(
+    { readFile: (_wired, fileID) => Promise.resolve(files.get(fileID) ?? null) },
+    null,
+  );
+
+  expect(read).toMatchObject({
+    messages: [
+      { text: 'Which lily?\n<file id="fle_ab12" name="lily.png" type="image/png" bytes="8"/>' },
     ],
   });
 });

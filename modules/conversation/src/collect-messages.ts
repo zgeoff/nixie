@@ -29,7 +29,9 @@ export function collectMessages(
       ...(opened.file === undefined ? {} : { file: opened.file }),
     };
 
-    return author.kind === 'actor' ? { ...body, author } : { ...body, author };
+    return author.kind === 'actor'
+      ? { ...body, author, ...(opened.files === undefined ? {} : { files: [...opened.files] }) }
+      : { ...body, author };
   });
 }
 

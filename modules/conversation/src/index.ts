@@ -26,5 +26,6 @@ export type {
   ConversationTables,
   MessageFile,
   ReceivedItem,
+  ThreadFile,
   ThreadOptions,
 } from './types.ts';

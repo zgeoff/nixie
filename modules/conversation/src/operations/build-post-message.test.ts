@@ -1,10 +1,21 @@
 import { expect, test } from 'bun:test';
+import type { GiveRefusal, GiveRequest } from '@heynixie/files';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { conversation } from '../conversation.ts';
 import { pickDoneValue } from '../test-utils/pick-done-value.ts';
 
 async function setupTest() {
-  const inbox = conversation();
+  const gives: GiveRequest[] = [];
+  const giving: { refusal: GiveRefusal | null } = { refusal: null };
+
+  const inbox = conversation({
+    giveFiles: (_wired, request) => {
+      gives.push(request);
+
+      return Promise.resolve(giving.refusal);
+    },
+  });
+
   const helper = { id: 'helper', label: 'Helper' };
 
   const testHost = await startTestHost({
@@ -14,6 +25,8 @@ async function setupTest() {
   });
 
   return {
+    gives,
+    giving,
     owner: testHost.capability(),
     helper: testHost.host.capability(helper, ['conversation.post']),
     restart: async () => {
@@ -48,6 +61,66 @@ test('it returns a posted message from read, authored by the actor who posted it
         text: 'Morning',
       },
     ],
+  });
+});
+
+test("it gives a posted message's files to the conversation's thread, as the poster", async () => {
+  const ctx = await setupTest();
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'the pond at dawn',
+    files: ['file-1', 'file-2'],
+  });
+
+  expect(ctx.gives).toStrictEqual([
+    {
+      fileIDs: ['file-1', 'file-2'],
+      threadID: 'conversation',
+      message: { type: 'conversation.message', id: pickDoneValue(posted).messageID },
+      from: { kind: 'action', action: { actor: { id: 'owner', label: 'Owner' }, cause: [] } },
+    },
+  ]);
+});
+
+test('it reads back the files a posted message holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', { text: 'the pond at dawn', files: ['file-1'] });
+
+  const read = await ctx.owner.act('conversation.read', {});
+
+  expect(pickDoneValue(read)).toStrictEqual([
+    {
+      messageID: expect.any(String),
+      atMs: 1_800_000_000_000,
+      author: { kind: 'actor', actorID: 'owner' },
+      state: 'present',
+      text: 'the pond at dawn',
+      files: ['file-1'],
+    },
+  ]);
+});
+
+test('it posts nothing when one of the files is refused, and says which', async () => {
+  const ctx = await setupTest();
+
+  ctx.giving.refusal = { kind: 'too-many-files', fileID: 'file-2' };
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'the pond at dawn',
+    files: ['file-1', 'file-2'],
+  });
+
+  const read = await ctx.owner.act('conversation.read', {});
+
+  expect({ posted, count: pickDoneValue(read).length }).toStrictEqual({
+    posted: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'too-many-files', fileID: 'file-2' },
+      sentence: 'The message holds more files of one kind than a message takes.',
+    },
+    count: 0,
   });
 });
 

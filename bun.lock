@@ -453,6 +453,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "kysely": "catalog:",
         "zod": "catalog:",

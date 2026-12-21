@@ -1,5 +1,12 @@
 import type { Deliver, IdleWake, ResolveNoticeThread, Thread, ThreadInbox } from '@heynixie/agent';
-import type { Feature, FeatureKit, UntypedCapability, WiredReadPort } from '@heynixie/kernel';
+import type { GiveFiles } from '@heynixie/files';
+import type {
+  Feature,
+  FeatureKit,
+  UntypedCapability,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { buildForgetMessage } from './operations/build-forget-message.ts';
 import type { buildPostMessage } from './operations/build-post-message.ts';
 import type { buildReadMessages } from './operations/build-read-messages.ts';
@@ -60,6 +67,17 @@ export interface ThreadOptions {
   // Senders whose messages only the owner's conversation.read shows, such as a file the model sent.
   // The thread never reads them, so they start no turn.
   readonly ownerOnlySenders?: readonly string[];
+
+  // What the model reads of a file a message holds, or null when the file has gone. A message's
+  // files are left out of what the model reads when the distribution sets none.
+  readonly readFile?: (wired: WiredRead, fileID: string) => Promise<ThreadFile | null>;
+}
+
+export interface ThreadFile {
+  readonly shortID: string;
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: number;
 }
 
 export interface Conversation {
@@ -85,6 +103,10 @@ export interface ConversationOptions {
   // Senders whose messages only the loop's thread reads, such as notices worded for the model. The
   // owner's conversation.read leaves them out before it pages, so every page stays full.
   readonly threadOnlySenders?: readonly string[];
+
+  // Hands the files a posted message holds to the conversation's thread. Without it, a post that
+  // holds a file is refused.
+  readonly giveFiles?: GiveFiles;
 }
 
 export interface MessageFile {
@@ -107,6 +129,13 @@ export interface ReceivedItem {
 }
 
 export type OpenedText =
-  | { readonly kind: 'present'; readonly text: string; readonly file?: MessageFile }
+  | {
+      readonly kind: 'present';
+      readonly text: string;
+      readonly file?: MessageFile;
+
+      // The IDs of the files a posted message holds.
+      readonly files?: readonly string[];
+    }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };

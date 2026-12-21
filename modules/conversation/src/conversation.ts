@@ -25,7 +25,7 @@ export function conversation(config: ConversationOptions = {}): Conversation {
 
   const feature = kit.feature({
     operations: {
-      'conversation.post': buildPostMessage(kit),
+      'conversation.post': buildPostMessage(kit, config.giveFiles ?? null),
       'conversation.read': buildReadMessages(kit, config.threadOnlySenders ?? []),
       'conversation.forget': buildForgetMessage(kit),
     },
