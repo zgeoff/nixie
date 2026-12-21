@@ -141,7 +141,7 @@ async function setupTest() {
   };
 }
 
-test('it reads what the user and the thread said, oldest first', async () => {
+test("it reads what the user and the thread said, oldest first, from the calling run's own thread", async () => {
   const ctx = await setupTest();
 
   ctx.answers['the user: when is the party'] = { text: 'The party is on the ninth' };
@@ -156,7 +156,43 @@ test('it reads what the user and the thread said, oldest first', async () => {
   ]);
 });
 
-test('it reads one page at a time, newest first when asked, and a to that meets a from reads each once', async () => {
+test('it reads one page of a date range, newest first when asked, with the cursor of the next page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('plums');
+  await ctx.say('pears');
+  await ctx.say('figs');
+
+  ctx.clock.advance(1000);
+
+  await ctx.say('limes');
+
+  const newest = { order: 'newest', limit: 2, include: ['user'], to: 1000 };
+
+  const first = await ctx.readPage(newest);
+
+  const after = 'next' in first ? first.next : null;
+
+  const read = [
+    await ctx.readTexts(newest),
+    await ctx.readTexts({ ...newest, after }),
+    await ctx.readTexts({ include: ['user'], to: 1000, limit: 2 }),
+  ];
+
+  expect(read).toStrictEqual([
+    [
+      ['user', 'figs'],
+      ['user', 'pears'],
+    ],
+    [['user', 'plums']],
+    [
+      ['user', 'plums'],
+      ['user', 'pears'],
+    ],
+  ]);
+});
+
+test('it reads each entry once across a call up to a time and a call from it', async () => {
   const ctx = await setupTest();
 
   await ctx.say('plums');
@@ -164,36 +200,51 @@ test('it reads one page at a time, newest first when asked, and a to that meets 
   ctx.clock.advance(1000);
 
   await ctx.say('pears');
-  await ctx.say('figs');
 
-  const newest = { order: 'newest', limit: 2, include: ['user'] };
+  const read = [
+    await ctx.readTexts({ to: 1000, include: ['user'] }),
+    await ctx.readTexts({ from: 1000, include: ['user'] }),
+  ];
 
-  const first = await ctx.readPage(newest);
-
-  const after = 'next' in first ? first.next : null;
-
-  const read = {
-    first: await ctx.readTexts(newest),
-    second: await ctx.readTexts({ ...newest, after }),
-    before: await ctx.readTexts({ to: 1000, include: ['user'] }),
-    from: await ctx.readTexts({ from: 1000, include: ['user'] }),
-  };
-
-  expect(read).toStrictEqual({
-    first: [
-      ['user', 'figs'],
-      ['user', 'pears'],
-    ],
-    second: [['user', 'plums']],
-    before: [['user', 'plums']],
-    from: [
-      ['user', 'pears'],
-      ['user', 'figs'],
-    ],
-  });
+  expect(read).toStrictEqual([[['user', 'plums']], [['user', 'pears']]]);
 });
 
-test('it finds the messages of some days that hold every word, newest first', async () => {
+test('it finds a query made only of function words', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('book it before dawn');
+  await ctx.say('book the table');
+
+  const read = await ctx.readTexts({ query: 'it before', include: ['user'] });
+
+  expect(read).toStrictEqual([['user', 'book it before dawn']]);
+});
+
+test("it searches a task's thread from another thread by the thread's ID", async () => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+
+  await ctx.startJob('peas', 'plant the peas');
+
+  const read = await ctx.readTexts({ thread: id, query: 'plant', include: ['others'] });
+
+  expect(read).toStrictEqual([['others', 'plant the beans']]);
+});
+
+test('it matches a search against the words of a pasted part too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.tell('home', {
+    text: 'see this: the ferry leaves at nine',
+    pasted: [{ start: 10, end: 34, source: 'pasted' }],
+  });
+
+  const read = await ctx.readTexts({ query: 'ferry', include: ['others'] });
+
+  expect(read).toStrictEqual([['others', 'see this: the ferry leaves at nine']]);
+});
+
+test('it finds the messages of some days that hold every word, newest first, keeping from and to on a word search', async () => {
   const ctx = await setupTest();
 
   await ctx.say('birthday cake for the party');
@@ -215,7 +266,7 @@ test('it finds the messages of some days that hold every word, newest first', as
   ]);
 });
 
-test('it pages through what a search found without a repeat', async () => {
+test('it pages through what a search found without a repeat, from the newest match with the cursor of the page', async () => {
   const ctx = await setupTest();
 
   await ctx.say('plum cake');
@@ -306,7 +357,7 @@ test('it reads the whole record of a job that has ended, from another thread, wi
   });
 });
 
-test('it finds what the thread said as assistant, and leaves out others unless asked', async () => {
+test('it finds what the thread said as assistant, and reads only the user and the replies when include is absent', async () => {
   const ctx = await setupTest();
 
   ctx.answers['the user: the bus times'] = { text: 'The bus leaves at noon' };
@@ -328,7 +379,7 @@ test('it finds what the thread said as assistant, and leaves out others unless a
   ]);
 });
 
-test('it keeps "before" apart from "after", since every word counts', async () => {
+test('it matches every word of the query, function words too, so "before" stays apart from "after"', async () => {
   const ctx = await setupTest();
 
   await ctx.say('book the table before dawn');
@@ -364,21 +415,28 @@ test('it gives no words for a typed message, even one whose value has a text fie
   expect(read).toStrictEqual({ found: [], listed: [], encoded: [] });
 });
 
-test('it refuses a search by meaning before the encoder is ready', async () => {
+test('it says meaning search is still being built, each time it is asked before the vectors load', async () => {
   const ctx = await setupTest();
 
   await ctx.say('we looked at the apartment');
 
-  const read = await ctx.readPage({ about: 'moving flat' });
+  const read = [
+    await ctx.readPage({ about: 'moving flat' }),
+    await ctx.readPage({ about: 'moving flat' }),
+  ];
 
-  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'meaning-not-ready' } });
+  expect(read).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'meaning-not-ready' } },
+    { kind: 'refused', refusal: { kind: 'meaning-not-ready' } },
+  ]);
 });
 
 test.each([
-  ['query and about together', { query: 'cake', about: 'baking' }],
+  ['a call with both about and query', { query: 'cake', about: 'baking' }],
   ['an order with a search', { query: 'cake', order: 'newest' }],
   ['a cursor from another kind of read', { query: 'cake', after: '12' }],
-  ['a message with other fields', { message: 'one', query: 'cake' }],
+  ['a search cursor on a read of one whole message', { message: 'one', after: '0_12' }],
+  ['thread beside message', { message: 'one', thread: 'home' }],
 ])('it refuses %s', async (_name, input) => {
   const ctx = await setupTest();
   const read = await ctx.readPage(input);
@@ -386,14 +444,14 @@ test.each([
   expect(read).toMatchObject({ kind: 'invalid' });
 });
 
-test('it refuses a message that does not exist', async () => {
+test('it reports no such message for an unknown message ID', async () => {
   const ctx = await setupTest();
   const read = await ctx.readPage({ message: 'nothing' });
 
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-message' } });
 });
 
-test('it cuts a long message in a list, and reads it whole in pages by its ID', async () => {
+test('it marks a message longer than 2,000 characters in a list, and reads it whole in pages under the byte limit', async () => {
   const ctx = await setupTest();
 
   await ctx.tell('home', { text: 'a'.repeat(25_000) });
@@ -443,6 +501,29 @@ test('it marks the pasted part of what the user wrote, counted from the text sho
     [[{ start: 1991, end: 2000, source: 'pasted' }]],
     [[{ start: 1991, end: 2008, source: 'pasted' }]],
   ]);
+});
+
+test('it reads a short message whole in one page, from another thread', async () => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+  const listed = await ctx.readPage({ include: ['others'] }, id);
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  const read = await ctx.readPage({ message: messageID });
+
+  expect(read).toStrictEqual({
+    entries: [
+      {
+        messageID,
+        who: 'others',
+        from: { feature: 'desk' },
+        text: 'plant the beans',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
 });
 
 test('it refuses threads.read to a run narrowed without it', async () => {

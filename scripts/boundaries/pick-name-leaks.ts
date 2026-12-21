@@ -62,7 +62,7 @@ const exceptions = [
     where: 'modules/threads/src/record',
     names: ['search'],
     reason:
-      "threads.read searches the record through its own search use, as the design's table allows",
+      "threads.read finds a thread's words through threads' own search use, by every word or by meaning",
   },
   {
     where: 'modules/threads/src/service/create-threads-service.ts',

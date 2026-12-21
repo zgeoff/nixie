@@ -202,6 +202,11 @@ export function buildReadRecord(search: SearchQueries): ReadRecordOperation {
         minSimilarity: MIN_SIMILARITY,
       });
 
+      // Until the vectors load, a search by meaning finds nothing, which reads as nothing to find.
+      if (request.about !== undefined && found.mode !== 'hybrid') {
+        return refuse({ kind: 'meaning-not-ready' as const });
+      }
+
       const page = await readFoundPage(tx, filter, {
         hits: found.hits,
         order: request.about === undefined ? 'newest' : 'best',

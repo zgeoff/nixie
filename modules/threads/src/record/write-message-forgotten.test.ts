@@ -29,7 +29,9 @@ async function setupTest() {
   };
 
   const buildAll = () => {
-    const session = buildFakeEncoderSession({ meanings: { flat: 1, apartment: 1 } });
+    const session = buildFakeEncoderSession({
+      meanings: { flat: 1, apartment: 1, garden: 3, river: 5 },
+    });
 
     const gated: EncoderSession = {
       encode: async (texts, kind) => {
@@ -245,6 +247,48 @@ test('it finds a message by neither words nor meaning once a subject it copies i
   ];
 
   expect(read).toStrictEqual([[], [], [['others', null]]]);
+});
+
+test('it ranks the messages that match about best first, with a cursor that survives a forget', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('an apartment with a garden by the river');
+  await ctx.say('the flat');
+  await ctx.say('a flat with a garden');
+  await ctx.encode();
+
+  const first = await ctx.readPage({ about: 'apartment', limit: 1 });
+
+  const after = 'next' in first ? first.next : null;
+
+  await ctx.forgetMessage(ctx.pickFirstID(first));
+
+  const read = [
+    await ctx.readTexts({ about: 'apartment', limit: 1 }),
+    await ctx.readTexts({ about: 'apartment', after }),
+  ];
+
+  expect(read).toStrictEqual([
+    [['user', 'a flat with a garden']],
+    [
+      ['user', 'a flat with a garden'],
+      ['user', 'an apartment with a garden by the river'],
+    ],
+  ]);
+});
+
+test('it reads a forgotten message whole with no text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('we looked at the apartment');
+
+  const page = await ctx.readPage({});
+
+  await ctx.forgetMessage(ctx.pickFirstID(page));
+
+  const read = await ctx.readTexts({ message: ctx.pickFirstID(page) });
+
+  expect(read).toStrictEqual([['user', null]]);
 });
 
 test('it finds the same messages by words and meaning after a restart', async () => {

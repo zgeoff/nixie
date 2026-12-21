@@ -18,6 +18,7 @@ export async function readWholeMessage(
     .selectAll()
     .where('message_id', '=', messageID)
     .where('type', '=', TEXT_TYPE)
+    .where('state', 'in', ['unread', 'taken', 'shown'])
     .executeTakeFirst();
 
   if (row === undefined) {
