@@ -19,6 +19,14 @@ function setupTest() {
       'a pair': z.tuple([z.string(), file]),
       'a record': z.record(z.string(), file),
       'a choice': z.union([z.number(), file]),
+      'a choice of kinds': z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('file'), value: file }),
+        z.object({ kind: z.literal('text'), value: z.string() }),
+      ]),
+      'two limits at once': z.intersection(
+        z.object({ cover: file }),
+        z.object({ cover: field.file({ maxBytes: 64 }) }),
+      ),
       'a schema inside itself': album,
     },
   };
@@ -29,6 +37,9 @@ test.each([
   { name: 'a pair', value: ['a', 'b'], paths: ['1'] },
   { name: 'a record', value: { one: 'a' }, paths: ['one'] },
   { name: 'a choice', value: 'a', paths: [''] },
+  { name: 'a choice of kinds', value: { kind: 'file', value: 'a' }, paths: ['value'] },
+  { name: 'a choice of kinds', value: { kind: 'text', value: 'plain words' }, paths: [] },
+  { name: 'two limits at once', value: { cover: 'a' }, paths: ['cover'] },
   {
     name: 'a schema inside itself',
     value: { cover: 'a', inside: [{ cover: 'b', inside: [] }] },
@@ -42,6 +53,16 @@ test.each([
   expect(found.map((entry) => [entry.path.join('.'), entry.maxBytes])).toStrictEqual(
     row.paths.map((path) => [path, 8]),
   );
+});
+
+test('it holds a file under two fields at once to the types both take, and shows it when either does', () => {
+  const shown = z.object({ cover: field.file({ types: ['image/*'], isShown: true }) });
+  const typed = z.object({ cover: field.file({ types: ['image/png', 'text/plain'] }) });
+  const schema = z.toJSONSchema(z.intersection(shown, typed));
+
+  expect(collectFileFields(schema, { cover: 'a' })).toStrictEqual([
+    { path: ['cover'], fileID: 'a', mediaTypes: ['image/png'], maxBytes: null, isShown: true },
+  ]);
 });
 
 test('it reads the types a field takes and whether the model sees it', () => {
