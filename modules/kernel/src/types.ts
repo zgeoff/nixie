@@ -287,10 +287,13 @@ export interface CauseState {
   // The first subject of the cause that was stopped, or null while every one still runs.
   readonly stopped: SubjectRef | null;
 
-  // A subject of the cause that a hold keeps, ahead of a pause of all of nixie, which reads as the
-  // subject that stands for everything. Null while nothing holds the work, and while a pause of all
-  // of nixie is all that would, once a subject of the cause was let through it.
-  readonly held: SubjectRef | null;
+  // The hold that keeps the work: all for one on all of nixie, such as a pause or a restore, cause
+  // for one on a subject of the cause, which reads first. Null while nothing holds the work, or a
+  // pause of all of nixie alone would, once a subject of the cause was let through it.
+  readonly held: {
+    readonly subject: SubjectRef;
+    readonly scope: 'all' | 'cause';
+  } | null;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {

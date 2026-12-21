@@ -5,6 +5,7 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
 import { allowAll } from '../authoring/allow-all.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
+import type { StoreCopy } from '../holds/write-restored.ts';
 import { buildPortScope } from '../host/bind-kits.ts';
 import { buildFeatureReadTx } from '../host/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../host/build-feature-write-tx.ts';
@@ -110,6 +111,9 @@ export interface TestHost<Ops extends OperationMap> {
     features?: readonly Feature[],
     services?: readonly Service[],
   ) => Promise<TestHost<Ops>>;
+
+  // Holds the store as a start does on a store restored from the copy, in the kernel's own write.
+  readonly writeRestored: (copy: StoreCopy) => Promise<void>;
 
   // What the bringers bring now that nixie can't take, each with the reason.
   readonly listLeftOut: () => readonly LeftOut[];
@@ -374,6 +378,8 @@ async function startOnStore<
         OperationsOf<readonly Feature[], readonly Service[]>
       >(restarted);
     },
+    writeRestored: (copy) =>
+      opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy)),
   };
 }
 

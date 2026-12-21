@@ -332,7 +332,7 @@ test("#readCauseState reads a hold on another feature's subject in the cause as 
 
   const state = await ctx.readCauseState([bed, tool]);
 
-  expect(state).toStrictEqual({ stopped: null, held: tool });
+  expect(state).toStrictEqual({ stopped: null, held: { subject: tool, scope: 'cause' } });
 });
 
 test("#readCauseState reads a cause free of a hold on another feature's subject outside it", async () => {
@@ -357,7 +357,21 @@ test('#readCauseState reads a pause of all of nixie as held on everything', asyn
 
   expect(state).toStrictEqual({
     stopped: null,
-    held: { type: 'kernel.everything', id: 'everything' },
+    held: { subject: { type: 'kernel.everything', id: 'everything' }, scope: 'all' },
+  });
+});
+
+test("#readCauseState reads a restored store's hold as held on all of nixie", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  await ctx.writeRestored({ copyID: 'copy-1', takenAtMs: 0 });
+
+  const state = await ctx.readCauseState([bed]);
+
+  expect(state).toStrictEqual({
+    stopped: null,
+    held: { subject: { type: 'kernel.everything', id: 'everything' }, scope: 'all' },
   });
 });
 
@@ -387,7 +401,7 @@ test('#readCauseState reads a let-through subject as held by the next pause of a
 
   expect(state).toStrictEqual({
     stopped: null,
-    held: { type: 'kernel.everything', id: 'everything' },
+    held: { subject: { type: 'kernel.everything', id: 'everything' }, scope: 'all' },
   });
 });
 
@@ -404,7 +418,7 @@ test('#readCauseState reads a hold on a subject of the cause ahead of an older p
 
   const state = await ctx.readCauseState([bed, tool]);
 
-  expect(state).toStrictEqual({ stopped: null, held: tool });
+  expect(state).toStrictEqual({ stopped: null, held: { subject: tool, scope: 'cause' } });
 });
 
 test('#readCauseState reads a hold on a subject of the cause that was let through a pause of all of nixie', async () => {
@@ -418,7 +432,7 @@ test('#readCauseState reads a hold on a subject of the cause that was let throug
 
   const state = await ctx.readCauseState([bed, tool]);
 
-  expect(state).toStrictEqual({ stopped: null, held: tool });
+  expect(state).toStrictEqual({ stopped: null, held: { subject: tool, scope: 'cause' } });
 });
 
 test('#readPayload opens a present payload, and reports an erased one', async () => {

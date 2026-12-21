@@ -15,10 +15,16 @@ export async function readCauseState(
   return { stopped, held: pickHeld(holds) };
 }
 
-// A hold on a subject of the cause comes ahead of a pause of all of nixie, so work that goes on
-// through the pause still sees the hold on its own subject.
-function pickHeld(holds: readonly Hold[]): SubjectRef | null {
+// A hold on a subject of the cause comes ahead of a hold on all of nixie, so work that goes on
+// through a pause still sees the hold on its own subject.
+function pickHeld(holds: readonly Hold[]): CauseState['held'] {
   const own = holds.find((hold) => hold.subject.type !== EVERYTHING.type);
 
-  return (own ?? holds[0])?.subject ?? null;
+  if (own !== undefined) {
+    return { subject: own.subject, scope: 'cause' };
+  }
+
+  const [all] = holds;
+
+  return all === undefined ? null : { subject: all.subject, scope: 'all' };
 }
