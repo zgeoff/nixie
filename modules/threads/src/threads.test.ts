@@ -17,7 +17,7 @@ import type {
   YardOutside,
 } from './test-utils/index.ts';
 import { threads } from './threads.ts';
-import type { Message, MessageTypes, Shown, StepTx, ThreadsTables } from './types.ts';
+import type { Message, MessageTypes, Shown, Step, StepTx, ThreadsTables } from './types.ts';
 
 async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const user: Actor = { id: 'user', label: 'User' };
@@ -247,6 +247,10 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       ),
     finishBench: (tx: StepTx<BenchScope>, id: string) =>
       current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
+    endBench: (id: string) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
+      ),
     readMessageRows: (threadID: string) =>
       running.host.read(current.parts.service.owner, (tx) =>
         tx.db
@@ -1004,6 +1008,65 @@ test('it never acts for a step whose thread finished under it', async () => {
   await ctx.runBench();
 
   expect(ctx.outside.digs).toStrictEqual([]);
+});
+
+test('it never acts for a step kept past its round once its thread has finished', async () => {
+  const ctx = await setupTest();
+
+  const kept: { step?: Step<BenchScope> } = {};
+
+  ctx.script.bench = async (step) => {
+    kept.step = step;
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'dig');
+  await ctx.runBench();
+  await ctx.endBench('job');
+
+  const acting = kept.step?.act('call-1', 'yard.dig', { bed: 'north' });
+
+  await expect(acting).rejects.toThrow(StepOverError);
+
+  expect(ctx.outside.digs).toStrictEqual([]);
+});
+
+test('it keeps nothing a step commits after its round is over', async () => {
+  const ctx = await setupTest();
+
+  const kept: { step?: Step<BenchScope> } = {};
+
+  ctx.script.bench = async (step) => {
+    kept.step = step;
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  const committing = kept.step?.commit((tx) => tx.say({ text: 'too late' }));
+
+  await expect(committing).rejects.toThrow(StepOverError);
+
+  const rows = await ctx.readMessageRows('job');
+
+  expect(rows).toStrictEqual([
+    {
+      type: 'threads.text',
+      state: 'taken',
+      sender_key: expect.any(String),
+      is_forgotten: 0,
+      is_answered: 0,
+    },
+  ]);
 });
 
 test('it keeps nothing a step commits once the cause of its thread was stopped, and waits for the next wake', async () => {

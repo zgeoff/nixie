@@ -73,7 +73,15 @@ export async function runStep(
     [],
   );
 
-  const stopped = AbortSignal.any([ctx.signal, capability.stopped, running.over.signal]);
+  // Aborts once the step returns, so a runner that kept the step can do nothing more with it.
+  const roundOver = new AbortController();
+
+  const stopped = AbortSignal.any([
+    ctx.signal,
+    capability.stopped,
+    running.over.signal,
+    roundOver.signal,
+  ]);
 
   const commit = <T>(work: (tx: WriteTx<ThreadsScope>) => Promise<T>): Promise<T> =>
     ctx.write(async (tx) => {
@@ -111,7 +119,11 @@ export async function runStep(
     readPast: (afterMessageID, limit) =>
       ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),
     act: async (key, operation, input) => {
-      if (stopped.aborted) {
+      // The finish may have committed after the step was no longer listed as running, so only the
+      // thread as it is now can say the step is still its own.
+      const now = await ctx.read((tx) => readThreadRow(tx, threadID));
+
+      if (stopped.aborted || now?.state !== 'open' || now.epoch !== thread.epoch) {
         throw new StepOverError(threadID);
       }
 
@@ -179,6 +191,8 @@ export async function runStep(
     }
 
     throw error;
+  } finally {
+    roundOver.abort();
   }
 
   const unreadAfter = await readWakingIDs(ctx, threadID);
