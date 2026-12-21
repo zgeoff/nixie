@@ -178,3 +178,39 @@ test('it leaves a value one matching union branch does not mark, when every bran
 
   expect(slots).toStrictEqual([]);
 });
+
+test('it skips a union branch whose reference the value does not fit', () => {
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
+
+  const bed = {
+    type: 'object',
+    properties: { bedName: { type: 'string' } },
+    required: ['bedName'],
+  };
+
+  const slots = collectFieldSlots(
+    {
+      $defs: { bed },
+      anyOf: [{ $ref: '#/$defs/bed' }, { type: 'object', properties: { plantID } }],
+    },
+    { plantID: 'p1' },
+    'id',
+  );
+
+  expect(slots).toStrictEqual([{ path: ['plantID'], value: 'p1', subjectTypes: ['garden.plant'] }]);
+});
+
+test('it finds a marked value under a reference to the root', () => {
+  const plantID = { type: 'string', field: 'id', subjectType: 'garden.plant' };
+
+  const slots = collectFieldSlots(
+    { type: 'object', properties: { plantID, parent: { $ref: '#' } } },
+    { plantID: 'p1', parent: { plantID: 'p2' } },
+    'id',
+  );
+
+  expect(slots.map((slot) => [slot.path, slot.value])).toStrictEqual([
+    [['plantID'], 'p1'],
+    [['parent', 'plantID'], 'p2'],
+  ]);
+});

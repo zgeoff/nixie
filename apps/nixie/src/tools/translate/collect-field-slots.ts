@@ -1,6 +1,6 @@
+import { isMatchingNode, pickTarget } from '@heynixie/files';
 import { isRecord } from '@zgeoff/std';
 import type { FieldSlot, SchemaNode, ValuePath } from '../types.ts';
-import { isMatchingNode } from './is-matching-node.ts';
 
 // How a union's matching branches combine: every branch for an ID or a time, so nothing is translated
 // by a guess; any branch for outside text, so nothing shows as nixie's own by a guess; the first
@@ -8,27 +8,31 @@ import { isMatchingNode } from './is-matching-node.ts';
 export type UnionRule = 'every-branch' | 'any-branch' | 'first-branch';
 
 // The values that the schema marks with the field mark, each with its path, found by walking the value
-// and the schema together. In a union only the branches the value matches count.
+// and the schema together, following each reference into the schema. In a union only the branches
+// the value matches count.
 export function collectFieldSlots(
   schema: unknown,
   value: unknown,
   mark: string,
   union: UnionRule = 'every-branch',
 ): readonly FieldSlot[] {
-  return collectSlots(schema, value, [], { mark, union });
+  return collectSlots(schema, value, [], { mark, union, root: schema });
 }
 
 interface Walk {
   readonly mark: string;
   readonly union: UnionRule;
+  readonly root: unknown;
 }
 
 function collectSlots(
-  node: unknown,
+  schema: unknown,
   value: unknown,
   path: ValuePath,
   walk: Walk,
 ): readonly FieldSlot[] {
+  const node = pickTarget(schema, walk.root);
+
   if (!isRecord(node) || value === undefined || value === null) {
     return [];
   }
@@ -63,7 +67,7 @@ function collectUnionSlots(
   walk: Walk,
 ): readonly FieldSlot[] {
   const matching = [...pickBranches(node, 'anyOf'), ...pickBranches(node, 'oneOf')].filter(
-    (branch) => isMatchingNode(branch, value),
+    (branch) => isMatchingNode(branch, value, walk.root),
   );
 
   const found = matching.map((branch) => collectSlots(branch, value, path, walk));

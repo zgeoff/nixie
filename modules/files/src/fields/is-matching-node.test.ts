@@ -45,6 +45,16 @@ test.each([
   ['a stored time', { type: 'integer', field: 'time' }, 1_798_761_600_000, true],
   ['a short ID', { type: 'string', field: 'id', subjectType: 'garden.plant' }, 'p1', true],
   ['a number for an ID', { type: 'string', field: 'id', subjectType: 'garden.plant' }, 3, false],
+  ['a short ID for a subject', { type: 'object', field: 'subject' }, 'n4', true],
+  [
+    'a stored subject',
+    { type: 'object', field: 'subject' },
+    { type: 'garden.plant', id: 'p1' },
+    true,
+  ],
+  ['a number for a subject', { type: 'object', field: 'subject' }, 3, false],
+  ['a file ID', { type: 'string', field: 'file' }, 'f2', true],
+  ['a number for a file', { type: 'string', field: 'file' }, 3, false],
   [
     'a union with a matching branch',
     { anyOf: [{ type: 'integer' }, { type: 'null' }] },
@@ -55,6 +65,18 @@ test.each([
     'a union with no matching branch',
     { anyOf: [{ type: 'integer' }, { type: 'null' }] },
     'x',
+    false,
+  ],
+  [
+    'a value that fits every part',
+    { allOf: [{ type: 'string' }, { enum: ['north', 'south'] }] },
+    'north',
+    true,
+  ],
+  [
+    'a value that misses one part',
+    { allOf: [{ type: 'string' }, { enum: ['north', 'south'] }] },
+    'east',
     false,
   ],
   ['a schema of true', true, 'anything', true],
@@ -86,5 +108,23 @@ test.each([
   ['a list shorter than its least', { type: 'array', minItems: 2 }, [1], false],
   ['a list longer than its most', { type: 'array', maxItems: 1 }, [1, 2], false],
 ])('it answers %s', (_, node, value, isMatching) => {
-  expect(isMatchingNode(node, value)).toBe(isMatching);
+  expect(isMatchingNode(node, value, node)).toBe(isMatching);
+});
+
+test.each([
+  ['a value its named part takes', 'Basil', true],
+  ['a value its named part refuses', 3, false],
+])('it follows a reference to %s', (_, value, isMatching) => {
+  const root = { $defs: { name: { type: 'string' } } };
+
+  expect(isMatchingNode({ $ref: '#/$defs/name' }, value, root)).toBe(isMatching);
+});
+
+test.each([
+  ['a value the root takes', { name: 'Basil', parent: { name: 'Mint' } }, true],
+  ['a value the root refuses', { name: 'Basil', parent: { name: 3 } }, false],
+])('it follows a reference to the root for %s', (_, value, isMatching) => {
+  const root = { type: 'object', properties: { name: { type: 'string' }, parent: { $ref: '#' } } };
+
+  expect(isMatchingNode(root, value, root)).toBe(isMatching);
 });

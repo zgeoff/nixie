@@ -1,8 +1,8 @@
 import { isRecord } from '@zgeoff/std';
 
-// true when the value could be what the schema node describes: its type, const and enum, each field
-// and item it gives, and its choices and parts. A file field matches any text. The schema false
-// matches nothing.
+// true when the value could be what the schema node describes, following references into the root.
+// A marked field matches any text, as the model writes a short ID or a time there, as well as the
+// stored value. The schema false matches nothing.
 export function isMatchingNode(schema: unknown, value: unknown, root: unknown): boolean {
   const node = pickTarget(schema, root);
 
@@ -10,8 +10,8 @@ export function isMatchingNode(schema: unknown, value: unknown, root: unknown): 
     return node !== false;
   }
 
-  if (node['field'] === 'file') {
-    return typeof value === 'string';
+  if (typeof node['field'] === 'string' && typeof value === 'string') {
+    return true;
   }
 
   return (

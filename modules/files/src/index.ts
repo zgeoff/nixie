@@ -1,4 +1,5 @@
 export { collectFileFields, type FileField } from './fields/collect-file-fields.ts';
+export { isMatchingNode, pickTarget } from './fields/is-matching-node.ts';
 export { FILE_SUBJECT_TYPE } from './constants.ts';
 export { files } from './files.ts';
 export type { FilesOperations, FilesOptions, FilesService } from './create-files-service.ts';
