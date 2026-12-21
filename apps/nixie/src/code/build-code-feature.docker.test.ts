@@ -63,7 +63,7 @@ async function setupTest(image = TEST_IMAGE) {
     open: (file: string) =>
       testHost.host
         .capability({ id: 'user', label: 'you' }, ['files.open'])
-        .actUnchecked('files.open', { file }),
+        .actByName('files.open', { file }),
     stop: () => testHost.host.stop(),
     readRunProcesses: () => {
       const ids = Bun.spawnSync([

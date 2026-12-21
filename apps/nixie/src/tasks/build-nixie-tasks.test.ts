@@ -344,7 +344,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value;
     },
-    openFile: (fileID: string) => readYou().actUnchecked('files.open', { file: fileID }),
+    openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {

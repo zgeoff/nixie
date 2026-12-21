@@ -273,7 +273,7 @@ async function setupTest(contents: V1Contents) {
 
       // As code in the thread prints the file.
       catFile: (threadID: string, fileID: string) =>
-        inThread(actors.assistantID, threadID).actUnchecked('code.run', {
+        inThread(actors.assistantID, threadID).actByName('code.run', {
           language: 'bash',
           program: 'cat input.txt',
           files: [{ path: 'input.txt', file: fileID }],

@@ -178,7 +178,7 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
 test('it names a file by its path under out/, and types it by its extension', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/beds/harvest.csv', 'parsnip,4');
-  const opened = await ctx.user.actUnchecked('files.open', { file });
+  const opened = await ctx.user.actByName('files.open', { file });
 
   expect(opened).toMatchObject({
     kind: 'done',
@@ -309,7 +309,7 @@ test('it keeps the file of a run whose cause names no thread out of every thread
     files: [{ path: 'chive.txt', file }],
   });
 
-  const opened = await ctx.user.actUnchecked('files.open', { file });
+  const opened = await ctx.user.actByName('files.open', { file });
 
   expect({ inConversation, opened }).toMatchObject({
     inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'file'] }] },
@@ -544,7 +544,7 @@ test('it keeps a stream past 32 KiB whole as a file, and says where in the shown
 
   const [file] = ctx.readRanFiles(result.value);
 
-  const opened = await ctx.user.actUnchecked('files.open', { file: file ?? '' });
+  const opened = await ctx.user.actByName('files.open', { file: file ?? '' });
 
   expect({ result, opened }).toMatchObject({
     result: {
@@ -566,8 +566,8 @@ test('it forgets a run with its files and the messages that sent them, and count
 
   await ctx.task('weekly-harvest').act('code.send-file', { file: written.file, caption: 'Leeks' });
 
-  const forgotten = await ctx.user.actUnchecked('code.forget', { run: written.run });
-  const opened = await ctx.user.actUnchecked('files.open', { file: written.file });
+  const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
+  const opened = await ctx.user.actByName('files.open', { file: written.file });
 
   expect({ forgotten, opened }).toStrictEqual({
     forgotten: {
@@ -589,7 +589,7 @@ test("it counts a run's files after a rebuild of its tables from the log", async
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/chard.txt', 'chard');
   const user = await ctx.rebuildForUser();
-  const forgotten = await user.actUnchecked('code.forget', { run: written.run });
+  const forgotten = await user.actByName('code.forget', { run: written.run });
 
   expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 1 } });
 });
@@ -600,7 +600,7 @@ test('it leaves a file an earlier forget erased out of the count of a run it for
 
   await ctx.forget({ type: 'files.file', id: written.file });
 
-  const forgotten = await ctx.user.actUnchecked('code.forget', { run: written.run });
+  const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
 
   expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 0 } });
 });
@@ -609,10 +609,10 @@ test('it opens no file of a forgotten run after a rebuild of its tables from the
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
-  await ctx.user.actUnchecked('code.forget', { run: written.run });
+  await ctx.user.actByName('code.forget', { run: written.run });
 
   const user = await ctx.rebuildForUser();
-  const opened = await user.actUnchecked('files.open', { file: written.file });
+  const opened = await user.actByName('files.open', { file: written.file });
 
   expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
 });
@@ -621,9 +621,9 @@ test('it answers a second forget of the same run as not found', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
-  await ctx.user.actUnchecked('code.forget', { run: written.run });
+  await ctx.user.actByName('code.forget', { run: written.run });
 
-  const again = await ctx.user.actUnchecked('code.forget', { run: written.run });
+  const again = await ctx.user.actByName('code.forget', { run: written.run });
 
   expect(again).toStrictEqual({
     kind: 'refused',
@@ -648,7 +648,7 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
     expect(ctx.fake.gate.waiting).toHaveLength(1);
   });
 
-  await ctx.user.actUnchecked('code.forget', { run: written.run });
+  await ctx.user.actByName('code.forget', { run: written.run });
 
   ctx.fake.gate.waiting[0]?.resolve();
 

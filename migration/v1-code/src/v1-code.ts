@@ -3,7 +3,7 @@ import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { readImportedFile, writeImportedBytes } from '@heynixie/files/import';
-import { SHORT_ID_BYTES, buildShortID } from '@heynixie/kernel';
+import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
   FeatureImporter,
@@ -46,8 +46,6 @@ function readRefusals(source: V1Source) {
   }
 }
 
-const RUN_SHORT_ID_ATTEMPTS = 5;
-
 async function runCodeImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
   const data = readV1CodeSource(source);
 
@@ -56,7 +54,14 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
     sends: await readStagedSends(tx, log, data.sends, target.eventIDOf),
   }));
 
-  for (let attempt = 1; ; attempt += 1) {
+  // Each v1 tool result that wrote files can become one run, so that many short IDs cover them all.
+  const written = await target.write(async (tx, log) => {
+    const newRunShortID = await mintImportShortIDs(tx, log, {
+      prefix: RUN_SHORT_ID_PREFIX,
+      count: new Set(data.files.map((file) => file.sequence)).size,
+      ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
+    });
+
     const planned = collectCodePlan({
       source: data,
       staged: staged.files,
@@ -64,60 +69,54 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
       newID: () => crypto.randomUUID(),
-      newRunShortID: buildRunShortID,
+      newRunShortID,
     });
 
-    const written = await target.write(async (tx, log) => {
-      const already = await countImported(tx, log, planned);
+    const already = await countImported(tx, log, planned);
 
-      if (already === planned.counts.files && already > 0) {
-        return { kind: 'imported', imported: 0, skipped: already } as const;
-      }
-
-      if (already > 0) {
-        throw new Error(
-          `the staged store holds ${String(already)} of ${String(planned.counts.files)} v1 code files; start the import again on a fresh store`,
-        );
-      }
-
-      const events = buildCodeImportEvents(planned.plan, () => crypto.randomUUID());
-
-      const result = await importEvents(tx, log, events.records);
-
-      if (result.kind === 'imported') {
-        for (const content of events.contents) {
-          await writeImportedBytes(tx, content.fileID, content.sealed);
-        }
-      }
-
-      return result;
-    });
-
-    if (written.kind === 'imported') {
-      return {
-        counts: {
-          ...planned.counts,
-          alreadyImported: written.skipped,
-          ...Object.fromEntries(
-            [...planned.filesByTask].map(([taskID, files]) => [`filesInTask:${taskID}`, files]),
-          ),
-        },
-        accounted: planned.accounted,
-        excluded: planned.excluded,
-      };
+    if (already === planned.counts.files && already > 0) {
+      return { planned, result: { kind: 'imported', imported: 0, skipped: already } } as const;
     }
 
-    if (written.reason !== 'conflict' || attempt === RUN_SHORT_ID_ATTEMPTS) {
+    if (already > 0) {
       throw new Error(
-        `the event log refused an imported code event (${written.reason}): ${written.detail}`,
+        `the staged store holds ${String(already)} of ${String(planned.counts.files)} v1 code files; start the import again on a fresh store`,
       );
     }
-  }
-}
 
-// A code run's short ID in the form the kernel gives a running host's runs.
-function buildRunShortID(): string {
-  return buildShortID(RUN_SHORT_ID_PREFIX, crypto.getRandomValues(new Uint8Array(SHORT_ID_BYTES)));
+    const events = buildCodeImportEvents(planned.plan, () => crypto.randomUUID());
+
+    const result = await importEvents(tx, log, events.records);
+
+    if (result.kind === 'imported') {
+      for (const content of events.contents) {
+        await writeImportedBytes(tx, content.fileID, content.sealed);
+      }
+    }
+
+    return { planned, result };
+  });
+
+  const planned = written.planned;
+  const result = written.result;
+
+  if (result.kind !== 'imported') {
+    throw new Error(
+      `the event log refused an imported code event (${result.reason}): ${result.detail}`,
+    );
+  }
+
+  return {
+    counts: {
+      ...planned.counts,
+      alreadyImported: result.skipped,
+      ...Object.fromEntries(
+        [...planned.filesByTask].map(([taskID, files]) => [`filesInTask:${taskID}`, files]),
+      ),
+    },
+    accounted: planned.accounted,
+    excluded: planned.excluded,
+  };
 }
 
 async function countImported(
@@ -148,6 +147,7 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
     const files = await readStagedFiles(tx, log, data.files, target.eventIDOf);
     const sends = await readStagedSends(tx, log, data.sends, target.eventIDOf);
 
+    // The check reads only each file's outcome, so the runs it plans need no drawn short ID.
     const planned = collectCodePlan({
       source: data,
       staged: files,
@@ -155,7 +155,7 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
       newID: () => crypto.randomUUID(),
-      newRunShortID: buildRunShortID,
+      newRunShortID: () => RUN_SHORT_ID_PREFIX,
     });
 
     const mismatches: Mismatch[] = [];

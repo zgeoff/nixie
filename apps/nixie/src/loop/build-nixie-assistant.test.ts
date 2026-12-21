@@ -152,7 +152,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     forget: (messageID: string) => readYou().act('conversation.forget', { messageID }),
     writeCodeFile,
     openFile: (fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
-      readYou().actUnchecked('files.open', { file: fileID }),
+      readYou().actByName('files.open', { file: fileID }),
     catCodeFile: (threadID: string, fileID: Awaited<ReturnType<typeof writeCodeFile>>) =>
       coder(threadID).act('code.run', {
         language: 'bash',
