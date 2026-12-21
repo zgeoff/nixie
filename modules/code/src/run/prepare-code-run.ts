@@ -23,7 +23,7 @@ export interface CodeRunPlan {
 
 // Checks the inputs' total size from their facts, reads the inputs the caller may open, then runs
 // the program in a sandbox of its own, which it closes on every way out, and stages each file the
-// program wrote. It saves nothing: the run step checks the inputs again, then saves the files.
+// program wrote. It saves nothing: the run step saves the files.
 export async function prepareCodeRun(
   plan: CodeRunPlan,
   input: CodeRunInput,
@@ -63,7 +63,7 @@ export async function prepareCodeRun(
 
   const finished = await runWithinCallLimit(
     { ...plan, runs },
-    { input, files: resolved.files, inputs: entries.map((entry) => entry.file) },
+    { input, files: resolved.files },
     context.signal,
   );
 
@@ -77,7 +77,6 @@ interface SandboxedPlan extends CodeRunPlan {
 interface SandboxedRun {
   readonly input: CodeRunInput;
   readonly files: readonly CodeFile[];
-  readonly inputs: readonly string[];
 }
 
 // Answers within the call limit, whichever step hangs: create, copy in, the program, copy out or
@@ -171,7 +170,7 @@ async function runInSandbox(
       stop,
     });
 
-    return buildPreparedRun(run.inputs, program);
+    return buildPreparedRun(program);
   } catch {
     // a stop closes the sandbox under the program, which fails the step that was running
     const message = control.hostSignal.aborted

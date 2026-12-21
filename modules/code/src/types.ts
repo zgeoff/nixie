@@ -111,8 +111,6 @@ export interface WrittenFile {
 }
 
 interface RunEnding {
-  // the files the program read, each checked again before anything is kept
-  readonly inputs: readonly string[];
   readonly exitCode: number | null;
   readonly signal: string | null;
   readonly stdout: string;

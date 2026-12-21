@@ -7,7 +7,7 @@ import type { ProgramRun } from './run-code-program.ts';
 
 // What the run keeps of a finished program: its streams cut to what the result shows, the first
 // limit it reached, and each file it wrote, unless out/ passed a files limit.
-export function buildPreparedRun(inputs: readonly string[], program: ProgramRun): FinishedRun {
+export function buildPreparedRun(program: ProgramRun): FinishedRun {
   const isOverFiles = isFilesLimitPassed(program.listed, program.isListingCut);
 
   const limit = pickCodeRunLimit({
@@ -26,7 +26,6 @@ export function buildPreparedRun(inputs: readonly string[], program: ProgramRun)
 
   return {
     kind: 'ran',
-    inputs,
     exitCode: program.exit.code,
     signal: program.exit.signal,
     stdout: buildShownText(program.exit.stdout, '.stdout'),

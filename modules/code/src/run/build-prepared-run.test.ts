@@ -19,7 +19,7 @@ test.each([
 
   const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
 
-  const prepared = buildPreparedRun([], {
+  const prepared = buildPreparedRun({
     exit: {
       code: 0,
       signal: null,
