@@ -724,6 +724,34 @@ test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exis
   });
 });
 
+test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backup or record', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  writeFileSync(join(ctx.folder, 'kept-files'), 'a note where the folder should be');
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    made: ['saved', 'saved.partial', 'saved.partial.partial', 'nixie.db.last-backup'].filter(
+      (name) => existsSync(join(ctx.folder, name)),
+    ),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused no-files-folder: NIXIE_FILES_DIR names .*kept-files, which is not a folder; point NIXIE_FILES_DIR at the folder nixie start keeps its files in, then back up again$/u,
+      ),
+    ],
+    made: [],
+  });
+});
+
 test('it refuses a backup into a folder that exists, and leaves the folder as it was', async () => {
   const ctx = setupTest();
 

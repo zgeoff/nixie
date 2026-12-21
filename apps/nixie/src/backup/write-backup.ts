@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
@@ -77,6 +77,14 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       kind: 'refused',
       reason: 'no-files-folder',
       detail: `NIXIE_FILES_DIR names ${request.filesDir}, which does not exist; mount the files' folder there or fix NIXIE_FILES_DIR, or make the folder empty when nixie has kept no files yet, then back up again`,
+    };
+  }
+
+  if (request.filesDir !== null && !statSync(request.filesDir).isDirectory()) {
+    return {
+      kind: 'refused',
+      reason: 'no-files-folder',
+      detail: `NIXIE_FILES_DIR names ${request.filesDir}, which is not a folder; point NIXIE_FILES_DIR at the folder nixie start keeps its files in, then back up again`,
     };
   }
 
