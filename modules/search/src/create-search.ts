@@ -88,6 +88,7 @@ export function createSearch(options: SearchOptions): Search {
         keywords,
         hasEncoder: encoder !== null,
         excludedWords,
+        keepsFunctionWords: owner.keepsFunctionWords === true,
       });
 
       const scope = buildOwnerSearch({

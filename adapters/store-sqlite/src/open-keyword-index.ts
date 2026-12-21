@@ -17,6 +17,9 @@ export interface KeywordQuery {
 
   // A query word drops out when each of its stems is a stem of one of these words.
   readonly excludedWords?: readonly string[];
+
+  // Matches only a key that holds every query word left after excludedWords.
+  readonly isEveryWord?: true;
 }
 
 // A full-text index of words under keys, held in an in-memory SQLite database that never reaches
@@ -100,13 +103,15 @@ function readKeywordMatches(
   const excluded =
     excludedKeys.length === 0 ? '' : `AND key NOT IN (${excludedKeys.map(() => '?').join(', ')})`;
 
+  const join = query.isEveryWord === true ? 'AND' : 'OR';
+
   const rows = db
     .query(
       `SELECT key, rank FROM keyword_index
         WHERE keyword_index MATCH ? AND rank <= ? ${excluded}
         ORDER BY rank LIMIT ?`,
     )
-    .all(buildMatchExpression(kept), -(query.minScore ?? 0), ...excludedKeys, query.limit);
+    .all(buildMatchExpression(kept, join), -(query.minScore ?? 0), ...excludedKeys, query.limit);
 
   return rows.flatMap((row) => {
     const parsed = parseMatchRow(row);
@@ -166,8 +171,8 @@ function parseStemRow(row: unknown): { term: string; doc: number } | null {
 }
 
 // Each word is quoted so that no character in the query reads as FTS5 syntax.
-function buildMatchExpression(words: readonly string[]): string {
-  return words.map((word) => `"${word.replaceAll('"', '""')}"`).join(' OR ');
+function buildMatchExpression(words: readonly string[], join: 'AND' | 'OR'): string {
+  return words.map((word) => `"${word.replaceAll('"', '""')}"`).join(` ${join} `);
 }
 
 function parseMatchRow(row: unknown): KeywordMatch | null {

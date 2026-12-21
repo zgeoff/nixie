@@ -5,12 +5,13 @@ import type {
   SubjectRef,
 } from '@heynixie/events';
 
-// One searchable event kind. Each function picks the texts of an event for its subject's index. The
-// latest event of a declared kind that gives any text is the subject's current source.
+// One searchable event kind. Each function picks the texts of an event for its subject's index,
+// from its payload and its clear fields. The latest event of a declared kind that gives any text is
+// the subject's current source.
 export interface SearchDeclaration {
   readonly kind: string;
-  readonly keywords?: (payload: JsonObject) => SearchText;
-  readonly vectors?: (payload: JsonObject) => SearchText;
+  readonly keywords?: (payload: JsonObject, clear: JsonObject) => SearchText;
+  readonly vectors?: (payload: JsonObject, clear: JsonObject) => SearchText;
 }
 
 // Null leaves the index out. A list holds several texts, such as the phrases that each bring a
@@ -25,6 +26,10 @@ export interface SearchOwner {
   // phrases. Each name has an index of its own.
   readonly name?: string;
   readonly declarations: readonly SearchDeclaration[];
+
+  // Indexes and queries every word, such as "before" and "the", so that "book before dawn" never
+  // finds "book after dawn". Left out, function words drop from both texts and queries.
+  readonly keepsFunctionWords?: true;
 }
 
 // The distribution wires one. id names the model and its settings and is known without loading
@@ -57,6 +62,10 @@ export interface KeywordQuery {
   readonly minScore?: number;
   readonly excludedKeys?: readonly string[];
   readonly excludedWords?: readonly string[];
+
+  // Matches only a key that holds every query word left after excludedWords. Left out, a key that
+  // holds any of them matches.
+  readonly isEveryWord?: true;
 }
 
 // A full-text index held in process memory only, ranked by BM25 with stemming. The distribution
@@ -129,10 +138,15 @@ export interface SearchRequest {
   readonly query: QueryVector;
   readonly limit: number;
 
-  // The owner's own visibility, such as retired or expired. Applied before the limit.
+  // The owner's own visibility, such as retired or expired. Applied before the limit. A hidden
+  // subject that waits for its vector makes no rebuilding fallback.
   readonly isVisible?: (subject: SubjectRef) => boolean;
   readonly minScore?: number;
   readonly minSimilarity: number;
+
+  // A text matches by its words only when it holds every word of text. A query that keeps no word
+  // then matches nothing by words.
+  readonly isEveryWord?: true;
 }
 
 export interface SearchHit {

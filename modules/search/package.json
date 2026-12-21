@@ -5,7 +5,8 @@
   "description": "the search service: keyword and vector search over the event kinds that features declare, held in memory and fed by the event log",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

@@ -21,3 +21,18 @@ test('it ranks keys by how many query words they hold, leaving out excluded word
     { key: 'one', score: 1 },
   ]);
 });
+
+test('it matches only keys that hold every query word left after the excluded words', () => {
+  const index = buildFakeKeywordIndex();
+
+  index.set('both', ['beans', 'peas']);
+  index.set('beans', ['beans']);
+
+  expect(
+    index.readMatches(['beans', 'peas', 'Robin'], {
+      limit: 5,
+      excludedWords: ['robin'],
+      isEveryWord: true,
+    }),
+  ).toStrictEqual([{ key: 'both', score: 2 }]);
+});

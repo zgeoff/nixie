@@ -10,6 +10,10 @@ export interface SearchUseOptions {
 
   // Every kind must be the using feature's own.
   readonly declarations: readonly SearchDeclaration[];
+
+  // Set when every word counts, such as in a search of what was said, where "book before dawn" must
+  // never find "book after dawn". Left out, function words drop from texts and queries.
+  readonly keepsFunctionWords?: true;
 }
 
 // What a feature asks of its own index. Neither waits for the encoder to load.
@@ -34,6 +38,7 @@ export function createSearchUse(options: SearchUseOptions): SearchUse {
     readHits: (request) => readInstalled(installed.search).readHits(request),
     [attachKey]: {
       ...(options.name === undefined ? {} : { name: options.name }),
+      ...(options.keepsFunctionWords === true ? { keepsFunctionWords: true } : {}),
       declarations: options.declarations,
       attach: (search) => {
         installed.search = search;

@@ -13,6 +13,8 @@ import type {
 } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { typeKey } from './messages/type-key.ts';
+import type { Said, Text } from './messages/types.ts';
+import type { ForgetMessage, ReadRecord } from './record/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Messages.
@@ -124,30 +126,7 @@ export interface ThreadView {
   readonly state: ThreadState;
 }
 
-// A part of the user's text that they pasted or dropped in, and so aren't their own words. Offsets
-// count UTF-16 code units, as a JavaScript string's length does.
-export interface PastedSpan {
-  readonly start: number;
-  readonly end: number;
-  readonly source: 'pasted' | 'dropped';
-}
-
-export interface Text {
-  readonly text: string;
-  readonly pasted?: readonly PastedSpan[];
-
-  // The name of the device the user wrote from, as it was then.
-  readonly session?: string;
-
-  // The zone their device was in, such as Asia/Tokyo, which the time they sent it shows in.
-  readonly zone?: string;
-}
-
-// What a thread said, and the sender's own copies of it: forgetting one erases both.
-export interface Said {
-  readonly text: string;
-  readonly copies?: readonly SubjectRef[];
-}
+export type { PastedSpan, Said, Text } from './messages/types.ts';
 
 export type MessageTypes = Readonly<Record<string, AnyMessageType>>;
 
@@ -300,6 +279,15 @@ export interface OwnThreads {
   // What any thread may do now, such as the one that asks to start another, or null for a thread
   // nixie doesn't know.
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
+
+  // One page of what the user's own view shows of one of the feature's threads: what it heard, what
+  // it said and what only the user sees, without what the service told the thread itself. A
+  // forgotten message keeps its place, with no value.
+  readonly readRecord: ReadRecord;
+
+  // Erases what one message on one of the feature's threads says, with every copy of it. The
+  // message keeps its place, its sender and its time.
+  readonly forgetMessage: ForgetMessage;
 }
 
 // ---------------------------------------------------------------------------------------------

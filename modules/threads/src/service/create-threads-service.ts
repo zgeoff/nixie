@@ -9,10 +9,16 @@ import type {
   Worker,
   WriteTx,
 } from '@heynixie/kernel';
+import { search } from '@heynixie/search';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
+import { buildReadRecord } from '../record/build-read-record.ts';
+import type { ReadRecordOperation } from '../record/build-read-record.ts';
+import { readRecordMessages } from '../record/read-record-messages.ts';
+import { RECORD_SEARCH } from '../record/record-search.ts';
+import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import type { Runnable } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
@@ -70,12 +76,25 @@ export interface ThreadsOptions {
   // How long nothing may offer a wait's trigger before the wait is marked broken and its waiter is
   // told. A day by default, so a restart that leaves a feature out for a while tells nobody.
   readonly sourceGoneMs?: number;
+
+  // Offers threads.read, which reads the record and searches it, and needs search.create() in the
+  // plan. Left out, nothing reads the record but the user's own view.
+  readonly isRecordSearchable?: true;
 }
 
-type ThreadsOwner = Feature<ThreadsScope, Readonly<Record<string, never>>>;
+// The operations of a searchable record. A table names threads.read only when the service offers
+// it, so the service's type says which.
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
+export type RecordOperations = {
+  readonly 'threads.read': ReadRecordOperation;
+};
 
-export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsOwner> {
-  readonly owner: ThreadsOwner;
+type NoOperations = Readonly<Record<string, never>>;
+
+export interface ThreadsService<
+  Ops extends NoOperations | RecordOperations = NoOperations,
+> extends Service<typeof THREADS_SERVICE, Feature<ThreadsScope, Ops>> {
+  readonly owner: Feature<ThreadsScope, Ops>;
 
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
@@ -93,12 +112,22 @@ const WAITS_EVERY_MS = 15 * 60_000;
 const SOURCE_GONE_MS = 24 * 60 * 60_000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
-export function createThreadsService(options: ThreadsOptions): ThreadsService {
+export function createThreadsService(
+  options: ThreadsOptions & { readonly isRecordSearchable: true },
+): ThreadsService<RecordOperations>;
+
+export function createThreadsService(options: ThreadsOptions): ThreadsService;
+
+export function createThreadsService(
+  options: ThreadsOptions,
+): ThreadsService<RecordOperations> | ThreadsService {
   const times = options.wakeLimit.times;
 
   if (!Number.isInteger(times) || times < 1) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
   }
+
+  const record = options.isRecordSearchable === true ? search.use(RECORD_SEARCH) : null;
 
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
@@ -108,6 +137,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
       wait: { shortIDPrefix: 'wai' },
     },
     migrations: THREADS_MIGRATIONS,
+    uses: record === null ? {} : { record },
   });
 
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
@@ -233,6 +263,8 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
       return thread === null ? null : pickAllowed(thread, options.operationsFor, isTrigger);
     }),
+    readRecord: kit.readPort((tx, read) => readRecordMessages(tx, read, known.types)),
+    forgetMessage: kit.port(writeMessageForgotten),
     readWaiting: kit.readPort(async (tx, threadID) => {
       const waiting = await tx.db
         .selectFrom('threads_messages')
@@ -248,12 +280,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
   const take = kit.port(writeTaken);
   const say = kit.port(writeSaid);
-
-  const owner = kit.feature({
-    operations: {},
-    projections: [kit.projection(THREADS_PROJECTION), kit.projection(WAITS_PROJECTION)],
-  });
-
+  const projections = [kit.projection(THREADS_PROJECTION), kit.projection(WAITS_PROJECTION)];
   const sourceGoneMs = options.sourceGoneMs ?? SOURCE_GONE_MS;
 
   const waitsWorker = kit.worker({
@@ -262,9 +289,8 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
     work: (ctx) => ctx.write((tx) => writeWaitsChecked(tx, triggerDeps, sourceGoneMs)),
   });
 
-  return {
+  const parts: Omit<ThreadsService, 'owner'> = {
     key: THREADS_SERVICE,
-    owner,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
     readTriggers: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
@@ -389,6 +415,14 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
       };
     },
   };
+
+  if (record === null) {
+    return { ...parts, owner: kit.feature({ operations: {}, projections }) };
+  }
+
+  const read = kit.operation(buildReadRecord(record));
+
+  return { ...parts, owner: kit.feature({ operations: { 'threads.read': read }, projections }) };
 }
 
 // The runner's feature binding and options, read once the host has bound the use.

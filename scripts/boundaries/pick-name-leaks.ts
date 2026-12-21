@@ -58,6 +58,18 @@ const exceptions = [
     names: ['threads'],
     reason: "the agent runs threads, as the design's table allows",
   },
+  {
+    where: 'modules/threads/src/record',
+    names: ['search'],
+    reason:
+      "threads.read finds a thread's words through threads' own search use, declared in its uses as memory's is: one service using another, which the user agreed in https://github.com/zgeoff/nixie/pull/2263",
+  },
+  {
+    where: 'modules/threads/src/service/create-threads-service.ts',
+    names: ['search'],
+    reason:
+      'threads declares its search use in its uses, as memory does, only when the distribution makes the record searchable: one service using another, which the user agreed in https://github.com/zgeoff/nixie/pull/2263',
+  },
 ];
 
 // A core package serves every feature, so its code names no feature and no service it doesn't own.

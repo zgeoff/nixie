@@ -109,6 +109,44 @@ test('it finds a subject by the meaning of one label once the encode work has ru
   });
 });
 
+test("it hands a declaration the event's clear fields beside its payload", async () => {
+  const ctx = await setupTest();
+
+  const garden = buildSearchGarden({
+    labels: [
+      {
+        kind: 'garden.planted',
+        keywords: (payload, clear) =>
+          clear['kind'] === 'herb' && typeof payload['note'] === 'string' ? payload['note'] : null,
+      },
+    ],
+  });
+
+  const host = await ctx.startGarden([ctx.buildService()], garden);
+
+  const plant = (kind: string, note: string) =>
+    host.write(garden.feature, async (tx) => {
+      const bed = tx.newSubject('garden.bed');
+
+      await tx.append({ kind: 'garden.planted', subject: bed, clear: { kind }, payload: { note } });
+
+      return bed;
+    });
+
+  const herb = await plant('herb', 'basil by the door');
+
+  await plant('shrub', 'basil coloured box hedge');
+
+  const found = garden.uses.labels.readHits({
+    text: 'basil',
+    query: { kind: 'none', reason: 'no-text' },
+    limit: 5,
+    minSimilarity: 0.9,
+  });
+
+  expect(found.hits).toStrictEqual([{ subject: herb, score: expect.any(Number) }]);
+});
+
 test('it keeps the indexes of one feature apart', async () => {
   const ctx = await setupTest();
   const bed = await ctx.plant('Tomatoes by the fence', ['sunny corner']);
@@ -121,6 +159,59 @@ test('it keeps the indexes of one feature apart', async () => {
     [],
     [{ subject: bed, score: 1 }],
   ]);
+});
+
+test('it keeps "before" apart from "after" in a use that keeps function words, when every word counts', async () => {
+  const ctx = await setupTest();
+
+  const garden = buildSearchGarden({ keepsFunctionWords: true });
+
+  const host = await ctx.startGarden([ctx.buildService()], garden);
+
+  const plant = (note: string) =>
+    host.write(garden.feature, async (tx) => {
+      const bed = tx.newSubject('garden.bed');
+
+      await tx.append({ kind: 'garden.planted', subject: bed, payload: { note, labels: [] } });
+
+      return bed;
+    });
+
+  const before = await plant('book before dawn');
+
+  await plant('book after dawn');
+
+  const readFound = (text: string) =>
+    garden.uses.notes
+      .readHits({
+        text,
+        query: { kind: 'none', reason: 'no-text' },
+        limit: 5,
+        minSimilarity: 0.9,
+        isEveryWord: true,
+      })
+      .hits.map((hit) => hit.subject);
+
+  expect({ sentence: readFound('book before dawn'), alone: readFound('before') }).toStrictEqual({
+    sentence: [before],
+    alone: [before],
+  });
+});
+
+test('it finds "book after dawn" for "book before dawn" in a use that drops function words', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.plant('book before dawn', []);
+  const after = await ctx.plant('book after dawn', []);
+
+  const found = ctx.garden.uses.notes.readHits({
+    text: 'book before dawn',
+    query: { kind: 'none', reason: 'no-text' },
+    limit: 5,
+    minSimilarity: 0.9,
+    isEveryWord: true,
+  });
+
+  expect(found.hits.map((hit) => hit.subject)).toIncludeSameMembers([before, after]);
 });
 
 test('it finds a forgotten subject in neither index', async () => {

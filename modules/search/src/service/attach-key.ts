@@ -16,6 +16,7 @@ export interface SearchBinding {
 
 export interface AttachedParts {
   readonly name?: string;
+  readonly keepsFunctionWords?: true;
   readonly declarations: readonly SearchDeclaration[];
 
   // Returns the release, which the service calls when it closes or builds the search again.

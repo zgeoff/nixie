@@ -97,6 +97,7 @@ function toSearchOwner(feature: string, parts: AttachedParts): SearchOwner {
   return {
     owner: feature,
     ...(parts.name === undefined ? {} : { name: parts.name }),
+    ...(parts.keepsFunctionWords === true ? { keepsFunctionWords: true } : {}),
     declarations: parts.declarations,
   };
 }

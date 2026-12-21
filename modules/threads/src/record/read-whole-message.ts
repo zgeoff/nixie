@@ -1,0 +1,66 @@
+import type { ReadTx } from '@heynixie/kernel';
+import { RECORD_PAGE_BYTES, TEXT_TYPE } from '../constants.ts';
+import type { ThreadsScope } from '../types.ts';
+import { parseTextValue } from './parse-text-value.ts';
+import { pickTextPage } from './pick-text-page.ts';
+import { toRecordEntry } from './to-record-entry.ts';
+import type { RecordPage } from './types.ts';
+
+// unknown-message: no thread holds words under the ID. inside-character: start falls between the
+// two halves of one character, which no page's next ever does. past-end: start is at or past the
+// end of the text, which no page's next ever is.
+export type WholeMessagePage =
+  | { readonly kind: 'page'; readonly page: RecordPage }
+  | { readonly kind: 'unknown-message' }
+  | { readonly kind: 'inside-character' }
+  | { readonly kind: 'past-end' };
+
+// The longest cursor a page can carry, so the measured page is never smaller than the one returned.
+const LONGEST_NEXT = `m${'9'.repeat(15)}`;
+
+// One page of one message of any thread, from a place in its text. The page counts the whole
+// result, its pasted spans included. A forgotten message reads as one page with no text.
+export async function readWholeMessage(
+  tx: ReadTx<ThreadsScope>,
+  messageID: string,
+  start: number,
+): Promise<WholeMessagePage> {
+  const row = await tx.db
+    .selectFrom('threads_messages')
+    .selectAll()
+    .where('message_id', '=', messageID)
+    .where('type', '=', TEXT_TYPE)
+    .where('state', 'in', ['unread', 'taken', 'shown'])
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    return { kind: 'unknown-message' };
+  }
+
+  const payloads = await tx.readPayloads([row.event_id]);
+
+  const value = parseTextValue(payloads.get(row.event_id));
+  const text = value?.text ?? '';
+
+  const measureBytes = (end: number) =>
+    Buffer.byteLength(
+      JSON.stringify({
+        entries: [toRecordEntry(row, { value, start, end })],
+        next: LONGEST_NEXT,
+      }),
+    );
+
+  const page = pickTextPage(text, start, measureBytes, RECORD_PAGE_BYTES);
+
+  if (page.kind !== 'page') {
+    return page;
+  }
+
+  return {
+    kind: 'page',
+    page: {
+      entries: [toRecordEntry(row, { value, start: page.start, end: page.end })],
+      next: page.next === null ? null : `m${String(page.next)}`,
+    },
+  };
+}

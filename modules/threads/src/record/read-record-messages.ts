@@ -1,0 +1,104 @@
+import type { ReadTx } from '@heynixie/kernel';
+import { THREADS_SERVICE } from '../constants.ts';
+import { toMessage } from '../messages/to-message.ts';
+import { readOwnThread } from '../thread/read-own-thread.ts';
+import type { AnyMessageType, ThreadsScope } from '../types.ts';
+import type { RecordQuery, RecordedMessage } from './types.ts';
+
+export interface RecordRead {
+  // The feature that asks, which reads only the threads it opened.
+  readonly feature: string;
+  readonly threadID: string;
+  readonly query: RecordQuery;
+}
+
+// One page of what the user's own view shows of a thread, oldest first. A page before a message, or
+// the newest page, reads newest first and turns round.
+export async function readRecordMessages(
+  tx: ReadTx<ThreadsScope>,
+  read: RecordRead,
+  types: ReadonlyMap<string, AnyMessageType>,
+): Promise<readonly RecordedMessage[]> {
+  const threadID = read.threadID;
+  const query = read.query;
+
+  await readOwnThread(tx, read.feature, threadID);
+
+  const cursor = query.after ?? query.before;
+  const from = cursor === undefined ? null : await readPlace(tx, threadID, cursor);
+  const isBackward = query.before !== undefined || query.isNewest === true;
+  const direction = isBackward ? 'desc' : 'asc';
+  const past = query.after === undefined ? '<' : '>';
+
+  let select = tx.db
+    .selectFrom('threads_messages')
+    .selectAll()
+    .where('thread_id', '=', threadID)
+
+    // A held late result and a dropped one never reached the thread.
+    .where('state', 'in', ['unread', 'taken', 'shown'])
+
+    // What the service tells a thread, such as a late result, is for whoever runs it.
+    .where((eb) => eb.or([eb('type', '=', 'threads.text'), eb('sender', '!=', THREADS_SERVICE)]))
+    .orderBy('seq', direction)
+    .limit(query.limit);
+
+  if (query.isForgotten === true) {
+    select = select.where('is_forgotten', '=', 1);
+  }
+
+  if (query.isFromUser === true) {
+    select = select.where('from_kind', '=', 'user');
+  }
+
+  if (query.messageID !== undefined) {
+    select = select.where('message_id', '=', query.messageID);
+  }
+
+  if (from !== null) {
+    select = select.where('seq', past, from);
+  }
+
+  const rows = await select.execute();
+  const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
+
+  const messages = rows.map((row): RecordedMessage => {
+    const payload = payloads.get(row.event_id);
+
+    return Object.assign(toMessage(row, payload, types), {
+      threadID: row.thread_id,
+      sender: row.sender,
+      state: pickState(payload?.kind),
+    });
+  });
+
+  return isBackward ? messages.toReversed() : messages;
+}
+
+// A page that starts nowhere in the thread would skip some of it without a word.
+async function readPlace(
+  tx: ReadTx<ThreadsScope>,
+  threadID: string,
+  messageID: string,
+): Promise<number> {
+  const row = await tx.db
+    .selectFrom('threads_messages')
+    .select('seq')
+    .where('message_id', '=', messageID)
+    .where('thread_id', '=', threadID)
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    throw new Error(`the thread ${threadID} has no message ${messageID}`);
+  }
+
+  return row.seq;
+}
+
+function pickState(kind: 'present' | 'erased' | 'damaged' | undefined): RecordedMessage['state'] {
+  if (kind === 'present') {
+    return 'present';
+  }
+
+  return kind === 'damaged' ? 'damaged' : 'forgotten';
+}

@@ -221,6 +221,40 @@ test("it finds a subject by the words of its latest event, and never another own
   });
 });
 
+test('it finds only a subject that holds every word of a request that asks for every word', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(null);
+
+  await ctx.write(async (tx) => {
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'beans and peas'));
+    await host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'beans alone'));
+  });
+
+  const found = host.garden.readHits(
+    ctx.buildRequest('peas beans', { kind: 'none', reason: 'no-encoder' }, { isEveryWord: true }),
+  );
+
+  expect(found).toStrictEqual({
+    hits: [{ subject: { type: 'garden.bed', id: 'bed-1' }, score: 2 }],
+    mode: 'keyword',
+  });
+});
+
+test('it finds nothing by words for a request that asks for every word and keeps none', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(null);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'Robin sowed beans')),
+  );
+
+  const found = host.garden.readHits(
+    ctx.buildRequest('Robin', { kind: 'none', reason: 'no-encoder' }, { isEveryWord: true }),
+  );
+
+  expect(found).toStrictEqual({ hits: [], mode: 'keyword' });
+});
+
 test('it never indexes an event whose transaction rolled back', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost(null);
@@ -323,6 +357,46 @@ test('it finds a subject by meaning once its encode work stores it, and says reb
       ],
       mode: 'hybrid',
     },
+  });
+});
+
+test('it says rebuilding only for a subject the request can see that still waits for its vector', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.openHost(ctx.encoder);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-1', 'bed-1', 'a railway sleeper edge')),
+  );
+
+  await host.runWork(1000);
+
+  await waitFor(async () => {
+    const ready = await host.garden.encodeQuery('train');
+
+    expect(ready).toMatchObject({ kind: 'vector' });
+  });
+
+  await host.runWork(3000);
+
+  await ctx.write((tx) =>
+    host.log.append(tx, ctx.buildEvent('garden.planted', 'e-2', 'bed-2', 'a boiler by the shed')),
+  );
+
+  const query = await host.garden.encodeQuery('train');
+
+  const read = (hidden: string) =>
+    host.garden.readHits(
+      ctx.buildRequest('train', query, { isVisible: (subject) => subject.id !== hidden }),
+    );
+
+  expect({ waitingHidden: read('bed-2'), waitingShown: read('bed-1') }).toStrictEqual({
+    waitingHidden: {
+      hits: [
+        { subject: { type: 'garden.bed', id: 'bed-1' }, similarity: expect.toBeWithin(0.98, 1.02) },
+      ],
+      mode: 'hybrid',
+    },
+    waitingShown: { hits: [], mode: 'hybrid', fallback: 'rebuilding' },
   });
 });
 
