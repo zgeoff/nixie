@@ -59,9 +59,6 @@ export interface FilesOptions extends OpenRules {
 
   // What a client may upload; nothing when empty.
   readonly uploads: readonly UploadRule[];
-
-  // The most pixels an uploaded picture keeps on its longer side. 1568 when left out.
-  readonly pictureLongEdge?: number;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
@@ -111,7 +108,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   const uploadLimits = {
     uploads: options.uploads,
     picture: {
-      longEdge: options.pictureLongEdge ?? PICTURE_LONG_EDGE,
+      longEdge: PICTURE_LONG_EDGE,
       maxBytes: STORED_PICTURE_MAX_BYTES,
     },
   };
