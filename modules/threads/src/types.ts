@@ -224,8 +224,7 @@ export interface RunnerOptions<S extends Scope> {
   readonly runStep: (step: Step<S>) => Promise<{ readonly nextAtMs: number } | void>;
 
   // An open thread with no run is about to step, such as for a message that came after its last run
-  // finished. A feature whose work is counted by run begins one here. The step that tidies up after
-  // a stop runs without it.
+  // finished. A feature whose work is counted by run begins one here.
   readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
 }
 

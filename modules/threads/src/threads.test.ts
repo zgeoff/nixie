@@ -1695,25 +1695,19 @@ test('it gives no step after a stop that leaves the thread ended, and the starte
   });
 });
 
-test('it begins no run for the step that tidies up after a stop', async () => {
+test('it tells a thread nothing of a stop that leaves it resting', async () => {
   const ctx = await setupTest();
-
-  const woken: string[] = [];
-
-  ctx.script.onWoken = (_tx, threadID) => {
-    woken.push(threadID);
-
-    return Promise.resolve();
-  };
 
   await ctx.openDesk('task');
   await ctx.beginDesk('task', { runID: 'run-1' });
-  await ctx.stopDesk('task', 'open');
+  await ctx.stopDesk('task', 'resting');
+  await ctx.beginDesk('task', { runID: 'run-2' });
+  await ctx.tell('task', 'go on');
   await ctx.runDesk();
 
   const transcript = await ctx.readTranscript('task');
 
-  expect({ woken, transcript }).toStrictEqual({ woken: [], transcript: ['run stopped', 'ok'] });
+  expect(transcript).toStrictEqual(['heard: go on', 'ok']);
 });
 
 test('it ends a running action and a running step at once when the run stops', async () => {

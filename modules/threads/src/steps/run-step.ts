@@ -284,30 +284,11 @@ async function writeSteppingThread(
     return { kind: 'open', thread };
   }
 
-  const isTidying = await readIsTidying(tx, threadID);
-
-  if (isTidying) {
-    return { kind: 'open', thread };
-  }
-
   await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, threadID));
 
   const woken = await readThreadRow(tx, threadID);
 
   return woken?.state === 'open' ? { kind: 'open', thread: woken } : { kind: 'over', end: 'ended' };
-}
-
-// The step after a stop tidies up the stopped run, so it begins no other.
-async function readIsTidying(tx: WriteTx<ThreadsScope>, threadID: string): Promise<boolean> {
-  const stopped = await tx.db
-    .selectFrom('threads_messages')
-    .select('message_id')
-    .where('thread_id', '=', threadID)
-    .where('type', '=', 'threads.runStopped')
-    .where('state', '=', 'unread')
-    .executeTakeFirst();
-
-  return stopped !== undefined;
 }
 
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.
