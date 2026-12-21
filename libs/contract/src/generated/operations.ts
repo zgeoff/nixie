@@ -404,7 +404,7 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what drew on it, pass it as about. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
+  // Lists the actions taken for {{ owner.name }} and why, and returns a page of records: each with a summary of what it did, who asked, under what cause, every ruling with its reason, what it read and drew on, how it ended and its sends. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. To read one stretch of time, pass fromMs and toMs. To read what was done for one thing, such as a task, or what drew on it, pass it as about. To find an action by the words of what it returned or did, pass them as query, with newestFirst: true to find the latest first. A query reads at most 5,000 actions in one call. When it stops there before it fills the page, isStoppedEarly is true, and an empty page means nothing found yet, not nothing to find: pass back the cursor to read on. Records come in the order their results last changed, and a record shows again when its result changes. By default it lists the oldest first, after afterSeq; to read on, pass back nextAfterSeq. To see the latest first, pass newestFirst: true; to page back, pass back nextBeforeSeq as beforeSeq. Each page holds at most limit records: 50 when you leave limit out, and never more than 200. hasMore says whether more records wait in that order. A record holds no input and no result value, and its summary is null when only whoever asked may read it.
   // effects: kernel.activity
   readonly 'kernel.activity': {
     readonly input: {
@@ -424,6 +424,7 @@ export interface Operations {
         readonly type: string;
         readonly id: string;
       };
+      readonly query?: string;
     };
     readonly output: {
       readonly records: readonly {
@@ -537,6 +538,7 @@ export interface Operations {
       readonly nextAfterSeq: number;
       readonly nextBeforeSeq: number | null;
       readonly hasMore: boolean;
+      readonly isStoppedEarly: boolean;
     };
     readonly refusal: never;
   };

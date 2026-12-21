@@ -259,6 +259,9 @@ export interface ActivityRequest {
 
   // Only the actions done for this subject, as their cause, or that drew on it, as their source.
   readonly about?: SubjectRef;
+
+  // Only the actions whose result or summary holds every word, in any case, a part word included.
+  readonly query?: string;
 }
 
 // nextAfterSeq is the newest seq on the page, to follow new records from; nextBeforeSeq is the
@@ -269,6 +272,10 @@ export interface ActivityPage {
   readonly nextAfterSeq: number;
   readonly nextBeforeSeq: number | null;
   readonly hasMore: boolean;
+
+  // True when a query read its most actions before it filled the page; the cursor then points at
+  // the last action it read.
+  readonly isStoppedEarly: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------

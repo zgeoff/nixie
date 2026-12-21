@@ -16,6 +16,7 @@ import { createInstallation } from '../installation/create-installation.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
+import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type {
   Actor,
   Capability,
@@ -128,6 +129,12 @@ export interface TestHost<Ops extends OperationMap> {
 
   // The payload of each event of one kind, in log order, as the log keeps it.
   readonly readKindPayloads: (kind: string) => Promise<readonly PayloadRead[]>;
+
+  // Runs kernel code in one of the kernel's own read transactions, for a test of a kernel read
+  // that no operation reaches with the arguments the test needs.
+  readonly readKernel: <T>(
+    work: (context: KernelContext, ktx: KernelReadTx) => Promise<T>,
+  ) => Promise<T>;
   readonly read: <S extends Scope, T>(
     feature: Feature<S>,
     work: (tx: ReadTx<S>) => Promise<T>,
@@ -352,6 +359,7 @@ async function startOnStore<
 
         return payloads;
       }),
+    readKernel: (work) => opened.context.read((ktx) => work(opened.context, ktx)),
     runWorker: async (name) => {
       const loop = loops.find((candidate) => candidate.name === name);
 

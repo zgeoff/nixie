@@ -1,5 +1,6 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
-import type { ActionResult, KernelOperations } from '../../types.ts';
+import type { KernelOperations } from '../../types.ts';
+import { isPrivateResult } from '../decisions/is-private-result.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
 
@@ -55,14 +56,4 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
   };
 
   return { operation, outside: null, impact: null, storesResult: false };
-}
-
-// A refusal or a failure carries no private mark of its own, so one from an action whose words are
-// private counts as private too.
-function isPrivateResult(result: ActionResult, isSummaryPrivate: boolean): boolean {
-  if ('isPrivate' in result && result.isPrivate) {
-    return true;
-  }
-
-  return isSummaryPrivate && (result.kind === 'refused' || result.kind === 'failed');
 }

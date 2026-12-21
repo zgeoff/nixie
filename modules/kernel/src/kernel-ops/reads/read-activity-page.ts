@@ -8,17 +8,28 @@ import type { ActionRecordFacts, StoredReason } from '../decisions/build-action-
 import { buildActionRecord } from '../decisions/build-action-record.ts';
 import { buildActivityPage } from '../decisions/build-activity-page.ts';
 import type { PageRequest } from '../decisions/build-activity-page.ts';
+import { collectActionText } from '../decisions/collect-action-text.ts';
+import { hasEveryWord } from '../decisions/has-every-word.ts';
+import { parseQueryWords } from '../decisions/parse-query-words.ts';
 import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
 
-// Records in the order their results last changed, oldest or newest first, routine reads left out. Each record is read
-// from the kernel's tables and the clear fields of its events, and a ruling's reason and the
-// summary from their payloads. A private summary reads only to the actor who asked for the action.
+export interface ActivityRead {
+  readonly request: ActivityRequest;
+  readonly readerID: string;
+
+  // The most actions a query reads in one call.
+  readonly scanMost: number;
+}
+
+// Records in the order their results last changed, routine reads left out. A private summary reads
+// only to the actor who asked. No table holds an action's words, so a query opens each sealed
+// result in turn.
 export async function readActivityPage(
   context: KernelContext,
   ktx: KernelReadTx,
-  request: ActivityRequest,
-  readerID: string,
+  read: ActivityRead,
 ): Promise<ActivityPage> {
+  const request = read.request;
   const limit = request.limit ?? ACTIVITY_LIMIT.default;
 
   const page: PageRequest =
@@ -26,30 +37,45 @@ export async function readActivityPage(
       ? { order: 'newest-first', beforeSeq: request.beforeSeq ?? null, limit }
       : { order: 'oldest-first', afterSeq: request.afterSeq ?? 0, limit };
 
-  const rows = await readActionRows(ktx, page, request);
+  // One row more than the limit, so the page knows whether another follows.
+  const found =
+    request.query === undefined
+      ? { rows: await readActionRows(ktx, page, request, limit + 1), stoppedAtSeq: null }
+      : await readMatchingRows(context, ktx, {
+          page,
+          filter: request,
+          words: parseQueryWords(request.query),
+          readerID: read.readerID,
+          scanMost: read.scanMost,
+        });
 
-  if (rows.length === 0) {
-    return buildActivityPage([], page);
+  if (found.rows.length === 0) {
+    return buildActivityPage([], page, found.stoppedAtSeq);
   }
 
-  const parts = await readPageParts(context, ktx, rows, readerID);
+  const parts = await readPageParts(context, ktx, found.rows, read.readerID);
 
-  const listed = rows.map((row) => ({
+  const listed = found.rows.map((row) => ({
     settledSeq: row.settled_seq ?? 0,
     record: buildActionRecord(toRecordFacts(row, parts)),
   }));
 
-  return buildActivityPage(listed, page);
+  return buildActivityPage(listed, page, found.stoppedAtSeq);
 }
 
-// One row more than the limit, in the page's order, so the page knows whether another follows.
-function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: ActivityRequest) {
+// Rows from the page's cursor, in the page's order.
+function readActionRows(
+  ktx: KernelReadTx,
+  page: PageRequest,
+  filter: ActivityRequest,
+  most: number,
+) {
   let listed = ktx.db
     .selectFrom('kernel_actions')
     .selectAll()
     .where('settled_seq', 'is not', null)
     .where('routine', '=', 0)
-    .limit(page.limit + 1);
+    .limit(most);
 
   if (filter.fromMs !== undefined) {
     listed = listed.where('asked_at_ms', '>=', filter.fromMs);
@@ -91,6 +117,111 @@ function readActionRows(ktx: KernelReadTx, page: PageRequest, filter: ActivityRe
 }
 
 type ActionRow = Awaited<ReturnType<typeof readActionRows>>[number];
+
+interface MatchScan {
+  readonly page: PageRequest;
+  readonly filter: ActivityRequest;
+  readonly words: readonly string[];
+  readonly readerID: string;
+  readonly scanMost: number;
+}
+
+interface MatchedRows {
+  readonly rows: readonly ActionRow[];
+
+  // The seq of the last action read when the scan stopped at its most, or null when it reached the
+  // end or found one more match than the page holds.
+  readonly stoppedAtSeq: number | null;
+}
+
+// Each batch opens its payloads in a few statements, and stays small enough to list its IDs in one.
+const SCAN_BATCH = 500;
+
+// Reads batches in the page's order and keeps the rows whose words match, until it has one more
+// match than the page holds, reaches the end, or has read scanMost actions.
+async function readMatchingRows(
+  context: KernelContext,
+  ktx: KernelReadTx,
+  scan: MatchScan,
+): Promise<MatchedRows> {
+  const matched: ActionRow[] = [];
+  let page = scan.page;
+  let scanned = 0;
+
+  for (;;) {
+    const most = Math.min(SCAN_BATCH, scan.scanMost - scanned);
+
+    const batch = await readActionRows(ktx, page, scan.filter, most);
+    const texts = await readActionTexts(context, ktx, batch, scan.readerID);
+
+    for (const row of batch) {
+      scanned += 1;
+
+      if (hasEveryWord(texts.get(row.action_id) ?? [], scan.words)) {
+        matched.push(row);
+      }
+
+      if (matched.length > scan.page.limit) {
+        return { rows: matched, stoppedAtSeq: null };
+      }
+    }
+
+    const last = batch.at(-1);
+
+    if (batch.length < most || last === undefined) {
+      return { rows: matched, stoppedAtSeq: null };
+    }
+
+    const lastSeq = last.settled_seq ?? 0;
+
+    if (scanned >= scan.scanMost) {
+      return { rows: matched, stoppedAtSeq: lastSeq };
+    }
+
+    page =
+      page.order === 'oldest-first'
+        ? { ...page, afterSeq: lastSeq }
+        : { ...page, beforeSeq: lastSeq };
+  }
+}
+
+// The words of each action in the batch, under its action ID. A result the log no longer holds,
+// and a summary this reader may not see, stay unopened.
+async function readActionTexts(
+  context: KernelContext,
+  ktx: KernelReadTx,
+  rows: readonly ActionRow[],
+  readerID: string,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const settledIDs = rows
+    .filter((row) => row.holds_result === 1)
+    .map((row) => row.settled_event_id)
+    .filter((id) => id !== null);
+
+  const describedIDs = rows
+    .filter((row) => row.is_summary_private === 0 || row.actor_id === readerID)
+    .map((row) => row.described_event_id)
+    .filter((id) => id !== null);
+
+  const settled = await context.log.readPayloads(ktx.tx, settledIDs);
+  const described = await context.log.readPayloads(ktx.tx, describedIDs);
+
+  return new Map(
+    rows.map((row) => [
+      row.action_id,
+      collectActionText({
+        settled:
+          row.holds_result === 1 && row.settled_event_id !== null
+            ? (settled.get(row.settled_event_id) ?? null)
+            : null,
+        described:
+          row.described_event_id === null ? null : (described.get(row.described_event_id) ?? null),
+        isSummaryPrivate: row.is_summary_private === 1,
+        isAsker: row.actor_id === readerID,
+      }),
+    ]),
+  );
+}
 
 type RulingRow = Awaited<ReturnType<typeof readRulingRows>>[number];
 

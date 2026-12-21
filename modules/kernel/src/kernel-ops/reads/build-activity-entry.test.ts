@@ -345,6 +345,7 @@ test('it keeps the cursor when nothing new has settled since', async () => {
     nextAfterSeq: 1_000_000,
     nextBeforeSeq: null,
     hasMore: false,
+    isStoppedEarly: false,
   });
 });
 
