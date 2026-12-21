@@ -49,10 +49,11 @@ a lib.
 
 ## What a test guards
 
-- When you port or write a nixie test, name the failure it protects against, check that the failure
-  can still happen, and put the test at the layer that owns the guarantee.
+- When you port or write a nixie test, name the failure it protects against, and check that the
+  failure can still happen. Write no test for a failure that can't. Put the test at the layer that
+  owns the guarantee.
 - When many feature tests check the same shared guarantee, keep one test at the shared layer in
-  their place.
+  place of their checks. One test there covers what the feature tests repeat.
 
 ## The MSW server
 
