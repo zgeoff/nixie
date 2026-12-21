@@ -22,7 +22,13 @@ export async function readPast(
           .selectFrom('threads_messages')
           .select('seq')
           .where('message_id', '=', query.afterMessageID)
+          .where('thread_id', '=', query.threadID)
           .executeTakeFirst();
+
+  // A page that starts nowhere in the thread would skip some of its past without a word.
+  if (query.afterMessageID !== null && after === undefined) {
+    throw new Error(`the thread ${query.threadID} has no message ${query.afterMessageID}`);
+  }
 
   const rows = await tx.db
     .selectFrom('threads_messages')

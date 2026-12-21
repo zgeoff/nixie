@@ -13,9 +13,11 @@ export interface YardOutside {
 const BED = z.object({ bed: z.string() });
 const PAGE = z.object({ page: z.string() });
 const SEED = z.object({ seed: z.string() });
+const CODE = z.object({ code: z.string() });
 
 // Work for threads to ask for: dig reaches outside in its prepare, fetch through a send, plant stays
-// inside and keeps one event each time it runs, and forget erases a fetched page.
+// inside and keeps one event each time it runs, unlock returns a secret that nixie keeps no copy of,
+// and forget erases a fetched page.
 export function buildYard(outside: YardOutside) {
   const kit = defineFeature<object>()({
     name: 'yard',
@@ -76,6 +78,15 @@ export function buildYard(outside: YardOutside) {
 
           return done(`planted ${input.seed}`);
         },
+      }),
+      'yard.unlock': kit.operation({
+        description: 'Opens the shed, and returns its new code.',
+        input: BED,
+        output: CODE,
+        secret: { output: ['code'] },
+        impact: () => impact,
+        describe: (input) => ({ sentence: `Open the shed by ${input.bed}`, fields: [] }),
+        apply: () => Promise.resolve(done({ code: 'oak-elm' })),
       }),
       'yard.forget': kit.operation({
         description: 'Forgets a page.',

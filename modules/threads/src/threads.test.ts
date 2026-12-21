@@ -1,17 +1,25 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
 import type { Actor, Ruling, WriteTx } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
+import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
 import { buildScript } from './test-utils/build-script.ts';
-import { buildCrew, buildDesk, buildYard } from './test-utils/index.ts';
-import type { DeskModel, DeskOptions, DeskScope, YardOutside } from './test-utils/index.ts';
+import { buildBench, buildCrew, buildDesk, buildYard } from './test-utils/index.ts';
+import type {
+  BenchOptions,
+  BenchScope,
+  DeskModel,
+  DeskOptions,
+  DeskScope,
+  YardOutside,
+} from './test-utils/index.ts';
 import { threads } from './threads.ts';
-import type { Message, MessageTypes, Shown, ThreadsTables } from './types.ts';
+import type { Message, MessageTypes, Shown, StepTx, ThreadsTables } from './types.ts';
 
-async function setupTest() {
+async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const screen: Actor = { id: 'screen', label: 'Wall screen' };
@@ -34,7 +42,8 @@ async function setupTest() {
     taken: Message[];
     turnEnded?: DeskOptions['turnEnded'];
     at?: DeskOptions['at'];
-  } = { model: buildScript({}), heard: [], taken: [] };
+    bench: NonNullable<BenchOptions['runStep']>;
+  } = { model: buildScript({}), heard: [], taken: [], bench: () => Promise.resolve() };
 
   const allow: Ruling = { kind: 'allow', reason: { text: 'fine', credits: [] } };
 
@@ -87,22 +96,34 @@ async function setupTest() {
       plant: () => {},
     });
 
+    const bench = buildBench({ runStep: (step) => script.bench(step) });
+
     const service = threads.create({
       actorID: assistant.id,
       userID: user.id,
       operationsFor: (kind) =>
-        kind === 'desk' ? ['yard.dig', 'yard.fetch', 'yard.plant'] : ['crew.spawn', 'crew.note'],
+        kind === 'crew'
+          ? ['crew.spawn', 'crew.note']
+          : ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock'],
     });
 
-    return { desk, crew, yard, service };
+    return { desk, crew, yard, bench, service };
   };
 
   const current = { parts: buildAll() };
 
+  const listFeatures = () => [
+    current.parts.desk.feature,
+    current.parts.crew.feature,
+    current.parts.bench.feature,
+    current.parts.yard,
+  ];
+
   const first = await startTestHost({
-    features: [current.parts.desk.feature, current.parts.crew.feature, current.parts.yard],
+    features: listFeatures(),
     services: [current.parts.service],
     actors: [user, assistant, screen],
+    workers,
     policy: (_wired, input) => {
       const ruling = input.check.kind === 'new' ? rulings.get(input.operation) : undefined;
 
@@ -216,6 +237,31 @@ async function setupTest() {
       running.host.read(current.parts.desk.feature, (tx) =>
         current.parts.desk.work.readWaiting(tx.wired, threadID),
       ),
+    openBench: (id: string) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        current.parts.bench.work.open(tx.wired, {
+          id,
+          name: id,
+          cause: [{ type: 'bench.job', id }],
+        }),
+      ),
+    finishBench: (tx: StepTx<BenchScope>, id: string) =>
+      current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
+    readMessageRows: (threadID: string) =>
+      running.host.read(current.parts.service.owner, (tx) =>
+        tx.db
+          .selectFrom('threads_messages')
+          .select(['type', 'state', 'sender_key', 'is_forgotten', 'is_answered'])
+          .where('thread_id', '=', threadID)
+          .orderBy('seq')
+          .execute(),
+      ),
+    releaseThread: (threadID: string) =>
+      running.host.write(current.parts.service.owner, (tx) =>
+        tx.release({ type: 'threads.thread', id: threadID }, 'the user is reading it'),
+      ),
+    waitForQuiet,
+    runBench: () => running.host.runWorker('threads.bench-1'),
     runDesk: () => running.host.runWorker('threads.desk-1'),
     runCrew: () => running.host.runWorker('threads.crew-1'),
     runDue: () => running.host.runWorker('kernel.due'),
@@ -254,10 +300,7 @@ async function setupTest() {
     restart: async () => {
       current.parts = buildAll();
 
-      running.host = await running.host.restart(
-        [current.parts.desk.feature, current.parts.crew.feature, current.parts.yard],
-        [current.parts.service],
-      );
+      running.host = await running.host.restart(listFeatures(), [current.parts.service]);
     },
   };
 }
@@ -466,8 +509,10 @@ test('it starts no step for a message only the user sees, and counts it as nothi
   await ctx.runDesk();
 
   const waiting = await ctx.readWaiting('home');
+  const rows = await ctx.readMessageRows('home');
 
   expect({ heard: ctx.script.heard, waiting }).toStrictEqual({ heard: [], waiting: 0 });
+  expect(rows).toMatchObject([{ type: 'desk.shown', state: 'shown', is_forgotten: 0 }]);
 });
 
 test('it gives a step the type that declared a message', async () => {
@@ -499,6 +544,17 @@ test('it shows a message as a message when its type names no element', () => {
   const plain = threads.messages.type({ value: z.object({ words: z.string() }) });
 
   expect(plain.pickShownAs({ words: 'hello' })).toBe('message');
+});
+
+test('it words a message with the formatWords of its type, from the value as a model reads it', () => {
+  const due = threads.messages.type({
+    value: z.object({ words: z.string(), dueAtMs: z.int() }),
+    formatWords: (shown) => `${shown.words}, due ${String(shown.dueAtMs)}`,
+  });
+
+  const words = due.formatWords?.({ words: 'water the peas', dueAtMs: 'Tuesday at 9:00' });
+
+  expect(words).toBe('water the peas, due Tuesday at 9:00');
 });
 
 test('it hands formatWords the value as a model reads it, with a number as text too', () => {
@@ -933,4 +989,246 @@ test('it throws when a feature delivers a type it never declared', async () => {
   );
 
   await expect(delivering).rejects.toThrow('mail declares no message type letter');
+});
+
+test('it never acts for a step whose thread finished under it', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    await step.commit((tx) => ctx.finishBench(tx, step.thread.id));
+    await step.act('call-1', 'yard.dig', { bed: 'north' });
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'dig');
+  await ctx.runBench();
+
+  expect(ctx.outside.digs).toStrictEqual([]);
+});
+
+test('it keeps nothing a step commits once the cause of its thread was stopped, and waits for the next wake', async () => {
+  const ctx = await setupTest();
+
+  const outcomes: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    await step.commit((tx) => tx.stopCause({ type: 'bench.job', id: step.thread.id }));
+
+    const outcome = await step
+      .commit((tx) => tx.say({ text: 'still here' }))
+      .then(() => 'kept')
+      .catch((error: unknown) => (error instanceof StepOverError ? 'over' : 'failed'));
+
+    outcomes.push(outcome);
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(outcomes).toStrictEqual(['over']);
+});
+
+test('it fails a step that leaves a waking message unread, even when it asks to look again later', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = () => Promise.resolve({ nextAtMs: 60_000 });
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
+});
+
+test('it steps a thread once its hold is released', async () => {
+  const ctx = await setupTest('running');
+
+  await ctx.openDesk('home');
+  await ctx.holdThread('home');
+  await ctx.tell('home', 'hello');
+  await ctx.waitForQuiet();
+  await ctx.releaseThread('home');
+  await ctx.waitForQuiet();
+
+  expect(ctx.script.heard).toStrictEqual([['heard: hello']]);
+});
+
+test('it lists no operation whose result nixie keeps no copy of to a step', async () => {
+  const ctx = await setupTest();
+
+  const listed: string[][] = [];
+
+  ctx.script.bench = async (step) => {
+    listed.push(step.capability.list().map((listing) => listing.operation));
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(listed).toStrictEqual([['yard.dig', 'yard.fetch', 'yard.plant']]);
+});
+
+test('it answers a call whose result nixie keeps no copy of as unreachable, before it acts', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.model = buildScript({
+    'heard: open the shed': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.unlock', input: { bed: 'north' } }],
+    },
+  });
+
+  await ctx.openDesk('home');
+  await ctx.tell('home', 'open the shed');
+  await ctx.runDesk();
+
+  const transcript = await ctx.readTranscript('home');
+
+  expect(transcript).toStrictEqual([
+    'heard: open the shed',
+    '',
+    'yard.unlock: {"kind":"unreachable"}',
+    'ok',
+  ]);
+});
+
+test('it keeps no words of a delivery key in the clear once the message is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.act('yard.fetch', { page: 'peas' });
+
+  await ctx.tell('home', 'about peas', {
+    key: 'draft words',
+    copies: [{ type: 'yard.page', id: 'peas' }],
+  });
+
+  await ctx.act('yard.forget', { page: 'peas' });
+
+  const rows = await ctx.readMessageRows('home');
+
+  expect(
+    rows.map((row) => ({
+      hasWords: row.sender_key.includes('draft words'),
+      is_forgotten: row.is_forgotten,
+    })),
+  ).toStrictEqual([{ hasWords: false, is_forgotten: 1 }]);
+});
+
+test('it refuses an answer to a question that the receiving thread never asked', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('task');
+  await ctx.openDesk('other');
+
+  const asked = await ctx.tell('home', 'which bed?', { asks: true, from: { thread: 'task' } });
+
+  const answering = ctx.tell('other', 'the north one', {
+    from: { thread: 'home' },
+    answers: asked.kind === 'accepted' ? asked.messageID : '',
+  });
+
+  await expect(answering).rejects.toThrow('which other never asked');
+});
+
+test('it refuses a step a page of its past that starts at another thread', async () => {
+  const ctx = await setupTest();
+
+  const pages: string[] = [];
+
+  await ctx.openDesk('home');
+  await ctx.openBench('job');
+
+  const foreign = await ctx.tell('home', 'hello');
+
+  const foreignID = foreign.kind === 'accepted' ? foreign.messageID : '';
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    const page = await step
+      .readPast(foreignID, 10)
+      .then(() => 'read')
+      .catch((error: unknown) => (error instanceof Error ? error.message : 'failed'));
+
+    pages.push(page);
+  };
+
+  await ctx.tell('job', 'dig');
+  await ctx.runBench();
+
+  expect(pages).toStrictEqual([`the thread job has no message ${foreignID}`]);
+});
+
+test('it refuses to start when only what features bring reaches a kind of thread', async () => {
+  const desk = buildDesk({ model: buildScript({}) });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => ['what yard brings'],
+  });
+
+  const starting = startTestHost({ features: [desk.feature], services: [service] });
+
+  await expect(starting).rejects.toThrow(
+    'desk runs threads of the kind desk, which no row of the capabilities table names',
+  );
+});
+
+test.each(['task', 'nowhere'])(
+  'it refuses to open a thread that names %s as the thread that started it',
+  async (starter) => {
+    const ctx = await setupTest();
+
+    await ctx.openDesk('home');
+
+    const opening = ctx.openDesk('task', starter);
+
+    await expect(opening).rejects.toThrow(
+      `the thread task names ${starter} as its starter, which is no thread opened before it`,
+    );
+  },
+);
+
+test('it refuses to finish a thread that has ended as anything but ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('task');
+  await ctx.finishDesk('task', 'ended');
+
+  const finishing = ctx.finishDesk('task', 'open');
+
+  await expect(finishing).rejects.toThrow('the thread task has ended, and stays ended');
+});
+
+test('it refuses to start when a feature declares one message type twice', async () => {
+  const words = z.object({ words: z.string() });
+  const weight = z.object({ weightGrams: z.int() });
+
+  const kit = defineFeature<object>()({
+    name: 'mail',
+    subjects: {},
+    migrations: [],
+    uses: {
+      letters: threads.messages.use({ letter: threads.messages.type({ value: words }) }),
+      parcels: threads.messages.use({ letter: threads.messages.type({ value: weight }) }),
+    },
+  });
+
+  const mail = kit.feature({ operations: {} });
+  const service = threads.create({ actorID: 'assistant', userID: 'user', operationsFor: () => [] });
+  const starting = startTestHost({ features: [mail], services: [service] });
+
+  await expect(starting).rejects.toThrow('mail declares the message type letter twice');
 });

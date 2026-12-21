@@ -1,3 +1,4 @@
+export { buildBench, type Bench, type BenchOptions, type BenchScope } from './build-bench.ts';
 export { buildCrew, type Crew, type CrewSession } from './build-crew.ts';
 
 export {

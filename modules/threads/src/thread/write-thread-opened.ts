@@ -15,6 +15,15 @@ export async function writeThreadOpened(
     throw new Error(`the thread ${thread.id} is already open`);
   }
 
+  // A late result climbs the starters of ended threads, so each must lead back to an older thread.
+  const starter = thread.startedBy === undefined ? null : await readThreadRow(tx, thread.startedBy);
+
+  if (thread.startedBy !== undefined && starter === null) {
+    throw new Error(
+      `the thread ${thread.id} names ${thread.startedBy} as its starter, which is no thread opened before it`,
+    );
+  }
+
   await tx.append({
     kind: THREAD_KINDS.opened,
     subject: { type: THREAD_SUBJECT_TYPE, id: thread.id },

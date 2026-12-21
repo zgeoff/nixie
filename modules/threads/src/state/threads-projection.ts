@@ -19,10 +19,19 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   },
   apply: (db, event) => writeThreadEvent(db, event),
 
-  // A rebuild feeds an erased event here alone, so this writes the row that apply would have.
+  // A rebuild feeds an erased event here alone, so this writes what apply would have. A live forget
+  // finds apply's work done, and the thread may have moved on since, so it changes no thread.
   forget: async (db, event) => {
+    const message = await db
+      .selectFrom('threads_messages')
+      .select('state')
+      .where('message_id', '=', event.subject.id)
+      .executeTakeFirst();
+
     if (event.kind === THREAD_KINDS.delivered || event.kind === THREAD_KINDS.said) {
-      await writeThreadEvent(db, event);
+      if (message === undefined) {
+        await writeThreadEvent(db, event);
+      }
 
       await db
         .updateTable('threads_messages')
@@ -31,7 +40,7 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
         .execute();
     }
 
-    if (event.kind === THREAD_KINDS.dropped) {
+    if (event.kind === THREAD_KINDS.dropped && message?.state !== 'dropped') {
       await writeThreadEvent(db, event);
     }
   },
@@ -101,7 +110,7 @@ async function writeThreadEvent(
       await writeMessageRow(db, event, {
         ...clear,
         type: 'threads.text',
-        key: id,
+        keyDigest: id,
         from: { kind: 'self', id: clear.threadID, actionID: null },
         wakes: false,
         wakesAtMs: 0,
@@ -217,7 +226,7 @@ async function writeMessageRow(
       thread_id: facts.threadID,
       type: facts.type,
       sender: facts.sender,
-      sender_key: facts.key,
+      sender_key: facts.keyDigest,
       from_kind: facts.from.kind,
       from_id: facts.from.id,
       from_action_id: facts.from.actionID,

@@ -42,6 +42,8 @@ export interface ThreadsService extends Service<typeof THREADS_SERVICE, ThreadsO
   readonly outbox: Outbox;
 }
 
+// A hold or its release is an event on this subject, so a thread a release frees steps at once.
+const HOLD_SUBJECT_TYPE = 'kernel.hold';
 const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 
@@ -137,11 +139,17 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
             name: `${installed.feature}-${String(slot + 1)}`,
             everyMs: STEP_EVERY_MS,
             backOffMs: STEP_BACK_OFF_MS,
-            wakesOn: { kinds: Object.values(THREAD_KINDS), subjectTypes: [THREAD_SUBJECT_TYPE] },
+            wakesOn: {
+              kinds: Object.values(THREAD_KINDS),
+              subjectTypes: [THREAD_SUBJECT_TYPE, HOLD_SUBJECT_TYPE],
+            },
             work: async (ctx) => {
+              // Threads whose step was over this round, which wait for the next wake.
+              const over = new Set<string>();
+
               while (!ctx.signal.aborted) {
                 const next = await ctx.read((tx) =>
-                  readNextThread(tx, installed.feature, new Set(steps.keys())),
+                  readNextThread(tx, installed.feature, new Set([...steps.keys(), ...over])),
                 );
 
                 const threadID = next.thread?.thread_id;
@@ -156,7 +164,11 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
                 steps.set(threadID, running);
 
                 try {
-                  await runStep(deps, ctx, threadID, running);
+                  const end = await runStep(deps, ctx, threadID, running);
+
+                  if (end === 'over') {
+                    over.add(threadID);
+                  }
                 } finally {
                   steps.delete(threadID);
                 }

@@ -47,20 +47,24 @@ export interface StepDeps {
   readonly say: WiredPort<[saying: Saying], string>;
 }
 
+// over: the step kept nothing to its end, as when its thread finished or its cause was stopped, so
+// stepping the thread again at once would end the same way.
+export type StepEnd = 'ran' | 'over';
+
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the thread
-// has not finished since the step began, so a step that is over keeps nothing, whatever it goes on to
-// do.
+// has not finished and its cause was not stopped since the step began, so a step that is over keeps
+// nothing, whatever it goes on to do.
 export async function runStep(
   deps: StepDeps,
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
   running: RunningStep,
-): Promise<void> {
+): Promise<StepEnd> {
   const thread = await ctx.read((tx) => readSteppingThread(tx, threadID));
 
   // The thread finished, or a hold came, since it was listed.
   if (thread === null) {
-    return;
+    return 'over';
   }
 
   const capability = deps.makeCapability(
@@ -75,7 +79,7 @@ export async function runStep(
     ctx.write(async (tx) => {
       const now = await readThreadRow(tx, threadID);
 
-      if (now?.epoch !== thread.epoch) {
+      if (stopped.aborted || now?.epoch !== thread.epoch) {
         throw new StepOverError(threadID);
       }
 
@@ -97,11 +101,26 @@ export async function runStep(
   const step: Step = {
     within: enterStep,
     thread: { id: threadID },
-    capability,
+    capability: {
+      actor: capability.actor,
+      cause: capability.cause,
+      onlyUses: capability.onlyUses,
+      list: () => capability.list().filter((listing) => listing.keepsResult),
+    },
     unread: () => ctx.read((tx) => readUnread(tx, threadID, deps.types)),
     readPast: (afterMessageID, limit) =>
       ctx.read((tx) => readPast(tx, { threadID, afterMessageID, limit }, deps.types)),
     act: async (key, operation, input) => {
+      if (stopped.aborted) {
+        throw new StepOverError(threadID);
+      }
+
+      // A step may run again, and a repeat could only say that the result is gone, so a thread
+      // reaches no such operation, and its list leaves them out.
+      if (!isResultKept(capability, operation)) {
+        return { kind: 'unreachable', operation };
+      }
+
       const result = await capability.actUnchecked(operation, input, {
         once: `${threadID}/${key}`,
       });
@@ -111,7 +130,7 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      await writeHeard(ctx, threadID, result);
+      await commit((tx) => writeHeard(tx, threadID, result));
 
       if (result.kind === 'asked' || result.kind === 'sending') {
         waiting.add(result.actionID);
@@ -153,9 +172,10 @@ export async function runStep(
 
     await commit((tx) => writeStepEnded(tx, threadID, next?.nextAtMs ?? null));
   } catch (error) {
-    // The thread finished under the step, and whoever finished it decided what comes next.
+    // The thread finished or its cause was stopped under the step, and whoever did it decided what
+    // comes next.
     if (error instanceof StepOverError || stopped.aborted) {
-      return;
+      return 'over';
     }
 
     throw error;
@@ -165,12 +185,14 @@ export async function runStep(
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
-  // It would step again at once, for good.
-  if (left.length > 0 && next === undefined) {
+  // It would step again at once, for good, whatever time it asked to look again.
+  if (left.length > 0) {
     throw new Error(
       `the step of ${threadID} left ${String(left.length)} waking messages unread; take them`,
     );
   }
+
+  return 'ran';
 }
 
 // The thread as the step begins, or null when it is no longer open or a hold came since it was
@@ -190,9 +212,17 @@ async function readSteppingThread(
   return isThreadHeld(holds, threadID) ? null : thread;
 }
 
+// Whether a repeat of the operation under the same key gives its result again. Unknown to the
+// capability, it is no result at all, and the kernel answers so.
+function isResultKept(capability: UntypedCapability, operation: string): boolean {
+  return (
+    capability.list().find((listing) => listing.operation === operation)?.keepsResult !== false
+  );
+}
+
 // A repeat after a crash can return a result that a late message also tells of. The step has it now.
 async function writeHeard(
-  ctx: WorkerContext<ThreadsScope>,
+  tx: WriteTx<ThreadsScope>,
   threadID: string,
   result: ActionResult,
 ): Promise<void> {
@@ -200,32 +230,23 @@ async function writeHeard(
     return;
   }
 
-  const actionID = result.actionID;
+  const late = await tx.db
+    .selectFrom('threads_messages')
+    .select('message_id')
+    .where('thread_id', '=', threadID)
+    .where('action_id', '=', result.actionID)
+    .where('state', 'in', ['held', 'unread'])
+    .execute();
 
-  const late = await ctx.read((tx) =>
-    tx.db
-      .selectFrom('threads_messages')
-      .select('message_id')
-      .where('thread_id', '=', threadID)
-      .where('action_id', '=', actionID)
-      .where('state', 'in', ['held', 'unread'])
-      .execute(),
-  );
-
-  if (late.length === 0) {
-    return;
+  for (const message of late) {
+    await tx.append({
+      kind: THREAD_KINDS.dropped,
+      subject: { type: MESSAGE_SUBJECT_TYPE, id: message.message_id },
+    });
   }
-
-  await ctx.write(async (tx) => {
-    for (const message of late) {
-      await tx.append({
-        kind: THREAD_KINDS.dropped,
-        subject: { type: MESSAGE_SUBJECT_TYPE, id: message.message_id },
-      });
-    }
-  });
 }
 
+// The waking messages due now. One that wakes later starts no step before its time.
 async function readWakingIDs(
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
@@ -237,6 +258,7 @@ async function readWakingIDs(
       .where('thread_id', '=', threadID)
       .where('state', '=', 'unread')
       .where('wakes', '=', 1)
+      .where('wakes_at_ms', '<=', tx.nowMs)
       .execute(),
   );
 

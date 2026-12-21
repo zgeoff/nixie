@@ -27,6 +27,15 @@ export async function writeThreadFinished(
     throw new Error(`${finishing.feature} has no thread ${threadID}`);
   }
 
+  // Its late results and its questions have already gone to other threads.
+  if (thread.state === 'ended') {
+    if (finishing.leave === 'ended') {
+      return;
+    }
+
+    throw new Error(`the thread ${threadID} has ended, and stays ended`);
+  }
+
   await tx.append({
     kind: THREAD_KINDS.finished,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },

@@ -134,6 +134,27 @@ test.each(['in-attempt', 'after-act', 'after-commit'])(
   },
 );
 
+test('it runs a step again that was killed after it heard a late result, before its first commit', async () => {
+  const ctx = setupTest();
+
+  await ctx.killAt('bench', 'asked');
+  await ctx.killAt('bench', 'after-act');
+
+  const kept = await ctx.runToEnd('bench');
+
+  expect({ kept, effects: ctx.readEffects() }).toStrictEqual({
+    kept: {
+      transcript: [
+        'yard.plant: {"kind":"asked"}',
+        'yard.plant: {"kind":"done","value":"planted peas"}',
+      ],
+      sessions: [],
+      held: 0,
+    },
+    effects: ['plant'],
+  });
+});
+
 test('it runs a step again that was killed after it heard a late result, before it kept the result', async () => {
   const ctx = setupTest();
 

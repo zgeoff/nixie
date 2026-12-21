@@ -17,7 +17,7 @@ export const THREAD_SCHEMAS = {
     threadID: z.string(),
     type: z.string(),
     sender: z.string(),
-    key: z.string(),
+    keyDigest: z.string(),
     from: z.object({
       kind: z.enum(['user', 'actor', 'thread', 'feature']),
       id: z.string(),

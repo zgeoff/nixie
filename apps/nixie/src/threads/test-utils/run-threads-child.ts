@@ -1,6 +1,6 @@
-// The heavy test runs this as nixie's process: two runners on one store, the assistant's kind and the
-// coding agent's. It tells one thread what to do, says where it stops for a kill, and prints what was
-// kept once nothing is left to do.
+// The heavy test runs this as nixie's process: three runners on one store, the assistant's kind, the
+// coding agent's, and one that acts before it keeps anything. It tells one thread what to do, says
+// where it stops for a kill, and prints what was kept once nothing is left to do.
 import { appendFileSync, existsSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createInstallation } from '@heynixie/kernel';
@@ -9,12 +9,13 @@ import { buildTestPlan, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
-import { buildCrew, buildDesk, buildYard } from '@heynixie/threads/test-utils';
+import { buildBench, buildCrew, buildDesk, buildYard } from '@heynixie/threads/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 
 const [dataPath = '', effectsPath = '', operation = '', holdAt = ''] = process.argv.slice(2);
 const isCrew = operation.startsWith('crew.');
+const isBench = operation === 'bench';
 const checkMs = 20;
 
 // Prints the moment and waits there for the kill. after-heard waits first for a late result that
@@ -70,6 +71,8 @@ const crew = buildCrew(
   at,
 );
 
+const bench = buildBench({ at });
+
 const yard = buildYard({
   dig: () => reach('dig', 'dug', 'in-prepare'),
   fetch: () => reach('fetch', 'a page', 'in-attempt'),
@@ -85,6 +88,7 @@ interface SettledTables {
   readonly threads_threads: { readonly is_stepping: number };
   readonly threads_messages: { readonly state: string };
   readonly desk_records: { readonly seq: number; readonly body: string };
+  readonly bench_results: { readonly seq: number; readonly body: string };
   readonly crew_sessions: { readonly session: string };
 }
 
@@ -135,7 +139,7 @@ const plan = {
     bytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
   },
   roles: { assistant: 'Assistant', user: 'User' },
-  features: [desk.feature, crew.feature, yard],
+  features: [desk.feature, crew.feature, bench.feature, yard],
   services: [service],
   policy,
   outbox: { get: () => service.outbox },
@@ -164,7 +168,7 @@ const started = await startInstalledHost(store, plan);
 invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
 const host = started.host;
-const threadID = isCrew ? 'job' : 'home';
+const threadID = pickThreadID();
 const user = host.actors.get('user');
 
 invariant(user !== undefined, 'nixie has no user');
@@ -175,6 +179,7 @@ if (isNew) {
   await host.writePorts(async (wired) => {
     await desk.work.open(wired, { id: 'home', name: 'Home', cause: [] });
     await crew.work.open(wired, { id: 'job', name: 'Job', cause: [], startedBy: 'home' });
+    await bench.work.open(wired, { id: 'bench', name: 'Bench', cause: [] });
 
     await desk.messages.deliver(wired, threadID, 'text', {
       key: 'go',
@@ -198,6 +203,15 @@ for (const question of listed.value) {
     choice: 'approve',
     seenDescriptionVersion: question.description.version,
   });
+}
+
+// asked: the step has ended, and its question waits for the user.
+if (holdAt === 'asked') {
+  await waitForAsked();
+
+  console.log(`at ${holdAt}`);
+
+  await new Promise(() => {});
 }
 
 let state = await readState();
@@ -241,13 +255,17 @@ function readState() {
       .execute();
 
     const messages = await db.selectFrom('threads_messages').select('state').execute();
-    const records = await db.selectFrom('desk_records').selectAll().orderBy('seq').execute();
+
+    const kept = isBench ? 'bench_results' : 'desk_records';
+
+    const records = await db.selectFrom(kept).selectAll().orderBy('seq').execute();
     const sessions = await db.selectFrom('crew_sessions').select('session').execute();
 
     const busy = notices.length + questions.length + sends.length + steps.length;
 
     return {
       isBusy: busy > 0 || messages.some((message) => message.state === 'unread'),
+      isAsked: questions.length > 0 && steps.length === 0,
       held: messages.filter((message) => message.state === 'held').length,
       kept: {
         transcript: records.map((record) => record.body),
@@ -256,6 +274,24 @@ function readState() {
       },
     };
   });
+}
+
+function pickThreadID(): string {
+  if (isCrew) {
+    return 'job';
+  }
+
+  return isBench ? 'bench' : 'home';
+}
+
+async function waitForAsked(): Promise<void> {
+  let read = await readState();
+
+  while (!read.isAsked) {
+    await systemClock.sleep(checkMs, new AbortController().signal);
+
+    read = await readState();
+  }
 }
 
 async function waitForHeld(): Promise<void> {

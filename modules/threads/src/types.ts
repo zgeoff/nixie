@@ -169,7 +169,8 @@ export interface Step<S extends Scope = AnyScope> {
   readonly thread: { readonly id: string };
 
   // What the thread may do, for a runner that offers it to a model. Act through act, below, so a
-  // crash repeats nothing.
+  // crash repeats nothing. It leaves out each operation whose result nixie keeps no copy of, since a
+  // repeat could not give it back.
   readonly capability: Pick<UntypedCapability, 'actor' | 'list' | 'onlyUses' | 'cause'>;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
@@ -271,6 +272,8 @@ export interface ThreadsTables {
     thread_id: string;
     type: string;
     sender: string;
+
+    // A digest of the sender's key, which may hold words.
     sender_key: string;
 
     // self: what the thread itself said.
