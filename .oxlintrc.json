@@ -223,6 +223,11 @@
       "rules": { "nixie/no-v1-names": "off" }
     },
     {
+      // decodes and encodes a picture held in memory, and never reads or writes a file
+      "files": ["modules/files/src/pictures/fit-picture.ts"],
+      "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
+    },
+    {
       // printed by bun run contract:operations, one entry per operation, so its length follows the
       // features a distribution wires
       "files": ["libs/contract/src/generated/**"],
