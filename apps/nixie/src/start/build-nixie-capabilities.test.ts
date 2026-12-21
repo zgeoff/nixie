@@ -26,6 +26,7 @@ function setupTest() {
         wakeAfterMs: null,
         codeRunner: null,
         clock: systemClock,
+        fileStorage: null,
         search: buildNixieSearch({
           owners: [MEMORY_SEARCH_OWNER],
           encoder: null,

@@ -1,4 +1,5 @@
 import type { WriteUpdate } from '@heynixie/agent';
+import type { FileStorage } from '@heynixie/files';
 import { listOperations } from '@heynixie/kernel';
 import type { Clock, HostPlan, IDSource } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
@@ -48,6 +49,10 @@ export interface NixieHostDeps {
   // Rows of the capabilities table for the operations of a feature a test adds to the plan, each
   // with its callers, such as the conversation.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
+
+  // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
+  // listed needs.
+  readonly fileStorage?: FileStorage;
 }
 
 export interface NixiePlanOptions {
@@ -104,6 +109,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
       clock: parts.clock,
       ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
       ...(parts.addedRows === undefined ? {} : { addedRows: parts.addedRows }),
+      fileStorage: parts.fileStorage ?? null,
     });
   } catch (error) {
     void search.close();
@@ -138,6 +144,7 @@ export function buildNixie(actors: Actors, parts: NixieParts): Nixie {
     ),
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     resultsKeptMs: RESULTS_KEPT_MS,
+    readFileFacts: built.files.readFileFacts,
 
     // This distribution keeps no secret, so a result reads as it came.
     scrubText: (text) => text,

@@ -1,4 +1,5 @@
 import type { WireActionResult, WireListing, WirePreview } from '@heynixie/contract';
+import type { FilesWeb } from '@heynixie/files';
 import type { Actor, JsonValue } from '@heynixie/kernel';
 import type { Clock } from '@zgeoff/std';
 
@@ -118,6 +119,9 @@ export interface TransportPorts {
 
   // How often an open stream checks its session again, for a revoke made anywhere else.
   readonly sessionRecheckMs: number;
+
+  // The bytes of uploads and opened files, or null for a nixie that takes no files.
+  readonly files: FilesWeb | null;
 
   // Prints a failure that no response explains, such as a failed session check. A line names the
   // reason and never the session token.

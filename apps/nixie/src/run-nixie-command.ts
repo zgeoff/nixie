@@ -1,4 +1,5 @@
 import { renameSync } from 'node:fs';
+import { createFolderStorage } from '@heynixie/files';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -15,6 +16,7 @@ import { runRestore } from './backup/run-restore.ts';
 import { writeBackup } from './backup/write-backup.ts';
 import { parseNixieEnv } from './config/parse-nixie-env.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
+import { openNodeFolder } from './files/open-node-folder.ts';
 import { HOST_BACKUP_TIMEOUT_MS } from './host/constants.ts';
 import type { BackupAnswer } from './host/host-contract.ts';
 import { requestOperatorCode } from './host/request-operator-code.ts';
@@ -297,6 +299,9 @@ async function runStart(
     },
     ...pickModelHostDeps(model),
     ...(encoder === null ? {} : { encoder }),
+    ...(settings.filesDir === null
+      ? {}
+      : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
   }).catch(async (error: unknown) => {
     await served?.server.stop();
     await model?.stop();

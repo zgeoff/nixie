@@ -1,10 +1,12 @@
 import type { ModelProvider } from '@heynixie/agent';
 import { devices } from '@heynixie/devices';
+import type { FileStorage } from '@heynixie/files';
 import type { OperationsOf } from '@heynixie/kernel';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import { createRules } from '@heynixie/rules';
 import { systemClock } from '@zgeoff/std';
+import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistantFeatures } from '../loop/build-nixie-assistant-features.ts';
 import type { NixieAssistantOptions } from '../loop/build-nixie-assistant-features.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
@@ -29,6 +31,9 @@ export interface NixieFeatureOptions extends Omit<NixieAssistantOptions, 'model'
 
   // Rows for the operations of a feature a test adds to the plan.
   readonly addedRows?: Readonly<Record<string, readonly string[]>>;
+
+  // Where the files' sealed bytes go. null for a plan that is only listed, which keeps none.
+  readonly fileStorage: FileStorage | null;
 }
 
 type NixieFeatureParts = ReturnType<typeof buildNixieFeatureParts>;
@@ -40,7 +45,11 @@ type NixieAssistant = ReturnType<typeof buildNixieAssistant>;
 // never depends on the table.
 export type NixieOperations = OperationsOf<
   readonly [...NixieFeatureParts['features'], NixieAssistant['tasks']],
-  readonly [...ReturnType<typeof buildNixieServices>, NixieAssistant['agent']]
+  readonly [
+    ...ReturnType<typeof buildNixieServices>,
+    NixieFeatureParts['files'],
+    NixieAssistant['agent'],
+  ]
 >;
 
 // With no model, no turn runs, and every feature's tables and operations are still there. Search
@@ -53,6 +62,7 @@ const NO_MODEL: Omit<NixieFeatureOptions, 'search'> = {
   wakeAfterMs: null,
   codeRunner: null,
   clock: systemClock,
+  fileStorage: null,
 };
 
 // The features, services and capabilities table the standard distribution installs, built fresh
@@ -98,7 +108,8 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     assistant,
     capabilities,
     features: [...parts.features, assistant.tasks] as const,
-    services: [...buildNixieServices(options.zone()), assistant.agent] as const,
+    files: parts.files,
+    services: [...buildNixieServices(options.zone()), parts.files, assistant.agent] as const,
   };
 }
 
@@ -107,12 +118,14 @@ function buildNixieFeatureParts(actors: Actors, options: NixieFeatureOptions) {
   const ruling = createRules({ maxMandateHours: MAX_MANDATE_HOURS });
   const signIn = devices();
   const modelChoice = buildNixieModels(options.model?.bootstrap ?? null);
-  const assistant = buildNixieAssistantFeatures(actors, options);
+  const files = buildNixieFiles(actors, options.fileStorage);
+  const assistant = buildNixieAssistantFeatures(actors, { ...options, files });
 
   return {
     ruling,
     signIn,
     modelChoice,
+    files,
     assistant,
     features: [ruling.feature, signIn.feature, modelChoice.feature, ...assistant.features] as const,
   };

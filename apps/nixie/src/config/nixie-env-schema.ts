@@ -41,6 +41,7 @@ export const nixieEnvSchema = z.strictObject({
   NIXIE_PORT: checked(port),
   NIXIE_WEB_DIR: text,
   NIXIE_ENCODER_DIR: text,
+  NIXIE_FILES_DIR: text,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
   NIXIE_MODEL_BASE_URL: text,

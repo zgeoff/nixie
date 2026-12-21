@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { createOperationProcedures } from './create-operation-procedures.ts';
+import { FILES_PATH, answerFile } from './files/answer-file.ts';
 import { createLiveHub } from './live/create-live-hub.ts';
 import { readLiveEvents } from './live/read-live-events.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
@@ -67,6 +68,10 @@ export function createHTTPTransport(ports: TransportPorts): HTTPTransport {
 
       if (signIn.kind === 'failed') {
         ports.printFailure(`a session check failed: ${signIn.reason}`);
+      }
+
+      if (new URL(request.url).pathname.startsWith(FILES_PATH)) {
+        return answerFile(ports.files, ports.you, signIn, request);
       }
 
       const result = await handler.handle(request, {

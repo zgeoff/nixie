@@ -26,6 +26,7 @@ function setupTest() {
     verifyPresence: null,
     clock: createFakeClock({ startMs: 1000 }),
     sessionRecheckMs: 60_000,
+    files: null,
     printFailure: () => {},
   };
 

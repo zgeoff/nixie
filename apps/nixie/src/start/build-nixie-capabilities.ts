@@ -120,6 +120,8 @@ function buildNixieTable(options: NixieCapabilitiesOptions) {
     'kernel.pause': ['you'],
     'kernel.resume': ['you'],
     'kernel.status': ['you'],
+    'files.upload': ['you'],
+    'files.open': ['you'],
 
     // The codes that sign a device in while nobody can.
     'devices.issue-operator-code': ['host'],

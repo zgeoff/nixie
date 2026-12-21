@@ -4,6 +4,11 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { conversation } from '../conversation.ts';
 import { pickDoneValue } from '../test-utils/pick-done-value.ts';
 
+interface PostInput {
+  readonly text: string;
+  readonly files?: string[];
+}
+
 async function setupTest() {
   const gives: GiveRequest[] = [];
   const giving: { refusal: GiveRefusal | null } = { refusal: null };
@@ -34,9 +39,9 @@ async function setupTest() {
 
       return restarted.capability();
     },
-    describePost: (text: string) =>
+    describePost: (input: PostInput) =>
       testHost.read(inbox.feature, (tx) =>
-        Promise.resolve(inbox.feature.operations['conversation.post'].describe({ text }, tx)),
+        Promise.resolve(inbox.feature.operations['conversation.post'].describe(input, tx)),
       ),
   };
 }
@@ -227,13 +232,24 @@ test('it posts a keyed message once across a restart, and answers the repeat wit
 
 test('#describe shows the words a post would add, on a choice labelled Post', async () => {
   const ctx = await setupTest();
-  const description = await ctx.describePost('Water the beans');
+  const description = await ctx.describePost({ text: 'Water the beans' });
 
   expect(description).toStrictEqual({
     sentence: 'Post a message in the conversation',
     fields: [{ label: 'Message', value: 'Water the beans' }],
     approveLabel: 'Post',
   });
+});
+
+test('#describe shows a file line for each file a post holds, which the card names', async () => {
+  const ctx = await setupTest();
+  const description = await ctx.describePost({ text: 'Ripe?', files: ['file-1', 'file-2'] });
+
+  expect(description.fields).toStrictEqual([
+    { label: 'Message', value: 'Ripe?' },
+    { label: 'File', file: { type: 'files.file', id: 'file-1' } },
+    { label: 'File', file: { type: 'files.file', id: 'file-2' } },
+  ]);
 });
 
 test('it answers the repeat of a forgotten keyed message with the first message, and posts nothing', async () => {

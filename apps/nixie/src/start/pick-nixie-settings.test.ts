@@ -31,6 +31,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });
@@ -56,6 +57,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       serve: { port: 8080, webDir: '/web' },
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });
@@ -100,6 +102,31 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       serve: null,
       model: null,
       encoderDir: '/app/encoder',
+      filesDir: null,
+    },
+  });
+});
+
+test('it starts with the files folder set, so the files keep their bytes there', () => {
+  const picked = pickNixieSettings(
+    parseNixieEnv({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_FILES_DIR: '/data/files',
+    }),
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    settings: {
+      dataPath: '/data/nixie.db',
+      rootKeyPath: '/keys/root.key',
+      zone: 'UTC',
+      serve: null,
+      model: null,
+      encoderDir: null,
+      filesDir: '/data/files',
     },
   });
 });
@@ -140,6 +167,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -229,6 +257,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });
@@ -305,6 +334,7 @@ test('it installs with model and serve settings set, since install runs and serv
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });
@@ -381,6 +411,7 @@ test.each([
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   } as const;
 
@@ -426,6 +457,7 @@ test('it ignores variables nixie does not read, such as PATH, HOME and other NIX
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });
@@ -559,6 +591,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
       serve: null,
       model: null,
       encoderDir: null,
+      filesDir: null,
     },
   });
 });

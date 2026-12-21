@@ -28,6 +28,10 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // The folder of the pinned search model. Null runs search on keywords alone, and install never
   // reads it.
   readonly encoderDir: string | null;
+
+  // The folder the files' sealed bytes go in. Null keeps them in the store, and install never
+  // reads it.
+  readonly filesDir: string | null;
 }
 
 export type PickedSettings =
@@ -74,7 +78,15 @@ export function pickNixieSettings(
   if (command === 'install') {
     return {
       kind: 'picked',
-      settings: { dataPath, rootKeyPath, zone, serve: null, model: null, encoderDir: null },
+      settings: {
+        dataPath,
+        rootKeyPath,
+        zone,
+        serve: null,
+        model: null,
+        encoderDir: null,
+        filesDir: null,
+      },
     };
   }
 
@@ -127,6 +139,7 @@ export function pickNixieSettings(
       serve,
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
+      filesDir: settings.NIXIE_FILES_DIR ?? null,
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },
