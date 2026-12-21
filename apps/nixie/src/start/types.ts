@@ -11,4 +11,5 @@ export type Actors = Readonly<Record<NixieRole, Actor>>;
 // the added rows. Each is typed with no operations, so its own never widen the distribution's.
 export type BuildAddedFeatures = (
   vault: ReturnType<typeof secrets.create>,
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- the empty map adds nothing to the operations the host types
 ) => readonly Feature<AnyScope, Record<never, never>>[];
