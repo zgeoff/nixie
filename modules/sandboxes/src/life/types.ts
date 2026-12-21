@@ -22,6 +22,9 @@ export interface SandboxLife {
   readonly clock: Clock;
   readonly onFailure: (failure: SandboxFailure) => void;
 
+  // Aborts when the service stops, which ends every retry it still waits on.
+  readonly stopping: AbortSignal;
+
   // The sandboxes this process is making or using, which no clean-up touches. One process holds the
   // store, so memory is enough.
   readonly live: Set<string>;

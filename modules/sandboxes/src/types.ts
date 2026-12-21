@@ -27,8 +27,13 @@ export interface SandboxKind {
 }
 
 export interface DisposableKind extends SandboxKind {
-  // How many may be open at once; an open past it waits its turn. Left out, there is no limit.
+  // How many may be open at once, counting one whose destroy failed until a retry destroys it. Left
+  // out, there is no limit.
   readonly slots?: number;
+
+  // What an open past the slots gets: wait, the default, waits its turn, and refuse answers null at
+  // once.
+  readonly whenFull?: 'wait' | 'refuse';
 }
 
 // Brings what matters from the old disk to the new one when the image or a limit changed, and
@@ -47,6 +52,12 @@ export interface OpenOptions {
 
 export interface DisposableSandboxes {
   readonly open: (options?: OpenOptions) => Promise<OpenSandbox>;
+}
+
+// A disposable kind that refuses when full.
+export interface RefusingSandboxes {
+  // Null at once when every slot is taken, with nothing made.
+  readonly open: (options?: OpenOptions) => Promise<OpenSandbox | null>;
 }
 
 export interface PersistentSandboxes {

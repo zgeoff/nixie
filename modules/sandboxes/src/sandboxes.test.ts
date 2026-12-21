@@ -200,6 +200,57 @@ test('it opens no more disposable sandboxes at once than the slots, and the next
   });
 });
 
+test('it answers an open of a kind that refuses when full with null while every slot is taken, and makes nothing for it', async () => {
+  const ctx = await setupTest();
+
+  const proofs = ctx.getParts().press.proofs;
+
+  await proofs.open();
+  await proofs.open();
+
+  const refused = await proofs.open();
+
+  expect({ refused, held: ctx.fake.held.size }).toStrictEqual({ refused: null, held: 2 });
+});
+
+test('it holds the slot of a disposable sandbox whose destroy failed, and frees it once a retry 60 s on destroys it', async () => {
+  const ctx = await setupTest();
+
+  const proofs = ctx.getParts().press.proofs;
+
+  const first = await proofs.open();
+
+  invariant(first !== null, 'a slot was free');
+
+  await proofs.open();
+
+  const runtime = { isDown: true };
+
+  ctx.fake.at = (moment) =>
+    moment === 'destroy' && runtime.isDown
+      ? Promise.reject(new Error('the runtime is down'))
+      : Promise.resolve();
+
+  await first.close();
+
+  const whileHeld = await proofs.open();
+
+  runtime.isDown = false;
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(1);
+  });
+
+  const afterRetry = await proofs.open();
+
+  expect({ whileHeld, isOpenAfterRetry: afterRetry !== null }).toStrictEqual({
+    whileHeld: null,
+    isOpenAfterRetry: true,
+  });
+});
+
 test('it destroys a sandbox that the runtime makes after its caller gave up', async () => {
   const ctx = await setupTest();
 

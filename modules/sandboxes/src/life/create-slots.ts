@@ -1,6 +1,9 @@
 export interface Slots {
   // Waits for a slot in the order asked, and returns its release, which is safe to call twice.
   readonly take: (signal?: AbortSignal) => Promise<() => void>;
+
+  // Takes a slot at once, or returns null when every slot is taken.
+  readonly takeFree: () => (() => void) | null;
 }
 
 export function createSlots(count: number): Slots {
@@ -28,6 +31,15 @@ export function createSlots(count: number): Slots {
   };
 
   return {
+    takeFree: () => {
+      if (free.count === 0) {
+        return null;
+      }
+
+      free.count -= 1;
+
+      return makeRelease();
+    },
     take: async (signal) => {
       signal?.throwIfAborted();
 
