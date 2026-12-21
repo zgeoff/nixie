@@ -63,9 +63,15 @@ async function readHeaders(headers: NixieLinkOptions['headers'], fileID: string)
 
   const collected = new Headers();
 
-  for (const [name, value] of Object.entries(given)) {
-    for (const one of typeof value === 'string' ? [value] : (value ?? [])) {
-      collected.append(name, one);
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(given);
+
+  for (const [name, value] of entries) {
+    const values: readonly unknown[] = Array.isArray(value) ? value : [value];
+
+    for (const one of values) {
+      if (typeof one === 'string') {
+        collected.append(name, one);
+      }
     }
   }
 
