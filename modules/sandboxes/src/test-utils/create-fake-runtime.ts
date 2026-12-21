@@ -16,7 +16,14 @@ interface FakeSandbox {
   answer: AnswerGuest | null;
 }
 
-export type RuntimeMoment = 'create' | 'created' | 'destroy' | 'destroyed' | 'sleep' | 'open';
+export type RuntimeMoment =
+  | 'create'
+  | 'created'
+  | 'destroy'
+  | 'destroyed'
+  | 'sleep'
+  | 'open'
+  | 'copy-out';
 
 // Runs one command in an awake sandbox, with the files it holds by path, which the command may
 // change. The signal aborts when the caller stops the command.
@@ -131,13 +138,14 @@ function buildGuest(fake: FakeRuntime, id: string): Guest {
           readAwake().files.set(file.path, new TextDecoder().decode(file.content));
         }
       }),
-    copyOut: (paths) =>
-      Promise.try(() =>
-        paths.map((path) => ({
-          path,
-          content: new TextEncoder().encode(readAwake().files.get(path) ?? ''),
-        })),
-      ),
+    copyOut: async (paths) => {
+      await fake.at('copy-out', id);
+
+      return paths.map((path) => ({
+        path,
+        content: new TextEncoder().encode(readAwake().files.get(path) ?? ''),
+      }));
+    },
     readFilePaths: () => Promise.try(() => [...readAwake().files.keys()]),
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
   };

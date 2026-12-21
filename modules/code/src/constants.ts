@@ -21,15 +21,8 @@ export const CODE_RUN_LIMITS = {
   // every file under out/
   outputBytes: 20 * 1024 * 1024,
 
-  // in one host process
+  // in one host process, counting a sandbox whose destroy failed until a retry destroys it
   runsAtOnce: 2,
-
-  // one destroy attempt's limit, and the wait before the next after one fails
-  destroyRetryMs: 60_000,
-
-  // how long a call past its limit keeps its slot while its late sandbox goes; past it, the next
-  // start's removal of the owner's sandboxes takes what is left
-  cleanupMs: 600_000,
 } as const;
 
 export const CODE_RUN_MESSAGES = {
@@ -56,9 +49,6 @@ export const CODE_KINDS = {
 
 export const RUN_SUBJECT_TYPE = 'code.run';
 export const RUN_SHORT_ID_PREFIX = 'exe';
-
-// the owner label of every code run's sandbox, so a start removes what a crash left
-export const CODE_RUN_OWNER = 'code-run';
 export const CODE_RUN_SANDBOX_LIMITS = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 } as const;
 
 // A run and each file it wrote stay inside nixie, and the user can forget them.
