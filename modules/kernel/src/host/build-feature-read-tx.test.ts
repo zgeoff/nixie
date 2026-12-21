@@ -201,6 +201,9 @@ async function setupTest() {
       throw new Error('the action recorded no kernel event');
     },
     pause: () => testHost.capability().act('kernel.pause', {}),
+    resume: () => testHost.capability().act('kernel.resume', {}),
+    resumeOnly: (subject: SubjectRef) =>
+      testHost.capability().act('kernel.resume', { only: subject }),
     holdBed: (bedID: string, reason: string) =>
       testHost.write(garden, (tx) => tx.hold({ type: 'garden.bed', id: bedID }, reason)),
     hangTool: (tool: string) =>
@@ -218,6 +221,8 @@ async function setupTest() {
       testHost.write(shed, (tx) => tx.stopCause({ type: 'shed.tool', id: toolID })),
     readStoppedCause: (cause: readonly SubjectRef[]) =>
       testHost.read(garden, (tx) => tx.readStoppedCause(cause)),
+    readCauseState: (cause: readonly SubjectRef[]) =>
+      testHost.read(garden, (tx) => tx.readCauseState(cause)),
     readAttachment: (eventID: string, attachmentID: string) =>
       testHost.read(garden, (tx) => tx.readAttachment(eventID, attachmentID)),
     readAttachmentText: (eventID: string, attachmentID: string) =>
@@ -317,6 +322,125 @@ test("#readStoppedCause gives the stopped subject of a cause, another feature's 
   const stopped = await ctx.readStoppedCause([bed, tool]);
 
   expect(stopped).toStrictEqual(tool);
+});
+
+test('#readCauseState reads a cause that nothing stopped or holds as free', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: null, held: null });
+});
+
+test("#readCauseState reads the stopped subject of a cause, another feature's too", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.stopTool(tool.id);
+
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: tool, held: null });
+});
+
+test("#readCauseState reads a hold on another feature's subject in the cause as held, with no reason", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.holdTool(tool.id, 'rust');
+
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: null, held: tool });
+});
+
+test("#readCauseState reads a cause free of a hold on another feature's subject outside it", async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.holdTool(tool.id, 'rust');
+
+  const state = await ctx.readCauseState([bed]);
+
+  expect(state).toStrictEqual({ stopped: null, held: null });
+});
+
+test('#readCauseState reads a pause of all of nixie as held on everything', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  await ctx.pause();
+
+  const state = await ctx.readCauseState([bed]);
+
+  expect(state).toStrictEqual({
+    stopped: null,
+    held: { type: 'kernel.everything', id: 'everything' },
+  });
+});
+
+test('#readCauseState reads a cause as free while a subject of it is let through a pause of all of nixie', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.pause();
+  await ctx.resumeOnly(bed);
+
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: null, held: null });
+});
+
+test('#readCauseState reads a let-through subject as held by the next pause of all of nixie', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+
+  await ctx.pause();
+  await ctx.resumeOnly(bed);
+  await ctx.resume();
+  await ctx.pause();
+
+  const state = await ctx.readCauseState([bed]);
+
+  expect(state).toStrictEqual({
+    stopped: null,
+    held: { type: 'kernel.everything', id: 'everything' },
+  });
+});
+
+test('#readCauseState reads a hold on a subject of the cause ahead of an older pause of all of nixie', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.pause();
+
+  ctx.clock.advance(1000);
+
+  await ctx.holdTool(tool.id, 'rust');
+
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: null, held: tool });
+});
+
+test('#readCauseState reads a hold on a subject of the cause that was let through a pause of all of nixie', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.digBed();
+  const tool = await ctx.hangTool('rake');
+
+  await ctx.pause();
+  await ctx.holdTool(tool.id, 'rust');
+  await ctx.resumeOnly(bed);
+
+  const state = await ctx.readCauseState([bed, tool]);
+
+  expect(state).toStrictEqual({ stopped: null, held: tool });
 });
 
 test('#readPayload opens a present payload, and reports an erased one', async () => {

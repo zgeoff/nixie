@@ -282,6 +282,20 @@ export interface ReadTx<S extends Scope> {
   // owner's subject may be asked about: a stop keeps no words, only that work for it must end, and
   // work runs in causes that other owners' subjects name.
   readonly readStoppedCause: (cause: readonly SubjectRef[]) => Promise<SubjectRef | null>;
+
+  // Whether work of the cause may go on, for any owner's subjects: a stop and a hold keep no words
+  // in the answer, and work runs in causes that other owners' subjects name.
+  readonly readCauseState: (cause: readonly SubjectRef[]) => Promise<CauseState>;
+}
+
+export interface CauseState {
+  // The first subject of the cause that was stopped, or null while every one still runs.
+  readonly stopped: SubjectRef | null;
+
+  // A subject of the cause that a hold keeps, ahead of a pause of all of nixie, which reads as the
+  // subject that stands for everything. Null while nothing holds the work, and while a pause of all
+  // of nixie is all that would, once a subject of the cause was let through it.
+  readonly held: SubjectRef | null;
 }
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {
