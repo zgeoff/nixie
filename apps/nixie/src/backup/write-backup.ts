@@ -39,9 +39,14 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  const partials = [`${request.folder}.partial`, `${request.folder}.partial.partial`];
+  // The store's copy stages in the .partial beside the folder it writes, and with files in a folder
+  // it writes the backup's .partial, so each mode checks only the names it uses.
+  const used =
+    request.filesDir === null
+      ? [request.folder, `${request.folder}.partial`]
+      : [request.folder, `${request.folder}.partial`, `${request.folder}.partial.partial`];
 
-  if (existsSync(request.folder) || partials.some((path) => existsSync(path))) {
+  if (used.some((path) => existsSync(path))) {
     return {
       kind: 'refused',
       reason: 'folder-exists',

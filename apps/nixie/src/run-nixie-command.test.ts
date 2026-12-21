@@ -742,6 +742,49 @@ test('it refuses a backup into a folder that exists, and leaves the folder as it
   });
 });
 
+test('it backs up past a stray saved.partial.partial folder when the files live in the store', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  mkdirSync(join(ctx.folder, 'saved.partial.partial'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+
+  expect({ code, files: ctx.readFiles('saved') }).toStrictEqual({
+    code: 0,
+    files: ['keys.db', 'nixie.db'],
+  });
+});
+
+test('it refuses a backup with a files folder when saved.partial.partial exists, and leaves it as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  mkdirSync(join(ctx.folder, 'saved.partial.partial'));
+
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    files: ctx.readFiles('saved.partial.partial'),
+    isMade: existsSync(join(ctx.folder, 'saved')),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(/^refused folder-exists: .*saved or its \.partial folder exists/u),
+    ],
+    files: [],
+    isMade: false,
+  });
+});
+
 test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
   'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder or record',
   async (name) => {
