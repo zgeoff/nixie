@@ -956,6 +956,35 @@ test.each([
   },
 );
 
+test('it wakes nothing for news held by the window whose words were forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create({
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+    windowMs: 3_600_000,
+  });
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' });
+
+  await ctx.pass();
+
+  ctx.letters.push({ sender: 'wren', subject: 'peas' });
+
+  await ctx.pass(10 * 60_000);
+  await ctx.act('letters.forget', {});
+  await ctx.pass(60 * 60_000);
+
+  const chores = await ctx.readChores();
+  const heard = await ctx.readHeard();
+
+  expect({ runs: chores.map((chore) => chore.runs), heard }).toStrictEqual({
+    runs: [1],
+    heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
+  });
+});
+
 test('it lets a thread that wakes for something else read news held by the window', async () => {
   const ctx = await setupTest();
 

@@ -1,4 +1,4 @@
-import { defineFeature } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import type { Scope } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ export interface Letter {
 
 interface LettersTables {
   letters_place: { place: number };
+  letters_kept: { letter_id: string };
 }
 
 interface LettersScope extends Scope {
@@ -32,6 +33,9 @@ const MATCH = z.object({
 });
 
 const PLACE = z.object({ place: z.int() });
+const NOTHING = z.object({});
+const FORGOTTEN = z.object({ forgotten: z.int() });
+const FORGET_IMPACT = { changesData: true, undoable: false, destinations: [], widensAccess: false };
 
 const arrived = threads.messages.type({
   value: z.object({ sender: z.string(), subject: z.string() }),
@@ -57,6 +61,7 @@ export function buildLetters(options: LettersOptions) {
         name: 'create-letters',
         up: async (db) => {
           await sql`CREATE TABLE letters_place (place INTEGER NOT NULL) STRICT`.execute(db);
+          await sql`CREATE TABLE letters_kept (letter_id TEXT PRIMARY KEY) STRICT`.execute(db);
         },
       },
     ],
@@ -67,7 +72,24 @@ export function buildLetters(options: LettersOptions) {
   });
 
   return kit.feature({
-    operations: {},
+    operations: {
+      'letters.forget': kit.operation({
+        description: 'Forgets every letter kept so far.',
+        input: NOTHING,
+        output: FORGOTTEN,
+        impact: () => FORGET_IMPACT,
+        describe: () => ({ sentence: 'Forget the letters', fields: [] }),
+        apply: async (tx) => {
+          const kept = await tx.db.selectFrom('letters_kept').select('letter_id').execute();
+
+          for (const row of kept) {
+            await tx.forget({ type: 'letters.letter', id: row.letter_id });
+          }
+
+          return done({ forgotten: kept.length });
+        },
+      }),
+    },
     projections: [
       kit.projection({
         name: 'place',
@@ -75,9 +97,12 @@ export function buildLetters(options: LettersOptions) {
         kinds: ['letters.kept', 'letters.read'],
         reset: async (db) => {
           await db.deleteFrom('letters_place').execute();
+          await db.deleteFrom('letters_kept').execute();
         },
         apply: async (db, event) => {
-          if (event.kind !== 'letters.read') {
+          if (event.kind === 'letters.kept') {
+            await db.insertInto('letters_kept').values({ letter_id: event.subject.id }).execute();
+
             return;
           }
 
