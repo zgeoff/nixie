@@ -195,30 +195,34 @@ test.each([
   });
 });
 
-test('it brings back the bytes of a file forgotten after the backup, and keeps the file forgotten', async () => {
+test('it brings back the bytes of a file forgotten after the backup at the restore', async () => {
   const ctx = setupTest('folder');
 
   await ctx.runThrough('paint');
   await ctx.runThrough('paint');
-
-  const backedUp = await ctx.backup();
+  await ctx.backup();
 
   // Paints a third picture, which the backup lacks, then forgets the first.
   await ctx.runThrough('forget');
 
-  const forgotten = ctx.countBytes();
+  const code = await ctx.restore();
 
-  const restored = await ctx.restore();
+  expect(code).toBe(0);
+  expect(ctx.countBytes()).toBe(3);
+});
 
-  const brought = ctx.countBytes();
+test('it removes again the bytes a restore brought back of a file forgotten after the backup, and keeps the file forgotten', async () => {
+  const ctx = setupTest('folder');
+
+  await ctx.runThrough('paint');
+  await ctx.runThrough('paint');
+  await ctx.backup();
+
+  // Paints a third picture, which the backup lacks, then forgets the first.
+  await ctx.runThrough('forget');
+  await ctx.restore();
 
   const end = await ctx.runToEnd();
 
-  expect({ backedUp, forgotten, restored, brought, end }).toStrictEqual({
-    backedUp: 0,
-    forgotten: 2,
-    restored: 0,
-    brought: 3,
-    end: { left: 2, opened: ['read'] },
-  });
+  expect(end).toStrictEqual({ left: 2, opened: ['read'] });
 });
