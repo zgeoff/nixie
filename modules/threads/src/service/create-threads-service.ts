@@ -1,11 +1,15 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { Feature, Outbox, Scope, Service, Worker } from '@heynixie/kernel';
+import type { Feature, Outbox, Scope, Service, Worker, WriteTx } from '@heynixie/kernel';
 import { THREADS_SERVICE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
-import type { DeliveryFacts } from '../messages/write-delivery.ts';
+import type { DeliveryFacts, WakeLimit } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import type { Runnable } from '../runners/runner-key.ts';
+import { pickAllowed } from '../runs/pick-allowed.ts';
+import { writeInterrupted } from '../runs/write-interrupted.ts';
+import { writeRunBegan } from '../runs/write-run-began.ts';
+import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
@@ -34,6 +38,10 @@ export interface ThreadsOptions {
 
   // Whether a row of the capabilities table names the kind.
   readonly isKindNamed: (kind: string) => boolean;
+
+  // How many wakes in a row threads may give each other, 1 or more, and the thread told once a
+  // message passes it. A message past it arrives without a wake.
+  readonly wakeLimit: WakeLimit;
 }
 
 type ThreadsOwner = Feature<ThreadsScope, Readonly<Record<string, never>>>;
@@ -52,6 +60,12 @@ const STEP_BACK_OFF_MS = 1000;
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
 export function createThreadsService(options: ThreadsOptions): ThreadsService {
+  const times = options.wakeLimit.times;
+
+  if (!Number.isInteger(times) || times < 1) {
+    throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
+  }
+
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
     subjects: { thread: { shortIDPrefix: 'thr' }, message: { shortIDPrefix: 'msg' } },
@@ -71,6 +85,16 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
   const facts: DeliveryFacts = {
     userID: options.userID,
     isForUser: (type) => known.types.get(type)?.isForUser === true,
+    wakeLimit: options.wakeLimit,
+  };
+
+  // A step that is running hears at once, once the end of its run has committed.
+  const abortAfterCommit = (tx: WriteTx<ThreadsScope>, threadID: string) => {
+    const step = steps.get(threadID);
+
+    tx.afterCommit(() => {
+      step?.over.abort();
+    });
   };
 
   const ports: ThreadsPorts = {
@@ -80,17 +104,41 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
       return thread === null ? null : { kind: thread.kind, state: thread.state };
     }),
-    open: kit.port(writeThreadOpened),
-
-    // A step that is running hears at once, once the finish has committed.
+    open: kit.port((tx, feature, thread) =>
+      writeThreadOpened(tx, options.operationsFor, feature, thread),
+    ),
+    begin: kit.port((tx, beginning) => writeRunBegan(tx, options.operationsFor, beginning)),
     finish: kit.port(async (tx, finishing) => {
       await writeThreadFinished(tx, facts, finishing);
 
-      const step = steps.get(finishing.threadID);
+      abortAfterCommit(tx, finishing.threadID);
+    }),
+    stop: kit.port(async (tx, finishing) => {
+      const run = await writeRunStopped(tx, facts, finishing);
 
-      tx.afterCommit(() => {
-        step?.over.abort();
+      abortAfterCommit(tx, finishing.threadID);
+
+      return run;
+    }),
+    interrupt: kit.port(async (tx, feature, threadID) => {
+      const step = steps.get(threadID);
+
+      const isKept = await writeInterrupted(tx, {
+        feature,
+        threadID,
+        isRunning: step !== undefined,
       });
+
+      if (isKept) {
+        tx.afterCommit(() => {
+          step?.interrupt.abort();
+        });
+      }
+    }),
+    readAllowed: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread === null ? null : pickAllowed(thread, options.operationsFor);
     }),
     readWaiting: kit.readPort(async (tx, threadID) => {
       const waiting = await tx.db
@@ -171,7 +219,7 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
                   return { nextAtMs: threadID === undefined ? next.nextAtMs : ctx.atMs };
                 }
 
-                const running = { over: new AbortController() };
+                const running = { over: new AbortController(), interrupt: new AbortController() };
 
                 steps.set(threadID, running);
 

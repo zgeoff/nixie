@@ -44,4 +44,15 @@ export const lateResult = createMessageType({
 
 // The other thread ended, and never answered.
 export const unanswered = createMessageType({ value: z.object({ asked: z.string() }) });
-export const OWN_TYPES = { text, lateResult, unanswered } as const;
+const subjectRef = z.object({ type: z.string(), id: z.string() });
+
+// The thread's run was stopped, and the feature that runs it left the thread open to tidy up.
+export const runStopped = createMessageType({ value: z.object({ run: subjectRef }) });
+
+// A message from one thread to another went past the wake limit, so it came without a wake. times
+// is the limit.
+export const wakeLimitReached = createMessageType({
+  value: z.object({ from: z.string(), to: z.string(), times: z.int() }),
+});
+
+export const OWN_TYPES = { text, lateResult, unanswered, runStopped, wakeLimitReached } as const;

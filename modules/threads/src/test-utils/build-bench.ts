@@ -25,6 +25,9 @@ export interface BenchOptions {
 
   // Replaces the planting step, for a test that drives the step itself.
   readonly runStep?: (step: Step<BenchScope>) => Promise<{ readonly nextAtMs: number } | void>;
+
+  // What the bench does for a thread about to step between runs.
+  readonly onWoken?: (tx: WriteTx<BenchScope>, threadID: string) => Promise<void>;
 }
 
 export type Bench = ReturnType<typeof buildBench>;
@@ -72,6 +75,7 @@ export function buildBench(options: BenchOptions) {
       work: threads.runners.use<BenchScope>({
         slots: 1,
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
+        onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
       }),
     },
   });

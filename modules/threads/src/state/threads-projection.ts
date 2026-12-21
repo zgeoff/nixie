@@ -64,12 +64,44 @@ async function writeThreadEvent(
           kind: clear.kind,
           cause: JSON.stringify(clear.cause),
           started_by: clear.startedBy,
+          withheld: JSON.stringify(clear.withheld),
+          inherited_uses: JSON.stringify(clear.inheritedUses),
           state: 'open',
+          run_type: null,
+          run_id: null,
+          operations: null,
+          only_uses: '[]',
           epoch: 0,
           is_stepping: 0,
+          is_interrupted: 0,
           next_at_ms: null,
+          wakes_in_row: 0,
+          wakes_in_row_from: null,
+          woken_by: null,
         })
         .execute();
+    })
+    .with(THREAD_KINDS.runBegan, async () => {
+      const clear = THREAD_SCHEMAS.runBegan.parse(event.clear);
+
+      await db
+        .updateTable('threads_threads')
+        .set((eb) => ({
+          state: 'open',
+          run_type: clear.run.type,
+          run_id: clear.run.id,
+          operations: clear.operations === null ? null : JSON.stringify(clear.operations),
+          only_uses: JSON.stringify(clear.onlyUses),
+          epoch: eb('epoch', '+', 1),
+          is_stepping: 0,
+          is_interrupted: 0,
+          next_at_ms: null,
+          woken_by: null,
+        }))
+        .where('thread_id', '=', id)
+        .execute();
+
+      await writeReleased(db, id);
     })
     .with(THREAD_KINDS.finished, async () => {
       const clear = THREAD_SCHEMAS.finished.parse(event.clear);
@@ -78,14 +110,27 @@ async function writeThreadEvent(
         .updateTable('threads_threads')
         .set((eb) => ({
           state: clear.state,
+          run_type: null,
+          run_id: null,
+          operations: null,
+          only_uses: '[]',
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,
+          is_interrupted: 0,
           next_at_ms: null,
+          woken_by: null,
         }))
         .where('thread_id', '=', id)
         .execute();
 
       await writeReleased(db, id);
+    })
+    .with(THREAD_KINDS.interrupted, async () => {
+      await db
+        .updateTable('threads_threads')
+        .set({ is_interrupted: 1 })
+        .where('thread_id', '=', id)
+        .execute();
     })
     .with(THREAD_KINDS.awaited, async () => {
       const clear = THREAD_SCHEMAS.awaited.parse(event.clear);
@@ -116,9 +161,23 @@ async function writeThreadEvent(
         wakesAtMs: 0,
         asks: false,
         answers: null,
+        wakesInRow: 0,
         actionID: null,
         state: 'taken',
       });
+    })
+    .with(THREAD_KINDS.stepWoken, async () => {
+      const clear = THREAD_SCHEMAS.stepWoken.parse(event.clear);
+
+      await db
+        .updateTable('threads_threads')
+        .set({
+          wakes_in_row: clear.wakesInRow,
+          wakes_in_row_from: clear.messageID,
+          woken_by: clear.type,
+        })
+        .where('thread_id', '=', id)
+        .execute();
     })
     .with(THREAD_KINDS.taken, async () => {
       const clear = THREAD_SCHEMAS.taken.parse(event.clear);
@@ -157,7 +216,12 @@ async function writeThreadEvent(
 
       await db
         .updateTable('threads_threads')
-        .set({ is_stepping: 0, next_at_ms: clear.nextAtMs })
+        .set({
+          is_stepping: 0,
+          next_at_ms: clear.nextAtMs,
+          woken_by: null,
+          ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
+        })
         .where('thread_id', '=', id)
         .execute();
 
@@ -166,7 +230,8 @@ async function writeThreadEvent(
     .otherwise(() => Promise.resolve());
 }
 
-// No step repeats a call for what was held now, so the thread hears it as a message.
+// No step of the last run repeats a call for what was held now, so the thread hears it as a
+// message.
 async function writeReleased(db: Transaction<ThreadsTables>, threadID: string): Promise<void> {
   await db
     .updateTable('threads_messages')
@@ -235,6 +300,7 @@ async function writeMessageRow(
       asks: facts.asks ? 1 : 0,
       answers: facts.answers,
       is_answered: 0,
+      wakes_in_row: facts.wakesInRow,
       state: facts.state,
       action_id: facts.actionID,
       at_ms: event.atMs,

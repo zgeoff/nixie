@@ -1,8 +1,14 @@
 import { defineFeature, done } from '@heynixie/kernel';
-import type { ActionResult, LateNotice, Scope, WriteTx } from '@heynixie/kernel';
+import type { ActionResult, LateNotice, Scope, WiredTx, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { lateResult, text, unanswered } from '../messages/own-types.ts';
+import {
+  lateResult,
+  runStopped,
+  text,
+  unanswered,
+  wakeLimitReached,
+} from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
 import type { Message, Step } from '../types.ts';
 
@@ -22,6 +28,7 @@ export type DeskModel = (transcript: readonly string[], signal: AbortSignal) => 
 
 interface DeskTurnEnd {
   readonly threadID: string;
+  readonly isInterrupted: boolean;
   readonly text: string;
 }
 
@@ -30,7 +37,7 @@ export interface DeskTables {
     event_id: string;
     seq: number;
     thread_id: string;
-    kind: 'input' | 'answer' | 'result';
+    kind: 'input' | 'answer' | 'result' | 'interrupted';
     call_id: string | null;
     body: string;
   };
@@ -39,7 +46,7 @@ export interface DeskTables {
 export interface DeskScope extends Scope {
   readonly name: 'desk';
   readonly tables: DeskTables;
-  readonly subjects: 'desk.record' | 'desk.session';
+  readonly subjects: 'desk.run' | 'desk.record' | 'desk.session';
 }
 
 export interface DeskOptions {
@@ -53,13 +60,16 @@ export interface DeskOptions {
 
   // Gets each message the desk takes, as it takes it.
   readonly onTaken?: (message: Message) => void;
+
+  // What the desk does for a thread about to step between runs.
+  readonly onWoken?: (tx: WriteTx<DeskScope>, threadID: string) => Promise<void>;
 }
 
 export type Desk = ReturnType<typeof buildDesk>;
 
 const recordSchema = z.object({
   threadID: z.string(),
-  kind: z.enum(['input', 'answer', 'result']),
+  kind: z.enum(['input', 'answer', 'result', 'interrupted']),
   callID: z.string().nullable(),
   body: z.string(),
 });
@@ -88,7 +98,11 @@ const shown = threads.messages.type({
 export function buildDesk(options: DeskOptions) {
   const kit = defineFeature<DeskTables>()({
     name: 'desk',
-    subjects: { record: { shortIDPrefix: 'rec' }, session: { shortIDPrefix: 'ses' } },
+    subjects: {
+      run: { shortIDPrefix: 'drn' },
+      record: { shortIDPrefix: 'rec' },
+      session: { shortIDPrefix: 'ses' },
+    },
     migrations: [
       {
         name: 'create-records',
@@ -105,6 +119,7 @@ export function buildDesk(options: DeskOptions) {
       work: threads.runners.use<DeskScope>({
         slots: 1,
         runStep: (step) => runDeskStep(step),
+        onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
       }),
     },
   });
@@ -172,14 +187,28 @@ export function buildDesk(options: DeskOptions) {
       return false;
     }
 
-    if (later.length === 0) {
+    if (later.length === 0 || later.at(-1)?.kind === 'interrupted') {
       return true;
     }
 
-    const next = await options.model(
-      records.map((record) => record.body),
-      step.stopped,
-    );
+    if (step.interrupted.aborted) {
+      return writeTurnEnd(step, { isInterrupted: true, text: '' });
+    }
+
+    let next: DeskAnswer;
+
+    try {
+      next = await options.model(
+        records.map((record) => record.body),
+        AbortSignal.any([step.stopped, step.interrupted]),
+      );
+    } catch (error) {
+      if (step.interrupted.aborted && !step.stopped.aborted) {
+        return writeTurnEnd(step, { isInterrupted: true, text: '' });
+      }
+
+      throw error;
+    }
 
     const calls = next.calls ?? [];
 
@@ -202,15 +231,25 @@ export function buildDesk(options: DeskOptions) {
 
     const left = await step.unread();
 
-    if (left.length > 0) {
-      return false;
-    }
+    return left.length === 0
+      ? writeTurnEnd(step, { isInterrupted: false, text: next.text })
+      : false;
+  };
 
-    await step.commit((tx) =>
-      options.turnEnded === undefined
-        ? Promise.resolve()
-        : options.turnEnded(tx, { threadID, text: next.text }),
-    );
+  // Ends the turn, and keeps that the user cut it short.
+  const writeTurnEnd = async (
+    step: Step<DeskScope>,
+    end: Omit<DeskTurnEnd, 'threadID'>,
+  ): Promise<true> => {
+    const threadID = step.thread.id;
+
+    await step.commit(async (tx) => {
+      if (end.isInterrupted) {
+        await writeRecord(tx, { threadID, kind: 'interrupted', callID: null, body: 'interrupted' });
+      }
+
+      await options.turnEnded?.(tx, { threadID, ...end });
+    });
 
     return true;
   };
@@ -277,6 +316,10 @@ export function buildDesk(options: DeskOptions) {
     feature,
     messages,
     work,
+
+    // Begins a run that the desk's own subject names.
+    begin: (wired: WiredTx, threadID: string, runID: string) =>
+      work.begin(wired, threadID, { run: { type: 'desk.run', id: runID } }),
     readTranscript: (tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) =>
       readTranscript(tx, threadID),
   };
@@ -305,6 +348,14 @@ function describe(message: Message): string {
 
   if (unanswered.is(message)) {
     return 'never answered';
+  }
+
+  if (runStopped.is(message)) {
+    return 'run stopped';
+  }
+
+  if (wakeLimitReached.is(message)) {
+    return 'the wake limit';
   }
 
   return note.is(message) && message.value !== null

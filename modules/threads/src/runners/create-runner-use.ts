@@ -1,5 +1,5 @@
 import { useKey } from '@heynixie/kernel';
-import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
+import type { Scope, ServiceUse, SubjectRef, UseBinding } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { attachKey } from '../service/attach-key.ts';
 import type { Attachable } from '../service/attach-key.ts';
@@ -19,11 +19,35 @@ export function createRunnerUse<S extends Scope>(
   return {
     service: THREADS_SERVICE,
     open: (wired, thread) => attachment.getPorts().open(wired, getFeature(), thread),
+    begin: (wired, threadID, run) =>
+      attachment.getPorts().begin(wired, { feature: getFeature(), threadID, run }),
     finish: (wired, threadID, after) =>
       attachment.getPorts().finish(wired, { feature: getFeature(), threadID, leave: after.leave }),
+    stop: async (wired, threadID, after) => {
+      const binding = attachment.getBinding();
+
+      const run = await attachment
+        .getPorts()
+        .stop(wired, { feature: binding.feature, threadID, leave: after.leave });
+
+      // A run is the feature's own subject, so the stop goes through the feature's transaction, the
+      // same one that took the run out of the thread's cause.
+      if (run !== null && isOwnSubject(run, binding)) {
+        await binding.runPort(wired, (tx) => tx.stopCause(run));
+      }
+    },
+    interrupt: (wired, threadID) => attachment.getPorts().interrupt(wired, getFeature(), threadID),
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
+    readAllowed: (wired, threadID) => attachment.getPorts().readAllowed(wired, threadID),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [runnerKey]: { options, getBinding: attachment.getBinding },
   };
+}
+
+function isOwnSubject<S extends Scope>(
+  subject: SubjectRef,
+  binding: UseBinding<S>,
+): subject is SubjectRef & { readonly type: S['subjects'] } {
+  return subject.type.startsWith(`${binding.feature}.`);
 }

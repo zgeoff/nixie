@@ -1,0 +1,53 @@
+import { expect, test } from 'bun:test';
+import { pickAllowed } from './pick-allowed.ts';
+
+test.each([
+  [
+    'the whole column for a thread with no run and no starter',
+    { operations: null, withheld: '[]' },
+    ['yard.dig', 'yard.fetch', 'yard.plant'],
+  ],
+  [
+    'only what its run was given',
+    { operations: '["yard.dig","yard.plant"]', withheld: '[]' },
+    ['yard.dig', 'yard.plant'],
+  ],
+  [
+    'nothing its starter was not given',
+    { operations: null, withheld: '["yard.fetch"]' },
+    ['yard.dig', 'yard.plant'],
+  ],
+  [
+    'what both its run and its starter allow',
+    { operations: '["yard.dig","yard.fetch"]', withheld: '["yard.fetch"]' },
+    ['yard.dig'],
+  ],
+])('#pickAllowed allows %s', (_case, facts, operations) => {
+  const allowed = pickAllowed(
+    { kind: 'desk', only_uses: '[]', inherited_uses: '[]', ...facts },
+    () => ['yard.dig', 'yard.fetch', 'yard.plant'],
+  );
+
+  expect(allowed).toStrictEqual({ operations, onlyUses: [] });
+});
+
+test('#pickAllowed holds a thread to its starter onlyUses and its run onlyUses', () => {
+  const allowed = pickAllowed(
+    {
+      kind: 'desk',
+      operations: null,
+      withheld: '[]',
+      inherited_uses: '[{"type":"yard.seed","in":["peas","beans"]}]',
+      only_uses: '[{"type":"yard.seed","in":["peas"]}]',
+    },
+    () => ['yard.dig', 'yard.fetch', 'yard.plant'],
+  );
+
+  expect(allowed).toStrictEqual({
+    operations: ['yard.dig', 'yard.fetch', 'yard.plant'],
+    onlyUses: [
+      { type: 'yard.seed', in: ['peas', 'beans'] },
+      { type: 'yard.seed', in: ['peas'] },
+    ],
+  });
+});
