@@ -39,6 +39,7 @@ export type {
   Actor,
   ActorRole,
   AnyFeature,
+  AnyScope,
   ApplyTx,
   AttemptContext,
   Capability,
@@ -89,6 +90,7 @@ export type {
   ShortIDs,
   TableFacts,
   UntypedCapability,
+  UseBinding,
   UseProjection,
   WiredPort,
   WiredRead,
@@ -116,6 +118,7 @@ export type {
   SubjectRef,
 } from './core-tier/types.ts';
 
+export type { UseLimit } from './authoring/is-use-allowed.ts';
 export type { HoldReason, StoreHold } from './holds/types.ts';
 export type { ActionState } from './schema/kernel-tables.ts';
 export type { OwnAction } from './act/types.ts';

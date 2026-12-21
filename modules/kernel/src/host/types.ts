@@ -26,14 +26,15 @@ import type {
   SendID,
   SentOf,
   Service,
-  WiredPort,
   WiredRead,
   WiredReadPort,
   WiredTx,
 } from '../types.ts';
 import type { Answer, Question, QuestionState, WithdrawnBy } from './asks/types.ts';
+import type { Outbox } from './outbox/types.ts';
 
 export type * from './asks/types.ts';
+export type * from './outbox/types.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Policy and rulings.
@@ -380,36 +381,6 @@ export interface Capability<Ops extends OperationMap> extends UntypedCapability 
     onlyUses?: readonly UseLimit[],
   ) => Capability<Pick<Ops, Name>>;
 }
-
-// ---------------------------------------------------------------------------------------------
-// The outbox: late outcomes, expired and withdrawn questions, in the kernel's transaction.
-export interface LateNotice {
-  readonly actionID: ActionID;
-
-  // The operation the action ran, so a receiver can name the call.
-  readonly operation: string;
-  readonly cause: readonly SubjectRef[];
-  readonly result: ActionResult;
-
-  // Whether the action sent, so a done result is the answer its send recorded, and not only the
-  // end of a call that waited for the owner.
-  readonly hasSend: boolean;
-
-  // The user put the action's question off. isBack says the time came, and it waits for an answer
-  // again.
-  readonly later?: {
-    readonly shortID: string;
-    readonly untilMs: number;
-    readonly isBack: boolean;
-    readonly note?: string;
-  };
-}
-
-export type OutboxReceipt =
-  | { readonly kind: 'delivered' }
-  | { readonly kind: 'wait'; readonly reason: string };
-
-export type Outbox = WiredPort<[notice: LateNotice], OutboxReceipt>;
 
 // ---------------------------------------------------------------------------------------------
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
