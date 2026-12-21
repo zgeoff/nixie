@@ -10,7 +10,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openNodeFolder } from '../open-node-folder.ts';
 
-export type StorageKind = 'store' | 'folder';
+type StorageKind = 'store' | 'folder';
 
 export interface FilesHostPlan {
   readonly dataPath: string;
