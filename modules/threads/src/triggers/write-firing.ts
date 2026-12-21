@@ -112,7 +112,11 @@ async function readListeners(
     .where('trigger_name', '=', offer.on)
     .where('is_forgotten', '=', 0)
     .where('since_ms', '<=', firing.atMs)
-    .where((eb) => eb.or([eb('until_ms', 'is', null), eb('until_ms', '>', firing.atMs)]))
+
+    // A wait past its end hears nothing, whenever its news happened, as the sweep that ends it would.
+    .where((eb) =>
+      eb.or([eb('until_ms', 'is', null), eb('until_ms', '>', Math.max(firing.atMs, tx.nowMs))]),
+    )
     .orderBy('since_ms')
     .orderBy('wait_id')
     .execute();

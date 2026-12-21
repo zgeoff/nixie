@@ -197,6 +197,7 @@ async function setupTest() {
     runTimers: () => running.host.runWorker('timers.due-timers'),
     runChores: () => running.host.runWorker('threads.chores-1'),
     runWaits: () => running.host.runWorker('threads.waits'),
+    runWorker: (name: string) => running.host.runWorker(name),
 
     // Moves the clock on, then every source looks once, then the chores step until they rest.
     pass: async (afterMs = 0) => {
@@ -922,7 +923,10 @@ test('it ends a wait at its end, and tells its source', async () => {
     untilMs: Date.UTC(2031, 1, 3, 12),
   });
 
-  await ctx.pass(13 * 3_600_000);
+  await ctx.pass(9.5 * 3_600_000);
+
+  ctx.clock.advance(3.5 * 3_600_000);
+
   await ctx.runWaits();
   await ctx.pass(86_400_000);
 
@@ -936,6 +940,32 @@ test('it ends a wait at its end, and tells its source', async () => {
     cancelled: [{ kind: 'present', payload: { at: '09:00' } }],
   });
 });
+
+test.each([
+  ['the firing', 'timers.due-timers', 'threads.waits'],
+  ['the end', 'threads.waits', 'timers.due-timers'],
+])(
+  'it hears nothing a source fires once the end has passed, when %s is handled first',
+  async (_case, first, second) => {
+    const ctx = await setupTest();
+
+    await ctx.create({
+      brief: 'Water.',
+      when: { on: 'clock.daily', match: { at: '09:00' } },
+      untilMs: Date.UTC(2031, 1, 3, 10),
+    });
+
+    ctx.clock.advance(11 * 3_600_000);
+
+    await ctx.runWorker(first);
+    await ctx.runWorker(second);
+    await ctx.runChores();
+
+    const chores = await ctx.readChores();
+
+    expect(chores.map((chore) => chore.runs)).toStrictEqual([0]);
+  },
+);
 
 test('it marks a wait broken once, when what it asks no longer fits its trigger', async () => {
   const ctx = await setupTest();
