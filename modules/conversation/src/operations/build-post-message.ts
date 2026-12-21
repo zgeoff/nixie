@@ -37,7 +37,8 @@ const postRefusal = z.object({
 });
 
 // repeat is set only when the key was used before: same-text answers the first message, and
-// other-text answers it too but means the caller reused the key for other words, which posts nothing.
+// other-text answers it too but means the caller reused the key for other words or other files,
+// which posts nothing.
 const postOutput = z.object({
   messageID: z.string(),
   repeat: z.enum(['same-text', 'other-text']).optional(),
@@ -87,7 +88,7 @@ export function buildPostMessage(kit: ConversationKit, giveFiles: GiveFiles | nu
 
       return done<PostOutput>({
         messageID: first.message_id,
-        repeat: await readRepeat(tx, first.event_id, input.text),
+        repeat: await readRepeat(tx, first.event_id, posting),
       });
     },
   });
@@ -151,13 +152,21 @@ function readKeyedPost(tx: PostTx, keyDigest: string) {
     .executeTakeFirst();
 }
 
-// A forgotten first message can't be compared, so its repeat counts as the same text.
+// A forgotten first message can't be compared, so its repeat counts as the same text. Other files
+// with the same words make another message, so they count as other text.
 async function readRepeat(
   tx: PostTx,
   eventID: string,
-  text: string,
+  posting: Posting,
 ): Promise<'same-text' | 'other-text'> {
   const opened = await tx.readPayload(eventID);
 
-  return opened.kind === 'present' && opened.payload['text'] !== text ? 'other-text' : 'same-text';
+  if (opened.kind !== 'present') {
+    return 'same-text';
+  }
+
+  const files = opened.payload['files'] ?? [];
+  const isSameFiles = JSON.stringify(files) === JSON.stringify(posting.files);
+
+  return opened.payload['text'] === posting.text && isSameFiles ? 'same-text' : 'other-text';
 }

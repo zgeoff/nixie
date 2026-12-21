@@ -168,6 +168,27 @@ test('it posts nothing for a key reused with other words, and says so', async ()
   });
 });
 
+test('it posts nothing for a key reused with the same words and other files, and says so', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.owner.act('conversation.post', {
+    text: 'the hedge in May',
+    key: 'k-5',
+    files: ['file-1'],
+  });
+
+  const reused = await ctx.owner.act('conversation.post', {
+    text: 'the hedge in May',
+    key: 'k-5',
+    files: ['file-2'],
+  });
+
+  expect(pickDoneValue(reused)).toStrictEqual({
+    messageID: pickDoneValue(first).messageID,
+    repeat: 'other-text',
+  });
+});
+
 test('it answers a repeated key with the same words with the first message, and posts nothing', async () => {
   const ctx = await setupTest();
 
