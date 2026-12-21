@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
@@ -126,6 +126,11 @@ async function setupTest() {
     readHasFirstCopy: (sheds: number) =>
       existsSync(join(folder, `nixie.db.schema-${String(logVersion + sheds)}`)),
     readHasMark: () => existsSync(join(folder, 'nixie.db.upgrading')),
+
+    // What a kill while the mark was written leaves: a mark cut short.
+    writeCutMark: () => {
+      writeFileSync(join(folder, 'nixie.db.upgrading'), '{"version":1,"fol');
+    },
     readShedsOf: async (restored: Store) => {
       const read = await restored.readMigrations([]);
 
@@ -165,6 +170,23 @@ test('it reuses the copy of a store that a backup gave its line, while starts on
   await ctx.writeCopy(ctx.store, 'nixie.db');
 
   expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['keys.db', 'nixie.db'] }]);
+});
+
+test('it copies the store afresh when the mark was cut short', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+  await ctx.runSheds(ctx.store, 2);
+
+  ctx.writeCutMark();
+
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect(ctx.readCopies()).toStrictEqual([
+    { sheds: 1, files: ['nixie.db'] },
+    { sheds: 2, files: ['keys.db', 'nixie.db'] },
+  ]);
 });
 
 test('it takes the keys out of the copy once the upgrade ends, and the next upgrade copies again', async () => {
