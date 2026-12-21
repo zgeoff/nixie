@@ -1042,6 +1042,54 @@ test('it fails a step that leaves a waking message unread, even when it asks to 
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it lets a step leave a message unread that wakes later', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    const due = unread.slice(0, 1);
+
+    await step.commit((tx) => tx.take(due));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.tell('job', 'for tomorrow', { wake: { atMs: 60_000 } });
+
+  const stepping = ctx.runBench();
+
+  await expect(stepping).resolves.toBe(60_000);
+});
+
+test('it steps a thread again in the same round when its step finished it and left it open', async () => {
+  const ctx = await setupTest();
+
+  const calls: number[] = [];
+
+  ctx.script.bench = async (step) => {
+    calls.push(calls.length + 1);
+
+    if (calls.length === 1) {
+      await step.commit((tx) =>
+        ctx.parts().bench.work.finish(tx.wired, step.thread.id, { leave: 'open' }),
+      );
+
+      return;
+    }
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(calls).toStrictEqual([1, 2]);
+});
+
 test('it steps a thread once its hold is released', async () => {
   const ctx = await setupTest('running');
 

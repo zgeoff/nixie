@@ -144,12 +144,12 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
               subjectTypes: [THREAD_SUBJECT_TYPE, HOLD_SUBJECT_TYPE],
             },
             work: async (ctx) => {
-              // Threads whose step was over this round, which wait for the next wake.
-              const over = new Set<string>();
+              // Threads whose cause was stopped this round, which wait for the next wake.
+              const revoked = new Set<string>();
 
               while (!ctx.signal.aborted) {
                 const next = await ctx.read((tx) =>
-                  readNextThread(tx, installed.feature, new Set([...steps.keys(), ...over])),
+                  readNextThread(tx, installed.feature, new Set([...steps.keys(), ...revoked])),
                 );
 
                 const threadID = next.thread?.thread_id;
@@ -166,8 +166,8 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
                 try {
                   const end = await runStep(deps, ctx, threadID, running);
 
-                  if (end === 'over') {
-                    over.add(threadID);
+                  if (end === 'revoked') {
+                    revoked.add(threadID);
                   }
                 } finally {
                   steps.delete(threadID);

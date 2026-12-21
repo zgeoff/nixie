@@ -188,7 +188,7 @@ export interface Step<S extends Scope = AnyScope> {
   readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
 
   // One transaction, as the runner's feature. It throws StepOverError and writes nothing once the
-  // thread has finished since the step began.
+  // thread has finished since the step began, its cause was stopped, or the host is stopping.
   readonly commit: <T>(work: (tx: StepTx<S>) => Promise<T>) => Promise<T>;
 
   // The commit's own transaction again, from inside a port that the commit's work called. A runner

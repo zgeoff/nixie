@@ -47,9 +47,9 @@ export interface StepDeps {
   readonly say: WiredPort<[saying: Saying], string>;
 }
 
-// over: the step kept nothing to its end, as when its thread finished or its cause was stopped, so
-// stepping the thread again at once would end the same way.
-export type StepEnd = 'ran' | 'over';
+// revoked: the thread's cause was stopped, so every step of it ends at once, and stepping it again
+// this round would only end the same way.
+export type StepEnd = 'ended' | 'revoked';
 
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the thread
 // has not finished and its cause was not stopped since the step began, so a step that is over keeps
@@ -64,7 +64,7 @@ export async function runStep(
 
   // The thread finished, or a hold came, since it was listed.
   if (thread === null) {
-    return 'over';
+    return 'ended';
   }
 
   const capability = deps.makeCapability(
@@ -175,7 +175,7 @@ export async function runStep(
     // The thread finished or its cause was stopped under the step, and whoever did it decided what
     // comes next.
     if (error instanceof StepOverError || stopped.aborted) {
-      return 'over';
+      return capability.stopped.aborted ? 'revoked' : 'ended';
     }
 
     throw error;
@@ -192,7 +192,7 @@ export async function runStep(
     );
   }
 
-  return 'ran';
+  return 'ended';
 }
 
 // The thread as the step begins, or null when it is no longer open or a hold came since it was
