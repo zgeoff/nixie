@@ -626,20 +626,19 @@ test("it passes a task's message for the conversation on without asking, under t
   });
 });
 
-test('it lets a task find an earlier action by a word of what it did, through kernel_activity', async () => {
+test('it lets a task find an earlier action by a word of its result alone, through kernel_activity', async () => {
   const ctx = await setupTest([
     {
-      calls: [{ name: 'kernel_activity', input: { query: 'DESCALE', newestFirst: true } }],
+      calls: [{ name: 'kernel_activity', input: { query: 'STARTED', newestFirst: true } }],
       when: (request) => request.system.includes('Compare kettles'),
     },
     {
-      text: 'Found the reminder.',
+      text: 'Found the start.',
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
-  await ctx.setReminderInHalfAnHour('Descale the kettle');
   await ctx.startTask('Compare kettles', 'Compare three kettles and report the quietest.');
 
   await waitFor(() => {
@@ -654,7 +653,7 @@ test('it lets a task find an earlier action by a word of what it did, through ke
     name: 'kernel_activity',
     isError: false,
     text: expect.stringMatching(
-      /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"reminders\.set",[^\n]*"isStoppedEarly":false\}\n/u,
+      /^\{"records":\[\{"id":"[^"]+","shortID":"[^"]+","operation":"tasks\.start",[^\n]*"isStoppedEarly":false\}\n/u,
     ),
   });
 });
