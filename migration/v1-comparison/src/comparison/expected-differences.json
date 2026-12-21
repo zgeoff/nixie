@@ -258,8 +258,8 @@
       ]
     },
     {
-      "what": "v1 offers log_read, and v2 reads its record through kernel_activity",
-      "why": { "kind": "step", "step": "7d" },
+      "what": "v1 offers log_read to the conversation, and v2 builds it but gives no thread kind a row for it yet",
+      "why": { "kind": "step", "step": "8b" },
       "parts": [
         {
           "side": "v1",
@@ -267,7 +267,13 @@
           "part": "the tool log_read",
           "digest": "5a45290923ac",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
+        }
+      ]
+    },
+    {
+      "what": "v1 offers log_read_image, and v2 has no file delivery to read an image of the record from",
+      "why": { "kind": "step", "step": "8e" },
+      "parts": [
         {
           "side": "v1",
           "thread": "conversation",
