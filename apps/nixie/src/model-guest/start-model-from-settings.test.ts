@@ -3,8 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
-import { startImpSandboxes } from '@heynixie/sandbox-imp';
+import { startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
+import invariant from 'tiny-invariant';
 import type { NixieModelSettings } from './pick-model-settings.ts';
 import { startModelFromSettings } from './start-model-from-settings.ts';
 import type { ModelHostPorts } from './start-model-from-settings.ts';
@@ -21,6 +22,7 @@ async function setupTest() {
   // the operator's impd, reached through the fake's port, which runs each exec on the host
   const ports: ModelHostPorts = {
     openSandboxes: (toolTarget) => Promise.resolve(openSandboxes(toolTarget)),
+    openRuntime: () => startImpRuntime({ port: imp.port }),
     readGuestScript: () => Promise.resolve(new Uint8Array(8)),
   };
 
@@ -95,12 +97,8 @@ test("it pins the guest image, removes nothing until it claims its installation,
   });
 });
 
-test("it pins the code image when one is set, hands the code runner over, and removes this installation's code runs at claim", async () => {
+test('it pins the code image when one is set, and adds it again before each sandbox the code runtime makes', async () => {
   const ctx = await setupTest();
-
-  await ctx.leaveSandbox('code-run-5d3f2a10-8c4b-4e71-9a2d-6b0e1f7c3a58');
-
-  const otherRun = await ctx.leaveSandbox('code-run-9e41c7b2-0a6d-4f38-8b15-3c7d2e9f1a64');
 
   const running = await ctx.start({
     profile: {
@@ -119,22 +117,27 @@ test("it pins the code image when one is set, hands the code runner over, and re
     codeImage: `code@sha256:${'b'.repeat(64)}`,
   });
 
-  const removed = await running.claim('5d3f2a10-8c4b-4e71-9a2d-6b0e1f7c3a58');
-  const afterClaim = await ctx.readImpNames();
+  invariant(running.code !== null, 'a code image is set');
+
+  // impd evicts an image that no imp uses
+  ctx.imp.images.delete('nixie-code');
+
+  await running.code.runtime.create(
+    '7c1e9d42-3b8a-4f06-a5d1-2e8f4b6c9a30',
+    { image: 'nixie-code', limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 }, network: 'none' },
+    null,
+  );
 
   expect({
     adds: ctx.imp.imageAdds.map((image) => [image.name, image.ref]),
-    codeImage: running.code?.image,
-    removed,
-    afterClaim,
+    codeImage: running.code.image,
   }).toStrictEqual({
     adds: [
       ['nixie-model-guest', `guest@sha256:${'a'.repeat(64)}`],
       ['nixie-code', `code@sha256:${'b'.repeat(64)}`],
+      ['nixie-code', `code@sha256:${'b'.repeat(64)}`],
     ],
     codeImage: 'nixie-code',
-    removed: 1,
-    afterClaim: [otherRun.id],
   });
 });
 

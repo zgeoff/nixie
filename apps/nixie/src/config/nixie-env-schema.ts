@@ -53,6 +53,8 @@ export const nixieEnvSchema = z.strictObject({
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
+  NIXIE_HOST_ADDRESSES: text,
+  NIXIE_EGRESS_DENY: text,
 });
 
 function checked<T>(schema: z.ZodType<T, string>) {

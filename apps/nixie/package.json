@@ -34,6 +34,7 @@
     "@heynixie/rules": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/sandbox-imp": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
     "@heynixie/search": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/skills": "workspace:*",
@@ -52,7 +53,6 @@
   },
   "devDependencies": {
     "@heynixie/sandbox-docker": "workspace:*",
-    "@heynixie/sandboxes": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }

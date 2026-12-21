@@ -3,17 +3,25 @@ import { attachKey } from './attach-key.ts';
 import type { SandboxUse } from './attach-key.ts';
 import { SANDBOXES_SERVICE } from './constants.ts';
 import { makeDisposableSandboxes } from './life/make-disposable-sandboxes.ts';
+import type { DisposableLife } from './life/make-disposable-sandboxes.ts';
 import { requireAttached } from './require-attached.ts';
 import { toRuntimeSpec } from './to-runtime-spec.ts';
-import type { DisposableKind, DisposableSandboxes } from './types.ts';
+import type { DisposableKind, DisposableSandboxes, RefusingSandboxes } from './types.ts';
 
 // A kind of sandbox used once, such as a code run's. List the result in the feature's uses.
-export function createDisposableUse(kind: DisposableKind): DisposableSandboxes & SandboxUse {
-  const held: { sandboxes: DisposableSandboxes | null } = { sandboxes: null };
+export function createDisposableUse(
+  kind: DisposableKind & { readonly whenFull?: 'wait' },
+): DisposableSandboxes & SandboxUse;
+
+// One that refuses when full, or may, answers null then.
+export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse;
+
+export function createDisposableUse(kind: DisposableKind): RefusingSandboxes & SandboxUse {
+  const held: { sandboxes: DisposableLife | null } = { sandboxes: null };
 
   return {
     service: SANDBOXES_SERVICE,
-    open: (options) => requireAttached(held.sandboxes).open(options),
+    open: (options = {}) => requireAttached(held.sandboxes).open(options),
     [useKey]: { bind: () => () => {} },
     [attachKey]: {
       kind,

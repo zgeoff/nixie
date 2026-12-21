@@ -30,6 +30,12 @@ export function collectFollowUps(tables: readonly TableEntry[]): FollowUp[] {
         'Start v2 with each of these set as v1 ran with it. v2 keeps no stored setting for them yet.',
     },
     {
+      kind: 'set-bootstrap',
+      names: ['NIXIE_HOST_ADDRESSES', 'NIXIE_EGRESS_DENY'],
+      detail:
+        'Start v2 with these set to what v1 ran with as IMP_HOST_ADDRESSES and IMP_EGRESS_DENY, so nixie never reaches the same addresses.',
+    },
+    {
       kind: 'unset',
       names: ['NIXIE_DEFINITIONS_DIR'],
       detail:

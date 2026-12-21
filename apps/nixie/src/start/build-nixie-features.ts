@@ -127,7 +127,7 @@ export function buildNixieFeatures(actors: Actors, given?: NixieFeatureOptions) 
     files: parts.files,
     vault: parts.vault,
     services: [
-      ...buildNixieServices(options.zone()),
+      ...buildNixieServices(options.zone(), options.codeRunner),
       parts.files,
       parts.vault,
       assistant.agent,

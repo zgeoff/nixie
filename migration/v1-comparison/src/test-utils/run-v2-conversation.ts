@@ -1,6 +1,6 @@
 import { expect } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { startAssistantTestHost } from '@heynixie/nixie/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -28,13 +28,13 @@ interface ScriptedRequest {
 // Runs the comparison's scripted conversation through v2's standard distribution, and returns what
 // v2 sent the model. Call it from inside a test: the test host closes itself when the test ends.
 export async function runV2Conversation(): Promise<Transcript> {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost([], {
     startAtMs: Date.parse('2027-05-08T07:00:00Z'),
     ids: createTestIDs(),
     zone: 'Australia/Sydney',
-    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+    codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 
   const you = testHost.nixie.you;

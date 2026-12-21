@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { toThreadRef } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { QuestionID } from '@heynixie/kernel';
 import { systemClock } from '@zgeoff/std';
@@ -21,10 +21,10 @@ interface HeldCall {
 }
 
 async function setupTest(replies: readonly ScriptedReply[]) {
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost(replies, {
-    codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' },
+    codeRunner: { runtime: fake.runtime, image: 'code-test' },
   });
 
   let nixie = testHost.nixie;

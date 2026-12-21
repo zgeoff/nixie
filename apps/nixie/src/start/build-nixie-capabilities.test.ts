@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { MEMORY_SEARCH_OWNER } from '@heynixie/memory';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -36,10 +36,10 @@ function setupTest() {
         addedRows,
       }).assistant.taskToolNames,
     startHost: (withCodeRunner: boolean) => {
-      const fake = buildFakeCodeSandboxes(runFakeLines);
+      const fake = createFakeCodeRuntime(runFakeLines);
 
       const options = withCodeRunner
-        ? { codeRunner: { sandboxes: fake.sandboxes, image: 'code-test' } }
+        ? { codeRunner: { runtime: fake.runtime, image: 'code-test' } }
         : {};
 
       return startAssistantTestHost(

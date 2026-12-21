@@ -1,8 +1,7 @@
 import type { AnswerGuest, Guest } from '@heynixie/sandbox';
 import { RUNTIME_WAIT_MS } from '../constants.ts';
 import type { NewSandbox } from '../state/write-notes.ts';
-import { removeSandbox } from './remove-sandbox.ts';
-import type { SandboxLife } from './types.ts';
+import type { LateCreate, SandboxLife } from './types.ts';
 import { waitWithin } from './wait-within.ts';
 
 export interface CreatedSandbox {
@@ -10,35 +9,59 @@ export interface CreatedSandbox {
   readonly guest: Guest;
 }
 
-// Notes the sandbox, then has the runtime make it. One that arrives after its caller gave up is
-// destroyed when it does.
+export interface CreateRequest {
+  readonly signal?: AbortSignal | undefined;
+
+  // Takes over a noted sandbox whose create failed or was given up, which the runtime may still
+  // make.
+  readonly giveUp: (id: string, late: LateCreate) => void;
+}
+
+interface CreateOutcome {
+  isPending: boolean;
+}
+
+// Notes the sandbox, then has the runtime make it.
 export async function createSandbox(
   life: SandboxLife,
   sandbox: NewSandbox,
   answer: AnswerGuest | null,
-  signal?: AbortSignal,
+  request: CreateRequest,
 ): Promise<CreatedSandbox> {
   const id = await life.notes.began(sandbox);
 
+  const limitEndsAtMs = life.clock.now() + RUNTIME_WAIT_MS;
   const creating = life.runtime.create(id, sandbox.spec, answer);
+  const outcome: CreateOutcome = { isPending: true };
+
+  // Started before any wait on the create, so a create that settled is never read as pending.
+  void markSettled(creating, outcome);
 
   try {
     const guest = await waitWithin(creating, {
       clock: life.clock,
       limitMs: RUNTIME_WAIT_MS,
-      signal,
+      signal: request.signal,
     });
 
     return { id, guest };
   } catch (error) {
-    void removeLate(life, id, creating);
+    request.giveUp(id, {
+      creating,
+      limitEndsAtMs,
+      readIsPending: () => outcome.isPending,
+    });
+
     throw error;
   }
 }
 
-// A create that failed may still have left a sandbox behind.
-async function removeLate(life: SandboxLife, id: string, creating: Promise<Guest>): Promise<void> {
-  await Promise.allSettled([creating]);
+async function markSettled(creating: Promise<Guest>, outcome: CreateOutcome): Promise<void> {
+  try {
+    await creating;
+  } catch {
+    // The wait on the create hears of its failure.
+  }
 
-  await removeSandbox(life, id);
+  outcome.isPending = false;
 }

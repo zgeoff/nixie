@@ -1,32 +1,37 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import { CODE_RUN_LIMITS, RUN_SHORT_ID_PREFIX } from './constants.ts';
+import { sandboxes } from '@heynixie/sandboxes';
+import { CODE_RUN_LIMITS, CODE_RUN_SANDBOX_LIMITS, RUN_SHORT_ID_PREFIX } from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
-import { makeCodeRunSlots } from './run/make-code-run-slots.ts';
 import { CODE_MIGRATIONS } from './schema/code-migrations.ts';
 import { codeProjection } from './state/code-projection.ts';
 import type { CodeOptions, CodeTables } from './types.ts';
 
 // Code runs in sandboxes, and the files they write, which the files service keeps. Each run gets a
-// fresh sandbox, which it destroys before it keeps anything. Each call builds its own kit, so every
-// host installs a fresh code feature.
+// fresh sandbox with no network, which it closes before it keeps anything. A run past the slots is
+// refused at once. Each call builds its own kit, so every host installs a fresh code feature.
 export function code(options: CodeOptions) {
+  const runs =
+    options.image === null
+      ? null
+      : sandboxes.disposable({
+          name: 'run',
+          image: options.image,
+          limits: CODE_RUN_SANDBOX_LIMITS,
+          slots: CODE_RUN_LIMITS.runsAtOnce,
+          whenFull: 'refuse',
+        });
+
   const kit = defineFeature<CodeTables>()({
     name: 'code',
     subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX } },
     migrations: CODE_MIGRATIONS,
-    uses: { files: files.use() },
+    uses: { files: files.use(), ...(runs === null ? {} : { runs }) },
   });
 
-  const plan = {
-    sandboxes: options.sandboxes,
-    image: options.image,
-    clock: options.clock,
-    slots: makeCodeRunSlots(CODE_RUN_LIMITS.runsAtOnce),
-    files: kit.uses.files,
-  };
+  const plan = { runs, clock: options.clock, files: kit.uses.files };
 
   return kit.feature({
     operations: {

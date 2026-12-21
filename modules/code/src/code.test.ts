@@ -2,19 +2,30 @@ import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
-import type { Actor, SubjectRef } from '@heynixie/kernel';
+import type { Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
+import type { SandboxFailure } from '@heynixie/sandboxes';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { code } from './code.ts';
-import { buildFakeCodeSandboxes } from './test-utils/build-fake-code-sandboxes.ts';
+import { createFakeCodeRuntime } from './test-utils/create-fake-code-runtime.ts';
 import { runFakeLines } from './test-utils/run-fake-lines.ts';
 import type { FileMessage } from './types.ts';
 
 async function setupTest() {
   const ranFiles = z.object({ run: z.string(), files: z.array(z.string()) });
-  const fake = buildFakeCodeSandboxes(runFakeLines);
+  const fake = createFakeCodeRuntime(runFakeLines);
+  const failures: SandboxFailure[] = [];
+
+  // The running host's clock, which each run reads its wall time and call limit from, as the
+  // sandboxes service does.
+  const clock: Clock = {
+    now: () => running.host.clock.now(),
+    sleep: (durationMs, signal) => running.host.clock.sleep(durationMs, signal),
+  };
+
   const outside = createOutsideStorage();
   const delivered: FileMessage[] = [];
 
@@ -23,56 +34,68 @@ async function setupTest() {
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
 
-  const service = files.create({
-    storage: outside.storage,
-    userID: user.id,
-    threadType: 'agent.thread',
-    uploads: [],
-  });
+  // Fresh instances for each host, since each use binds to one running service.
+  const createParts = () => {
+    const service = files.create({
+      storage: outside.storage,
+      userID: user.id,
+      threadType: 'agent.thread',
+      uploads: [],
+    });
 
-  // The conversation's receiver, which gives each file to its thread as the message arrives.
-  const feature = code({
-    sandboxes: fake.sandboxes,
-    image: 'code-test',
-    clock: {
-      now: () => Date.now(),
-      sleep: (_durationMs, signal) =>
-        new Promise((resolve) => {
-          signal.addEventListener('abort', () => {
-            resolve();
-          });
-        }),
-    },
-    deliver: async (wired, message) => {
-      const [reason] = waiting;
+    // The conversation's receiver, which gives each file to its thread as the message arrives.
+    const feature = code({
+      image: 'code-test',
+      clock,
+      deliver: async (wired, message) => {
+        const [reason] = waiting;
 
-      if (reason !== undefined) {
-        return { kind: 'wait', reason };
-      }
+        if (reason !== undefined) {
+          return { kind: 'wait', reason };
+        }
 
-      const refused = await service.give(wired, {
-        fileIDs: message.files,
-        threadID: 'conversation',
-        message: message.source,
-        from: { kind: 'action', action: message.giver },
-      });
+        const refused = await service.give(wired, {
+          fileIDs: message.files,
+          threadID: 'conversation',
+          message: message.source,
+          from: { kind: 'action', action: message.giver },
+        });
 
-      invariant(refused === null, `the conversation refused the file: ${JSON.stringify(refused)}`);
+        invariant(
+          refused === null,
+          `the conversation refused the file: ${JSON.stringify(refused)}`,
+        );
 
-      delivered.push(message);
+        delivered.push(message);
 
-      return { kind: 'accepted', receipt: `receipt-${message.key}` };
-    },
-  });
+        return { kind: 'accepted', receipt: `receipt-${message.key}` };
+      },
+    });
 
-  const shed = createShed();
+    const sandboxesService = sandboxes.create({
+      runtime: fake.runtime,
+      onFailure: (failure) => {
+        failures.push(failure);
+      },
+    });
+
+    const shed = createShed();
+
+    return {
+      features: [feature, shed.feature],
+      services: [buildSubjectsService('agent', ['thread']), service, sandboxesService],
+    };
+  };
+
+  const first = createParts();
 
   const testHost = await startTestHost({
-    services: [buildSubjectsService('agent', ['thread']), service],
-    features: [feature, shed.feature],
+    services: first.services,
+    features: first.features,
     actors: [user, assistant],
   });
 
+  const running = { host: testHost };
   const reach = ['code.run', 'code.send-file', 'shed.paint'] as const;
 
   const inThread = (threadID: string) =>
@@ -101,8 +124,38 @@ async function setupTest() {
 
   return {
     fake,
+    advance: (durationMs: number) => {
+      running.host.clock.advance(durationMs);
+    },
+    failures,
     outside,
     delivered,
+
+    // Starts a new host over the same store and runtime, as a start after a kill does: the old
+    // host's handle refuses every write from the moment the restart begins.
+    restart: async () => {
+      const parts = createParts();
+
+      running.host = await running.host.restart(parts.features, parts.services);
+    },
+    cleanUp: () => running.host.runWorker('sandboxes.clean-up'),
+
+    // How many sandboxes the service still holds a note of.
+    countNotes: async () => {
+      const began = await running.host.readKindPayloads('sandboxes.began');
+      const gone = await running.host.readKindPayloads('sandboxes.gone');
+
+      return began.length - gone.length;
+    },
+    stopThread: (threadID: string) => {
+      const [subjects] = first.services;
+
+      invariant(subjects?.owner !== undefined, 'the subjects service has an owner');
+
+      return running.host.write(subjects.owner, (tx) =>
+        tx.stopCause({ type: 'agent.thread', id: threadID }),
+      );
+    },
     holdDeliveries: (reason: string) => {
       waiting.push(reason);
     },
@@ -253,7 +306,7 @@ test("it refuses a task's file to the conversation and to another task", async (
     ],
   } as const;
 
-  expect({ results, created: ctx.fake.created.length }).toStrictEqual({
+  expect({ results, created: ctx.fake.made.length }).toStrictEqual({
     results: [refused, refused],
     created: 1,
   });
@@ -493,16 +546,206 @@ test('it keeps nothing from a run whose input file was forgotten between its pre
   });
 });
 
-test('it gives each run a sandbox of its own, and destroys it before it answers', async () => {
+test('it opens each sandbox from the code image with no network, no answer and the code limits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
+
+  expect(ctx.fake.made).toStrictEqual([
+    {
+      id: expect.any(String),
+      spec: {
+        image: 'code-test',
+        limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
+        network: 'none',
+      },
+      hasAnswer: false,
+    },
+  ]);
+});
+
+test('it gives each run a sandbox of its own, and destroys it when the program ends, before it answers', async () => {
   const ctx = await setupTest();
 
   await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
   await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 2' });
 
-  expect({ created: ctx.fake.created, destroyed: ctx.fake.destroyed }).toStrictEqual({
-    created: ['fake-1', 'fake-2'],
-    destroyed: ['fake-1', 'fake-2'],
+  const made = ctx.fake.made.map((sandbox) => sandbox.id);
+
+  expect({ made: made.length, destroyed: ctx.fake.destroyed }).toStrictEqual({
+    made: 2,
+    destroyed: made,
   });
+});
+
+test('it destroys the sandbox and returns the call-time error when the call passes 120 s', async () => {
+  const ctx = await setupTest();
+
+  const runLines = ctx.fake.exec;
+  const started = Promise.withResolvers<void>();
+
+  // a program that ignores the stop at its wall time, as a runtime that lost the guest does
+  ctx.fake.exec = (command, held, signal) => {
+    if (command.argv[0] !== 'setpriv') {
+      return runLines(command, held, signal);
+    }
+
+    started.resolve();
+
+    return Promise.withResolvers<never>().promise;
+  };
+
+  const running = ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
+
+  await started.promise;
+
+  ctx.advance(120_000);
+
+  const result = await running;
+
+  await waitFor(() => {
+    expect(ctx.fake.destroyed).toHaveLength(1);
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      kind: 'refused',
+      message: 'The code run took more than 120 s, so nixie stopped it.',
+    },
+  });
+});
+
+test('it retries a failed destroy every 60 s, and holds the slot until it succeeds', async () => {
+  const ctx = await setupTest();
+
+  const record = ctx.fake.at;
+  const runtime = { isDown: true };
+
+  ctx.fake.at = (moment, id) =>
+    moment === 'destroy' && runtime.isDown
+      ? Promise.reject(new Error('the runtime is down'))
+      : record(moment, id);
+
+  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
+  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 2' });
+
+  const refused = await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 3' });
+
+  runtime.isDown = false;
+
+  ctx.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.fake.destroyed).toHaveLength(2);
+  });
+
+  const afterRetry = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'echo 4',
+  });
+
+  expect({ refused, afterRetry: afterRetry.kind }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        kind: 'refused',
+        message:
+          '2 code runs are in progress, which is the most at once. Call again when one has returned.',
+      },
+    },
+    afterRetry: 'done',
+  });
+});
+
+test('it destroys its sandbox and runs nothing when its thread stops during the create', async () => {
+  const ctx = await setupTest();
+
+  const runLines = ctx.fake.exec;
+  const programs: string[] = [];
+
+  ctx.fake.exec = (command, held, signal) => {
+    programs.push(command.argv.join(' '));
+
+    return runLines(command, held, signal);
+  };
+
+  ctx.fake.gate.isHeld = true;
+
+  const running = ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 1' });
+
+  await waitFor(() => {
+    expect(ctx.fake.gate.waiting).toHaveLength(1);
+  });
+
+  await ctx.stopThread('tasks/seed-order');
+
+  ctx.fake.gate.waiting[0]?.resolve();
+
+  const result = await running;
+
+  await waitFor(() => {
+    expect(ctx.fake.held.size).toBe(0);
+  });
+
+  expect({ result, programs, made: ctx.fake.made.length }).toStrictEqual({
+    result: { kind: 'revoked', cause: { type: 'agent.thread', id: 'tasks/seed-order' } },
+    programs: [],
+    made: 1,
+  });
+});
+
+test("it removes a run's sandbox and note on the next start when the old host's destroy failed", async () => {
+  const ctx = await setupTest();
+
+  const record = ctx.fake.at;
+  const runtime = { isDown: true };
+
+  ctx.fake.at = (moment, id) =>
+    moment === 'destroy' && runtime.isDown
+      ? Promise.reject(new Error('the runtime is down'))
+      : record(moment, id);
+
+  const runLines = ctx.fake.exec;
+  const started = Promise.withResolvers<void>();
+
+  // a program that runs until it is stopped, as a long one does
+  ctx.fake.exec = (command, held, signal) => {
+    if (command.argv[0] !== 'setpriv') {
+      return runLines(command, held, signal);
+    }
+
+    started.resolve();
+
+    const stopped = Promise.withResolvers<never>();
+
+    signal?.addEventListener('abort', () => {
+      stopped.reject(new Error('the program was stopped'));
+    });
+
+    return stopped.promise;
+  };
+
+  const running = ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
+
+  await started.promise;
+
+  await ctx.restart();
+  await Promise.allSettled([running]);
+
+  const heldAfterRestart = ctx.fake.held.size;
+
+  runtime.isDown = false;
+
+  await ctx.cleanUp();
+
+  expect({
+    heldAfterRestart,
+    held: ctx.fake.held.size,
+    notes: await ctx.countNotes(),
+  }).toStrictEqual({ heldAfterRestart: 1, held: 0, notes: 0 });
 });
 
 test('it refuses a third run while two are in progress, and creates no sandbox for it', async () => {
@@ -527,7 +770,7 @@ test('it refuses a third run while two are in progress, and creates no sandbox f
 
   await Promise.all([first, second]);
 
-  expect({ third, specs: ctx.fake.specs.length }).toStrictEqual({
+  expect({ third, specs: ctx.fake.made.length }).toStrictEqual({
     third: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -553,7 +796,7 @@ test('it tells the model a damaged input file is damaged, and creates no sandbox
     files: [{ path: 'radish.txt', file }],
   });
 
-  expect({ result, created: ctx.fake.created.length }).toStrictEqual({
+  expect({ result, created: ctx.fake.made.length }).toStrictEqual({
     result: {
       kind: 'refused',
       actionID: expect.any(String),

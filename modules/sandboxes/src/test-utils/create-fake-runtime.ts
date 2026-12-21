@@ -2,6 +2,7 @@ import type {
   AnswerGuest,
   ExecResult,
   Guest,
+  RunSpec,
   RuntimeSpec,
   SandboxRuntime,
 } from '@heynixie/sandbox';
@@ -15,7 +16,22 @@ interface FakeSandbox {
   answer: AnswerGuest | null;
 }
 
-export type RuntimeMoment = 'create' | 'created' | 'destroy' | 'destroyed' | 'sleep' | 'open';
+export type RuntimeMoment =
+  | 'create'
+  | 'created'
+  | 'destroy'
+  | 'destroyed'
+  | 'sleep'
+  | 'open'
+  | 'copy-out';
+
+// Runs one command in an awake sandbox, with the files it holds by path, which the command may
+// change. The signal aborts when the caller stops the command.
+export type FakeExec = (
+  command: RunSpec,
+  files: Map<string, string>,
+  signal: AbortSignal | undefined,
+) => Promise<ExecResult>;
 
 export interface FakeRuntime {
   readonly runtime: SandboxRuntime;
@@ -25,6 +41,9 @@ export interface FakeRuntime {
 
   // Runs at each step, so a test can fail one, or never answer as a process that died does.
   at: (moment: RuntimeMoment, id: string) => Promise<void>;
+
+  // Left as it starts, each command exits 0 and prints nothing.
+  exec: FakeExec;
 }
 
 // A sandbox runtime in memory, whose sandboxes hold files as a disk does, and listen for their
@@ -37,6 +56,17 @@ export function createFakeRuntime(
   const fake: FakeRuntime = {
     held,
     at: () => Promise.resolve(),
+    exec: () => {
+      const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
+
+      return Promise.resolve({
+        code: 0,
+        signal: null,
+        stdout: empty,
+        stderr: empty,
+        durationMs: 0,
+      });
+    },
     runtime: {
       networks,
       create: async (id, spec, answer) => {
@@ -46,7 +76,7 @@ export function createFakeRuntime(
 
         await fake.at('created', id);
 
-        return buildGuest(held, id);
+        return buildGuest(fake, id);
       },
       open: async (id, _spec, answer) => {
         await fake.at('open', id);
@@ -60,7 +90,7 @@ export function createFakeRuntime(
         sandbox.isAwake = true;
         sandbox.answer = answer;
 
-        return buildGuest(held, id);
+        return buildGuest(fake, id);
       },
       sleep: async (id) => {
         await fake.at('sleep', id);
@@ -85,7 +115,9 @@ export function createFakeRuntime(
   return fake;
 }
 
-function buildGuest(held: ReadonlyMap<string, FakeSandbox>, id: string): Guest {
+function buildGuest(fake: FakeRuntime, id: string): Guest {
+  const held = fake.held;
+
   // A sandbox that went, or sleeps, runs nothing.
   const readAwake = (): FakeSandbox => {
     const sandbox = held.get(id);
@@ -98,14 +130,7 @@ function buildGuest(held: ReadonlyMap<string, FakeSandbox>, id: string): Guest {
   };
 
   return {
-    exec: () =>
-      Promise.try((): ExecResult => {
-        readAwake();
-
-        const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
-
-        return { code: 0, signal: null, stdout: empty, stderr: empty, durationMs: 0 };
-      }),
+    exec: (command, signal) => Promise.try(() => fake.exec(command, readAwake().files, signal)),
     spawn: () => Promise.reject(new Error('the fake sandbox spawns nothing')),
     copyIn: (files) =>
       Promise.try(() => {
@@ -113,13 +138,14 @@ function buildGuest(held: ReadonlyMap<string, FakeSandbox>, id: string): Guest {
           readAwake().files.set(file.path, new TextDecoder().decode(file.content));
         }
       }),
-    copyOut: (paths) =>
-      Promise.try(() =>
-        paths.map((path) => ({
-          path,
-          content: new TextEncoder().encode(readAwake().files.get(path) ?? ''),
-        })),
-      ),
+    copyOut: async (paths) => {
+      await fake.at('copy-out', id);
+
+      return paths.map((path) => ({
+        path,
+        content: new TextEncoder().encode(readAwake().files.get(path) ?? ''),
+      }));
+    },
     readFilePaths: () => Promise.try(() => [...readAwake().files.keys()]),
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
   };

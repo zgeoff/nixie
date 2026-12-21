@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CODE_RUN_OWNER } from '@heynixie/code';
 import type { SendRequest } from '@heynixie/model-provider';
-import type { ToolTargetResolver } from '@heynixie/sandbox';
-import { buildImpPort, startImpSandboxes } from '@heynixie/sandbox-imp';
-import type { ImpSandboxes } from '@heynixie/sandbox-imp';
+import type { SandboxRuntime, ToolTargetResolver } from '@heynixie/sandbox';
+import { buildImpPort, startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
+import type { ImpSandboxImage, ImpSandboxes } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildHostSandboxes } from './build-host-sandboxes.ts';
@@ -14,9 +13,13 @@ import { MODEL_GUEST_OWNER } from './start-model-sandboxes.ts';
 import { startNixieModel } from './start-nixie-model.ts';
 import type { NixieModelRunning } from './start-nixie-model.ts';
 
-// The sandboxes the guests and the model's code run in, and the guest each guest sandbox runs.
+// The sandboxes the guests run in, the runtime the model's code runs on, and the guest each guest
+// sandbox runs.
 export interface ModelHostPorts {
   readonly openSandboxes: (toolTarget: ToolTargetResolver) => Promise<ImpSandboxes>;
+
+  // opened only when a code image is set
+  readonly openRuntime: () => Promise<SandboxRuntime>;
   readonly readGuestScript: () => Promise<Uint8Array<ArrayBuffer>>;
 }
 
@@ -34,8 +37,8 @@ export interface ModelFromSettings extends NixieModelRunning {
   // where the model's code runs; null when no code image is set
   readonly code: NixieCodeRunner | null;
 
-  // Names the installation once its store is held, removes the guest and code sandboxes its own
-  // last run left, and lets the guests and code runs start.
+  // Names the installation once its store is held, removes the guest sandboxes its own last run
+  // left, and lets the guests start.
   readonly claim: (installationID: string) => Promise<number>;
 }
 
@@ -43,9 +46,9 @@ export interface ModelFromSettings extends NixieModelRunning {
 const MODEL_IMAGE_NAME = 'nixie-model-guest';
 const CODE_IMAGE_NAME = 'nixie-code';
 
-// Starts the production model, with the code sandboxes when a code image is set, on a runtime
-// other hosts may share: impd unless the caller passes its own ports. No sandbox is removed or
-// started until the caller claims the installation whose store it holds.
+// Starts the production model on a runtime other hosts may share: impd unless the caller passes its
+// own ports. No guest sandbox is removed or started until the caller claims the installation whose
+// store it holds. With a code image set, it opens the runtime the model's code runs on.
 export async function startModelFromSettings(
   settings: NixieModelSettings,
   dataPath: string,
@@ -57,13 +60,17 @@ export async function startModelFromSettings(
   const shared = await ports.openSandboxes(() => ({ path: socketPath }));
   const guestScript = await ports.readGuestScript();
 
-  const host = buildHostSandboxes(shared, [MODEL_GUEST_OWNER, CODE_RUN_OWNER]);
+  const host = buildHostSandboxes(shared, [MODEL_GUEST_OWNER]);
 
   await host.sandboxes.addImage({ name: MODEL_IMAGE_NAME, ref: settings.image });
 
-  if (settings.codeImage !== null) {
-    await host.sandboxes.addImage({ name: CODE_IMAGE_NAME, ref: settings.codeImage });
-  }
+  const code =
+    settings.codeImage === null
+      ? null
+      : await openCodeRunner(ports, host.sandboxes, {
+          name: CODE_IMAGE_NAME,
+          ref: settings.codeImage,
+        });
 
   const running = await startNixieModel({
     profile: settings.profile,
@@ -80,8 +87,7 @@ export async function startModelFromSettings(
 
   return {
     model: running.model,
-    code:
-      settings.codeImage === null ? null : { sandboxes: host.sandboxes, image: CODE_IMAGE_NAME },
+    code,
     claim: host.claim,
     stop: async () => {
       host.close();
@@ -102,6 +108,11 @@ function buildImpdPorts(settings: NixieModelSettings): ModelHostPorts {
         toolTarget,
       });
     },
+    openRuntime: async () => {
+      const token = await readTrimmed(settings.impdTokenPath);
+
+      return startImpRuntime({ port: buildImpPort({ url: settings.impdURL, token }) });
+    },
     readGuestScript: async () => {
       const bytes = await Bun.file(join(import.meta.dir, 'model-guest.js')).arrayBuffer();
 
@@ -114,4 +125,28 @@ async function readTrimmed(path: string): Promise<string> {
   const text = await readFile(path, 'utf8');
 
   return text.trim();
+}
+
+// The runtime makes a sandbox from an image impd holds by name, and impd may evict an image that no
+// imp uses, so it adds the code image now and again before each create.
+async function openCodeRunner(
+  ports: ModelHostPorts,
+  sandboxes: Pick<ImpSandboxes, 'addImage'>,
+  image: ImpSandboxImage,
+): Promise<NixieCodeRunner> {
+  await sandboxes.addImage(image);
+
+  const runtime = await ports.openRuntime();
+
+  return {
+    image: image.name,
+    runtime: {
+      ...runtime,
+      create: async (id, spec, answer) => {
+        await sandboxes.addImage(image);
+
+        return runtime.create(id, spec, answer);
+      },
+    },
+  };
 }

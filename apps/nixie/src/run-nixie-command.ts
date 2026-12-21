@@ -310,6 +310,7 @@ async function runStart(
 
   const hosted = await openCopiedHost(opened.store, opened.keyRing, settings, {
     ...deps,
+    deniedRanges: settings.deniedRanges,
     onUpdate: previews.writeUpdate,
     onWorkerFailure: (failure) => {
       io.print(`worker warning: ${failure.worker}: ${failure.reason}`);

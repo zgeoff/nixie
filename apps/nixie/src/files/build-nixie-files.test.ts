@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { toThreadRef } from '@heynixie/agent';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import {
   addCameraData,
@@ -38,7 +38,7 @@ async function setupTest() {
       onCommitHookError: (error: unknown) => {
         throw error;
       },
-      code: { sandboxes: buildFakeCodeSandboxes(runFakeLines).sandboxes, image: 'code-test' },
+      code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
     },
   );
 

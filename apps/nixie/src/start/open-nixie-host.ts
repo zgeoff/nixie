@@ -122,7 +122,8 @@ async function resolveNixiePlan(
   }
 
   const network = buildStoppableWaysOut(
-    deps.network ?? openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: [] }),
+    deps.network ??
+      openNetwork({ resolveHost: resolveHostAddresses, deniedRanges: deps.deniedRanges ?? [] }),
   );
 
   const nixie = buildNixie(installation.actors, {
@@ -138,6 +139,8 @@ async function resolveNixiePlan(
   );
 
   if (issue !== null) {
+    network.stop();
+
     const closing = await nixie.closeSearch();
 
     return { kind: 'refused', reason: 'consent', detail: [issue, ...closing].join('; ') };
@@ -155,12 +158,16 @@ async function startNixie(
     stopTimeoutMs: NIXIE_STOP_TIMEOUT_MS,
     ...(deps.onWorkerFailure === undefined ? {} : { onWorkerFailure: deps.onWorkerFailure }),
   }).catch(async (error: unknown) => {
+    deps.stopNetwork();
+
     await nixie.closeSearch();
 
     throw error;
   });
 
   if (started.kind === 'refused') {
+    deps.stopNetwork();
+
     const closing = await nixie.closeSearch();
 
     return { ...started, detail: [started.detail, ...closing].join('; ') };

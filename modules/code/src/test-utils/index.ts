@@ -1,3 +1,3 @@
-export { buildFakeCodeSandboxes } from './build-fake-code-sandboxes.ts';
-export type { FakeCodeSandboxes, FakeProgram, FakeRun } from './build-fake-code-sandboxes.ts';
+export { createFakeCodeRuntime } from './create-fake-code-runtime.ts';
+export type { FakeCodeRuntime, FakeProgram, FakeRun } from './create-fake-code-runtime.ts';
 export { runFakeLines } from './run-fake-lines.ts';

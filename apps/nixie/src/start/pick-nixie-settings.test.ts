@@ -32,6 +32,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -58,6 +59,7 @@ test('it reads the owner zone, the port and the web folder for a start', () => {
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -103,6 +105,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       model: null,
       encoderDir: '/app/encoder',
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -127,7 +130,52 @@ test('it starts with the files folder set, so the files keep their bytes there',
       model: null,
       encoderDir: null,
       filesDir: '/data/files',
+      deniedRanges: [],
     },
+  });
+});
+
+test("it reads the ranges a start's network never reaches, the host's addresses first", () => {
+  const picked = pickNixieSettings(
+    parseNixieEnv({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
+      NIXIE_EGRESS_DENY: '198.51.100.0/24',
+    }),
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    settings: {
+      dataPath: '/data/nixie.db',
+      rootKeyPath: '/keys/root.key',
+      zone: 'UTC',
+      serve: null,
+      model: null,
+      encoderDir: null,
+      filesDir: null,
+      deniedRanges: ['203.0.113.7/24', '198.51.100.0/24'],
+    },
+  });
+});
+
+test('it refuses a start whose deny list holds something that is no address, naming the setting', () => {
+  const picked = pickNixieSettings(
+    parseNixieEnv({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_EGRESS_DENY: 'shed.example',
+    }),
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'refused',
+    reason: 'network',
+    detail:
+      'NIXIE_EGRESS_DENY holds shed.example, which is not an address or a network. Set it to addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   });
 });
 
@@ -168,6 +216,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -258,6 +307,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -335,6 +385,7 @@ test('it installs with model and serve settings set, since install runs and serv
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -412,6 +463,7 @@ test.each([
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   } as const;
 
@@ -458,6 +510,7 @@ test('it ignores variables nixie does not read, such as PATH, HOME and other NIX
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });
@@ -592,6 +645,7 @@ test('it installs with an owner token, an unwired setting and a code image with 
       model: null,
       encoderDir: null,
       filesDir: null,
+      deniedRanges: [],
     },
   });
 });

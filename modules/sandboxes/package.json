@@ -5,7 +5,8 @@
   "description": "the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

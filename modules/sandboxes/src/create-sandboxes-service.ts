@@ -68,11 +68,13 @@ export function createSandboxesService(
     },
     start: (uses, context) => {
       const live = new Set<string>();
+      const stopping = new AbortController();
 
       const life: SandboxLife = {
         runtime: options.runtime,
         clock: context.clock,
         onFailure: options.onFailure,
+        stopping: stopping.signal,
         live,
         notes: {
           began: (sandbox) =>
@@ -139,6 +141,8 @@ export function createSandboxesService(
       return {
         workers: [cleanUp],
         stop: () => {
+          stopping.abort();
+
           for (const [, use] of named) {
             use[attachKey].release();
           }

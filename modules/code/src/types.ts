@@ -1,30 +1,10 @@
 import type { StagedFile } from '@heynixie/files';
 import type { ActionOrigin, Clock, SubjectRef, WiredPort } from '@heynixie/kernel';
 
-// The sandbox port. Code declares only what it calls; the distribution passes a sandbox adapter,
-// which fits it structurally.
+// What a code run calls on its open sandbox, which the sandboxes service's sandbox fits
+// structurally.
 
-interface CodeSandboxLimits {
-  readonly vcpus: number;
-  readonly memoryMiB: number;
-
-  // the guest's writable disk, which holds every file it writes
-  readonly diskMiB: number;
-}
-
-export interface CodeSandboxSpec {
-  // the image's name in the sandbox runtime
-  readonly image: string;
-
-  // who the sandbox belongs to, so a restarted host can find and remove what it left
-  readonly owner: string;
-  readonly limits: CodeSandboxLimits;
-
-  // a code run's sandbox has no way out at all
-  readonly toolRoute: false;
-}
-
-export interface CodeCommand {
+interface CodeCommand {
   readonly argv: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
@@ -62,21 +42,12 @@ export interface CodeSandbox {
 
   // never rejects
   readonly readMemoryKills: (signal?: AbortSignal) => Promise<MemoryKillRead>;
-
-  // ends every process in the sandbox; safe to call twice
-  readonly destroy: () => Promise<void>;
-}
-
-export interface CodeSandboxes {
-  readonly create: (spec: CodeSandboxSpec) => Promise<CodeSandbox>;
 }
 
 export interface CodeOptions {
-  // null when the distribution has no code image: every run then refuses and says why
-  readonly sandboxes: CodeSandboxes | null;
-
-  // the code image's name in the sandbox runtime
-  readonly image: string;
+  // The code image's name in the sandbox runtime. Null when the distribution has no code image:
+  // the feature then uses no sandboxes, and every run refuses and says why.
+  readonly image: string | null;
   readonly clock: Clock;
 
   // the receiver of a sent file, such as the conversation

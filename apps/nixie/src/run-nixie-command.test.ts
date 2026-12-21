@@ -18,7 +18,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFolderStorage } from '@heynixie/files';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
-import { startImpSandboxes } from '@heynixie/sandbox-imp';
+import { startImpRuntime, startImpSandboxes } from '@heynixie/sandbox-imp';
 import { startFakeImp } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, openWriterLock } from '@heynixie/store-sqlite';
 import { systemClock } from '@zgeoff/std';
@@ -223,6 +223,7 @@ function setupTest() {
 
       const modelPorts: ModelHostPorts = {
         openSandboxes: (toolTarget) => Promise.resolve(openSandboxes(toolTarget)),
+        openRuntime: () => startImpRuntime({ port: imp.port }),
         readGuestScript: () => Promise.resolve(new Uint8Array(8)),
       };
 

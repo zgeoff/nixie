@@ -1,4 +1,4 @@
-import type { FakeRun } from './build-fake-code-sandboxes.ts';
+import type { FakeRun } from './create-fake-code-runtime.ts';
 
 // Runs a program of lines: "echo TEXT" prints TEXT and a newline, "write PATH TEXT" writes a file,
 // "cat PATH" prints an input file, and "fill N" prints N copies of the letter a.
