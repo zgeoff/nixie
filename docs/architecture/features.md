@@ -44,7 +44,7 @@ So declare `impact` truthfully, and the ask follows from it.
 
 ## Operations
 
-An operation needs `description`, `input`, `output`, `impact`, `describe` and `apply`, and no more.
+An operation needs `description`, `input`, `output`, `impact`, `describe` and `apply`.
 
 - Write `description` for the model. It is the one place for when and how the model uses the
   operation, and the regular tool's description is this text, word for word.
