@@ -212,8 +212,34 @@ test('it keeps citing a source forgotten since, when an edit leaves from out', a
 
   expect(edited).toMatchObject({ kind: 'done' });
 
-  expect(recalled.items.map((item) => item.sources)).toStrictEqual([
-    [{ source: letter, isForgotten: true }],
+  expect(recalled.items.map((item) => [item.version, item.text, item.sources])).toStrictEqual([
+    [2, 'Waters the ferns on Fridays', [{ source: letter, isForgotten: true }]],
+  ]);
+});
+
+test('it keeps every source of the version it edits when an edit cites an empty from', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      text: 'Waters the ferns on Thursdays',
+      subject: 'owner',
+      from: [letter],
+    }),
+  );
+
+  await ctx.owner.act('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Waters the ferns on Fridays',
+    from: [],
+  });
+
+  const recalled = await readDoneValue(ctx.owner.act('memory.recall', { items: [written.itemID] }));
+
+  expect(recalled.items.map((item) => [item.version, item.sources])).toStrictEqual([
+    [2, [{ source: letter, isForgotten: false }]],
   ]);
 });
 
