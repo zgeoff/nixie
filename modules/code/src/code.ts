@@ -1,6 +1,6 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import { CODE_RUN_LIMITS } from './constants.ts';
+import { CODE_RUN_LIMITS, RUN_SHORT_ID_PREFIX } from './constants.ts';
 import { buildForgetRun } from './operations/build-forget-run.ts';
 import { buildRunCode } from './operations/build-run-code.ts';
 import { buildSendFile } from './operations/build-send-file.ts';
@@ -15,7 +15,7 @@ import type { CodeOptions, CodeTables } from './types.ts';
 export function code(options: CodeOptions) {
   const kit = defineFeature<CodeTables>()({
     name: 'code',
-    subjects: { run: { shortIDPrefix: 'exe' } },
+    subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX } },
     migrations: CODE_MIGRATIONS,
     uses: { files: files.use() },
   });

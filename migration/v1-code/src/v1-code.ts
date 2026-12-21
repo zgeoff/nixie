@@ -1,6 +1,9 @@
-import { CODE_KINDS, FILE_SUBJECT_TYPE, buildCodeImportEvents } from '@heynixie/code/import';
+import { RUN_SHORT_ID_PREFIX, buildCodeImportEvents } from '@heynixie/code/import';
 import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
+import { readImportedFile, writeImportedBytes } from '@heynixie/files/import';
+import { SHORT_ID_BYTES, buildShortID } from '@heynixie/kernel';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
   FeatureImporter,
@@ -17,9 +20,9 @@ import { readStagedFiles } from './staged/read-staged-files.ts';
 import { readStagedSends } from './staged/read-staged-sends.ts';
 import type { CodePlan } from './types.ts';
 
-// Copies each file a v1 tool run wrote out of the imported history into the code feature, under the
-// ID the model already saw, and marks each file v1 showed in a thread as sent, sending nothing.
-// Forgetting a copy erases the v1 records it came from; forgetting the history leaves the copy.
+// Copies each v1 code file into the files service under the ID the model saw, and opens each file v1
+// showed in a thread to that thread, sending nothing. Forgetting a copy erases the v1 records it
+// came from; forgetting the history leaves the copy.
 export function v1Code(): FeatureImporter {
   return {
     name: 'code',
@@ -77,11 +80,17 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
         );
       }
 
-      return importEvents(
-        tx,
-        log,
-        buildCodeImportEvents(planned.plan, () => crypto.randomUUID()),
-      );
+      const events = buildCodeImportEvents(planned.plan, () => crypto.randomUUID());
+
+      const result = await importEvents(tx, log, events.records);
+
+      if (result.kind === 'imported') {
+        for (const content of events.contents) {
+          await writeImportedBytes(tx, content.fileID, content.sealed);
+        }
+      }
+
+      return result;
     });
 
     if (written.kind === 'imported') {
@@ -106,11 +115,9 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
   }
 }
 
-const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
-
-// A code run's short ID in the kernel's form: its prefix, then four base-36 characters.
+// A code run's short ID in the form the kernel gives a running host's runs.
 function buildRunShortID(): string {
-  return `c${[...crypto.getRandomValues(new Uint8Array(4))].map((byte) => ALPHABET.charAt(byte % 36)).join('')}`;
+  return buildShortID(RUN_SHORT_ID_PREFIX, crypto.getRandomValues(new Uint8Array(SHORT_ID_BYTES)));
 }
 
 async function countImported(
@@ -132,8 +139,8 @@ async function countImported(
 }
 
 // Holds the store to what the import plans for each v1 file: a copy left out is absent, and a copy
-// holds the history attachment's bytes, in the scope v1 kept the file in, with one send mark for
-// each v1 send the plan keeps, in that send's scope.
+// holds the history attachment's bytes, open to the thread v1 kept the file in and to each thread
+// a send the plan keeps showed it in.
 function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
   const data = readV1CodeSource(source);
 
@@ -174,43 +181,27 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
 
       invariant(want.kind === 'present', `the plan copies ${file.fileID} only from its history`);
 
-      if (subject?.type !== FILE_SUBJECT_TYPE) {
+      const copy =
+        subject?.type === FILE_SUBJECT_TYPE ? await readImportedFile(tx, log, subject.id) : null;
+
+      if (copy === null) {
         mismatches.push({ what: `code file ${file.fileID}`, detail: 'it was not imported' });
         continue;
       }
 
-      const copy = await log.readAttachment(tx, subject.id);
-      const events = await log.read(tx, { subject, limit: 1000 });
-
-      const scope = events.find((event) => event.kind === CODE_KINDS.fileImported)?.clear?.[
-        'scope'
-      ];
-
-      const sentScopes = events
-        .filter((event) => event.kind === CODE_KINDS.sendImported)
-        .map((event) => describeScope(event.clear?.['scope']))
-        .toSorted();
-
-      const wantScopes = outcome.sendScopes.toSorted();
-
-      if (copy.kind !== 'present' || !Buffer.from(copy.bytes).equals(Buffer.from(want.content))) {
+      if (copy.bytes === null || !Buffer.from(copy.bytes).equals(Buffer.from(want.content))) {
         mismatches.push({
           what: `code file ${file.fileID}`,
           detail: 'its copy differs from the history attachment',
         });
       }
 
-      if (scope !== outcome.scope) {
-        mismatches.push({
-          what: `code file ${file.fileID}`,
-          detail: `it sits in ${describeScope(scope)}, and v1 kept it in ${outcome.scope}`,
-        });
-      }
+      const wantThreads = [...new Set([outcome.scope, ...outcome.sendScopes])].toSorted();
 
-      if (sentScopes.join('\n') !== wantScopes.join('\n')) {
+      if (copy.threadIDs.join('\n') !== wantThreads.join('\n')) {
         mismatches.push({
           what: `code file ${file.fileID}`,
-          detail: `v1 sent it to ${listScopes(wantScopes)}, and the imported send marks name ${listScopes(sentScopes)}`,
+          detail: `v1 kept or sent it in ${listThreads(wantThreads)}, and the copy opens to ${listThreads(copy.threadIDs)}`,
         });
       }
     }
@@ -219,11 +210,6 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
   });
 }
 
-// A stored scope as text: a string as it is, and any other value as JSON, so a mismatch names it.
-function describeScope(scope: unknown): string {
-  return typeof scope === 'string' ? scope : (JSON.stringify(scope) ?? 'undefined');
-}
-
-function listScopes(scopes: readonly string[]): string {
-  return scopes.length === 0 ? 'no thread' : scopes.join(', ');
+function listThreads(threadIDs: readonly string[]): string {
+  return threadIDs.length === 0 ? 'no thread' : threadIDs.join(', ');
 }

@@ -45,15 +45,7 @@ const CONVERSATION_THREAD = 'conversation';
 export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
   const runs: CodeImportRun[] = [];
 
-  const copied = new Map<
-    string,
-    {
-      readonly fileID: string;
-      readonly runID: string;
-      readonly name: string;
-      readonly scope: string;
-    }
-  >();
+  const copied = new Map<string, { readonly fileID: string; readonly scope: string }>();
 
   const left = { forgotten: 0, discarded: 0, lost: 0, offThread: 0 };
 
@@ -105,12 +97,7 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
         content: staged.content,
       });
 
-      copied.set(file.fileID, {
-        fileID,
-        runID,
-        name: path.slice(path.lastIndexOf('/') + 1),
-        scope: pickCodeScope(record.thread),
-      });
+      copied.set(file.fileID, { fileID, scope: pickCodeScope(record.thread) });
 
       if (record.thread !== CONVERSATION_THREAD) {
         filesByTask.set(record.thread, (filesByTask.get(record.thread) ?? 0) + 1);
@@ -176,11 +163,9 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
 
     sends.push({
       fileID: file.fileID,
-      runID: file.runID,
       scope: pickCodeScope(send.thread),
       atMs: record.recordedAtMs,
       actorID: inputs.assistantID,
-      name: file.name,
       sourceEventID: inputs.eventIDOf(send.sequence),
     });
   }

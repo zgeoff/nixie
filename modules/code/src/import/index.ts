@@ -9,4 +9,4 @@ export type {
   CodeImportSend,
 } from './build-code-import-events.ts';
 
-export { CODE_KINDS, RUN_SUBJECT_TYPE } from '../constants.ts';
+export { CODE_KINDS, RUN_SHORT_ID_PREFIX, RUN_SUBJECT_TYPE } from '../constants.ts';

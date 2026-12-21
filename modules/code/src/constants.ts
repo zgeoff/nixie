@@ -55,6 +55,7 @@ export const CODE_KINDS = {
 } as const;
 
 export const RUN_SUBJECT_TYPE = 'code.run';
+export const RUN_SHORT_ID_PREFIX = 'exe';
 
 // the owner label of every code run's sandbox, so a start removes what a crash left
 export const CODE_RUN_OWNER = 'code-run';
