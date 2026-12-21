@@ -46,6 +46,36 @@ test('it sends the plan stand-in as a bearer token to the base URL, with no API 
   });
 });
 
+// The package refuses a model that its catalogue doesn't list before it sends a request.
+test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        credential: { kind: 'claude_plan' },
+        model: 'claude-opus-5-6',
+        effort: 'medium',
+      },
+    }),
+  );
+
+  expect(answer).toMatchObject({ message: { content: [{ type: 'text', text: 'Kale.' }] } });
+
+  expect(parseRequestBody(api.requests[0]?.body)).toMatchObject({
+    model: 'claude-opus-5-6',
+    thinking: { type: 'adaptive' },
+    messages: [
+      { role: 'user' },
+      { role: 'system', content: [], output_config: { effort: 'medium' } },
+    ],
+  });
+});
+
 test('it answers a call by the name of the tool the input gave, whatever its case', async () => {
   const ctx = setupTest();
 
