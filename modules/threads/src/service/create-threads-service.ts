@@ -58,6 +58,10 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
   const steps = new Map<string, RunningStep>();
 
+  // The threads whose last step failed, the longest ago first. Each waits behind the other ready
+  // threads until it steps without failing.
+  const failed = new Set<string>();
+
   // Every type installed, known once the service starts.
   const known: { types: ReadonlyMap<string, AnyMessageType> } = { types: new Map() };
 
@@ -149,7 +153,12 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
 
               while (!ctx.signal.aborted) {
                 const next = await ctx.read((tx) =>
-                  readNextThread(tx, installed.feature, new Set([...steps.keys(), ...revoked])),
+                  readNextThread(
+                    tx,
+                    installed.feature,
+                    new Set([...steps.keys(), ...revoked]),
+                    failed,
+                  ),
                 );
 
                 const threadID = next.thread?.thread_id;
@@ -166,9 +175,16 @@ export function createThreadsService(options: ThreadsOptions): ThreadsService {
                 try {
                   const end = await runStep(deps, ctx, threadID, running);
 
+                  failed.delete(threadID);
+
                   if (end === 'revoked') {
                     revoked.add(threadID);
                   }
+                } catch (error) {
+                  // Moved to the back, behind each thread that failed before it.
+                  failed.delete(threadID);
+                  failed.add(threadID);
+                  throw error;
                 } finally {
                   steps.delete(threadID);
                 }

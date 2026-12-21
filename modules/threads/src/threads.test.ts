@@ -1142,6 +1142,32 @@ test('it fails a step that leaves a waking message unread, even when it asks to 
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
 });
 
+test('it steps another ready thread in one slot before stepping again a thread whose step failed', async () => {
+  const ctx = await setupTest();
+
+  const stepped: string[] = [];
+
+  // The step of old leaves what woke it unread, so it fails each time.
+  ctx.script.bench = async (step) => {
+    stepped.push(step.thread.id);
+
+    const unread = await step.unread();
+
+    const taking = step.thread.id === 'old' ? [] : unread;
+
+    await step.commit((tx) => tx.take(taking));
+  };
+
+  await ctx.openBench('old');
+  await ctx.openBench('new');
+  await ctx.tell('old', 'hello');
+  await ctx.tell('new', 'hello');
+  await Promise.allSettled([ctx.runBench()]);
+  await Promise.allSettled([ctx.runBench()]);
+
+  expect(stepped).toStrictEqual(['old', 'new', 'old']);
+});
+
 test('it lets a step leave a message unread that wakes later', async () => {
   const ctx = await setupTest();
 
