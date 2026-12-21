@@ -338,9 +338,9 @@ export function createFilesService(options: FilesOptions): FilesService {
         everyMs: CLEAN_UP_EVERY_MS,
         backOffMs: CLEAN_UP_BACK_OFF_MS,
 
-        // A drop or a staged file that waited too long commits a note on the bytes, and the bytes
-        // go soon after, even while nixie is held.
-        wakesOn: { subjectTypes: [BYTES_SUBJECT_TYPE] },
+        // A drop, a forget or a staged file that waited too long commits on the bytes or the file,
+        // and the bytes go soon after, even while nixie is held.
+        wakesOn: { subjectTypes: [BYTES_SUBJECT_TYPE, FILE_SUBJECT_TYPE] },
         runsWhileHeld: true,
         work: async (ctx) => {
           const nextAtMs = await runCleanUp({
