@@ -4,10 +4,12 @@ import type { ThreadsScope } from '../types.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
+import { writeWaitMended } from './write-wait-mended.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
 // Ends each wait past its end, keeps since when nothing offers a wait's trigger, and marks a wait
-// broken once its trigger has been gone for sourceGoneMs, or once what it asks for no longer fits.
+// broken once its trigger has been gone for sourceGoneMs, or once what it asks for no longer fits,
+// and mends it once that fits again.
 export async function writeWaitsChecked(
   tx: WriteTx<ThreadsScope>,
   deps: TriggerDeps,
@@ -52,13 +54,21 @@ export async function writeWaitsChecked(
 
     const match = await readWaitMatch(tx, row);
 
-    if (match !== undefined && !offer.trigger.match.safeParse(match).success) {
-      await writeWaitBroken(
-        tx,
-        deps,
-        { ...row, broken: row.broken === 'source-gone' ? null : row.broken },
-        'match',
-      );
+    if (match === undefined) {
+      continue;
     }
+
+    if (offer.trigger.match.safeParse(match).success) {
+      await writeWaitMended(tx, row, 'match');
+
+      continue;
+    }
+
+    await writeWaitBroken(
+      tx,
+      deps,
+      { ...row, broken: row.broken === 'source-gone' ? null : row.broken },
+      'match',
+    );
   }
 }

@@ -10,6 +10,7 @@ import { readWaitMatch } from './read-wait-match.ts';
 import { toWaitGrant } from './to-wait-grant.ts';
 import type { Heard, TriggerDeps, WaitRow } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
+import { writeWaitMended } from './write-wait-mended.ts';
 
 export interface FiringRequest {
   // The feature that offers the trigger, which the service knows from the use.
@@ -96,7 +97,7 @@ interface Listener extends WaitRow {
 }
 
 // The waits that hear this firing, oldest first. A wait whose match no longer fits the trigger is
-// marked broken on the way.
+// marked broken on the way, and one whose match fits again is mended.
 async function readListeners(
   tx: WriteTx<ThreadsScope>,
   deps: TriggerDeps,
@@ -149,6 +150,8 @@ async function readListeners(
 
       continue;
     }
+
+    await writeWaitMended(tx, row, 'match');
 
     if (firing.isMatch(match.data, row.wait_id)) {
       listeners.push({

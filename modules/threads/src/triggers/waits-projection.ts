@@ -69,7 +69,9 @@ const WAIT_SCHEMAS = {
     refused: z.enum(['ended', 'unknown']).nullable(),
   }),
   gone: z.object({ goneSinceMs: z.int().nullable() }),
-  broken: z.object({ reason: z.enum(['match', 'source-gone', 'refused']) }),
+
+  // reason is null when what broke the wait works again.
+  broken: z.object({ reason: z.enum(['match', 'source-gone', 'refused']).nullable() }),
 };
 
 async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelope): Promise<void> {

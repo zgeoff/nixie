@@ -983,6 +983,43 @@ test('it marks a wait broken once, when what it asks no longer fits its trigger'
   });
 });
 
+test('it mends a wait that hears a firing once what it asks fits its trigger again', async () => {
+  const ctx = await setupTest();
+  const choreID = await ctx.create({ brief: 'Count.', when: { on: 'pond.frogs', match: {} } });
+
+  await ctx.restart({ isPondStrict: true });
+  await ctx.runWaits();
+  await ctx.restart({ isPondStrict: false });
+  await ctx.firePond('frogs');
+
+  const wait = await ctx.readWait(choreID);
+
+  expect(wait?.broken).toBeNull();
+});
+
+test('it mends a wait once what it asks fits its trigger again, and tells its waiter when it breaks again', async () => {
+  const ctx = await setupTest();
+  const choreID = await ctx.create({ brief: 'Count.', when: { on: 'pond.frogs', match: {} } });
+
+  await ctx.restart({ isPondStrict: true });
+  await ctx.runWaits();
+  await ctx.restart({ isPondStrict: false });
+  await ctx.runWaits();
+
+  const mended = await ctx.readWait(choreID);
+
+  await ctx.restart({ isPondStrict: true });
+  await ctx.runWaits();
+
+  expect({ mended: mended?.broken, broken: ctx.broken }).toStrictEqual({
+    mended: null,
+    broken: [
+      { key: choreID, waitID: expect.any(String), reason: 'match' },
+      { key: choreID, waitID: expect.any(String), reason: 'match' },
+    ],
+  });
+});
+
 test('it marks a wait broken once its source has gone for a day, and mends it once the source is back', async () => {
   const ctx = await setupTest();
 
