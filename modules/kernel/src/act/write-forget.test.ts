@@ -129,6 +129,32 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  // The beds a watering reports it uses, which a test can change while the prepare waits.
+  const watering: { bedIDs: string[] } = { bedIDs: [] };
+
+  // Reports the beds it uses, then waits until the gate opens.
+  const water = kit.operation({
+    description: 'Waters the beds it names.',
+    input: z.object({}),
+    output: z.null(),
+    impact: () => ({
+      changesData: false,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      uses: watering.bedIDs.map((id) => ({ type: 'garden.bed', id })),
+    }),
+    describe: () => ({ sentence: 'Water the beds.', fields: [] }),
+    prepare: async () => {
+      tending.started.resolve(undefined);
+
+      await tending.gate.promise;
+
+      return null;
+    },
+    apply: () => Promise.resolve(done(null)),
+  });
+
   const uproot = kit.operation({
     description: 'Uproots a bed and forgets it.',
     input: z.object({ bedID: z.string() }),
@@ -151,6 +177,7 @@ async function setupTest() {
       'garden.uproot': uproot,
       'garden.prune': prune,
       'garden.weed': weed,
+      'garden.water': water,
     },
     projections: [
       kit.projection({
@@ -286,6 +313,14 @@ async function setupTest() {
     },
     denyPruning: () => {
       pruning.isDenied = true;
+    },
+    waterOnlyIn: (bedID: string) =>
+      testHost
+        .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
+        .narrowByName(['garden.water'], [], [{ type: 'garden.bed', in: [bedID] }])
+        .actByName('garden.water', {}),
+    reportWateringOf: (bedID: string) => {
+      watering.bedIDs.push(bedID);
     },
     readPayloadKinds: (eventIDs: readonly string[]) =>
       testHost.read(garden, async (tx) => {
@@ -652,6 +687,29 @@ test('#forget fails an approved action whose cause holds the subject, when the r
       },
     },
     sources: expect.any(Array),
+  });
+});
+
+test('#forget fails an action whose cause holds the subject, when its commit reports a use its work was not given after the forget', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.plantBed('north');
+  const south = await ctx.plantBed('south');
+
+  const watering = ctx.waterOnlyIn(north.subject.id);
+
+  await ctx.tendingStarted;
+
+  ctx.reportWateringOf(south.subject.id);
+  ctx.openGate();
+
+  await ctx.forget(north.subject.id);
+
+  const watered = await watering;
+
+  expect(watered).toStrictEqual({
+    kind: 'failed',
+    actionID: expect.any(String),
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
   });
 });
 

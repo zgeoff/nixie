@@ -5,7 +5,7 @@ import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Impact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
-import { ACTION_STARTED, CUT_OFF_REASON } from './constants.ts';
+import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { readOnceReplay } from './read-once-replay.ts';
@@ -247,6 +247,16 @@ async function writeAtCommit(
   const actionID = commit.started.actionID;
   const action = commit.action;
   const prepared = commit.prepared;
+
+  // A forget that committed after the prepare outranks the commit's ruling.
+  if (action.run.signal.aborted) {
+    return writeSettled(
+      ktx,
+      actionID,
+      { kind: 'failed', actionID, reason: FORGOTTEN_REASON },
+      prepared.reads,
+    );
+  }
 
   const judged = await judgeAction(deps, ktx.tx, ktx.wired, {
     installed: action.installed,
