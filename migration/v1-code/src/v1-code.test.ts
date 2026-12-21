@@ -3,7 +3,7 @@ import { code } from '@heynixie/code';
 import type { FileMessage } from '@heynixie/code';
 import { buildCodeImportEvents } from '@heynixie/code/import';
 import type { CodeImportPlan } from '@heynixie/code/import';
-import { buildFakeCodeSandboxes, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
@@ -18,6 +18,7 @@ import {
   manualClock,
   stageImport,
 } from '@heynixie/kernel/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
@@ -96,11 +97,10 @@ async function setupTest(contents: V1Contents) {
     v1.close();
   });
 
-  const sandboxes = buildFakeCodeSandboxes(runFakeLines);
+  const runtime = createFakeCodeRuntime(runFakeLines);
   const delivered: FileMessage[] = [];
 
   const feature = code({
-    sandboxes: sandboxes.sandboxes,
     image: 'code-test',
     clock: manualClock(0),
     deliver: (_wired, message) => {
@@ -129,6 +129,7 @@ async function setupTest(contents: V1Contents) {
       threadType: 'agent.thread',
       uploads: [],
     }),
+    sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
   ];
 
   const hostPlan = {
@@ -292,7 +293,6 @@ async function setupTest(contents: V1Contents) {
 
   return {
     delivered,
-    created: sandboxes.created,
     check: () => importer.check(v1.source),
     runImport: () => importer.run(v1.source, target),
     verify: () => importer.verify(v1.source, target),
