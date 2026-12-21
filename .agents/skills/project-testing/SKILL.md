@@ -2,10 +2,10 @@
 name: project-testing
 description:
   "nixie's test facts, the shared testing rules it replaces for the MSW server, and its own test
-  topics: the MSW server, the unit tests' prerequisites, the imp and userns lanes, time limits, the
-  test build, where e2e code lives, the browser lane, the e2e, bundle, e2e browser and restic lanes
-  and the nixie harnesses. Load it beside testing before you design, write, run or review a nixie
-  test."
+  topics: what a test guards, the MSW server, the unit tests' prerequisites, the imp and userns
+  lanes, time limits, the test build, where e2e code lives, the browser lane, the e2e, bundle, e2e
+  browser and restic lanes and the nixie harnesses. Load it beside testing before you design, write,
+  run or review a nixie test."
 metadata:
   kind: rule-set
 ---
@@ -46,6 +46,13 @@ a lib.
   [`bunfig.toml`](../../../bunfig.toml). Expect the network to reject each request that no handler
   matches and to fail the test in `afterEach`. A request to a loopback host goes to Bun's own
   `fetch`.
+
+## What a test guards
+
+- When you port or write a nixie test, name the failure it protects against, check that the failure
+  can still happen, and put the test at the layer that owns the guarantee.
+- When many feature tests check the same shared guarantee, keep one test at the shared layer in
+  their place.
 
 ## The MSW server
 
