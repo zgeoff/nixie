@@ -2,8 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 
-// Each row's HTML names the test server as ORIGIN. A link covers the whole page, so the click at
-// (200, 150) lands on it.
+// Each row's HTML names the test server as ORIGIN.
 test.each([
   ['an image', '<img src="ORIGIN/hit">'],
   ['a script', `<script>fetch('ORIGIN/hit')</script>`],
@@ -15,6 +14,26 @@ test.each([
     '<form action="ORIGIN/hit"><input name="q" value="x"></form><script>document.forms[0].submit()</script>',
   ],
   ['a nested frame', '<iframe src="ORIGIN/hit"></iframe>'],
+])('it reaches the test server through %s when the HTML is not framed', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.setHTML(html);
+
+  // view.navigate resolves only after it reads document.title at load, and Chrome rejects that read
+  // when the page has navigated itself away by then, as a meta refresh or a sent form does.
+  // Page.navigate answers once the load starts, so nothing reads the page while it moves.
+  await ctx.view.cdp('Page.navigate', { url: `${ctx.origin}/bare` });
+
+  await waitFor(
+    () => {
+      expect(ctx.hits).toContain('/hit');
+    },
+    { label: 'the bare page reaches the test server' },
+  );
+});
+
+// A link covers the whole page, so the click at (200, 150) lands on it.
+test.each([
   [
     'a link',
     '<a href="ORIGIN/hit" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
@@ -24,7 +43,7 @@ test.each([
     '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
   ],
 ])('it reaches the test server through %s when the HTML is not framed', async (_name, html) => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.setHTML(html);
 
@@ -59,7 +78,7 @@ test.each([
     '<a href="ORIGIN/hit" target="_top" style="position:fixed;inset:0;display:block;background:#eee">Open</a>',
   ],
 ])('it loads nothing and stays on the page for %s in a card frame', async (_name, html) => {
-  const ctx = setupTest();
+  const ctx = await setupTest();
 
   ctx.setHTML(html);
 
@@ -90,7 +109,7 @@ test.each([
   expect({ hits: ctx.hits, href }).toStrictEqual({ hits: [], href: `${ctx.origin}/card` });
 });
 
-function setupTest() {
+async function setupTest() {
   const state: { hits: string[]; sentinels: number; pages: Record<string, string> } = {
     hits: [],
     sentinels: 0,
@@ -128,6 +147,9 @@ function setupTest() {
   onTestFinished(() => {
     view.close();
   });
+
+  await view.navigate('about:blank');
+  await view.cdp('Network.clearBrowserCookies');
 
   return {
     origin,
