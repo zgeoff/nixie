@@ -1,14 +1,14 @@
 import { toTagged } from '@zgeoff/std';
 import { runApart } from '../act/run-apart.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
-import type { KernelContext, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
+import type { KernelContext, KernelParts, KernelReadTx } from '../kernel-parts.ts';
 import { answerQuestion } from '../questions/answer-question.ts';
-import { pickRestartedExpiry } from '../questions/decisions/pick-restarted-expiry.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { QuestionID } from '../types.ts';
-import { ANSWER_HELD_PAYLOAD, HELD_ANSWER_DROPPED } from './constants.ts';
+import { ANSWER_HELD_PAYLOAD } from './constants.ts';
 import { readHolds } from './read-holds.ts';
-import type { HoldsTables } from './types.ts';
+import type { HeldAnswerRow } from './types.ts';
+import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
 
 // Gives each held answer again once nothing holds its work, with the same checks as the first time.
 // One that no longer stands, such as for a card that changed, is dropped, and the question waits
@@ -29,8 +29,6 @@ export async function runHeldAnswers(
 
   await runApart(rows.map((row) => () => runHeldAnswer(context, parts, write, row)));
 }
-
-type HeldAnswerRow = HoldsTables['kernel_held_answers'];
 
 async function runHeldAnswer(
   context: KernelContext,
@@ -60,7 +58,7 @@ async function runHeldAnswer(
     }
   }
 
-  await write((ktx) => writeDropped(ktx, row));
+  await write((ktx) => writeHeldAnswerDropped(ktx, row));
 }
 
 // The answer as the user gave it, or null while something holds its work.
@@ -83,41 +81,4 @@ async function readReadyPayload(
   const holds = await readHolds(ktx, [...(action?.cause ?? []), ...uses]);
 
   return holds.length === 0 ? context.log.readPayload(ktx.tx, row.event_id) : null;
-}
-
-// Does nothing once the answer has left the held ones, as an approval that ran has.
-async function writeDropped(ktx: KernelWriteTx, row: HeldAnswerRow): Promise<void> {
-  const left = await ktx.db
-    .selectFrom('kernel_held_answers')
-    .select('question_id')
-    .where('event_id', '=', row.event_id)
-    .executeTakeFirst();
-
-  if (left === undefined) {
-    return;
-  }
-
-  const question = await ktx.db
-    .selectFrom('kernel_questions')
-    .selectAll()
-    .where('question_id', '=', row.question_id)
-    .executeTakeFirstOrThrow();
-
-  const expiry = pickRestartedExpiry(question, ktx.nowMs);
-
-  await ktx.append({
-    kind: HELD_ANSWER_DROPPED,
-    subject: { type: 'kernel.question', id: row.question_id },
-    ...(question.state === 'open'
-      ? {
-          clear: {
-            asksAgain: {
-              atMs: ktx.nowMs,
-              expiresAtMs: expiry?.atMs ?? null,
-              expirySource: expiry?.source ?? null,
-            },
-          },
-        }
-      : {}),
-  });
 }

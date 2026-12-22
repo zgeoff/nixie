@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
 import type { SubjectRef } from '../core-tier/types.ts';
@@ -147,6 +148,20 @@ async function setupTest() {
     restart: async () => {
       running.host = await running.host.restart([build()]);
     },
+    rebuild: async () => {
+      await seedStaleProjections(running.host.store);
+
+      running.host = await running.host.restart([build()]);
+    },
+    readRows: () =>
+      running.host.store.withReadTransaction(async (tx) => {
+        const db = KERNEL_OWNER.toTables(tx);
+
+        return {
+          questions: await db.selectFrom('kernel_questions').selectAll().execute(),
+          heldAnswers: await db.selectFrom('kernel_held_answers').selectAll().execute(),
+        };
+      }),
     crash: async () => {
       running.host = await running.host.crash([build()]);
     },
@@ -408,6 +423,46 @@ test('it asks again, with the full time to answer, when the card changed while t
     sown: [],
     expiry: { atMs: releasedAtMs + 60_000, source: 'policy' },
     card: null,
+  });
+});
+
+test('it asks again, with the full time to answer, when a restore drops the held approval, and keeps that through a rebuild', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow', 60_000);
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.answer('approve');
+
+  // Past the time the question had.
+  ctx.clock.advance(90_000);
+
+  await waitForQuiet();
+
+  const restoredAtMs = ctx.clock.now();
+
+  await ctx.writeRestored();
+
+  await waitForQuiet();
+
+  const live = await ctx.readRows();
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readRows();
+
+  await ctx.resume();
+  await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  const expiry = await ctx.readExpiry();
+
+  expect({ sown: ctx.outside.sown, expiry, rebuilt }).toStrictEqual({
+    sown: [],
+    expiry: { atMs: restoredAtMs + 60_000, source: 'policy' },
+    rebuilt: live,
   });
 });
 

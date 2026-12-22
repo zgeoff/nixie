@@ -4,6 +4,7 @@ import { readSendRow } from '../sends/steps/read-send-row.ts';
 import { writeSendUnknown } from '../sends/steps/write-send-unknown.ts';
 import type { SendsDeps } from '../sends/types.ts';
 import { EVERYTHING, HOLD_KINDS, RESTORED_REASON } from './constants.ts';
+import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
 import { writeHold } from './write-hold.ts';
 
 export interface StoreCopy {
@@ -11,14 +12,25 @@ export interface StoreCopy {
   readonly takenAtMs: number;
 }
 
-// The store is an old copy, so what was about to go out may have gone since. In one transaction it
-// holds everything, counts each waiting send as tried, and drops every held answer through its
-// event. No work starts before the store's mark is gone, so a start cut in between runs this again.
+// The store is an old copy, so what was about to go out may have gone since. One transaction holds
+// everything, counts each waiting send as tried, and asks each held answer's question again. No work
+// starts before the store's mark is gone, so a start cut in between runs this again.
 export async function writeRestored(
   ktx: KernelWriteTx,
   deps: SendsDeps,
   copy: StoreCopy,
 ): Promise<void> {
+  const heldAnswers = await ktx.db
+    .selectFrom('kernel_held_answers')
+    .selectAll()
+    .orderBy('at_ms')
+    .orderBy('question_id')
+    .execute();
+
+  for (const row of heldAnswers) {
+    await writeHeldAnswerDropped(ktx, row);
+  }
+
   await ktx.append({
     kind: HOLD_KINDS.restored,
     subject: { type: 'kernel.hold', id: copy.copyID },
