@@ -25,7 +25,7 @@ export interface ToolSurfaceOptions {
 }
 
 // Which message or operation it was, and the class of the error, whose own text may quote words.
-export interface UnwordedFailure {
+interface UnwordedFailure {
   readonly source: string;
   readonly error: string;
 }
