@@ -19,6 +19,10 @@ export function createTriggerOffer<S extends Scope, const Offers extends Trigger
     service: THREADS_SERVICE,
     fire: (wired, name, firing) =>
       attachment.getPorts().fire(wired, { feature: attachment.getBinding().feature, name, firing }),
+    mayStop: (wired, waitID, by) =>
+      attachment
+        .getPorts()
+        .readMayStop(wired, { feature: attachment.getBinding().feature, waitID, by }),
     [useKey]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [offerKey]: { options, getBinding: attachment.getBinding },

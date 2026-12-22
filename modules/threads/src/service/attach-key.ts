@@ -5,6 +5,7 @@ import type { ForgottenMessage, RecordedMessage } from '../record/types.ts';
 import type { MessageForgetting } from '../record/write-message-forgotten.ts';
 import type { Beginning } from '../runs/write-run-began.ts';
 import type { Finishing } from '../thread/write-thread-finished.ts';
+import type { StopQuery } from '../triggers/read-may-stop.ts';
 import type { FiringRequest } from '../triggers/write-firing.ts';
 import type {
   Allowed,
@@ -40,6 +41,7 @@ export interface ThreadsPorts {
     forgetting: MessageForgetting,
   ) => Promise<ForgottenMessage>;
   readonly fire: (wired: WiredTx, firing: FiringRequest) => Promise<void>;
+  readonly readMayStop: (wired: WiredRead, query: StopQuery) => Promise<boolean>;
 
   // Each takes the waiter's feature, which the service knows from the use.
   readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;

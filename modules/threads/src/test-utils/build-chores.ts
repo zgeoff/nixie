@@ -1,10 +1,10 @@
-import { defineFeature, done, invalid, refuse } from '@heynixie/kernel';
-import type { ReadTx, Scope, SubjectRef, WriteTx } from '@heynixie/kernel';
+import { defineFeature, done, field, invalid, refuse } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, Scope, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { text } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
-import type { BrokenWait, Message, Step } from '../types.ts';
+import type { BrokenWait, Fired, Message, Step } from '../types.ts';
 
 interface ChoresTables {
   chores_chores: {
@@ -32,6 +32,16 @@ export interface ChoresOptions {
   // Runs before a step keeps anything, so a test can hold or cut the step there.
   readonly beforeWork?: () => Promise<void>;
   readonly onBroken?: (broken: BrokenWait) => void;
+
+  // Runs in the firing's commit, after the chore picked its thread, so a test can cut the commit or
+  // change the wait there.
+  readonly onPicked?: (tx: WriteTx<ChoresScope>, fired: Fired) => Promise<void>;
+
+  // Whether a chore lets a firing go by, as one does while it is paused.
+  readonly isPaused?: () => boolean;
+
+  // Who may stop a chore besides the user.
+  readonly mayStop?: (by: ActionOrigin) => boolean;
 }
 
 interface ChoreRun {
@@ -39,7 +49,7 @@ interface ChoreRun {
   readonly id: string;
 }
 
-const WHEN = z.object({ on: z.string(), match: z.json() });
+const WHEN = field.trigger();
 
 const CREATE = z.object({
   brief: z.string(),
@@ -61,6 +71,8 @@ const IMPACT = { changesData: true, undoable: true, destinations: [], widensAcce
 // A small waiter, as tasks will be: a chore starts a clean one-off thread for each firing, or wakes
 // its one ongoing thread. It never looks into what it waits for.
 export function buildChores(options: ChoresOptions) {
+  const mayStop = options.mayStop;
+
   const kit = defineFeature<ChoresTables>()({
     name: 'chores',
     subjects: {
@@ -100,7 +112,7 @@ export function buildChores(options: ChoresOptions) {
         onFired: async (tx, fired) => {
           const chore = await readChore(tx, fired.key);
 
-          if (chore?.state !== 'open') {
+          if (chore?.state !== 'open' || options.isPaused?.() === true) {
             return null;
           }
 
@@ -111,8 +123,20 @@ export function buildChores(options: ChoresOptions) {
           // Kept only when the thread takes the firing, which a test reads from the log.
           await tx.append({ kind: 'chores.picked', subject: toChore(fired.key) });
 
-          return chore.is_ongoing === 1 ? toThreadID(fired.key) : writeOneOff(tx, fired.key);
+          const threadID =
+            chore.is_ongoing === 1 ? toThreadID(fired.key) : await writeOneOff(tx, fired.key);
+
+          if (fired.isLast) {
+            await tx.append({ kind: 'chores.ended', subject: toChore(fired.key) });
+          }
+
+          await options.onPicked?.(tx, fired);
+
+          return threadID;
         },
+        ...(mayStop === undefined
+          ? {}
+          : { mayStop: (_tx, _wait, by) => Promise.resolve(mayStop(by)) }),
         onWaitBroken: (_tx, broken) => {
           options.onBroken?.(broken);
 

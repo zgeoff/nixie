@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, Scope, SubjectRef, WiredTx, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, Actor, Scope, SubjectRef, WiredTx, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { timers } from '@heynixie/timers';
@@ -12,13 +12,15 @@ import { buildClock } from '../test-utils/build-clock.ts';
 import { buildLetters } from '../test-utils/build-letters.ts';
 import type { Letter } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
-import type { BrokenWait, ThreadsTables } from '../types.ts';
+import type { BrokenWait, Fired, StoppedWait, ThreadsTables } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const letters: Letter[] = [];
   const broken: BrokenWait[] = [];
+  const fired: Fired[] = [];
+  const stopped: StoppedWait[] = [];
 
   const script: {
     workOn: (heard: readonly string[]) => 'over' | 'goes-on';
@@ -26,6 +28,10 @@ async function setupTest() {
     cutLetters?: () => void;
     cutClock?: () => void;
     cutTell?: () => void;
+    checkPond?: () => string | null;
+    isPaused?: () => boolean;
+    onPicked?: (tx: WriteTx<ChoresScope>) => Promise<void>;
+    mayStop?: (by: ActionOrigin) => boolean;
   } = { workOn: () => 'over' };
 
   // The capabilities table, by kind. A row names a trigger only while its feature is installed, as
@@ -44,6 +50,7 @@ async function setupTest() {
 
   // A fourth source, which only this file knows.
   const buildPond = () => {
+    const checkPond = script.checkPond;
     const frogs = threads.messages.type({ value: z.object({ count: z.int() }) });
 
     const offers = {
@@ -68,18 +75,28 @@ async function setupTest() {
       migrations: [],
       uses: {
         threads: threads.messages.use({ frogs }),
-        triggers: threads.triggers.offer<PondScope, typeof offers>({ offers }),
+        triggers: threads.triggers.offer<PondScope, typeof offers>({
+          offers,
+          onWaitStopped: (_tx, wait) => {
+            stopped.push(wait);
+
+            return Promise.resolve();
+          },
+          ...(checkPond === undefined ? {} : { checkWait: () => Promise.resolve(checkPond()) }),
+        }),
       },
     });
 
     return {
       feature: kit.feature({ operations: {} }),
-      come: (wired: WiredTx, key: string) =>
+      come: (wired: WiredTx, key: string, isLast?: (waitID: string) => boolean) =>
         kit.uses.triggers.fire(wired, 'frogs', {
           atMs: Date.UTC(2031, 1, 3),
           isMatch: () => true,
           message: { key, value: { count: 3 }, copies: [] },
+          ...(isLast === undefined ? {} : { isLast }),
         }),
+      mayStop: kit.uses.triggers.mayStop,
     };
   };
 
@@ -107,6 +124,13 @@ async function setupTest() {
         script.cutTell?.();
         broken.push(one);
       },
+      isPaused: () => script.isPaused?.() ?? false,
+      onPicked: (tx, one) => {
+        fired.push(one);
+
+        return script.onPicked?.(tx) ?? Promise.resolve();
+      },
+      ...(script.mayStop === undefined ? {} : { mayStop: script.mayStop }),
     }),
     letters: buildLetters({
       readLetters: () => letters,
@@ -144,6 +168,8 @@ async function setupTest() {
   return {
     letters,
     broken,
+    fired,
+    stopped,
     script,
     columns,
     clock: first.clock,
@@ -197,6 +223,13 @@ async function setupTest() {
       running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.waits.read(tx.wired, key),
       ),
+    readWaitID: async (key: string): Promise<string> => {
+      const wait = await running.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.chores.waits.read(tx.wired, key),
+      );
+
+      return wait?.waitID ?? 'no wait';
+    },
     readHeardKeys: () =>
       running.host.store.withReadTransaction((tx) =>
         buildOwner<ThreadsTables>('threads', THREADS_MIGRATIONS)
@@ -216,8 +249,25 @@ async function setupTest() {
     readPicked: () => running.host.readKindPayloads('chores.picked'),
     readCancelled: () => running.host.readKindPayloads('clock.cancelled'),
     readWorkerFailures: () => running.host.readKindPayloads('kernel.worker-failed'),
-    firePond: (key: string) =>
-      running.host.host.writePorts((wired) => current.parts.pond.come(wired, key)),
+    firePond: (key: string, isLast?: (waitID: string) => boolean) =>
+      running.host.host.writePorts((wired) => current.parts.pond.come(wired, key, isLast)),
+
+    // Whether the pond may let the actor change a wait for one of its triggers.
+    readMayStop: (waitID: string, actorID: string) =>
+      running.host.read(current.parts.pond.feature, (tx) =>
+        current.parts.pond.mayStop(tx.wired, waitID, {
+          actor: { id: actorID, label: actorID },
+          cause: [],
+        }),
+      ),
+    setPondWait: (tx: WriteTx<ChoresScope>, key: string) =>
+      current.parts.chores.waits.set(tx.wired, {
+        key,
+        when: { on: 'pond.frogs', match: { pond: 'east' } },
+        cause: [],
+      }),
+    stopWait: (tx: WriteTx<ChoresScope>, key: string) =>
+      current.parts.chores.waits.stop(tx.wired, key),
     runPoll: () => running.host.runWorker('letters.poll'),
     runTimers: () => running.host.runWorker('timers.due-timers'),
     runChores: () => running.host.runWorker('threads.chores-1'),
@@ -797,6 +847,276 @@ test('it refuses a wrong name or match before anything is kept, with what would 
     },
     chores: [],
   });
+});
+
+test('it refuses a wait in the words of the feature that offers its trigger, and keeps nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.checkPond = () => 'The pond is dry. Wait for rain first.';
+
+  await ctx.restart();
+
+  const refused = await ctx.act('chores.create', {
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const chores = await ctx.readChores();
+
+  expect({ refused, chores }).toStrictEqual({
+    refused: {
+      kind: 'invalid',
+      issues: [{ path: ['when', 'match'], message: 'The pond is dry. Wait for rain first.' }],
+    },
+    chores: [],
+  });
+});
+
+test('it refuses a change to a wait in the words of the feature that offers its trigger, and keeps the wait as it was', async () => {
+  const ctx = await setupTest();
+
+  const dry = { isDry: false };
+
+  ctx.script.checkPond = () => (dry.isDry ? 'The pond is dry. Wait for rain first.' : null);
+
+  await ctx.restart();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'clock.daily', match: { at: '09:00' } },
+  });
+
+  const before = await ctx.readWait(choreID);
+
+  dry.isDry = true;
+
+  const refused = await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const after = await ctx.readWait(choreID);
+  const cancelled = await ctx.readCancelled();
+
+  expect({ refused, after, cancelled }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { reason: 'The pond is dry. Wait for rain first.' },
+    },
+    after: before,
+    cancelled: [],
+  });
+});
+
+test('it never asks the feature that offers a trigger about a match of the wrong shape', async () => {
+  const ctx = await setupTest();
+
+  const asked: string[] = [];
+
+  ctx.script.checkPond = () => {
+    asked.push('pond');
+
+    return null;
+  };
+
+  await ctx.restart();
+
+  await ctx.act('chores.create', {
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 7 } },
+  });
+
+  expect(asked).toStrictEqual([]);
+});
+
+test('it stops a wait that hears its last firing, tells its waiter that it is the last, and tells its source', async () => {
+  const ctx = await setupTest();
+
+  const spentID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const keptID = await ctx.create({
+    brief: 'Count again.',
+    when: { on: 'pond.frogs', match: { pond: 'west' } },
+  });
+
+  const spentWaitID = await ctx.readWaitID(spentID);
+  const kept = await ctx.readWait(keptID);
+
+  await ctx.firePond('dusk', (waitID) => waitID === spentWaitID);
+
+  const chores = await ctx.readChores();
+  const after = await ctx.readWait(spentID);
+  const still = await ctx.readWait(keptID);
+
+  expect({
+    fired: ctx.fired.map((one) => ({ key: one.key, isLast: one.isLast })),
+    stopped: ctx.stopped,
+    states: Object.fromEntries(chores.map((chore) => [chore.choreID, chore.state])),
+    after,
+    still,
+  }).toStrictEqual({
+    fired: [
+      { key: spentID, isLast: true },
+      { key: keptID, isLast: false },
+    ],
+    stopped: [{ waitID: spentWaitID, on: 'pond.frogs', match: { pond: 'east' } }],
+    states: { [spentID]: 'ended', [keptID]: 'open' },
+    after: null,
+    still: kept,
+  });
+});
+
+test('it stops a wait whose waiter let its last firing go by', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: {} },
+  });
+
+  ctx.script.isPaused = () => true;
+
+  await ctx.firePond('dusk', () => true);
+
+  const wait = await ctx.readWait(choreID);
+  const chores = await ctx.readChores();
+
+  expect({ wait, runs: chores.map((chore) => chore.runs) }).toStrictEqual({
+    wait: null,
+    runs: [0],
+  });
+});
+
+test('it keeps the wait its waiter set again while it heard its last firing', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'west' } },
+  });
+
+  ctx.script.onPicked = async (tx) => {
+    await ctx.setPondWait(tx, choreID);
+  };
+
+  await ctx.firePond('dusk', () => true);
+
+  const wait = await ctx.readWait(choreID);
+
+  expect({ wait, stopped: ctx.stopped }).toStrictEqual({
+    wait: {
+      waitID: expect.any(String),
+      on: 'pond.frogs',
+      match: { pond: 'east' },
+      canFire: true,
+      broken: null,
+    },
+    stopped: [],
+  });
+});
+
+test('it tells the source once of a wait that its waiter stopped while it heard its last firing', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: {} },
+  });
+
+  ctx.script.onPicked = (tx) => ctx.stopWait(tx, choreID);
+
+  await ctx.firePond('dusk', () => true);
+
+  expect(ctx.stopped.map((wait) => wait.on)).toStrictEqual(['pond.frogs']);
+});
+
+test('it keeps a wait whose thread refused its last firing, and marks it broken', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    ongoing: true,
+    when: { on: 'pond.frogs', match: {} },
+  });
+
+  await ctx.endThread(`chores/${choreID}`);
+  await ctx.firePond('dusk', () => true);
+
+  const wait = await ctx.readWait(choreID);
+
+  expect({ broken: wait?.broken, stopped: ctx.stopped }).toStrictEqual({
+    broken: 'refused',
+    stopped: [],
+  });
+});
+
+test('it tells the source of a stopped wait whose match was forgotten', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  await ctx.act('chores.forget', { choreID });
+  await ctx.act('chores.stop', { choreID });
+
+  expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: undefined }]);
+});
+
+test('#mayStop lets only the user change a wait whose waiter says nothing', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: {} },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const byUser = await ctx.readMayStop(waitID, 'user');
+  const byAssistant = await ctx.readMayStop(waitID, 'assistant');
+
+  expect({ byUser, byAssistant }).toStrictEqual({ byUser: true, byAssistant: false });
+});
+
+test('#mayStop asks the waiter who may change its wait', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.mayStop = (by) => by.actor.id === 'assistant';
+
+  await ctx.restart();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: {} },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const byUser = await ctx.readMayStop(waitID, 'user');
+  const byAssistant = await ctx.readMayStop(waitID, 'assistant');
+
+  expect({ byUser, byAssistant }).toStrictEqual({ byUser: false, byAssistant: true });
+});
+
+test("#mayStop lets nobody change a wait for another feature's trigger, or one nixie does not know", async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Water.',
+    when: { on: 'clock.daily', match: { at: '09:00' } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+  const other = await ctx.readMayStop(waitID, 'user');
+  const unknown = await ctx.readMayStop('no-such-wait', 'user');
+
+  expect({ other, unknown }).toStrictEqual({ other: false, unknown: false });
 });
 
 test('it refuses a wrong match for a trigger whose match no JSON Schema can show', async () => {

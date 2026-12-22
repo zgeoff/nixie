@@ -40,10 +40,9 @@ import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggerListings } from '../triggers/collect-trigger-listings.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
-import { findTimingRefusal } from '../triggers/find-timing-refusal.ts';
-import { findWhenRefusal } from '../triggers/find-when-refusal.ts';
-import { pickWaitTriggers } from '../triggers/pick-wait-triggers.ts';
+import { readMayStop } from '../triggers/read-may-stop.ts';
 import { readNewGrant } from '../triggers/read-new-grant.ts';
+import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
 import { readWaitRow } from '../triggers/read-wait-row.ts';
 import { readWaitView } from '../triggers/read-wait-view.ts';
 import type { Heard, TriggerDeps } from '../triggers/types.ts';
@@ -225,17 +224,12 @@ export function createThreadsService(
   const ports: ThreadsPorts = {
     deliver: kit.port((tx, request) => writeDelivery(tx, facts, request)),
     fire: kit.port((tx, request) => writeFiring(tx, triggerDeps, request)),
+    readMayStop: kit.readPort((tx, query) => readMayStop(tx, triggerDeps, options.userID, query)),
     setWait: kit.port((tx, feature, wait) => writeWaitSet(tx, triggerDeps, feature, wait)),
     checkWait: kit.readPort(async (tx, feature, wait) => {
       const grant = await readNewGrant(tx, options.operationsFor, feature, wait);
 
-      return (
-        findWhenRefusal(
-          wait.when,
-          pickWaitTriggers(grant, options.operationsFor, isTrigger),
-          known.triggers.offers,
-        ) ?? findTimingRefusal(wait, tx.nowMs)
-      );
+      return readWaitRefusal(tx, triggerDeps, grant, wait);
     }),
     stopWait: kit.port(async (tx, feature, key) => {
       const row = await readWaitRow(tx, feature, key);

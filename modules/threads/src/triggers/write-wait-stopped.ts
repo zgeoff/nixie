@@ -5,8 +5,7 @@ import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
 
 // Ends a wait, and tells the feature that offers its trigger in the same commit. A feature that has
-// gone hears nothing. A wait whose match was forgotten tells nothing either, since the feature can't
-// know what it asked for.
+// gone hears nothing.
 export async function writeWaitStopped(
   tx: WriteTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
@@ -22,7 +21,7 @@ export async function writeWaitStopped(
   const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
   const onWaitStopped = offering?.options.onWaitStopped;
 
-  if (offering === undefined || onWaitStopped === undefined || match === undefined) {
+  if (offering === undefined || onWaitStopped === undefined) {
     return;
   }
 

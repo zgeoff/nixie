@@ -7,10 +7,12 @@ import type { Offer, Waiter } from './collect-triggers.ts';
 import { pickHearings } from './pick-hearings.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { readWaitMatch } from './read-wait-match.ts';
+import { readWaitRow } from './read-wait-row.ts';
 import { toWaitGrant } from './to-wait-grant.ts';
 import type { Heard, TriggerDeps, WaitRow } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
 import { writeWaitMended } from './write-wait-mended.ts';
+import { writeWaitStopped } from './write-wait-stopped.ts';
 
 export interface FiringRequest {
   // The feature that offers the trigger, which the service knows from the use.
@@ -45,10 +47,16 @@ export async function writeFiring(
 
   for (const hearing of pickHearings(listeners, tx.nowMs)) {
     const row = hearing.wait;
+    const isLast = firing.isLast?.(row.wait_id) ?? false;
 
     const heard = await deps.hear(tx.wired, {
       waiter: row.waiter,
-      fired: { key: row.key, waitID: row.wait_id, whileRunning: offer.trigger.whileRunning },
+      fired: {
+        key: row.key,
+        waitID: row.wait_id,
+        whileRunning: offer.trigger.whileRunning,
+        isLast,
+      },
       sender: offer.feature,
       type: offer.type,
       delivery: {
@@ -78,6 +86,8 @@ export async function writeFiring(
 
     if (heard.kind === 'refused') {
       await writeBreakTold(tx, deps, row, 'refused');
+    } else if (isLast) {
+      await writeLastHeard(tx, deps, row);
     }
   }
 }
@@ -223,4 +233,17 @@ function pickHeardWake(
   }
 
   return heard.delivered.wakes ? wakeAtMs : null;
+}
+
+// Stops a wait that heard its last firing, unless its waiter stopped it or set it again as it heard.
+async function writeLastHeard(
+  tx: WriteTx<ThreadsScope>,
+  deps: TriggerDeps,
+  heard: WaitRow,
+): Promise<void> {
+  const row = await readWaitRow(tx, heard.feature, heard.key);
+
+  if (row?.event_id === heard.event_id) {
+    await writeWaitStopped(tx, deps, row);
+  }
 }
