@@ -758,7 +758,7 @@ test.each([
       refused: ['turn', 'turn'],
       lines: [
         'Hi.',
-        'The newest message or tool result is larger than the context window of the model, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.',
+        "The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
         'Still there?',
         'Hello again.',
       ],
@@ -804,7 +804,7 @@ test('it waits for the thread to have a model again before it names the window o
     ['Hi.'],
     [
       'Hi.',
-      'The newest message or tool result is larger than the context window of the model, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.',
+      "The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.",
     ],
   ]);
 });
@@ -864,7 +864,7 @@ test.each<{ title: string; last: ScriptedReply; text: string }>([
   {
     title: 'says the transcript is too large',
     last: { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    text: 'The newest message or tool result is larger than the context window of the model, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.',
+    text: "The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
   },
 ])(
   'it rebuilds once and $title when the compaction at the threshold fails and the turn is then refused for its size',

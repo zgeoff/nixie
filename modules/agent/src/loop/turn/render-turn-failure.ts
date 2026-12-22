@@ -16,7 +16,7 @@ export function renderTurnFailure(reason: FailureReason, facts: FailureFacts): s
     .with(
       { kind: 'overflow-after-rebuild' },
       () =>
-        `The newest message or tool result is larger than the context window of the model, which is ${String(facts.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.`,
+        `The newest message or tool result is larger than the model's context window, which is ${String(facts.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.`,
     )
     .with(
       { kind: 'unanswered' },
