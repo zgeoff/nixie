@@ -12,7 +12,7 @@ export async function readServedCommit(host: Pick<Host, 'run'>): Promise<string>
   if (ran.exitCode !== 0) {
     throw new WringerError('environment', {
       message: `the preview's checkout has no commit: ${ran.stderr.trim()}`,
-      hint: 'Open the preview link on the pull request, wait for the preview to serve, then run `bun verify attach` again.',
+      hint: 'Open the preview link on the pull request, wait for the preview to serve, then run `bun verify attach --restart`.',
     });
   }
 

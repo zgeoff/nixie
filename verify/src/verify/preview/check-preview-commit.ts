@@ -9,7 +9,7 @@ import { readServedCommit } from './read-served-commit.ts';
 import { servedBlobsArgv } from './served-blobs-argv.ts';
 
 const previewRefusalHint =
-  'Push this commit, open the preview link on the pull request to rebuild the preview, then run `bun verify attach` and `bun verify doctor` again.';
+  'Push this commit, then run `bun verify attach --restart`, which opens the preview link and so rebuilds the preview, until it passes. Then run `bun verify doctor` again.';
 
 // The checkout can move on while a container from an older build still serves, so the doctor also
 // compares the container's files with this tree. A doctor check's exec refuses every raw command,
