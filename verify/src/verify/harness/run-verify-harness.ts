@@ -7,9 +7,9 @@ import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import { hasText } from './has-text.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
-import { removeNixieContainers } from './remove-nixie-containers.ts';
 import { serveControl } from './serve-control.ts';
 import { spawnNixie } from './spawn-nixie.ts';
+import { startContainerRemoval } from './start-container-removal.ts';
 import { startScriptedModel } from './start-scripted-model.ts';
 import type { ScriptedModel } from './start-scripted-model.ts';
 import { superviseNixie } from './supervise-nixie.ts';
@@ -29,14 +29,12 @@ export async function runVerifyHarness(): Promise<void> {
     stopped.abort();
   });
 
-  // The wait comes last, so a slow Docker holds up nothing else that the stop does.
-  const removal = { wait: (): Promise<void> => Promise.resolve() };
-
-  stack.defer(() => removal.wait());
-
   const folder = await mkdtemp(join(tmpdir(), 'nixie-verify-'));
 
-  stack.defer(() => rm(folder, { recursive: true, force: true }));
+  // It comes last, so a slow Docker holds up nothing else that the stop does.
+  const cleanup = { run: () => rm(folder, { recursive: true, force: true }) };
+
+  stack.defer(() => cleanup.run());
 
   const seen: SeenRecords = { sequence: 0, events: [] };
 
@@ -57,11 +55,9 @@ export async function runVerifyHarness(): Promise<void> {
 
   const nixie = await spawnNixie({ folder, modelURL: model.url, hasCode });
 
-  // A stop in the middle of a code run ends nixie before it removes the container.
+  // A stop in the middle of a code run can end nixie, and this harness, before the container goes.
   if (hasCode) {
-    stack.defer(() => {
-      removal.wait = removeNixieContainers(nixie.dataPath);
-    });
+    cleanup.run = startContainerRemoval({ folder, dataPath: nixie.dataPath, env: nixie.env });
   }
 
   stack.defer(nixie.stop);

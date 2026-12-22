@@ -10,6 +10,9 @@ export interface SpawnedNixie {
   readonly cliPath: string;
   readonly dataPath: string;
 
+  // the settings nixie runs with, and the only environment it has
+  readonly env: Readonly<Record<string, string>>;
+
   // Starts nixie on its store and returns its URL once it serves. Each later start keeps the port,
   // so an open page reaches it.
   readonly start: () => Promise<string>;
@@ -95,6 +98,7 @@ export async function spawnNixie(options: SpawnNixieOptions): Promise<SpawnedNix
   return {
     cliPath,
     dataPath: env.NIXIE_DATA_PATH,
+    env,
     start: async () => {
       const child = spawn('start', running.port);
 
