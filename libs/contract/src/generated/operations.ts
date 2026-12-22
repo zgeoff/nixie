@@ -1710,13 +1710,17 @@ export interface Operations {
     readonly refusal: never;
   };
 
-  // Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
+  // Reads the memory a turn brings in: the pinned items, what changed among them since the thread was told, and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
   // effects: memory.context
   readonly 'memory.context': {
     readonly input: {
       readonly threadID: string;
       readonly text: string;
       readonly given: readonly string[];
+      readonly told?: readonly {
+        readonly itemID: string;
+        readonly version: number;
+      }[];
     };
     readonly output: {
       readonly pinned: readonly {
@@ -1767,6 +1771,22 @@ export interface Operations {
             }
         )[];
       }[];
+      readonly unpinned: readonly {
+        // field: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+      }[];
+      readonly unread: readonly {
+        // field: id of memory.item
+        readonly itemID: string;
+        readonly shortID: string;
+        readonly version: number;
+      }[];
+      readonly core: {
+        readonly items: number;
+        readonly tokens: number;
+        readonly budgetTokens: number;
+      };
       readonly triggered: readonly {
         // field: id of memory.item
         readonly itemID: string;

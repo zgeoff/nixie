@@ -1,36 +1,58 @@
-import type { ContextSource } from '@heynixie/agent';
+import type { ContextBlock, ContextSource } from '@heynixie/agent';
 import { CONTEXT_MARK_NAMESPACE, MAX_GIVEN_MARKS } from '../constants.ts';
-import type { ContextInput } from '../inputs/context-input.ts';
 import { contextOutput } from '../operations/reads/build-context.ts';
+import type { ContextOutput } from '../operations/reads/build-context.ts';
 import { collectContextBlocks } from './collect-context-blocks.ts';
+import { formatItemCount } from './format-item-count.ts';
+import { makeDayFormatter } from './make-day-formatter.ts';
+import { pickToldPins } from './pick-told-pins.ts';
 
 export interface MemoryContextOptions {
   // Whether the thread gets memory at all, which the distribution decides for each thread.
   readonly includesThread: (threadID: string) => boolean;
+
+  // Whether the status lines of the thread's transcripts say how much is pinned.
+  readonly includesStatus: (threadID: string) => boolean;
+
+  // The user's IANA zone, in which each memory shows its days.
+  readonly zone: () => string;
+  readonly nowMs: () => number;
 }
 
 // The model loop's per-turn context reader. It runs memory.context through the query's act, so
 // grants and policy apply. A call that did not run throws with its result's kind, so the loop
-// records the failure instead of a turn that silently lost its memory.
+// records the failure instead of a turn that silently lost its memory, and no pin reads as unpinned.
 export function makeMemoryContext(options: MemoryContextOptions): ContextSource {
   return async (query) => {
     if (!options.includesThread(query.threadID)) {
       return [];
     }
 
-    const input: ContextInput = {
+    const told = pickToldPins(query.givenMarks);
+
+    const result = await query.act('memory.context', {
       threadID: query.threadID,
       text: query.text,
       given: collectGivenMarks(query.givenMarks),
-    };
-
-    const result = await query.act('memory.context', input);
+      told: told ?? [],
+    });
 
     if (result.kind !== 'done') {
-      throw new Error(`memory context ended ${result.kind}`);
+      throw new Error(
+        `memory context ended ${result.kind}, so your pinned memory could not be read`,
+      );
     }
 
-    return collectContextBlocks(contextOutput.parse(result.value));
+    const output = contextOutput.parse(result.value);
+
+    const blocks = collectContextBlocks(output, {
+      told,
+      formatDay: makeDayFormatter(options.zone(), options.nowMs()),
+    });
+
+    return query.opening !== null && options.includesStatus(query.threadID)
+      ? [...buildStatus(output.core), ...blocks]
+      : blocks;
   };
 }
 
@@ -40,4 +62,11 @@ function collectGivenMarks(givenMarks: readonly string[]): string[] {
   const own = givenMarks.filter((mark) => mark.startsWith(`${CONTEXT_MARK_NAMESPACE}:`));
 
   return [...new Set(own)].slice(-MAX_GIVEN_MARKS);
+}
+
+function buildStatus(core: ContextOutput['core']): readonly ContextBlock[] {
+  return [
+    `Pinned memory: ${formatItemCount(core.items)}`,
+    `Pinned memory tokens: ${core.tokens} of ${core.budgetTokens}`,
+  ].map((text) => ({ title: 'Status', text, sources: [], isStatus: true }));
 }

@@ -1,4 +1,4 @@
-import { done } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
 import { z } from 'zod';
@@ -11,7 +11,9 @@ import {
 import { toContextMark } from '../../context/to-context-mark.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput } from '../../inputs/context-input.ts';
+import { countTokens } from '../../items/count-tokens.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
+import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
 import {
   recalledItemOutput,
@@ -23,24 +25,34 @@ import { readHitItems } from './read-hit-items.ts';
 import { readRecalledItem } from './read-recalled-item.ts';
 import { readVisibleItems } from './read-visible-items.ts';
 
+const pinName = z.object({ itemID: field.id('memory.item'), shortID: z.string() });
+const unreadPin = pinName.extend({ version: z.int() });
+
 export const contextOutput = z.object({
   pinned: z.array(recalledItemOutput),
+
+  // The told items that are pinned no more, apart from a forgotten one, which nothing names again.
+  unpinned: z.array(pinName),
+
+  // The pinned items whose words would not open.
+  unread: z.array(unreadPin),
+  core: z.object({ items: z.int(), tokens: z.int(), budgetTokens: z.int() }),
   triggered: z.array(recalledItemOutput),
   searchMode: searchModeOutput,
   fallback: searchFallbackOutput.optional(),
 });
 
-type ContextOutput = z.infer<typeof contextOutput>;
+export type ContextOutput = z.infer<typeof contextOutput>;
 
 // Its match floors sit above recall's, so a loose match stays out of a turn that never asked for
-// memory. An item whose version the next request still carries is left out, so a pin comes once
-// per window and again only when it changes.
+// memory. A pinned item told at its version is left out, so a pin comes once per window and again only
+// when it changes. So is a match whose version the next request still carries.
 export function buildContext(
   parts: MemoryParts,
 ): Operation<MemoryScope, ContextInput, ContextOutput, never, QueryVector> {
   return {
     description:
-      "Reads the memory a turn brings in: the pinned items and the few items that match the turn's text, leaving out each item the thread already holds at its current version.",
+      "Reads the memory a turn brings in: the pinned items, what changed among them since the thread was told, and the few items that match the turn's text, leaving out each item the thread already holds at its current version.",
     input: contextInput,
     output: contextOutput,
     content: ['text'],
@@ -62,10 +74,14 @@ export function buildContext(
     prepare: (input) => parts.phrases.encodeQuery(input.text),
     apply: async (tx, input, vector) => {
       const given = new Set(input.given);
+      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin.version]));
 
-      const pinned = await readPinnedItems(tx, parts);
+      const pins = await readPinnedItems(tx, parts);
 
-      const pinnedIDs = new Set<string>(pinned.map((item) => item.itemID));
+      const pinned = pins.pinned;
+      const unread = pins.unread;
+
+      const pinnedIDs = new Set<string>([...pinned, ...unread].map((item) => item.itemID));
 
       const visible = await readVisibleItems(tx, { nowMs: tx.nowMs });
 
@@ -89,8 +105,17 @@ export function buildContext(
 
       const triggered = await readHitItems(tx, parts, found.hits, false);
 
+      const unpinnedIDs = [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID));
+
       return done({
-        pinned: pinned.filter((item) => !given.has(toContextMark(item.itemID, item.version))),
+        pinned: pinned.filter((item) => told.get(item.itemID) !== item.version),
+        unpinned: await readUnpinnedNames(tx, parts, new Set(unpinnedIDs)),
+        unread: unread.filter((item) => told.get(item.itemID) !== item.version),
+        core: {
+          items: pinnedIDs.size,
+          tokens: pinned.reduce((total, item) => total + countTokens(item.text), 0),
+          budgetTokens: parts.pinnedCoreTokens,
+        },
         triggered,
         searchMode: found.mode,
         ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
@@ -99,14 +124,19 @@ export function buildContext(
   };
 }
 
-// Every active pinned item before its end time, oldest first.
-async function readPinnedItems(
-  tx: ReadTx<MemoryScope>,
-  parts: MemoryParts,
-): Promise<readonly RecalledItem[]> {
+interface PinnedItems {
+  // Every active pinned item before its end time, oldest first.
+  readonly pinned: readonly RecalledItem[];
+
+  // Those that would not open. They are still pinned, so nothing may say that they aren't.
+  readonly unread: ContextOutput['unread'];
+}
+
+async function readPinnedItems(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<PinnedItems> {
   const heads = await parts.items.list(tx, { flag: PINNED_FLAG });
 
   const items: RecalledItem[] = [];
+  const unread: ContextOutput['unread'] = [];
 
   const lookups = await readMemoryItems(
     tx,
@@ -114,19 +144,47 @@ async function readPinnedItems(
     heads.map((head) => head.item.id),
   );
 
-  for (const lookup of lookups) {
+  for (const [index, head] of heads.entries()) {
+    const lookup = lookups[index];
+
     if (
-      lookup.kind === 'found' &&
+      lookup?.kind === 'found' &&
       (lookup.item.body.untilMs === null || lookup.item.body.untilMs > tx.nowMs)
     ) {
       const item = await readRecalledItem(tx, parts.items, lookup, { includeHistory: false });
 
       items.push(item);
     }
+
+    if (lookup?.kind === 'damaged') {
+      unread.push({
+        itemID: toItemID(head.item.id),
+        shortID: head.shortID,
+        version: head.version,
+      });
+    }
   }
 
-  return items.toSorted(
+  const pinned = items.toSorted(
     (left, right) =>
       left.createdAtMs - right.createdAtMs || left.itemID.localeCompare(right.itemID),
   );
+
+  return { pinned, unread };
+}
+
+async function readUnpinnedNames(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  itemIDs: ReadonlySet<string>,
+): Promise<ContextOutput['unpinned']> {
+  if (itemIDs.size === 0) {
+    return [];
+  }
+
+  const heads = await parts.items.list(tx, { state: 'any' });
+
+  return heads
+    .filter((head) => itemIDs.has(head.item.id))
+    .map((head) => ({ itemID: toItemID(head.item.id), shortID: head.shortID }));
 }

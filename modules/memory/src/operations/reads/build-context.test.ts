@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Encoder } from '@heynixie/search';
+import type { ToldPin } from '../../inputs/context-input.ts';
 import { buildMeaningEncoder } from '../../test-utils/build-meaning-encoder.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
@@ -19,11 +20,16 @@ async function setupTest(options: MemoryHostOptions = {}) {
           isPinned,
         }),
       ),
-    readContext: async (text: string, given: readonly string[] = []) => {
+    readContext: async (
+      text: string,
+      given: readonly string[] = [],
+      told: readonly ToldPin[] = [],
+    ) => {
       const read = await host.assistant.act('memory.context', {
         threadID: 'thread-1',
         text,
         given: [...given],
+        told: [...told],
       });
 
       return readDone(read);
@@ -347,12 +353,43 @@ test('it brings pinned items into a turn with no text', async () => {
   expect(context).toMatchObject({ pinned: [{ itemID: pinned.itemID }], triggered: [] });
 });
 
-test('it leaves out a pinned item the next request still carries at its version', async () => {
+test('it leaves out a pinned item that the thread was told of at its version', async () => {
+  const ctx = await setupTest();
+  const pinned = await ctx.remember('Name is Robin', [], true);
+  const context = await ctx.readContext('hello', [], [{ itemID: pinned.itemID, version: 1 }]);
+
+  expect(context.pinned).toStrictEqual([]);
+});
+
+test('it brings an item that a match showed before it was pinned, so the thread hears of the pin', async () => {
   const ctx = await setupTest();
   const pinned = await ctx.remember('Name is Robin', [], true);
   const context = await ctx.readContext('hello', [`memory:${pinned.itemID}@1`]);
 
-  expect(context.pinned).toStrictEqual([]);
+  expect(context.pinned.map((item) => item.itemID)).toStrictEqual([pinned.itemID]);
+});
+
+test('it names each told item that is pinned no more, and never one that was forgotten', async () => {
+  const ctx = await setupTest();
+  const unpinned = await ctx.remember('Name is Robin', [], true);
+  const retired = await ctx.remember('Has a cat', [], true);
+  const forgotten = await ctx.remember('Is tall', [], true);
+
+  const told = [unpinned, retired, forgotten].map((item) => ({ itemID: item.itemID, version: 1 }));
+
+  await ctx.owner.act('memory.pin', { item: unpinned.itemID, version: 1, isPinned: false });
+  await ctx.owner.act('memory.retire', { item: retired.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', { item: forgotten.itemID, version: 1 });
+
+  const context = await ctx.readContext('hello', [], told);
+
+  expect({
+    unpinned: context.unpinned.map((item) => item.shortID).toSorted(),
+    core: context.core,
+  }).toStrictEqual({
+    unpinned: [unpinned.shortID, retired.shortID].toSorted(),
+    core: { items: 0, tokens: 0, budgetTokens: 2000 },
+  });
 });
 
 test('it brings an edited pinned item again at its new version', async () => {
@@ -365,7 +402,7 @@ test('it brings an edited pinned item again at its new version', async () => {
     text: 'Name is Robin Ash',
   });
 
-  const context = await ctx.readContext('hello', [`memory:${pinned.itemID}@1`]);
+  const context = await ctx.readContext('hello', [], [{ itemID: pinned.itemID, version: 1 }]);
 
   expect(context.pinned).toMatchObject([{ version: 2, text: 'Name is Robin Ash' }]);
 });

@@ -12,6 +12,13 @@ export const PINNED_FLAG = 'pinned';
 // The namespace of memory's context marks; the loop passes back marks of every namespace.
 export const CONTEXT_MARK_NAMESPACE = 'memory';
 
+// The namespace of the marks that say which items a thread was told are pinned. Version 0 says that the
+// item is pinned no more.
+export const PIN_MARK_NAMESPACE = 'memory-pinned';
+
+// The mark of a block that told of every pinned item, so the marks after it hold the changes since.
+export const PINS_TOLD_MARK = 'memory-pinned:all@0';
+
 // The clear field that holds memory's own envelope fields beside the versions helpers' own.
 export const MEMORY_CLEAR_KEY = 'memory';
 

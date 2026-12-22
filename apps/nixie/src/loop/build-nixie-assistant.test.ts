@@ -5,9 +5,10 @@ import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedCall, ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { ActionID, JsonObject, QuestionID } from '@heynixie/kernel';
+import type { ActionID, JsonObject, QuestionID, SubjectID } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieFeatures } from '../start/build-nixie-features.ts';
 import type { NixieModelDeps } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
@@ -415,6 +416,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
+
+      return remembered.value.itemID;
+    },
+    unpin: async (item: SubjectID<'memory.item'>) => {
+      const unpinned = await readYou().act('memory.pin', { item, version: 1, isPinned: false });
+
+      invariant(unpinned.kind === 'done', `the unpin ended ${unpinned.kind}`);
     },
     rememberUnpinned: async (text: string, triggers: readonly string[]) => {
       const remembered = await readYou().act('memory.remember', {
@@ -1145,7 +1153,11 @@ test('it reads an empty skill catalog, and no failure, while the conversation ha
     return read;
   });
 
-  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+  expect(texts).toStrictEqual([
+    JSON.stringify({
+      blocks: [{ title: 'Pinned memory', text: 'Nothing is pinned in your memory.' }],
+    }),
+  ]);
 });
 
 test('it asks the model for a readable time only in the fields that carry a time', async () => {
@@ -1276,7 +1288,78 @@ test('it brings a pinned memory into a conversation turn', async () => {
   expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
 });
 
-test('it brings a pinned memory into the first turn after a fresh start', async () => {
+test('it opens the conversation with its status lines, then what is pinned, then your message', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.remember('Allergic to hazelnuts');
+  await ctx.post('Good morning!');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const [status, pinned, ...rest] = ctx.readUserTexts(0);
+
+  expect({
+    status: status?.split('\n'),
+    pinned: pinned?.split('\n'),
+    rest,
+  }).toStrictEqual({
+    status: [
+      expect.stringMatching(/^<system-message type="status" /u),
+      '- Start: a new session. Earlier history is in the event log.',
+      expect.stringMatching(/^- Session started: .+, UTC\. Each message carries its own time\.$/u),
+      `- nixie version: ${NIXIE_VERSION}`,
+      '- Model: orchard-large',
+      '- Pinned memory: 1 item',
+      '- Pinned memory tokens: 6 of 2000',
+      expect.stringMatching(/^<\/system-message /u),
+    ],
+    pinned: [
+      expect.stringMatching(/^<system-message type="context" /u),
+      '## Pinned memory',
+      '',
+      "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
+      expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about the owner\] Allergic to hazelnuts$/u),
+      expect.stringMatching(/^<\/system-message /u),
+    ],
+    rest: [expect.stringContaining('Good morning!')],
+  });
+});
+
+test('it tells the model once that you unpinned a memory', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Gone.' }, { text: 'Still here.' }]);
+  const itemID = await ctx.remember('Allergic to hazelnuts');
+
+  await ctx.post('Good morning!');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(2);
+  });
+
+  await ctx.unpin(itemID);
+  await ctx.post('I can eat them again.');
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toHaveLength(4);
+  });
+
+  await ctx.post('Are you there?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const texts = ctx.readUserTexts(2);
+
+  expect(texts.filter((text) => text.includes('- Unpinned ['))).toHaveLength(1);
+});
+
+test('it brings a pinned memory into the first turn after a fresh start, and says that you started afresh', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Hello.' }]);
 
   await ctx.remember('Allergic to hazelnuts');
@@ -1300,7 +1383,13 @@ test('it brings a pinned memory into the first turn after a fresh start', async 
   expect({
     hasMemory: request.includes('Allergic to hazelnuts'),
     hasOldWords: request.includes('Good morning!'),
-  }).toStrictEqual({ hasMemory: true, hasOldWords: false });
+    start: ctx.readUserTexts(1)[0]?.split('\n')[1],
+  }).toStrictEqual({
+    hasMemory: true,
+    hasOldWords: false,
+    start:
+      '- Start: a new session, because your human started afresh. Earlier history is in the event log.',
+  });
 });
 
 test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {
@@ -1315,7 +1404,11 @@ test('it leaves out an unpinned memory that shares only one word with your messa
 
   const texts = await ctx.readContextTexts();
 
-  expect(texts).toStrictEqual([JSON.stringify({ blocks: [] })]);
+  expect(texts).toStrictEqual([
+    JSON.stringify({
+      blocks: [{ title: 'Pinned memory', text: 'Nothing is pinned in your memory.' }],
+    }),
+  ]);
 });
 
 test('it brings an unpinned memory that matches your message into the conversation, through search', async () => {

@@ -1,5 +1,6 @@
 import { agent } from '@heynixie/agent';
 import type { AgentService, ContextSource } from '@heynixie/agent';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import type { Feature, WiredRead } from '@heynixie/kernel';
@@ -106,7 +107,13 @@ export function buildNixieAssistant(
       : { readCarriedTaskID: () => readCarriedTask()?.taskID ?? null }),
   });
 
-  const remember = makeMemoryContext({ includesThread: () => true });
+  const remember = makeMemoryContext({
+    includesThread: () => true,
+    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    zone: options.zone,
+    nowMs: () => options.clock.now(),
+  });
+
   const status = { zone: options.zone, nowMs: () => options.clock.now(), ownerName };
 
   const readContext = async (
